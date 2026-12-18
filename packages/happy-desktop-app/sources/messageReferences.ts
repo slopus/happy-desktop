@@ -303,9 +303,13 @@ const AGENT_READING: MessageReferenceView = {
     reading: true,
 };
 
+/** What an agent whose conversation the reader may not see reads as. */
+const AGENT_PRIVATE: MessageReferenceView = { type: "text", label: "Private conversation" };
+
 /**
  * An agent the list does not hold, such as an archived subtask, read from the
- * host by id: a link under its title that opens its conversation to read.
+ * host by id: a link under its title that opens its conversation to read, or
+ * words saying it is private when it is not the reader's to see.
  */
 function agentFetchedView(
     reference: HappyReference,
@@ -320,6 +324,8 @@ function agentFetchedView(
         return AGENT_READING;
     }
     if (agent.type === "missing") return inert(reference);
+    // It is there, and not the reader's to open: said so, never as deleted.
+    if (agent.type === "private") return AGENT_PRIVATE;
     return { type: "link", label: agent.title || "Untitled agent", busy: false };
 }
 

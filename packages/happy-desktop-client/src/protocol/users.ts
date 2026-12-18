@@ -2,12 +2,17 @@ import { Type, type Static } from "@sinclair/typebox";
 
 import { Nullable, resourceVersionSchema, timestampSchema } from "./common.js";
 import { profilePhotoSchema } from "./profile.js";
-import { userIdSchema } from "./userId.js";
+import { externalUserIdSchema, userIdSchema } from "./userId.js";
 
 export { externalUserIdSchema, userIdSchema } from "./userId.js";
 
-/** The bounded batch accepted by the team-user lookup, in caller order. */
-export const userIdsSchema = Type.Array(userIdSchema, { maxItems: 100 });
+/**
+ * The bounded batch accepted by the team-user lookup, in caller order: members' IDs and external
+ * users' (`ext_…`), as happy-cluster's lookup accepts them. One ID refused here fails its batch.
+ */
+export const userIdsSchema = Type.Array(Type.Union([userIdSchema, externalUserIdSchema]), {
+    maxItems: 100,
+});
 export type UserIds = Static<typeof userIdsSchema>;
 
 /**

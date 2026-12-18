@@ -930,9 +930,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const profile = users.profiles.get(task.ownerUserId);
             return {
                 userId: task.ownerUserId,
-                ...(profile === undefined || profile.name === "DELETED"
-                    ? {}
-                    : { name: profile.name }),
+                ...(profile === undefined || profile.deleted ? {} : { name: profile.name }),
                 ...(profile?.avatar ? { avatar: profile.avatar } : {}),
             };
         }
@@ -8630,13 +8628,14 @@ function workClock(): number {
 
 /**
  * A teammate as the bootstrap listed them, with the name and photo their
- * profile has carried since, once something has read it.
+ * profile has carried since, once something has read it. The bootstrap lists
+ * only people who are here, so a profile that says otherwise never renames them.
  */
 function teammateCurrent(
     teammate: HappyAgentTeammate,
     profile: UserProfile | undefined,
 ): HappyAgentTeammate {
-    if (profile === undefined) return teammate;
+    if (profile === undefined || profile.deleted) return teammate;
     const { imageUrl: _listed, ...rest } = teammate;
     return {
         ...rest,
