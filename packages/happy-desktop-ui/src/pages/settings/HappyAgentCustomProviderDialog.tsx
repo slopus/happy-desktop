@@ -26,7 +26,10 @@ export const HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS: Record<
 };
 
 /** The protocols Happy Cloud serves today; the others are stored but offer nothing. */
-const OFFERED: ReadonlySet<HappyAgentCustomProviderProtocolId> = new Set(["openai_responses"]);
+const OFFERED: ReadonlySet<HappyAgentCustomProviderProtocolId> = new Set([
+    "openai_responses",
+    "openai_chat",
+]);
 
 export function happyAgentCustomProviderProtocolOffered(
     protocol: HappyAgentCustomProviderProtocolId,
