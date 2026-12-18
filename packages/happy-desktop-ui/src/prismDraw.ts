@@ -21,7 +21,8 @@ for (let x = -1; x <= 1; x++)
 function geometry(core: boolean) {
     const vertices: number[] = [],
         indices: number[] = [];
-    const segments = 5,
+    // Preserve the lacquer silhouette. Only the cap’s front bevel is exposed.
+    const segments = core ? 3 : 4,
         count = 4 * (segments + 1);
     function ring(width: number, radius: number, z: number, slope: number) {
         const start = vertices.length / 6;
@@ -47,7 +48,7 @@ function geometry(core: boolean) {
     }
     const width = core ? 0.476 : 0.441,
         radius = core ? 0.105 : 0.106;
-    for (let i = 0; i <= segments; i++) {
+    for (let i = 0; i <= segments; i += core ? 1 : segments) {
         const a = -PI / 2 + (i * PI) / 2 / segments,
             b = core ? 0.104 : 0.014;
         ring(
@@ -67,20 +68,16 @@ function geometry(core: boolean) {
             a,
         );
     }
-    if (!core)
-        for (const t of [0.8, 0.55, 0.3, 0.12])
-            ring(0.416 * t, 0.081 * t, 0.488 + 0.008 * (1 - t * t), PI / 2 - 0.06 * t);
+    if (!core) {
+        const t = 0.55;
+        ring(0.416 * t, 0.081 * t, 0.488 + 0.008 * (1 - t * t), PI / 2 - 0.06 * t);
+    }
     const last = vertices.length / 6;
     vertices.push(0, 0, vertices[2]!, 0, 0, -1, 0, 0, core ? width : 0.496, 0, 0, 1);
-    for (let j = 0; j < count; j++)
-        indices.push(
-            last,
-            (j + 1) % count,
-            j,
-            last + 1,
-            last - count + j,
-            last - count + ((j + 1) % count),
-        );
+    for (let j = 0; j < count; j++) {
+        if (core) indices.push(last, (j + 1) % count, j);
+        indices.push(last + 1, last - count + j, last - count + ((j + 1) % count));
+    }
     return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }
 
@@ -90,11 +87,11 @@ layout(location=1) in vec3 normal;
 layout(location=2) in mat3 basis;
 layout(location=5) in vec3 center;
 layout(location=6) in vec3 color;
-out vec3 p,n,base;
+centroid out vec3 p,n,base;
 void main(){p=basis*position+center;n=basis*normal;base=color;gl_Position=vec4(p.xy/2.68,-p.z/4.,1.);}`;
 const fragment = `#version 300 es
 precision highp float;
-in vec3 p,n,base;
+centroid in vec3 p,n,base;
 uniform vec3 centers[17];
 out vec4 result;
 float sat(float t){return clamp(t,0.,1.);}
