@@ -604,7 +604,7 @@ importers:
         specifier: ^1.61.1
         version: 1.61.1
       pngjs:
-        specifier: 7.0.0
+        specifier: ^7.0.0
         version: 7.0.0
       tsx:
         specifier: ^4.21.0

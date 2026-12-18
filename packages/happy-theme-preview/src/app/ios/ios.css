@@ -34,20 +34,23 @@
     src: url("./fonts/IBMPlexMono-SemiBold.ttf") format("truetype");
 }
 
+/* In the preview frame: three phones of the device's size, drawn at 70%. */
 .ios-set {
     display: flex;
-    gap: 20px;
+    gap: 16px;
 }
 
 .ios-bezel {
     background: #0b0b0c;
-    border-radius: 64px;
+    border-radius: 44px;
     box-shadow: 0 0 0 1px #3a3a3c;
-    padding: 10px;
+    padding: 7px;
 }
 
-.ios-bezel > .ios {
-    border-radius: 54px;
+.ios-bezel__screen {
+    border-radius: 38px;
+    overflow: hidden;
+    zoom: 0.7;
 }
 
 .ios {

@@ -1,0 +1,46 @@
+{
+    "device": {
+        "name": "happy-android PHONE (w411dp-h891dp-xxhdpi)",
+        "widthDp": 411,
+        "heightDp": 891,
+        "density": 3,
+        "widthPx": 1233,
+        "heightPx": 2673,
+        "systemBars": "none: Robolectric draws the window without status or navigation bar"
+    },
+    "renderer": "Robolectric 4.17 GraphicsMode.NATIVE (real Compose rendering on the JVM), run on happy-mac-1",
+    "source": "happy branch custom-themes-android, capture/ThemePreviewShots.kt (capture/capture.sh)",
+    "fixture": {
+        "home": "Agent home 'Studio': Artifacts; bots Chief of Staff, Release bot; tasks Theme preview harness, Fix login redirect, Weekly notes (unread), Design review, Quarterly planning; nothing running",
+        "conversation": "Agent 'Theme preview harness', idle: the person's 'Make me a theme and put it on my phone.' at 3:04 AM UTC, the answer with a link and a ts code block, an apply_patch edit of src/theme.ts (+2 −1), the empty composer",
+        "appearance": "Appearance with saved themes Gruvbox Dark, Solarized Light, Paper; the shown one checked; Only on this device off, Hide projects off, Group tool calls on",
+        "now": "1755400000000 (UTC)"
+    },
+    "references": [
+        { "file": "home-light.png", "screen": "home", "theme": { "base": "light" } },
+        { "file": "home-dark.png", "screen": "home", "theme": { "base": "dark" } },
+        {
+            "file": "home-gruvbox-dark.png",
+            "screen": "home",
+            "theme": { "file": "examples/gruvbox-dark.json" }
+        },
+        {
+            "file": "conversation-light.png",
+            "screen": "conversation",
+            "theme": { "base": "light" }
+        },
+        { "file": "conversation-dark.png", "screen": "conversation", "theme": { "base": "dark" } },
+        {
+            "file": "conversation-gruvbox-dark.png",
+            "screen": "conversation",
+            "theme": { "file": "examples/gruvbox-dark.json" }
+        },
+        { "file": "appearance-light.png", "screen": "appearance", "theme": { "base": "light" } },
+        { "file": "appearance-dark.png", "screen": "appearance", "theme": { "base": "dark" } },
+        {
+            "file": "appearance-gruvbox-dark.png",
+            "screen": "appearance",
+            "theme": { "file": "examples/gruvbox-dark.json" }
+        }
+    ]
+}

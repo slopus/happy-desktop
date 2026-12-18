@@ -4,10 +4,10 @@ import { paletteResolve } from "../core/palette";
 import type { PanelInput, PreviewInput } from "../core/previewInput";
 import { mockupRolesWithoutToken } from "../core/themeMap";
 import type { Theme } from "../core/themeValidate";
+import { AndroidPanel } from "./android/AndroidPanel";
 import { DesktopPanel } from "./DesktopPanel";
-import { IosPanel } from "./ios/IosScreens";
+import { IosPanel } from "./ios/IosPanel";
 import { PastePanel } from "./PastePanel";
-import { PhonePanel } from "./PhonePanel";
 
 /** The frame `shot` captures: Desktop, iPhone and Android side by side, and the contrast summary. */
 export function App(props: { input: PreviewInput; standalone: boolean }) {
@@ -46,19 +46,13 @@ export function App(props: { input: PreviewInput; standalone: boolean }) {
                         />
                         <IosPanel map={input.maps.ios} theme={input.panels.ios.theme} />
                     </section>
-                </div>
-                <div className="preview__row">
                     <section className="preview__panel">
                         <PanelLabel
                             input={input.panels.android}
                             platform="Android"
                             detail={mapDetail(input.maps.android)}
                         />
-                        <PhonePanel
-                            map={input.maps.android}
-                            platform="android"
-                            theme={input.panels.android.theme}
-                        />
+                        <AndroidPanel input={input.panels.android} map={input.maps.android} />
                     </section>
                 </div>
             </div>

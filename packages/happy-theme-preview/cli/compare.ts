@@ -2,88 +2,35 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { relative, resolve } from "node:path";
-import { parseArgs } from "node:util";
 import pixelmatch from "pixelmatch";
-import { PNG } from "pngjs";
 import { chromium } from "playwright";
-import { previewBuild, type PreviewInput, type PreviewSource } from "../src/core/previewInput";
-import { themeMapRead } from "../src/core/themeMap";
-import type { ScreenRequest } from "../src/app/ScreenOnly";
+import { PNG } from "pngjs";
+import { previewBuild } from "../src/core/previewInput";
 import { pageEnsure, pagePath } from "./build";
-import { iosCompare } from "./compareIos";
+import type { CompareSet } from "./compare/types";
 import { callerRoot, packageRoot } from "./request";
 
 /**
- * `compare <platform>`: renders each of the platform's reference screens with
- * the same fixture and theme at the same size, diffs them with pixelmatch and
- * writes, per screen, the reference, the render and the diff side by side to
- * `.context/compare/<platform>/`, with a summary. Exits 1 when any screen
- * differs on more of its pixels than the platform's threshold.
+ * `compare <platform>`: renders every reference screenshot's screen with the
+ * same fixture, theme, size and density, diffs it with pixelmatch, and writes
+ * reference | render | diff side by side with each screen's percentage to
+ * `.context/compare/<platform>/`. Exits 1 when any screen differs by more than
+ * the platform's threshold. The platform's own part (which references, how a
+ * screen is asked for, what is masked) is `cli/compare/<platform>.ts`.
  */
-export type CompareCase = {
-    /** `<screen>-<theme>`, the reference's file name without `.png`. */
-    readonly name: string;
-    readonly reference: string;
-    readonly screen: ScreenRequest;
-    /** The theme the reference shows: a file, or a base's defaults. */
-    readonly theme: PreviewSource | "light" | "dark";
+const platform = process.argv[2];
+const sets: Record<string, () => Promise<CompareSet>> = {
+    android: async () => (await import("./compare/android")).androidCompareSet(),
+    ios: async () => (await import("./compare/ios")).iosCompareSet(),
 };
-
-export type ComparePlatform = {
-    readonly cases: readonly CompareCase[];
-    readonly width: number;
-    readonly height: number;
-    readonly scale: number;
-    /** Device-pixel rectangles left out of the diff: what the OS draws, not the app. */
-    readonly masks: (testCase: CompareCase) => readonly Rect[];
-    /** The most pixels, in percent, a screen may differ on. */
-    readonly threshold: number;
-    /** pixelmatch's per-pixel colour distance (0–1) below which two pixels match. */
-    readonly colorThreshold: number;
-};
-
-export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-
-const PLATFORMS: Readonly<Record<string, ComparePlatform>> = { ios: iosCompare };
-
-const { values, positionals } = parseArgs({
-    args: process.argv.slice(2),
-    allowPositionals: true,
-    options: { only: { type: "string" }, out: { type: "string" } },
-});
-const platformName = positionals[0] ?? "";
-const platform = PLATFORMS[platformName];
-if (!platform) {
-    console.error(
-        `Usage: compare <${Object.keys(PLATFORMS).join("|")}> [--only <screen-theme>] [--out dir]`,
-    );
-    process.exit(2);
+const load = platform ? sets[platform] : undefined;
+if (!load) {
+    console.error(`Usage: compare <${Object.keys(sets).join("|")}>`);
+    process.exit(1);
 }
-const out = values.out
-    ? resolve(callerRoot, values.out)
-    : resolve(packageRoot, `../../.context/compare/${platformName}`);
-const cases = platform.cases.filter((testCase) => !values.only || testCase.name.includes(values.only));
-
-const maps = {
-    ios: themeMapRead(
-        JSON.parse(readFileSync(resolve(packageRoot, "maps/theme-map.ios.json"), "utf8")),
-        "ios",
-        "maps/theme-map.ios.json",
-    ),
-    android: themeMapRead(
-        JSON.parse(readFileSync(resolve(packageRoot, "maps/theme-map.android.json"), "utf8")),
-        "android",
-        "maps/theme-map.android.json",
-    ),
-};
-
-function inputFor(testCase: CompareCase): PreviewInput {
-    const build = previewBuild(
-        typeof testCase.theme === "string" ? { base: testCase.theme, maps } : { theme: testCase.theme, maps },
-    );
-    if (!build.ok) throw new Error(`${testCase.name}: ${build.problems.join("; ")}`);
-    return build.input;
-}
+const set = await load();
+const outDir = resolve(packageRoot, `../../.context/compare/${platform}`);
+mkdirSync(outDir, { recursive: true });
 
 await pageEnsure();
 const page = readFileSync(pagePath);
@@ -93,43 +40,49 @@ const server = createServer((_request, response) => {
 });
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 const port = (server.address() as AddressInfo).port;
-const scratch = resolve(packageRoot, `../../.context/theme-preview-compare-${process.pid}`);
-mkdirSync(scratch, { recursive: true });
-mkdirSync(out, { recursive: true });
 
-type Result = { name: string; percent: number; differing: number; compared: number };
+const scratch = resolve(packageRoot, `../../.context/theme-compare-run-${process.pid}`);
+mkdirSync(scratch, { recursive: true });
+type Result = { name: string; percent: number; differing: number; counted: number };
 const results: Result[] = [];
 try {
     const browser = await chromium.launch({
+        // Unhinted glyphs at fractional advances, as Core Text and Skia on a
+        // phone lay them out; hinted, a line drifts a few pixels.
         args: ["--font-render-hinting=none"],
         env: { ...process.env, TMPDIR: scratch, TEMP: scratch, TMP: scratch },
     });
     try {
-        for (const testCase of cases) {
+        for (const reference of set.references) {
+            const build = previewBuild(reference.request);
+            if (!build.ok) throw new Error(`${reference.name}: ${build.problems.join("; ")}`);
             const context = await browser.newContext({
-                deviceScaleFactor: platform.scale,
-                viewport: { width: platform.width, height: platform.height },
+                deviceScaleFactor: reference.scale,
+                viewport: { width: reference.width, height: reference.height },
+                colorScheme: "light",
             });
             const tab = await context.newPage();
             const errors: string[] = [];
             tab.on("pageerror", (error) => errors.push(error.message));
             await tab.addInitScript(
-                ([input, screen]: [PreviewInput, ScreenRequest]) => {
+                ([input, compare]) => {
                     window.__HAPPY_THEME_PREVIEW__ = input;
-                    window.__HAPPY_THEME_PREVIEW_SCREEN__ = screen;
+                    window.__HAPPY_THEME_COMPARE__ = compare;
                 },
-                [inputFor(testCase), testCase.screen] as [PreviewInput, ScreenRequest],
+                [build.input, { platform: set.platform, screen: reference.screen }] as const,
             );
             await tab.goto(`http://127.0.0.1:${port}/`);
-            await tab.waitForSelector("html[data-preview-ready]", { state: "attached", timeout: 60_000 });
-            if ((await tab.locator("[data-preview-screen]").count()) === 0)
-                throw new Error(`${testCase.name} did not render:\n${errors.join("\n")}`);
-            await tab.waitForTimeout(300);
+            await tab.waitForSelector("html[data-preview-ready]", {
+                state: "attached",
+                timeout: 60_000,
+            });
+            if (errors.length > 0) throw new Error(`${reference.name}: ${errors.join("\n")}`);
             const shot = PNG.sync.read(
-                await tab.locator("[data-preview-screen] > *").first().screenshot({ animations: "disabled" }),
+                await tab.screenshot({ animations: "disabled", caret: "hide" }),
             );
             await context.close();
-            results.push(diff(testCase, shot));
+            const expected = PNG.sync.read(readFileSync(reference.png));
+            results.push(diff(reference.name, expected, shot, reference.masks));
         }
     } finally {
         await browser.close();
@@ -139,57 +92,75 @@ try {
     rmSync(scratch, { recursive: true, force: true });
 }
 
-function diff(testCase: CompareCase, actual: PNG): Result {
-    const reference = PNG.sync.read(readFileSync(testCase.reference));
-    const { width, height } = reference;
-    if (actual.width !== width || actual.height !== height)
-        throw new Error(
-            `${testCase.name}: rendered ${actual.width}×${actual.height}, reference is ${width}×${height}`,
-        );
-    // A masked pixel is the reference's own in both images, so it never differs.
-    let masked = 0;
-    for (const rect of platform.masks(testCase))
-        for (let y = rect.y; y < rect.y + rect.height; y++)
-            for (let x = rect.x; x < rect.x + rect.width; x++) {
-                const at = (y * width + x) * 4;
-                for (let k = 0; k < 4; k++) actual.data[at + k] = reference.data[at + k];
-                masked++;
-            }
-    const output = new PNG({ width, height });
-    const differing = pixelmatch(reference.data, actual.data, output.data, width, height, {
-        threshold: platform.colorThreshold,
-        includeAA: false,
-        alpha: 0.25,
-    });
-    const compared = width * height - masked;
-    const percent = (differing / compared) * 100;
-    // Reference | render | diff, side by side.
-    const sheet = new PNG({ width: width * 3, height });
-    for (const [index, image] of [reference, actual, output].entries())
-        PNG.bitblt(image, sheet, 0, 0, width, height, index * width, 0);
-    writeFileSync(resolve(out, `${testCase.name}.png`), PNG.sync.write(sheet));
-    return { name: testCase.name, percent, differing, compared };
-}
-
+const failing = results.filter((result) => result.percent > set.threshold);
 const lines = [
-    `# compare ${platformName}`,
+    `# compare ${platform}`,
     "",
-    `Threshold ${platform.threshold}% of compared pixels (pixelmatch colour threshold ${platform.colorThreshold}, anti-aliasing excluded).`,
+    `Threshold: ${set.threshold}% of pixels (${set.thresholdReason})`,
     "",
-    "| Screen | Differing pixels | % |",
+    "| Screen | Differing | % |",
     "| --- | ---: | ---: |",
     ...results.map(
         (result) =>
-            `| ${result.name} | ${result.differing} / ${result.compared} | ${result.percent.toFixed(2)} |`,
+            `| ${result.name} | ${result.differing} / ${result.counted} | ${result.percent.toFixed(3)} |`,
     ),
     "",
 ];
-writeFileSync(resolve(out, "summary.md"), lines.join("\n"));
-writeFileSync(resolve(out, "summary.json"), JSON.stringify(results, null, 4) + "\n");
-const failed = results.filter((result) => result.percent > platform.threshold);
+writeFileSync(resolve(outDir, "summary.md"), lines.join("\n"));
 for (const result of results)
     console.log(
-        `${result.percent > platform.threshold ? "FAIL" : "ok  "} ${result.name.padEnd(26)} ${result.percent.toFixed(2).padStart(6)}%`,
+        `${result.percent > set.threshold ? "FAIL" : "ok  "} ${result.name.padEnd(32)} ${result.percent.toFixed(3).padStart(7)}%`,
     );
-console.log(`Side by side (reference | render | diff): ${relative(callerRoot, out)}/`);
-process.exit(failed.length > 0 ? 1 : 0);
+console.log(`Images: ${relative(callerRoot, outDir)}/<screen>.png, summary.md`);
+if (failing.length > 0) {
+    console.error(`${failing.length} over ${set.threshold}%`);
+    process.exit(1);
+}
+
+/** Diffs [actual] against [expected] and writes reference | render | diff. Masked pixels are not counted. */
+function diff(
+    name: string,
+    expected: PNG,
+    actual: PNG,
+    masks: readonly (readonly [number, number, number, number])[],
+): Result {
+    const { width, height } = expected;
+    const render = new PNG({ width, height });
+    // A render of another size is drawn into the reference's box, so the mismatch shows.
+    PNG.bitblt(
+        actual,
+        render,
+        0,
+        0,
+        Math.min(width, actual.width),
+        Math.min(height, actual.height),
+        0,
+        0,
+    );
+    const left = Buffer.from(expected.data);
+    const right = Buffer.from(render.data);
+    for (const [x, y, w, h] of masks)
+        for (let row = y; row < Math.min(height, y + h); row++)
+            for (let column = x; column < Math.min(width, x + w); column++) {
+                const at = (row * width + column) * 4;
+                right[at] = left[at]!;
+                right[at + 1] = left[at + 1]!;
+                right[at + 2] = left[at + 2]!;
+                right[at + 3] = left[at + 3]!;
+            }
+    const output = new PNG({ width, height });
+    const differing = pixelmatch(left, right, output.data, width, height, {
+        threshold: 0.1,
+        includeAA: false,
+        alpha: 0.25,
+    });
+    let maskedArea = 0;
+    for (const [, , w, h] of masks) maskedArea += w * h;
+    const counted = width * height - maskedArea;
+    const sheet = new PNG({ width: width * 3, height });
+    PNG.bitblt(expected, sheet, 0, 0, width, height, 0, 0);
+    PNG.bitblt(render, sheet, 0, 0, width, height, width, 0);
+    PNG.bitblt(output, sheet, 0, 0, width, height, width * 2, 0);
+    writeFileSync(resolve(outDir, `${name}.png`), PNG.sync.write(sheet));
+    return { name, differing, counted, percent: (differing / counted) * 100 };
+}
