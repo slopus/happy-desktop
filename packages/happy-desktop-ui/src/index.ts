@@ -861,6 +861,7 @@ export {
 } from "./CloudConnectScreen";
 export {
     CloudOnboardingChat,
+    happyTeamAuthor,
     type CloudOnboardingChatInput,
     type CloudOnboardingChatMessage,
     type CloudOnboardingChatOption,

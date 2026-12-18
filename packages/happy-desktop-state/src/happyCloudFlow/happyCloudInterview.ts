@@ -1,5 +1,7 @@
 import {
+    happyCloudInterviewAvatarRead,
     happyCloudOnboardingChatItemsRead,
+    type HappyCloudInterviewAvatar,
     type HappyCloudOnboardingChatItem,
 } from "./happyCloudOnboardingChatApi.js";
 import {
@@ -8,6 +10,7 @@ import {
 } from "../happyAgent/happyAgentProviderCredentials.js";
 
 export interface HappyCloudInterviewSnapshot {
+    readonly avatar?: HappyCloudInterviewAvatar;
     readonly items?: readonly HappyCloudOnboardingChatItem[];
     readonly error?: string;
 }
@@ -15,11 +18,16 @@ export interface HappyCloudInterviewSnapshot {
 /** The completed, immutable interview. Only a creator's fresh onboarding
  * answer publishes this surface. The transcript never enters the disk cache. */
 export interface HappyCloudInterview {
+    /** From the creator's onboarding summary, before the transcript is opened. */
+    readonly avatar: HappyCloudInterviewAvatar;
     get(): HappyCloudInterviewSnapshot;
     subscribe(listener: () => void): () => void;
 }
 
-export function happyCloudInterviewCreate(request: HappyCloudRequest) {
+export function happyCloudInterviewCreate(
+    request: HappyCloudRequest,
+    avatar: HappyCloudInterviewAvatar,
+) {
     let snapshot: HappyCloudInterviewSnapshot = {};
     const listeners = new Set<() => void>();
     let reading: AbortController | undefined;
@@ -44,7 +52,7 @@ export function happyCloudInterviewCreate(request: HappyCloudRequest) {
             if (active.signal.aborted) return;
             const items = happyCloudOnboardingChatItemsRead(body);
             if (!items) throw new Error("Invalid interview");
-            snapshot = { items };
+            snapshot = { items, avatar: happyCloudInterviewAvatarRead(body) };
         } catch (error) {
             if (active.signal.aborted) return;
             const unavailable =
@@ -57,6 +65,7 @@ export function happyCloudInterviewCreate(request: HappyCloudRequest) {
         for (const listener of listeners) listener();
     };
     const store: HappyCloudInterview = {
+        avatar,
         get: () => snapshot,
         subscribe(listener) {
             if (disposed) return () => undefined;

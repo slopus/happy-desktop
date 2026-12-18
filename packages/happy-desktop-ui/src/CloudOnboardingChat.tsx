@@ -5,11 +5,13 @@ import {
     type ComposerSource,
     type ConversationAuthor,
     type ConversationMessageEntry,
+    type HappyCloudInterviewAvatar,
     type HappyCloudSetupAction,
     type HappyCloudOnboardingQuestion,
     type ConversationGenUiDocument,
     type ConversationEntry,
 } from "happy-desktop-state";
+import { happyLogoBlackUrl } from "./assets";
 import teamPhoto from "./assets/people/happy-team.jpg?inline";
 import { Button } from "./Button";
 import {
@@ -48,6 +50,7 @@ export type CloudOnboardingChatInput =
       };
 
 export interface CloudOnboardingChatProps {
+    readonly avatar?: HappyCloudInterviewAvatar;
     readonly appearance: ThemeMode;
     readonly messages: readonly CloudOnboardingChatMessage[];
     readonly working: boolean;
@@ -71,6 +74,7 @@ export interface CloudOnboardingChatProps {
 
 interface History {
     readonly history: true;
+    readonly avatar?: HappyCloudInterviewAvatar;
     readonly messages: readonly CloudOnboardingChatMessage[];
     readonly loading: boolean;
     readonly error?: { readonly message: string };
@@ -83,13 +87,22 @@ const TEAM: ConversationAuthor = {
     displayName: "Happy Team",
     username: "happy-team",
 };
+const BRANDED_TEAM: ConversationAuthor = { ...TEAM, imageUrl: happyLogoBlackUrl };
+
+export function happyTeamAuthor(avatar?: HappyCloudInterviewAvatar): ConversationAuthor {
+    return avatar === "happy" ? BRANDED_TEAM : TEAM;
+}
 
 // A chat item never changes after delivery. Keep the same entry object for
 // subsequent long-poll responses, so the transcript can reuse its row layout.
 const entries = new WeakMap<CloudOnboardingChatMessage, ConversationMessageEntry>();
-function entryOf(item: CloudOnboardingChatMessage): ConversationMessageEntry {
+function entryOf(
+    item: CloudOnboardingChatMessage,
+    team: ConversationAuthor,
+): ConversationMessageEntry {
+    const sender = item.role === "user" ? happyAgentOwnerAuthor : team;
     const known = entries.get(item);
-    if (known) return known;
+    if (known?.message.sender === sender) return known;
     const entry: ConversationMessageEntry = {
         kind: "message",
         source: item.sending ? "local" : "server",
@@ -97,8 +110,8 @@ function entryOf(item: CloudOnboardingChatMessage): ConversationMessageEntry {
         sentHere: item.sending,
         message: {
             id: item.id,
-            chatId: TEAM.id,
-            sender: item.role === "user" ? happyAgentOwnerAuthor : TEAM,
+            chatId: team.id,
+            sender,
             text: item.text,
             createdAt: item.createdAt ?? "",
             sequence: item.id,
@@ -174,7 +187,8 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps | History) {
                 {document ? "Skip for now" : "Continue"}
             </Button>
         ) : null;
-    const entries: ConversationEntry[] = props.messages.map(entryOf);
+    const team = happyTeamAuthor(props.avatar);
+    const entries: ConversationEntry[] = props.messages.map((item) => entryOf(item, team));
     let genUi: GenUiMessageHost | undefined;
     if (live && question) {
         entries.push(inlineEntry(`onboarding:question:${question.replyTo}`, question.document));
@@ -270,11 +284,11 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps | History) {
                 <AgentWorkspace
                     controlsAppearance="capsule"
                     main={
-                        <AgentConversationPane activeId={TEAM.id} tabs={[]} onSelect={noop}>
+                        <AgentConversationPane activeId={team.id} tabs={[]} onSelect={noop}>
                             <AgentConversation
-                                agentAuthor={TEAM}
+                                agentAuthor={team}
                                 viewerId={happyAgentOwnerAuthor.id}
-                                conversationId={TEAM.id}
+                                conversationId={team.id}
                                 entries={entries}
                                 genUi={genUi}
                                 dock={dock}

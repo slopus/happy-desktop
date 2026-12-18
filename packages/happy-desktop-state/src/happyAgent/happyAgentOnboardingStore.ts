@@ -8,7 +8,11 @@ import {
     happyCloudInterviewCreate,
     type HappyCloudInterview,
 } from "../happyCloudFlow/happyCloudInterview.js";
-import type { HappyCloudSetupAction } from "../happyCloudFlow/happyCloudOnboardingChatApi.js";
+import {
+    happyCloudInterviewAvatarRead,
+    type HappyCloudInterviewAvatar,
+    type HappyCloudSetupAction,
+} from "../happyCloudFlow/happyCloudOnboardingChatApi.js";
 import {
     plan,
     start as initialFlow,
@@ -104,7 +108,10 @@ export interface HappyAgentOnboardingProviders {
 
 export interface HappyAgentOnboardingState {
     readonly completed: boolean;
-    readonly interview?: { readonly completed: boolean };
+    readonly interview?: {
+        readonly completed: boolean;
+        readonly avatar?: HappyCloudInterviewAvatar;
+    };
     readonly desktopHandoff?: HappyAgentOnboardingDesktopHandoff;
     readonly steps: {
         readonly profile: { readonly done: boolean };
@@ -398,6 +405,7 @@ export function happyAgentOnboardingStoreCreate(
          */
         readonly onCompleted?: (completion: {
             readonly landing?: HappyAgentOnboardingLanding;
+            readonly interviewAvatar?: HappyCloudInterviewAvatar;
             readonly first: boolean;
         }) => void;
     } = {},
@@ -851,7 +859,11 @@ export function happyAgentOnboardingStoreCreate(
         sessionBinding = binding;
         signInRequired = false;
         if (state.interview?.completed === true && options.cloudRequest) {
-            interview ??= happyCloudInterviewCreate(options.cloudRequest);
+            const avatar = happyCloudInterviewAvatarRead(state.interview);
+            if (interview?.store.avatar !== avatar) {
+                interview?.dispose();
+                interview = happyCloudInterviewCreate(options.cloudRequest, avatar);
+            }
         } else {
             interview?.dispose();
             interview = undefined;
@@ -976,7 +988,11 @@ export function happyAgentOnboardingStoreCreate(
                 // A waiting Chief of Staff is opened by the intro's Start, not here.
                 if (completion.chiefWaiting && !chiefStarted) chiefWaiting = true;
                 else agent = landing?.agentId;
-                options.onCompleted?.({ landing, first: first ?? unfinished });
+                options.onCompleted?.({
+                    landing,
+                    first: first ?? unfinished,
+                    ...(interview ? { interviewAvatar: interview.store.avatar } : {}),
+                });
             }
         } catch (error) {
             if (!active?.signal.aborted && !authorized.aborted) refused(error);

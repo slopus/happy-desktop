@@ -382,6 +382,7 @@ import {
     AgentWorkspace,
     AgentConversationPane,
     CloudOnboardingChat,
+    happyTeamAuthor,
     PaneHeader,
     type PaneHeaderChrome,
     type ConversationDockProps,
@@ -4301,20 +4302,25 @@ const PIPELINES_ITEM = "pipelines";
  */
 const FEED_ITEM = "feed";
 const HAPPY_TEAM_ITEM = "external-happy-team";
-const EXTERNAL_SECTION: SidebarSection = {
-    id: "external",
-    label: "External",
-    acceptsDrops: false,
-    items: [
-        {
-            id: HAPPY_TEAM_ITEM,
-            kind: "project",
-            icon: "chat",
-            label: "Happy Team",
-            reorderable: false,
-        },
-    ],
-};
+function externalSection(
+    avatar: import("happy-desktop-state").HappyCloudInterviewAvatar,
+): SidebarSection {
+    const team = happyTeamAuthor(avatar);
+    return {
+        id: "external",
+        label: "External",
+        acceptsDrops: false,
+        items: [
+            {
+                id: HAPPY_TEAM_ITEM,
+                kind: "project",
+                imageUrl: team.imageUrl,
+                label: team.displayName,
+                reorderable: false,
+            },
+        ],
+    };
+}
 
 function HappyTeamHistory(props: {
     readonly store: import("happy-desktop-state").HappyCloudInterview;
@@ -4323,6 +4329,7 @@ function HappyTeamHistory(props: {
     return (
         <CloudOnboardingChat
             history
+            avatar={chat.avatar ?? props.store.avatar}
             loading={!chat.items && !chat.error}
             messages={chat.items ?? []}
             {...(chat.error ? { error: { message: chat.error } } : {})}
@@ -5276,7 +5283,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             pipelinesAvailable,
         ),
         ...messagingSections(messaging),
-        ...(interview && props.onHappyTeamOpen ? [EXTERNAL_SECTION] : []),
+        ...(interview && props.onHappyTeamOpen ? [externalSection(interview.avatar)] : []),
         ...sectionsVoiceFocused(
             happyAgentSections(
                 directory,

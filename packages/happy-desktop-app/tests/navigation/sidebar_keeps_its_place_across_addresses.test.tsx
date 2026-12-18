@@ -210,6 +210,7 @@ it("opens the creator's read-only Happy Team conversation under External and rel
     const snapshot = { items: [] } as const;
     let viewers = 0;
     const window = await windowOpen("/artifacts/local", {
+        avatar: "happy",
         get: () => snapshot,
         subscribe() {
             viewers++;
@@ -219,6 +220,7 @@ it("opens the creator's read-only Happy Team conversation under External and rel
         },
     });
     await waitFor(() => expect(window.row("external-happy-team")).not.toBeNull());
+    expect(window.row("external-happy-team")?.querySelector(".happy-brand-logo")).not.toBeNull();
     expect(window.view.container.textContent).toContain("External");
     expect(window.row("external-happy-team")!.textContent).toContain("Happy Team");
     expect(viewers).toBe(0);

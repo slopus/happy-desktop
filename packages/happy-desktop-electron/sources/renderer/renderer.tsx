@@ -2079,6 +2079,7 @@ function desktopCloudChatProps(
 ): NonNullable<CloudConnectScreenProps["chat"]> {
     const over = chat.completing || chat.completed !== undefined;
     return {
+        avatar: chat.avatar,
         messages: [
             ...chat.items,
             ...(chat.pending

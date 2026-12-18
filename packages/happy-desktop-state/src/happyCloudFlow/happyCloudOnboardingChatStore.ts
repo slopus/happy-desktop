@@ -42,6 +42,7 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly server: HappyCloudOnboardingChatServer;
     /** The first read answered: until then the chat has nothing to show. */
     readonly loaded: boolean;
+    readonly avatar?: HappyCloudOnboardingChatRead["avatar"];
     readonly status: HappyCloudOnboardingChatStatus;
     /** Every item so far, in order, each once. */
     readonly items: readonly HappyCloudOnboardingChatItem[];
@@ -202,6 +203,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             ...snapshot,
             server: read.server,
             loaded: true,
+            avatar: read.avatar,
             status: read.status,
             setupUi: read.setupUi,
             items,

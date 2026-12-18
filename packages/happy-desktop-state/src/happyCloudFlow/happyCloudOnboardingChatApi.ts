@@ -17,6 +17,13 @@ import {
 /** Where a server's onboarding chat stands. */
 export type HappyCloudOnboardingChatStatus = "working" | "waiting" | "completable" | "completed";
 
+export type HappyCloudInterviewAvatar = "founder" | "happy";
+
+/** The server assigns the face. Older responses showed the founder. */
+export function happyCloudInterviewAvatarRead(body: unknown): HappyCloudInterviewAvatar {
+    return objectOf(body)?.avatar === "happy" ? "happy" : "founder";
+}
+
 /** The only setup destinations a finished interview can offer. */
 export type HappyCloudSetupAction = GenUiConnection;
 
@@ -56,6 +63,7 @@ export interface HappyCloudOnboardingChatServer {
 
 /** One read of the chat: the items after the cursor sent, and where it stands now. */
 export interface HappyCloudOnboardingChatRead {
+    readonly avatar: HappyCloudInterviewAvatar;
     readonly status: HappyCloudOnboardingChatStatus;
     readonly items: readonly HappyCloudOnboardingChatItem[];
     readonly input: HappyCloudOnboardingChatInput;
@@ -259,6 +267,7 @@ export function happyCloudOnboardingChatReadParse(
             (status === "completable" && input.kind === "none" && awaiting === null));
     // `input` counts only while the agent waits for it.
     return {
+        avatar: happyCloudInterviewAvatarRead(json),
         status,
         items,
         ...(setupUi ? { setupUi } : {}),

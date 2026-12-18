@@ -1,6 +1,7 @@
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type HTMLAttributes } from "react";
 import { AvatarPlaceholder } from "./AvatarPlaceholder";
+import { happyLogoBlackUrl } from "./assets";
 import { Icon, type IconName } from "./Icon";
 export type AvatarSize = "xs" | "sm" | "md" | "lg";
 export type AvatarType = "human" | "agent";
@@ -71,6 +72,7 @@ export function Avatar(props: AvatarProps) {
     const size = () => local.size ?? "md";
     const type = () => local.type ?? "human";
     const tone = () => local.tone ?? "slate";
+    const imageTheme = local.imageUrl === happyLogoBlackUrl ? "brand" : local.imageTheme;
     const placeholder =
         !local.imageUrl && !local.icon && local.placeholderSeed !== undefined
             ? local.placeholderSeed
@@ -81,7 +83,7 @@ export function Avatar(props: AvatarProps) {
             className={["happy-avatar", local.className].filter(Boolean).join(" ")}
             data-grayscale={local.grayscale ? "" : undefined}
             data-image={local.imageUrl ? "" : undefined}
-            data-image-theme={local.imageTheme}
+            data-image-theme={imageTheme}
             data-placeholder={placeholder === undefined ? undefined : ""}
             data-happy-desktop-ui="avatar"
             data-size={size()}
@@ -96,7 +98,7 @@ export function Avatar(props: AvatarProps) {
                 <img
                     className={[
                         "happy-avatar__image",
-                        local.imageTheme === "brand" ? "happy-brand-logo" : undefined,
+                        imageTheme === "brand" ? "happy-brand-logo" : undefined,
                     ]
                         .filter(Boolean)
                         .join(" ")}
