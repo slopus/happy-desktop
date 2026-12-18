@@ -2,6 +2,7 @@ import { useState } from "react";
 import { desktopContrast, phoneContrast, type PanelContrast } from "../core/contrast";
 import { paletteResolve } from "../core/palette";
 import type { PanelInput, PreviewInput } from "../core/previewInput";
+import { mockupRolesWithoutToken } from "../core/themeMap";
 import type { Theme } from "../core/themeValidate";
 import { DesktopPanel } from "./DesktopPanel";
 import { PastePanel } from "./PastePanel";
@@ -67,7 +68,11 @@ export function App(props: { input: PreviewInput; standalone: boolean }) {
 }
 
 function mapDetail(map: PreviewInput["maps"]["ios"]): string {
-    return `${map.placeholder ? "placeholder map" : "map"} ${map.source}`;
+    const untokened = mockupRolesWithoutToken(map);
+    return (
+        `map ${map.source}` +
+        (untokened.length > 0 ? ` · from the role, no app token yet: ${untokened.join(", ")}` : "")
+    );
 }
 
 function PanelLabel(props: { platform: string; input: PanelInput; detail: string }) {
@@ -95,15 +100,24 @@ function ContrastSummary(props: { contrast: readonly PanelContrast[]; notes: rea
         <aside className="contrast">
             <div className="contrast__title">Contrast (WCAG)</div>
             {props.contrast.map((panel) => {
-                const failures = panel.pairs.filter((pair) => !pair.pass);
+                const failures = panel.pairs.filter((pair) => pair.status === "fail");
+                const base = panel.pairs.filter((pair) => pair.status === "base");
                 return (
                     <div className="contrast__panel" key={panel.panel}>
                         <div
                             className="contrast__panel-title"
                             data-pass={failures.length === 0 ? "" : undefined}
                         >
-                            {names[panel.panel]}: {panel.pairs.length - failures.length}/
-                            {panel.pairs.length} pass
+                            {names[panel.panel]}:{" "}
+                            {failures.length === 0
+                                ? "no failures from this theme"
+                                : `${failures.length} caused by this theme`}
+                            {base.length > 0 ? (
+                                <span className="contrast__base">
+                                    {" "}
+                                    · {base.length} already below in the base defaults
+                                </span>
+                            ) : null}
                         </div>
                         {failures.map((pair) => (
                             <div className="contrast__failure" key={pair.label}>
@@ -114,7 +128,8 @@ function ContrastSummary(props: { contrast: readonly PanelContrast[]; notes: rea
                                     Aa
                                 </span>
                                 <span className="contrast__failure-text">
-                                    {pair.label} <b>{pair.ratio.toFixed(2)}</b> &lt; {pair.minimum}
+                                    {pair.label} <b>{pair.ratio.toFixed(2)}</b> &lt; {pair.minimum}{" "}
+                                    (base {pair.baseRatio.toFixed(2)})
                                 </span>
                             </div>
                         ))}

@@ -59,11 +59,17 @@ panel's own file beats `--settings`, and `--settings` beats the positional theme
 
 ## The maps
 
-`maps/theme-map.ios.json` and `maps/theme-map.android.json` are placeholders until the apps
-export their own (`"placeholder": true`, shown in the panel label). Their token values come
-from `happy-ios` (`HappyLayout/Tokens`, `DesignTokens.swift`) and `HappyColors.kt`; the roles
-are the harness's guesses. Pass an app's real export with `--ios-map` / `--android-map`, or
-replace the file. The shape:
+`maps/theme-map.ios.json` and `maps/theme-map.android.json` are byte-identical copies of the
+apps' own exports (`packages/happy-ios/theme-map.ios.json` and
+`packages/happy-android/theme-map.android.json` in the happy repository). Refresh them with:
+
+```bash
+packages/happy-theme-preview/scripts/sync-maps.sh [ios-branch] [android-branch]
+```
+
+It defaults to the branches the maps were made on (`happy/ios-custom-themes`,
+`custom-themes-android`); pass `main main` once they merge. `--ios-map` / `--android-map`
+point one run at another file. The shape:
 
 ```json
 {
@@ -79,6 +85,8 @@ replace the file. The shape:
 ```
 
 A token may be a name (it takes the role entry's `light` and `dark`) or an object with its own.
+A role the app has no token for yet (on iOS `agent-message-text`, for example) is drawn from
+the role itself and listed in the panel label and the contrast report, never an error.
 
 ## Contrast
 
@@ -86,6 +94,11 @@ The report measures the text-on-surface pairs each app paints (WCAG 2 ratio, tra
 colours laid over what is under them). The minimum is 4.5 for reading text and 3 for quiet
 text (placeholders, comments, section titles, line numbers) and for controls against their
 surroundings.
+
+Every pair is also measured under the base's defaults. A pair the theme pushes below its
+minimum is `FAIL`. A pair that already fails with no theme at all, and that the theme does
+not make worse, is `base`: the app's own default, listed separately so you see only the
+problems your theme caused.
 
 ## Examples
 
@@ -107,7 +120,7 @@ pnpm --dir packages/happy-theme-preview shot --settings packages/happy-theme-pre
 
 ## Known gaps
 
-- Desktop's own chat bubble paints from `--happy-messaging-own-background`, not the
-  `user-message-background` role, so a theme does not recolour it yet. The preview shows
-  Desktop as it renders.
+- Desktop's own chat bubble follows `user-message-background` / `user-message-text` only when
+  the theme sets them, else stays #006ee6 / white, as Desktop's `ThemeScope` does on the
+  custom-themes-desktop branch. The preview applies that rule itself until that branch lands.
 - The single HTML file is large (about 27 MB): the UI package's renderers come along.
