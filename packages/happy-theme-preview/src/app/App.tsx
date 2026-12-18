@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { desktopContrast, phoneContrast, type PanelContrast } from "../core/contrast";
+import type { ContrastSummaryView } from "../core/audit";
 import { paletteResolve } from "../core/palette";
 import type { PanelInput, PreviewInput } from "../core/previewInput";
 import { mockupRolesWithoutToken } from "../core/themeMap";
@@ -10,13 +10,12 @@ import { IosPanel } from "./ios/IosPanel";
 import { PastePanel } from "./PastePanel";
 
 /** The frame `shot` captures: Desktop, iPhone and Android side by side, and the contrast summary. */
-export function App(props: { input: PreviewInput; standalone: boolean }) {
+export function App(props: {
+    input: PreviewInput;
+    standalone: boolean;
+    contrast?: ContrastSummaryView;
+}) {
     const [input, setInput] = useState(props.input);
-    const contrast: PanelContrast[] = [
-        desktopContrast(input.panels.desktop.theme),
-        phoneContrast(input.panels.ios.theme, input.maps.ios),
-        phoneContrast(input.panels.android.theme, input.maps.android),
-    ];
     return (
         <div className="preview">
             {props.standalone ? <PastePanel maps={input.maps} onInput={setInput} /> : null}
@@ -31,7 +30,7 @@ export function App(props: { input: PreviewInput; standalone: boolean }) {
                         <DesktopPanel theme={input.panels.desktop.theme} />
                     </section>
                     <div className="preview__side">
-                        <ContrastSummary contrast={contrast} notes={input.notes} />
+                        <ContrastSummary contrast={props.contrast} notes={input.notes} />
                         <KeyRoles
                             themes={Object.values(input.panels).map((panel) => panel.theme)}
                         />
@@ -87,48 +86,62 @@ function PanelLabel(props: { platform: string; input: PanelInput; detail: string
     );
 }
 
-function ContrastSummary(props: { contrast: readonly PanelContrast[]; notes: readonly string[] }) {
-    const names = { desktop: "Desktop", ios: "iPhone", android: "Android" } as const;
+/**
+ * The contrast audit's summary, which `shot` measures before it takes the
+ * picture: each screen's failures at the level, and the worst few.
+ */
+function ContrastSummary(props: {
+    contrast: ContrastSummaryView | undefined;
+    notes: readonly string[];
+}) {
+    const contrast = props.contrast;
     return (
         <aside className="contrast">
-            <div className="contrast__title">Contrast (WCAG)</div>
-            {props.contrast.map((panel) => {
-                const failures = panel.pairs.filter((pair) => pair.status === "fail");
-                const base = panel.pairs.filter((pair) => pair.status === "base");
-                return (
-                    <div className="contrast__panel" key={panel.panel}>
-                        <div
-                            className="contrast__panel-title"
-                            data-pass={failures.length === 0 ? "" : undefined}
-                        >
-                            {names[panel.panel]}:{" "}
-                            {failures.length === 0
-                                ? "no failures from this theme"
-                                : `${failures.length} caused by this theme`}
-                            {base.length > 0 ? (
-                                <span className="contrast__base">
-                                    {" "}
-                                    · {base.length} already below in the base defaults
-                                </span>
-                            ) : null}
-                        </div>
-                        {failures.map((pair) => (
-                            <div className="contrast__failure" key={pair.label}>
-                                <span
-                                    className="contrast__swatch"
-                                    style={{ background: pair.background, color: pair.foreground }}
-                                >
-                                    Aa
-                                </span>
-                                <span className="contrast__failure-text">
-                                    {pair.label} <b>{pair.ratio.toFixed(2)}</b> &lt; {pair.minimum}{" "}
-                                    (base {pair.baseRatio.toFixed(2)})
-                                </span>
-                            </div>
-                        ))}
+            <div className="contrast__title">
+                Contrast ({contrast ? contrast.level : "not measured"})
+            </div>
+            {contrast ? null : (
+                <div className="contrast__note">
+                    Run <code>contrast</code> or <code>shot</code> to measure every screen.
+                </div>
+            )}
+            {contrast?.screens.map((screen) => (
+                <div className="contrast__panel" key={`${screen.platform}-${screen.screen}`}>
+                    <div
+                        className="contrast__panel-title"
+                        data-pass={screen.themeFailures === 0 ? "" : undefined}
+                    >
+                        {screen.platform} {screen.screen}:{" "}
+                        {screen.themeFailures === 0
+                            ? `passes ${contrast.level}`
+                            : `${screen.themeFailures} below ${contrast.level}`}
+                        <span className="contrast__base">
+                            {" "}
+                            · AAA {screen.aaaFailures}
+                            {screen.baseFailures > 0
+                                ? ` · ${screen.baseFailures} in the base defaults`
+                                : ""}
+                        </span>
                     </div>
-                );
-            })}
+                    {screen.worst.map((failure) => (
+                        <div className="contrast__failure" key={failure.number}>
+                            <span
+                                className="contrast__swatch"
+                                style={{
+                                    background: failure.background,
+                                    color: failure.foreground,
+                                }}
+                            >
+                                {failure.check === "text" ? "Aa" : "◼"}
+                            </span>
+                            <span className="contrast__failure-text">
+                                {failure.number}. {failure.label} <b>{failure.ratio.toFixed(2)}</b>{" "}
+                                &lt; {failure.minimum}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            ))}
             {props.notes.length > 0 ? (
                 <div className="contrast__notes">
                     <div className="contrast__panel-title">Notes</div>

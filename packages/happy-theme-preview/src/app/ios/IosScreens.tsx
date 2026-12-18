@@ -134,6 +134,21 @@ function T(props: {
     );
 }
 
+/** The contrast audit's names for a box: its kind, a label, and the mark it is part of. */
+type Audit = {
+    readonly kind?: "icon" | "control" | "panel" | "indicator" | "skip";
+    readonly label?: string;
+    readonly group?: string;
+};
+
+function auditProps(audit: Audit | undefined): Record<string, string | undefined> {
+    return {
+        "data-audit": audit?.kind,
+        "data-audit-label": audit?.label,
+        "data-audit-group": audit?.group,
+    };
+}
+
 /** A box at a frame, in points. */
 function B(props: {
     x: number;
@@ -144,6 +159,8 @@ function B(props: {
     fill?: IosToken;
     radius?: number;
     style?: CSSProperties;
+    /** What the contrast audit measures it as, where the DOM cannot say (`contrastCollect.ts`). */
+    audit?: Audit;
     children?: ReactNode;
 }) {
     const place = at(props.x, props.y);
@@ -154,6 +171,7 @@ function B(props: {
     return (
         <span
             className={["ios-b", props.className].filter(Boolean).join(" ")}
+            {...auditProps(props.audit)}
             style={{
                 background: props.fill ? ink(props.fill) : undefined,
                 borderRadius: props.radius,
@@ -189,11 +207,11 @@ function G(props: { name: IoniconName; size: number; cx: number; cy: number; col
 /** iOS draws the time and its own icons in SF Pro; `compare` masks them. */
 function StatusBar() {
     return (
-        <div className="ios-status">
+        <div className="ios-status" data-audit-label="status bar">
             <T base={36.5} color="Palette.text" face="system" size={17} weight={600} x={51}>
                 9:41
             </T>
-            <span className="ios-status__icons">
+            <span className="ios-status__icons" data-audit="skip">
                 <span className="ios-status__bars">
                     <i />
                     <i />
@@ -207,9 +225,16 @@ function StatusBar() {
 }
 
 /** One of the bar's round glass buttons (iOS 26's `UIBarButtonItem`). */
-function GlassButton(props: { x: number; y: number; size: number; children?: ReactNode }) {
+function GlassButton(props: {
+    x: number;
+    y: number;
+    size: number;
+    label: string;
+    children?: ReactNode;
+}) {
     return (
         <B
+            audit={{ kind: "control", label: props.label }}
             className="ios-glass"
             h={props.size}
             radius={props.size / 2}
@@ -265,6 +290,7 @@ function Home() {
                         />
                     ) : null}
                     <B
+                        audit={{ kind: "panel", label: `${section.title} card` }}
                         fill="Palette.groupedCard"
                         h={section.rows.length * ROW}
                         radius={26}
@@ -282,8 +308,9 @@ function Home() {
                     ))}
                 </div>
             ))}
-            <B className="ios-dock-fade" h={126} w={402} x={0} y={748} />
+            <B audit={{ kind: "skip" }} className="ios-dock-fade" h={126} w={402} x={0} y={748} />
             <B
+                audit={{ kind: "control", label: "search field" }}
                 className="ios-glass ios-glass--dock ios-dock-search"
                 h={48}
                 radius={24}
@@ -291,15 +318,24 @@ function Home() {
                 x={28}
                 y={798}
             >
-                <span className="ios-dock-glow" />
+                <span className="ios-dock-glow" data-audit="skip" />
             </B>
             <G color="UIKit.dockGlyph" cx={50.33} cy={821.67} name="search" size={22} />
             <T base={828.2} color="UIKit.placeholder" face="system" size={17} x={68.67}>
                 Search
             </T>
-            <B className="ios-glass ios-glass--dock" h={48} radius={24} w={48} x={266} y={798} />
+            <B
+                audit={{ kind: "control", label: "voice button" }}
+                className="ios-glass ios-glass--dock"
+                h={48}
+                radius={24}
+                w={48}
+                x={266}
+                y={798}
+            />
             <G color="UIKit.dockGlyph" cx={290} cy={822} name="mic" size={22} />
             <B
+                audit={{ kind: "control", label: "compose button" }}
                 fill="Palette.roundButtonFill"
                 h={48}
                 radius={24}
@@ -309,10 +345,18 @@ function Home() {
                 className="ios-dock-compose"
             />
             <G color="Palette.roundButtonText" cx={350} cy={822} name="create-outline" size={22} />
-            <GlassButton size={44} x={16} y={62}>
-                <span className="ios-menu-glyph" />
+            <GlassButton label="menu button" size={44} x={16} y={62}>
+                <span className="ios-menu-glyph" data-audit="icon" data-audit-label="menu" />
             </GlassButton>
-            <B className="ios-glass" h={44} radius={22} w={241} x={80.33} y={62} />
+            <B
+                audit={{ kind: "control", label: "server picker" }}
+                className="ios-glass"
+                h={44}
+                radius={22}
+                w={241}
+                x={80.33}
+                y={62}
+            />
             <img
                 alt=""
                 className="ios-b"
@@ -323,7 +367,7 @@ function Home() {
                 {IOS_COMPUTER}
             </T>
             <G color="Palette.textSecondary" cx={300.5} cy={83.83} name="chevron-down" size={15} />
-            <GlassButton size={44} x={342} y={62} />
+            <GlassButton label="call button" size={44} x={342} y={62} />
             <G color="UIKit.barGlyph" cx={364} cy={84} name="call" size={22} />
         </>
     );
@@ -379,6 +423,10 @@ function Braille(props: { x: number; y: number }) {
             {[0, 1].flatMap((column) =>
                 rows.map((top, index) => (
                     <B
+                        audit={{
+                            group: `braille-${props.y}`,
+                            label: "working signal (braille)",
+                        }}
                         className="ios-braille-dot"
                         fill="Palette.rowText"
                         h={2}
@@ -402,6 +450,7 @@ function Chat() {
         <>
             {/* The person's message: ChatBox 16, the bubble's depth a 1-point shadow. */}
             <B
+                audit={{ kind: "panel", label: "your message's bubble" }}
                 className="ios-bubble"
                 fill="Palette.ownBubble"
                 h={52.33}
@@ -416,11 +465,24 @@ function Chat() {
             <T base={408.14} color="Palette.ownBubbleMeta" face="system" size={11} x={323}>
                 {IOS_CHAT.userTime}
             </T>
-            <span className="ios-ticks" style={{ left: 368, top: 399.67 }} />
+            <span
+                className="ios-ticks"
+                data-audit="icon"
+                data-audit-label="delivery ticks"
+                style={{ left: 368, top: 399.67 }}
+            />
             <T base={446.21} color="Palette.textSecondary" face="plexMono" size={11} x={16}>
                 Hide traces
             </T>
-            <B fill="Palette.inputPlaceholder" h={2} radius={1} w={2} x={95} y={440.33} />
+            <B
+                audit={{ kind: "icon", label: "traces dot" }}
+                fill="Palette.inputPlaceholder"
+                h={2}
+                radius={1}
+                w={2}
+                x={95}
+                y={440.33}
+            />
             <T base={446.21} color="Palette.textSecondary" face="plexMono" size={11} x={103}>
                 1 tool
             </T>
@@ -430,11 +492,27 @@ function Chat() {
             <T base={500.46} color="Palette.text" size={16} x={16}>
                 <u className="ios-link">contrast report</u> passes.
             </T>
-            <B fill="Palette.surfaceHighest" h={96} radius={8} w={370} x={16} y={513.33} />
+            <B
+                audit={{ kind: "panel", label: "code block" }}
+                fill="Palette.surfaceHighest"
+                h={96}
+                radius={8}
+                w={370}
+                x={16}
+                y={513.33}
+            />
             <T base={533.97} color="Palette.textSecondary" face="plexMono" size={12} x={32}>
                 ts
             </T>
-            <B fill="Palette.surfaceHighest" h={24} radius={6} w={24} x={356} y={519.33} />
+            <B
+                audit={{ kind: "control", label: "copy button" }}
+                fill="Palette.surfaceHighest"
+                h={24}
+                radius={6}
+                w={24}
+                x={356}
+                y={519.33}
+            />
             <G color="Palette.textSecondary" cx={368} cy={531.33} name="copy-outline" size={16} />
             <T base={569.69} color="Palette.syntaxDefault" face="plexMono" size={14} x={32}>
                 <b style={{ color: ink("Palette.syntaxKeyword"), fontWeight: 600 }}>const</b> accent{" "}
@@ -473,7 +551,15 @@ function Chat() {
                 {IOS_CHAT.completed}
             </T>
             {/* AgentInputCardView: the frosted card, 30 round, a hairline rim. */}
-            <B className="ios-composer" h={102.67} radius={30} w={386} x={8} y={729.33} />
+            <B
+                audit={{ kind: "control", label: "message field" }}
+                className="ios-composer"
+                h={102.67}
+                radius={30}
+                w={386}
+                x={8}
+                y={729.33}
+            />
             <T base={766.67} color="Palette.inputPlaceholder" face="plex" size={16} x={26.33}>
                 {IOS_CHAT.placeholder}
             </T>
@@ -487,12 +573,28 @@ function Chat() {
             <T base={808.25} color="Palette.text" face="plex" size={14} x={280.67}>
                 {IOS_CHAT.effort}
             </T>
-            <B fill="UIKit.composerControl" h={42} radius={21} w={42} x={341.67} y={781.67} />
+            <B
+                audit={{ kind: "control", label: "voice button" }}
+                fill="UIKit.composerControl"
+                h={42}
+                radius={21}
+                w={42}
+                x={341.67}
+                y={781.67}
+            />
             <G color="Palette.text" cx={362.67} cy={802.67} name="mic-outline" size={16} />
-            <GlassButton size={44} x={16} y={62}>
-                <span className="ios-back-glyph" />
+            <GlassButton label="back button" size={44} x={16} y={62}>
+                <span className="ios-back-glyph" data-audit="icon" data-audit-label="back" />
             </GlassButton>
-            <B className="ios-glass ios-glass--capsule" h={44} radius={22} w={178} x={112} y={62} />
+            <B
+                audit={{ kind: "control", label: "title" }}
+                className="ios-glass ios-glass--capsule"
+                h={44}
+                radius={22}
+                w={178}
+                x={112}
+                y={62}
+            />
             <T
                 vibrant
                 align="center"
@@ -518,7 +620,7 @@ function Chat() {
             >
                 {IOS_CHAT.subtitle}
             </T>
-            <GlassButton size={44} x={342} y={62} />
+            <GlassButton label="new chat button" size={44} x={342} y={62} />
             <G color="UIKit.barGlyph" cx={364} cy={84} name="create-outline" size={22} />
         </>
     );
@@ -550,6 +652,7 @@ function Appearance(props: { theme: Theme }) {
     return (
         <>
             <B
+                audit={{ kind: "panel", label: "appearance card" }}
                 fill="Palette.settingsCard"
                 h={choices.length * 52}
                 radius={26}
@@ -594,7 +697,15 @@ function Appearance(props: { theme: Theme }) {
             })}
             {toggles.map(({ toggle, top, footer }) => (
                 <div key={toggle.title}>
-                    <B fill="Palette.settingsCard" h={52} radius={26} w={370} x={16} y={top} />
+                    <B
+                        audit={{ kind: "panel", label: `${toggle.title} card` }}
+                        fill="Palette.settingsCard"
+                        h={52}
+                        radius={26}
+                        w={370}
+                        x={16}
+                        y={top}
+                    />
                     <B fill={toggle.tile} h={30} radius={8} w={30} x={32} y={top + 11} />
                     <G
                         color="Palette.settingsGlyph"
@@ -607,6 +718,7 @@ function Appearance(props: { theme: Theme }) {
                         {toggle.title}
                     </T>
                     <B
+                        audit={{ kind: "control", label: `${toggle.title} switch` }}
                         fill={toggle.on ? "UIKit.switchOn" : "UIKit.switchOff"}
                         h={28}
                         radius={14}
@@ -615,6 +727,7 @@ function Appearance(props: { theme: Theme }) {
                         y={top + 12}
                     />
                     <B
+                        audit={{ kind: "indicator", label: `${toggle.title} switch thumb` }}
                         className="ios-switch-thumb"
                         fill="UIKit.switchThumb"
                         h={24}
@@ -639,8 +752,8 @@ function Appearance(props: { theme: Theme }) {
                         : null}
                 </div>
             ))}
-            <GlassButton size={44} x={16} y={62}>
-                <span className="ios-back-glyph" />
+            <GlassButton label="back button" size={44} x={16} y={62}>
+                <span className="ios-back-glyph" data-audit="icon" data-audit-label="back" />
             </GlassButton>
             <T
                 base={90.71}

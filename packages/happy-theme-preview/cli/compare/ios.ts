@@ -38,8 +38,9 @@ export function iosCompareSet(): CompareSet {
             "maps/theme-map.android.json",
         ),
     };
-    // The example by its name in the package: the harness copied it byte for byte.
-    const custom = `examples/${manifest.customTheme.source.split("/").at(-1)}`;
+    // The theme exactly as the harness carried it when the references were
+    // captured; the example itself has changed since (`references/themes/`).
+    const custom = `references/themes/${manifest.customTheme.source.split("/").at(-1)}`;
     const references: CompareReference[] = manifest.screens.map((entry) => ({
         name: entry.file.replace(/\.png$/u, ""),
         png: resolve(root, entry.file),

@@ -1,294 +1,107 @@
-import { paletteResolve, themeBuiltIn } from "./palette";
-import { mockupColors, type MockupElement, type ThemeMap } from "./themeMap";
-import type { Theme } from "./themeValidate";
-
 /**
- * WCAG 2 contrast of the text-on-surface pairs each app actually paints. A
- * translucent surface is laid over the panel's floor, and translucent text
- * over its surface, before measuring, as the screen would show them.
+ * WCAG 2 contrast: relative luminance, the ratio, compositing a translucent
+ * colour over what is under it, and the minimum each kind of element needs at
+ * each level.
  *
- * Thresholds: 4.5 for reading text (WCAG AA), 3 for quiet text that is not
- * read as content (placeholders, comments, section titles, line numbers) and
- * for controls (WCAG 1.4.11 non-text contrast).
+ * - Text (1.4.3 AA, 1.4.6 AAA): 4.5 and 7, or 3 and 4.5 for large text (at
+ *   least 24 px, or 18.66 px at weight 700 or more).
+ * - Non-text (1.4.11): icons, control boundaries and state indicators need 3
+ *   against what is next to them. WCAG has no AAA here; the audit's AAA asks
+ *   4.5, an "enhanced" level of its own.
+ * - Panels: WCAG does not ask surfaces to contrast. A panel under 1.1 against
+ *   its parent surface, with no divider or border at 3 between them, is
+ *   "indistinct": a warning counted under AAA only.
  */
-export type ContrastPair = {
-    readonly label: string;
-    readonly foreground: string;
-    readonly background: string;
-    /** The role or element names, for the report. */
-    readonly foregroundName: string;
-    readonly backgroundName: string;
-    readonly ratio: number;
-    readonly minimum: number;
-    readonly pass: boolean;
-    /** The same pair under the base's defaults (a theme with no colours). */
-    readonly baseRatio: number;
-    /**
-     * `fail` only for a problem the theme caused. A pair that is already below
-     * its minimum in the base's defaults, and that the theme did not make worse,
-     * is `base`: the app's own default, not this theme's doing.
-     */
-    readonly status: "pass" | "fail" | "base";
-};
+export type Rgb = readonly [number, number, number];
+/** Red, green and blue 0–255, alpha 0–1. */
+export type Rgba = readonly [number, number, number, number];
 
-export type PanelContrast = {
-    readonly panel: "desktop" | "ios" | "android";
-    readonly pairs: readonly ContrastPair[];
-};
+export type ContrastLevel = "aa" | "aaa";
+export const CONTRAST_LEVELS: readonly ContrastLevel[] = ["aa", "aaa"];
 
-const TEXT = 4.5;
-const QUIET = 3;
+/** What an element is checked as. */
+export type ContrastCheck = "text" | "non-text" | "panel";
 
-type PairSpec<Name extends string> = readonly [
-    label: string,
-    foreground: Name,
-    background: Name,
-    minimum: number,
-];
+/** The minimum at each level; `null` where the level asks nothing. */
+export type ContrastRequirement = { readonly aa: number | null; readonly aaa: number };
 
-const DESKTOP_PAIRS: readonly PairSpec<string>[] = [
-    ["Main text on surface", "text", "surface", TEXT],
-    ["Agent message on surface", "agent-message-text", "surface", TEXT],
-    ["Secondary text on surface", "text-secondary", "surface", TEXT],
-    ["Text on the floor (sidebar)", "text", "groupped-background", TEXT],
-    ["Secondary text on the floor", "text-secondary", "groupped-background", TEXT],
-    ["Section title on the floor", "groupped-section-title", "groupped-background", QUIET],
-    ["Selected row text", "text", "surface-selected", TEXT],
-    ["Accent link on surface", "text-link", "surface", TEXT],
-    ["Accent on the floor", "text-link", "groupped-background", QUIET],
-    ["Header text on header", "header-tint", "header-background", TEXT],
-    ["Own bubble text", "own-bubble-text", "own-bubble-background", TEXT],
-    ["Composer text", "input-text", "input-background", TEXT],
-    ["Composer placeholder", "input-placeholder", "input-background", QUIET],
-    ["Send arrow on send button", "composer-send-icon", "composer-send-background", QUIET],
-    ["Primary button label", "button-primary-tint", "button-primary-background", TEXT],
-    ["Primary button against surface", "button-primary-background", "surface", QUIET],
-    ["Secondary button label", "button-secondary-tint", "surface-high", TEXT],
-    ["Destructive text on surface", "text-destructive", "surface", TEXT],
-    ["Code keyword on code block", "code-keyword", "surface-high", TEXT],
-    ["Code string on code block", "code-string", "surface-high", TEXT],
-    ["Code comment on code block", "code-comment", "surface-high", QUIET],
-    ["Diff context text", "diff-context-text", "diff-context-bg", TEXT],
-    ["Diff added text", "diff-added-text", "diff-added-bg", TEXT],
-    ["Diff removed text", "diff-removed-text", "diff-removed-bg", TEXT],
-    ["Diff hunk header", "diff-hunk-header-text", "diff-hunk-header-bg", TEXT],
-    ["Diff line numbers", "diff-line-number-text", "diff-line-number-bg", QUIET],
-    ["Terminal output", "terminal-stdout", "terminal-background", TEXT],
-    ["Switch on against surface", "switch-track-active", "surface", QUIET],
-];
+export const TEXT_AA = 4.5;
+export const TEXT_AAA = 7;
+export const LARGE_TEXT_AA = 3;
+export const LARGE_TEXT_AAA = 4.5;
+export const NON_TEXT_AA = 3;
+/** Not WCAG: the audit's own stricter level for non-text, reported as AAA. */
+export const NON_TEXT_ENHANCED = 4.5;
+/** A panel under this against its parent surface is indistinct. */
+export const PANEL_DISTINCT = 1.1;
+/** A divider or border at least this strong separates two surfaces. */
+export const SEPARATOR = 3;
 
-const PHONE_PAIRS: readonly PairSpec<MockupElement>[] = [
-    ["Row text on the floor", "rowText", "floor", TEXT],
-    ["Open row text on its fill", "rowTextActive", "rowSelected", TEXT],
-    ["Section title on the floor", "sectionTitle", "floor", QUIET],
-    ["Accent on the floor", "accent", "floor", QUIET],
-    ["Header text on header", "headerTint", "headerBackground", TEXT],
-    ["Agent message on chat", "agentText", "chatGround", TEXT],
-    ["Agent event on chat", "agentEvent", "chatGround", QUIET],
-    ["User bubble text", "userText", "userBubble", TEXT],
-    ["Accent link on chat", "accent", "chatGround", TEXT],
-    ["Composer text", "composerText", "composerFill", TEXT],
-    ["Composer placeholder", "composerPlaceholder", "composerFill", QUIET],
-    ["Send arrow on send button", "sendIcon", "sendFill", QUIET],
-    ["Primary button label", "primaryInk", "primaryFill", TEXT],
-    ["Primary button against chat", "primaryFill", "chatGround", QUIET],
-    ["Code text on code block", "syntaxDefault", "codeGround", TEXT],
-    ["Code keyword on code block", "syntaxKeyword", "codeGround", TEXT],
-    ["Code comment on code block", "syntaxComment", "codeGround", QUIET],
-    ["Diff added text", "diffAddedText", "diffAddedBg", TEXT],
-    ["Diff removed text", "diffRemovedText", "diffRemovedBg", TEXT],
-    ["Diff context text", "diffContextText", "diffContextBg", TEXT],
-    ["Settings row title on card", "settingsText", "settingsCard", TEXT],
-    ["Settings value on card", "settingsSecondary", "settingsCard", TEXT],
-    ["Destructive row on card", "destructive", "settingsCard", TEXT],
-    ["Switch on against card", "switchOn", "settingsCard", QUIET],
-];
-
-/** Desktop's own chat bubble when the theme leaves it alone (`--happy-messaging-own-*`). */
-export const DESKTOP_OWN_BUBBLE = { background: "#006ee6", text: "#ffffff" } as const;
-
-/**
- * Every colour Desktop paints, by role, plus its own bubble: the messaging
- * colours, which follow `user-message-background` and `user-message-text`
- * only when the theme sets them (happy-desktop-ui `ThemeScope`).
- */
-export function desktopColors(theme: Theme): Readonly<Record<string, string>> {
-    return {
-        ...paletteResolve(theme),
-        "own-bubble-background":
-            theme.colors["user-message-background"] ?? DESKTOP_OWN_BUBBLE.background,
-        "own-bubble-text": theme.colors["user-message-text"] ?? DESKTOP_OWN_BUBBLE.text,
-    };
+/** WCAG's large text: 18 pt (24 CSS px), or 14 pt (18.66 px) bold. */
+export function textLarge(size: number, weight: number): boolean {
+    return size >= 24 || (size >= 18.66 && weight >= 700);
 }
 
-export function desktopContrast(theme: Theme): PanelContrast {
-    const measure = (candidate: Theme) => {
-        const colors = desktopColors(candidate);
-        const floor = flatten(
-            colors["groupped-background"]!,
-            candidate.base === "dark" ? BLACK : WHITE,
-        );
-        return DESKTOP_PAIRS.map(([, fg, bg]) => ({
-            foreground: colors[fg]!,
-            background: colors[bg]!,
-            ratio: ratioOn(colors[fg]!, colors[bg]!, floor),
-        }));
-    };
-    const base = measure(themeBuiltIn(theme.base));
-    return {
-        panel: "desktop",
-        pairs: measure(theme).map((measured, index) => {
-            const [label, fg, bg, minimum] = DESKTOP_PAIRS[index]!;
-            return pairBuild(label, measured, fg, bg, minimum, base[index]!.ratio);
-        }),
-    };
+export function contrastRequirement(check: ContrastCheck, large = false): ContrastRequirement {
+    if (check === "text")
+        return large ? { aa: LARGE_TEXT_AA, aaa: LARGE_TEXT_AAA } : { aa: TEXT_AA, aaa: TEXT_AAA };
+    if (check === "non-text") return { aa: NON_TEXT_AA, aaa: NON_TEXT_ENHANCED };
+    return { aa: null, aaa: PANEL_DISTINCT };
 }
 
-export function phoneContrast(theme: Theme, map: ThemeMap): PanelContrast {
-    const measure = (candidate: Theme) => {
-        const colors = mockupColors(candidate, map);
-        const floor = flatten(colors.floor.color, candidate.base === "dark" ? BLACK : WHITE);
-        return PHONE_PAIRS.map(([, fg, bg]) => ({
-            foreground: colors[fg].color,
-            background: colors[bg].color,
-            ratio: ratioOn(colors[fg].color, colors[bg].color, floor),
-        }));
-    };
-    const colors = mockupColors(theme, map);
-    const name = (element: MockupElement) => `${element} (${colors[element].role})`;
-    const base = measure(themeBuiltIn(theme.base));
-    return {
-        panel: map.platform,
-        pairs: measure(theme).map((measured, index) => {
-            const [label, fg, bg, minimum] = PHONE_PAIRS[index]!;
-            return pairBuild(label, measured, name(fg), name(bg), minimum, base[index]!.ratio);
-        }),
-    };
+/** The levels a ratio falls short of. */
+export function levelsFailed(ratio: number, required: ContrastRequirement): ContrastLevel[] {
+    return CONTRAST_LEVELS.filter((level) => {
+        const minimum = required[level];
+        return minimum !== null && ratio < minimum;
+    });
 }
-
-function ratioOn(foreground: string, background: string, floor: Rgb): number {
-    const under = flatten(background, floor);
-    return contrastRatio(flatten(foreground, under), under);
-}
-
-function pairBuild(
-    label: string,
-    measured: { foreground: string; background: string; ratio: number },
-    foregroundName: string,
-    backgroundName: string,
-    minimum: number,
-    baseRatio: number,
-): ContrastPair {
-    const pass = measured.ratio >= minimum;
-    // Rounded to the report's two places, so an untouched pair always matches its base.
-    const notWorse = Math.round(measured.ratio * 100) >= Math.round(baseRatio * 100);
-    return {
-        label,
-        ...measured,
-        foregroundName,
-        backgroundName,
-        minimum,
-        pass,
-        baseRatio,
-        status: pass ? "pass" : baseRatio < minimum && notWorse ? "base" : "fail",
-    };
-}
-
-type Rgb = readonly [number, number, number];
-const WHITE: Rgb = [255, 255, 255];
-const BLACK: Rgb = [0, 0, 0];
 
 /** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` as red, green, blue and alpha 0–1. */
-export function hexParse(hex: string): readonly [number, number, number, number] {
+export function hexParse(hex: string): Rgba {
     let digits = hex.slice(1);
     if (digits.length <= 4) digits = [...digits].map((digit) => digit + digit).join("");
     const channel = (index: number) => Number.parseInt(digits.slice(index * 2, index * 2 + 2), 16);
     return [channel(0), channel(1), channel(2), digits.length === 8 ? channel(3) / 255 : 1];
 }
 
-function flatten(hex: string, under: Rgb): Rgb {
-    const [red, green, blue, alpha] = hexParse(hex);
+export function hexFormat(color: Rgb | Rgba): string {
+    const hex = (value: number) =>
+        Math.round(Math.min(255, Math.max(0, value)))
+            .toString(16)
+            .padStart(2, "0");
+    const alpha = color.length === 4 && color[3] < 0.999 ? hex(color[3] * 255) : "";
+    return `#${hex(color[0])}${hex(color[1])}${hex(color[2])}${alpha}`;
+}
+
+/** `color` laid over the opaque `under`. */
+export function composite(color: Rgba, under: Rgb): Rgb {
+    const alpha = color[3];
     return [
-        red * alpha + under[0] * (1 - alpha),
-        green * alpha + under[1] * (1 - alpha),
-        blue * alpha + under[2] * (1 - alpha),
+        color[0] * alpha + under[0] * (1 - alpha),
+        color[1] * alpha + under[1] * (1 - alpha),
+        color[2] * alpha + under[2] * (1 - alpha),
     ];
 }
 
-function luminance(rgb: Rgb): number {
-    const linear = rgb.map((value) => {
-        const channel = value / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
+const LINEAR = Array.from({ length: 256 }, (_, value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+});
+
+function linear(value: number): number {
+    const rounded = Math.round(value);
+    if (rounded === value && rounded >= 0 && rounded <= 255) return LINEAR[rounded]!;
+    const channel = Math.min(255, Math.max(0, value)) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
 }
 
-export function contrastRatio(a: Rgb, b: Rgb): number {
-    const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [
-        number,
-        number,
-    ];
-    return (lighter + 0.05) / (darker + 0.05);
+export function luminance(rgb: Rgb | Rgba): number {
+    return 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]);
 }
 
-/** The Markdown report written next to the PNG. */
-export function contrastReport(
-    panels: readonly { contrast: PanelContrast; title: string; untokened?: readonly string[] }[],
-): string {
-    const lines: string[] = ["# Theme contrast report", ""];
-    const pick = (status: ContrastPair["status"]) =>
-        panels.flatMap((panel) =>
-            panel.contrast.pairs
-                .filter((pair) => pair.status === status)
-                .map((pair) => ({ panel, pair })),
-        );
-    const failures = pick("fail");
-    const base = pick("base");
-    const describe = ({ panel, pair }: (typeof failures)[number]) =>
-        `${panel.contrast.panel}: ${pair.label}: ${pair.ratio.toFixed(2)} < ${pair.minimum} ` +
-        `(\`${pair.foregroundName}\` ${pair.foreground} on \`${pair.backgroundName}\` ${pair.background})`;
-    lines.push(
-        failures.length === 0
-            ? "**This theme causes no contrast failures.**"
-            : `**${failures.length} pair${failures.length === 1 ? "" : "s"} below the minimum because of this theme:**`,
-        "",
-    );
-    for (const failure of failures)
-        lines.push(
-            `- FAIL ${describe(failure)} (base default ${failure.pair.baseRatio.toFixed(2)})`,
-        );
-    if (failures.length > 0) lines.push("");
-    if (base.length > 0) {
-        lines.push(
-            `${base.length} pair${base.length === 1 ? " is" : "s are"} already below the minimum in the base's own defaults, and this theme does not make ${base.length === 1 ? "it" : "them"} worse. Not your theme's doing; fix only if you want to:`,
-            "",
-            ...base.map((entry) => `- base ${describe(entry)}`),
-            "",
-        );
-    }
-    lines.push(
-        "Minimums: 4.5 for reading text (WCAG AA), 3 for quiet text (placeholders, comments, section titles, line numbers) and controls.",
-        "`base` marks a pair that fails the same way with no theme at all.",
-        "",
-    );
-    for (const panel of panels) {
-        lines.push(
-            `## ${panel.title}`,
-            "",
-            "| | Pair | Ratio | Base | Min | Foreground | Background |",
-            "|---|---|---|---|---|---|---|",
-        );
-        for (const pair of panel.contrast.pairs)
-            lines.push(
-                `| ${pair.status === "fail" ? "**FAIL**" : pair.status} | ${pair.label} | ${pair.ratio.toFixed(2)} | ${pair.baseRatio.toFixed(2)} | ${pair.minimum} | ` +
-                    `\`${pair.foregroundName}\` ${pair.foreground} | \`${pair.backgroundName}\` ${pair.background} |`,
-            );
-        lines.push("");
-        if (panel.untokened && panel.untokened.length > 0)
-            lines.push(
-                `Drawn from the role because the app has no token for it yet: ${panel.untokened.map((role) => `\`${role}\``).join(", ")}.`,
-                "",
-            );
-    }
-    return lines.join("\n");
+export function contrastRatio(a: Rgb | Rgba, b: Rgb | Rgba): number {
+    const first = luminance(a);
+    const second = luminance(b);
+    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }

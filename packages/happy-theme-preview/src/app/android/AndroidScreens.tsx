@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import gruvbox from "../../../examples/gruvbox-dark.json";
+import gruvbox from "../../../references/themes/gruvbox-dark.json";
 import { themeBuiltIn } from "../../core/palette";
 import type { ThemeMap } from "../../core/themeMap";
 import type { Theme } from "../../core/themeValidate";
@@ -64,11 +64,16 @@ const ION = {
     settingsOutline: 0xf56c,
 } as const;
 
+const ION_NAME: ReadonlyMap<number, string> = new Map(
+    Object.entries(ION).map(([name, code]) => [code, name]),
+);
+
 /** `GlyphIcon`: the glyph at [size] sp on a [size] line, centred in a [size] dp box. */
 function Glyph(props: { code: number; size: number; x: number; y: number; color: string }) {
     return (
         <span
             className="a-glyph"
+            data-audit-label={ION_NAME.get(props.code)}
             style={{
                 left: props.x,
                 top: props.y,
@@ -101,6 +106,7 @@ function MaterialSymbol(props: {
     return (
         <svg
             className="a-abs"
+            data-audit-label={Object.entries(SYMBOL).find(([, path]) => path === props.path)?.[0]}
             height={props.size}
             style={{ left: props.x, top: props.y }}
             viewBox="0 0 24 24"
@@ -173,10 +179,25 @@ function Words(props: {
     );
 }
 
-function Box(props: { x: number; y: number; w: number; h: number; style?: CSSProperties }) {
+/** What the contrast audit measures a box as, where the DOM cannot say (`contrastCollect.ts`). */
+type Audit = {
+    readonly kind: "icon" | "control" | "panel" | "indicator" | "skip";
+    readonly label?: string;
+};
+
+function Box(props: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    style?: CSSProperties;
+    audit?: Audit;
+}) {
     return (
         <div
             className="a-abs"
+            data-audit={props.audit?.kind}
+            data-audit-label={props.audit?.label}
             style={{ left: props.x, top: props.y, width: props.w, height: props.h, ...props.style }}
         />
     );
@@ -209,7 +230,7 @@ function Home() {
         { top: 360, title: "Recent", add: true, rows: HOME_ROWS.slice(2) },
     ];
     return (
-        <div className="a-ground" style={{ background: "var(--a-surface)" }}>
+        <div className="a-ground" data-audit="floor" style={{ background: "var(--a-surface)" }}>
             {/* The bar: the account's avatar, its name, search and settings, 16 further in than a plain bar. */}
             <img
                 alt=""
@@ -246,6 +267,7 @@ function Home() {
                         />
                     ) : null}
                     <Box
+                        audit={{ kind: "panel", label: `${card.title ?? "Artifacts"} card` }}
                         h={card.rows.length * ROW}
                         style={{ background: "var(--a-surfaceHigh)", borderRadius: 26 }}
                         w={CARD_W}
@@ -259,6 +281,7 @@ function Home() {
                                 {"place" in row ? (
                                     <>
                                         <Box
+                                            audit={{ kind: "skip" }}
                                             h={30}
                                             style={{
                                                 background: "var(--a-purpleFill)",
@@ -301,6 +324,7 @@ function Home() {
                                 </Words>
                                 {"unread" in row ? (
                                     <Box
+                                        audit={{ kind: "icon", label: "unread dot" }}
                                         h={10}
                                         style={{
                                             background: "var(--a-unreadDot)",
@@ -327,6 +351,7 @@ function Home() {
             ))}
             {/* Compose: Material's FAB, 56 and 16 round on the highest surface, 16 from the corner. */}
             <Box
+                audit={{ kind: "control", label: "compose button" }}
                 h={56}
                 style={{
                     background: "var(--a-surfaceHighest)",
@@ -346,12 +371,13 @@ function Home() {
 
 function Conversation() {
     return (
-        <div className="a-ground" style={{ background: "var(--a-surface)" }}>
+        <div className="a-ground" data-audit="floor" style={{ background: "var(--a-surface)" }}>
             <MaterialSymbol color="var(--a-text)" path={SYMBOL.arrowBack} size={24} x={16} y={20} />
             <Words color="var(--a-text)" line={28} size={22} x={56} y={10}>
                 Theme preview harness
             </Words>
             <Box
+                audit={{ kind: "icon", label: "online dot" }}
                 h={6}
                 style={{ background: "var(--a-statusConnected)", borderRadius: 3 }}
                 w={6}
@@ -365,6 +391,7 @@ function Conversation() {
 
             {/* The reader's own bubble (`PeerSpec`): 16 round, 11 in, 16/24, its time and checks at its foot. */}
             <Box
+                audit={{ kind: "panel", label: "your message's bubble" }}
                 h={59}
                 style={{
                     background: "var(--a-ownBubble)",
@@ -383,6 +410,7 @@ function Conversation() {
             </Words>
             <svg
                 className="a-abs"
+                data-audit-label="delivery ticks"
                 height={15}
                 style={{ left: 372, top: 543 }}
                 viewBox="0 0 18 15"
@@ -413,6 +441,7 @@ function Conversation() {
                 <span className="a-link">contrast report</span>.
             </Words>
             <Box
+                audit={{ kind: "panel", label: "code block" }}
                 h={96.33}
                 style={{ background: "var(--a-surfaceHighest)", borderRadius: 8 }}
                 w={379}
@@ -465,6 +494,7 @@ function Conversation() {
 
             {/* The composer: a 48 glass pill 12 in, "+", the placeholder, and Send waiting (text-secondary at 45%). */}
             <Box
+                audit={{ kind: "control", label: "message field" }}
                 h={48}
                 style={{
                     background:
@@ -481,6 +511,7 @@ function Conversation() {
                 Type a message ...
             </Words>
             <Box
+                audit={{ kind: "control", label: "send button" }}
                 h={36}
                 style={{
                     background:
@@ -535,6 +566,7 @@ function savedThemes(theme: Theme, choice: string, map: ThemeMap): Swatch[] {
 function Card(props: { y: number; h: number }) {
     return (
         <Box
+            audit={{ kind: "panel", label: "settings card" }}
             h={props.h}
             style={{
                 background: "var(--a-surface)",
@@ -553,6 +585,7 @@ function Switch(props: { x: number; y: number; on: boolean }) {
     return (
         <>
             <Box
+                audit={{ kind: "control", label: "switch" }}
                 h={14}
                 style={{
                     background: props.on
@@ -565,6 +598,7 @@ function Switch(props: { x: number; y: number; on: boolean }) {
                 y={props.y + 17}
             />
             <Box
+                audit={{ kind: "indicator", label: "switch thumb" }}
                 h={20}
                 style={{
                     background: "var(--a-switchThumbActive)",
@@ -587,7 +621,11 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
         104 + 1 / 3 + (index < 3 ? index * 56 : 168 + (index - 3) * 64);
     const footer = "var(--a-groupedSectionTitle)";
     return (
-        <div className="a-ground" style={{ background: "var(--a-groupedBackground)" }}>
+        <div
+            className="a-ground"
+            data-audit="floor"
+            style={{ background: "var(--a-groupedBackground)" }}
+        >
             <Glyph code={ION.arrowBack} color="var(--a-text)" size={24} x={16} y={20} />
             <Words color="var(--a-text)" line={28} size={22} x={56} y={18}>
                 Appearance
@@ -612,6 +650,7 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                 return (
                     <div key={swatch.name}>
                         <Box
+                            audit={{ kind: "skip" }}
                             h={28}
                             style={{
                                 background: swatch.floor,
@@ -623,6 +662,7 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                             y={top + 18}
                         />
                         <Box
+                            audit={{ kind: "skip" }}
                             h={16}
                             style={{ background: swatch.surface, borderRadius: 8 }}
                             w={16}
@@ -630,6 +670,7 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                             y={top + 24}
                         />
                         <Box
+                            audit={{ kind: "skip" }}
                             h={8}
                             style={{ background: swatch.accent, borderRadius: 4 }}
                             w={8}

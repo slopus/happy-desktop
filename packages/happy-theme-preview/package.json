@@ -2,10 +2,11 @@
     "name": "happy-theme-preview",
     "version": "0.0.0",
     "private": true,
-    "description": "Dev tooling, never shipped: renders a Happy Theme v1 theme on Desktop, iOS and Android side by side, with a contrast report.",
+    "description": "Dev tooling, never shipped: renders a Happy Theme v1 theme on Desktop, iOS and Android side by side, and audits the contrast of every element on every screen.",
     "type": "module",
     "scripts": {
         "shot": "tsx cli/shot.ts",
+        "contrast": "tsx cli/contrast.ts",
         "dev": "tsx cli/dev.ts",
         "build": "tsx cli/build.ts",
         "check:resolve": "tsx src/core/themeResolve.check.ts",

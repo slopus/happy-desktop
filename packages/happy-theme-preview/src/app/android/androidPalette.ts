@@ -8,7 +8,7 @@ import type { Theme } from "../../core/themeValidate";
  * colour for the role it comes from, else the token's own value for the base
  * from `theme-map.android.json`. The screens read them as `--a-<name>`.
  */
-const TOKENS = {
+export const ANDROID_TOKENS = {
     text: "HappyColors.text",
     textSecondary: "HappyColors.textSecondary",
     textLink: "HappyColors.textLink",
@@ -32,11 +32,11 @@ const TOKENS = {
     gitRemoved: "ChatColors.gitRemoved",
 } as const;
 
-export type AndroidToken = keyof typeof TOKENS;
+export type AndroidToken = keyof typeof ANDROID_TOKENS;
 
 export function androidPalette(theme: Theme, map: ThemeMap): Record<AndroidToken, string> {
     const palette = {} as Record<AndroidToken, string>;
-    for (const [key, name] of Object.entries(TOKENS) as [AndroidToken, string][]) {
+    for (const [key, name] of Object.entries(ANDROID_TOKENS) as [AndroidToken, string][]) {
         const token = map.tokens[name];
         const role = token?.role;
         palette[key] =

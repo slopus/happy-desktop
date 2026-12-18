@@ -1,13 +1,19 @@
 import type { PreviewInput } from "../core/previewInput";
 import { AndroidScreenView, type AndroidScreen } from "./android/AndroidScreens";
 import "./android/android.css";
+import { DesktopPanel } from "./DesktopPanel";
 import { IosScreen, type IosScreenName } from "./ios/IosScreens";
 import "./ios/ios.css";
 
-/** What `compare` asks the page for: one platform's screen, alone at the reference's size. */
+/**
+ * What `compare` and `contrast` ask the page for: one platform's screen, alone
+ * at the device's size. Desktop has one screen, its window.
+ */
 export type CompareTarget = { readonly platform: string; readonly screen: string };
 
 export function CompareScreen(props: { input: PreviewInput; target: CompareTarget }) {
+    if (props.target.platform === "desktop")
+        return <DesktopPanel theme={props.input.panels.desktop.theme} />;
     if (props.target.platform === "android") {
         const panel = props.input.panels.android;
         return (

@@ -1,23 +1,26 @@
 # happy-theme-preview
 
 Dev tooling, never shipped in the app. It shows a Happy Theme v1 theme (see happy-cluster
-`docs/themes/README.md`) on Desktop, iPhone and Android side by side in one PNG, with a
-contrast report. Use it to check a theme before saving it with `personal_save_theme`.
+`docs/themes/README.md`) on Desktop, iPhone and Android side by side in one PNG, and audits the
+contrast of every element on every screen (AA and AAA). Use it to check a theme before saving it
+with `personal_save_theme`.
 
 ```bash
 # From the repository root. Paths are relative to where you run the command.
 pnpm --dir packages/happy-theme-preview shot theme.json --out .context/theme.png
 ```
 
-That writes `.context/theme.png` and `.context/theme.contrast.md`, and prints each panel's
-pass count and every failing pair. Look at the PNG (an agent's image reader works), read the
-failures, adjust the theme and run it again. The first run builds the page (about 30
-seconds). Later runs reuse it until a source changes.
+That writes `.context/theme.png`, the contrast audit (`.context/theme.contrast.md` and `.json`,
+and an annotated PNG per failing screen in `.context/theme.contrast/`), and prints each screen's
+failures. Look at the PNG (an agent's image reader works), read the failures, adjust the theme
+and run it again. The first run builds the page (about 30 seconds); a run takes about a minute
+and a half, since every screen is rendered twice, under the theme and under its base.
 
 A theme that is invalid under the contract (bad `id`, `name` or `base`, an unknown role, a
 `permission-*`, `box-error-*` or `box-warning-*` role, a non-hex colour) renders nothing. The
 command prints every problem as `file: path: message` and exits 1. Contrast failures do not
-change the exit code: they are a report, not a refusal.
+change `shot`'s exit code; `contrast` is the command that fails on them (see
+[Contrast](#contrast)).
 
 ## Before applying a theme
 
@@ -36,7 +39,9 @@ An agent never saves or switches to a theme the person has not seen. First:
 
 | Command                     | What it does                                                                                                                                  |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shot [theme.json] --out p` | Headless Chromium. Writes the PNG and `<p without .png>.contrast.md`.                                                                         |
+| `shot [theme.json] --out p` | Headless Chromium. Writes the PNG, after the contrast audit: `<p>.contrast.md`, `.contrast.json`, `.contrast/` (p without `.png`).            |
+| `contrast [theme.json]`     | The contrast audit alone: every screen, every element. Exits 1 when the theme puts anything below the level. See [Contrast](#contrast).       |
+| `contrast --references ios` | The same audit on the real apps' screenshots (`references/`), held against the harness's. `android` too. Exits 1 when the two disagree.       |
 | `dev [theme.json]`          | Live page on `http://127.0.0.1:5199` (`--port`). Reloads when a named file changes. An invalid theme shows its problems in the error overlay. |
 | `build [--out p.html]`      | One self-contained HTML file (`dist/index.html`) with a paste box for a theme or a settings snapshot.                                         |
 | `check:resolve`             | Checks the resolver against the contract's examples.                                                                                          |
@@ -54,6 +59,10 @@ An agent never saves or switches to a theme the person has not seen. First:
 | `--system light\|dark`                                 | What a `"system"` choice is drawn as (default light).                                                                                                |
 | `--ios-map`, `--android-map`                           | The app's role → token map (default `maps/theme-map.<platform>.json`).                                                                               |
 | `--scale 1\|2\|3`                                      | Device pixel ratio of the PNG (default 1).                                                                                                           |
+| `--level aa\|aaa`                                      | `contrast`, `shot`: the level that counts as failing (default `aa`).                                                                                 |
+| `--platform desktop,ios,android`                       | `contrast`, `shot`: which panels to audit (default all three).                                                                                       |
+| `--json out.json`                                      | `contrast`, `shot`: also write the JSON report there.                                                                                                |
+| `--out-dir dir`                                        | `contrast`: where the reports and annotated PNGs go (default `.context/contrast/<theme id>/`).                                                       |
 
 Each panel is labelled with the theme it shows, its `ui.theme`-style choice, and the level
 that decided it: `theme <file>`, `--ios <file>`, `--base dark (defaults)`, or a settings level
@@ -121,7 +130,7 @@ the role itself and listed in the panel label and the contrast report, never an 
 `references/android/` holds the real Android app's screens: Robolectric renders of the
 composables (`GraphicsMode.NATIVE`, the app's `PHONE` qualifier, 1233 × 2673 px at density 3,
 no system bars) of a fixed fixture, home, a conversation and Appearance, each in Light, Dark
-and `examples/gruvbox-dark.json`. `references.json` says the device, the fixture and each
+and Gruvbox Dark as it was then (`references/themes/gruvbox-dark.json`). `references.json` says the device, the fixture and each
 file's theme; `layout/` holds each screen's semantics bounds and text lines, where the
 replica's numbers were read.
 
@@ -149,7 +158,8 @@ Linux ARM runtime) and writes the nine PNGs and the layout dumps.
 
 `references/ios/` holds the real iOS app's screens, captured from the `HappyChatHarness` on an
 iPhone 17 Pro simulator (402 × 874 pt at 3x, status bar overridden): home, a conversation and
-Settings › Appearance, each in Light, Dark and `examples/gruvbox-dark.json`.
+Settings › Appearance, each in Light, Dark and Gruvbox Dark as it was then
+(`references/themes/gruvbox-dark.json`; the example has changed since).
 `references.json` gives each file's launch arguments and the fixture, `notes.md` how they were
 captured and the fonts in use, and `views/` the view dumps the replica's numbers were read
 from.
@@ -165,21 +175,123 @@ capture again, run the harness on a Mac with the launch arguments in `references
 
 ## Contrast
 
-The report measures the text-on-surface pairs each app paints (WCAG 2 ratio, translucent
-colours laid over what is under them). The minimum is 4.5 for reading text and 3 for quiet
-text (placeholders, comments, section titles, line numbers) and for controls against their
-surroundings.
+```bash
+# Every screen of every panel at AA (the default); exits 1 when the theme puts anything below it.
+pnpm --dir packages/happy-theme-preview contrast theme.json
+pnpm --dir packages/happy-theme-preview contrast theme.json --level aaa --platform ios,android
+pnpm --dir packages/happy-theme-preview contrast --settings s.json --json .context/contrast.json
+pnpm --dir packages/happy-theme-preview contrast --base dark      # the app's own defaults
+```
 
-Every pair is also measured under the base's defaults. A pair the theme pushes below its
-minimum is `FAIL`. A pair that already fails with no theme at all, and that the theme does
-not make worse, is `base`: the app's own default, listed separately so you see only the
-problems your theme caused.
+It renders every screen (Desktop's window; iPhone and Android home, a conversation and
+Appearance) alone at its device's size and density, and measures every element against what it
+is actually drawn on, not a list of role pairs:
+
+- **Text** (WCAG 1.4.3 / 1.4.6). The text's computed colour, every opacity above it applied,
+  laid over each pixel behind its line boxes in a second render with every text and icon
+  hidden. That ground is whatever the screen paints there (a card, a bubble, glass, a gradient,
+  the dock's glow); the worst pixel, less the worst 2% (stray edges), gives the ratio. The font
+  size and weight decide large text (24 px, or 18.66 px at 700). **AA** 4.5, large 3; **AAA**
+  7, large 4.5.
+- **Non-text** (WCAG 1.4.11). Icons and glyphs (icon-font glyphs, SVGs, marks drawn with boxes
+  such as the braille signal) against what they sit on, as text is. Control boundaries
+  (buttons, fields, switches, the send button, badges) and state indicators (selected rows,
+  switch thumbs, `aria-selected`, `aria-current`, `aria-checked`) against what is around them:
+  the fill against the surroundings, or a border or rim all the way round, whichever is
+  stronger. A control drawn exactly as its surroundings has no boundary at all and is
+  identified by its label or icon, which are measured on their own. **AA** 3. WCAG has no AAA
+  for these; the audit's **AAA** asks an enhanced 4.5 of its own, and says so in the report.
+- **Panels**. Every surface against its parent surface: cards and rows on the floor, headers,
+  sheets, the composer, bubbles, code blocks. WCAG asks nothing of surfaces, so a panel never
+  fails AA. A panel under **1.1** against what is around it is **indistinct**, unless a divider
+  or border at 3 or more separates them on some side; it is reported as a warning and counted
+  under AAA. At 1.1 two surfaces still read as one to most eyes (the floor and the cards of
+  Gruvbox's iOS home were identical, 1.00).
+
+What the DOM says decides each element's kind. The phone replicas, whose screens are boxes and
+spans laid out absolutely, name the rest with `data-audit` (`icon`, `control`, `panel`,
+`indicator`, `floor`, `skip`), `data-audit-label` and `data-audit-group` (one mark drawn as
+several boxes); `src/app/contrastCollect.ts` is the page's side, `src/core/audit.ts` the
+measuring. Something painted over most of a text (a row scrolled under the dock) is left out.
+
+### The base
+
+Each screen is measured under the theme and again under its base's defaults (Light or Dark with
+no colours). A level the base's defaults fail for the same element is the base's, not the
+theme's: the app's own problem (iOS's glass header buttons stand 1.5 off the floor in Dark
+already). It is listed apart, with a note when the theme made it worse, and does not change
+the exit code. With `--base light|dark` there is nothing to compare: every failure is reported
+as the app's, and the exit code says whether the defaults pass.
+
+### Output
+
+- The Markdown report: a table per screen (AA and AAA failures, indistinct panels, the base's
+  own), then every failure the theme caused, numbered per screen, with the text, the element's
+  readable path, both colours, the ratio, the minimum, the base's ratio, and the roles that
+  painted each side (`text-secondary via Palette.rowText`; `(default)` when the theme leaves
+  that role to its base; `fixed: UIKit.placeholder` for what the app does not theme). Change
+  the role on the side that can move.
+- The JSON report: the same, plus every element failing any level (`allFailing`).
+- `<platform>-<screen>.png` for each screen with a failure at the level: the screen with every
+  failure outlined and numbered as in the report, red for the theme's, grey dashed for the
+  base's.
+
+`contrast` writes them to `.context/contrast/<theme id>/` (`--out-dir`); `shot` next to its PNG,
+and the PNG's sidebar shows each screen's counts and worst failures. `contrast` exits 1 when the
+theme puts anything below the level (`--level aa|aaa`, default `aa`; AAA includes AA), 2 on bad
+arguments.
+
+### The workflow for agents
+
+Before applying a theme (`personal_save_theme`):
+
+1. Run `shot theme.json --out .context/theme.png` (or `contrast theme.json`).
+2. Fix every AA failure the theme causes, on every platform and screen: change the role the
+   report names for the side that can move (usually the text or the surface; a `fixed:` side
+   can't). When the person asks for AAA, run with `--level aaa` and fix those too, including
+   indistinct panels.
+3. Run it again until it passes, then show the person the PNG (and the annotated screens, if
+   anything is left in the base's list that they should know about).
+
+### Checked against the apps
+
+`contrast --references ios|android` runs the same rules on the real apps' screenshots in
+`references/`. The elements come from the apps' own dumps (`references/ios/views/`, the
+Android layout dumps): labels, the home rows' drawings, the chat's plans, glyph images, the
+braille signals, the glass buttons, cards and switches. Natively there is no render without
+the text, so the ink and the ground are read from the same pixels: the ground is the
+commonest colour under the element, the ink its strongest 1% of pixels, and the ground pixels
+those the ink reaches less than 2% of the way. Then the harness audits the same screens under
+the same themes, and every element both find must fail the same levels (or, on a level's edge,
+measure within 7%). It writes `report.md` (with the side-by-side tables) to
+`.context/contrast/references-<platform>/` and exits 1 on any disagreement.
+
+On all nine iOS and nine Android references the two agree on every matched element. On the
+Gruvbox Dark iOS home as first captured (`references/themes/gruvbox-dark.json`), both find:
+
+| Element                                | App  | Harness | Fails                                   |
+| -------------------------------------- | ---- | ------- | --------------------------------------- |
+| Header glass buttons, server picker    | 1.53 | 1.51    | AA (3), as in Dark's defaults: the base |
+| Dock "Search" placeholder on its glass | 3.13 | 3.90    | AA (4.5)                                |
+| Section titles (BOTS, TASKS, PROJECTS) | 5.30 | 5.30    | AAA (7)                                 |
+| Every row title but the unread one     | 5.30 | 5.30    | AAA (7)                                 |
+| Server picker's chevron                | 3.45 | 3.50    | enhanced AAA (4.5)                      |
+| Cards on the floor (`groupedCard`)     | 1.00 | 1.00    | indistinct (AAA)                        |
+| "+", braille signals, "?" badge        | 5.30 | 5.30    | pass (3 / 4.5)                          |
+
+The "+", the braille signals and the "?" badge pass both levels: they are as dim as the row
+text (all `text-secondary`), which only AAA's 7 for text catches; raising `text-secondary`
+lifts them with it.
 
 ## Examples
 
-`examples/` holds `gruvbox-dark.json`, `solarized-light.json`, `high-contrast-dark.json`
-(all pass every pair) and `settings-per-platform.json`, a snapshot with a different theme per
-platform and an `ios` override that names a missing theme, so iOS falls through to `mobile`:
+`examples/` holds `gruvbox-dark.json`, `solarized-light.json` and `high-contrast-dark.json`,
+and `settings-per-platform.json`, a snapshot with a different theme per platform and an `ios`
+override that names a missing theme, so iOS falls through to `mobile`. Every example passes AA
+on every platform and screen. None passes AAA everywhere: what is left is mostly
+`text-secondary` and code colours between 5 and 7, and grouped cards that are the floor's own
+colour (indistinct), which the themes keep for their character. The original Gruvbox, which
+the iOS and Android references were captured with, is kept in `references/themes/`.
 
 ```bash
 pnpm --dir packages/happy-theme-preview shot --settings packages/happy-theme-preview/examples/settings-per-platform.json --out .context/settings.png
@@ -190,8 +302,15 @@ pnpm --dir packages/happy-theme-preview shot --settings packages/happy-theme-pre
 - `happy-theme-v1.json`: byte-identical copy of happy-cluster `docs/themes/happy-theme-v1.json`.
   Replace it, never edit it (formatting skips it).
 - `src/core/`: validation (`themeValidate.ts`), resolution (`themeResolve.ts`), palettes,
-  maps and contrast. Shared by the CLI and the page.
-- `src/app/`: the page. `cli/`: `shot`, `dev`, `build`.
+  maps, WCAG contrast (`contrast.ts`) and the audit's measuring (`audit.ts`). Shared by the CLI
+  and the page.
+- `src/app/`: the page; `contrastCollect.ts` is the audit's side of it.
+- `cli/`: `shot`, `dev`, `build`, `compare`, `contrast`; `cli/contrast/` renders and measures
+  the screens (`session.ts`, `audit.ts`), writes the reports (`report.ts`, `run.ts`) and reads
+  the apps' dumps for `--references` (`native*.ts`).
+- `references/themes/`: the themes the references were captured with, byte for byte. The
+  examples have changed since (Gruvbox Dark failed the audit); `compare` and the Android
+  replica's Appearance fixture read these, so the references stay comparable without a recapture.
 
 ## Known gaps
 

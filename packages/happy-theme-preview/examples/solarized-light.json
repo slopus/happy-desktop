@@ -42,18 +42,18 @@
         "code-variable": "#a33c11",
         "code-constant": "#5b60b0",
         "code-operator": "#586e75",
-        "code-comment": "#768a8f",
+        "code-comment": "#4e636a",
         "code-punctuation": "#586e75",
         "syntax-keyword": "#5f6d00",
         "syntax-string": "#18706a",
-        "syntax-comment": "#768a8f",
+        "syntax-comment": "#4e636a",
         "syntax-number": "#a8307a",
         "syntax-function": "#1f6fb0",
         "syntax-default": "#073642",
         "diff-context-bg": "#fdf6e3",
         "diff-context-text": "#586e75",
         "diff-line-number-bg": "#f5efdc",
-        "diff-line-number-text": "#74878c",
+        "diff-line-number-text": "#586e75",
         "diff-hunk-header-bg": "#eee8d5",
         "diff-hunk-header-text": "#1a62a0",
         "diff-added-bg": "#e8eccb",
@@ -61,6 +61,7 @@
         "diff-added-text": "#073642",
         "diff-removed-bg": "#f8dcd4",
         "diff-removed-border": "#dc322f",
-        "diff-removed-text": "#073642"
+        "diff-removed-text": "#073642",
+        "code-gutter": "#586e75"
     }
 }
