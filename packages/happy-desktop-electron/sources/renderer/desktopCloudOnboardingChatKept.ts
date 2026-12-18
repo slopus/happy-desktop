@@ -35,6 +35,10 @@ type Snapshot = ReturnType<AppCloudOnboardingChat["get"]>;
 const keptThisRun = new Map<string, Transcript>();
 /** Servers whose chat was completed in this window, on this run. */
 const completedHere = new Set<string>();
+/** The reads waiting on a chat still open, by server name, to go again once it completes here. */
+const openReads = new Map<string, Set<() => void>>();
+/** How often a chat still open is read again, while the server is connected behind it. */
+const OPEN_RETRY_MS = 5_000;
 
 /** The chat's items as the chat drew them: an answer keyed by what it answers. */
 function messagesOf(
@@ -88,6 +92,7 @@ export function desktopCloudOnboardingChatKeep(
     },
 ): void {
     completedHere.add(serverName);
+    for (const again of openReads.get(serverName) ?? []) again();
     transcriptKeep(happyCloudConnectionId(serverName), {
         messages: messagesOf(chat.items),
         ...(chat.avatar ? { avatar: chat.avatar } : {}),
@@ -141,6 +146,8 @@ export function desktopCloudOnboardingChatCreate(input: {
     const host: HappyCloudOnboardingChatHost | undefined = call ? { call } : undefined;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // This chat's read waiting for it to complete, while it is open.
+    let waitingOn: (() => void) | undefined;
     /** The server's ID at the account API, from the account's list, by its name. */
     const serverId = async (): Promise<string | undefined> => {
         const name = input.serverName;
@@ -167,6 +174,22 @@ export function desktopCloudOnboardingChatCreate(input: {
                 // The account API says this server has no chat to show.
                 if (answer.problem.kind !== "failed") return none();
                 throw new Error(answer.problem.message);
+            }
+            // Still open: the chat's own screen is on show, and its steps are
+            // drawn there; setup goes on here once it is completed.
+            if (answer.value.status !== "completed") {
+                const again = () => {
+                    clearTimeout(timer);
+                    openReads.get(input.serverName)?.delete(again);
+                    waitingOn = undefined;
+                    void read(READ_TRIES);
+                };
+                waitingOn = again;
+                const waiting = openReads.get(input.serverName) ?? new Set();
+                waiting.add(again);
+                openReads.set(input.serverName, waiting);
+                timer = setTimeout(again, OPEN_RETRY_MS);
+                return;
             }
             const transcript: Transcript = {
                 messages: messagesOf(answer.value.items),
@@ -220,6 +243,7 @@ export function desktopCloudOnboardingChatCreate(input: {
         [Symbol.dispose]() {
             disposed = true;
             clearTimeout(timer);
+            if (waitingOn) openReads.get(input.serverName)?.delete(waitingOn);
             listeners.clear();
         },
     };

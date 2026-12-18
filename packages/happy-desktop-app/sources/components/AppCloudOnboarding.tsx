@@ -15,6 +15,8 @@ import {
 } from "happy-desktop-state";
 import {
     CloudOnboardingChat,
+    CloudOnboardingChatStep,
+    type CloudOnboardingChatStepKind,
     type CloudOnboardingChatMessage,
     type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerOs,
@@ -27,7 +29,7 @@ import {
     type CloudOnboardingStepGroup,
     type ThemeMode,
 } from "happy-desktop-ui";
-import type { AppCloudOnboardingChatKept } from "../AppHappyAgentView";
+import type { AppCloudOnboardingChatKept, AppHappyAgentSetup } from "../AppHappyAgentView";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import {
     appCloudDiscovered,
@@ -246,6 +248,13 @@ export function AppCloudOnboarding(props: {
      * it, instead of a page of its own.
      */
     readonly chat?: AppCloudOnboardingChatKept;
+    /**
+     * Only the step on screen's card, for the onboarding chat while it is
+     * still open, which places it under the agent message that asked for it.
+     */
+    readonly card?: true;
+    /** On the code step: the code host the agent put first. */
+    readonly focus?: "github" | "gitlab";
 }) {
     const flow = props.snapshot.flow!;
     const gate = flow.current!;
@@ -681,10 +690,27 @@ export function AppCloudOnboarding(props: {
             ) : null}
         </>
     );
+    // The app's own runner pairs this computer by itself; the chat still
+    // lets the person leave it for later where the server allows.
+    const later = screen.skip ?? (gate.kind === "computer" ? skip : undefined);
+    if (props.card)
+        return (
+            <>
+                <CloudOnboardingChatStep
+                    id={gate.id}
+                    kind={gate.kind}
+                    {...(props.focus ? { focus: props.focus } : {})}
+                    view={screen.view}
+                    {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+                    {...(screen.action ? { action: screen.action } : {})}
+                    {...(later ? { later } : {})}
+                    {...(screen.alternative ? { alternative: screen.alternative } : {})}
+                    {...(screen.footnote ? { footnote: screen.footnote } : {})}
+                />
+                {dialogs}
+            </>
+        );
     if (props.chat) {
-        // The app's own runner pairs this computer by itself; the chat still
-        // lets the person leave it for later where the server allows.
-        const later = screen.skip ?? (gate.kind === "computer" ? skip : undefined);
         return (
             <>
                 <CloudOnboardingChat
@@ -766,5 +792,65 @@ export function AppCloudOnboarding(props: {
             />
             {dialogs}
         </>
+    );
+}
+
+/**
+ * A setup step's card in the onboarding chat while the chat is still open,
+ * drawn from the chat's server, connected behind it: live while that step is
+ * the one its setup is on, and waiting otherwise. Its setup counts as on
+ * screen while the card is.
+ */
+export function AppCloudOnboardingChatCard(props: {
+    readonly setup: AppHappyAgentSetup;
+    /** The onboarding gate's ID, as the chat names it. */
+    readonly gate: string;
+    readonly kind: CloudOnboardingChatStepKind;
+    readonly focus?: "github" | "gitlab";
+    readonly appearance: ThemeMode;
+    readonly serverLabel?: string;
+    readonly placeholderSeed: string;
+    readonly onExternalOpen?: (url: string) => void;
+}) {
+    const { setup } = props;
+    const snapshot = useSyncExternalStore(
+        setup.onboarding.subscribe,
+        setup.onboarding.get,
+        setup.onboarding.get,
+    );
+    const profile = useSyncExternalStore(
+        setup.profile.subscribe,
+        setup.profile.get,
+        setup.profile.get,
+    );
+    const shown = (node: HTMLElement | null) => {
+        if (!node) return undefined;
+        setup.onboarding.onboardingShow(true);
+        return () => setup.onboarding.onboardingShow(false);
+    };
+    const current = snapshot.flow?.current;
+    return (
+        <div className="happy-cloud-chat__card-live" ref={shown}>
+            {current?.id === props.gate && snapshot.flow?.screen !== "finishing" ? (
+                <AppCloudOnboarding
+                    appearance={props.appearance}
+                    card
+                    {...(props.focus ? { focus: props.focus } : {})}
+                    placeholderSeed={props.placeholderSeed}
+                    profile={setup.profile}
+                    profileSnapshot={profile}
+                    snapshot={snapshot}
+                    store={setup.onboarding}
+                    {...(setup.cloudProviders ? { cloudProviders: setup.cloudProviders } : {})}
+                    {...(setup.plugins ? { plugins: setup.plugins } : {})}
+                    {...(setup.payments ? { payments: setup.payments } : {})}
+                    {...(setup.providers ? { providers: setup.providers } : {})}
+                    {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+                    {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
+                />
+            ) : (
+                <CloudOnboardingChatStep id={props.gate} kind={props.kind} />
+            )}
+        </div>
     );
 }

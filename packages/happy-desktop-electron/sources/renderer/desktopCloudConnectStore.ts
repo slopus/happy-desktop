@@ -729,6 +729,38 @@ export function desktopCloudConnectStoreCreate(input: {
         return { result: { type: "rejected", problem: "refused" }, code: problem.message };
     };
 
+    /**
+     * The chat's server, connected behind the chat while it is open: its name
+     * is final from creation, so the setup steps the agent asks for are drawn
+     * from its own stores, and completing the chat finds it signed in already.
+     * Nothing is shown or selected; a failure leaves the steps waiting, and
+     * completing connects it as any server.
+     */
+    const chatConnect = async (server: string): Promise<void> => {
+        const pass = happyCloudConnectionId(server);
+        const listed = known.get(server);
+        const open = () => chat?.server === server;
+        if (!listed || !happyCloudServerNameValid(server)) return;
+        if (sessionOf(pass) === "signedOut" && acquired?.connectionId !== pass) {
+            await signedOut;
+            if (!open() || sessionOf(pass) !== "signedOut") return;
+            if (input.inApp?.(pass) !== true) fresh.add(server);
+            const added = await cloud.serverConnect(listed.id).catch(() => undefined);
+            if (!added?.ok || added.value !== pass || !open()) return;
+            acquiredClear();
+            acquired = {
+                connectionId: pass,
+                unsubscribe: input.sessions?.subscribe(() => {
+                    if (sessionOf(pass) !== "signedIn") acquiredClear();
+                }),
+            };
+        }
+        if (sessionOf(pass) === "restoring") return;
+        const asked = await input.servers.ask(pass).catch(() => undefined);
+        if (!asked?.ok || asked.access !== "active" || !open()) return;
+        await input.servers.enter(pass).catch(() => undefined);
+    };
+
     /** The chat comes on screen for `server`, or goes when it is not on show. */
     const chatFollow = (screen: HappyCloudFlowScreen): void => {
         // A completed chat stays on show, Complete busy, while its server is connected.
@@ -762,6 +794,7 @@ export function desktopCloudConnectStoreCreate(input: {
             },
         });
         chat = { server, store };
+        if (screen.kind === "chatting") void chatConnect(server);
         // Read only while the window shows it.
         if (typeof document !== "undefined") {
             const shown = () => store.presenceUpdate(windowShown());

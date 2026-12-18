@@ -53,6 +53,7 @@ import {
     type HappyAgentRouter,
     type CallMicrophoneAccess,
     viewersActivityCreate,
+    AppCloudOnboardingChatCard,
     appCloudServerCreateSteps,
     happyNetworkProbeBrowser,
 } from "happy-desktop-app";
@@ -2098,14 +2099,17 @@ const CHAT_STEP_KINDS: readonly CloudOnboardingChatStepKind[] = [
  */
 function desktopCloudChatStep(
     card: HappyCloudOnboardingChatCard,
-    stepLive: ((gate: string) => CloudOnboardingChatStepProps | undefined) | undefined,
+    stepLive:
+        | ((gate: string, focus?: "github" | "gitlab") => CloudOnboardingChatStepProps | undefined)
+        | undefined,
 ): CloudOnboardingChatStepProps {
     const kind = CHAT_STEP_KINDS.find((kind) => kind === card.gate) ?? "unknown";
-    const base = { id: card.gate, kind } as const;
+    const base = { id: card.gate, kind, ...(card.focus ? { focus: card.focus } : {}) } as const;
     if (card.state === "superseded") return { ...base, superseded: true };
     if (card.state !== "live")
         return { ...base, result: { outcome: card.state, label: card.label } };
-    return stepLive?.(card.gate) ?? base;
+    const focus = card.focus ? { focus: card.focus } : {};
+    return { ...(stepLive?.(card.gate, card.focus) ?? base), ...focus };
 }
 
 /** The onboarding chat's snapshot as its screen draws it, with the store's actions. */
@@ -2115,7 +2119,10 @@ function desktopCloudChatProps(
     back: (() => void) | undefined,
     externalOpen: ((url: string) => void) | undefined,
     /** A live step's card, once the chat's server is connected. */
-    stepLive?: (gate: string) => CloudOnboardingChatStepProps | undefined,
+    stepLive?: (
+        gate: string,
+        focus?: "github" | "gitlab",
+    ) => CloudOnboardingChatStepProps | undefined,
 ): NonNullable<CloudConnectScreenProps["chat"]> {
     const over = chat.completing || chat.completed !== undefined;
     const cards = happyCloudOnboardingChatCards(chat);
@@ -2230,6 +2237,37 @@ function DesktopCloudConnect(props: {
         chatStore?.get ?? pictureNone,
         chatStore?.get ?? pictureNone,
     );
+    // The chat's server, connected behind the chat, draws its steps' cards.
+    const chatServerId = chat
+        ? `connection:${happyCloudConnectionId(chat.server.name)}`
+        : undefined;
+    const chatServer = useSyncExternalStore(
+        props.happyAgents.subscribe,
+        () => props.happyAgents.get().happyAgents.find((entry) => entry.id === chatServerId),
+        () => props.happyAgents.get().happyAgents.find((entry) => entry.id === chatServerId),
+    );
+    const chatSetup = chatServer?.setup;
+    const stepLive = chatSetup
+        ? (gate: string, focus?: "github" | "gitlab"): CloudOnboardingChatStepProps => {
+              const kind = CHAT_STEP_KINDS.find((kind) => kind === gate) ?? "unknown";
+              return {
+                  id: gate,
+                  kind,
+                  live: (
+                      <AppCloudOnboardingChatCard
+                          appearance={appearance.mode}
+                          gate={gate}
+                          kind={kind}
+                          {...(focus ? { focus } : {})}
+                          placeholderSeed={chatServer?.remoteId ?? chatServer?.id ?? gate}
+                          setup={chatSetup}
+                          {...(chatServer?.label ? { serverLabel: chatServer.label } : {})}
+                          {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
+                      />
+                  ),
+              };
+          }
+        : undefined;
     if (!view) return null;
     // The tab draws what may stand in it while it is selected; the window, the rest.
     if ((tabSelected && desktopCloudConnectInTab(view)) !== (props.tab === true)) return null;
@@ -2245,6 +2283,7 @@ function DesktopCloudConnect(props: {
                           chat,
                           view.back ? props.store.chatBack : undefined,
                           props.externalOpen,
+                          stepLive,
                       ),
                   }
                 : {})}

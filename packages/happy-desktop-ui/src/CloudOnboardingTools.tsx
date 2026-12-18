@@ -48,10 +48,20 @@ export interface CloudOnboardingToolsGitHub {
     readonly onChange?: () => void;
 }
 
+/** GitLab, which the onboarding chat's code card offers beside GitHub. */
+export interface CloudOnboardingToolsGitLab {
+    readonly image: HappyAgentPluginImage | null;
+    readonly connected: boolean;
+    readonly busy?: boolean;
+    readonly onConnect?: () => void;
+}
+
 /** What the plugins gate shows. */
 export interface CloudOnboardingToolsBodyProps {
     /** Absent where the server does not offer GitHub. */
     readonly github?: CloudOnboardingToolsGitHub;
+    /** Absent where the server does not offer GitLab. */
+    readonly gitlab?: CloudOnboardingToolsGitLab;
     readonly jobs: readonly CloudOnboardingToolsJob[];
     /** The catalog is not read yet: the boxes hold their room. */
     readonly loading?: boolean;

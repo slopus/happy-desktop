@@ -1,6 +1,6 @@
 /*
- * Real onboarding chats (Fable 5.2, the final prompt), verbatim, for the
- * Blueprint: questions and setup steps interleaved by the agent. An agent
+ * Real onboarding chats (Fable 5.2, the plain final prompt), verbatim, for
+ * the Blueprint: questions and setup steps interleaved by the agent. An agent
  * item with `step` ends with that step's card; a user item of kind `step` is
  * the card's result, which the server writes when the gate changes.
  */
@@ -13,6 +13,8 @@ export interface ChatItem {
     /** The onboarding gate the item asks for, or reports on. */
     readonly step?: string;
     readonly outcome?: "done" | "skipped";
+    /** On the code step: the code host the agent puts first. */
+    readonly focus?: "github" | "gitlab";
 }
 
 export interface ChatTranscript {
@@ -22,13 +24,13 @@ export interface ChatTranscript {
     readonly items: readonly ChatItem[];
 }
 
-export const CHAT_V4_LEAD: ChatTranscript = {
+export const CHAT_V5_LEAD: ChatTranscript = {
     persona: "lead",
     server: "tallyhq",
     items: [
         {
             role: "agent",
-            text: "Hi Priya, welcome to Happy! I'm here to get you set up in a couple of minutes.\n\nWhat brought you to Happy?",
+            text: "Hi Priya, welcome to Happy. I'll help you get set up, and it only takes a few minutes.\n\nWhat brought you to Happy?",
             kind: "reply",
             options: [
                 "Build something",
@@ -45,19 +47,19 @@ export const CHAT_V4_LEAD: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Love it, that's exactly what Happy is built for.\n\nHow big is the crew: just you for now, or a team?",
+            text: "Understood, this is for your team's work.\n\nHow many of you are there?",
             kind: "reply",
-            options: ["Just me for now", "Me and a few others", "My team or company"],
+            options: ["Me and a few others", "My team or company", "Just me for now"],
         },
         {
             role: "user",
-            text: "There's 6 of us, startup. Our PR backlog is killing us, I'm the tech lead",
+            text: "There are 6 of us, I'm the tech lead. Our PR backlog is the problem. Code is on GitLab.",
             kind: "typed",
         },
         {
             role: "agent",
-            text: "Six people and a PR backlog: picture agents picking up those PRs in parallel this week, while you approve diffs from your phone between meetings.\n\nHappy works best paired with your computer: agents work in your real projects, with your real tools, and keep going while you're away.",
-            kind: "reply",
+            text: "Happy connects to GitLab, so agents can work on merge requests there: review them, fix what's failing, and your six can see and steer that work from one shared place. They don't replace your team's own review; you approve what gets merged.\n\nHappy works best paired with your computer: agents work in your real projects with your real tools and keep going while you're away.",
+            kind: "step",
             step: "computer",
         },
         {
@@ -69,8 +71,8 @@ export const CHAT_V4_LEAD: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Your MacBook Pro is paired, nice.\n\nNext, agents need an AI account to run on. This step looks for the Claude or ChatGPT (Codex) logins already on your Mac, so you can bring one in with a click.",
-            kind: "reply",
+            text: "Your MacBook Pro is paired.\n\nNext is the AI account agents run on. This step looks for a Claude or ChatGPT (Codex) login already on your Mac, so you can bring one in instead of setting up something new. It's required, since agents can't run without it.",
+            kind: "step",
             step: "inference",
         },
         {
@@ -82,29 +84,31 @@ export const CHAT_V4_LEAD: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Claude Max is in, so your agents are ready to work.\n\nOne more that fits a PR backlog well: get Happy on your phone, so you can review diffs and approve changes from anywhere.",
-            kind: "reply",
+            text: "Your Claude Max login is imported, so agents can run now.\n\nOne optional step: the phone app lets you approve a change, answer an agent's question or review a diff when you're away from your desk.",
+            kind: "step",
             step: "mobileApp",
         },
         {
             role: "user",
-            text: "Before the phone: our code is on GitLab, and I want the whole team on this. What's the per-seat price?",
+            text: "Before the phone: what's the per-seat price? I'd want all 6 of us on it.",
             kind: "typed",
         },
         {
             role: "agent",
-            text: "Good news on both: GitLab is a built-in integration, and there's no per-seat price. Happy is pay-as-you-go credits with a monthly spending cap you set, and since agents run on your own Claude account, it isn't another model subscription.\n\nYou invite the other five by link, and each of them gets their own Chief of Staff agent. Ready for the phone?",
-            kind: "reply",
-            options: ["Set up my phone", "Skip the phone for now", "I have another question"],
+            text: "There's no per-seat price. Happy has no seat plans or tiers: it's pay-as-you-go credits, topped up by card ($5 to $1,000), with a monthly spending cap you set. Agents running on your own Claude account, like the Max login you just imported, don't make Happy another model subscription.\n\nHow each of the other five would cover their own AI usage isn't something I can answer precisely here; they can each bring a Claude or ChatGPT login, API keys, or use Happy credits.\n\nBack to the phone app, which is optional.",
+            kind: "step",
+            step: "mobileApp",
         },
         {
             role: "user",
-            text: "Skip the phone for now",
-            kind: "tap",
+            text: "Happy is on Priya's iPhone",
+            kind: "step",
+            step: "mobileApp",
+            outcome: "done",
         },
         {
             role: "agent",
-            text: "No problem, the phone is in Settings anytime.\n\nLast one: how did you hear about Happy?",
+            text: "Happy is on your iPhone.\n\nLast one: how did you hear about Happy?",
             kind: "reply",
             options: [
                 "Friend or colleague",
@@ -123,19 +127,19 @@ export const CHAT_V4_LEAD: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Thanks, Priya. You're all set: your Mac is paired and Claude Max is in, and your Chief of Staff takes it from here. A good first ask is connecting GitLab and inviting the other five, and the phone app is in Settings whenever you want it.",
+            text: "Thanks, noted. You're all set: your Mac is paired, your Claude login is in, and Happy is on your iPhone. Your Chief of Staff takes it from here, including connecting GitLab and inviting the other five by link.",
             kind: "complete",
         },
     ],
 };
 
-export const CHAT_V4_BAKERY: ChatTranscript = {
+export const CHAT_V5_BAKERY: ChatTranscript = {
     persona: "bakery",
     server: "lima-bakery",
     items: [
         {
             role: "agent",
-            text: "Hi Rosa, welcome to Happy! I'm here to get you set up, and it only takes a couple of minutes.\n\nWhat brought you to Happy?",
+            text: "Hi Rosa, welcome to Happy. What brought you here?",
             kind: "reply",
             options: [
                 "Build something",
@@ -147,23 +151,23 @@ export const CHAT_V4_BAKERY: ChatTranscript = {
         },
         {
             role: "user",
-            text: "i own a small bakery, want customers to be able to preorder croissants for weekend pickup. cant code tho",
-            kind: "typed",
-        },
-        {
-            role: "agent",
-            text: "Love it, and no coding needed: you describe the preorder page in plain words, and an agent builds a shareable web app your customers can order from.\n\nIs it just you, or do others at the bakery pitch in?",
-            kind: "reply",
-            options: ["Just me", "Me and a few others", "My whole bakery team"],
-        },
-        {
-            role: "user",
-            text: "Me and a few others",
+            text: "Build something",
             kind: "tap",
         },
         {
             role: "agent",
-            text: 'Nice. Picture this week: you tell your agent "croissant preorders for Saturday pickup", it builds the page, and you and the others check orders from your phones.\n\nHappy works best paired with your computer: agents work right on your Mac and keep going while you\'re away at the ovens.',
+            text: "Understood, you want to build something. Is it just you, or a team?",
+            kind: "reply",
+            options: ["Just me", "Me and a few others", "My team or company"],
+        },
+        {
+            role: "user",
+            text: "just me. i own a small bakery, want customers to preorder croissants for weekend pickup. does this cost anything? i cant code btw",
+            kind: "typed",
+        },
+        {
+            role: "agent",
+            text: "You don't need to code: you describe the preorder page in plain words and an agent builds it as a shareable web app. On cost, Happy is pay-as-you-go credits topped up by card, with a monthly cap you set; if you already have a ChatGPT or Claude account, agents can run on that instead.\n\nHappy works best paired with your computer, so agents work in your own files and keep going while you're away.",
             kind: "reply",
             step: "computer",
         },
@@ -176,31 +180,20 @@ export const CHAT_V4_BAKERY: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Your MacBook Pro is paired, great.\n\nNext, your agents need an AI account to run on. This step checks your Mac for a Claude or ChatGPT login you already have, and if there isn't one, you can sign in with ChatGPT or use Happy credits instead.",
+            text: "Your MacBook Pro is paired. Next, agents need an AI account to run on: this step looks for a Claude or ChatGPT login already on your Mac, and offers other ways if there isn't one.",
             kind: "reply",
             step: "inference",
         },
         {
             role: "user",
-            text: "wait does this cost anything?",
-            kind: "typed",
-        },
-        {
-            role: "agent",
-            text: "Fair question. Happy is pay-as-you-go: no seat plans or tiers, and if you use a ChatGPT or Claude account you already have, Happy isn't another AI subscription on top.\n\nIf you don't have one, you can use Happy credits instead, topped up by card from $5, with a monthly spending cap you set. Agents need one of these to run, so let's pick yours.",
-            kind: "reply",
-            step: "inference",
-        },
-        {
-            role: "user",
-            text: "Imported Claude Max (Claude Code)",
+            text: "Imported ChatGPT Plus (Codex)",
             kind: "step",
             step: "inference",
             outcome: "done",
         },
         {
             role: "agent",
-            text: "Your Claude Max login is in, so your agents are ready to work.\n\nOne more that fits a bakery well: put Happy on your phone, so you can check on the preorder page and answer your agent between batches.",
+            text: "Your ChatGPT Plus login is imported, so agents run on that account. Happy also has a phone app, where you can follow the work and answer an agent's questions away from your Mac.",
             kind: "reply",
             step: "mobileApp",
         },
@@ -213,7 +206,7 @@ export const CHAT_V4_BAKERY: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Happy is on your iPhone, so you're covered at the ovens too.\n\nLast one: how did you hear about Happy?",
+            text: "Happy is on your iPhone. Last one: how did you hear about Happy?",
             kind: "reply",
             options: [
                 "Friend or colleague",
@@ -227,24 +220,24 @@ export const CHAT_V4_BAKERY: ChatTranscript = {
         },
         {
             role: "user",
-            text: "Friend or colleague",
+            text: "Search",
             kind: "tap",
         },
         {
             role: "agent",
-            text: "Good friend to have! You're all set, Rosa: your Chief of Staff takes it from here, so just tell it about your croissant preorders for weekend pickup.",
+            text: "Thanks, Rosa. You're all set: your Chief of Staff takes it from here, and you can start by describing the croissant preorder page to it.",
             kind: "complete",
         },
     ],
 };
 
-export const CHAT_V4_CLAUDE: ChatTranscript = {
+export const CHAT_V5_CLAUDE: ChatTranscript = {
     persona: "claude",
     server: "dan",
     items: [
         {
             role: "agent",
-            text: "Hey Dan, welcome to Happy! I'm here to get you set up in a couple of minutes.\n\nWhat brought you to Happy?",
+            text: "Hi Dan, welcome to Happy. I'll help you get set up, it takes a few minutes.\n\nWhat brought you to Happy?",
             kind: "reply",
             options: [
                 "Build something",
@@ -261,18 +254,34 @@ export const CHAT_V4_CLAUDE: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Love it, that's exactly what Happy is built for: kick off a coding agent, then approve changes and review diffs from your phone.\n\nQuick one: just you, or a team?",
+            text: "That's what Happy is for: your agents run on your machine, and you follow and steer them from your phone or any other device.\n\nJust you, or a team?",
             kind: "reply",
             options: ["Just me", "Me and a few others", "My team or company"],
         },
         {
             role: "user",
-            text: "just me. so is this just another remote for claude code? and does my code leave my machine",
+            text: "So it's just another remote for Claude Code. Does my code leave my machine?",
             kind: "typed",
         },
         {
             role: "agent",
-            text: "More than a remote: agents run on your Mac in your real projects, split work into parallel subtasks, schedule their own follow-ups, and keep going while you're away. You steer from your phone.\n\nOn code: your repo stays on your Mac and the agents work on it there. The conversation (what agents say and show you, like diffs) lives in your hosted workspace, isolated to you, and the agent runs on your own Claude or ChatGPT account, so that provider sees what it reads, as it does today. Exactly what gets synced isn't covered here, but the desktop app and agent are MIT on GitHub if you want to check.\n\nPairing this Mac is one click:",
+            text: "Partly, yes. The remote is the core of it. On top of that, agents can split work into parallel subtasks, schedule their own follow-ups, and work with Codex or API keys as well as Claude.\n\nOn your code: with your computer paired, agents work in your projects on your machine, so the repo isn't copied to Happy. The conversation is hosted, though. What an agent reads and writes in chat, such as diffs, goes through Happy so you can see it on your phone, and to the AI account you use. Each team's data is isolated. Exactly what is stored and for how long isn't covered here. The apps and the agent are MIT on [GitHub](https://github.com/slopus/happy) if you want to check what they send.\n\nIs it just you, or a team?",
+            kind: "reply",
+            options: [
+                "Just me",
+                "Me and a few others",
+                "My team or company",
+                "I'd rather look around first",
+            ],
+        },
+        {
+            role: "user",
+            text: "Just me",
+            kind: "tap",
+        },
+        {
+            role: "agent",
+            text: "For one person, Happy is your agents running in your own projects, and you can approve changes, answer their questions and review diffs from your phone.\n\nIt works best paired with this Mac: agents use your real projects and tools, and keep going while you're away.",
             kind: "reply",
             step: "computer",
         },
@@ -285,7 +294,7 @@ export const CHAT_V4_CLAUDE: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Paired, your MacBook Pro is in.\n\nNow the AI: Happy can pick up the Claude or ChatGPT/Codex login already on this Mac, so agents run on the account you already have. This one's required, since agents need a model to run on.",
+            text: "Your MacBook Pro is paired.\n\nNext is the AI account your agents run on. This step looks for Claude or ChatGPT (Codex) logins already on this Mac, so you can import one instead of paying for another model subscription.",
             kind: "reply",
             step: "inference",
         },
@@ -298,7 +307,7 @@ export const CHAT_V4_CLAUDE: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Claude Max is in, so your agents are ready to run.\n\nSince you want them from anywhere: get Happy on your phone to approve changes and review diffs on the go.",
+            text: "Your Claude Max login is imported, so agents on this Mac run on it.\n\nSince you want to reach them from anywhere, the phone app is the remaining piece. It's available for iOS and Android.",
             kind: "reply",
             step: "mobileApp",
         },
@@ -330,19 +339,19 @@ export const CHAT_V4_CLAUDE: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Good to know, thanks! You're all set, Dan: your MacBook Pro is paired and your agents run on Claude Max. Your Chief of Staff takes it from here, and the phone app is in Settings whenever you want it.",
+            text: "Thanks, Dan. You're all set: your MacBook Pro is paired and agents run on your Claude Max login. The phone app is in Settings when you want it. Your Chief of Staff takes it from here.",
             kind: "complete",
         },
     ],
 };
 
-export const CHAT_V4_OSS: ChatTranscript = {
+export const CHAT_V5_OSS: ChatTranscript = {
     persona: "oss",
     server: "lena",
     items: [
         {
             role: "agent",
-            text: "Hey Lena, welcome to Happy! I'm here to get you set up in a couple of minutes.\n\nWhat brought you to Happy?",
+            text: "Hi Lena, welcome to Happy. What brought you here?",
             kind: "reply",
             options: [
                 "Build something",
@@ -354,12 +363,12 @@ export const CHAT_V4_OSS: ChatTranscript = {
         },
         {
             role: "user",
-            text: "is this open source? and what exactly can you see of my data",
+            text: "Before anything: is this open source? And what exactly can you see of my data?",
             kind: "typed",
         },
         {
             role: "agent",
-            text: "Partly: the Happy app, Happy Desktop and Happy Agent are MIT on [GitHub](https://github.com/slopus/happy), but the cloud backend is not open source.\n\nOn data: each team's data is isolated, secrets are never shown to AI models or in chat, and cards are entered only on Stripe. What Happy staff can see of your data isn't covered in what I have here, so I won't guess.\n\nSo, what brought you to Happy?",
+            text: "Partly. The Happy app, Happy Desktop and Happy Agent are MIT-licensed at github.com/slopus/happy; the cloud backend is not open source.\n\nOn data: each team's data is isolated, secrets are never shown to AI models or in chat, cards are entered only on Stripe, and git credentials stay on Happy's servers. What Happy staff can see of your data isn't covered in what I have, so I won't guess.\n\nWhat brought you here?",
             kind: "reply",
             options: [
                 "Build something",
@@ -376,7 +385,7 @@ export const CHAT_V4_OSS: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Good, that's what Happy is best at. Is it just you, or a team?",
+            text: "That is what Happy is built around: agents work on your computer in your real projects, and you follow and steer them from your phone, approving changes, answering questions, reviewing diffs.\n\nIs it just you, or a team?",
             kind: "reply",
             options: ["Just me", "Me and a few others", "My team or company"],
         },
@@ -387,7 +396,18 @@ export const CHAT_V4_OSS: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Picture this week: you kick off a coding agent on your Mac, walk away, and approve its diff from your phone.\n\nHappy works best paired with your computer: agents work in your real projects with your real tools and keep going while you're away.",
+            text: "Then the setup is short. Happy works best paired with your computer: agents work in your real projects with your real tools, and keep going while you're away.",
+            kind: "reply",
+            step: "computer",
+        },
+        {
+            role: "user",
+            text: "Does pairing send my repos to your servers, or do agents just run locally?",
+            kind: "typed",
+        },
+        {
+            role: "agent",
+            text: "Agents run on your computer, in your project folders, with your tools. Pairing is what lets them do that.\n\nHappy is a hosted workspace though, so the chat you follow from your phone, including the diffs you review there, goes through Happy Cloud. Exactly what else leaves your machine isn't covered in what I have, so I won't guess. Happy Desktop and Happy Agent, the parts that run on your computer, are open source at github.com/slopus/happy if you want to check.\n\nPairing is optional, and you can also do it later from Settings.",
             kind: "reply",
             step: "computer",
         },
@@ -400,33 +420,7 @@ export const CHAT_V4_OSS: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Your MacBook Pro is paired. Next, agents need an AI account to run on: this step finds the Claude or ChatGPT (Codex) logins already on your Mac, so you can bring one in.",
-            kind: "reply",
-            step: "inference",
-        },
-        {
-            role: "user",
-            text: "wait, when I import my Claude login, does the token leave my machine? where does it go",
-            kind: "typed",
-        },
-        {
-            role: "agent",
-            text: "Fair question, and I don't have the exact answer: where an imported login is stored isn't covered in what I have here, so I won't guess. What I do know is that secrets are never shown to AI models or in chat.\n\nHappy Desktop and Happy Agent are MIT on [GitHub](https://github.com/slopus/happy), so you can read how they handle it. Importing isn't the only route either: you can use an API key, or Happy Inference with no account of your own.",
-            kind: "reply",
-            options: [
-                "Show me the AI options",
-                "I'd rather use an API key",
-                "Use Happy Inference instead",
-            ],
-        },
-        {
-            role: "user",
-            text: "Show me the AI options",
-            kind: "tap",
-        },
-        {
-            role: "agent",
-            text: "Here they are. Pick whichever you're comfortable with; agents need one of them to run.",
+            text: "Your MacBook Pro is paired. Next, agents need an AI account to run on. This step looks for a Claude or ChatGPT (Codex) login already on your Mac, so you can use the account you have. It is required, since agents can't run without one.",
             kind: "reply",
             step: "inference",
         },
@@ -439,13 +433,13 @@ export const CHAT_V4_OSS: ChatTranscript = {
         },
         {
             role: "agent",
-            text: "Claude Max is in, so your agents can run on your Mac now. Since you want them from anywhere, add your phone: that's where you approve a change or review a diff while you're away.",
+            text: "Your Claude Max login is imported, so agents run on the account you already pay for. Since you want to reach your agents from anywhere, the phone app is the piece that does that.",
             kind: "reply",
             step: "mobileApp",
         },
         {
             role: "user",
-            text: "Skipped",
+            text: "Skipped phone",
             kind: "step",
             step: "mobileApp",
             outcome: "skipped",
@@ -466,20 +460,20 @@ export const CHAT_V4_OSS: ChatTranscript = {
         },
         {
             role: "user",
-            text: "Hacker News or Reddit",
+            text: "GitHub",
             kind: "tap",
         },
         {
             role: "agent",
-            text: "Thanks, Lena. You're all set: your MacBook Pro is paired and Claude Max is connected, and the phone app is in Settings whenever you want it. Your Chief of Staff takes it from here.",
+            text: "Thanks. You're all set: your MacBook Pro is paired and agents run on your Claude Max account. The phone app is in Settings whenever you want it. Your Chief of Staff takes it from here.",
             kind: "complete",
         },
     ],
 };
 
-export const CHAT_V4: readonly ChatTranscript[] = [
-    CHAT_V4_LEAD,
-    CHAT_V4_BAKERY,
-    CHAT_V4_CLAUDE,
-    CHAT_V4_OSS,
+export const CHAT_V5: readonly ChatTranscript[] = [
+    CHAT_V5_LEAD,
+    CHAT_V5_BAKERY,
+    CHAT_V5_CLAUDE,
+    CHAT_V5_OSS,
 ];

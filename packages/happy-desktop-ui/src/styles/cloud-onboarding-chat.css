@@ -1029,6 +1029,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    /* As tall as the large buttons it stands in place of. */
+    min-height: 44px;
     margin: 0;
     color: var(--onboarding-foreground);
     font-size: 15px;
@@ -1041,7 +1043,8 @@
 }
 
 .happy-cloud-chat__result[data-outcome="skipped"],
-.happy-cloud-chat__card[data-state="superseded"] .happy-cloud-chat__result {
+.happy-cloud-chat__card[data-state="superseded"] .happy-cloud-chat__result,
+.happy-cloud-chat__result[data-outcome="waiting"] {
     color: var(--onboarding-muted);
     font-weight: 500;
 }
@@ -1050,7 +1053,59 @@
     opacity: 0.72;
 }
 
-/* A finished card keeps the height it had live, its words centred in it. */
-.happy-cloud-chat__card[data-state] {
-    justify-content: center;
+/* The app's live card, in the card's place. */
+.happy-cloud-chat__card-live {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* The AI and code cards: two rows' room, the same from the first state to the
+   last, then one row of what may be done; each the card's whole width. */
+.happy-cloud-chat__ai > .happy-cloud-chat__ai-rows,
+.happy-cloud-chat__ai > .happy-cloud-chat__ai-ways {
+    flex: 1 1 100%;
+}
+
+.happy-cloud-chat__ai-rows {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    min-height: 112px;
+}
+
+.happy-cloud-chat__ai-rows > .happy-cloud-discovered-rows > .happy-cloud-discovered-row:last-child,
+.happy-cloud-chat__ai-rows > .happy-cloud-discovered-row:last-child {
+    border-bottom: 1px solid color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
+}
+
+.happy-cloud-discovered-row[data-quiet] {
+    color: var(--onboarding-muted);
+}
+
+.happy-cloud-chat__ai-rows .happy-cloud-chat__result {
+    min-height: 0;
+}
+
+.happy-cloud-chat__ai-ways {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.happy-cloud-chat__ai-end {
+    display: flex;
+    margin-left: auto;
+}
+
+.happy-cloud-chat__brand:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+/* A finished card's body stays where it was, still. */
+.happy-cloud-chat__card[data-state] .happy-cloud-chat__card-body > [inert] {
+    opacity: 0.5;
 }

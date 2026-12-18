@@ -702,7 +702,10 @@ export function happyAgentConnectionOpen(input: {
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
                   chiefStartsBySelf: inChat,
-                  stepsMoveOnBySelf: inChat,
+                  // Steps move on by themselves in the chat, while it is open too:
+                  // its cards say each one, and the agent asks for the next.
+                  stepsMoveOnBySelf: () =>
+                      onboardingChat !== undefined && onboardingChat.get().kind !== "none",
                   ...(input.deps.cloudObserve
                       ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }
                       : {}),
