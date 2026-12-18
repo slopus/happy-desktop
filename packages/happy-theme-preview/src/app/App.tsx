@@ -4,6 +4,7 @@ import { paletteResolve } from "../core/palette";
 import type { PanelInput, PreviewInput } from "../core/previewInput";
 import { mockupRolesWithoutToken } from "../core/themeMap";
 import type { Theme } from "../core/themeValidate";
+import { AndroidPanel } from "./android/AndroidPanel";
 import { DesktopPanel } from "./DesktopPanel";
 import { PastePanel } from "./PastePanel";
 import { PhonePanel } from "./PhonePanel";
@@ -55,11 +56,7 @@ export function App(props: { input: PreviewInput; standalone: boolean }) {
                             platform="Android"
                             detail={mapDetail(input.maps.android)}
                         />
-                        <PhonePanel
-                            map={input.maps.android}
-                            platform="android"
-                            theme={input.panels.android.theme}
-                        />
+                        <AndroidPanel input={input.panels.android} map={input.maps.android} />
                     </section>
                 </div>
             </div>

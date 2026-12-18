@@ -27,6 +27,7 @@ change the exit code: they are a report, not a refusal.
 | `dev [theme.json]`          | Live page on `http://127.0.0.1:5199` (`--port`). Reloads when a named file changes. An invalid theme shows its problems in the error overlay. |
 | `build [--out p.html]`      | One self-contained HTML file (`dist/index.html`) with a paste box for a theme or a settings snapshot.                                         |
 | `check:resolve`             | Checks the resolver against the contract's examples.                                                                                          |
+| `compare android`           | Diffs the Android panel's screens against the app's own renders (below). Exits 1 over the threshold.                                          |
 
 `shot` and `dev` take the same options:
 
@@ -51,7 +52,12 @@ panel's own file beats `--settings`, and `--settings` beats the positional theme
   `Composer`, `FormRow`, `Switch`, `Button`, `CodeEditor`, `DiffSnippet`) inside a
   `ThemeScope` of the theme's base with its colours as `--<role>`, exactly as the app's Custom
   appearance paints.
-- **iPhone and Android**: HTML mockups of the sidebar list, a conversation (bubbles, code,
+- **Android**: a replica of the app's home, a conversation and Appearance at the reference
+  device's size (411 × 891 dp, drawn at 70%), from the composables' own numbers and the
+  app's fonts (`src/app/android/`). Its colours come from the theme through the app's map
+  (`androidPalette.ts`); what the app keeps fixed (its own bubble, tile tints, the glass) is
+  fixed there too. `compare android` holds it to the real app's pixels.
+- **iPhone**: an HTML mockup of the sidebar list, a conversation (bubbles, code,
   a diff, the composer) and settings. Each element names the app token it is painted with
   (`MOCKUP_ELEMENTS` in `src/core/themeMap.ts`). Its colour is the theme's colour for that
   token's role when the theme sets it, else the token's own light or dark value from the map,
@@ -87,6 +93,35 @@ point one run at another file. The shape:
 A token may be a name (it takes the role entry's `light` and `dark`) or an object with its own.
 A role the app has no token for yet (on iOS `agent-message-text`, for example) is drawn from
 the role itself and listed in the panel label and the contrast report, never an error.
+
+## Pixel comparison
+
+`references/android/` holds the real Android app's screens: Robolectric renders of the
+composables (`GraphicsMode.NATIVE`, the app's `PHONE` qualifier, 1233 × 2673 px at density 3,
+no system bars) of a fixed fixture, home, a conversation and Appearance, each in Light, Dark
+and `examples/gruvbox-dark.json`. `references.json` says the device, the fixture and each
+file's theme; `layout/` holds each screen's semantics bounds and text lines, where the
+replica's numbers were read.
+
+```bash
+pnpm --dir packages/happy-theme-preview compare android
+```
+
+renders each screen again with the same theme at the same size, diffs it with pixelmatch
+(threshold 0.1, anti-aliasing left out), and writes `<screen>-<theme>.png` (reference |
+replica | diff) and `summary.md` to `.context/compare/android/`. Over 1% of a screen's pixels
+differing fails: what stays under it is glyph rasterisation, while a row out of place, a
+wrong colour or a missing element costs more than that alone.
+
+To capture the references again (after the app's screens change), on a Mac or an x86 machine
+with the Android SDK, from a happy checkout on `custom-themes-android` or later:
+
+```bash
+packages/happy-theme-preview/references/android/capture/capture.sh <happy checkout> <out dir>
+```
+
+It runs `capture/ThemePreviewShots.kt` inside happy-android's unit tests (Robolectric has no
+Linux ARM runtime) and writes the nine PNGs and the layout dumps.
 
 ## Contrast
 
