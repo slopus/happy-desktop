@@ -443,6 +443,9 @@ function inviteUserError(error: unknown, rateLimited: string): UserError {
     }
 }
 
+/** An invites read the server refused. */
+const INVITES_UNREAD: unique symbol = Symbol("invites unread");
+
 export function happyAgentMembersStoreCreate(
     deps: HappyAgentMembersStoreDeps,
 ): HappyAgentMembersStore {
@@ -628,7 +631,12 @@ export function happyAgentMembersStoreCreate(
         const granted = stringsOf(answer?.granted);
         const manage = owner || granted.includes("members.manage");
         const listed = listOf(members, "members");
-        const invites = manage ? await deps.request("GET", "v0/invites") : undefined;
+        // Invites are the managers' extra, served only where the server has
+        // its membership service: one refused leaves the invites already read
+        // and never what the reader is, an owner included.
+        const invites = manage
+            ? await deps.request("GET", "v0/invites").catch(() => INVITES_UNREAD)
+            : undefined;
         return {
             owner,
             granted,
@@ -648,9 +656,12 @@ export function happyAgentMembersStoreCreate(
                 const team = happyCloudTeamRead(deps.endpoint, value);
                 return team ? [team] : [];
             }),
-            invites: listOf(invites, "invites")
-                .flatMap(inviteOf)
-                .sort((left, right) => right.createdAt - left.createdAt),
+            invites:
+                invites === INVITES_UNREAD
+                    ? (last?.invites ?? [])
+                    : listOf(invites, "invites")
+                          .flatMap(inviteOf)
+                          .sort((left, right) => right.createdAt - left.createdAt),
         };
     };
 
