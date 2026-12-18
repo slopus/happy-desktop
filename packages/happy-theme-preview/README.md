@@ -19,6 +19,19 @@ A theme that is invalid under the contract (bad `id`, `name` or `base`, an unkno
 command prints every problem as `file: path: message` and exits 1. Contrast failures do not
 change the exit code: they are a report, not a refusal.
 
+## Before applying a theme
+
+An agent never saves or switches to a theme the person has not seen. First:
+
+1. Render it with `shot`, for each panel it will reach (`--settings` with the snapshot it
+   would write shows each platform as it would resolve).
+2. Fix every contrast `FAIL` and render again. Leave a `base` row alone: it is the app's own.
+3. Show the person the PNG and say what it changes: which platforms (Desktop, web, iOS,
+   Android) and which devices, and at which level (`ui.theme` for all, a
+   `ui.theme.overrides` platform, or one device).
+4. Save it, or make it the active choice, only after they agree. If they ask for changes,
+   render again and show them again.
+
 ## Commands
 
 | Command                     | What it does                                                                                                                                  |
@@ -182,7 +195,4 @@ pnpm --dir packages/happy-theme-preview shot --settings packages/happy-theme-pre
 
 ## Known gaps
 
-- Desktop's own chat bubble follows `user-message-background` / `user-message-text` only when
-  the theme sets them, else stays #006ee6 / white, as Desktop's `ThemeScope` does on the
-  custom-themes-desktop branch. The preview applies that rule itself until that branch lands.
 - The single HTML file is large (about 27 MB): the UI package's renderers come along.

@@ -38,6 +38,14 @@ its own and skips a theme with a bad id or base, so an older app still reads a
 newer library. `permission-*`, `box-error-*` and `box-warning-*` are not roles,
 so a theme cannot disguise permission choices or warnings.
 
+## Before applying a theme
+
+An agent shows a theme before it applies it. It renders the theme with
+`packages/happy-theme-preview` (`shot`, see its README), fixes every contrast
+`FAIL`, then shows the person the PNG and names which platforms (Desktop, web,
+iOS, Android) and devices the change reaches. It saves the theme or makes it
+the active choice only after the person agrees.
+
 ## Picking one
 
 Settings → General → Theme, the theme menu in the status bar and the command
