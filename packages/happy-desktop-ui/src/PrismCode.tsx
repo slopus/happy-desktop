@@ -51,8 +51,9 @@ export function PrismCode({
                         display.wake === undefined
                             ? undefined
                             : Math.max(0, now - Math.max(display.ready + 1200, display.wake));
-                    // Freeze the entire pose, including the camera and reflections.
-                    // Resuming from that same pose avoids a jump after a long wait.
+                    // Keep the resting camera and reflections fixed. CSS floats the
+                    // finished canvas, so waiting needs no WebGL frames and the
+                    // first turn starts from exactly the pose the phone saw.
                     scene.draw(Math.min(1200, elapsed) + (moving ?? 0), moving, motion.matches);
                     if (motion.matches) {
                         if (moving !== undefined) timer = window.setTimeout(resume, 200);
