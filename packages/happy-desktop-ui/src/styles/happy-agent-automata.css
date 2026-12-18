@@ -189,6 +189,61 @@
     -webkit-line-clamp: 2;
 }
 
+/* Its stop sits at the trailing end of the status's row, the updated time
+   giving way to it. It stays in place while nothing runs, inert. A ghost
+   button's frame shows only on hover, so its label's ink lines up with the
+   card's padding and its height stays within the pill's row. */
+.happy-automaton-status__head > .happy-automaton-status__updated {
+    flex: 1 1 auto;
+}
+
+.happy-automaton__stop {
+    flex: none;
+    margin: -4px -10px -4px 0;
+}
+
+.happy-automaton__stop-error {
+    min-width: 0;
+    color: var(--text-destructive);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
+/* The tokens its tree spent: four even columns over a hairline, the span
+   above its count. */
+.happy-automaton-usage {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    margin: 4px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-automaton-usage__span {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-automaton-usage__label {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.happy-automaton-usage__value {
+    display: flex;
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: 18px;
+}
+
 /* The log takes the rest of the tile: quiet monospace lines, oldest at the
    top and newest at the foot. Its scrollport runs bottom up, so it opens on the
    newest line and keeps it in view as lines arrive. */

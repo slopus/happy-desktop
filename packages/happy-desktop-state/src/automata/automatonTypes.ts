@@ -3,6 +3,7 @@ import type {
     HappyAgentActivityState,
     HappyAgentActivityStatus,
 } from "../activities/activityTypes.js";
+import type { HappyAgentProviderTokenCounts } from "../happyAgent/happyAgentProviderUsageStore.js";
 import type { HappyAgentThinkingLevel } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
 import type { UserError } from "../types.js";
@@ -156,6 +157,10 @@ export interface HappyAgentAutomataSnapshot {
      * them again. Their screen says the reader no longer has access.
      */
     readonly hidden: ReadonlySet<HappyAgentAutomatonId>;
+    /** The automata whose stop the server has not answered yet. */
+    readonly stopping: ReadonlySet<HappyAgentAutomatonId>;
+    /** The last stop the server refused, by automaton, until the next one. */
+    readonly stopErrors: ReadonlyMap<HappyAgentAutomatonId, UserError>;
 }
 
 /** Since when an automaton's reply is awaited: the server's word, else this window's own send. */
@@ -194,6 +199,12 @@ export interface HappyAgentAutomataStore {
      * open with the server's words in `settings.error`.
      */
     settingsSubmit(): void;
+    /**
+     * Stops everything the automaton's tree is running: its root agent and
+     * every subtask and helper under it. Shown at once in `stopping`; a
+     * refusal lands in `stopErrors` with the server's words.
+     */
+    runStop(automatonId: HappyAgentAutomatonId): void;
     /** Shows a reply awaited from the moment the reader sends a message, until the server says. */
     replyAwait(automatonId: HappyAgentAutomatonId): void;
     /**
@@ -206,6 +217,51 @@ export interface HappyAgentAutomataStore {
     ): Promise<HappyAgentAutomaton | null>;
 }
 
+/** The spans an automaton's token usage is told over: the last hour, day and week, and ever. */
+export type HappyAgentAutomatonUsageSpan = "hour" | "day" | "week" | "total";
+
+/** What one model spent within a span, across the automaton's whole tree. */
+export interface HappyAgentAutomatonModelUsage {
+    readonly providerId: string;
+    readonly modelId: string;
+    readonly counts: HappyAgentProviderTokenCounts;
+    /** Its input, output, cache read and cache write tokens together. */
+    readonly totalTokens: number;
+}
+
+/** What an automaton's tree spent within one span. */
+export interface HappyAgentAutomatonSpanUsage {
+    /** Every model's tokens together. */
+    readonly totalTokens: number;
+    /** Each model that spent any, most tokens first. */
+    readonly models: readonly HappyAgentAutomatonModelUsage[];
+}
+
+/**
+ * The tokens an automaton's root agent and every subtask and helper under it
+ * spent, over each span.
+ */
+export type HappyAgentAutomatonUsage = Readonly<
+    Record<HappyAgentAutomatonUsageSpan, HappyAgentAutomatonSpanUsage>
+>;
+
+export interface HappyAgentAutomatonUsageSnapshot {
+    /** `null` until first read, and where the server does not count it. */
+    readonly usage: HappyAgentAutomatonUsage | null;
+    /** The last read that failed, until the next one succeeds. */
+    readonly error: UserError | null;
+}
+
+/**
+ * One automaton's token usage. There is no realtime usage event, and the
+ * hour, day and week move on their own, so it is read when first followed and
+ * again every few seconds while followed and the window is visible.
+ */
+export interface HappyAgentAutomatonUsageStore {
+    get(): HappyAgentAutomatonUsageSnapshot;
+    subscribe(listener: () => void): () => void;
+}
+
 /**
  * One Happy Cloud server's automata. Each store is materialized on first
  * access and opens nothing until something subscribes to it.
@@ -214,5 +270,7 @@ export interface HappyAgentAutomata {
     list(): HappyAgentAutomataStore;
     /** One automaton's canvas: its widgets and arrows, followed live. */
     canvas(automatonId: HappyAgentAutomatonId): HappyAgentCanvasStore;
+    /** One automaton's token usage across its whole tree, followed while subscribed. */
+    usage(automatonId: HappyAgentAutomatonId): HappyAgentAutomatonUsageStore;
     [Symbol.dispose](): void;
 }

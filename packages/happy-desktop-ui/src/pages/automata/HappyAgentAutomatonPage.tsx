@@ -1,4 +1,8 @@
-import type { HappyAgentAutomatonLogLine, HappyAgentAutomatonStatus } from "happy-desktop-state";
+import type {
+    HappyAgentAutomatonLogLine,
+    HappyAgentAutomatonStatus,
+    HappyAgentAutomatonUsage,
+} from "happy-desktop-state";
 import { localClockTime } from "../../localTime";
 import { ScrollArea } from "../../Scrollbar";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -17,6 +21,7 @@ import {
 import { PanelHeader } from "../../PanelHeader";
 import { TaskLayout } from "../../TaskLayout";
 import { HappyAgentAutomatonStatusCard } from "./HappyAgentAutomatonStatusCard";
+import { HappyAgentAutomatonUsageStrip } from "./HappyAgentAutomatonUsageStrip";
 
 /** The chat panel's width as the canvas first gives it room, as a Surface's chat. */
 const CHAT_PANEL_WIDTH = 420;
@@ -103,6 +108,24 @@ export interface HappyAgentAutomatonPageProps {
     model?: ReactNode;
     /** Why the last model change was refused, in the server's words. */
     modelError?: string;
+    /**
+     * The tokens its whole tree spent over the last hour, day and week, and in
+     * all; `null` while not read yet. Absent, the card shows no usage.
+     */
+    usage?: HappyAgentAutomatonUsage | null;
+    /**
+     * Its one-click stop, which stops its root agent and everything under it.
+     * Absent, the card has no stop.
+     */
+    stop?: {
+        /** Whether anything in its tree is working; with nothing, the stop is inert. */
+        readonly running: boolean;
+        /** True while the server has not answered a stop. */
+        readonly stopping: boolean;
+        /** Why the last stop was refused, in the server's words. */
+        readonly error?: string;
+        readonly onStop: () => void;
+    };
     /** Opens its standing instructions in the settings editor bots use. */
     onInstructionsOpen?: () => void;
     /** Why the last move or dismissal of a widget did not stand, in the server's words. */
@@ -120,8 +143,9 @@ export interface HappyAgentAutomatonPageProps {
 /**
  * HappyAgentAutomatonPage — one automaton: an endless dotted canvas with its
  * square card at the base, a character's: its face with its name beside it,
- * its model, where it stands, and its log, the plain lines its agent writes
- * about what is happening; around it the widgets and arrows its agent placed,
+ * its model, where it stands with a one-click Stop for its whole tree, the
+ * tokens that tree spent over the last hour, day and week and in all, and its
+ * log, the plain lines its agent writes about what is happening; around it the widgets and arrows its agent placed,
  * its tree's activities among them, which people can drag by their frames; and its chat in
  * the collapsible panel beside it. Anyone can drag and zoom the canvas. The
  * chat is its agent's own conversation, which the app shows with people's
@@ -284,35 +308,65 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                                 )}
                             </>
                         }
-                        foot={
-                            automaton.log.length === 0 ? (
-                                <p className="happy-automaton__log-empty">Nothing logged yet</p>
-                            ) : (
-                                // The scrollport runs bottom up, so it opens on the newest
-                                // line and stays there as lines arrive, with no script.
-                                <ScrollArea
-                                    aria-label="Log"
-                                    className="happy-automaton__log"
-                                    data-happy-desktop-ui="happy-automaton-log"
-                                    viewportClassName="happy-automaton__log-viewport"
+                        action={
+                            props.stop === undefined ? undefined : (
+                                <Button
+                                    className="happy-automaton__stop"
+                                    data-happy-desktop-ui="happy-automaton-stop"
+                                    data-testid="happy-automaton-stop"
+                                    disabled={!props.stop.running || props.stop.stopping}
+                                    icon="stop"
+                                    loading={props.stop.stopping}
+                                    onClick={props.stop.onStop}
+                                    size="small"
+                                    variant="ghost"
                                 >
-                                    <ol className="happy-automaton__log-lines">
-                                        {automaton.log.map((line) => (
-                                            <li className="happy-automaton__log-line" key={line.id}>
-                                                <time
-                                                    className="happy-automaton__log-time"
-                                                    dateTime={new Date(line.at).toISOString()}
-                                                >
-                                                    {localClockTime(line.at)}
-                                                </time>
-                                                <span className="happy-automaton__log-text">
-                                                    {line.text}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ol>
-                                </ScrollArea>
+                                    Stop
+                                </Button>
                             )
+                        }
+                        foot={
+                            <>
+                                {props.stop?.error === undefined ? null : (
+                                    <span className="happy-automaton__stop-error" role="alert">
+                                        {props.stop.error}
+                                    </span>
+                                )}
+                                {props.usage === undefined ? null : (
+                                    <HappyAgentAutomatonUsageStrip usage={props.usage} />
+                                )}
+                                {automaton.log.length === 0 ? (
+                                    <p className="happy-automaton__log-empty">Nothing logged yet</p>
+                                ) : (
+                                    // The scrollport runs bottom up, so it opens on the newest
+                                    // line and stays there as lines arrive, with no script.
+                                    <ScrollArea
+                                        aria-label="Log"
+                                        className="happy-automaton__log"
+                                        data-happy-desktop-ui="happy-automaton-log"
+                                        viewportClassName="happy-automaton__log-viewport"
+                                    >
+                                        <ol className="happy-automaton__log-lines">
+                                            {automaton.log.map((line) => (
+                                                <li
+                                                    className="happy-automaton__log-line"
+                                                    key={line.id}
+                                                >
+                                                    <time
+                                                        className="happy-automaton__log-time"
+                                                        dateTime={new Date(line.at).toISOString()}
+                                                    >
+                                                        {localClockTime(line.at)}
+                                                    </time>
+                                                    <span className="happy-automaton__log-text">
+                                                        {line.text}
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    </ScrollArea>
+                                )}
+                            </>
                         }
                         now={props.now}
                         status={automaton.status}

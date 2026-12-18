@@ -19,6 +19,8 @@ const MODELS_PENDING_NONE: ReadonlyMap<HappyAgentAutomatonId, HappyAgentAutomato
 const MODEL_ERRORS_NONE: ReadonlyMap<HappyAgentAutomatonId, UserError> = new Map();
 const REPLIES_AWAITED_NONE: HappyAgentAutomataSnapshot["repliesAwaited"] = new Map();
 const HIDDEN_NONE: ReadonlySet<HappyAgentAutomatonId> = new Set();
+const STOPPING_NONE: ReadonlySet<HappyAgentAutomatonId> = new Set();
+const STOP_ERRORS_NONE: ReadonlyMap<HappyAgentAutomatonId, UserError> = new Map();
 
 /** A map with `id` set to `value`, or left out when `value` is undefined. */
 function mapWith<Value>(
@@ -103,6 +105,8 @@ export function automataListStoreCreate(deps: {
         settings: null,
         repliesAwaited: REPLIES_AWAITED_NONE,
         hidden: HIDDEN_NONE,
+        stopping: STOPPING_NONE,
+        stopErrors: STOP_ERRORS_NONE,
     };
     /** The latest model change sent for each automaton; an older answer is ignored. */
     const modelMutations = new Map<HappyAgentAutomatonId, string>();
@@ -123,7 +127,9 @@ export function automataListStoreCreate(deps: {
             merged.modelErrors === snapshot.modelErrors &&
             merged.settings === snapshot.settings &&
             merged.repliesAwaited === snapshot.repliesAwaited &&
-            merged.hidden === snapshot.hidden
+            merged.hidden === snapshot.hidden &&
+            merged.stopping === snapshot.stopping &&
+            merged.stopErrors === snapshot.stopErrors
         )
             return;
         // A reply awaited here is the server's to say once the automaton has changed.
@@ -399,6 +405,27 @@ export function automataListStoreCreate(deps: {
                             },
                         });
                 },
+            );
+        },
+        runStop(automatonId) {
+            const automaton = snapshot.automata.find((entry) => entry.id === automatonId);
+            if (disposed || !automaton || snapshot.stopping.has(automatonId)) return;
+            publish({
+                stopping: new Set(snapshot.stopping).add(automatonId),
+                stopErrors: mapWith(snapshot.stopErrors, automatonId, undefined),
+            });
+            const settle = (error: UserError | undefined): void => {
+                if (disposed) return;
+                const stopping = new Set(snapshot.stopping);
+                stopping.delete(automatonId);
+                publish({
+                    stopping,
+                    stopErrors: mapWith(snapshot.stopErrors, automatonId, error),
+                });
+            };
+            void api.stop(automaton, crypto.randomUUID()).then(
+                () => settle(undefined),
+                (error: unknown) => settle(happyAgentUserError(error)),
             );
         },
         replyAwait(automatonId) {

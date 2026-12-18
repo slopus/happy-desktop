@@ -11,6 +11,8 @@ export interface HappyAgentAutomatonStatusCardProps {
     now: number;
     /** What the card opens with above the status, such as whose status it is. */
     lead?: ReactNode;
+    /** A control at the trailing end of the status's row, such as one that stops it. */
+    action?: ReactNode;
     /** What the card closes with below the status, such as a log of its work. */
     foot?: ReactNode;
     className?: string;
@@ -46,6 +48,7 @@ export function HappyAgentAutomatonStatusCard(props: HappyAgentAutomatonStatusCa
                 <span className="happy-automaton-status__updated">
                     {happyAgentActivityUpdatedText(status.updatedAt, props.now)}
                 </span>
+                {props.action}
             </div>
             <h2 className="happy-automaton-status__title">{status.title}</h2>
             {status.summary === "" ? null : (

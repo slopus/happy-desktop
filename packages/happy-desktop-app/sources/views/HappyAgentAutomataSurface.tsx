@@ -15,6 +15,7 @@ import {
     type HappyAgentAutomatonId,
     type HappyAgentAutomatonLogLine,
     type HappyAgentAutomatonModel,
+    type HappyAgentAutomatonUsageSnapshot,
     type HappyAgentCanvasSnapshot,
     type HappyAgentCanvasWidgetContent,
     type HappyAgentCanvasWidgetId,
@@ -107,6 +108,8 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     settings: null,
     repliesAwaited: new Map(),
     hidden: new Set(),
+    stopping: new Set(),
+    stopErrors: new Map(),
 };
 
 /** The activities of a server that keeps none, or before the automaton is known. */
@@ -141,6 +144,13 @@ const CANVAS_NONE: HappyAgentCanvasSnapshot = {
 };
 const CANVAS_NONE_STORE = {
     get: () => CANVAS_NONE,
+    subscribe: () => () => undefined,
+};
+
+/** The usage before the automaton is known. */
+const USAGE_NONE: HappyAgentAutomatonUsageSnapshot = { usage: null, error: null };
+const USAGE_NONE_STORE = {
+    get: () => USAGE_NONE,
     subscribe: () => () => undefined,
 };
 
@@ -360,6 +370,9 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     // Its canvas: the widgets and arrows its agent placed around its card.
     const canvasStore = automaton ? props.automata.canvas(automaton.id) : CANVAS_NONE_STORE;
     const canvas = useSyncExternalStore(canvasStore.subscribe, canvasStore.get, canvasStore.get);
+    // What its whole tree spent, read again every few seconds while shown.
+    const usageStore = automaton ? props.automata.usage(automaton.id) : USAGE_NONE_STORE;
+    const usage = useSyncExternalStore(usageStore.subscribe, usageStore.get, usageStore.get);
     // One the server stopped showing the reader, such as by narrowing who may see it.
     if (id !== undefined && automaton === undefined && snapshot.hidden.has(id))
         return (
@@ -552,6 +565,9 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             };
         });
     const modelError = snapshot.modelErrors.get(automaton.id);
+    const stopError = snapshot.stopErrors.get(automaton.id);
+    // Whether its tree is working, from its chat once open; until then Stop stays live.
+    const running = conversation ? conversation.running || conversation.subagentsRunning : true;
     // Its settings, in the editor a bot's use; an untouched field follows the
     // automaton's own value, so a rewrite it makes itself shows at once.
     const settings = snapshot.settings?.automatonId === automaton.id ? snapshot.settings : null;
@@ -622,6 +638,15 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                       }
                     : {})}
                 {...(modelError ? { modelError: modelError.message } : {})}
+                usage={usage.usage}
+                stop={{
+                    running,
+                    stopping: snapshot.stopping.has(automaton.id),
+                    ...(stopError ? { error: stopError.message } : {}),
+                    onStop: () => {
+                        if (props.online()) list.runStop(automaton.id);
+                    },
+                }}
                 automaton={{
                     name: automaton.name,
                     face,

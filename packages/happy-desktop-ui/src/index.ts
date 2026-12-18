@@ -1151,6 +1151,10 @@ export {
     type HappyAgentAutomatonStatusCardProps,
 } from "./pages/automata/HappyAgentAutomatonStatusCard";
 export {
+    HappyAgentAutomatonUsageStrip,
+    type HappyAgentAutomatonUsageStripProps,
+} from "./pages/automata/HappyAgentAutomatonUsageStrip";
+export {
     HappyAgentPipelinesPage,
     type HappyAgentPipelinesPageProps,
 } from "./pages/pipelines/HappyAgentPipelinesPage";

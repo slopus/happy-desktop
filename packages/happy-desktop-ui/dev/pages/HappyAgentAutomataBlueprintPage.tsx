@@ -11,6 +11,8 @@ import {
     type ConversationEntry,
     type HappyAgentAutomatonId,
     type HappyAgentAutomatonStatus,
+    type HappyAgentAutomatonSpanUsage,
+    type HappyAgentAutomatonUsage,
     type HappyAgentCanvasArrow,
     type HappyAgentCanvasSide,
     type HappyAgentCanvasWidgetId,
@@ -799,6 +801,37 @@ function AutomatonChat(props: {
     );
 }
 
+/** What a span spent, on the two models its tree runs. */
+const spanUsage = (opus: number, sonnet: number): HappyAgentAutomatonSpanUsage => {
+    const model = (modelId: string, total: number) => ({
+        providerId: "anthropic",
+        modelId,
+        counts: {
+            inputTokens: Math.round(total * 0.06),
+            outputTokens: Math.round(total * 0.04),
+            cacheReadTokens: Math.round(total * 0.8),
+            cacheWriteTokens:
+                total -
+                Math.round(total * 0.06) -
+                Math.round(total * 0.04) -
+                Math.round(total * 0.8),
+        },
+        totalTokens: total,
+    });
+    const models = [model("claude-opus-5", opus), model("claude-sonnet-5", sonnet)].filter(
+        (entry) => entry.totalTokens > 0,
+    );
+    return { totalTokens: opus + sonnet, models };
+};
+
+/** The tokens a busy automaton's tree spent. */
+const USAGE: HappyAgentAutomatonUsage = {
+    hour: spanUsage(184_200, 0),
+    day: spanUsage(2_412_900, 318_400),
+    week: spanUsage(14_870_300, 2_102_000),
+    total: spanUsage(48_330_100, 6_940_500),
+};
+
 /**
  * The page with a canvas people can rearrange: a drop lands at once unless it
  * covers another card, refused for the specimen's sake when it lands left of
@@ -810,7 +843,15 @@ function LivePage(props: {
     readonly canvas: HappyAgentAutomatonCanvasLayerProps;
     readonly chat: ReactNode;
     readonly open: boolean;
+    /** What its tree spent; `null` shows it not read yet. */
+    readonly usage?: HappyAgentAutomatonUsage | null;
+    /** Why the stop was refused, which a press of Stop shows here instead of stopping. */
+    readonly stopError?: string;
 }) {
+    // Stop answers after a moment, as a server would, and leaves nothing running.
+    const [running, setRunning] = useState(props.view.status.state === "ongoing");
+    const [stopping, setStopping] = useState(false);
+    const [stopError, setStopError] = useState<string>();
     const [moved, setMoved] = useState<ReadonlyMap<string, { x: number; y: number }>>(new Map());
     const [dismissing, setDismissing] = useState<ReadonlySet<string>>(new Set());
     const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
@@ -843,6 +884,21 @@ function LivePage(props: {
                 },
             }}
             {...(error ? { canvasError: error } : {})}
+            usage={props.usage === undefined ? USAGE : props.usage}
+            stop={{
+                running,
+                stopping,
+                ...(stopError === undefined ? {} : { error: stopError }),
+                onStop: () => {
+                    setStopError(undefined);
+                    setStopping(true);
+                    setTimeout(() => {
+                        setStopping(false);
+                        if (props.stopError === undefined) setRunning(false);
+                        else setStopError(props.stopError);
+                    }, 600);
+                },
+            }}
             model={MODEL}
             onInstructionsOpen={noop}
             chat={props.chat}
@@ -948,6 +1004,7 @@ function page(
     open: boolean,
     draft?: string,
     canvas?: HappyAgentAutomatonCanvasLayerProps,
+    usage?: { readonly usage?: HappyAgentAutomatonUsage | null; readonly stopError?: string },
 ): ReactNode {
     // In the window as the app composes it, so the canvas and the chat are
     // the cards they are there, beside the sidebar.
@@ -970,6 +1027,7 @@ function page(
                     chat={<AutomatonChat entries={entries} {...(draft ? { draft } : {})} />}
                     open={open}
                     view={view}
+                    {...usage}
                 />
             </AppShell>
         </div>
@@ -1147,7 +1205,7 @@ export function HappyAgentAutomataBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="One automaton: a blank canvas with its face, name, and live status, and beside it its root agent's ordinary conversation, shown with people's messages and its replies alone, with no header of its own."
+            summary="One automaton: a blank canvas with its face, name, live status, its whole tree's token usage over the last hour, day, week and in all, and a one-click Stop for everything it runs, and beside it its root agent's ordinary conversation, shown with people's messages and its replies alone, with no header of its own."
             title="Automata"
             width={WINDOW.width + 64}
         >
@@ -1159,6 +1217,18 @@ export function HappyAgentAutomataBlueprintPage() {
                 window={WINDOW}
             >
                 {page(automaton(ongoing), REPLIES, true)}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Its token usage not read yet, each span a dash; Stop is refused by the server, its words under the status, and works again at once."
+                label="Usage loading, stop refused"
+                number="01b"
+                screen="01b-usage-loading-stop-refused-1280x720"
+                window={WINDOW}
+            >
+                {page(automaton(ongoing), REPLIES, true, undefined, undefined, {
+                    usage: null,
+                    stopError: "Happy Cloud is offline. Try again in a moment.",
+                })}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same automaton with the chat folded away: the canvas takes the whole width and the split's own control at its corner opens the chat again."

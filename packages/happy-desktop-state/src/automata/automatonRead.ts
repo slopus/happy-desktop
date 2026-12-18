@@ -260,6 +260,11 @@ export interface HappyAgentAutomataApi {
         changes: HappyAgentAutomatonChanges,
         mutationId: string,
     ): Promise<HappyAgentAutomaton>;
+    /**
+     * `POST /v0/agents/:agentId/abort` on its root agent, which stops that
+     * agent and every one under it.
+     */
+    stop(automaton: Pick<HappyAgentAutomaton, "agentId">, mutationId: string): Promise<void>;
 }
 
 /**
@@ -308,6 +313,11 @@ export function happyAgentAutomataApiCreate(
                     return null;
                 throw error;
             }
+        },
+        async stop(automaton, mutationId) {
+            await request("POST", `v0/agents/${encodeURIComponent(automaton.agentId)}/abort`, {
+                mutationId,
+            });
         },
         async update(automaton, changes, mutationId) {
             const model = changes.model;

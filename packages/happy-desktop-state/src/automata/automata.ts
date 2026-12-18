@@ -4,6 +4,7 @@ import { automataListStoreCreate } from "./automataListStore.js";
 import { happyAgentAutomataApiCreate } from "./automatonRead.js";
 import { happyAgentCanvasApiCreate } from "./canvasRead.js";
 import { canvasStoreCreate } from "./canvasStore.js";
+import { automatonUsageStoreCreate } from "./automatonUsage.js";
 import type { HappyAgentMenusSnapshot } from "../happyAgent/happyAgentTypes.js";
 import type {
     HappyAgentAutomata,
@@ -33,6 +34,7 @@ export function happyAgentAutomataCreate(deps: {
     const canvasApi = happyAgentCanvasApiCreate(deps.request, deps.endpoint);
     let list: ReturnType<typeof automataListStoreCreate> | undefined;
     const canvases = new Map<HappyAgentAutomatonId, ReturnType<typeof canvasStoreCreate>>();
+    const usages = new Map<HappyAgentAutomatonId, ReturnType<typeof automatonUsageStoreCreate>>();
     let disposed = false;
     return {
         list: () =>
@@ -43,6 +45,8 @@ export function happyAgentAutomataCreate(deps: {
                 hidden(automatonId) {
                     canvases.get(automatonId)?.[Symbol.dispose]();
                     canvases.delete(automatonId);
+                    usages.get(automatonId)?.[Symbol.dispose]();
+                    usages.delete(automatonId);
                 },
             })),
         canvas(automatonId) {
@@ -58,12 +62,25 @@ export function happyAgentAutomataCreate(deps: {
             if (!disposed) canvases.set(automatonId, store);
             return store;
         },
+        usage(automatonId) {
+            const held = usages.get(automatonId);
+            if (held) return held;
+            const store = automatonUsageStoreCreate({
+                request: deps.request,
+                automatonId,
+                missing: () => list?.automatonVerify(automatonId),
+            });
+            if (!disposed) usages.set(automatonId, store);
+            return store;
+        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
             list?.[Symbol.dispose]();
             for (const store of canvases.values()) store[Symbol.dispose]();
             canvases.clear();
+            for (const store of usages.values()) store[Symbol.dispose]();
+            usages.clear();
         },
     };
 }
