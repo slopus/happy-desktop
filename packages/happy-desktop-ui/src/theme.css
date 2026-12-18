@@ -425,6 +425,12 @@
     --happy-radius-window: 8px;
     --happy-radius-shell: 14px;
     --happy-radius-pill: 999px;
+    /* How far anything laid over scrolling content feathers it: a floating
+       control's backdrop past its edge, and the fade where content scrolls
+       up under a pane's or card's top edge. One short length everywhere, so
+       what passes under stays readable right up to the edge rather than
+       washing out a wide band around it. */
+    --happy-overlay-feather: 4px;
     /* Motion for a surface that appears over the window and goes again, such
        as the ⌘K palette: it arrives quickly and settles, and leaves faster
        still, so it never stands between the reader and their next keystroke.

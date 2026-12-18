@@ -22,12 +22,6 @@
     --happy-header-pill-size: calc(
         var(--happy-header-pill-control) + 2 * var(--happy-header-pill-inset)
     );
-    /* How far a capsule's shadow of the chat's surface feathers past its
-       edge: no further than the pill stands in from a card's edge
-       (--happy-header-pill-top), so it never spills past the card, and short
-       enough that what scrolls under it is softened rather than washed out.
-       Every capsule pill in the app, the sidebar's included, uses this one. */
-    --happy-header-pill-feather: 4px;
 }
 
 /* Where a pill stands in the window's top band: as far from the window's top
@@ -83,10 +77,11 @@
 }
 
 /* No face of its own: a control takes the hover fill only under the pointer.
-   The chat's own surface stands behind the controls instead, feathered a
-   few pixels past the pill's edge, so their glyphs stay readable over what
-   scrolls under them without washing out everything around. It paints
-   nothing over the bare chat. */
+   The chat's own surface stands behind the controls instead, feathered past
+   the pill's edge by the app's one overlay feather (theme.css), no further
+   than the pill stands in from the card's edge, so their glyphs stay
+   readable over what scrolls under them without washing out everything
+   around. It paints nothing over the bare chat. */
 .happy-header-pill[data-appearance="capsule"] {
     position: relative;
     isolation: isolate;
@@ -98,7 +93,7 @@
     inset: 0;
     border-radius: inherit;
     background: var(--surface);
-    box-shadow: 0 0 var(--happy-header-pill-feather) var(--surface);
+    box-shadow: 0 0 var(--happy-overlay-feather) var(--surface);
     content: "";
     pointer-events: none;
 }

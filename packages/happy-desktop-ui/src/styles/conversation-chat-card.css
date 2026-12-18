@@ -224,24 +224,13 @@
 
 /*
  * Open, the history starts under the header band, and what scrolls up into it
- * dissolves over the card's top 24px only: an eased stencil, so it reads as one
- * soft edge, and a line passing under the fold is still legible beside it.
+ * dissolves at the card's top edge over the app's overlay feather (theme.css)
+ * only, as everything scrolling under a top edge does, so a line passing under
+ * the fold is still legible beside it.
  */
 .happy-conversation-chat-card__history .happy-message-list__viewport {
-    -webkit-mask-image: linear-gradient(
-        to bottom,
-        transparent 0,
-        color-mix(in srgb, black 35%, transparent) 8px,
-        color-mix(in srgb, black 80%, transparent) 16px,
-        black 24px
-    );
-    mask-image: linear-gradient(
-        to bottom,
-        transparent 0,
-        color-mix(in srgb, black 35%, transparent) 8px,
-        color-mix(in srgb, black 80%, transparent) 16px,
-        black 24px
-    );
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--happy-overlay-feather));
+    mask-image: linear-gradient(to bottom, transparent, black var(--happy-overlay-feather));
 }
 
 /*

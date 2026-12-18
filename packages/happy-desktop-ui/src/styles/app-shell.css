@@ -1106,7 +1106,7 @@
     inset: 0;
     border-radius: inherit;
     background: var(--surface);
-    box-shadow: 0 0 var(--happy-header-pill-feather) var(--surface);
+    box-shadow: 0 0 var(--happy-overlay-feather) var(--surface);
     content: "";
     pointer-events: none;
 }
