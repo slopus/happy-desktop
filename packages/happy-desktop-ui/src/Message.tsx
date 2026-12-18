@@ -215,10 +215,11 @@ export type MessagePeer = {
      */
     readonly bodyWidth?: number;
     /**
-     * The message is only a recording, which carries the message's time as a
-     * picture does.
+     * The message is only recordings and files, and its last one carries the
+     * message's time: a recording as a picture does, a file card in its lower
+     * trailing corner.
      */
-    readonly attachmentTime?: boolean;
+    readonly attachmentTime?: "recording" | "file";
     /**
      * In an agent's conversation: the run opens under a row that is not a
      * person's bubble, and stands as far from it as a fresh author's row.
@@ -1150,11 +1151,14 @@ export function Message(props: MessageProps) {
                     <div
                         className="happy-message__attachments"
                         data-happy-desktop-ui="message-attachments"
-                        data-peer-time={peerMode && local.peer?.attachmentTime ? "" : undefined}
+                        data-peer-time={
+                            peerMode && local.time ? local.peer?.attachmentTime : undefined
+                        }
                     >
                         {attachments}
-                        {/* A message of only a recording has no bubble to
-                            keep its time in either: the recording carries it. */}
+                        {/* A message of only recordings and files has no
+                            bubble to keep its time in either: the last of
+                            them carries it. */}
                         {peerMode && local.peer?.attachmentTime && local.time ? (
                             <span
                                 className="happy-message__media-time"

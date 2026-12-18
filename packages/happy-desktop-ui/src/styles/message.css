@@ -844,14 +844,88 @@
    the recording's own length moves to its upper leading corner. */
 .happy-message__attachments[data-peer-time] {
     position: relative;
+}
+
+.happy-message__attachments[data-peer-time="recording"] {
     width: fit-content;
 }
 
-.happy-message__attachments[data-peer-time] .happy-conversation-video__duration {
+.happy-message__attachments[data-peer-time="recording"] .happy-conversation-video__duration {
     top: 8px;
     right: auto;
     bottom: auto;
     left: 8px;
+}
+
+/* A message of only files keeps its time in the last card's lower trailing
+   corner, quiet as the card's own meta line rather than a pill over a
+   picture. The files keep the width a card has anywhere, and the time is laid
+   over the last one, so the card keeps its 64px whatever the ticks say. Its
+   download action moves to the card's upper corner, clear of the time, and
+   its meta line keeps clear of the widest time (`(edited) 12:59 PM` and the
+   ticks). */
+.happy-message__attachments[data-peer-time="file"] {
+    width: min(420px, 100%);
+}
+
+.happy-message__attachments[data-peer-time="file"] > .happy-message__media-time {
+    right: 12px;
+    bottom: 5px;
+    height: 16px;
+    padding: 0;
+    background: none;
+    color: var(--text-secondary);
+    line-height: 16px;
+}
+
+.happy-message__attachments[data-peer-time="file"]
+    .happy-message__receipt[data-receipt-state="people"] {
+    color: var(--radio-active);
+}
+
+.happy-message__attachments[data-peer-time="file"]
+    > .happy-file-attachment:nth-last-child(2)
+    .happy-file-attachment__action {
+    align-self: flex-start;
+}
+
+.happy-message__attachments[data-peer-time="file"]
+    > .happy-file-attachment:nth-last-child(2)
+    .happy-file-attachment__meta {
+    padding-right: 116px;
+}
+
+.happy-message__attachments[data-peer-time="file"]
+    > button.happy-file-attachment:nth-last-child(2)
+    .happy-file-attachment__meta {
+    padding-right: 72px;
+}
+
+/* The ticks sit over the card, not in it: pointing at them keeps the card as
+   it looks under the pointer, so the receipt's tooltip changes nothing else. */
+.happy-message__attachments[data-peer-time="file"]:has(.happy-message__receipt:hover)
+    > button.happy-file-attachment:nth-last-child(2) {
+    background: var(--surface-high);
+}
+
+.happy-message__attachments[data-peer-time="file"]:has(.happy-message__receipt:hover)
+    > button.happy-file-attachment:nth-last-child(2)
+    .happy-file-attachment__meta-default {
+    visibility: hidden;
+}
+
+.happy-message__attachments[data-peer-time="file"]:has(.happy-message__receipt:hover)
+    > button.happy-file-attachment:nth-last-child(2)
+    .happy-file-attachment__meta-hover {
+    visibility: visible;
+}
+
+.happy-message__attachments[data-peer-time="file"]:has(.happy-message__receipt:hover)
+    > button.happy-file-attachment:nth-last-child(2)
+    .happy-file-attachment__action {
+    color: var(--text);
+    opacity: 1;
+    transform: none;
 }
 
 /* The face lane: a 28px face on the composer's own leading edge, then 8px. */

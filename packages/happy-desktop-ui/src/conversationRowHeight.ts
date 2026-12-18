@@ -1527,21 +1527,20 @@ function peopleTrailingTimeWidth(
 }
 
 /**
- * Whether a message is one recording and nothing else: no text and no
- * pictures, so the recording carries the message's time among people.
+ * What carries the time of a message among people that has no text and no
+ * pictures, only recordings and files: the last of them, a recording or a
+ * file card. `undefined` for any other message, whose bubble or last picture
+ * carries it.
  */
-export function conversationMessageRecordingOnly(
+export function conversationMessageAttachmentTime(
     entry: Extract<ConversationEntry, { kind: "message" }>,
-): boolean {
+): "recording" | "file" | undefined {
     const message = entry.message;
-    if (message.deleted === true || conversationMessageText(message).length > 0) return false;
+    if (message.deleted === true || conversationMessageText(message).length > 0) return undefined;
+    if (message.attachments.some(attachmentIsPhoto)) return undefined;
     const last = message.attachments.at(-1);
-    return (
-        !message.attachments.some(attachmentIsPhoto) &&
-        last?.kind === "linked" &&
-        last.inlinePlayback === true &&
-        last.openUrl !== undefined
-    );
+    if (last?.kind !== "linked") return undefined;
+    return last.inlinePlayback === true && last.openUrl ? "recording" : "file";
 }
 
 /** Width of the one non-wrapping run Message appends to a grouped reply. */

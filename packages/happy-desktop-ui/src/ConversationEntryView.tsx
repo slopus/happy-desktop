@@ -9,7 +9,7 @@ import {
     conversationMessageTimeOnCard,
     conversationMessagePeerBarWidth,
     conversationMessagePeerBodyWidth,
-    conversationMessageRecordingOnly,
+    conversationMessageAttachmentTime,
     type ConversationMessagePeople,
 } from "./conversationRowHeight";
 import { useMessageListRowWidth } from "./messageListRowWidth";
@@ -948,7 +948,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   ...(people.leads ? { leads: true } : {}),
                   ...(barWidth === undefined ? {} : { barWidth }),
                   ...(bodyWidth === undefined ? {} : { bodyWidth }),
-                  ...(conversationMessageRecordingOnly(entry) ? { attachmentTime: true } : {}),
+                  ...((attachmentTime) => (attachmentTime ? { attachmentTime } : {}))(
+                      conversationMessageAttachmentTime(entry),
+                  ),
               };
     return (
         <>
