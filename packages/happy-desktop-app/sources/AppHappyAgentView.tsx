@@ -5849,12 +5849,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         );
         if (destination) props.onChatSelect(happyAgent.id, destination.groupId, destination.chatId);
     };
+    // The strip of spaces, and swiping between them, are put away for now
+    // (Steve, 2026-12-19): the sidebar shows the current space alone.
+    const SIDEBAR_SPACES_SHOWN = false as boolean;
     const sidebar = (
         <Sidebar
             actions={sidebarHolding ? [] : pinned}
             {...(sidebarLayoutShown && !sidebarHolding
                 ? {
                       itemDragAcrossSections: true,
+                  }
+                : {})}
+            {...(sidebarLayoutShown && !sidebarHolding && SIDEBAR_SPACES_SHOWN
+                ? {
                       onSpaceSwipe: sidebarLayoutStore.spaceStep,
                       spaceBar: (
                           <SidebarSpaceBar
