@@ -386,3 +386,9 @@
 .happy-sidebar[data-row-size="roomy"] .happy-sidebar__tree-carried-surface {
     border-radius: var(--happy-sidebar-row-radius);
 }
+
+/* Arc's foot: no hairline over the footer. The rows end a floor's height above
+   it, so nothing they draw meets its edge. */
+.happy-sidebar[data-row-size="roomy"] .happy-sidebar__footer {
+    border-top: 0;
+}
