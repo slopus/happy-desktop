@@ -49,6 +49,12 @@ export interface GenUiMessageHost {
     ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
     /** Forms' local answers and their submission, where the server takes forms. */
     readonly forms?: GenUiMessageForms;
+    /**
+     * Whether GenUI Forms wait in the tray above this conversation's composer:
+     * only then does a call that raised one show its one-line record in place
+     * of its card. Without it every card draws as it always has.
+     */
+    readonly formRequests?: boolean;
 }
 
 /** The forms of a conversation's cards, each named by the call that showed it. */

@@ -16267,6 +16267,7 @@ function HappyAgentConversationSurface(props: {
                     ...(genUiMachine.teamComputers
                         ? { teamComputers: genUiMachine.teamComputers }
                         : {}),
+                    ...(genUiMachine.formRequests ? { formRequests: true } : {}),
                     // An automaton's root agent asks through its forms on any server.
                     ...((forms) => (forms ? { forms } : {}))(
                         conversation.transcriptDisplay === "automatonReplies"

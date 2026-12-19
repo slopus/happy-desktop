@@ -32,7 +32,7 @@ export function conversationGenUi(
                 /* A call that raised a GenUI Form keeps one line here; the form
                    itself waits in the tray above the composer. */
                 render: (fit) =>
-                    presentation.formRef ? (
+                    presentation.formRef && host?.formRequests ? (
                         <GenUiFormRecord formRef={presentation.formRef} />
                     ) : (
                         <GenUiMessage

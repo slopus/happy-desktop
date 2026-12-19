@@ -87,6 +87,8 @@ export function conversationGenUiHostCreate(input: {
     ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
     /** Forms' answers on a server that takes them; sent only where the chat takes input. */
     readonly forms?: Omit<GenUiMessageForms, "writable">;
+    /** Given only where GenUI Forms wait in the tray: calls that raised one show its record. */
+    readonly formRequests?: boolean;
 }): GenUiMessageHost {
     const supported: GenUiAction["type"][] = input.writable
         ? ["message", "open", "copy", "team_computers"]
@@ -103,6 +105,7 @@ export function conversationGenUiHostCreate(input: {
         ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
         ...(input.results ? { results: input.results } : {}),
         ...(input.forms ? { forms: { ...input.forms, writable: input.writable } } : {}),
+        ...(input.formRequests ? { formRequests: true } : {}),
         async onAction(_key, action) {
             switch (action.type) {
                 case "message":
