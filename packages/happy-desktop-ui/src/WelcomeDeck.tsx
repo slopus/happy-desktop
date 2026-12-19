@@ -1,30 +1,13 @@
 import { useId, useLayoutEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { welcomePrismStillUrl, welcomePrismUrl } from "./assets";
-import { PrismCode } from "./PrismCode";
+import { happyLogoBlackUrl } from "./assets";
 import { Badge } from "./Badge";
 import { LiquidMetalMark } from "./LiquidMetalMark";
 import { LottieScene, type LottieSceneName } from "./LottieScene";
 import { reducedMotionGet, reducedMotionSubscribe } from "./lottie/dotLottieRuntime";
 
-const noPrism = () => undefined;
-const idle = () => noPrism;
 /** What one slide shows above its words. */
 export type WelcomeSlideArt =
-    | {
-          readonly kind: "logo";
-          readonly prism?:
-              | {
-                    get():
-                        | {
-                              readonly pages: readonly number[];
-                              readonly ready: number;
-                              readonly wake?: number;
-                          }
-                        | undefined;
-                    subscribe(listener: () => void): () => void;
-                }
-              | undefined;
-      }
+    | { readonly kind: "logo" }
     | { readonly kind: "cloud" }
     | { readonly kind: "scene"; readonly name: LottieSceneName };
 
@@ -146,13 +129,6 @@ export function WelcomeDeck(props: WelcomeDeckProps) {
     // A deck that shrank under a live index would otherwise point past its end.
     const activeIndex = index < count ? index : 0;
     const active = props.slides[activeIndex];
-    const [graphicsFailed, setGraphicsFailed] = useState(false);
-    const scanner = !graphicsFailed && active?.art.kind === "logo" ? active.art.prism : undefined;
-    const pages = useSyncExternalStore(
-        scanner?.subscribe ?? idle,
-        scanner?.get ?? noPrism,
-        noPrism,
-    );
 
     /*
      * A timer is a browser resource, not a value a render can derive and not an
@@ -169,14 +145,14 @@ export function WelcomeDeck(props: WelcomeDeckProps) {
     // eslint-disable-next-line happy-react/no-layout-effect -- the auto-advance timeout is an imperative browser resource with no declarative or event-driven equivalent
     useLayoutEffect(() => {
         // Nothing to advance to, or a reader who asked for less movement.
-        if (scanner || reducedMotion || count < 2) return;
+        if (reducedMotion || count < 2) return;
         const timer = globalThis.setTimeout(() => {
             setIndex((activeIndex + 1) % count);
         }, advanceMs);
         return () => {
             globalThis.clearTimeout(timer);
         };
-    }, [activeIndex, advanceMs, count, reducedMotion, scanner]);
+    }, [activeIndex, advanceMs, count, reducedMotion]);
 
     /*
      * On the dot rather than on the row: the row is a `tablist`, which is not
@@ -214,11 +190,7 @@ export function WelcomeDeck(props: WelcomeDeckProps) {
                 data-happy-desktop-ui="welcome-stage"
                 onClick={props.onArtPress}
             >
-                {pages ? (
-                    <PrismCode display={pages} onUnavailable={() => setGraphicsFailed(true)} />
-                ) : active ? (
-                    welcomeArt(active, reducedMotion || !!scanner)
-                ) : null}
+                {active ? welcomeArt(active) : null}
             </div>
 
             <div className="happy-welcome-deck__panels" data-happy-desktop-ui="welcome-panels">
@@ -261,15 +233,7 @@ export function WelcomeDeck(props: WelcomeDeckProps) {
                                 className="happy-welcome-deck__copy"
                                 data-happy-desktop-ui="welcome-copy"
                             >
-                                {current && pages ? (
-                                    <>
-                                        Download Happy and sign in on your phone.
-                                        <br />
-                                        Point Happy’s scanner at the colorful H.
-                                    </>
-                                ) : (
-                                    slide.copy
-                                )}
+                                {slide.copy}
                             </p>
                         </div>
                     );
@@ -317,15 +281,15 @@ export function WelcomeDeck(props: WelcomeDeckProps) {
 }
 
 /**
- * The logo's first frame doubles as its poster and reduced-motion artwork.
- * Only the active slide mounts its media, so leaving the logo stops playback.
- * A scene keeps its `on-appear` default so it plays
+ * The picture above the words. The logo is drawn at full strength rather than
+ * the splash screen's muted mark: this screen *is* the brand moment, where that
+ * one means "still waking up". A scene keeps its `on-appear` default so it plays
  * once as its slide arrives — the deck remounts it by key on every visit, which
  * is what makes coming back to a slide show the animation again instead of a
  * held final frame. The cloud is the Happy Cloud mark in liquid metal, in a
  * square 1.3 times the stage, on its centre (`CLOUD_SIZE`).
  */
-function welcomeArt(slide: WelcomeSlide, reducedMotion: boolean) {
+function welcomeArt(slide: WelcomeSlide) {
     if (slide.art.kind === "cloud")
         return (
             <LiquidMetalMark
@@ -335,26 +299,13 @@ function welcomeArt(slide: WelcomeSlide, reducedMotion: boolean) {
             />
         );
     if (slide.art.kind === "logo")
-        return reducedMotion ? (
+        return (
             <img
                 alt=""
                 aria-hidden="true"
-                className="happy-welcome-deck__mark"
+                className="happy-brand-logo happy-welcome-deck__mark"
                 data-happy-desktop-ui="welcome-mark"
-                src={welcomePrismStillUrl}
-            />
-        ) : (
-            <video
-                aria-hidden="true"
-                autoPlay
-                className="happy-welcome-deck__mark"
-                data-happy-desktop-ui="welcome-mark"
-                disablePictureInPicture
-                loop
-                muted
-                playsInline
-                poster={welcomePrismStillUrl}
-                src={welcomePrismUrl}
+                src={happyLogoBlackUrl}
             />
         );
     return (

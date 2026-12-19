@@ -91,7 +91,7 @@ export function WelcomeDeckPage() {
             title="Welcome deck"
         >
             <Specimen
-                detail="opens on the logo slide · animated H in the 160px stage, 32px title, 400px slogan measure, 20px dot boxes with 8px marks"
+                detail="opens on the logo slide · 120px mark inside the 160px stage, 32px title, 400px slogan measure, 20px dot boxes with 8px marks"
                 label="First slide"
                 number="01"
                 stage="surface"
