@@ -1184,6 +1184,31 @@ function surfaceRows(input: CommandPaletteInput): Ranked[] {
     return shared;
 }
 
+/**
+ * A channel's or direct message's face, as its sidebar row wears it: a direct
+ * message with one other person, that person's photo or placeholder; any
+ * other, its glyph.
+ */
+function messagingGlyph(
+    channel: HappyMessagingSnapshot["channels"][number]["channel"],
+    messaging: HappyMessagingSnapshot,
+): CommandPaletteGlyph {
+    const others = channel.dmUserIds?.filter((id) => id !== messaging.viewerId) ?? [];
+    const other = channel.kind === "dm" && others.length === 1 ? others[0] : undefined;
+    if (other !== undefined) {
+        const person = messaging.people.get(other);
+        return {
+            kind: "avatar",
+            initials: initialsOf(person?.name ?? ""),
+            ...(person?.imageUrl ? { imageUrl: person.imageUrl } : { placeholderSeed: other }),
+        };
+    }
+    return {
+        kind: "icon",
+        name: channel.kind === "dm" ? "users" : channel.visibility === "private" ? "lock" : "hash",
+    };
+}
+
 function messagingRows(input: CommandPaletteInput): Ranked[] {
     const messaging = input.messaging;
     if (messaging?.status !== "ready") return [];
@@ -1211,15 +1236,7 @@ function messagingRows(input: CommandPaletteInput): Ranked[] {
                     id,
                     title,
                     meta,
-                    glyph: {
-                        kind: "icon",
-                        name:
-                            channel.kind === "dm"
-                                ? "users"
-                                : channel.visibility === "private"
-                                  ? "lock"
-                                  : "hash",
-                    },
+                    glyph: messagingGlyph(channel, messaging),
                     command: { kind: "messagingChannelOpen", channelId: channel.id },
                 },
             },
@@ -2033,8 +2050,15 @@ function remoteRow(
                     },
                 },
             };
-        case "channel":
+        case "channel": {
             if (hit.archived) return undefined;
+            // One the reader is in wears the face its sidebar row does.
+            const messaging = input.messaging?.status === "ready" ? input.messaging : undefined;
+            const known = messaging
+                ? [...messaging.channels, ...messaging.dms, ...messaging.hidden].find(
+                      (entry) => entry.channel.id === hit.channelId,
+                  )
+                : undefined;
             return {
                 row: {
                     kind: "command",
@@ -2046,13 +2070,17 @@ function remoteRow(
                     ]
                         .filter((part) => part !== undefined)
                         .join(" · "),
-                    glyph: { kind: "icon", name: hit.kind === "dm" ? "users" : "hash" },
+                    glyph:
+                        known && messaging
+                            ? messagingGlyph(known.channel, messaging)
+                            : { kind: "icon", name: hit.kind === "dm" ? "users" : "hash" },
                     command: {
                         kind: "messagingChannelOpen",
                         channelId: hit.channelId as HappyMessagingChannelId,
                     },
                 },
             };
+        }
         case "surface": {
             const surface = surfaceOf(hit.surfaceId);
             return {
