@@ -208,7 +208,8 @@ export function happyCallsHistoryStoreCreate(
      * was held, would otherwise leave it saving for good.
      */
     const recordingsFollow = (calls: readonly HappyCall[]): void => {
-        for (const call of calls) if (call.recording && recordingOpen(call.id)) recordingRead(call.id);
+        for (const call of calls)
+            if (call.recording && recordingOpen(call.id)) recordingRead(call.id);
     };
 
     const pageRead = async (
