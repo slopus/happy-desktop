@@ -421,9 +421,10 @@ export function happyAgentSidebarOpApply(
                     ? undefined
                     : {
                           ...space,
+                          // A new widget goes on top, where it is asked for.
                           widgets: [
-                              ...space.widgets,
                               { id: op.widgetId, kind: op.widgetKind, items: [] },
+                              ...space.widgets,
                           ],
                       },
             );
@@ -536,7 +537,7 @@ export function happyAgentSidebarOpRequest(
             return {
                 method: "POST",
                 path: `${space(op.spaceId)}/widgets`,
-                body: { kind: op.widgetKind, mutationId },
+                body: { kind: op.widgetKind, afterWidgetId: null, mutationId },
             };
         case "widgetMove":
             return {
