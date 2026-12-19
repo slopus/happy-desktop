@@ -69,9 +69,31 @@ export async function fileDownload(
         | { readonly type: "blob"; readonly blob: Blob },
 ): Promise<void> {
     const name = path.slice(path.lastIndexOf("/") + 1);
-    if (source.type === "text") blobSave(name, new Blob([source.text], { type: "text/plain" }));
-    else if (source.type === "blob") blobSave(name, source.blob);
+    if (source.type === "text")
+        await contentSave(name, new Blob([source.text], { type: "text/plain" }));
+    else if (source.type === "blob") await contentSave(name, source.blob);
     else await urlDownload(name, source.url);
+}
+
+/**
+ * Saves content already in hand to the file the reader picks, or, where the
+ * window cannot ask, through the browser's own download.
+ */
+async function contentSave(name: string, blob: Blob): Promise<void> {
+    const target = await saveTargetPick(name);
+    if (target === "cancelled") return;
+    if (target === undefined) {
+        blobSave(name, blob);
+        return;
+    }
+    const writable = await target.createWritable();
+    try {
+        await writable.write(new Uint8Array(await blob.arrayBuffer()));
+        await writable.close();
+    } catch (error) {
+        await writable.abort().catch(() => undefined);
+        throw error;
+    }
 }
 
 /** The part of the File System Access API a save uses; not yet in TypeScript's DOM types. */
@@ -82,7 +104,18 @@ interface SaveFileHandle {
         abort(): Promise<void>;
     }>;
 }
-type SaveFilePicker = (options: { readonly suggestedName: string }) => Promise<SaveFileHandle>;
+type SaveFilePicker = (options: {
+    readonly id: string;
+    readonly startIn: "downloads";
+    readonly suggestedName: string;
+}) => Promise<SaveFileHandle>;
+
+/**
+ * The picker's memory of where the reader last saved. Under one id the browser
+ * reopens the folder last chosen, and only the very first save starts in
+ * Downloads; without one it would start in Documents every time.
+ */
+const SAVE_PICKER_ID = "happy-file-save";
 
 /**
  * Where the reader wants the file, asked before any byte is read so the file
@@ -94,7 +127,7 @@ async function saveTargetPick(name: string): Promise<SaveFileHandle | "cancelled
     const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
     if (picker === undefined) return undefined;
     try {
-        return await picker({ suggestedName: name });
+        return await picker({ id: SAVE_PICKER_ID, startIn: "downloads", suggestedName: name });
     } catch (error) {
         // The reader closing the dialog is an answer; anything else (no user
         // gesture left, a refused dialog) means the window cannot ask.
