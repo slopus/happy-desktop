@@ -69,6 +69,7 @@
         "electron-builder": "^26.15.3",
         "happy-desktop-analytics": "workspace:*",
         "happy-desktop-app": "workspace:*",
+        "happy-desktop-i18n": "workspace:*",
         "happy-desktop-state": "workspace:*",
         "happy-desktop-ui": "workspace:*",
         "jsdom": "^29.1.1",

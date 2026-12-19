@@ -15,8 +15,9 @@ import {
     type CloudWebHealth,
     cloudWebSignOut,
 } from "./cloudWeb";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { formatLocale, localeCurrent, localeSubscribe } from "happy-desktop-i18n";
 import { RouterProvider } from "@tanstack/react-router";
 import {
     DesktopStartupScreen,
@@ -63,6 +64,8 @@ import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
     appearanceStoreCreate,
     appearanceStoreOwnedCreate,
+    localeBoot,
+    localeStoreCreate,
     appearanceThemeSyncCreate,
     hostModeOf,
     type ThemeMode,
@@ -282,6 +285,7 @@ import {
 } from "./desktopProjectsVisibility";
 import { desktopStatusBarPersistence } from "./desktopStatusBar";
 import { desktopNotificationsPersistence } from "./desktopNotifications";
+import { desktopLanguage } from "./desktopLanguage";
 import { desktopAvatarsAnimated } from "./desktopAvatarsAnimated";
 import { desktopToolCallsGrouped } from "./desktopToolCallsGrouped";
 import { desktopPowerSavingCreate, type DesktopPowerSaving } from "./desktopPowerSaving";
@@ -631,6 +635,9 @@ function DesktopAppearance(props: {
         props.powerSaving?.get ?? powerSavingNever.get,
         props.powerSaving?.get ?? powerSavingNever.get,
     );
+    // Words are read outside React (see `happy-desktop-i18n`'s runtime), so a
+    // language change is a lifetime boundary: the tree remounts into it once.
+    const locale = useSyncExternalStore(localeSubscribe, localeCurrent, localeCurrent);
     return (
         <ThemeScope
             avatarsAnimated={appearance.avatarsAnimated && !powerSaving}
@@ -639,7 +646,7 @@ function DesktopAppearance(props: {
             scrollbarVisibility={appearance.scrollbarVisibility}
             toolCallsGrouped={appearance.toolCallsGrouped}
         >
-            {props.children}
+            <Fragment key={locale}>{props.children}</Fragment>
         </ThemeScope>
     );
 }
@@ -1930,6 +1937,14 @@ const bridge =
     window.happyDesktop ??
     (cloudWeb ? cloudWebBridgeCreate() : browserLocal ? browserDevBridgeCreate() : undefined);
 desktopRowHeightCheckInstall();
+// The window's language, loaded before anything renders so the first frame
+// already reads in it; `lang` lets the platform pick the right CJK glyphs.
+const languageApply = (): void => {
+    document.documentElement.lang = formatLocale();
+};
+localeSubscribe(languageApply);
+await localeBoot(desktopLanguage.read());
+languageApply();
 const rootElement = document.getElementById("root")!;
 // The window renders at once but shows nothing until its faces are in, so its
 // first painted frame already has every word and icon rather than filling them
@@ -2514,7 +2529,12 @@ if (cloudWebJoinOpened) {
             // names the hand-made theme, which the library keeps as `custom`.
             const configMode = (mode: DesktopAppearanceMode): ThemeMode =>
                 mode === "custom" ? "custom:custom" : mode;
+            const locale = localeStoreCreate({
+                preference: desktopLanguage.read(),
+                onOutput: (output) => desktopLanguage.write(output.preference),
+            });
             const { store: created, writer } = appearanceStoreOwnedCreate({
+                locale,
                 mode: configMode(preferences.initialAppearance),
                 supportedModes:
                     desktopBridge.desktopConfigSubscribe && desktopBridge.desktopConfigUpdate

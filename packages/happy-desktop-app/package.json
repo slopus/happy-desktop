@@ -26,6 +26,7 @@
         "@slopus/ghostty-wasm": "1.3.6",
         "@slopus/ghostty-web": "0.1.3",
         "@tanstack/react-router": "^1.170.18",
+        "happy-desktop-i18n": "workspace:*",
         "happy-desktop-state": "workspace:*",
         "happy-desktop-ui": "workspace:*",
         "react": "19.2.7",

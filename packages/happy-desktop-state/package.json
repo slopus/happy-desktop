@@ -27,6 +27,7 @@
         "@noble/hashes": "2.2.0",
         "@sinclair/typebox": "^0.34.49",
         "happy-desktop-client": "workspace:*",
+        "happy-desktop-i18n": "workspace:*",
         "mediabunny": "1.66.5",
         "picomatch": "4.0.5",
         "yjs": "^13.6.31",

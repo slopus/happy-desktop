@@ -16,6 +16,7 @@ export * from "./conversation/loadable.js";
 export * from "./appearance/appearanceStore.js";
 export * from "./appearance/customTheme.js";
 export * from "./appearance/appearanceThemeSync.js";
+export * from "./locale/localeStore.js";
 export * from "./keepAwake/keepAwakeStore.js";
 export * from "./network/happyNetworkStore.js";
 export * from "./fileDownloads/fileDownloadsStore.js";

@@ -747,6 +747,10 @@ function useVoiceAccountActions(gptLiveStore: GptLiveStore, voiceHostId: string 
     return { voiceAccountsRead, voiceAccountSelect };
 }
 
+/** A host without a language choice: settings show no language row. */
+const localeUnsubscribed = (): (() => void) => () => undefined;
+const localeAbsent = (): undefined => undefined;
+
 /**
  * Local route glue for the settings window. It subscribes once each to the
  * appearance, model-catalog, and preference stores and projects the catalog into
@@ -761,6 +765,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         props.appearance.subscribe,
         props.appearance.get,
         props.appearance.get,
+    );
+    const localeStore = props.appearance.locale;
+    const locale = useSyncExternalStore(
+        localeStore?.subscribe ?? localeUnsubscribed,
+        localeStore?.get ?? localeAbsent,
+        localeStore?.get ?? localeAbsent,
     );
     const experimentsStore = props.experiments ?? experimentsStoreNoop;
     const gptLiveStore = props.gptLive ?? gptLiveStoreNoop;
@@ -2372,6 +2382,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 />
             ) : (
                 <HappyAgentGeneralSettings
+                    {...(localeStore && locale
+                        ? {
+                              language: {
+                                  preference: locale.preference,
+                                  systemLocale: locale.systemLocale,
+                                  onChange: (preference) => localeStore.languageSelect(preference),
+                              },
+                          }
+                        : {})}
                     appearanceModes={props.appearance.supportedModes}
                     appearanceThemes={appearance.themes}
                     {...appearanceSourceProps(appearance)}
