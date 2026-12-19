@@ -33,7 +33,13 @@ export function conversationGenUi(
                    itself waits in the tray above the composer. */
                 render: (fit) =>
                     presentation.formRef && host?.formRequests ? (
-                        <GenUiFormRecord formRef={presentation.formRef} />
+                        // A form's events do not send its call again: the store's copy is the live one.
+                        ((form) => (
+                            <GenUiFormRecord
+                                formRef={presentation.formRef!}
+                                {...(form ? { form } : {})}
+                            />
+                        ))(host.formRequests.formOf(presentation.formRef.formId))
                     ) : (
                         <GenUiMessage
                             document={presentation.document}

@@ -5,6 +5,8 @@ import {
     type ConversationGenUiDocument,
     type ConversationGenUiForm,
     type ConversationGenUiImage,
+    type HappyAgentForm,
+    type HappyAgentFormId,
     type HappyAgentGenUiActionResult,
     type HappyAgentGenUiFormAnswers,
     type HappyAgentGenUiFormDraft,
@@ -50,11 +52,17 @@ export interface GenUiMessageHost {
     /** Forms' local answers and their submission, where the server takes forms. */
     readonly forms?: GenUiMessageForms;
     /**
-     * Whether GenUI Forms wait in the tray above this conversation's composer:
-     * only then does a call that raised one show its one-line record in place
+     * Given only where GenUI Forms wait in the tray above this conversation's
+     * composer: a call that raised one then shows its one-line record in place
      * of its card. Without it every card draws as it always has.
      */
-    readonly formRequests?: boolean;
+    readonly formRequests?: GenUiMessageFormRequests;
+}
+
+/** The GenUI Forms the tray holds, which keep each call's record current between message reads. */
+export interface GenUiMessageFormRequests {
+    /** The form as the forms store last heard it: its status, outcome and who answered. */
+    formOf(formId: HappyAgentFormId): HappyAgentForm | undefined;
 }
 
 /** The forms of a conversation's cards, each named by the call that showed it. */

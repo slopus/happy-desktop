@@ -16044,6 +16044,12 @@ function HappyAgentConversationSurface(props: {
         cloudChatAccountStore?.get ?? cloudChatAccountNoop,
     );
     const genUiMachine = useGenUiMachine();
+    // The chat's forms as the tray holds them, so a call's record follows its form's events.
+    const formRequestsSnapshot = useSyncExternalStore(
+        genUiMachine.formRequests?.subscribe ?? formRequestsSubscribeNoop,
+        genUiMachine.formRequests?.get ?? formRequestsSnapshotNoop,
+        genUiMachine.formRequests?.get ?? formRequestsSnapshotNoop,
+    );
     const linkPreviews = useLinkPreviews();
     // The one subscription the transcript's references read through: every
     // reference row fans out from this snapshot rather than subscribing itself.
@@ -16267,7 +16273,13 @@ function HappyAgentConversationSurface(props: {
                     ...(genUiMachine.teamComputers
                         ? { teamComputers: genUiMachine.teamComputers }
                         : {}),
-                    ...(genUiMachine.formRequests ? { formRequests: true } : {}),
+                    ...(genUiMachine.formRequests
+                        ? {
+                              formRequests: {
+                                  formOf: (formId) => formRequestsSnapshot.forms.get(formId),
+                              },
+                          }
+                        : {}),
                     // An automaton's root agent asks through its forms on any server.
                     ...((forms) => (forms ? { forms } : {}))(
                         conversation.transcriptDisplay === "automatonReplies"

@@ -13,6 +13,7 @@ import {
     type GenUiClusterSecretHost,
     type GenUiComputeApprovalHost,
     type GenUiMessageForms,
+    type GenUiMessageFormRequests,
     type GenUiMessageHost,
     type GenUiPluginHost,
     type GenUiTeamComputersHost,
@@ -88,7 +89,7 @@ export function conversationGenUiHostCreate(input: {
     /** Forms' answers on a server that takes them; sent only where the chat takes input. */
     readonly forms?: Omit<GenUiMessageForms, "writable">;
     /** Given only where GenUI Forms wait in the tray: calls that raised one show its record. */
-    readonly formRequests?: boolean;
+    readonly formRequests?: GenUiMessageFormRequests;
 }): GenUiMessageHost {
     const supported: GenUiAction["type"][] = input.writable
         ? ["message", "open", "copy", "team_computers"]
@@ -105,7 +106,7 @@ export function conversationGenUiHostCreate(input: {
         ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
         ...(input.results ? { results: input.results } : {}),
         ...(input.forms ? { forms: { ...input.forms, writable: input.writable } } : {}),
-        ...(input.formRequests ? { formRequests: true } : {}),
+        ...(input.formRequests ? { formRequests: input.formRequests } : {}),
         async onAction(_key, action) {
             switch (action.type) {
                 case "message":
