@@ -465,14 +465,26 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
         entry,
         leaving: false,
     }));
-    for (const went of leaving) {
-        if (shown.some(({ entry }) => entry.key === went.entry.key)) continue;
+    // An entry may close after one that is closing too: place that one first.
+    const place = (went: Leaving): void => {
+        if (shown.some(({ entry }) => entry.key === went.entry.key)) return;
+        const before = leaving.find(({ entry }) => entry.key === went.after);
+        if (before) place(before);
         const at =
             went.after === null ? -1 : shown.findIndex(({ entry }) => entry.key === went.after);
         shown.splice(at + 1, 0, { entry: went.entry, leaving: true });
-    }
+    };
+    for (const went of leaving) place(went);
+    // What closes after an entry that is gone now closes where that one stood.
     const goneAt = (key: string) => () =>
-        setLeaving((current) => current.filter(({ entry }) => entry.key !== key));
+        setLeaving((current) => {
+            const went = current.find(({ entry }) => entry.key === key);
+            return current.flatMap((closing) =>
+                closing.entry.key === key
+                    ? []
+                    : [went && closing.after === key ? { ...closing, after: went.after } : closing],
+            );
+        });
     const arriving = (id: string) => present !== null && !present.has(id);
 
     // What the dock's lane holds: what the agent offers, or that it is
