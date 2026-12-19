@@ -135,6 +135,38 @@ export function quoteRangeAt(body: Element, start: number, end: number): Range |
     return undefined;
 }
 
+/** A character a passage is recognised by, as `quoteTextKey` keeps them. */
+const QUOTE_TEXT_IGNORED = /^[\s\p{Co}]$/u;
+
+/**
+ * The range of `body`'s text that reads as `quoted`, when it reads so in one
+ * place only: a passage whose words moved since it was quoted, as they do
+ * when something drawn before them changed.
+ */
+function quoteRangeFind(body: Element, quoted: string): Range | undefined {
+    const text = body.textContent ?? "";
+    // The body's keyed text, and where each of its characters sits in `text`.
+    let key = "";
+    const offsets: number[] = [];
+    let offset = 0;
+    for (const char of text) {
+        if (!QUOTE_TEXT_IGNORED.test(char)) {
+            key += char;
+            for (let unit = 0; unit < char.length; unit += 1) offsets.push(offset + unit);
+        }
+        offset += char.length;
+    }
+    const want = quoteTextKey(quoted);
+    // A clipped quote ends in an ellipsis its passage does not have.
+    for (const words of want.endsWith("…") ? [want, want.slice(0, -1)] : [want]) {
+        const at = words.length === 0 ? -1 : key.indexOf(words);
+        if (at < 0) continue;
+        if (key.includes(words, at + 1)) return undefined;
+        return quoteRangeAt(body, offsets[at]!, offsets[at + words.length - 1]! + 1);
+    }
+    return undefined;
+}
+
 /** A named highlight layer, shared by every view in the document. */
 export function quoteHighlightLayer(name: string, priority = 0): Highlight | undefined {
     if (typeof CSS === "undefined" || !("highlights" in CSS)) return undefined;
@@ -195,8 +227,13 @@ export function quoteSourcesCreate(): QuoteSources {
 
     const bind = (quote: QuoteSourceQuote): void => {
         const body = quote.source && bodies.get(quote.source.messageId);
-        const range = body && quoteRangeAt(body, quote.source!.start, quote.source!.end);
-        if (range && quoteTextMatches(range.toString(), quote.text)) ranges.set(quote.id, range);
+        const stored = body && quoteRangeAt(body, quote.source!.start, quote.source!.end);
+        // Where it was quoted first; failing that, wherever its words alone now read.
+        const range =
+            stored && quoteTextMatches(stored.toString(), quote.text)
+                ? stored
+                : body && quoteRangeFind(body, quote.text);
+        if (range) ranges.set(quote.id, range);
         else ranges.delete(quote.id);
     };
 
