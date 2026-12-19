@@ -82,5 +82,13 @@ function themeColorsStyle(colors: CustomTheme["colors"]): CSSProperties {
         style["--happy-messaging-own-background"] = colors["user-message-background"];
     if (colors["user-message-text"])
         style["--happy-messaging-own-text"] = colors["user-message-text"];
+    // The window as cards (shell-cards.css) paints the sidebar's ground and the
+    // side pane from shell colours, which are not roles either: the floor is
+    // the ground, and the side pane a shade back from the panel towards it.
+    if (colors["groupped-background"])
+        style["--happy-shell-ground"] = colors["groupped-background"];
+    if (colors.surface || colors["groupped-background"])
+        style["--happy-shell-card-side"] =
+            "color-mix(in srgb, var(--surface) 85%, var(--happy-shell-ground))";
     return style;
 }
