@@ -9,11 +9,13 @@ import {
     type HappyAgentPluginsStore,
     type HappyAgentClockStore,
     type HappyAgentOnboardingStore,
+    type HappyCloudOnboardingChatStore,
     type HappyAgentProfileStore,
     type WelcomeStore,
 } from "happy-desktop-state";
 import {
     ChiefOfStaffIntroScreen,
+    CloudOnboardingChat,
     LocalOnboardingScreen,
     ProfileSetupScreen,
     SetupCover,
@@ -23,10 +25,43 @@ import {
     type LocalOnboardingView,
 } from "happy-desktop-ui";
 import { happyAgentWelcomeSlides } from "../onboarding/happyAgentWelcomeSlides";
-import { AppCloudOnboarding } from "./AppCloudOnboarding";
+import { AppCloudOnboarding, AppCloudOnboardingChatCard } from "./AppCloudOnboarding";
+import {
+    appCloudOnboardingChatProps,
+    type AppCloudOnboardingChatStepLive,
+} from "./AppCloudOnboardingChatProps";
 import { useAppMobilePairingOptions } from "./AppMobilePairing";
 
 /** One subscribe per onboarding store, so the boundary's subscription is stable. */
+const chatSubscribeNone = () => () => undefined;
+const chatNone = () => undefined;
+
+/**
+ * The chat reads while the window shows it: told as its node comes and goes,
+ * and as the window is hidden and shown again.
+ */
+const chatPresences = new WeakMap<
+    HappyCloudOnboardingChatStore,
+    (node: HTMLElement | null) => (() => void) | undefined
+>();
+function chatPresence(chat: HappyCloudOnboardingChatStore) {
+    // One callback per chat, so a render that keeps the node keeps the reads going.
+    const kept = chatPresences.get(chat);
+    if (kept) return kept;
+    const presence = (node: HTMLElement | null) => {
+        if (!node) return undefined;
+        const shown = () => chat.presenceUpdate(document.visibilityState !== "hidden");
+        document.addEventListener("visibilitychange", shown);
+        shown();
+        return () => {
+            document.removeEventListener("visibilitychange", shown);
+            chat.presenceUpdate(false);
+        };
+    };
+    chatPresences.set(chat, presence);
+    return presence;
+}
+
 const landingSubscribers = new WeakMap<
     HappyAgentOnboardingStore,
     (listener: () => void) => () => void
@@ -103,6 +138,13 @@ export function HappyAgentOnboardingBoundary(props: {
         props.store.mobile.get,
     );
     const online = props.online;
+    // The server's onboarding chat, for the person who made the server, on its own API.
+    const chatStore = props.store.onboardingChat();
+    const chat = useSyncExternalStore(
+        chatStore?.subscribe ?? chatSubscribeNone,
+        chatStore?.get ?? chatNone,
+        chatStore?.get ?? chatNone,
+    );
     // The connector is read only while the phone step's code is on screen.
     const pairing =
         snapshot.state?.completed === false &&
@@ -120,6 +162,61 @@ export function HappyAgentOnboardingBoundary(props: {
     // Cloud member is in once their profile is saved; the server's own setup,
     // naming its Chief of Staff, happens in that bot's chat.
     if (!happyAgentOnboardingCovers(snapshot)) return props.children;
+    // The chat stands in the setup's place while it is open, and once
+    // Complete is tapped, saying what opens, until the server's own surface
+    // takes the window in one cross-fade.
+    if (
+        chatStore &&
+        chat &&
+        (snapshot.state?.chat?.status === "open" || chat.completing || chat.completed !== undefined)
+    ) {
+        const setup = {
+            welcome: props.welcome,
+            onboarding: props.store,
+            profile: props.profile,
+            clock: props.clock,
+            retry: props.onRetry,
+            ...(props.cloudProviders ? { cloudProviders: props.cloudProviders } : {}),
+            ...(props.plugins ? { plugins: props.plugins } : {}),
+            ...(props.payments ? { payments: props.payments } : {}),
+            ...(props.providers ? { providers: props.providers } : {}),
+        };
+        // One element per card in every state of its step, so the card is
+        // the same node from the moment its message asks for it.
+        const stepLive: AppCloudOnboardingChatStepLive = (card, kind) => (
+            <AppCloudOnboardingChatCard
+                gate={card.gate}
+                kind={kind}
+                {...(card.focus ? { focus: card.focus } : {})}
+                {...(card.state === "superseded"
+                    ? { superseded: true }
+                    : card.state === "live"
+                      ? {}
+                      : { result: { outcome: card.state, label: card.label } })}
+                placeholderSeed={props.placeholderSeed}
+                setup={setup}
+                {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+                {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
+            />
+        );
+        return (
+            <SetupCover>
+                <span hidden ref={chatPresence(chatStore)} />
+                <CloudOnboardingChat
+                    appearance={appearance.mode}
+                    {...appCloudOnboardingChatProps(
+                        chatStore,
+                        chat,
+                        undefined,
+                        props.onExternalOpen,
+                        stepLive,
+                        // The server is this window's own: choosing a look keeps it there.
+                        { appearance: props.appearance, keep: () => undefined },
+                    )}
+                />
+            </SetupCover>
+        );
+    }
     // Onboarding ends on the Chief of Staff's intro, unless a step came back.
     const intro = snapshot.chiefIntro;
     if (intro && !snapshot.flow?.current)

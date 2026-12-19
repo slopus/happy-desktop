@@ -69,6 +69,7 @@ function boundary(initial: HappyMobileOnboardingSnapshot = pairing) {
         get: () => onboarding,
         subscribe: () => () => undefined,
         onboardingBegin: () => undefined,
+        onboardingChat: () => undefined,
         mobile: {
             get: () => mobile,
             subscribe(listener: () => void) {

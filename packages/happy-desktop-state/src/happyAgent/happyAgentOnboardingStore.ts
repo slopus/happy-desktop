@@ -45,6 +45,11 @@ import {
 } from "./happyAgentPluginsStore.js";
 import { UserError } from "../types.js";
 import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
+import {
+    happyCloudOnboardingChatStoreCreate,
+    type HappyCloudOnboardingChatStore,
+} from "../happyCloudFlow/happyCloudOnboardingChatStore.js";
+import { happyCloudOnboardingChatServerHostCreate } from "../happyCloudFlow/happyCloudOnboardingChatServerHost.js";
 
 /**
  * What the setup screens say about a failed read. A Happy Cloud server that
@@ -102,6 +107,13 @@ export interface HappyAgentOnboardingState {
         /** Present on a Happy Cloud server. */
         readonly chiefOfStaff?: HappyAgentOnboardingChiefOfStaff;
     };
+    /**
+     * The server's onboarding chat, for the person who created the server:
+     * `open` shows the chat instead of the steps, until it is `completed`.
+     * Absent or null where there is none, the reader is not its creator, or
+     * it cannot be read now.
+     */
+    readonly chat?: { readonly status: "open" | "completed" } | null;
     /**
      * Happy Cloud's server-wide setup: complete once the Chief of Staff is named.
      * Absent on a Happy Agent, where `completed` is the whole answer.
@@ -210,6 +222,8 @@ export interface HappyAgentOnboardingSnapshot {
  */
 export function happyAgentOnboardingCovers(snapshot: HappyAgentOnboardingSnapshot): boolean {
     if (snapshot.covered || snapshot.chiefIntro) return true;
+    // The onboarding chat stands in the setup's place until it is completed.
+    if (snapshot.state?.chat?.status === "open") return true;
     if (snapshot.flow) return snapshot.flow.screen !== "away";
     return (
         snapshot.state !== undefined &&
@@ -249,6 +263,12 @@ export interface HappyAgentOnboardingStore {
      * comes back.
      */
     onboardingChatShow(shown: boolean): void;
+    /**
+     * The server's onboarding chat, on its own API with this server's
+     * sign-in, while the server says the reader's chat is open; made on first
+     * ask, one per store. Absent off Happy Cloud and where there is none.
+     */
+    onboardingChat(): HappyCloudOnboardingChatStore | undefined;
     gateContinue(gateId: string): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite to the typed address; a server without email makes a link instead. */
@@ -610,7 +630,7 @@ export function happyAgentOnboardingStoreCreate(
             chiefIntro &&
             !chiefIntro.starting &&
             !chiefIntro.error &&
-            options.chiefStartsBySelf?.()
+            (chatCompletedHere || options.chiefStartsBySelf?.())
         )
             queueMicrotask(chiefStart);
         computer.gateUpdate(
@@ -699,6 +719,9 @@ export function happyAgentOnboardingStoreCreate(
     };
     // The step is shown as a card in the onboarding chat.
     let chatShown = false;
+    // The server's onboarding chat, once asked for, and whether it was completed here.
+    let chat: HappyCloudOnboardingChatStore | undefined;
+    let chatCompletedHere = false;
     function pollStop() {
         clearTimeout(gatePoll);
         inferencePollDelay = undefined;
@@ -826,6 +849,8 @@ export function happyAgentOnboardingStoreCreate(
         sessionBinding = binding;
         signInRequired = false;
         const changed = !deepEqual(snapshot.state, state);
+        // A gate that changed is a step's result the chat's next read brings.
+        if (changed && chat) chat.gateChange();
         if (changed || walk.answer?.cached || handoffRetry === "ready") {
             read(state);
             if (changed) options.onStateChange?.(state);
@@ -1418,6 +1443,22 @@ export function happyAgentOnboardingStoreCreate(
             chatShown = shown;
             show(shown, false);
         },
+        onboardingChat() {
+            const request = options.cloudRequest;
+            if (disposed || !request || snapshot.state?.chat?.status !== "open") return chat;
+            chat ??= happyCloudOnboardingChatStoreCreate({
+                host: happyCloudOnboardingChatServerHostCreate(request),
+                // The chat's own reads name the server; the server's own API needs no ID.
+                server: { id: "", name: "", displayName: "" },
+                onOutput(output) {
+                    // Completed here: the Chief of Staff's first prompt goes by itself.
+                    if (output.type === "chatCompleted") chatCompletedHere = true;
+                    // Completed, or the sign-in ended: the server says where setup stands now.
+                    refresh();
+                },
+            });
+            return chat;
+        },
         onboardingShow(shown, joined = false) {
             if (disposed) return;
             show(shown, joined);
@@ -1573,6 +1614,7 @@ export function happyAgentOnboardingStoreCreate(
         [Symbol.dispose]() {
             disposed = true;
             stop();
+            chat?.presenceUpdate(false);
             mobile[Symbol.dispose]();
             computer[Symbol.dispose]();
             cardBonus?.[Symbol.dispose]();

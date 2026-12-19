@@ -99,6 +99,11 @@ export {
     AppCloudOnboardingChatCard,
     appCloudServerCreateSteps,
 } from "./components/AppCloudOnboarding";
+export {
+    appCloudOnboardingChatProps,
+    type AppCloudOnboardingChatProps,
+    type AppCloudOnboardingChatStepLive,
+} from "./components/AppCloudOnboardingChatProps";
 export { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 export { gptLiveDropSoundConnect } from "./gptLive/gptLiveDropSound";
 export { gptLiveMediaOpen } from "./gptLive/gptLiveMedia";

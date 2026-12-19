@@ -1,0 +1,196 @@
+import type { ReactNode } from "react";
+import {
+    HAPPY_CLOUD_ONBOARDING_CHAT_LANDING,
+    happyCloudOnboardingChatCards,
+    type AppearanceStore,
+    type HappyCloudOnboardingChatCard,
+    type HappyCloudOnboardingChatSnapshot,
+    type HappyCloudOnboardingChatStore,
+    type HappyCloudOnboardingChatTheme,
+} from "happy-desktop-state";
+import {
+    themeCrossfade,
+    type CloudOnboardingChatProps,
+    type CloudOnboardingChatStepKind,
+    type CloudOnboardingChatStepProps,
+    type ThemeMode,
+} from "happy-desktop-ui";
+
+/**
+ * Happy Cloud's onboarding chat as its screen draws it, the same wherever it
+ * stands: on the connect screen, over the account API, or in its server's own
+ * setup, over that server's API.
+ */
+
+/** The chat's props, less the look, which its screen gives. */
+export type AppCloudOnboardingChatProps = Omit<CloudOnboardingChatProps, "appearance">;
+
+const CHAT_STEP_KINDS: readonly CloudOnboardingChatStepKind[] = [
+    "profile",
+    "computer",
+    "mobileApp",
+    "inference",
+    "plugins",
+    "teammates",
+    "paymentMethod",
+    "payment",
+];
+
+/** What the chat says of a step's card: open, what became of it, or asked again further down. */
+export type AppCloudOnboardingChatStepLive = (
+    card: HappyCloudOnboardingChatCard,
+    kind: CloudOnboardingChatStepKind,
+) => ReactNode;
+
+/**
+ * A step's card as the transcript places it: finished, pointing further down,
+ * or open. With `stepLive` the card is the app's own, the same element in
+ * every state, so it stays one node while its step goes from waiting for the
+ * server to what became of it.
+ */
+function appCloudOnboardingChatStep(
+    card: HappyCloudOnboardingChatCard,
+    stepLive: AppCloudOnboardingChatStepLive | undefined,
+): CloudOnboardingChatStepProps {
+    const kind = CHAT_STEP_KINDS.find((kind) => kind === card.gate) ?? "unknown";
+    return {
+        id: card.gate,
+        kind,
+        ...(card.focus ? { focus: card.focus } : {}),
+        ...(card.state === "superseded"
+            ? { superseded: true as const }
+            : card.state === "live"
+              ? {}
+              : { result: { outcome: card.state, label: card.label } }),
+        ...(stepLive ? { live: stepLive(card, kind) } : {}),
+    };
+}
+
+/** The onboarding chat's snapshot as its screen draws it, with the store's actions. */
+export function appCloudOnboardingChatProps(
+    store: HappyCloudOnboardingChatStore,
+    chat: HappyCloudOnboardingChatSnapshot,
+    back: (() => void) | undefined,
+    externalOpen: ((url: string) => void) | undefined,
+    /** Each step's card, drawn from the chat's server once it is connected. */
+    stepLive?: AppCloudOnboardingChatStepLive,
+    /** The window's look, which the theme picker shows and changes. */
+    theme?: {
+        readonly appearance: AppearanceStore;
+        /** Keeps a picked look as the person's theme on the chat's server. */
+        keep(mode: ThemeMode): void;
+    },
+): AppCloudOnboardingChatProps {
+    const over = chat.completing || chat.completed !== undefined;
+    const cards = happyCloudOnboardingChatCards(chat);
+    // The message on its way: the store lets it go in the same snapshot that
+    // brings its item, which keeps its row (`rowKeys`), so the bubble turns
+    // into the item in place.
+    const { pending } = chat;
+    // What the agent asks to be typed, where it says; otherwise the field says what may be typed.
+    const placeholder =
+        chat.input.kind === "text" || chat.input.kind === "step"
+            ? chat.input.placeholder
+            : chat.input.kind === "options"
+              ? (chat.input.text?.placeholder ?? null)
+              : null;
+    return {
+        loaded: chat.loaded,
+        // Whose face the server gave the agent's messages, as on every other device.
+        ...(chat.avatar ? { avatar: chat.avatar } : {}),
+        messages: [
+            // A step's result is no bubble: the card it finished says it, in place.
+            ...chat.items.flatMap((item) => {
+                if (item.step) return [];
+                const card = cards.get(item.id);
+                return [
+                    {
+                        // Several messages may answer one agent item: each is keyed by
+                        // its own ID, or by the row it had while it was on its way.
+                        id: chat.rowKeys.get(item.id) ?? item.id,
+                        role: item.role,
+                        text: item.text,
+                        ...(card ? { step: appCloudOnboardingChatStep(card, stepLive) } : {}),
+                    },
+                ];
+            }),
+            ...(pending
+                ? [
+                      {
+                          id: pending.key,
+                          role: "user" as const,
+                          text: pending.text,
+                          sending: true as const,
+                      },
+                  ]
+                : []),
+        ],
+        // Before the first read the agent is starting; after, it is typing while it works.
+        working:
+            !over &&
+            !chat.error &&
+            (!chat.loaded || chat.status === "working" || pending !== undefined),
+        input:
+            chat.input.kind === "options"
+                ? { kind: "options", options: chat.input.options }
+                : chat.input.kind === "theme" && theme
+                  ? appCloudOnboardingChatThemes(chat.input.themes, theme.appearance)
+                  : { kind: "none" },
+        // The field is there only while the agent's question takes typed words.
+        ...(chat.textOpen && !over
+            ? {
+                  composer: {
+                      value: chat.text,
+                      ...(placeholder === null ? {} : { placeholder }),
+                  },
+              }
+            : {}),
+        // Once tapped it says what opens next, until the server's own surface takes over.
+        ...(chat.status === "completable" || over
+            ? { complete: { busy: over, opening: HAPPY_CLOUD_ONBOARDING_CHAT_LANDING } }
+            : {}),
+        ...(chat.error ? { error: { message: chat.error.message } } : {}),
+        ...(chat.trouble ? { trouble: chat.trouble } : {}),
+        ...(back ? { back: { onSelect: back } } : {}),
+        ...(externalOpen ? { onLinkOpen: externalOpen } : {}),
+        onTextChange: store.textUpdate,
+        onTextSubmit: store.textSubmit,
+        onOptionPick: store.optionPick,
+        ...(theme
+            ? {
+                  // The window shows the look as the choice moves; nothing is kept yet.
+                  onThemeChoose: (id, from) =>
+                      themeCrossfade(() => theme.appearance.appearancePreview(id), from),
+                  // Kept as the person's theme, here and on the server, and answered.
+                  // The window already shows it where the picker's choice put it
+                  // there; a look kept unseen (over a saved theme) spreads as any.
+                  onThemePick(id) {
+                      const keep = () => theme.appearance.appearanceSelect(id);
+                      if (theme.appearance.get().mode === id) keep();
+                      else themeCrossfade(keep);
+                      theme.keep(id);
+                      store.themePick(id);
+                  },
+              }
+            : {}),
+        onComplete: store.completeTap,
+    };
+}
+/** The theme picker's looks: the ones this window can show, and the one it shows now. */
+function appCloudOnboardingChatThemes(
+    themes: readonly HappyCloudOnboardingChatTheme[],
+    appearance: AppearanceStore,
+): AppCloudOnboardingChatProps["input"] {
+    const offered = themes.filter((theme) => appearance.supportedModes.includes(theme.id));
+    if (offered.length === 0) return { kind: "none" };
+    const { mode, palette } = appearance.get();
+    return {
+        kind: "theme",
+        themes: offered,
+        // A saved theme, or Midnight, is none of these: the picker starts on
+        // the look it is drawn in.
+        shown:
+            offered.find((theme) => theme.id === mode)?.id ??
+            (palette === "light" ? "light" : "dark"),
+    };
+}

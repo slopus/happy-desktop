@@ -36,6 +36,7 @@ export * from "./happyCloudFlow/happyCloudDeviceSignIn.js";
 export * from "./happyCloudFlow/happyCloudOnboardingChatApi.js";
 export * from "./happyCloudFlow/happyCloudOnboardingChatStore.js";
 export * from "./happyCloudFlow/happyCloudOnboardingChatSteps.js";
+export * from "./happyCloudFlow/happyCloudOnboardingChatServerHost.js";
 export * from "./happyLinks/happyShareLink.js";
 export * from "./happyLinks/happyCloudWebLink.js";
 export * from "./happyLinks/happyDirectPairingLink.js";
