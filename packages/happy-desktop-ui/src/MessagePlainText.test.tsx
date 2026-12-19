@@ -15,7 +15,6 @@ import {
     type PlainTextMessageFixture,
 } from "./fixtures/plainTextMessages";
 import { MessageList } from "./Message";
-import { messageReferencesPlainText } from "./messageReferences";
 import {
     messageTextLayoutFontGenerationGet,
     messageTextLayoutFontGenerationSubscribe,
@@ -156,33 +155,23 @@ for (const fixture of fixtures)
                     `${label} row ${String(index)}: painted ${String(painted)}px, modeled ${String(modeled)}px`,
                 ).toBeLessThanOrEqual(GEOMETRY_TOLERANCE);
             }
-            /* People's messages read exactly as typed: no Markdown elements,
-               only `>` runs drawn as quotes without their markers. */
+            /* People's messages read exactly as typed: no Markdown elements. */
             for (const index of [0, 2, 3]) {
                 const body = list.querySelector<HTMLElement>(
                     `.happy-message-list__virtual-row[data-index="${String(index)}"] .happy-message__body`,
                 )!;
                 expect(
-                    body.querySelector("h1, h2, strong, em, code, ul, ol, table, pre, a"),
+                    body.querySelector(
+                        "h1, h2, strong, em, code, ul, ol, blockquote, table, pre, a",
+                    ),
                     `${label} row ${String(index)} markup`,
                 ).toBeNull();
                 const paragraph = body.querySelector(".happy-message__plain-text")!;
-                const blocks = fixture === "quoted" ? [...paragraph.children] : [paragraph];
                 expect(
-                    blocks.map((block) => block.tagName),
-                    `${label} row ${String(index)} blocks`,
-                ).toEqual(
-                    fixture === "quoted" ? ["BLOCKQUOTE", "P", "BLOCKQUOTE", "BLOCKQUOTE"] : ["P"],
-                );
-                expect(
-                    blocks.map((block) => block.firstChild?.textContent).join("\n\n"),
+                    paragraph.firstChild?.textContent,
                     `${label} row ${String(index)} text`,
                     /* The bubble drops only the text's outer whitespace. */
-                ).toBe(
-                    fixture === "quoted"
-                        ? messageReferencesPlainText(text.replace(/^>(?: |$)/gmu, ""), undefined)
-                        : text.trim(),
-                );
+                ).toBe(text.trim());
                 const style = getComputedStyle(paragraph);
                 expect(style.whiteSpace).toBe("pre-wrap");
                 expect(style.overflowWrap).toBe("anywhere");

@@ -10,8 +10,6 @@ import {
 } from "happy-desktop-state";
 import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
-import { plainTextMessageFixtures } from "../../src/fixtures/plainTextMessages";
-import { Message } from "../../src/Message";
 import { MESSAGE_QUOTE_SHORTCUT } from "../../src/MessageQuoteSelection";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, Specimen } from "../kit";
@@ -33,7 +31,6 @@ const ENTRIES = [
         "Select words inside **one** message and take Quote, or press the shortcut, then reply.\n\n```ts\nconst sent = [...quotes.map(quoteBlock), text];\n```\n\nEach quote goes out as a Markdown blockquote with its reply under it, so every conversation reads it the same way.",
         "complete",
     ),
-    message("quote-sent", "you", plainTextMessageFixtures.quoted),
 ];
 
 /** Quotes waiting in a draft: more than the strip shows at once, replied to and not. */
@@ -211,41 +208,6 @@ export function QuoteReplyPage() {
                                 </Pane>
                             ))}
                         </div>
-                    )}
-                </Themes>
-            </Specimen>
-            <Specimen
-                detail="own and incoming · the `>` markers drop, everything else stays as typed"
-                label="Sent quotes · light, dark, midnight"
-                number="03"
-                stage="app"
-            >
-                <Themes>
-                    {(mode) => (
-                        <Pane screen={`sent-quotes-${mode}`} width={PANE_WIDTHS.wide}>
-                            <div
-                                style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    padding: "16px",
-                                    gap: "16px",
-                                }}
-                            >
-                                <Message
-                                    author="You"
-                                    body={plainTextMessageFixtures.quoted}
-                                    bodyFormat="plain"
-                                    own
-                                    time="21:42"
-                                />
-                                <Message
-                                    author="Maya Johnson"
-                                    body={plainTextMessageFixtures.quoted}
-                                    bodyFormat="plain"
-                                    time="21:43"
-                                />
-                            </div>
-                        </Pane>
                     )}
                 </Themes>
             </Specimen>

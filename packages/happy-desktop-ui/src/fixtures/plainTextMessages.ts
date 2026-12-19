@@ -21,11 +21,7 @@ export const plainTextMessageFixtures = {
         "**not bold** and _not italic_ and `not code`",
         "- not a list",
         "1. not numbered",
-        ">not a quote",
-        ">50% of rows",
-        ">= 10 rows",
-        ">> not nested",
-        ">",
+        "> not a quote",
         "| a | b |",
         "|---|---|",
         "| 1 | 2 |",
@@ -33,23 +29,6 @@ export const plainTextMessageFixtures = {
         "not a fence",
         "```",
         "[not a link](https://example.com) and <b>not html</b>",
-    ].join("\n"),
-    /* Sent quotes with replies: each `>` run is a quote, its blank lines the
-       gap between blocks, and the code it quotes stays literal. A link read as
-       `> Settings` is not a quote: its line starts with the link. */
-    quoted: [
-        "> The serializer is one pure function on the shared send path, so local and cloud conversations both read the same plain text, and a passage long enough to wrap keeps wrapping inside the quote, never under its bar.",
-        "",
-        "[> Settings](happy://settings/general)",
-        "Why not keep it in the composer?",
-        "",
-        "> ```ts",
-        '>     return [...out, text].filter(Boolean).join("\\n\\n");',
-        "> ```",
-        "",
-        "> A reply must stand a blank line below its quote.",
-        ">",
-        "> Without it the reply reads as part of the quote.",
     ].join("\n"),
     whitespace: [
         "    four leading spaces",
