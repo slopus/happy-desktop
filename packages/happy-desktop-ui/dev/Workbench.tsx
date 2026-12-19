@@ -1,4 +1,19 @@
-import { useLayoutEffect, useState, type ComponentType, type ReactNode } from "react";
+import {
+    useLayoutEffect,
+    useState,
+    useSyncExternalStore,
+    type ComponentType,
+    type ReactNode,
+} from "react";
+import {
+    LOCALE_NATIVE_NAMES,
+    LOCALES,
+    localeActivate,
+    localeCurrent,
+    localeIs,
+    localeLoad,
+    localeSubscribe,
+} from "happy-desktop-i18n";
 import "../src/index";
 import { Icon } from "../src/Icon";
 import { SegmentedControl } from "../src/SegmentedControl";
@@ -82,6 +97,13 @@ export function Workbench(props: WorkbenchProps = {}) {
         setActive(id);
     };
     const selected = pages.find((page) => page.id === active) ?? pages[0];
+    // Components read their words from the shared i18n runtime, so the field
+    // remounts into a newly chosen language, as the app's window does.
+    const locale = useSyncExternalStore(localeSubscribe, localeCurrent, localeCurrent);
+    const languageSelect = (value: string) => {
+        if (!localeIs(value)) return;
+        void localeLoad(value).then(() => localeActivate(value, [value]));
+    };
     const brandContent: ReactNode = (
         <>
             <span>
@@ -135,6 +157,27 @@ export function Workbench(props: WorkbenchProps = {}) {
                             value={appearance}
                         />
                     </div>
+                    {hashAddressed ? (
+                        <label className="component-select">
+                            <span>Language</span>
+                            <span className="component-select-field">
+                                <select
+                                    aria-label="Blueprint language"
+                                    onInput={(event) => languageSelect(event.currentTarget.value)}
+                                    value={locale}
+                                >
+                                    {LOCALES.map((option) => (
+                                        <option key={option} value={option}>
+                                            {LOCALE_NATIVE_NAMES[option]}
+                                        </option>
+                                    ))}
+                                </select>
+                                <span className="component-select-chevron">
+                                    <Icon name="chevron-down" size={14} />
+                                </span>
+                            </span>
+                        </label>
+                    ) : null}
                     <label className="component-select">
                         <span>Page</span>
                         <span className="component-select-field">
@@ -155,7 +198,9 @@ export function Workbench(props: WorkbenchProps = {}) {
                         </span>
                     </label>
                 </header>
-                <div className="blueprint-field">{selected ? <selected.page /> : null}</div>
+                <div className="blueprint-field" key={locale}>
+                    {selected ? <selected.page /> : null}
+                </div>
             </div>
         </ThemeScope>
     );

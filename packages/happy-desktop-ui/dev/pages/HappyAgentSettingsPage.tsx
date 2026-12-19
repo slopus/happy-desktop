@@ -776,6 +776,7 @@ export function HappyAgentSettingsBlueprintPage() {
                         title="General"
                     >
                         <HappyAgentGeneralSettings
+                            language={{ preference: "system", systemLocale: "en", onChange: noop }}
                             versions={{
                                 previewUpdatesEnabled: true,
                                 onPreviewUpdatesChange: noop,
