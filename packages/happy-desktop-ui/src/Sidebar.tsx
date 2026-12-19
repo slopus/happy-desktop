@@ -5472,6 +5472,7 @@ export function Sidebar(props: SidebarProps) {
                                     className="happy-sidebar__section"
                                     key={section.id}
                                     data-empty={empty ? "" : undefined}
+                                    data-grid={sectionIsGrid(section) ? "" : undefined}
                                     data-happy-desktop-ui="sidebar-section"
                                     data-reordering={sectionDrag ? "" : undefined}
                                     data-carrying={

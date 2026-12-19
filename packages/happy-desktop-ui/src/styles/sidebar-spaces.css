@@ -363,6 +363,13 @@
     margin-top: 2px;
 }
 
+/* Beside a grid of tiles, a section stands the tiles' own gap away, so the
+   space between two widgets reads as the space between two tiles. */
+.happy-sidebar__section[data-grid] + .happy-sidebar__section,
+.happy-sidebar__section + .happy-sidebar__section[data-grid] {
+    margin-top: 6px;
+}
+
 /* An empty section draws nothing and holds no gap open. */
 .happy-sidebar__section[data-empty] {
     margin-top: 0;
