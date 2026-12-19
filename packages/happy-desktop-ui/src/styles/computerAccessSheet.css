@@ -1,0 +1,227 @@
+/* A self-contained page. CSS reflects native form state without executing script. */
+* {
+    box-sizing: border-box;
+}
+body,
+h1,
+p,
+fieldset,
+legend {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+body {
+    background: var(--overlay-panel);
+    color: var(--text);
+    font:
+        14px/20px Sheet,
+        system-ui,
+        sans-serif;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    user-select: none;
+    -webkit-app-region: no-drag;
+}
+form {
+    width: 480px;
+    max-width: 100%;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-radius: 20px;
+    box-shadow:
+        0 0 0 1px var(--modal-border),
+        0 16px 48px var(--shadow-subtle);
+    overflow: hidden;
+}
+header,
+footer,
+label,
+.segments {
+    display: flex;
+    align-items: center;
+}
+header,
+footer {
+    padding: 16px 24px;
+    gap: 8px;
+    flex-shrink: 0;
+}
+header {
+    font-weight: 600;
+    border-bottom: 1px solid var(--divider);
+}
+.brand {
+    width: 20px;
+    height: 20px;
+    background: var(--text);
+}
+header small {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+main {
+    overflow-y: auto;
+}
+.content {
+    padding: 24px;
+}
+h1 {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 650;
+    letter-spacing: -0.4px;
+}
+p {
+    margin-top: 8px;
+    color: var(--text-secondary);
+}
+strong,
+legend {
+    font-weight: 600;
+    color: var(--text);
+}
+p strong {
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+small,
+.context {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+fieldset {
+    min-width: 0;
+    margin-top: 20px;
+}
+legend {
+    margin-bottom: 8px;
+}
+.options {
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    overflow: hidden;
+}
+label,
+input,
+button {
+    cursor: pointer;
+}
+.options label {
+    padding: 12px 16px;
+    gap: 12px;
+}
+.options label + label {
+    border-top: 1px solid var(--divider);
+}
+.options label:hover,
+button:hover {
+    background-color: var(--surface-pressed);
+}
+.scope input {
+    margin: 0;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--text);
+    flex-shrink: 0;
+}
+.options label > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.badge {
+    margin-left: auto;
+    color: var(--text-secondary);
+    background: var(--groupped-background);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 550;
+}
+.scope:has([value="anywhere"]:checked) .warning {
+    visibility: hidden;
+}
+.segments {
+    background: var(--groupped-background);
+    padding: 3px;
+    border-radius: 10px;
+}
+.segments label {
+    position: relative;
+    justify-content: center;
+    flex: 1;
+    height: 32px;
+    border-radius: 8px;
+    font-weight: 500;
+}
+.segments input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+}
+.segments label:has(:checked) {
+    background: var(--surface);
+    box-shadow:
+        0 1px 4px var(--shadow-color),
+        inset 0 0 0 1px var(--modal-border);
+    font-weight: 600;
+}
+.happy-theme-dark .segments label:has(:checked) {
+    background: var(--surface-selected);
+}
+footer {
+    border-top: 1px solid var(--divider);
+}
+button {
+    background: var(--groupped-background);
+    color: var(--text);
+    min-width: 112px;
+    border: none;
+    height: 36px;
+    padding: 0 16px;
+    font: inherit;
+    font-weight: 600;
+    border-radius: 10px;
+}
+button:focus-visible,
+.segments label:has(:focus-visible),
+.scope input:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+.deny {
+    order: -1;
+    background: transparent;
+    color: var(--text-destructive);
+    padding: 0 4px;
+    margin-right: auto;
+    min-width: 0;
+}
+.allow {
+    min-width: 156px;
+    background: var(--button-primary-background);
+    color: var(--button-primary-tint);
+}
+.allow:hover {
+    background: var(--fab-background-pressed);
+}
+.allow span {
+    display: none;
+}
+form:has([value="1"]:checked) [data-time="1"],
+form:has([value="8"]:checked) [data-time="8"],
+form:has([value="24"]:checked) [data-time="24"],
+form:has([value="always"]:checked) [data-time="always"] {
+    display: block;
+}

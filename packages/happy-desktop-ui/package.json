@@ -6,6 +6,7 @@
     "exports": {
         ".": "./src/index.ts",
         "./blueprint": "./dev/Workbench.tsx",
+        "./computer-access": "./src/computerAccessDocument.ts",
         "./styles.css": "./src/styles.css",
         "./testing": "./src/testing/index.ts",
         "./artifact-code": "./src/artifactCodeRenderer.ts",

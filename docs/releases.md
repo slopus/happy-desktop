@@ -65,7 +65,11 @@ for the target architecture before signing the app. An adjacent `happy-superviso
 checkout can supply the same commit for local builds. Use `pnpm --dir
 packages/happy-desktop-electron build:supervisor` to prepare a development build.
 The app never fetches or switches supervisor versions at runtime. A renderer
-release cannot change the executable or the native permission prompt.
+release cannot change the executable or the bundled permission sheet.
+Desktop displays the sheet as a separate, sandboxed view above the main window.
+It uses local HTML and CSS with JavaScript, preload scripts and network access
+disabled. The host intercepts the form submission and checks for recent input
+in that view. There is no approval method in the app renderer’s bridge.
 
 Deploy the matching Cluster support before distributing Desktop. Both ends
 require the personal access protocol to run commands or open ports. Users can

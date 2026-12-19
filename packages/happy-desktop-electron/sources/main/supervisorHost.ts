@@ -308,7 +308,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             deps.sessions.credential(worker.connectionId) !== undefined;
         try {
             const decision = await deps.access
-                .decide(owner, privateTask, signal)
+                .decide(owner, privateTask, deadline, signal)
                 .catch(() => ({ kind: "later" }) as const);
             if (!current()) return;
             // A refusal stands even if the process disappears before it acknowledges it.
