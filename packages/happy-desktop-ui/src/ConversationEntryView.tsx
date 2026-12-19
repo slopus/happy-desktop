@@ -89,6 +89,7 @@ import {
     type ConversationRequestDecision,
 } from "./ConversationRequestView";
 import { type HappyAgentUserInputAnswerMap } from "./HappyAgentUserInputPrompt";
+import { GenUiFormRecord } from "./GenUiFormTray";
 import { FileAttachment, type FileAttachmentKind } from "./FileAttachment";
 import {
     ConversationFileActionsContext,
@@ -743,6 +744,16 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     onExpandedChange={props.onRowExpandedChange}
                 />
             </div>
+        );
+    if (entry.kind === "formRecord")
+        return (
+            <GenUiFormRecord
+                className={props.className}
+                data-testid={props["data-testid"]}
+                {...(entry.form ? { form: entry.form } : {})}
+                formRef={entry.formRef}
+                style={props.style}
+            />
         );
     if (entry.kind === "serviceMessage") {
         const actions = props.onMessageAction ? entry.actions : undefined;

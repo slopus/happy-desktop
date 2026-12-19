@@ -1,5 +1,6 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
+import { happyAgentFormRefRead } from "../happyAgent/happyAgentFormRequest.js";
 import {
     happyAgentGenUiFormAnswerMessageRead,
     happyAgentGenUiFormRead,
@@ -2152,6 +2153,8 @@ function messageElementsProject(
                         arguments: block.arguments,
                         // The client package does not publish forms yet; the server sends one beside the presentation.
                         form: (block as { readonly form?: unknown }).form,
+                        // Nor GenUI Forms (happy-cluster `genui-forms-api`): the call that raised one names it.
+                        formRef: (block as { readonly formRef?: unknown }).formRef,
                     },
                 );
             elements.push({
@@ -2366,6 +2369,7 @@ function projectToolPresentation(
         readonly name: string;
         readonly arguments: unknown;
         readonly form?: unknown;
+        readonly formRef?: unknown;
     },
 ): ToolPresentation | undefined {
     switch (presentation.type) {
@@ -2443,9 +2447,11 @@ function projectToolPresentation(
                     ? undefined
                     : happyAgentGenUiSecretRequestInstructionsOf(call.arguments);
             const form = happyAgentGenUiFormRead(call.form);
+            const formRef = happyAgentFormRefRead(call.formRef);
             return {
                 kind: "gen_ui",
                 document: presentation.document,
+                ...(formRef === undefined ? {} : { formRef }),
                 ...(images.length === 0 ? {} : { images }),
                 ...(form === undefined
                     ? {}

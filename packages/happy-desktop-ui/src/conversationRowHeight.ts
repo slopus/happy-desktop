@@ -545,6 +545,8 @@ const SUMMARY_HEIGHT = 36;
 const INVALID_MESSAGE_HEIGHT = 36;
 /** `ServiceMessageLine`: its one 20px line and 8px above and below. */
 const SERVICE_MESSAGE_HEIGHT = 36;
+/** A settled GenUI Form's one line (genui-form.css). */
+const FORM_RECORD_HEIGHT = 36;
 /** `HappyCallRow` outside a transcript among people: its card, 8px above and below. */
 const CALL_ROW_PADDING = 16;
 const SUMMARY_DETAIL_HEIGHT = 22;
@@ -2110,6 +2112,7 @@ export function conversationRowHeight(
         );
     if (entry.kind === "invalidMessage") return INVALID_MESSAGE_HEIGHT;
     if (entry.kind === "serviceMessage") return SERVICE_MESSAGE_HEIGHT;
+    if (entry.kind === "formRecord") return FORM_RECORD_HEIGHT;
     if (entry.kind === "call") {
         const people = conversationMessagePeople(entries, index, context);
         const card = happyCallEntryCardHeight(entry);

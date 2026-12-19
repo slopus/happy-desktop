@@ -102,6 +102,8 @@ import type {
     HappyAgentMobilePairingObserve,
 } from "./desktopAnalytics";
 
+declare const __HAPPY_RENDERER_VERSION__: string;
+
 export interface HappyAgentProtocolMismatch {
     readonly message: string;
 }
@@ -932,6 +934,12 @@ export function happyAgentConnectionOpen(input: {
         terminalColorScheme: input.terminalColorScheme,
         ...(input.viewersActivity ? { viewersActivity: input.viewersActivity } : {}),
         viewersDeviceKind: deviceKind,
+        // Who answered a GenUI Form, and from where, is kept with the answer.
+        formsDevice: {
+            deviceId: desktopDeviceId(),
+            platform: deviceKind,
+            appVersion: __HAPPY_RENDERER_VERSION__,
+        },
         // Chromium's own viewer shows a PDF inline when this window has one;
         // anything else is offered as a download.
         artifactDocumentInline: (mimeType) =>

@@ -1,4 +1,5 @@
 import {
+    happyAgentFormsPending,
     type ConversationAttachment,
     type ConversationMediaItem,
     type HappyAgentContextGauge,
@@ -74,6 +75,7 @@ import {
     type MessageReferences,
     type HappyAgentVersionsComponent,
     PersonOpenContext,
+    GenUiFormTray,
 } from "happy-desktop-ui";
 import {
     happyAgentComputeStoreNoop,
@@ -1146,6 +1148,10 @@ export interface AppHappyAgentSession {
     readonly automatonGenUiForms?: () =>
         | import("happy-desktop-state").HappyAgentGenUiFormsStore
         | undefined;
+    /** GenUI Forms, served or (`preview`) preview data; absent or undefined elsewhere. */
+    readonly formRequests?: (
+        preview: boolean,
+    ) => import("happy-desktop-state").HappyAgentFormRequestsStore | undefined;
     /** Settings › Administration, on a Happy Cloud server; absent or undefined elsewhere. */
     /** The server's home cards; undefined where the server keeps none. */
     readonly homeCards?: () => import("happy-desktop-state").HappyAgentHomeCardsStore | undefined;
@@ -3687,6 +3693,56 @@ function rowMentions(
     return reads.reads.get(row.id)?.mentions ?? 0;
 }
 
+/** The conversation whose GenUI Forms a row reports: a bot's, a task's, an automaton's, or the row's own. */
+function rowFormsAgentId(
+    happyAgent: AppHappyAgentEntry,
+    automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
+    rowId: string,
+): string {
+    const automatonId = automatonRowParse(rowId);
+    if (automatonId !== undefined)
+        return automata.automata.find((entry) => entry.id === automatonId)?.agentId ?? rowId;
+    const row = happyAgentItemParse(rowId);
+    if (row.happyAgentId !== happyAgent.id) return rowId;
+    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+    if (task) return task.conversation.id;
+    const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
+    if (bot) return bot.conversation.id;
+    return row.id;
+}
+
+/** The rows of a section with what GenUI Forms wait in each one's chat, as the server summed it. */
+function sidebarFormsAttention(
+    sections: readonly SidebarSection[],
+    summaryOf: (
+        rowId: string,
+    ) => import("happy-desktop-state").HappyAgentFormPendingSummary | undefined,
+): SidebarSection[] {
+    return sections.map((section) => {
+        let changed = false;
+        const items = section.items.map((item) => {
+            if (item.kind === "section") return item;
+            const summary = summaryOf(item.id);
+            if (!summary) return item;
+            changed = true;
+            return {
+                ...item,
+                attention: { label: summary.topLabel, count: summary.count },
+            };
+        });
+        return changed ? { ...section, items } : section;
+    });
+}
+
+const formRequestsSubscribeNoop = () => () => undefined;
+const FORM_REQUESTS_EMPTY: import("happy-desktop-state").HappyAgentFormRequestsSnapshot = {
+    forms: new Map(),
+    summaries: new Map(),
+    sending: new Set(),
+    failures: new Map(),
+};
+const formRequestsSnapshotNoop = () => FORM_REQUESTS_EMPTY;
+
 /** The unread mentions of the reader in each task, its own conversation's and its subtasks'. */
 function taskMentionsOf(reads: HappyAgentConversationReadsSnapshot): ReadonlyMap<string, number> {
     const totals = new Map<string, number>();
@@ -5640,7 +5696,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   rowMentions(active, automata, conversationReads, taskMentions, rowId),
               )
             : sidebarSectionsBase;
-    const sidebarSections = sidebarSectionsCounted;
+    // GenUI Forms waiting in a chat label its row with the server's words for the first.
+    const formRequests = active?.session?.formRequests?.(experimental.genuiFormsPreview);
+    const formRequestsSnapshot = useSyncExternalStore(
+        formRequests?.subscribe ?? formRequestsSubscribeNoop,
+        formRequests?.get ?? formRequestsSnapshotNoop,
+        formRequests?.get ?? formRequestsSnapshotNoop,
+    );
+    const sidebarSections =
+        active && formRequestsSnapshot.summaries.size > 0
+            ? sidebarFormsAttention(sidebarSectionsCounted, (rowId) =>
+                  formRequestsSnapshot.summaries.get(rowFormsAgentId(active, automata, rowId)),
+              )
+            : sidebarSectionsCounted;
     const rowMenuItemsOf = (item: SidebarItem): MenuItem[] => {
         const entry = messagingEntryOf(item.id);
         if (entry) return messagingMenuItems(entry);
@@ -7544,6 +7612,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               ...(genUiActionResults ? { results: genUiActionResults } : {}),
               ...(genUiForms ? { forms: genUiForms } : {}),
               ...(automatonGenUiForms ? { automatonForms: automatonGenUiForms } : {}),
+              ...(formRequests ? { formRequests } : {}),
               ...(genUiActions ? genUiSecretHostsCreate(genUiActions) : {}),
           }
         : {};
@@ -9590,6 +9659,8 @@ interface GenUiMachineHost {
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
     readonly handbook?: GenUiHandbookHost;
+    /** Every chat's GenUI Forms, drawn in the tray above each composer and in the chat list. */
+    readonly formRequests?: import("happy-desktop-state").HappyAgentFormRequestsStore;
 }
 const GenUiMachineContext = createContext<GenUiMachineHost>({});
 
@@ -15827,6 +15898,36 @@ function composerCloudAccountOf(
     };
 }
 
+/**
+ * A chat's pending GenUI Forms above its composer, read from the window's one
+ * forms store. Following the chat reads its forms, and answers go back
+ * through the store.
+ */
+function HappyAgentFormTray(props: {
+    store: import("happy-desktop-state").HappyAgentFormRequestsStore;
+    agentId: string;
+    now: number;
+}) {
+    const { store, agentId } = props;
+    const snapshot = useSyncExternalStore(
+        (listener) => {
+            const unsubscribe = store.subscribe(listener);
+            store.chatOpen(agentId);
+            return unsubscribe;
+        },
+        store.get,
+        store.get,
+    );
+    return (
+        <GenUiFormTray
+            failures={snapshot.failures}
+            forms={happyAgentFormsPending(snapshot.forms.values(), agentId)}
+            now={props.now}
+            onAnswer={store.formAnswer}
+        />
+    );
+}
+
 function HappyAgentConversationSurface(props: {
     /** Opens a bug report about a message that failed to display, prefilled with what names it. */
     onInvalidMessageReport?: (
@@ -16189,47 +16290,56 @@ function HappyAgentConversationSurface(props: {
                         attachmentCompressions={props.workspace.attachmentCompressions}
                         composer={conversation.composer}
                         composerAboveControl={
-                            delivery && (
-                                <Banner
-                                    tone={delivery.status === "failed" ? "warning" : "neutral"}
-                                    {...(props.unavailable === undefined && !props.readOnly
-                                        ? {
-                                              action: {
-                                                  label: "Retry",
-                                                  onClick: () =>
-                                                      workspace.deliveryAction?.(
-                                                          delivery.id,
-                                                          "retry",
-                                                      ),
-                                              },
-                                          }
-                                        : {})}
-                                >
-                                    {delivery.kind === "task"
-                                        ? delivery.status === "failed"
-                                            ? "Cloud couldn’t create this task."
-                                            : "Waiting for Cloud to confirm this task. We’ll retry automatically."
-                                        : delivery.status === "failed"
-                                          ? "Cloud didn’t accept this message."
-                                          : "Waiting for delivery confirmation. We’ll retry automatically."}
-                                    {delivery.kind === "message" &&
-                                        delivery.status === "failed" &&
-                                        !props.readOnly && (
-                                            <Button
-                                                size="small"
-                                                variant="ghost"
-                                                onClick={() =>
-                                                    workspace.deliveryAction?.(
-                                                        delivery.id,
-                                                        "discard",
-                                                    )
-                                                }
-                                            >
-                                                Discard message
-                                            </Button>
-                                        )}
-                                </Banner>
-                            )
+                            <>
+                                {genUiMachine.formRequests ? (
+                                    <HappyAgentFormTray
+                                        agentId={conversation.conversationId}
+                                        now={props.now}
+                                        store={genUiMachine.formRequests}
+                                    />
+                                ) : null}
+                                {delivery && (
+                                    <Banner
+                                        tone={delivery.status === "failed" ? "warning" : "neutral"}
+                                        {...(props.unavailable === undefined && !props.readOnly
+                                            ? {
+                                                  action: {
+                                                      label: "Retry",
+                                                      onClick: () =>
+                                                          workspace.deliveryAction?.(
+                                                              delivery.id,
+                                                              "retry",
+                                                          ),
+                                                  },
+                                              }
+                                            : {})}
+                                    >
+                                        {delivery.kind === "task"
+                                            ? delivery.status === "failed"
+                                                ? "Cloud couldn’t create this task."
+                                                : "Waiting for Cloud to confirm this task. We’ll retry automatically."
+                                            : delivery.status === "failed"
+                                              ? "Cloud didn’t accept this message."
+                                              : "Waiting for delivery confirmation. We’ll retry automatically."}
+                                        {delivery.kind === "message" &&
+                                            delivery.status === "failed" &&
+                                            !props.readOnly && (
+                                                <Button
+                                                    size="small"
+                                                    variant="ghost"
+                                                    onClick={() =>
+                                                        workspace.deliveryAction?.(
+                                                            delivery.id,
+                                                            "discard",
+                                                        )
+                                                    }
+                                                >
+                                                    Discard message
+                                                </Button>
+                                            )}
+                                    </Banner>
+                                )}
+                            </>
                         }
                         disabled={composerDisabled}
                         {...(!props.readOnly && modelsNotConfigured

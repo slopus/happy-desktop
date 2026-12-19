@@ -37,6 +37,7 @@ import type {
     ConversationMediaLayout,
 } from "../conversation/conversationEntry.js";
 import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogStore.js";
+import type { HappyAgentFormRef } from "../happyAgent/happyAgentFormRequest.js";
 import type {
     HappyAgentAnsweredUserInput,
     HappyAgentAvatarImage,
@@ -156,6 +157,8 @@ export type ToolPresentation =
           card?: ConversationGenUiCard;
           /** Set when the card is a form: its call and the state the server keeps on it. */
           form?: ConversationGenUiForm;
+          /** Set when the call raised a GenUI Form: the transcript draws one line, the tray the form. */
+          formRef?: HappyAgentFormRef;
       }
     | {
           kind: "page";

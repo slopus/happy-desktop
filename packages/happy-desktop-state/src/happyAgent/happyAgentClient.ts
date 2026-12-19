@@ -226,6 +226,13 @@ import {
     happyAgentGenUiFormsStoreCreate,
     type HappyAgentGenUiFormsStore,
 } from "./happyAgentGenUiFormsStore.js";
+import {
+    happyAgentFormRequestsStoreCreate,
+    happyAgentFormsHttpSource,
+    type HappyAgentFormRequestsStore,
+    type HappyAgentFormsDevice,
+} from "./happyAgentFormRequestsStore.js";
+import { happyAgentFormRequestsFixtureSource } from "./happyAgentFormRequestsFixtures.js";
 import { happyAgentDaemonPluginsStoreCreate } from "./happyAgentDaemonPluginsStore.js";
 import {
     happyAgentPluginsStoreCreate,
@@ -509,6 +516,12 @@ export interface HappyAgentWorkspaceClient {
      * through forms on any Happy Cloud server, `forms` or not; undefined anywhere else.
      */
     automatonGenUiForms(): HappyAgentGenUiFormsStore | undefined;
+    /**
+     * GenUI Forms: every chat's pending asks and their summaries. Served by the
+     * server once its health says `genuiForms`; with `preview` on a server that
+     * does not, preview data in the same shapes. Undefined otherwise.
+     */
+    formRequests(preview: boolean): HappyAgentFormRequestsStore | undefined;
     /** Settings › Compute on Happy Cloud: its machines and join requests; undefined anywhere else. */
     compute(): HappyAgentComputeStore | undefined;
     /** Settings › Tunnels on Happy Cloud: its tunnels and their routes; undefined anywhere else. */
@@ -1043,6 +1056,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly viewersActivity?: HappyAgentViewersActivity;
     /** The kind of device this window is, said with `active` to a server that hears it; omitted, never said. */
     readonly viewersDeviceKind?: UserDeviceKind;
+    /** This installation as a GenUI Form's answer names it in the audit trail. */
+    readonly formsDevice?: HappyAgentFormsDevice;
 }
 
 interface ChatBinding {
@@ -1336,6 +1351,8 @@ export function happyAgentWorkspaceClientCreate(
     let genUiActions: HappyAgentGenUiActions | undefined;
     let genUiActionResults: HappyAgentGenUiActionResultsStore | undefined;
     let genUiForms: HappyAgentGenUiFormsStore | undefined;
+    let formRequests: HappyAgentFormRequestsStore | undefined;
+    let formRequestsPreview: HappyAgentFormRequestsStore | undefined;
     let computeStore: HappyAgentComputeStore | undefined;
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
@@ -2174,6 +2191,32 @@ export function happyAgentWorkspaceClientCreate(
             genUiForms ??= happyAgentGenUiFormsStoreCreate({ request });
             return genUiForms;
         },
+        formRequests(preview) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            const device: HappyAgentFormsDevice = deps.formsDevice ?? {
+                deviceId: "unknown",
+                platform: deps.viewersDeviceKind === "web" ? "web" : "desktop",
+                appVersion: "",
+            };
+            if (happyAgentHealthCapability(deps.connection.sync.health(), "genuiForms"))
+                return (formRequests ??= happyAgentFormRequestsStoreCreate({
+                    source: happyAgentFormsHttpSource({
+                        request,
+                        sync: deps.connection.sync,
+                        device,
+                    }),
+                }));
+            if (!preview) return undefined;
+            return (formRequestsPreview ??= happyAgentFormRequestsStoreCreate({
+                source: happyAgentFormRequestsFixtureSource({
+                    agentIds: [],
+                    answeredBy: { userId: "preview", name: "You" },
+                    device,
+                }),
+            }));
+        },
         automatonGenUiForms() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -2863,6 +2906,8 @@ export function happyAgentWorkspaceClientCreate(
             paymentsStore = undefined;
             genUiActionResults?.[Symbol.dispose]();
             genUiForms?.[Symbol.dispose]();
+            formRequests?.[Symbol.dispose]();
+            formRequestsPreview?.[Symbol.dispose]();
             genUiActionResults = undefined;
             pluginsStore?.[Symbol.dispose]();
             pluginsStore = undefined;

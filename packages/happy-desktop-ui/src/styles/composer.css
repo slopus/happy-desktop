@@ -53,7 +53,7 @@
      * hide them. */
     /* The card's rim at half its strength: the input is quieter than a card. */
     border: 1px solid color-mix(in srgb, var(--gen-ui-card-rim) 50%, transparent);
-    border-radius: 16px;
+    border-radius: var(--happy-radius-composer);
     box-shadow: var(--gen-ui-card-shadow);
     /* 8px shell below the action lane (1px border + 7px pad). */
     padding-bottom: 7px;

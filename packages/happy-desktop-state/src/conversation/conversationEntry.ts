@@ -11,6 +11,7 @@ import type { ConversationAuthor } from "./conversationAuthor.js";
 import type { HappyAgentGenUiToolCall } from "../happyAgent/happyAgentGenUiActionResult.js";
 import type { HappyAgentGenUiSecretRequestTerms } from "../happyAgent/happyAgentGenUiActions.js";
 import type { HappyAgentGenUiForm } from "../happyAgent/happyAgentGenUiForm.js";
+import type { HappyAgentForm, HappyAgentFormRef } from "../happyAgent/happyAgentFormRequest.js";
 
 /** Structured value carried verbatim from an agent tool call into its render. */
 export type ConversationJson =
@@ -487,6 +488,8 @@ export type ConversationActivityPresentation =
           readonly card?: ConversationGenUiCard;
           /** Set when the card is a form, with the state its call carries. */
           readonly form?: ConversationGenUiForm;
+          /** Set when the call raised a GenUI Form: the transcript draws one line, the tray the form. */
+          readonly formRef?: HappyAgentFormRef;
       }
     /**
      * The artifact a call made, changed, or took up. `shows` is `"latest"`
@@ -1235,6 +1238,20 @@ export interface ConversationServiceMessageEntry {
     readonly actions?: readonly ConversationMessageAction[];
 }
 
+/**
+ * A GenUI Form in its place in the transcript, on the tool call that raised
+ * it (`formRef`): one line saying what was asked and how it ended. While it
+ * waits it is drawn in the tray above the composer, never here as a card.
+ */
+export interface ConversationFormRecordEntry {
+    readonly kind: "formRecord";
+    readonly id: string;
+    readonly sequence: string;
+    readonly formRef: HappyAgentFormRef;
+    /** The whole form when this window has it: who answered, when, and from which device. */
+    readonly form?: HappyAgentForm;
+}
+
 /** Where a call's recording stands, as a channel's transcript shows it. */
 export type ConversationCallRecording =
     | { readonly status: "none" }
@@ -1297,6 +1314,7 @@ export type ConversationEntry = (
     | ConversationSummaryEntry
     | ConversationInvalidMessageEntry
     | ConversationServiceMessageEntry
+    | ConversationFormRecordEntry
     | ConversationCallEntry
     | { readonly kind: "unreadDivider"; readonly id: string; readonly sequence: string }
     /**
@@ -1345,6 +1363,7 @@ export function entryTrace(entry: ConversationEntry): AgentTurnTraceSummary | un
         entry.kind === "summary" ||
         entry.kind === "invalidMessage" ||
         entry.kind === "serviceMessage" ||
+        entry.kind === "formRecord" ||
         entry.kind === "call" ||
         entry.kind === "unreadDivider" ||
         entry.kind === "historyGap"
@@ -1368,6 +1387,7 @@ export function entryTraceWith(
         entry.kind === "summary" ||
         entry.kind === "invalidMessage" ||
         entry.kind === "serviceMessage" ||
+        entry.kind === "formRecord" ||
         entry.kind === "call" ||
         entry.kind === "unreadDivider" ||
         entry.kind === "historyGap"

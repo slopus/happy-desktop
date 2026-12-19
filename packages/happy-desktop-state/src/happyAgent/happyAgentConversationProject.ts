@@ -1981,6 +1981,7 @@ function presentationProject(
                 ...(presentation.images === undefined ? {} : { images: presentation.images }),
                 ...(presentation.card === undefined ? {} : { card: presentation.card }),
                 ...(presentation.form === undefined ? {} : { form: presentation.form }),
+                ...(presentation.formRef === undefined ? {} : { formRef: presentation.formRef }),
             };
         case "artifact":
             return {

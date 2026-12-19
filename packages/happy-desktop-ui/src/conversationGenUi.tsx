@@ -4,6 +4,7 @@ import type {
     ConversationInlinePageLocal,
 } from "./conversationInlinePages";
 import { GenUiMessage, type GenUiMessageHost } from "./genUi/GenUiMessage";
+import { GenUiFormRecord } from "./GenUiFormTray";
 
 /** A tool's direct Gen UI content, independent of artifact services and page engines. */
 export function conversationGenUi(
@@ -28,16 +29,21 @@ export function conversationGenUi(
             geometry,
             page: {
                 key: rowKey,
-                render: (fit) => (
-                    <GenUiMessage
-                        document={presentation.document}
-                        {...(presentation.images ? { images: presentation.images } : {})}
-                        {...(presentation.card ? { card: presentation.card } : {})}
-                        {...(presentation.form ? { form: presentation.form } : {})}
-                        fit={fit}
-                        {...(host ? { host } : {})}
-                    />
-                ),
+                /* A call that raised a GenUI Form keeps one line here; the form
+                   itself waits in the tray above the composer. */
+                render: (fit) =>
+                    presentation.formRef ? (
+                        <GenUiFormRecord formRef={presentation.formRef} />
+                    ) : (
+                        <GenUiMessage
+                            document={presentation.document}
+                            {...(presentation.images ? { images: presentation.images } : {})}
+                            {...(presentation.card ? { card: presentation.card } : {})}
+                            {...(presentation.form ? { form: presentation.form } : {})}
+                            fit={fit}
+                            {...(host ? { host } : {})}
+                        />
+                    ),
             },
             onHeightChange: (next) => local.heightSet(rowKey, next),
             "data-testid": "conversation-gen-ui",

@@ -591,6 +591,19 @@ export {
     type HappyAgentUserInputPromptVariant,
 } from "./HappyAgentUserInputPrompt";
 export {
+    GenUiFormCard,
+    GenUiFormRecord,
+    GenUiFormTray,
+    genUiFormCountdownText,
+    genUiFormOutcomeText,
+    genUiFormTone,
+    type GenUiFormAnswerHandler,
+    type GenUiFormCardProps,
+    type GenUiFormTone,
+    type GenUiFormRecordProps,
+    type GenUiFormTrayProps,
+} from "./GenUiFormTray";
+export {
     HappyAgentControlMenu,
     type HappyAgentControlMenuProps,
     HappyAgentSessionControls,

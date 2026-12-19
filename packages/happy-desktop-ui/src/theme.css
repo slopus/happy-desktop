@@ -426,6 +426,8 @@
     --happy-radius-window: 8px;
     --happy-radius-shell: 14px;
     --happy-radius-pill: 999px;
+    /* The composer's card, and every card docked on its edges above it. */
+    --happy-radius-composer: 16px;
     /* How far anything laid over scrolling content feathers it: a floating
        control's backdrop past its edge, and the fade where content scrolls
        up under a pane's or card's top edge. One short length everywhere, so

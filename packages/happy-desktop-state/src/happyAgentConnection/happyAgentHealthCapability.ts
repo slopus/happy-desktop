@@ -5,6 +5,7 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * plugins, provider sign-in, the repositories of joined tasks, who else
  * views a target, whether the person is at a device, the team's handbook and its security pages, documents, todo
  * lists and calendars kept as artifacts, each person's activity in Settings › Usage, Gen UI forms,
+ * GenUI Forms as one tray of everything a chat waits on (`genuiForms`),
  * the account's devices, agents' live activities, computer owners' decisions on
  * inline join cards, voice calls in Happy Messaging, private tasks, computer previews, and the
  * server's home cards.
@@ -32,6 +33,7 @@ export type HappyAgentHealthCapabilityName =
     | "privateTasks"
     | "memberActivity"
     | "forms"
+    | "genuiForms"
     | "accountDevices"
     | "activities"
     | "computeApprovalActions"

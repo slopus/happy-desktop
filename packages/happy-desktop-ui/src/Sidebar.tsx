@@ -279,6 +279,16 @@ export type SidebarItem = {
      * with the reader. Absent shows nothing.
      */
     tag?: string;
+    /**
+     * What GenUI Forms wait in this row's chat, in quiet secondary text after
+     * the name: how many, then the first one's label as the server wrote it
+     * ("Security · Computer access"). The label gives way to the name before
+     * the name gives way to it.
+     */
+    attention?: {
+        label: string;
+        count: number;
+    };
 };
 /**
  * Left inset of the row content at depth 0: `--happy-sidebar-row-leading`,
@@ -2669,6 +2679,21 @@ function SidebarRow({
                                         data-testid="sidebar-item-tag"
                                     >
                                         {item().tag}
+                                    </span>
+                                ) : null}
+                                {item().attention ? (
+                                    <span
+                                        className="happy-sidebar__item-attention"
+                                        data-happy-desktop-ui="sidebar-item-attention"
+                                        data-testid="sidebar-item-attention"
+                                        title={item().attention!.label}
+                                    >
+                                        <span className="happy-sidebar__item-attention-count">
+                                            {String(item().attention!.count)}
+                                        </span>
+                                        <span className="happy-sidebar__item-attention-label">
+                                            {item().attention!.label}
+                                        </span>
                                     </span>
                                 ) : null}
                                 {item().voiceFocus ? (

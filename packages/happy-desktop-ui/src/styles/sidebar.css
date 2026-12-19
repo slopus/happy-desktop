@@ -1868,6 +1868,47 @@
     color: var(--text-secondary);
 }
 
+/* GenUI Forms waiting in the row's chat: how many, and the first one's label,
+   in quiet secondary text. It shrinks with the name, its label ending in an
+   ellipsis, down to its count. */
+.happy-sidebar__item-main > .happy-sidebar__item-attention {
+    flex: 0 1 auto;
+}
+
+.happy-sidebar__item-attention {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    max-width: 65%;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.happy-sidebar__item-attention-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.happy-sidebar__item-attention-count {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--surface-selected);
+    color: var(--text);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
 /* A row's news about itself, such as "New" on something just shared with the
    reader: a small teal pill after the name, as tall as the mark beside it. */
 .happy-sidebar__item-tag {

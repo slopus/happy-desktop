@@ -1,0 +1,283 @@
+/*
+ * GenUI Forms — GenUiFormTray, GenUiFormCard and GenUiFormRecord.
+ *
+ * One calm card above the composer: a dock child like the composer, so it
+ * stands on the same edges, with the composer's corner radius, rim and lift.
+ * Nothing in it is tinted. Its content keeps 12px from every edge of its
+ * frame (11px + 1px rim). Happy's own security forms say so in the quiet
+ * label alone, with a small shield an agent's form never gets
+ * (genUiFormTone); the only red is a countdown in its last seconds.
+ */
+
+.happy-genui-form-tray,
+.happy-genui-form-tray *,
+.happy-genui-form,
+.happy-genui-form *,
+.happy-genui-form-record,
+.happy-genui-form-record * {
+    box-sizing: border-box;
+}
+
+/* ---- Tray ------------------------------------------------------------------ */
+
+/* The frame the tray opens, glides and closes in (GenUiFormTray's motion).
+   The card is held to its bottom, so as the frame opens and closes the card
+   rises from and sinks behind the composer. */
+.happy-genui-form-tray {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 0;
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-genui-form-tray__content {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+}
+
+.happy-genui-form-tray__slide {
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-genui-form-tray__pager {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    margin: -4px -6px -4px auto;
+}
+
+.happy-genui-form-tray__position {
+    min-width: 42px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* ---- Card ------------------------------------------------------------------ */
+
+/* Past about half the chat's height the middle scrolls; the label row with
+   the pager and the buttons stay, and the composer keeps its place. */
+.happy-genui-form {
+    display: flex;
+    flex-direction: column;
+    max-height: 55cqh;
+    border: 1px solid color-mix(in srgb, var(--gen-ui-card-rim) 50%, transparent);
+    border-radius: var(--happy-radius-composer);
+    background: var(--gen-ui-card);
+    box-shadow: var(--gen-ui-card-shadow);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-genui-form__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 31px;
+    padding: 11px 11px 0;
+}
+
+.happy-genui-form__scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.happy-genui-form__content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 11px 12px;
+}
+
+.happy-genui-form__bottom {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 11px 11px;
+}
+
+.happy-genui-form__bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-genui-form__label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-genui-form__label-icon {
+    display: flex;
+    flex: none;
+}
+
+.happy-genui-form__label-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-genui-form__title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-genui-form__body {
+    color: var(--text-secondary);
+}
+
+.happy-genui-form__body > :first-child {
+    margin-top: 0;
+}
+
+.happy-genui-form__body > :last-child {
+    margin-bottom: 0;
+}
+
+.happy-genui-form__changes {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    cursor: pointer;
+}
+
+.happy-genui-form__changes:hover {
+    color: var(--text);
+}
+
+/* The form's document draws its fields; the card's frame is the only frame,
+   and the document sits on the card's content edges. */
+.happy-genui-form__document {
+    min-width: 0;
+}
+
+.happy-genui-form__actions {
+    display: flex;
+    flex: none;
+    gap: 8px;
+}
+
+.happy-genui-form__failure {
+    margin: 0;
+    color: var(--box-error-text);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-genui-form__foot {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-genui-form__audience {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-genui-form__countdown {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-genui-form__countdown[data-soon] {
+    color: var(--box-error-text);
+}
+
+/* ---- Transcript record ------------------------------------------------------- */
+
+/* In a transcript the line reads on the agent's text column. */
+.happy-message-list .happy-genui-form-record {
+    margin-right: var(--happy-chat-text-end);
+    margin-left: 30px;
+}
+
+.happy-genui-form-record {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 36px;
+    padding: 8px 0;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 20px;
+    font-synthesis: none;
+}
+
+.happy-genui-form-record__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+}
+
+.happy-genui-form-record[data-outcome="approved"] .happy-genui-form-record__mark {
+    color: var(--success);
+}
+
+.happy-genui-form-record__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-genui-form-record__outcome {
+    flex: none;
+    white-space: nowrap;
+}
+
+.happy-genui-form-record__outcome::before {
+    content: "— ";
+}
