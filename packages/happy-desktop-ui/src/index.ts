@@ -1209,6 +1209,11 @@ export {
     type HappyAgentAutomatonStatusCardProps,
 } from "./pages/automata/HappyAgentAutomatonStatusCard";
 export {
+    HappyAgentAutomationsPage,
+    type HappyAgentAutomationsPageEntry,
+    type HappyAgentAutomationsPageProps,
+} from "./pages/automata/HappyAgentAutomationsPage";
+export {
     HappyAgentAutomatonUsageStrip,
     type HappyAgentAutomatonUsageStripProps,
 } from "./pages/automata/HappyAgentAutomatonUsageStrip";

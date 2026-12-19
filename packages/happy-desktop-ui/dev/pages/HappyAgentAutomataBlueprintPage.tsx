@@ -29,6 +29,10 @@ import {
     type HappyAgentAutomatonView,
 } from "../../src/pages/automata/HappyAgentAutomatonPage";
 import { HappyAgentAutomatonStatusCard } from "../../src/pages/automata/HappyAgentAutomatonStatusCard";
+import {
+    HappyAgentAutomationsPage,
+    type HappyAgentAutomationsPageEntry,
+} from "../../src/pages/automata/HappyAgentAutomationsPage";
 import { AppShell } from "../../src/AppShell";
 import { Sidebar, type SidebarSection } from "../../src/Sidebar";
 import { releaseDocument } from "../activityFixtures";
@@ -1168,6 +1172,55 @@ const SIDEBAR: readonly SidebarSection[] = [
     },
 ];
 
+/** The Automations page's rows: one ongoing, one blocked and private, one paused, one done. */
+const AUTOMATIONS: readonly HappyAgentAutomationsPageEntry[] = [
+    {
+        id: AUTOMATON_ID,
+        name: "Release watcher",
+        initials: "RW",
+        placeholderSeed: AUTOMATON_ID,
+        status: STATUSES[1]!.status,
+    },
+    {
+        id: "a1automatoninboxtriage01",
+        name: "Inbox triage",
+        initials: "IT",
+        placeholderSeed: "a1automatoninboxtriage01",
+        status: status("blocked", {
+            title: "Needs a label for 3 emails",
+            summary: "Three support emails match no rule; tell me where they go.",
+            updatedAt: NOW - 14 * MINUTE,
+        }),
+        audience: {
+            label: "Visible to you and Ada Park",
+            detail: "Ask the Chief of Staff to change who can see it.",
+        },
+    },
+    {
+        id: "a1automatonweeklydigest1",
+        name: "Weekly digest",
+        initials: "WD",
+        placeholderSeed: "a1automatonweeklydigest1",
+        status: status("paused", {
+            title: "Waiting for Friday",
+            summary: "The next digest goes out Friday at 9 AM.",
+            updatedAt: NOW - 3 * 60 * MINUTE,
+        }),
+    },
+    {
+        id: "a1automatonmigrationrun1",
+        name: "Database migration with a name long enough to be cut short at the row's end",
+        initials: "DM",
+        placeholderSeed: "a1automatonmigrationrun1",
+        status: status("completed", {
+            outcome: "success",
+            title: "Migrated every table, verified row counts and switched reads to the new cluster",
+            summary: "All 48 tables moved.",
+            updatedAt: NOW - 2 * 24 * 60 * MINUTE,
+        }),
+    },
+];
+
 /** The same sidebar on a server with no automata yet: one quiet row asks the Chief of Staff. */
 const SIDEBAR_EMPTY: readonly SidebarSection[] = SIDEBAR.map((section) =>
     section.id === "automata"
@@ -1333,6 +1386,53 @@ export function HappyAgentAutomataBlueprintPage() {
                         sections={[...SIDEBAR_EMPTY]}
                     />
                 </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The Automations page the sidebar's row opens: every automation on the server, its face, name and status title, its status pill and when it changed. A lock marks one only some people see; a row opens its automation."
+                label="Automations page"
+                number="00c"
+                screen="00c-automations-page-1280x720"
+                window={WINDOW}
+            >
+                <HappyAgentAutomationsPage
+                    automations={AUTOMATIONS}
+                    error={null}
+                    loading={false}
+                    now={NOW}
+                    onAutomationCreate={noop}
+                    onAutomationOpen={noop}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="No automations yet: its one action writes the request into the Chief of Staff's draft and opens it."
+                label="Automations page, none yet"
+                number="00d"
+                screen="00d-automations-page-empty-1280x720"
+                window={WINDOW}
+            >
+                <HappyAgentAutomationsPage
+                    automations={[]}
+                    error={null}
+                    loading={false}
+                    now={NOW}
+                    onAutomationCreate={noop}
+                    onAutomationOpen={noop}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The list could not be read again: the rows it had stay, under the server's words."
+                label="Automations page, out of date"
+                number="00e"
+                screen="00e-automations-page-error-1280x720"
+                window={WINDOW}
+            >
+                <HappyAgentAutomationsPage
+                    automations={AUTOMATIONS.slice(0, 2)}
+                    error="Happy Cloud is offline. Try again in a moment."
+                    loading={false}
+                    now={NOW}
+                    onAutomationOpen={noop}
+                />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="Its canvas: a Gen UI checklist, a live activity, a sandboxed page, a note, a Markdown plan and a PDF in the file viewer on the 24px grid around its 12 x 16 card, with arrows of every shape, line, width, colour and head, some to its card. Only three people see this one: its card wears a lock after its name, and who they are is a hover away."

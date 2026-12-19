@@ -636,3 +636,156 @@
     font-size: 13px;
     line-height: 20px;
 }
+
+/* ---- Automations list --------------------------------------------------- */
+
+/*
+ * Every automation on the server, under the shared surface header: one row
+ * each, its face, name and status title on the leading side and its status
+ * pill with when it changed on the trailing side.
+ */
+.happy-automations {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-automations__banner {
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 8px 8px;
+}
+
+.happy-automations__empty {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+}
+
+.happy-automations__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-automations__viewport {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.happy-automations__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 8px;
+}
+
+.happy-automations__item {
+    display: flex;
+    min-width: 0;
+    border-radius: 8px;
+}
+
+.happy-automations__item:hover {
+    background: var(--surface-pressed);
+}
+
+.happy-automation-row {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 52px;
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-automation-row:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: -2px;
+}
+
+.happy-automation-row__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-automation-row__heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-automation-row__name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-automation-row__lock {
+    display: flex;
+    flex: none;
+    align-items: center;
+    color: var(--text-secondary);
+}
+
+.happy-automation-row__status {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-automation-row__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-automation-row__time {
+    width: 112px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: end;
+    white-space: nowrap;
+}

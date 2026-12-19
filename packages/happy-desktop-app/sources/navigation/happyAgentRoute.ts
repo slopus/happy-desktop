@@ -73,6 +73,8 @@ export type HappyAgentRoute =
     | { readonly kind: "pipeline"; readonly happyAgentId: string; readonly pipelineId: string }
     /** One run of a pipeline on one server, live. A run is addressed alone, as a child run's parent links to it. */
     | { readonly kind: "pipelineRun"; readonly happyAgentId: string; readonly runId: string }
+    /** Every automation on a Happy Cloud server. */
+    | { readonly kind: "automations"; readonly happyAgentId: string }
     /** One automaton on a Happy Cloud server: its canvas and its chat. */
     | {
           readonly kind: "automaton";
@@ -166,6 +168,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/pipelines/${part(route.happyAgentId)}/${part(route.pipelineId)}`;
         case "pipelineRun":
             return `/pipeline-runs/${part(route.happyAgentId)}/${part(route.runId)}`;
+        case "automations":
+            return `/automata/${part(route.happyAgentId)}`;
         case "automaton":
             return `/automata/${part(route.happyAgentId)}/${part(route.automatonId)}`;
         case "happyAgent":
@@ -312,9 +316,10 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                 ? { kind: "handbook", happyAgentId: first }
                 : { kind: "handbook", happyAgentId: first, itemId: second };
         case "automata":
-            return first !== undefined && second !== undefined && segments.length === 3
-                ? { kind: "automaton", happyAgentId: first, automatonId: second }
-                : undefined;
+            if (first === undefined || segments.length > 3) return undefined;
+            return second === undefined
+                ? { kind: "automations", happyAgentId: first }
+                : { kind: "automaton", happyAgentId: first, automatonId: second };
         case "pipeline-runs":
             return first !== undefined && second !== undefined && segments.length === 3
                 ? { kind: "pipelineRun", happyAgentId: first, runId: second }
@@ -450,6 +455,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
             return itemId
                 ? { kind: "handbook", happyAgentId, itemId }
                 : { kind: "handbook", happyAgentId };
+        }
+        case "automations": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            return happyAgentId ? { kind: "automations", happyAgentId } : undefined;
         }
         case "automaton": {
             const happyAgentId = fieldOf(record, "happyAgentId");
