@@ -6,7 +6,8 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * views a target, whether the person is at a device, the team's handbook and its security pages, documents, todo
  * lists and calendars kept as artifacts, each person's activity in Settings › Usage, Gen UI forms,
  * the account's devices, agents' live activities, computer owners' decisions on
- * inline join cards, voice calls in Happy Messaging, private tasks, and computer previews.
+ * inline join cards, voice calls in Happy Messaging, private tasks, computer previews, and the
+ * server's home cards.
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
@@ -47,7 +48,8 @@ export type HappyAgentHealthCapabilityName =
     | "inbox"
     | "sidebarLayout"
     | "shares"
-    | "previews";
+    | "previews"
+    | "homeCards";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

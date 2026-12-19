@@ -6256,12 +6256,52 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         if (!lifetime.aborted) outbox?.onlineSet(!writesHeld());
     };
 
+    /**
+     * Starts a home card's chat on Happy Cloud: the server makes the task with
+     * the identities named here, and hands its agent the card's context and
+     * prompt as one hidden input, so nothing of either is ever in the
+     * transcript. A retry with the same task ID answers the same task.
+     */
+    const homeCardStartSend = async (
+        cardId: string,
+        taskId: string,
+        agentId: string,
+        mode: CreateTaskMode | undefined,
+    ): Promise<TaskResponse> => {
+        const request = cloudRequest;
+        if (!request || config === undefined)
+            throw new UserError("Your Cloud account is still connecting.");
+        const body = {
+            id: taskId,
+            agentId,
+            mutationId: taskId,
+            mode: modeFromInput(mode ?? {}, config),
+            ...(environmentDeviceId !== undefined &&
+            (environmentStored !== undefined || environmentAccepted())
+                ? { deviceId: environmentDeviceId }
+                : {}),
+        };
+        const answer = (await cloudRequestBound(rootController.signal, (signal) =>
+            request(
+                "POST",
+                `v0/home-cards/${encodeURIComponent(cardId)}/start`,
+                body,
+                undefined,
+                signal,
+            ),
+        )) as Partial<TaskResponse> | null;
+        if (!answer?.task || answer.task.id !== taskId || answer.task.agent?.id !== agentId)
+            throw new UserError("The server did not start this card's chat as asked.");
+        return { task: answer.task, membership: answer.membership ?? null };
+    };
+
     const createTask = (
         name?: string,
         mode?: CreateTaskMode,
         draft?: boolean,
         first?: CloudFirstMessage,
         restored?: Extract<CloudOutgoing, { kind: "task" }>,
+        homeCardId?: string,
     ): TaskCreationRequest => {
         // As with a bot, all three identities are named here, and the task
         // id doubles as the mutation key so a request repeated after a
@@ -6383,23 +6423,28 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 },
             };
         }
-        const queued = !restored && outbox ? outbox.enqueue(item, initial) : undefined;
+        const queued =
+            !restored && outbox && homeCardId === undefined
+                ? outbox.enqueue(item, initial)
+                : undefined;
         const task = (
-            happyCloud
-                ? cloudTaskWait(item, queued)
-                : client.createTask(
-                      {
-                          agentId,
-                          ...(draft === true ? { draft: true } : {}),
-                          id: taskId,
-                          mutationId: taskId,
-                          // Left out rather than sent blank: an absent name is
-                          // what asks the host to name it from the first message.
-                          ...(name === undefined ? {} : { name }),
-                          ...(happyCloud ? {} : { workspaceId }),
-                      },
-                      { signal: rootController.signal },
-                  )
+            homeCardId !== undefined
+                ? homeCardStartSend(homeCardId, taskId, agentId, mode)
+                : happyCloud
+                  ? cloudTaskWait(item, queued)
+                  : client.createTask(
+                        {
+                            agentId,
+                            ...(draft === true ? { draft: true } : {}),
+                            id: taskId,
+                            mutationId: taskId,
+                            // Left out rather than sent blank: an absent name is
+                            // what asks the host to name it from the first message.
+                            ...(name === undefined ? {} : { name }),
+                            ...(happyCloud ? {} : { workspaceId }),
+                        },
+                        { signal: rootController.signal },
+                    )
         )
             .catch((error: unknown) => {
                 const confirmed = taskOf(taskId);
@@ -7955,6 +8000,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             return taskArchivalSet(taskId, false);
         },
         createTask,
+        startHomeCard: (cardId, title, mode) =>
+            createTask(title, mode, false, undefined, undefined, cardId),
         renameTask(taskId, name) {
             const mutationId = nextId();
             return mutation(

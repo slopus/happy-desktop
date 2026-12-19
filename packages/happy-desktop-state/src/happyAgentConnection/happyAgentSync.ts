@@ -103,7 +103,7 @@ export type HappyCloudEventType =
  * yet. Their payloads are read at the follower's own boundary; each leaves
  * this list when the client that names it is adopted.
  */
-export type HappyAgentPendingEventType = "provider_sign_in.updated";
+export type HappyAgentPendingEventType = "provider_sign_in.updated" | "home_cards.updated";
 
 /** One connection's transport input. Following it never opens another request or SSE stream. */
 export interface HappyAgentSync {

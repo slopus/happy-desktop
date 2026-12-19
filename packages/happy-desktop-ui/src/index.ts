@@ -626,6 +626,7 @@ export {
     type HappyAgentCreateTaskPageProps,
     type HappyAgentCreateTaskPrivacy,
 } from "./HappyAgentCreateTaskPage";
+export { HomeCards, type HomeCardIcon, type HomeCardItem, type HomeCardsProps } from "./HomeCards";
 export {
     HappyAgentPrivateTaskBar,
     type HappyAgentPrivateTaskBarProps,

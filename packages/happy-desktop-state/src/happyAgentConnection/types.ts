@@ -1586,6 +1586,13 @@ export interface HappyAgentConnection {
         draft?: boolean,
         first?: CloudFirstMessage,
     ): TaskCreationRequest;
+    /**
+     * Starts a chat from one of the server's home cards, as `createTask` does
+     * one titled with the card's title: the row stands at once, and the server
+     * makes the task and gives its agent the card's hidden context and prompt.
+     * Happy Cloud only; elsewhere the returned task rejects.
+     */
+    startHomeCard(cardId: string, title: string, mode?: CreateTaskMode): TaskCreationRequest;
     /** Renames a task for everyone, guarded by its version; ends automatic naming. */
     renameTask(taskId: string, name: string): MutationId;
     /**

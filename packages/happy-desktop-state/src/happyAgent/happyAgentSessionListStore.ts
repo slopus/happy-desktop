@@ -338,6 +338,12 @@ export interface HappyAgentTaskCreateInput {
      * message to its agent publishes it.
      */
     readonly draft?: true;
+    /**
+     * Starts it from this home card of the server's: the server makes it,
+     * named `name`, and gives its agent the card's hidden context and prompt
+     * as its first input. Never with `draft` or `first`.
+     */
+    readonly homeCardId?: string;
 }
 
 export type HappyAgentSessionListOutput = {
@@ -769,6 +775,7 @@ export interface HappyAgentSessionListDeps {
         | "createBot"
         | "createSession"
         | "createTask"
+        | "startHomeCard"
         | "createWorkspace"
         | "joinTask"
         | "leaveTask"
@@ -4034,12 +4041,15 @@ export function happyAgentSessionListStoreCreate(
             store.setState({ ...store.getState(), mutationError: undefined });
             const name = input.name?.trim();
             const selection = input.selection;
-            const request = deps.connectActions.createTask(
-                name === undefined || name.length === 0 ? undefined : name,
-                selection,
-                input.draft === true,
-                ...(input.first ? ([input.first] as const) : []),
-            );
+            const request =
+                input.homeCardId !== undefined
+                    ? deps.connectActions.startHomeCard(input.homeCardId, name ?? "", selection)
+                    : deps.connectActions.createTask(
+                          name === undefined || name.length === 0 ? undefined : name,
+                          selection,
+                          input.draft === true,
+                          ...(input.first ? ([input.first] as const) : []),
+                      );
             const taskId = request.taskId as HappyAgentTaskId;
             const subject = name ? `“${name}”` : "The new thread";
             const failed = (failure: UserError): UserError => {

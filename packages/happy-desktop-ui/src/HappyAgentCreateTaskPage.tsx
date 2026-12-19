@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Banner } from "./Banner";
+import { HomeCards, type HomeCardsProps } from "./HomeCards";
 import { LottieScene } from "./LottieScene";
 import { SegmentedControl } from "./SegmentedControl";
 import { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
@@ -34,6 +35,13 @@ export type HappyAgentCreateTaskPageProps = {
      * is a shared thread's and has no timer.
      */
     privacy?: HappyAgentCreateTaskPrivacy;
+    /**
+     * The server's home cards, under the header, where the server keeps them.
+     * Given at all, the page holds a region for them below its header from
+     * the start, as tall as the space above it, so the header stands where it
+     * would without them and nothing moves when they arrive or the list opens.
+     */
+    homeCards?: HomeCardsProps;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -101,9 +109,13 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
         <div
             className={["happy-agent-create-task", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-create-task"
+            data-home-cards={props.homeCards ? "" : undefined}
             data-testid={props["data-testid"]}
             style={props.style}
         >
+            {props.homeCards ? (
+                <span aria-hidden="true" className="happy-agent-create-task__spacer" />
+            ) : null}
             <header
                 className="happy-agent-create-task__header"
                 data-happy-desktop-ui="happy-agent-create-task-header"
@@ -180,6 +192,14 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
                         </p>
                     ) : null}
                     {props.error ? <Banner tone="danger">{props.error}</Banner> : null}
+                </div>
+            ) : null}
+            {props.homeCards ? (
+                <div
+                    className="happy-agent-create-task__home-cards"
+                    data-happy-desktop-ui="happy-agent-create-task-home-cards"
+                >
+                    <HomeCards {...props.homeCards} />
                 </div>
             ) : null}
         </div>

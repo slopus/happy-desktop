@@ -53,6 +53,16 @@ function listCreate(initial: readonly HappyAgentTask[]) {
                 throw new Error("No create was expected.");
             },
         ),
+        startHomeCard: vi.fn(
+            (): {
+                taskId: string;
+                workspaceId: string;
+                agentId: string;
+                task: Promise<unknown>;
+            } => {
+                throw new Error("No home card start was expected.");
+            },
+        ),
         renameTask: vi.fn(() => `mut_${String(++mutation)}`),
         joinTask: vi.fn(() => `mut_${String(++mutation)}`),
         leaveTask: vi.fn(() => `mut_${String(++mutation)}`),
@@ -397,4 +407,26 @@ it("states the host's refusal of a rename under the task, and puts the host's na
         error: { message: "“a” changed while you were renaming it. Try again." },
     });
     await vi.waitFor(() => expect(harness.list.get().tasks[0]?.name).toBe("a"));
+});
+
+it("starts a home card's task through the server's start, opening it where the task lives", async () => {
+    using harness = listCreate([]);
+    harness.actions.startHomeCard.mockReturnValue({
+        taskId: "task_card",
+        workspaceId: "task_card",
+        agentId: "agent_card",
+        task: Promise.resolve(task("task_card")),
+    });
+    const creating = harness.list.taskCreate({
+        homeCardId: "audit-deps",
+        name: "Audit a dependency",
+    });
+    expect(harness.actions.startHomeCard).toHaveBeenCalledWith(
+        "audit-deps",
+        "Audit a dependency",
+        undefined,
+    );
+    expect(harness.actions.createTask).not.toHaveBeenCalled();
+    expect(creating.location).toEqual({ groupId: "task_card", sessionId: "agent_card" });
+    await expect(creating.created).resolves.toBeUndefined();
 });

@@ -1,0 +1,236 @@
+/*
+ * C-413 HomeCards — the server's suggestions on the home screen.
+ *
+ * Closed: one 64px card, its mark and two one-line texts 12px inside its edge
+ * on every side, with up to two narrower cards peeking 6px each out from
+ * beneath it. Open: a bar with the close control, then the cards in full,
+ * 12px apart, in a list that scrolls within the space the host gives it.
+ *
+ * Corners are parallel: a 24px card with a 12px inset holds a 12px picture,
+ * and with a 16px inset an 8px one (DESIGN.md, "Nested rounded corners"). The
+ * action button is a pill and stands outside that rule.
+ */
+
+.happy-home-cards,
+.happy-home-cards * {
+    box-sizing: border-box;
+}
+
+.happy-home-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 640px;
+    min-height: 0;
+    margin: 0 auto;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-home-cards[data-expanded] {
+    flex: 1 1 auto;
+}
+
+/* ---- The closed stack ---------------------------------------------------- */
+
+.happy-home-cards__stack {
+    position: relative;
+    display: flex;
+    flex: none;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-home-cards__stack[data-peeks="1"] {
+    padding-bottom: 6px;
+}
+
+.happy-home-cards__stack[data-peeks="2"] {
+    padding-bottom: 12px;
+}
+
+.happy-home-cards__stack:focus-visible {
+    outline: none;
+}
+
+.happy-home-cards__stack:focus-visible .happy-home-cards__front {
+    box-shadow: 0 0 0 2px var(--text-link);
+}
+
+.happy-home-cards__front {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    height: 64px;
+    /* 12px from each edge of the frame, its 1px border included. */
+    padding: 11px;
+    border: 1px solid var(--divider);
+    border-radius: 24px;
+    background: var(--surface-highest);
+}
+
+.happy-home-cards__stack:hover .happy-home-cards__front {
+    background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
+}
+
+/* The cards behind, each 12px narrower on both sides and 6px lower. */
+.happy-home-cards__peek {
+    position: absolute;
+    height: 64px;
+    border: 1px solid var(--divider);
+    border-radius: 24px;
+    background: var(--surface-highest);
+}
+
+.happy-home-cards__peek[data-depth="1"] {
+    z-index: 2;
+    opacity: 0.7;
+    top: 6px;
+    right: 12px;
+    left: 12px;
+}
+
+.happy-home-cards__peek[data-depth="2"] {
+    z-index: 1;
+    opacity: 0.4;
+    top: 12px;
+    right: 24px;
+    left: 24px;
+}
+
+.happy-home-cards__lines {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* ---- The mark ------------------------------------------------------------ */
+
+.happy-home-cards__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    font-size: 28px;
+    line-height: 40px;
+}
+
+.happy-home-cards__icon[data-kind="none"] {
+    display: none;
+}
+
+.happy-home-cards__icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    object-fit: cover;
+}
+
+.happy-home-cards__card .happy-home-cards__icon img {
+    border-radius: 8px;
+}
+
+/* ---- Texts --------------------------------------------------------------- */
+
+.happy-home-cards__title {
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.happy-home-cards__text {
+    min-width: 0;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.happy-home-cards__title[data-line="one"],
+.happy-home-cards__text[data-line="one"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- The open list ------------------------------------------------------- */
+
+.happy-home-cards__bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 28px;
+    padding-inline-start: 16px;
+}
+
+.happy-home-cards__heading {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-home-cards__list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.happy-home-cards__card {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+    /* 16px from each edge of the frame, its 1px border included. */
+    padding: 15px;
+    border: 1px solid var(--divider);
+    border-radius: 24px;
+    background: var(--surface-highest);
+}
+
+.happy-home-cards__card:last-child {
+    margin-bottom: 16px;
+}
+
+.happy-home-cards__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-home-cards__head .happy-home-cards__title {
+    flex: 1 1 auto;
+}

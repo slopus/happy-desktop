@@ -533,7 +533,7 @@ import {
 } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "./appShortcuts";
 import { messagingItemRows } from "./chatAttachmentRows";
-import { happyAgentConversationContent } from "happy-desktop-state";
+import { happyAgentConversationContent, happyAgentHomeCardsStoreNone } from "happy-desktop-state";
 import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
     commandPaletteIndexMove,
@@ -1147,6 +1147,8 @@ export interface AppHappyAgentSession {
         | import("happy-desktop-state").HappyAgentGenUiFormsStore
         | undefined;
     /** Settings › Administration, on a Happy Cloud server; absent or undefined elsewhere. */
+    /** The server's home cards; undefined where the server keeps none. */
+    readonly homeCards?: () => import("happy-desktop-state").HappyAgentHomeCardsStore | undefined;
     readonly onboardingSettings?: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
         | undefined;
@@ -7247,6 +7249,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     modelUses={active.session.modelUses}
                     cloudUsage={active.session.cloudUsage?.()}
                     cloudProviders={active.session.cloudProviders?.()}
+                    {...(active.session.homeCards?.()
+                        ? { homeCards: active.session.homeCards() }
+                        : {})}
                     cloudChatAccountOf={active.session.cloudChatAccount}
                     titleShimmerEnabled={titleShimmerEnabled}
                     viewerId={viewerId}
@@ -10269,6 +10274,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     /** Each Happy Cloud provider's pool and accounts, for the model picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     /** Happy Cloud's providers, whose credentials name the picker's pool accounts. */
+    /** The server's home cards, offered on a new thread's page. */
+    homeCards?: import("happy-desktop-state").HappyAgentHomeCardsStore;
     cloudProviders?: HappyAgentCloudProvidersStore | undefined;
     /** The Happy Cloud account a chat runs on, which its model picker shows and moves. */
     cloudChatAccountOf?:
@@ -10453,6 +10460,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         props.appearance.subscribe,
         props.appearance.get,
         props.appearance.get,
+    );
+    // Read once the workspace is on screen, which is each start of the app and
+    // each switch of server, and followed while it stays there.
+    const homeCardsStore = props.homeCards ?? happyAgentHomeCardsStoreNone;
+    const homeCards = useSyncExternalStore(
+        homeCardsStore.subscribe,
+        homeCardsStore.get,
+        homeCardsStore.get,
     );
     // A materialized workspace is a Happy Agent lifetime, not a connection lifetime.
     // Health only changes what this mounted surface may do and what it says
@@ -12213,8 +12228,35 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         />
                     ) : openTask?.draft === true ? (
                         // A draft is the new thread itself: the page a task is
-                        // made on heads it until its first message.
+                        // made on heads it until its first message. A shared
+                        // one offers the server's home cards under it; each
+                        // starts a chat of its own.
                         <HappyAgentCreateTaskPage
+                            {...(props.homeCards && openTask.private !== true
+                                ? {
+                                      homeCards: {
+                                          cards: homeCards.cards,
+                                          onAction: (cardId: string) => {
+                                              const card = homeCards.cards.find(
+                                                  (entry) => entry.id === cardId,
+                                              );
+                                              if (card && happyAgentOnline())
+                                                  props.workspace.homeCardStart(
+                                                      card.id,
+                                                      card.title,
+                                                  );
+                                          },
+                                          ...(availability.online
+                                              ? {}
+                                              : {
+                                                    disabledReason:
+                                                        availability.refusal ??
+                                                        availability.message ??
+                                                        "The server is away.",
+                                                }),
+                                      },
+                                  }
+                                : {})}
                             {...(workspace.privateTasksSupported === true
                                 ? {
                                       privacy: {

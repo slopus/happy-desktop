@@ -2403,6 +2403,16 @@ export interface HappyAgentWorkspaceStore {
      * draft tasks.
      */
     taskDraftOpen(text?: string): void;
+    /**
+     * Starts a chat from one of the server's home cards: a task named with the
+     * card's title, on the reader's default model, whose conversation is
+     * reported through `conversationOpenRequested` at once. The server gives
+     * its agent the card's context and prompt as a hidden first input, so the
+     * transcript begins with the agent's reply. A refusal takes the row back
+     * out, says why in the task list's `mutationError`, and closes the
+     * conversation through `groupRemoved`.
+     */
+    homeCardStart(cardId: string, title: string): void;
     /** Opens the name dialog for a task. Any member may rename it. */
     taskRenameOpen(taskId: HappyAgentTaskId): void;
     /**
@@ -7635,6 +7645,19 @@ export function happyAgentWorkspaceStoreCreate(
         output({ type: "conversationOpenRequested", location });
     };
 
+    const homeCardStart = (cardId: string, title: string): void => {
+        if (disposed) return;
+        const models = client.models.get();
+        const selection = models.type === "ready" ? models.defaultSelection : undefined;
+        const creating = list.taskCreate({
+            homeCardId: cardId,
+            name: title,
+            ...(selection === undefined ? {} : { selection }),
+        });
+        void creating.created.catch(() => undefined);
+        output({ type: "conversationOpenRequested", location: creating.location });
+    };
+
     /** Detach a draft without releasing it, so a failed creation can restore it. */
     const createDraftHold = (draft: BotCreateDraft, composer: ComposerStore): CreateDraftHeld => {
         const held: CreateDraftHeld = {
@@ -10814,6 +10837,7 @@ export function happyAgentWorkspaceStoreCreate(
             createDraftOpen("bugReport");
         },
         taskDraftOpen: (text) => taskDraftOpen(text),
+        homeCardStart,
         taskCreateNameUpdate(name) {
             if (createKindTask(createKind)) createDraftNameUpdate(name);
         },

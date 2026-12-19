@@ -210,6 +210,10 @@ import {
     type HappyAgentOnboardingSettingsStore,
 } from "./happyAgentOnboardingSettingsStore.js";
 import {
+    happyAgentHomeCardsStoreCreate,
+    type HappyAgentHomeCardsStore,
+} from "./happyAgentHomeCardsStore.js";
+import {
     happyAgentGenUiClusterActionsCreate,
     happyAgentGenUiDaemonActionsCreate,
     type HappyAgentGenUiActions,
@@ -458,6 +462,11 @@ export interface HappyAgentWorkspaceClient {
     repositories(): HappyAgentRepositoriesStore | undefined;
     /** Settings › Administration on Happy Cloud; undefined anywhere else. */
     onboardingSettings(): HappyAgentOnboardingSettingsStore | undefined;
+    /**
+     * The suggestions the home screen offers every member, on a Happy Cloud
+     * server whose health says it keeps them; undefined anywhere else.
+     */
+    homeCards(): HappyAgentHomeCardsStore | undefined;
     /**
      * Settings › Billing on Happy Cloud; undefined anywhere else, and while
      * the server offers neither Stripe payments nor Happy credit subscriptions.
@@ -1321,6 +1330,7 @@ export function happyAgentWorkspaceClientCreate(
     let cloudUsageStore: HappyAgentCloudUsageStore | undefined;
     let repositoriesStore: HappyAgentRepositoriesStore | undefined;
     let onboardingSettingsStore: HappyAgentOnboardingSettingsStore | undefined;
+    let homeCardsStore: HappyAgentHomeCardsStore | undefined;
     let paymentsStore: HappyAgentPaymentsStore | undefined;
     let pluginsStore: HappyAgentPluginsStore | undefined;
     let genUiActions: HappyAgentGenUiActions | undefined;
@@ -2061,6 +2071,19 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
             });
             return onboardingSettingsStore;
+        },
+        homeCards() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request || !happyAgentHealthCapability(deps.connection.sync.health(), "homeCards"))
+                return undefined;
+            homeCardsStore ??= happyAgentHomeCardsStoreCreate({
+                request,
+                sync: deps.connection.sync,
+                onReadFailure: (error) =>
+                    console.warn(`Home cards were not read: ${error.message}`),
+            });
+            return homeCardsStore;
         },
         payments() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2833,6 +2856,8 @@ export function happyAgentWorkspaceClientCreate(
             repositoriesStore = undefined;
             onboardingSettingsStore?.[Symbol.dispose]();
             onboardingSettingsStore = undefined;
+            homeCardsStore?.[Symbol.dispose]();
+            homeCardsStore = undefined;
             paymentsStore?.[Symbol.dispose]();
             paymentsStore = undefined;
             genUiActionResults?.[Symbol.dispose]();
