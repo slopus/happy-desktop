@@ -18,6 +18,20 @@ export type HappyAgentChiefOfStaffRequest =
       }
     | { readonly kind: "accountsManage" }
     | { readonly kind: "botCreate" }
+    /**
+     * The reader wants a bot renamed or given a new picture. The Chief of
+     * Staff makes the change, or says where policy refuses it.
+     */
+    | {
+          readonly kind: "botRename" | "botPictureChange";
+          /** The bot's own agent ID, the one its `happy://agents/` link opens. */
+          readonly agentId: string;
+          /** The bot's current display name. */
+          readonly name: string;
+      }
+    /** The same asks about the Chief of Staff itself. */
+    | { readonly kind: "chiefOfStaffRename" }
+    | { readonly kind: "chiefOfStaffPictureChange" }
     /** Only the Chief of Staff makes automata. */
     | { readonly kind: "automatonCreate" }
     /** The reader wants a team computer, so agents stop asking to use their private one. */
@@ -101,6 +115,11 @@ function teamNameLine(name: string): string {
     return name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim();
 }
 
+/** Puts a bot name on one plain line that cannot close the link it is written in. */
+function botNameLine(name: string): string {
+    return teamNameLine(name.replace(/[[\]]/g, ""));
+}
+
 function teamsWords(teams: readonly HappyAgentChiefOfStaffTeam[]): string {
     const names = teams.map((team) => teamNameLine(team.name));
     if (names.length <= 1) return names[0] ?? "";
@@ -134,6 +153,14 @@ export function happyAgentChiefOfStaffRequestText(request: HappyAgentChiefOfStaf
             ].join("\n\n");
         case "botCreate":
             return "Help me create a new bot. Ask me what I need before you set it up. I’d like a bot that ";
+        case "botRename":
+            return `Rename the bot [${botNameLine(request.name)}](happy://agents/${request.agentId}) to `;
+        case "botPictureChange":
+            return `Change the picture of the bot [${botNameLine(request.name)}](happy://agents/${request.agentId}) to `;
+        case "chiefOfStaffRename":
+            return "Change your name to ";
+        case "chiefOfStaffPictureChange":
+            return "Change your avatar to ";
         case "automatonCreate":
             return "Help me create a new automaton. Ask me what I need before you set it up. I’d like an automaton that ";
         case "teamComputerSetup":
