@@ -53,7 +53,6 @@ export function messageListRevealCreate(): MessageListReveal {
         hold() {
             if (shown) return () => undefined;
             holds += 1;
-            timer ??= setTimeout(show, REVEAL_HOLD_MAX_MS);
             if (!held) {
                 held = true;
                 for (const listener of listeners) listener();
@@ -72,7 +71,13 @@ export function messageListRevealCreate(): MessageListReveal {
             return () => listeners.delete(notify);
         },
         mounted(view) {
-            window ??= view;
+            if (window !== undefined) return;
+            window = view;
+            /* Counted from the first frame the list could have shown in, so
+               the work of mounting it is not spent from the wait. */
+            view.requestAnimationFrame(() => {
+                if (!shown) timer = setTimeout(show, REVEAL_HOLD_MAX_MS);
+            });
             check();
         },
     };
@@ -95,4 +100,21 @@ export function MessageListRevealHoldProvider(props: {
 /** Optional so the same row remains fully functional outside a MessageList. */
 export function useMessageListRevealHold() {
     return useContext(MessageListRevealHoldContext);
+}
+
+/**
+ * Holds the list's first reveal for as long as it is mounted: for a row whose
+ * size depends on something still on its way, such as a link's preview.
+ */
+export function MessageListRevealHoldMark() {
+    const hold = useMessageListRevealHold();
+    return (
+        <span
+            hidden
+            ref={(element) => {
+                if (!element || !hold) return;
+                return hold();
+            }}
+        />
+    );
 }

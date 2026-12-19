@@ -2312,7 +2312,10 @@ export function happyAgentWorkspaceClientCreate(
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
             if (!request) return undefined;
-            linkPreviewsStore ??= linkPreviewsStoreCreate({ request });
+            linkPreviewsStore ??= linkPreviewsStoreCreate({
+                request,
+                reads: deps.connection.historyLinkPreviews,
+            });
             return linkPreviewsStore;
         },
         dailyUsage() {
@@ -2362,6 +2365,7 @@ export function happyAgentWorkspaceClientCreate(
                     team: () => deps.connection.team(),
                     list: messagingOf(request).writer,
                     ...(deps.messagingFileSave ? { fileSave: deps.messagingFileSave } : {}),
+                    linkPreviewsRead: deps.connection.historyLinkPreviews.previewsRead,
                 });
                 messagingChannelStores.set(channelId, store);
             }

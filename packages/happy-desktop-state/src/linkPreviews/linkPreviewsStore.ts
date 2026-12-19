@@ -115,6 +115,63 @@ function previewRead(url: string, value: unknown): LinkPreview | undefined {
     };
 }
 
+/** Links held before the ones read longest ago are let go. */
+const READS_LIMIT = 1_000;
+
+/**
+ * The link previews a connection's message reads carried, by link. A read of
+ * people's messages names the previews of their links together with them, so
+ * a transcript draws each card at its size in the frame that first shows it
+ * instead of asking for it afterwards.
+ */
+export interface LinkPreviewReads {
+    /** Every preview held, read longest ago first. */
+    held(): Iterable<readonly [string, LinkPreviewState]>;
+    /**
+     * Told every batch a read carried, synchronously, before the read's
+     * messages are published, so the store that follows them changes in the
+     * same task as the transcript.
+     */
+    subscribe(listener: (previews: ReadonlyMap<string, LinkPreviewState>) => void): () => void;
+}
+
+export interface LinkPreviewReadsWriter extends LinkPreviewReads {
+    /** Connection input: the `linkPreviews` one read carried, as the server wrote them. */
+    previewsRead(values: unknown): void;
+}
+
+export function linkPreviewReadsCreate(): LinkPreviewReadsWriter {
+    const held = new Map<string, LinkPreviewState>();
+    const listeners = new Set<(previews: ReadonlyMap<string, LinkPreviewState>) => void>();
+    return {
+        held: () => held.entries(),
+        subscribe(listener) {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        previewsRead(values) {
+            if (!Array.isArray(values) || values.length === 0) return;
+            const batch = new Map<string, LinkPreviewState>();
+            for (const value of values) {
+                const url = object(value)?.url;
+                if (typeof url !== "string" || url.length === 0) continue;
+                const preview = previewRead(url, value);
+                batch.set(url, preview ? { status: "ready", preview } : { status: "none" });
+            }
+            if (batch.size === 0) return;
+            for (const [url, state] of batch) {
+                held.delete(url);
+                held.set(url, state);
+            }
+            for (const url of held.keys()) {
+                if (held.size <= READS_LIMIT) break;
+                held.delete(url);
+            }
+            for (const listener of listeners) listener(batch);
+        },
+    };
+}
+
 /** Only absolute web links are previewed; anything else has nothing to read. */
 function webUrl(url: string): boolean {
     try {
@@ -127,6 +184,8 @@ function webUrl(url: string): boolean {
 
 export function linkPreviewsStoreCreate(input: {
     readonly request: HappyCloudRequest;
+    /** The previews message reads carried, held as read without asking for them. */
+    readonly reads?: LinkPreviewReads;
 }): LinkPreviewsStore {
     let snapshot: LinkPreviewsSnapshot = new Map();
     const observers = new Set<() => void>();
@@ -172,6 +231,27 @@ export function linkPreviewsStoreCreate(input: {
                 },
             );
     };
+    /* What a read carried is taken at once, even for a link being asked about:
+       its card is drawn now, and the answer on its way says the same. */
+    const readsTake = (previews: Iterable<readonly [string, LinkPreviewState]>): boolean => {
+        let next: Map<string, LinkPreviewState> | undefined;
+        for (const [url, state] of previews) {
+            const held = (next ?? snapshot).get(url);
+            if (held !== undefined && JSON.stringify(held) === JSON.stringify(state)) continue;
+            next ??= new Map(snapshot);
+            next.delete(url);
+            next.set(url, state);
+            failures.delete(url);
+        }
+        if (next === undefined) return false;
+        snapshot = next;
+        return true;
+    };
+    if (input.reads) readsTake(input.reads.held());
+    const readsUnsubscribe = input.reads?.subscribe((previews) => {
+        if (disposed || !readsTake(previews)) return;
+        for (const observer of observers) observer();
+    });
     return {
         get: () => snapshot,
         subscribe(listener) {
@@ -203,6 +283,7 @@ export function linkPreviewsStoreCreate(input: {
         },
         [Symbol.dispose]() {
             disposed = true;
+            readsUnsubscribe?.();
             controller.abort();
             observers.clear();
         },
