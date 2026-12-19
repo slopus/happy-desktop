@@ -203,11 +203,18 @@ is actually drawn on, not a list of role pairs:
   identified by its label or icon, which are measured on their own. **AA** 3. WCAG has no AAA
   for these; the audit's **AAA** asks an enhanced 4.5 of its own, and says so in the report.
 - **Panels**. Every surface against its parent surface: cards and rows on the floor, headers,
-  sheets, the composer, bubbles, code blocks. WCAG asks nothing of surfaces, so a panel never
-  fails AA. A panel under **1.1** against what is around it is **indistinct**, unless a divider
-  or border at 3 or more separates them on some side; it is reported as a warning and counted
-  under AAA. At 1.1 two surfaces still read as one to most eyes (the floor and the cards of
-  Gruvbox's iOS home were identical, 1.00).
+  sheets, the composer, bubbles, code blocks. WCAG asks nothing of surfaces, but a card the
+  colour of what it stands on is not there: its rows float on the floor. Under **1.05** it
+  **blends in** and fails **AA**; under **1.1** it is **indistinct** and fails **AAA**; a
+  divider or border at 3 or more on some side passes either way. The apps' own steps are about
+  1.08 to 1.2. This is the commonest mistake a theme makes, so every panel failure carries a
+  `fix:` line: the role to move and a colour that gives 1.1, the way the base's step goes, or,
+  when the card and what it stands on are painted from one role on that platform, that no value
+  of the role can separate them and how to leave it to the base there. iOS paints the home
+  screen's floor (`Palette.surface`) and its cards (`Palette.groupedCard`) both from `surface`,
+  so any theme that sets `surface` makes the iPhone home cards vanish (1.00); until the app
+  maps one of them to another role, give iOS a variant without `surface`
+  (`ui.theme.overrides.platforms.ios`).
 
 What the DOM says decides each element's kind. The phone replicas, whose screens are boxes and
 spans laid out absolutely, name the rest with `data-audit` (`icon`, `control`, `panel`,
@@ -288,8 +295,9 @@ lifts them with it.
 
 `examples/` holds `gruvbox-dark.json`, `solarized-light.json` and `high-contrast-dark.json`,
 and `settings-per-platform.json`, a snapshot with a different theme per platform and an `ios`
-override that names a missing theme, so iOS falls through to `mobile`. Every example passes AA
-on every platform and screen. None passes AAA everywhere: what is left is mostly
+override that names a missing theme, so iOS falls through to `mobile`. Each example fails AA on
+the iPhone home (its cards blend into the floor: both are `surface` on iOS, above) and on
+Desktop's diff (`diff-context-bg` left on `surface`); everything else passes AA. None passes AAA everywhere: what is left is mostly
 `text-secondary` and code colours between 5 and 7, and grouped cards that are the floor's own
 colour (indistinct), which the themes keep for their character. The original Gruvbox, which
 the iOS and Android references were captured with, is kept in `references/themes/`.

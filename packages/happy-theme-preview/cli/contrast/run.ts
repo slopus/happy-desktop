@@ -93,7 +93,8 @@ export function contrastPrint(run: ContrastRun, level: ContrastLevel) {
             console.log(
                 `    ${String(finding.number).padStart(2)} ${finding.kind} ${JSON.stringify(finding.label)}: ` +
                     `${finding.ratio.toFixed(2)} < ${finding.required[level] ?? finding.required.aaa} ` +
-                    `(${finding.foreground} on ${finding.background}; ${finding.foregroundPaint.join(", ") || "fixed"})`,
+                    `(${finding.foreground} on ${finding.background}; ${finding.foregroundPaint.join(", ") || "fixed"})` +
+                    (finding.fix ? `\n       fix: ${finding.fix}` : ""),
             );
     }
     const images = run.summaries.filter((screen) => screen.image);

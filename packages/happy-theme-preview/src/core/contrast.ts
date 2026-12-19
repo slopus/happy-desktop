@@ -8,9 +8,11 @@
  * - Non-text (1.4.11): icons, control boundaries and state indicators need 3
  *   against what is next to them. WCAG has no AAA here; the audit's AAA asks
  *   4.5, an "enhanced" level of its own.
- * - Panels: WCAG does not ask surfaces to contrast. A panel under 1.1 against
- *   its parent surface, with no divider or border at 3 between them, is
- *   "indistinct": a warning counted under AAA only.
+ * - Panels: WCAG does not ask surfaces to contrast, but a card painted the
+ *   colour of what it stands on is not there at all: its rows float on the
+ *   floor. A panel under 1.05 against its parent surface, with no divider or
+ *   border at 3 between them, blends into it and fails AA; under 1.1 it is
+ *   "indistinct" and fails AAA. The apps' own steps are about 1.08 to 1.2.
  */
 export type Rgb = readonly [number, number, number];
 /** Red, green and blue 0–255, alpha 0–1. */
@@ -32,7 +34,9 @@ export const LARGE_TEXT_AAA = 4.5;
 export const NON_TEXT_AA = 3;
 /** Not WCAG: the audit's own stricter level for non-text, reported as AAA. */
 export const NON_TEXT_ENHANCED = 4.5;
-/** A panel under this against its parent surface is indistinct. */
+/** A panel under this against its parent surface blends into it (AA). */
+export const PANEL_VISIBLE = 1.05;
+/** A panel under this against its parent surface is indistinct (AAA). */
 export const PANEL_DISTINCT = 1.1;
 /** A divider or border at least this strong separates two surfaces. */
 export const SEPARATOR = 3;
@@ -46,7 +50,7 @@ export function contrastRequirement(check: ContrastCheck, large = false): Contra
     if (check === "text")
         return large ? { aa: LARGE_TEXT_AA, aaa: LARGE_TEXT_AAA } : { aa: TEXT_AA, aaa: TEXT_AAA };
     if (check === "non-text") return { aa: NON_TEXT_AA, aaa: NON_TEXT_ENHANCED };
-    return { aa: null, aaa: PANEL_DISTINCT };
+    return { aa: PANEL_VISIBLE, aaa: PANEL_DISTINCT };
 }
 
 /** The levels a ratio falls short of. */
