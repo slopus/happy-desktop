@@ -16,7 +16,7 @@ import { ComponentPage, Specimen } from "../kit";
 import { message } from "./happyAgentChatFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
-export const componentNumber = "C-409";
+export const componentNumber = "C-412";
 
 const noop = () => undefined;
 const THEMES = ["light", "dark", "midnight"] as const;
