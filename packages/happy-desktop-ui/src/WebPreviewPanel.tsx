@@ -134,7 +134,7 @@ export function WebPreviewPanel(props: WebPreviewPanelProps) {
                 />
             </Button>
             <TextField
-                aria-label="Path"
+                aria-label={`Path on ${host}`}
                 className="web-preview-panel__address"
                 disabled={paused}
                 fullWidth

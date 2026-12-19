@@ -277,6 +277,24 @@
     margin-left: 6px;
 }
 
+/* In a narrow pane the path keeps room to be read and typed in, and the fixed
+   host gives way from its start, so its port stays in view: `…host:5173`. */
+.web-preview-panel__address .happy-text-field__leading-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: rtl;
+}
+
+/* The path gives way first, down to its least, and the host only after it:
+   shrinking is shared by weight, and at this weight the host's share stays
+   under a layout unit until the path stops at its least. */
+.web-preview-panel__address .happy-text-field__input {
+    flex-shrink: 10000;
+    min-width: 56px;
+}
+
 .web-preview-panel__content > webview,
 .web-preview-panel__frame {
     display: flex;

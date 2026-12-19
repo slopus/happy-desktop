@@ -13,6 +13,8 @@ export interface ComputerPreviewItem {
     readonly title: string;
     /** Where it is: `localhost:5173/`, or a screen's size. */
     readonly detail: string;
+    /** A web page's host and port, `localhost:5173`, which names it where its path won't fit. */
+    readonly host?: string;
     /** Still starting on its computer: it can be opened, and shows so. */
     readonly starting?: boolean;
 }
@@ -114,7 +116,14 @@ export function ComputerPreviewHeaderButton(props: ComputerPreviewHeaderButtonPr
                 id: preview.id,
                 label: preview.title,
                 icon: preview.kind === "web" ? ("globe" as const) : ("laptop" as const),
-                detail: preview.detail,
+                // A menu row's detail keeps its whole width, so a page is named
+                // by its host and port there: its path has no bound and would
+                // push the title out. The Activity group names the whole place.
+                ...(preview.kind === "web"
+                    ? preview.host === undefined
+                        ? {}
+                        : { detail: preview.host }
+                    : { detail: preview.detail }),
             }))}
             label="Open a preview"
             menuLabel="Previews"

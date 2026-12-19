@@ -30,6 +30,7 @@ function computerPreviewItemOf(preview: HappyAgentPreview): ComputerPreviewItem 
             : preview.screen
               ? `${String(preview.screen.width)} × ${String(preview.screen.height)}`
               : "",
+        ...(preview.web ? { host: `localhost:${String(preview.web.port)}` } : {}),
         ...(preview.state === "starting" ? { starting: true } : {}),
     };
 }

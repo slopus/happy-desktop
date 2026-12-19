@@ -19,6 +19,7 @@ const WEB: ComputerPreviewItem = {
     kind: "web",
     title: "Checkout dev server",
     detail: "localhost:5173/",
+    host: "localhost:5173",
 };
 const SCREEN: ComputerPreviewItem = {
     id: "p2",
