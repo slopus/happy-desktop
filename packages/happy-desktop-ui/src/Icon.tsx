@@ -89,6 +89,7 @@ export type IconName =
     | "unlink"
     | "plugin"
     | "space"
+    | "widget"
     | "pipeline"
     | "package"
     | "dice"
@@ -255,6 +256,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     // and joining. The network of nodes, not a chat or a single task.
     space: { set: "ionicons", name: "layers-outline" },
     pipeline: { set: "ionicons", name: "git-network-outline" },
+    // A widget: a live card of its own, kept among others on a board.
+    widget: { set: "ionicons", name: "grid-outline" },
     // The shipped thing a contribution arrives in: a version of some code that
     // can be installed, updated, or removed. Distinct from the puzzle piece on
     // purpose, so managing packages never wears the glyph of using one.

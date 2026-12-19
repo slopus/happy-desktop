@@ -138,6 +138,7 @@ export type {
 } from "./artifacts/artifactCreationStore.js";
 export * from "./feed/feed.js";
 export * from "./activities/activities.js";
+export * from "./widgets/widgets.js";
 export * from "./previews/previews.js";
 export * from "./automata/automata.js";
 export * from "./conversationReads/conversationReadTypes.js";

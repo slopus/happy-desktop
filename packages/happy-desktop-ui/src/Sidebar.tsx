@@ -167,6 +167,8 @@ export type SidebarItem = {
      * like any other row, and one that states `collapsed` folds the rows after
      * it up to the next section or separator; folded, it stands half as tall.
      * `separator` is only a hairline across the row: no title, no fold.
+     * `widget` is drawn as a live card the sidebar's `itemCard` gives, as tall
+     * as the card is, in place of a row; in an `icons` section it is a tile.
      */
     kind:
         | "view"
@@ -178,7 +180,8 @@ export type SidebarItem = {
         | "folder"
         | "action"
         | "section"
-        | "separator";
+        | "separator"
+        | "widget";
     label: string;
     /**
      * A window chord shown at the row's trailing edge at all times, for a row
@@ -658,6 +661,12 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
         onSubmit: (item: SidebarItem, name: string) => void;
     };
     onItemSelect: (id: string) => void;
+    /**
+     * The card a `widget` row is drawn as, called each time the sidebar
+     * draws; the card's own controls work in place, and a click anywhere
+     * else on it selects the row.
+     */
+    itemCard?: (item: SidebarItem) => ReactNode;
     /**
      * The reader is likely to select this row next: the pointer settled on it or pressed it. Only
      * a hint, for loading what the row opens ahead of time; nothing visible should change.
@@ -1748,6 +1757,11 @@ const SidebarListRow = memo(function SidebarListRow({
     shortcut?: KeyboardShortcut;
     shortcutActive: boolean;
     shortcutAlwaysVisible?: boolean;
+    /**
+     * The card a `widget` row is drawn as; given to those rows only, which
+     * then draw again with their owner, as a live card must.
+     */
+    card?: (item: SidebarItem) => ReactNode;
 }) {
     return (
         <SidebarRow
@@ -1791,6 +1805,15 @@ const SidebarListRow = memo(function SidebarListRow({
 const SidebarSpinnerSight = createContext<
     ((node: HTMLElement | null) => (() => void) | undefined) | undefined
 >(undefined);
+
+/** Whether a press on a widget card landed on one of the card's own controls. */
+function sidebarCardControl(target: EventTarget, card: HTMLElement): boolean {
+    const control =
+        target instanceof Element
+            ? target.closest("button, a, input, select, textarea, [role='button']")
+            : null;
+    return control !== null && control !== card && card.contains(control);
+}
 
 function SidebarRow({
     nodeRef,
@@ -1851,6 +1874,8 @@ function SidebarRow({
     shift?: number;
     /** The row drops a menu, and whether that menu is open now. */
     menuExpanded?: boolean;
+    /** The card a `widget` row is drawn as. */
+    card?: (item: SidebarItem) => ReactNode;
 }) {
     const item = () => props.item;
     const renameFinished = useRef(false);
@@ -2156,6 +2181,51 @@ function SidebarRow({
                 {props.folded}
             </span>
         ) : null;
+    if (item().kind === "widget")
+        return (
+            /* A widget is its live card, as tall as the card. It is carried
+               like any row; a press on one of the card's own controls stays
+               the control's, and a click anywhere else opens the widget. */
+            <div
+                aria-current={props.active ? "page" : undefined}
+                aria-keyshortcuts={props.reorderable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+                aria-label={`Open ${item().label}`}
+                className="happy-sidebar__item happy-sidebar__widget"
+                data-active={props.active ? "" : undefined}
+                data-dragging={props.dragging ? "" : undefined}
+                data-grabbed={props.grabbed ? "" : undefined}
+                data-happy-desktop-ui="sidebar-item"
+                data-item-id={item().id}
+                data-kind="widget"
+                onClick={(event) => {
+                    if (!sidebarCardControl(event.target, event.currentTarget))
+                        props.onSelect(item().id);
+                }}
+                onContextMenu={(event) => props.onContextMenu?.(item(), event)}
+                onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && event.key === "Enter") {
+                        event.preventDefault();
+                        props.onSelect(item().id);
+                        return;
+                    }
+                    props.onKeyDown?.(event);
+                }}
+                onLostPointerCapture={props.onPointerCancel}
+                onPointerCancel={props.onPointerCancel}
+                onPointerDown={(event) => {
+                    if (!sidebarCardControl(event.target, event.currentTarget))
+                        props.onPointerDown?.(event);
+                }}
+                onPointerMove={props.onPointerMove}
+                onPointerUp={props.onPointerUp}
+                ref={(node) => nodeRef?.(node)}
+                role="button"
+                style={props.shift ? { top: props.shift } : undefined}
+                tabIndex={props.tabStop === undefined ? 0 : props.tabStop ? 0 : -1}
+            >
+                {props.card?.(item())}
+            </div>
+        );
     if (item().kind === "separator")
         return (
             /* A separator is only a hairline across the row's whole width. It
@@ -3001,6 +3071,7 @@ export function Sidebar(props: SidebarProps) {
         "onHeaderAction",
         "onCompose",
         "onItemSelect",
+        "itemCard",
         "onItemIntent",
         "onItemAction",
         "onItemSecondaryAction",
@@ -5878,6 +5949,10 @@ export function Sidebar(props: SidebarProps) {
                                                         grabbed={held}
                                                         key={item.id}
                                                         item={item}
+                                                        {...(item.kind === "widget" &&
+                                                        local.itemCard
+                                                            ? { card: local.itemCard }
+                                                            : {})}
                                                         reorderable={reorderable}
                                                         shortcutActive={
                                                             item.shortcut !== undefined ||

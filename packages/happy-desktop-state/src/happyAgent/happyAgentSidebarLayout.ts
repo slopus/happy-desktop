@@ -10,12 +10,17 @@
  */
 
 /** The app's own pages, which every new space starts with pinned. */
-export type HappyAgentSidebarNavItem = "activity" | "artifacts" | "automations" | "pipelines";
+export type HappyAgentSidebarNavItem =
+    | "activity"
+    | "artifacts"
+    | "automations"
+    | "pipelines"
+    | "widgets";
 
 /**
  * What one sidebar entry stands for, by the server's own ID for it: a bot, a
- * task, a channel or direct message, an automaton, a Happy Space, or one of
- * the app's own pages.
+ * task, a channel or direct message, an automaton, a Happy Space, a widget
+ * (drawn as its live card), or one of the app's own pages.
  */
 export type HappyAgentSidebarItemKey =
     | `nav:${HappyAgentSidebarNavItem}`
@@ -23,14 +28,16 @@ export type HappyAgentSidebarItemKey =
     | `task:${string}`
     | `channel:${string}`
     | `automaton:${string}`
-    | `space:${string}`;
+    | `space:${string}`
+    | `widget:${string}`;
 
-const ITEM_KEY_KINDS = ["nav", "bot", "task", "channel", "automaton", "space"] as const;
+const ITEM_KEY_KINDS = ["nav", "bot", "task", "channel", "automaton", "space", "widget"] as const;
 const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
     "activity",
     "artifacts",
     "automations",
     "pipelines",
+    "widgets",
 ];
 
 /** Reads an item key the server sent, refusing one this app cannot name. */

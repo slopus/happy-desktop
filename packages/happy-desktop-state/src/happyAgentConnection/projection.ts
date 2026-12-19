@@ -10,6 +10,7 @@ import {
     happyAgentGenUiSecretRequestTermsOf,
 } from "../happyAgent/happyAgentGenUiActions.js";
 import type { ConversationGenUiImage } from "../conversation/conversationEntry.js";
+import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import { happyAgentSpaceResultRead } from "../spaces/spaceResult.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { happyAgentCloudAccountNoticeRead } from "../happyAgent/happyAgentCloudChatAccount.js";
@@ -2452,6 +2453,14 @@ function projectToolPresentation(
                 kind: "gen_ui",
                 document: presentation.document,
                 ...(formRef === undefined ? {} : { formRef }),
+                ...(presentation.widget === undefined
+                    ? {}
+                    : {
+                          widget: {
+                              widgetId: presentation.widget.id as HappyAgentWidgetId,
+                              name: presentation.widget.name,
+                          },
+                      }),
                 ...(images.length === 0 ? {} : { images }),
                 ...(form === undefined
                     ? {}

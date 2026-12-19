@@ -75,6 +75,8 @@ export type HappyAgentRoute =
     | { readonly kind: "pipelineRun"; readonly happyAgentId: string; readonly runId: string }
     /** Every automation on a Happy Cloud server. */
     | { readonly kind: "automations"; readonly happyAgentId: string }
+    /** Every widget on a Happy Cloud server, with one brought into view when `widgetId` names it. */
+    | { readonly kind: "widgets"; readonly happyAgentId: string; readonly widgetId?: string }
     /** One automaton on a Happy Cloud server: its canvas and its chat. */
     | {
           readonly kind: "automaton";
@@ -170,6 +172,10 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/pipeline-runs/${part(route.happyAgentId)}/${part(route.runId)}`;
         case "automations":
             return `/automata/${part(route.happyAgentId)}`;
+        case "widgets":
+            return route.widgetId === undefined
+                ? `/widgets/${part(route.happyAgentId)}`
+                : `/widgets/${part(route.happyAgentId)}/${part(route.widgetId)}`;
         case "automaton":
             return `/automata/${part(route.happyAgentId)}/${part(route.automatonId)}`;
         case "happyAgent":
@@ -320,6 +326,11 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
             return second === undefined
                 ? { kind: "automations", happyAgentId: first }
                 : { kind: "automaton", happyAgentId: first, automatonId: second };
+        case "widgets":
+            if (first === undefined || segments.length > 3) return undefined;
+            return second === undefined
+                ? { kind: "widgets", happyAgentId: first }
+                : { kind: "widgets", happyAgentId: first, widgetId: second };
         case "pipeline-runs":
             return first !== undefined && second !== undefined && segments.length === 3
                 ? { kind: "pipelineRun", happyAgentId: first, runId: second }
@@ -459,6 +470,14 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         case "automations": {
             const happyAgentId = fieldOf(record, "happyAgentId");
             return happyAgentId ? { kind: "automations", happyAgentId } : undefined;
+        }
+        case "widgets": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const widgetId = fieldOf(record, "widgetId");
+            if (!happyAgentId) return undefined;
+            return widgetId
+                ? { kind: "widgets", happyAgentId, widgetId }
+                : { kind: "widgets", happyAgentId };
         }
         case "automaton": {
             const happyAgentId = fieldOf(record, "happyAgentId");

@@ -31,6 +31,7 @@ import type {
 } from "happy-desktop-client";
 import type {
     ConversationGenUiCard,
+    ConversationGenUiWidget,
     ConversationGenUiDocument,
     ConversationGenUiForm,
     ConversationGenUiImage,
@@ -159,6 +160,8 @@ export type ToolPresentation =
           form?: ConversationGenUiForm;
           /** Set when the call raised a GenUI Form: the transcript draws one line, the tray the form. */
           formRef?: HappyAgentFormRef;
+          /** Set when the card is a presented widget: the snapshot stands for the live one. */
+          widget?: ConversationGenUiWidget;
       }
     | {
           kind: "page";

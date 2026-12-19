@@ -727,6 +727,17 @@ export const messageCheck = (() => {
                               }
                           return true;
                       })(value["images"])
+                    : true) &&
+                (value["widget"] !== undefined
+                    ? typeof value["widget"] === "object" &&
+                      value["widget"] !== null &&
+                      !Array.isArray(value["widget"]) &&
+                      typeof value["widget"]["id"] === "string" &&
+                      value["widget"]["id"].length <= 128 &&
+                      value["widget"]["id"].length >= 1 &&
+                      typeof value["widget"]["name"] === "string" &&
+                      value["widget"]["name"].length <= 64 &&
+                      value["widget"]["name"].length >= 1
                     : true)) ||
             (typeof value === "object" &&
                 value !== null &&

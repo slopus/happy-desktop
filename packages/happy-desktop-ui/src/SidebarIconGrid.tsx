@@ -260,7 +260,9 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                 tint={item.tint}
                                 tone={item.tone}
                                 type={
-                                    item.kind === "agent" || item.kind === "project"
+                                    item.kind === "agent" ||
+                                    item.kind === "project" ||
+                                    item.kind === "widget"
                                         ? "agent"
                                         : "human"
                                 }

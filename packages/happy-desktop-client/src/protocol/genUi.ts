@@ -50,5 +50,16 @@ export const genUiPresentationSchema = Type.Object({
     document: genUiRenderDocumentSchema,
     /** The pictures the call showed, in their `media/<n>` order. */
     images: Type.Optional(Type.Array(genUiImageSchema, { maxItems: 10 })),
+    /**
+     * Set when the card is a widget a `widget_present` call showed: `document` and `images` are
+     * its card when presented, and a client that keeps widgets draws the live one from
+     * `GET /v0/widgets/:id` instead, falling back to this snapshot once it is deleted.
+     */
+    widget: Type.Optional(
+        Type.Object({
+            id: Type.String({ minLength: 1, maxLength: 128 }),
+            name: Type.String({ minLength: 1, maxLength: 64 }),
+        }),
+    ),
 });
 export type GenUiPresentation = Static<typeof genUiPresentationSchema>;

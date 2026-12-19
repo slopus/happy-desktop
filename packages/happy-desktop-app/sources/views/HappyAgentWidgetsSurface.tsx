@@ -1,0 +1,99 @@
+import { useSyncExternalStore } from "react";
+import {
+    happyAgentSidebarWidgetOf,
+    type HappyAgentSidebarLayoutSnapshot,
+    type HappyAgentSidebarLayoutStore,
+    type HappyAgentWidget,
+    type HappyAgentWidgetsStore,
+} from "happy-desktop-state";
+import {
+    EmptyState,
+    HappyAgentWidgetsPage,
+    type HappyAgentActivityCardActions,
+} from "happy-desktop-ui";
+
+const SUBSCRIBE_NONE = () => () => undefined;
+const LAYOUT_NONE = () => undefined;
+
+/** The sidebar entry a widget stands as. */
+export function widgetSidebarKey(id: string): `widget:${string}` {
+    return `widget:${id}`;
+}
+
+/** Whether the shown space holds a widget: pinned in a widget of it, or in its recents. */
+export function widgetInSidebar(layout: HappyAgentSidebarLayoutSnapshot, id: string): boolean {
+    const key = widgetSidebarKey(id);
+    return (
+        happyAgentSidebarWidgetOf(layout.space, key) !== undefined ||
+        layout.space.recents.includes(key)
+    );
+}
+
+/**
+ * The Widgets page of one Happy Cloud server: every widget, live, each going
+ * into the reader's shown sidebar space or out of it, and deleted by its
+ * creator or a server owner. Its one standing card asks the Chief of Staff
+ * for a new widget.
+ */
+export function HappyAgentWidgetsSurface(props: {
+    readonly widgets: HappyAgentWidgetsStore;
+    /** The reader's sidebar layout, where the server keeps one; widgets are pinned there. */
+    readonly sidebarLayout?: HappyAgentSidebarLayoutStore;
+    /** Whether the reader may delete this widget. */
+    readonly deletable: (widget: HappyAgentWidget) => boolean;
+    readonly focusedId?: string;
+    readonly actions?: HappyAgentActivityCardActions;
+    readonly onCreate: () => void;
+}) {
+    const list = useSyncExternalStore(
+        props.widgets.subscribe,
+        props.widgets.get,
+        props.widgets.get,
+    );
+    const sidebar = props.sidebarLayout;
+    const layout = useSyncExternalStore(
+        sidebar?.subscribe ?? SUBSCRIBE_NONE,
+        sidebar?.get ?? LAYOUT_NONE,
+        sidebar?.get ?? LAYOUT_NONE,
+    );
+    if (list.availability === "unsupported")
+        return (
+            <EmptyState
+                description="This server does not keep widgets. Update it to see widgets here."
+                icon="widget"
+                size="panel"
+                title="No widgets here"
+            />
+        );
+    return (
+        <HappyAgentWidgetsPage
+            {...(props.actions ? { actions: props.actions } : {})}
+            error={list.error?.message ?? null}
+            failure={list.failure?.message ?? null}
+            {...(props.focusedId === undefined ? {} : { focusedId: props.focusedId })}
+            loading={list.loading}
+            onCreate={props.onCreate}
+            onDelete={(id) => {
+                const widget = [...list.items.values()].find((entry) => entry.id === id);
+                if (widget) props.widgets.widgetDelete(widget.id);
+            }}
+            onFailureDismiss={props.widgets.failureDismiss}
+            {...(sidebar
+                ? {
+                      onSidebarAdd: (id: string) => sidebar.itemPin(widgetSidebarKey(id), "list"),
+                      onSidebarRemove: (id: string) => sidebar.itemRemove(widgetSidebarKey(id)),
+                  }
+                : {})}
+            widgets={[...list.items.values()].map((widget) => ({
+                id: widget.id,
+                name: widget.name,
+                description: widget.description,
+                render: widget.render,
+                images: widget.images,
+                inSidebar: layout !== undefined && widgetInSidebar(layout, widget.id),
+                deletable: props.deletable(widget),
+                deleting: list.deleting.has(widget.id),
+            }))}
+        />
+    );
+}

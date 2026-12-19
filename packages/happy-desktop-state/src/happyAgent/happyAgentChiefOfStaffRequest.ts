@@ -37,6 +37,8 @@ export type HappyAgentChiefOfStaffRequest =
     /** The reader wants a team computer, so agents stop asking to use their private one. */
     | { readonly kind: "teamComputerSetup" }
     | { readonly kind: "spaceCreate" }
+    /** A widget: a live card for something the reader wants to keep an eye on. */
+    | { readonly kind: "widgetCreate" }
     | { readonly kind: "spaceIssue"; readonly spaceId?: string; readonly message: string }
     | {
           /**
@@ -167,6 +169,8 @@ export function happyAgentChiefOfStaffRequestText(request: HappyAgentChiefOfStaf
             return "Help me set up a team computer so agents can work without asking to use my private computer.";
         case "spaceCreate":
             return "Help me build a new Space. Start with a private draft so I can preview it before sharing. I’d like to make ";
+        case "widgetCreate":
+            return "Create a widget that shows ";
         case "spaceIssue":
             return [
                 request.spaceId

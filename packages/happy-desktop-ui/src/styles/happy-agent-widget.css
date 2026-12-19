@@ -1,0 +1,320 @@
+/*
+ * Widgets — a named live Gen UI card (HappyAgentWidgetCard) on the Widgets
+ * page, in the sidebar and in a conversation; the page's "Create a widget"
+ * card; and the line left where a deleted widget was presented.
+ *
+ *   card        1px rim, 10px radius, 16px from the frame to the ink on every side
+ *   sidebar     the same card at 10px, its name 12/16 600
+ *   rows        header, body, footer 12px apart (8px in the sidebar)
+ *   page        one column, at most 640px, 16px between cards
+ */
+
+.happy-agent-widget-card,
+.happy-agent-widget-card *,
+.happy-agent-widget-create,
+.happy-agent-widget-create *,
+.happy-agent-widget-removed,
+.happy-agent-widget-removed * {
+    box-sizing: border-box;
+}
+
+/* ---- Card ---------------------------------------------------------------- */
+
+.happy-agent-widget-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--gen-ui-card-rim);
+    border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+    box-shadow: var(--gen-ui-card-shadow);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    transition: opacity 160ms var(--happy-motion-ease-out);
+    /* What the agent draws steps off the card's face, as a Gen UI card's does. */
+    --surface: var(--gen-ui-card);
+    --surface-highest: var(--gen-ui-card-well);
+    --divider: var(--gen-ui-card-divider);
+    --gen-ui-well: var(--gen-ui-card-well);
+    --gen-ui-grid: var(--gen-ui-card-divider);
+}
+
+.happy-agent-widget-card[data-placement="sidebar"] {
+    gap: 8px;
+    padding: 10px;
+    box-shadow: none;
+}
+
+.happy-agent-widget-card[data-focused] {
+    border-color: var(--text-link);
+}
+
+.happy-agent-widget-card[data-deleting] {
+    opacity: 0.5;
+}
+
+.happy-agent-widget-card__header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-agent-widget-card__title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+
+.happy-agent-widget-card__title > :first-child {
+    flex: none;
+    color: var(--text-secondary);
+}
+
+button.happy-agent-widget-card__title {
+    border-radius: var(--happy-radius-sm);
+    cursor: pointer;
+}
+
+button.happy-agent-widget-card__title:hover .happy-agent-widget-card__name {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+button.happy-agent-widget-card__title:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 2px;
+}
+
+.happy-agent-widget-card__name {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-widget-card[data-placement="sidebar"] .happy-agent-widget-card__name {
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-widget-card__description {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
+.happy-agent-widget-card__body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-agent-widget-card__footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* ---- Removed ------------------------------------------------------------- */
+
+.happy-agent-widget-removed {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-widget-removed__name {
+    overflow: hidden;
+    color: var(--text);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- Create -------------------------------------------------------------- */
+
+.happy-agent-widget-create {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 16px;
+    border: 1px dashed var(--gen-ui-card-rim);
+    border-radius: var(--happy-radius-md);
+    background: none;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-agent-widget-create:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-agent-widget-create:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 2px;
+}
+
+/* A 20px mark beside two lines; the plus sits on the title's line. */
+.happy-agent-widget-create__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 18px;
+    color: var(--text-secondary);
+}
+
+.happy-agent-widget-create__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-agent-widget-create__title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-agent-widget-create__description {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* ---- Page ---------------------------------------------------------------- */
+
+.happy-widgets {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-widgets__banner {
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 672px;
+    margin: 0 auto;
+    padding: 0 16px 8px;
+}
+
+.happy-widgets__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-widgets__viewport {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.happy-widgets__list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 672px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+.happy-widgets__item {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    scroll-margin: 16px;
+}
+
+/* The confirmation stands over the card, above its Delete button. */
+.happy-widgets__delete {
+    position: relative;
+    display: flex;
+}
+
+.happy-widgets__confirm {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 0;
+    z-index: 2;
+}
+
+/* ---- Sidebar entry ------------------------------------------------------- */
+
+.happy-sidebar__item.happy-sidebar__widget {
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    padding: 2px 0;
+    border-radius: var(--happy-radius-md);
+    color: var(--text);
+    cursor: pointer;
+}
+
+/* The card is its own face: no row fill under it, hovered or open. */
+.happy-sidebar__item.happy-sidebar__widget:hover,
+.happy-sidebar__item.happy-sidebar__widget[data-active] {
+    background: transparent;
+}
+
+.happy-sidebar__widget:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: -2px;
+}
+
+.happy-sidebar__widget[data-active] > .happy-agent-widget-card {
+    border-color: var(--text-link);
+}
+
+.happy-sidebar__widget[data-dragging] {
+    cursor: grabbing;
+}
+
+/* ---- In a conversation --------------------------------------------------- */
+
+.conversation-widget {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}

@@ -2041,3 +2041,19 @@ export {
     HappyAgentShareDialog,
     type HappyAgentShareDialogProps,
 } from "./pages/shares/HappyAgentShareDialog";
+export {
+    HappyAgentWidgetCard,
+    HappyAgentWidgetCreateCard,
+    HappyAgentWidgetRemoved,
+    happyAgentWidgetActions,
+    type HappyAgentWidgetCardPlacement,
+    type HappyAgentWidgetCardProps,
+    type HappyAgentWidgetCreateCardProps,
+    type HappyAgentWidgetRemovedProps,
+} from "./HappyAgentWidgetCard";
+export {
+    HappyAgentWidgetsPage,
+    type HappyAgentWidgetsPageEntry,
+    type HappyAgentWidgetsPageProps,
+} from "./pages/widgets/HappyAgentWidgetsPage";
+export { conversationWidget, type ConversationWidgets } from "./conversationWidget";
