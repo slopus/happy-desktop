@@ -564,7 +564,12 @@ export function ConversationDock(props: ConversationDockProps) {
                         quoteSources?.dockAttach({
                             quotes,
                             refusal: quoteRefusal,
-                            ...(props.disabled ? {} : { open: quoteEditorOpen }),
+                            editing: quoteEditor !== null,
+                            // A dock that cannot take a quote, as a channel's,
+                            // offers nothing to quote.
+                            ...(props.disabled || props.onComposerQuoteAdd === undefined
+                                ? {}
+                                : { open: quoteEditorOpen }),
                             scrolled: (byReader) => {
                                 if (quoteEditor?.kind !== "add" && quoteEditor?.side !== "below")
                                     return;

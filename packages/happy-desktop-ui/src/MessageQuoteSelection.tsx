@@ -5,6 +5,7 @@ import { commandModifierHeld, commandShortcut } from "./keyboardShortcut";
 import { messageListKeyDirection } from "./Message";
 import { quoteOverlayPlace } from "./quoteOverlayPlacement";
 import {
+    QUOTE_SOURCE_ATTRIBUTE,
     quoteAnchorOf,
     quoteRangeAt,
     quoteTextKey,
@@ -14,9 +15,6 @@ import {
 } from "./quoteSources";
 import { Octicon } from "./vectorIcons/VectorIcon";
 import { WindowOverlay } from "./WindowOverlay";
-
-/** The marker a message body carries, naming its message, when its words can be quoted. */
-export const MESSAGE_QUOTE_SOURCE_ATTRIBUTE = "data-happy-quote-source";
 
 /**
  * Quotes the selected passage straight into its reply editor: Command-Shift-.
@@ -57,7 +55,7 @@ function elementOf(node: Node): Element | null {
 }
 
 function quoteSourceOf(node: Node): Element | null {
-    return elementOf(node)?.closest(`[${MESSAGE_QUOTE_SOURCE_ATTRIBUTE}]`) ?? null;
+    return elementOf(node)?.closest(`[${QUOTE_SOURCE_ATTRIBUTE}]`) ?? null;
 }
 
 /** The last words in a body a reader can select, past the times beside them. */
@@ -98,7 +96,7 @@ function selectionStage(root: HTMLElement): Staged | undefined {
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) return undefined;
     const selected = selection.getRangeAt(0).cloneRange();
     const body = quoteSourceOf(selected.startContainer);
-    const messageId = body?.getAttribute(MESSAGE_QUOTE_SOURCE_ATTRIBUTE);
+    const messageId = body?.getAttribute(QUOTE_SOURCE_ATTRIBUTE);
     if (!body || !messageId) return undefined;
     // A triple-click on a body's last paragraph ends the selection at the
     // start of whatever follows the body. Past its end it takes no words,
@@ -150,10 +148,19 @@ function selectionStage(root: HTMLElement): Staged | undefined {
  * nothing in the transcript's DOM is changed. A passage already waiting in the
  * draft brightens under the pointer, lights its row in the composer, and a
  * click on it, one that selects nothing, opens its quote's editor under it.
+ *
+ * Until something is quoted, being quoted, or the Quote control is up, it
+ * hears only the release of a selection and the shortcut: the transcript's
+ * pointer moves, scrolling and clicks are not watched at all.
  */
 export function MessageQuoteSelection(props: { readonly sources: QuoteSources }) {
     const [staged, setStaged] = useState<Staged | null>(null);
     const sources = props.sources;
+    /** Shows or hides the Quote control; the transcript is watched while it is up. */
+    const stagedSet = (next: Staged | null) => {
+        setStaged(next);
+        sources.controlSet(next !== null);
+    };
 
     const listenRef = (mark: HTMLSpanElement | null) => {
         const root = mark?.parentElement;
@@ -167,6 +174,37 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
             event.target.closest(
                 '[data-happy-quote-overlay], [data-happy-desktop-ui="conversation-dock"]',
             ) !== null;
+
+        // The pointer, scrolling and clicks are watched only while there is
+        // something to watch them for, and let go of the moment there is not.
+        let watching: AbortController | undefined;
+        let pointer: { readonly x: number; readonly y: number } | undefined;
+        let frame = 0;
+        let carry = 0;
+        let readerUntil = 0;
+        let pressed = false;
+        const unwatch = () => {
+            watching?.abort();
+            watching = undefined;
+            if (frame !== 0) window?.cancelAnimationFrame(frame);
+            if (carry !== 0) window?.cancelAnimationFrame(carry);
+            frame = carry = readerUntil = 0;
+            pointer = undefined;
+            pressed = false;
+            root.removeAttribute(PASSAGE_HOVER_ATTRIBUTE);
+            sources.focus("passage", undefined);
+        };
+        const watch = () => {
+            const wanted = sources.active();
+            if (wanted === (watching !== undefined)) return;
+            if (!wanted) {
+                unwatch();
+                return;
+            }
+            watching = new AbortController();
+            watchListen(watching.signal);
+        };
+
         /** The selection quoted, with the shortcut, or staged under the Quote control. */
         const stage = (event: Event, open: boolean) => {
             if (away(event)) return;
@@ -174,12 +212,14 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
             const next = dock?.open ? selectionStage(root) : undefined;
             if (open && next) event.preventDefault();
             if (open && next && dock?.refusal === undefined) {
-                setStaged(null);
+                stagedSet(null);
                 dock?.open?.(next);
                 return;
             }
             if (open && !next) return;
-            setStaged(
+            // Nothing staged and nothing shown: a plain click costs nothing more.
+            if (!next && !sources.controlShown()) return;
+            stagedSet(
                 next ? { ...next, ...(dock?.refusal ? { refusal: dock.refusal } : {}) } : null,
             );
         };
@@ -202,125 +242,132 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
             },
             options,
         );
-        document.addEventListener(
-            "selectionchange",
-            () => {
-                if (document.getSelection()?.isCollapsed !== false) setStaged(null);
-            },
-            options,
-        );
-        // The passage under the pointer is found once a frame at most, from
-        // the last place the pointer was; a press, which may be starting a
-        // new selection, points at none.
-        let pointer: { readonly x: number; readonly y: number } | undefined;
-        let frame = 0;
-        const hoverLater = () => {
-            if (frame !== 0 || !window) return;
-            frame = window.requestAnimationFrame(() => {
-                frame = 0;
-                const quoteId = pointer ? sources.at(pointer.x, pointer.y) : undefined;
-                root.toggleAttribute(PASSAGE_HOVER_ATTRIBUTE, quoteId !== undefined);
-                sources.focus("passage", quoteId);
-            });
-        };
-        root.addEventListener(
-            "pointermove",
-            (event) => {
-                pointer =
-                    event.buttons === 0 && !away(event)
-                        ? { x: event.clientX, y: event.clientY }
-                        : undefined;
-                hoverLater();
-            },
-            options,
-        );
-        root.addEventListener(
-            "pointerleave",
-            () => {
-                pointer = undefined;
-                hoverLater();
-            },
-            options,
-        );
-        // The reader scrolling takes the Quote control away at once, and an
-        // editor anchored to the transcript while nothing is typed into it. A
-        // scroll the reader did not ask for, as a streaming reply following
-        // its newest words makes, carries them along with their passage.
-        let readerUntil = 0;
-        let pressed = false;
-        const reader = () => {
-            readerUntil = performance.now() + READER_SCROLL_MS;
-        };
-        const readerOptions = { passive: true, signal: listening.signal };
-        root.addEventListener("wheel", (event) => away(event) || reader(), readerOptions);
-        root.addEventListener("touchmove", (event) => away(event) || reader(), readerOptions);
-        // A press held on the transcript, its scrollbar included, drags it.
-        root.addEventListener("pointerdown", (event) => (pressed = !away(event)), options);
-        for (const type of ["pointerup", "pointercancel"])
-            window?.addEventListener(type, () => (pressed = false), {
-                capture: true,
-                signal: listening.signal,
-            });
-        document.addEventListener(
-            "keydown",
-            (event) => {
-                const editing =
-                    event.target instanceof Element &&
-                    event.target.closest("input, textarea, select, [contenteditable]") !== null;
-                // Shift and an arrow grow the selection rather than scroll.
-                const selecting = event.shiftKey && event.key.startsWith("Arrow");
-                if (!editing && !selecting && messageListKeyDirection(event) !== 0) reader();
-            },
-            options,
-        );
-        let carry = 0;
-        const carryLater = () => {
-            if (carry !== 0 || !window) return;
-            carry = window.requestAnimationFrame(() => {
-                carry = 0;
-                setStaged((shown) => {
-                    if (!shown) return shown;
-                    const anchor = quoteAnchorOf(shown.range);
-                    return anchor.top === shown.anchor.top && anchor.left === shown.anchor.left
-                        ? shown
-                        : { ...shown, anchor };
+
+        const watchListen = (signal: AbortSignal) => {
+            const on = { signal };
+            document.addEventListener(
+                "selectionchange",
+                () => {
+                    if (sources.controlShown() && document.getSelection()?.isCollapsed !== false)
+                        stagedSet(null);
+                },
+                on,
+            );
+            // The passage under the pointer is found once a frame at most, from
+            // the last place the pointer was; a press, which may be starting a
+            // new selection, points at none.
+            const hoverLater = () => {
+                if (frame !== 0 || !window) return;
+                frame = window.requestAnimationFrame(() => {
+                    frame = 0;
+                    const quoteId = pointer ? sources.at(pointer.x, pointer.y) : undefined;
+                    root.toggleAttribute(PASSAGE_HOVER_ATTRIBUTE, quoteId !== undefined);
+                    sources.focus("passage", quoteId);
                 });
-                sources.dock()?.scrolled(false);
-            });
+            };
+            root.addEventListener(
+                "pointermove",
+                (event) => {
+                    pointer =
+                        event.buttons === 0 && !away(event)
+                            ? { x: event.clientX, y: event.clientY }
+                            : undefined;
+                    hoverLater();
+                },
+                on,
+            );
+            root.addEventListener(
+                "pointerleave",
+                () => {
+                    pointer = undefined;
+                    hoverLater();
+                },
+                on,
+            );
+            // The reader scrolling takes the Quote control away at once, and an
+            // editor anchored to the transcript while nothing is typed into it. A
+            // scroll the reader did not ask for, as a streaming reply following
+            // its newest words makes, carries them along with their passage.
+            const reader = () => {
+                readerUntil = performance.now() + READER_SCROLL_MS;
+            };
+            const readerOptions = { passive: true, signal };
+            root.addEventListener("wheel", (event) => away(event) || reader(), readerOptions);
+            root.addEventListener("touchmove", (event) => away(event) || reader(), readerOptions);
+            // A press held on the transcript, its scrollbar included, drags it.
+            root.addEventListener("pointerdown", (event) => (pressed = !away(event)), on);
+            for (const type of ["pointerup", "pointercancel"])
+                window?.addEventListener(type, () => (pressed = false), {
+                    capture: true,
+                    signal,
+                });
+            document.addEventListener(
+                "keydown",
+                (event) => {
+                    const editing =
+                        event.target instanceof Element &&
+                        event.target.closest("input, textarea, select, [contenteditable]") !== null;
+                    // Shift and an arrow grow the selection rather than scroll.
+                    const selecting = event.shiftKey && event.key.startsWith("Arrow");
+                    if (!editing && !selecting && messageListKeyDirection(event) !== 0) reader();
+                },
+                on,
+            );
+            const carryLater = () => {
+                if (carry !== 0 || !window) return;
+                carry = window.requestAnimationFrame(() => {
+                    carry = 0;
+                    if (sources.controlShown())
+                        setStaged((current) => {
+                            if (!current) return current;
+                            const anchor = quoteAnchorOf(current.range);
+                            return anchor.top === current.anchor.top &&
+                                anchor.left === current.anchor.left
+                                ? current
+                                : { ...current, anchor };
+                        });
+                    sources.dock()?.scrolled(false);
+                });
+            };
+            root.addEventListener(
+                "scroll",
+                (event) => {
+                    if (away(event)) return;
+                    if (pressed || performance.now() < readerUntil) {
+                        if (sources.controlShown()) stagedSet(null);
+                        sources.dock()?.scrolled(true);
+                    } else carryLater();
+                    hoverLater();
+                },
+                { capture: true, signal },
+            );
+            // Only a click that leaves nothing selected opens the editor: a drag
+            // across the passage is a new selection, and takes the Quote control.
+            root.addEventListener(
+                "click",
+                (event) => {
+                    if (event.button !== 0 || event.defaultPrevented || away(event)) return;
+                    if (document.getSelection()?.isCollapsed !== true) return;
+                    if (event.target instanceof Element && event.target.closest(INTERACTIVE))
+                        return;
+                    const quoteId = sources.at(event.clientX, event.clientY);
+                    const anchor = quoteId === undefined ? undefined : sources.anchorOf(quoteId);
+                    if (quoteId && anchor)
+                        sources.dock()?.open?.({ kind: "edit", quoteId, anchor, side: "below" });
+                },
+                on,
+            );
         };
-        root.addEventListener(
-            "scroll",
-            (event) => {
-                if (away(event)) return;
-                if (pressed || performance.now() < readerUntil) {
-                    setStaged(null);
-                    sources.dock()?.scrolled(true);
-                } else carryLater();
-                hoverLater();
-            },
-            { capture: true, signal: listening.signal },
-        );
-        // Only a click that leaves nothing selected opens the editor: a drag
-        // across the passage is a new selection, and takes the Quote control.
-        root.addEventListener(
-            "click",
-            (event) => {
-                if (event.button !== 0 || event.defaultPrevented || away(event)) return;
-                if (document.getSelection()?.isCollapsed !== true) return;
-                if (event.target instanceof Element && event.target.closest(INTERACTIVE)) return;
-                const quoteId = sources.at(event.clientX, event.clientY);
-                const anchor = quoteId === undefined ? undefined : sources.anchorOf(quoteId);
-                if (quoteId && anchor)
-                    sources.dock()?.open?.({ kind: "edit", quoteId, anchor, side: "below" });
-            },
-            options,
-        );
+
+        const rootDetach = sources.rootAttach(root);
+        const activeUnwatch = sources.activeWatch(watch);
+        watch();
         return () => {
             listening.abort();
-            if (frame !== 0) window?.cancelAnimationFrame(frame);
-            if (carry !== 0) window?.cancelAnimationFrame(carry);
-            root.removeAttribute(PASSAGE_HOVER_ATTRIBUTE);
-            sources.focus("passage", undefined);
+            activeUnwatch();
+            rootDetach();
+            unwatch();
+            sources.controlSet(false);
         };
     };
 
@@ -339,7 +386,7 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
                     data-happy-quote-overlay=""
                     onClick={() => {
                         if (refusal) return;
-                        setStaged(null);
+                        stagedSet(null);
                         sources.dock()?.open?.(staged);
                     }}
                     // Pressing must not take focus, which would clear the
@@ -348,7 +395,7 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
                     ref={(node) => {
                         if (!node) return;
                         quoteOverlayPlace(node, staged.anchor, "above");
-                        return escapeLayerRegister(node, "menu", () => setStaged(null));
+                        return escapeLayerRegister(node, "menu", () => stagedSet(null));
                     }}
                     title={refusal ?? `Quote and reply (${MESSAGE_QUOTE_SHORTCUT.caps})`}
                     type="button"
