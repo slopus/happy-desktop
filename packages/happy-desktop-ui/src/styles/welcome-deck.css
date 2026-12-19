@@ -325,27 +325,4 @@
 .happy-welcome-deck__live {
     background: radial-gradient(ellipse 28% 3% at 50% 92%, rgb(21 18 40 / 16%), transparent)
         center/contain no-repeat;
-    animation: happy-welcome-mark-in 280ms ease-out backwards;
-}
-
-/* Keep the stage reserved on startup and renewal. A fast response should
-   never flash the unrelated poster before the live stickers arrive. */
-.happy-welcome-deck__stage[data-awaiting-code] .happy-welcome-deck__mark {
-    animation: happy-welcome-mark-in 280ms 1200ms ease-out backwards;
-}
-
-@keyframes happy-welcome-mark-in {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .happy-welcome-deck__live,
-    .happy-welcome-deck__stage[data-awaiting-code] .happy-welcome-deck__mark {
-        animation-duration: 0s;
-    }
 }

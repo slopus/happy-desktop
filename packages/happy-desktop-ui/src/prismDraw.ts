@@ -146,32 +146,16 @@ function turn([x, y, z]: Vec, a: number, vertical: boolean): Vec {
         s = sin(a);
     return vertical ? [x, y * c - z * s, y * s + z * c] : [x * c + z * s, y, -x * s + z * c];
 }
-// A twists the outer rows a quarter turn against the middle. B rolls each
-// column a half turn. B reverses A's axis and exchanges identical outer rows,
-// so A B A B closes exactly. Every stop exposes seven different stickers.
-const durations = [1900, 2400, 1900, 2400];
+function pigment(page: number, [x, y, z]: Vec, [nx, ny, nz]: Vec): Vec {
+    if (nz > 0.99 && z > 0.99) {
+        const slot = Math.abs(x) < 0.01 ? 6 : (x < 0 ? 0 : 3) + 1 - Math.round(y);
+        return palette[(page >> (slot * 3)) & 7]!;
+    }
+    return palette[(Math.round(x * 2 + y * 3 - z + nx * 2 + ny * 3 + nz) + 24) % 8]!;
+}
+const moves = "UeDRlUeDLrUeDRlUeDLr";
+const durations = Array.from(moves, (m) => ("RL".includes(m.toUpperCase()) ? 2500 : 1900));
 const period = durations.reduce((sum, d) => sum + d, 0);
-const hoverPeriod = 42800;
-const rowDirection = (row: number) => (row === 0 ? -1 : 1);
-function atRest([x, y, z]: Vec, row: number, view: number): Vec {
-    if (view === 1 || view === 2) {
-        const sign = rowDirection(row);
-        [x, z] = [sign * z, -sign * x];
-    }
-    return view >= 2 ? [x, -y, -z] : [x, y, z];
-}
-
-function sticker(pages: readonly number[], block: Vec, normal: Vec): Vec {
-    for (let view = 0; view < durations.length; view++) {
-        const [x, y, z] = atRest(block, block[1], view);
-        if (z !== 1 || atRest(normal, block[1], view)[2] !== 1) continue;
-        const slot = x === 0 ? 6 : (x < 0 ? 0 : 3) + 1 - y;
-        return palette[(pages[view]! >> (slot * 3)) & 7]!;
-    }
-    const [x, y, z] = block,
-        [nx, ny, nz] = normal;
-    return palette[(x * 2 + y * 3 - z + nx * 2 + ny * 3 + nz + 24) % 8]!;
-}
 
 export function prismPainter(gl: WebGL2RenderingContext, pages: readonly number[]) {
     const program = gl.createProgram();
@@ -211,28 +195,18 @@ export function prismPainter(gl: WebGL2RenderingContext, pages: readonly number[
         }
         buffer(gl.ELEMENT_ARRAY_BUFFER);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-        // The only upload of color for this request. The animation buffer
-        // below carries rigid transforms only, even during the opening turn.
-        const colors = core
-            ? blocks.flatMap(() => palette[8]!)
-            : blocks.flatMap((block) => axes.flatMap((n) => sticker(pages, block, n)));
-        buffer(gl.ARRAY_BUFFER);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(colors), gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(6);
-        gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 0, 0);
-        gl.vertexAttribDivisor(6, 1);
         const instances = buffer(gl.ARRAY_BUFFER),
-            data = new Float32Array(12 * blocks.length * (core ? 1 : 6));
+            data = new Float32Array(15 * 17 * (core ? 1 : 6));
         gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 5; i++) {
             gl.enableVertexAttribArray(i + 2);
-            gl.vertexAttribPointer(i + 2, 3, gl.FLOAT, false, 48, i * 12);
+            gl.vertexAttribPointer(i + 2, 3, gl.FLOAT, false, 60, i * 12);
             gl.vertexAttribDivisor(i + 2, 1);
         }
         return { vao, instances, data, size: mesh.indices.length };
     });
     const draw = (elapsed: number, motion: number | undefined, reduced = false) => {
-        const phase = reduced ? 0 : (2 * PI * elapsed) / hoverPeriod;
+        const phase = reduced ? 0 : (2 * PI * elapsed) / period;
         let timer = (motion ?? 0) % period,
             index = 0;
         while (timer >= durations[index]!) {
@@ -240,19 +214,19 @@ export function prismPainter(gl: WebGL2RenderingContext, pages: readonly number[
             index++;
         }
         const intro = elapsed < 1200 && !reduced;
-        // Leave the last 160 ms undisturbed, in addition to the eased settle.
-        const t = reduced
-            ? 0
-            : intro
-              ? elapsed / 1200
-              : Math.min(1, timer / (durations[index]! - 160));
-        const vertical = index % 2 === 1;
-        const sign = intro || index >= 2 ? -1 : 1;
+        const t = reduced ? 0 : intro ? elapsed / 1200 : timer / durations[index]!,
+            move = intro ? "u" : moves[index]!,
+            kind = move.toUpperCase();
+        const vertical = kind === "L" || kind === "R";
+        const layer = kind === "U" || kind === "R" ? 1 : kind === "E" ? 0 : -1;
+        const sign = kind === move ? 1 : -1,
+            end = sign * PI * (vertical ? 1 : 0.5),
+            angle = end * wind(t, vertical);
         const slack = sin(PI * t) ** 2,
             torque = sign * slack * sin(2 * PI * t);
-        const roll = ((-2.8 * cos(3 * phase - 0.3) + 1.5 * sign * slack) * PI) / 180;
-        const pitch = ((6.8 + 1.4 * sin(3 * phase + 0.8) - 2.6 * torque) * PI) / 180;
-        const yaw = ((-8.8 + 1.2 * sin(5 * phase)) * PI) / 180;
+        const roll = ((-2.8 * cos(3 * phase - 0.3) + 1.5 * sign * (layer || 1) * slack) * PI) / 180;
+        const pitch = ((6.8 + 2.6 * sin(3 * phase + 0.8) - 2.6 * torque) * PI) / 180;
+        const yaw = ((-8.8 + 2.1 * sin(5 * phase)) * PI) / 180;
         const camera = (v: Vec): Vec => {
             const [x, y, z] = turn(turn(v, yaw, false), pitch, true);
             return [x * cos(roll) - y * sin(roll), x * sin(roll) + y * cos(roll), z];
@@ -260,22 +234,13 @@ export function prismPainter(gl: WebGL2RenderingContext, pages: readonly number[
         const gap = 1.042 + 0.023 * sin(6 * phase - 0.95) + 0.042 * slack;
         const lift = 0.194 * sin(6 * phase - 0.3) + 0.052 * sin(5 * phase + 0.14);
         for (let i = 0; i < blocks.length; i++) {
-            const block = blocks[i]!;
-            const start = atRest(block, block[1], index);
-            const layer = start[vertical ? 0 : 1];
-            // Each successive slice follows the previous one, reversing the
-            // lead on the return trip. All three share a single axis.
-            const local = (t - (1 - sign * layer) * 0.15) / 0.7;
-            const angle = intro
-                ? layer === 1
-                    ? ((1 - wind(t, false)) * PI) / 2
-                    : 0
-                : wind(local, vertical) *
-                  PI *
-                  (vertical ? layer || -sign : rowDirection(layer) / 2);
-            const [x, y, z] = turn(start, angle, vertical);
-            const orient = (v: Vec) => camera(turn(atRest(v, block[1], index), angle, vertical));
-            const drift = 0.12 * layer * slack;
+            const block = blocks[i]!,
+                moving = block[vertical ? 0 : 1] === layer;
+            const a = moving ? angle : 0,
+                b = moving ? end : 0;
+            const [x, y, z] = turn(block, a, vertical),
+                next = turn(block, b, vertical);
+            const drift = layer ? (moving ? 0.16 : -0.034) * layer * slack : 0.13 * y * slack;
             const position = camera([
                 x * gap + (vertical ? drift : 0) + 0.015 * sin(5 * phase - y * 0.4),
                 y * gap +
@@ -291,11 +256,24 @@ export function prismPainter(gl: WebGL2RenderingContext, pages: readonly number[
                     u: Vec = [n[2] + Math.abs(n[1]), 0, -n[0]],
                     v: Vec = [0, 1 - Math.abs(n[1]), -n[1]];
                 const data = batches[j < 0 ? 0 : 1]!.data,
-                    offset = 12 * (j < 0 ? i : i * 6 + j);
-                data.set(orient(u), offset);
-                data.set(orient(v), offset + 3);
-                data.set(orient(n), offset + 6);
+                    offset = 15 * (j < 0 ? i : i * 6 + j);
+                data.set(camera(turn(u, a, vertical)), offset);
+                data.set(camera(turn(v, a, vertical)), offset + 3);
+                data.set(camera(turn(n, a, vertical)), offset + 6);
                 data.set(position, offset + 9);
+                if (j < 0) {
+                    data.set(palette[8]!, offset + 12);
+                    continue;
+                }
+                const startColor = pigment(intro ? 0o3654210 : pages[index % 4]!, block, n),
+                    endColor = pigment(
+                        pages[intro ? 0 : (index + 1) % 4]!,
+                        next,
+                        turn(n, b, vertical),
+                    );
+                const mix = smooth((t - 0.33 - 0.03 * y) / 0.27);
+                for (let k = 0; k < 3; k++)
+                    data[offset + 12 + k] = startColor[k]! * (1 - mix) + endColor[k]! * mix;
             }
         }
         gl.enable(gl.DEPTH_TEST);
@@ -312,7 +290,7 @@ export function prismPainter(gl: WebGL2RenderingContext, pages: readonly number[
                 batch.size,
                 gl.UNSIGNED_SHORT,
                 0,
-                batch.data.length / 12,
+                batch.data.length / 15,
             );
         }
     };
