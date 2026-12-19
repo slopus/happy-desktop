@@ -4,6 +4,7 @@ import type {
     HappyAgentPluginAuthMethod,
     HappyAgentPluginDefaultTools,
     HappyAgentPluginInstallation,
+    HappyAgentPluginOwner,
     HappyAgentPluginsSnapshot,
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
@@ -22,12 +23,17 @@ import {
     HappyAgentPolicySection,
     type HappyAgentPolicyNotice,
 } from "../settings/HappyAgentPolicyNotices";
+import { usePluginInstall } from "./PluginInstallDialog";
 import {
     FEATURE_PLUGIN_NOTE,
+    PluginInstallationOwnerTag,
     PluginInstallationStatus,
     PluginMark,
+    pluginInstallable,
     pluginInstallationImage,
+    pluginInstallationManageable,
     pluginInstallationTitle,
+    pluginSharingNote,
     usePluginAct,
 } from "./pluginPresentation";
 import { PluginStoreDetail } from "./PluginStoreDetail";
@@ -43,10 +49,19 @@ export interface HappyAgentPluginSignInRequired {
     readonly signInMethodId: string;
 }
 
+/**
+ * A saved form that goes on: what to fill in next, by field key, sent again
+ * with the values already there. Instructions, not refusals.
+ */
+export interface HappyAgentPluginSetupNextStep {
+    readonly nextStep: ReadonlyMap<string, string>;
+}
+
 /** How saving a form ended short of setting it up, if it did. */
 export type HappyAgentPluginSetupOutcome =
     | HappyAgentPluginSetupRefusal
     | HappyAgentPluginSignInRequired
+    | HappyAgentPluginSetupNextStep
     | undefined;
 
 /**
@@ -67,13 +82,18 @@ export interface HappyAgentPluginPageProps {
      * ID. An installation no policy covers is absent.
      */
     policies?: ReadonlyMap<string, HappyAgentPolicyNotice>;
-    /** Installs the plugin and answers the new installation's ID; rejects with the reason to show. */
-    onInstall: (pluginId: string) => Promise<string>;
+    /**
+     * Installs the plugin, the team's or the reader's own as they chose where
+     * the plugin asks, and answers the new installation's ID; rejects with the
+     * reason to show.
+     */
+    onInstall: (pluginId: string, owner?: HappyAgentPluginOwner) => Promise<string>;
     onRemove: (installationId: string) => Promise<unknown>;
     /**
      * Signs an installation in with a fields method. Resolves to the refusal
      * when the server refused some fields, so each is shown under its field,
-     * or to the sign-in to go on with when the provider signs people in.
+     * to what to fill in next when the form goes on, or to the sign-in to go
+     * on with when the provider signs people in.
      */
     onConfigure: (
         installationId: string,
@@ -130,8 +150,13 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
     const installations = snapshot.installations.filter(
         (installation) => installation.pluginId === props.pluginId,
     );
-    const install = usePluginAct();
+    const install = usePluginInstall({
+        plugin,
+        manage: snapshot.manage,
+        onInstall: (owner) => props.onInstall(props.pluginId, owner),
+    });
     const feature = plugin?.kind === "feature" || installations[0]?.kind === "feature";
+    const installable = plugin !== undefined && pluginInstallable(plugin, snapshot.manage);
     // An installation card listing the tools with switches already shows them.
     const toolsToggled =
         snapshot.manage &&
@@ -180,6 +205,10 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                             </p>
                             {feature ? (
                                 <p className="happy-agent-plugins__note">{FEATURE_PLUGIN_NOTE}</p>
+                            ) : plugin?.sharing && plugin.sharing !== "team" ? (
+                                <p className="happy-agent-plugins__note">
+                                    {pluginSharingNote(plugin.sharing)}
+                                </p>
                             ) : null}
                             {install.error ? (
                                 <p className="happy-agent-plugin__error">{install.error}</p>
@@ -188,12 +217,12 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                             ) : null}
                         </div>
                         {plugin &&
-                        (snapshot.manage || feature) &&
+                        installable &&
                         (plugin.multiInstance || installations.length === 0) ? (
                             <Button
                                 disabled={plugin.installRefusal !== null}
                                 loading={install.pending}
-                                onClick={() => void install.run(() => props.onInstall(plugin.id))}
+                                onClick={install.press}
                                 size="small"
                                 variant={installations.length > 0 ? "secondary" : "primary"}
                             >
@@ -232,7 +261,13 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                             </div>
                         </section>
                     ) : null}
-                    {snapshot.manage || feature ? null : (
+                    {install.dialog}
+                    {snapshot.manage || feature ? null : installable ? (
+                        <p className="happy-agent-plugins__note">
+                            You can install it just for you. Only people who manage plugins can
+                            install and set up the team’s.
+                        </p>
+                    ) : (
                         <p className="happy-agent-plugins__note">
                             Only people who manage plugins can install and set them up.
                         </p>
@@ -312,7 +347,9 @@ function InstallationCard(props: {
     // A feature installation is the reader's own and has no sign-in to set up.
     const feature = installation.kind === "feature";
     const methods = feature ? [] : (props.plugin?.authMethods ?? []);
-    const manage = props.manage || feature;
+    // The team's for those who manage plugins; the reader's own and their features always.
+    const manage = pluginInstallationManageable(installation, props.manage);
+    const mine = installation.owner === "me" && !feature;
     const [confirming, setConfirming] = useState(false);
     const [renaming, setRenaming] = useState(false);
     const remove = usePluginAct();
@@ -331,10 +368,13 @@ function InstallationCard(props: {
                 <span className="happy-agent-plugin-card__title">
                     {pluginInstallationTitle(installation)}
                 </span>
+                <PluginInstallationOwnerTag installation={installation} />
                 <PluginInstallationStatus installation={installation} />
                 {props.policy ? <HappyAgentPolicyBadge actions={props.policy.actions} /> : null}
                 {installation.enabled ? null : (
-                    <span className="happy-agent-plugin-card__off">Off on this server</span>
+                    <span className="happy-agent-plugin-card__off">
+                        {mine ? "Off" : "Off on this server"}
+                    </span>
                 )}
                 {manage ? (
                     <span className="happy-agent-plugin-card__actions">
@@ -439,13 +479,13 @@ function InstallationCard(props: {
                     onConnect={props.onConnect}
                 />
             ) : null}
-            {props.manage && !feature && installation.available && props.onEnabledChange ? (
+            {manage && !feature && installation.available && props.onEnabledChange ? (
                 <InstallationSwitch
                     installation={installation}
                     onEnabledChange={props.onEnabledChange}
                 />
             ) : null}
-            {props.manage &&
+            {manage &&
             !feature &&
             installation.available &&
             installation.defaultTools &&
@@ -470,13 +510,18 @@ function InstallationSwitch(props: {
 }) {
     const act = usePluginAct();
     const installation = props.installation;
+    const mine = installation.owner === "me";
     return (
         <div className="happy-agent-plugin-card__part">
             <Switch
                 checked={installation.enabled}
-                description="The server-wide kill switch. Off, no agent gets its tools; its defaults are kept for when it is on again."
+                description={
+                    mine
+                        ? "Off, none of your agents gets its tools; its settings are kept for when it is on again."
+                        : "The server-wide kill switch. Off, no agent gets its tools; its defaults are kept for when it is on again."
+                }
                 disabled={act.pending}
-                label="On for this server"
+                label={mine ? "On for your agents" : "On for this server"}
                 onChange={(enabled) =>
                     void act.run(() => props.onEnabledChange(installation.id, enabled))
                 }
@@ -565,6 +610,7 @@ export function HappyAgentPluginSetup(props: {
     const continues = method.type === "oauth" ? method.after : undefined;
     const [values, setValues] = useState<ReadonlyMap<string, string>>(new Map());
     const [refusal, setRefusal] = useState<HappyAgentPluginSetupRefusal>();
+    const [nextStep, setNextStep] = useState<ReadonlyMap<string, string>>(new Map());
     const act = usePluginAct();
     const missing =
         method.type === "fields" &&
@@ -577,6 +623,7 @@ export function HappyAgentPluginSetup(props: {
                     onChange={(value) => {
                         setMethodId(value);
                         setRefusal(undefined);
+                        setNextStep(new Map());
                         act.errorClear();
                     }}
                     segments={pickable.map((entry) => ({
@@ -589,6 +636,8 @@ export function HappyAgentPluginSetup(props: {
             ) : null}
             {method.type === "fields" ? (
                 method.fields.map((field) => {
+                    // What the form asks for next stands in for the field's help.
+                    const hint = nextStep.get(field.key) ?? field.help;
                     const common = {
                         error: refusal?.fields.get(field.key),
                         fullWidth: true,
@@ -598,7 +647,7 @@ export function HappyAgentPluginSetup(props: {
                         required: field.required,
                         size: "small" as const,
                         value: values.get(field.key) ?? "",
-                        ...(field.help ? { hint: field.help } : {}),
+                        ...(hint ? { hint } : {}),
                         ...(field.multiline ? { multiline: true, rows: 4 } : {}),
                     };
                     return field.secret ? (
@@ -650,10 +699,18 @@ export function HappyAgentPluginSetup(props: {
                             );
                             if (outcome && "signInMethodId" in outcome) {
                                 setRefusal(undefined);
+                                setNextStep(new Map());
                                 setMethodId(outcome.signInMethodId);
                                 return;
                             }
+                            // The form goes on: keep what is typed, and say what comes next.
+                            if (outcome && "nextStep" in outcome) {
+                                setRefusal(undefined);
+                                setNextStep(outcome.nextStep);
+                                return;
+                            }
                             setRefusal(outcome);
+                            setNextStep(new Map());
                             if (!outcome) setValues(new Map());
                         })
                     }

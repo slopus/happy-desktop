@@ -8,6 +8,7 @@ import type {
 import { HappyAgentPluginPage } from "../../src/pages/plugins/HappyAgentPluginPage";
 import { HappyAgentPluginsPage } from "../../src/pages/plugins/HappyAgentPluginsPage";
 import { PluginConfigureDialog } from "../../src/pages/plugins/PluginConfigureDialog";
+import { PluginInstallDialog } from "../../src/pages/plugins/PluginInstallDialog";
 import { HappyAgentSettingsShell } from "../../src/pages/settings/HappyAgentSettingsShell";
 import { ThemeScope, type ThemeMode } from "../../src/ThemeScope";
 import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
@@ -17,6 +18,8 @@ import {
     githubPlugin,
     storeGithubReady,
     storeSnapshot,
+    telegramPersonalInstallation,
+    telegramPersonalPlugin,
 } from "./pluginStoreFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -57,6 +60,7 @@ const github: HappyAgentPlugin = {
         { type: "oauth", id: "install", label: "GitHub App", scopes: ["repo"] },
     ],
     multiInstance: true,
+    sharing: "team",
     installRefusal: null,
     catalog: null,
     install: { state: "notInstalled", installationId: null },
@@ -74,6 +78,8 @@ const linear: HappyAgentPlugin = {
     authRequired: true,
     authMethods: [{ type: "oauth", id: "oauth", label: "Linear", scopes: ["read", "write"] }],
     multiInstance: true,
+    // Each person files issues as themselves, unless the team shares one account.
+    sharing: "private",
     installRefusal: null,
     catalog: null,
     install: { state: "notInstalled", installationId: null },
@@ -91,6 +97,7 @@ const weather: HappyAgentPlugin = {
     authRequired: false,
     authMethods: [],
     multiInstance: true,
+    sharing: "team",
     installRefusal: null,
     catalog: null,
     install: { state: "notInstalled", installationId: null },
@@ -101,6 +108,7 @@ const githubActive: HappyAgentPluginInstallation = {
     id: "inst-1",
     pluginId: "github",
     kind: "integration",
+    owner: "team",
     name: "GitHub",
     ordinal: 1,
     label: "Acme",
@@ -120,6 +128,8 @@ const githubSecond: HappyAgentPluginInstallation = {
     ...githubActive,
     id: "inst-2",
     ordinal: 2,
+    // The reader's own, connected with their account.
+    owner: "me",
     label: null,
     status: "notConfigured",
     authMethod: null,
@@ -133,6 +143,7 @@ const retired: HappyAgentPluginInstallation = {
     id: "inst-3",
     pluginId: "jira",
     kind: "integration",
+    owner: "team",
     name: "jira",
     ordinal: 1,
     label: null,
@@ -169,6 +180,7 @@ const pipelines: HappyAgentPlugin = {
     authRequired: false,
     authMethods: [],
     multiInstance: false,
+    sharing: null,
     installRefusal: null,
     catalog: null,
     install: { state: "notInstalled", installationId: null },
@@ -179,6 +191,7 @@ const pipelinesInstalled: HappyAgentPluginInstallation = {
     id: "pipelines",
     pluginId: "pipelines",
     kind: "feature",
+    owner: "me",
     name: "Pipelines",
     ordinal: 1,
     label: null,
@@ -244,6 +257,7 @@ const daemonPlugin = (
     authRequired: false,
     authMethods: [],
     multiInstance: false,
+    sharing: null,
     installRefusal,
     catalog: id === "figma-export" ? "cluster" : "public",
     install: { state: "notInstalled", installationId: null },
@@ -275,6 +289,7 @@ const daemonInstallation = (
     id: `daemon-${plugin.id}`,
     pluginId: plugin.id,
     kind: "integration",
+    owner: "team",
     name: plugin.name,
     ordinal: 1,
     label: null,
@@ -444,6 +459,7 @@ const remoteMcp: HappyAgentPlugin = {
         },
     ],
     multiInstance: true,
+    sharing: "team",
     installRefusal: null,
     catalog: null,
     install: { state: "needsSetup", installationId: "mcp-1" },
@@ -730,6 +746,85 @@ export function HappyAgentPluginsBlueprintPage() {
                 </DialogStage>
             </FullScreenSpecimen>
             <FullScreenSpecimen
+                detail="Installing a plugin that lets the installer choose asks whose it is, its default chosen first: Vercel is just for the installer unless they install it for the team."
+                label="Install, whose it is"
+                number="P1"
+                screen="p1-install-owner-1100x760"
+                window={WINDOW}
+            >
+                <DialogStage>
+                    <PluginInstallDialog
+                        error={undefined}
+                        manage
+                        onClose={() => undefined}
+                        onInstall={() => undefined}
+                        pending={false}
+                        plugin={storeSnapshot.plugins.find((entry) => entry.id === "vercel")!}
+                    />
+                </DialogStage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A member who does not manage plugins installs one just for themselves; For the team says who can."
+                label="Install, member"
+                number="P2"
+                screen="p2-install-member-1100x760"
+                window={WINDOW}
+            >
+                <DialogStage>
+                    <PluginInstallDialog
+                        error={undefined}
+                        manage={false}
+                        onClose={() => undefined}
+                        onInstall={() => undefined}
+                        pending={false}
+                        plugin={linear}
+                    />
+                </DialogStage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A personal plugin's page: always just for the installer, said under Install, in the facts and in Information."
+                label="Plugin page, personal"
+                number="P3"
+                screen="p3-personal-1100x1200"
+                window={{ width: 1100, height: 1200 }}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId="personal_telegram"
+                    plugins={storeSnapshot}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A sign-in in steps: Save sends the phone number, and the form goes on. What was typed stays, and the login code's field says what to enter, as an instruction rather than a refusal."
+                label="Configure dialog, a form that goes on"
+                number="P4"
+                screen="p4-configure-next-step-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <DialogStage>
+                    <PluginConfigureDialog
+                        {...dialogHandlers}
+                        installation={telegramPersonalInstallation}
+                        manage={false}
+                        onConfigure={(_id, _method, values) =>
+                            Promise.resolve(
+                                values.get("code")
+                                    ? undefined
+                                    : {
+                                          nextStep: new Map([
+                                              [
+                                                  "code",
+                                                  "Telegram sent a login code to your Telegram apps. Enter it here and send the form again.",
+                                              ],
+                                          ]),
+                                      },
+                            )
+                        }
+                        plugin={telegramPersonalPlugin}
+                    />
+                </DialogStage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
                 detail="A manager sees what is installed, then every plugin the server offers with Install on its row. An installation of a plugin the server stopped offering reads Unavailable."
                 label="Catalog, manager"
                 number="01"
@@ -769,7 +864,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="One plugin: its installations, one signed in and one waiting for setup with a choice of sign-in, then the tools it gives agents."
+                detail="One plugin: its installations, the team's signed in and the reader's own, marked private, waiting for setup with a choice of sign-in, then the tools it gives agents."
                 label="Plugin, installed twice"
                 number="04"
                 screen="04-plugin-1100x760"

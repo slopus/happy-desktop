@@ -5,8 +5,11 @@ import type {
     HappyAgentPluginImage,
     HappyAgentPluginInstallation,
     HappyAgentPluginInstallationStatus,
+    HappyAgentPluginOwner,
+    HappyAgentPluginSharing,
 } from "happy-desktop-state";
 import { Button } from "../../Button";
+import { Icon } from "../../Icon";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 
@@ -139,9 +142,128 @@ export function pluginInstallationImage(
 }
 
 /**
+ * Whether the reader may set up, rename and remove an installation: the
+ * team's when they manage plugins, their own and their features always.
+ */
+export function pluginInstallationManageable(
+    installation: HappyAgentPluginInstallation,
+    manage: boolean,
+): boolean {
+    return manage || installation.kind === "feature" || installation.owner === "me";
+}
+
+/**
+ * Whether the reader may install a plugin: a feature, or one that may be
+ * their own, whatever they manage; the team's only when they manage plugins.
+ */
+export function pluginInstallable(plugin: HappyAgentPlugin, manage: boolean): boolean {
+    return (
+        plugin.kind === "feature" ||
+        manage ||
+        (plugin.sharing !== null && plugin.sharing !== "teamOnly")
+    );
+}
+
+/** Whether installing asks whose it is: the plugin lets the installer choose. */
+export function pluginInstallAsks(plugin: HappyAgentPlugin): boolean {
+    return plugin.sharing === "team" || plugin.sharing === "private";
+}
+
+/**
+ * Whose a new installation is unless the reader chooses: as the plugin's
+ * `sharing` says, and their own where they may not install the team's.
+ */
+export function pluginInstallOwner(
+    plugin: HappyAgentPlugin,
+    manage: boolean,
+): HappyAgentPluginOwner {
+    return plugin.sharing === "private" || plugin.sharing === "privateOnly" || !manage
+        ? "me"
+        : "team";
+}
+
+/** Who a plugin's installations are for, as the plugin's page says before it is installed. */
+const SHARING_NOTE: Record<HappyAgentPluginSharing, string> = {
+    teamOnly: "For the whole team.",
+    team: "For the whole team, or just for you.",
+    private: "Just for you, or for the whole team.",
+    privateOnly: "Just for you. Only your agents use it.",
+};
+
+export function pluginSharingNote(sharing: HappyAgentPluginSharing): string {
+    return SHARING_NOTE[sharing];
+}
+
+/** Who a plugin's installations are for, in two or three words for a list of facts. */
+const SHARING_LABEL: Record<HappyAgentPluginSharing, string> = {
+    teamOnly: "Team only",
+    team: "Team, or just you",
+    private: "Private by default",
+    privateOnly: "Personal only",
+};
+
+export function pluginSharingLabel(sharing: HappyAgentPluginSharing): string {
+    return SHARING_LABEL[sharing];
+}
+
+/**
+ * A quiet tag beside a name saying something is private: a plugin that is
+ * the installer's own by default, or an installation that is the reader's
+ * own. It never shortens; the name beside it does.
+ */
+export function PluginPrivateTag(props: {
+    readonly label: string;
+    /** The longer words a pointer resting on it reads. */
+    readonly title?: string;
+}) {
+    return (
+        <span
+            className="happy-plugin-private-tag"
+            data-happy-desktop-ui="happy-plugin-private-tag"
+            {...(props.title === undefined ? {} : { title: props.title })}
+        >
+            <Icon name="lock" size={12} />
+            {props.label}
+        </span>
+    );
+}
+
+/** A plugin's tag on a store shelf, for one that is private by default; null for the team's. */
+export function PluginSharingTag(props: { readonly plugin: HappyAgentPlugin }) {
+    const sharing = props.plugin.sharing;
+    if (sharing === "privateOnly")
+        return (
+            <PluginPrivateTag
+                label="Personal"
+                title="Always just for you: only your agents use it."
+            />
+        );
+    if (sharing === "private")
+        return (
+            <PluginPrivateTag
+                label="Private"
+                title="Just for you by default: only your agents use it. You may install it for the team instead."
+            />
+        );
+    return null;
+}
+
+/** An installation's tag when it is the reader's own; null for the team's and for a feature. */
+export function PluginInstallationOwnerTag(props: {
+    readonly installation: HappyAgentPluginInstallation;
+}) {
+    return props.installation.owner === "me" && props.installation.kind !== "feature" ? (
+        <PluginPrivateTag
+            label="Yours · private"
+            title="Your own: only your agents use it, and only you see it."
+        />
+    ) : null;
+}
+
+/**
  * Whether the setup dialog has anything to set on an installation: a way to
  * sign in, or the tool groups agents get. A feature plugin has nothing to set
- * up, and only people who manage plugins set up the team's.
+ * up, and only people who manage plugins set up the team's; anyone their own.
  */
 export function pluginConfigurable(
     plugin: HappyAgentPlugin,
@@ -152,7 +274,7 @@ export function pluginConfigurable(
         installation !== undefined &&
         installation.available &&
         plugin.kind !== "feature" &&
-        manage &&
+        pluginInstallationManageable(installation, manage) &&
         (plugin.authMethods.length > 0 ||
             ((plugin.store?.toolGroups.length ?? 0) > 0 && installation.defaultTools !== null))
     );

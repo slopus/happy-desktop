@@ -15,15 +15,21 @@ import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import type { HappyAgentPluginPageProps } from "./HappyAgentPluginPage";
 import { PluginConfigureDialog } from "./PluginConfigureDialog";
+import { usePluginInstall } from "./PluginInstallDialog";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 import {
     FEATURE_PLUGIN_NOTE,
+    PluginInstallationOwnerTag,
     PluginInstallationStatus,
     PluginMark,
     PluginStorePill,
     pluginConfigurable,
+    pluginInstallable,
+    pluginInstallationManageable,
     pluginInstallationTitle,
     pluginPricingLabel,
+    pluginSharingLabel,
+    pluginSharingNote,
     usePluginAct,
 } from "./pluginPresentation";
 
@@ -48,12 +54,15 @@ export function PluginStoreDetail(props: {
     const configurable = (target: HappyAgentPluginInstallation | undefined) =>
         pluginConfigurable(plugin, target, props.manage);
     const state = plugin.install.state;
-    const actor = props.manage || feature;
+    const installable = pluginInstallable(plugin, props.manage);
+    // The team's installation for those who manage plugins; the reader's own always.
+    const manageable =
+        installation !== undefined && pluginInstallationManageable(installation, props.manage);
+    const mine = feature || installation?.owner === "me";
     const [configuring, setConfiguring] = useState(() =>
         page.configureOpen && configurable(installation) ? installation?.id : undefined,
     );
     const [confirmingRemove, setConfirmingRemove] = useState(false);
-    const install = usePluginAct();
     const remove = usePluginAct();
     const toggle = usePluginAct();
     // Set the moment an install answers, before the list has read it back: the
@@ -61,27 +70,39 @@ export function PluginStoreDetail(props: {
     const configuringInstallation = installations.find(
         (entry) => entry.id === configuring && configurable(entry),
     );
-    // Installing goes straight on to setting it up, rather than waiting for Configure.
-    const installAndConfigure = () =>
-        void install.run(async () => setConfiguring(await page.onInstall(plugin.id)));
+    // Installing goes straight on to setting it up, rather than waiting for
+    // Configure; first it asks whose it is, where the plugin lets the reader choose.
+    const install = usePluginInstall({
+        plugin,
+        manage: props.manage,
+        onInstall: async (owner) => setConfiguring(await page.onInstall(plugin.id, owner)),
+    });
+    const installAndConfigure = install.press;
     const groupCount = store.toolGroups.length;
     const actionCount = store.toolGroups.reduce((sum, group) => sum + group.tools.length, 0);
-    const installedFor = feature ? "Just for you" : "For the whole team";
     // Who it is for, and what is left to do when something is; how it is paid
     // is the facts row's.
     const note = [
-        state === "notInstalled" ? `${installedFor}.` : `Installed ${installedFor.toLowerCase()}.`,
+        state !== "notInstalled"
+            ? mine
+                ? "Installed just for you. Only your agents use it."
+                : "Installed for the whole team."
+            : feature
+              ? "Just for you."
+              : plugin.sharing
+                ? pluginSharingNote(plugin.sharing)
+                : "For the whole team.",
         ...(state === "needsSetup" ? ["Connect an account to turn it on."] : []),
     ];
     const mainPill =
         state === "notInstalled" ? (
             <PluginStorePill
                 action="install"
-                disabled={!actor || plugin.installRefusal !== null}
+                disabled={!installable || plugin.installRefusal !== null}
                 loading={install.pending}
                 onPress={installAndConfigure}
                 size="large"
-                {...(!actor
+                {...(!installable
                     ? { title: "Only people who manage plugins can install it." }
                     : plugin.installRefusal
                       ? { title: plugin.installRefusal }
@@ -97,10 +118,10 @@ export function PluginStoreDetail(props: {
             />
         ) : null;
     const menuItems: MenuItem[] =
-        installation === undefined || !actor
+        installation === undefined
             ? []
             : [
-                  ...(plugin.multiInstance && props.manage
+                  ...(plugin.multiInstance && installable
                       ? [
                             {
                                 kind: "item" as const,
@@ -110,18 +131,18 @@ export function PluginStoreDetail(props: {
                             },
                         ]
                       : []),
-                  ...(!feature && props.manage && page.onEnabledChange && installation.available
+                  ...(!feature && manageable && page.onEnabledChange && installation.available
                       ? [
                             {
                                 kind: "item" as const,
                                 id: "enabled",
-                                label: "On for this server",
+                                label: mine ? "On for your agents" : "On for this server",
                                 checked: installation.enabled,
                                 toggle: true,
                             },
                         ]
                       : []),
-                  ...(installation.available
+                  ...(manageable && installation.available
                       ? [
                             {
                                 kind: "item" as const,
@@ -199,8 +220,8 @@ export function PluginStoreDetail(props: {
             </section>
             {state === "needsSetup" ? (
                 <PluginStoreNotice title="One step left." tone="attention">
-                    {props.manage
-                        ? `Connect an account so agents can use ${plugin.name}.`
+                    {manageable
+                        ? `Connect an account so ${mine ? "your agents" : "agents"} can use ${plugin.name}.`
                         : `Someone who manages plugins needs to connect an account before agents can use ${plugin.name}.`}
                 </PluginStoreNotice>
             ) : null}
@@ -217,6 +238,7 @@ export function PluginStoreDetail(props: {
             <PluginFacts
                 actionCount={actionCount}
                 groupCount={groupCount}
+                mine={state === "notInstalled" ? null : mine}
                 plugin={plugin}
                 state={state}
             />
@@ -246,9 +268,12 @@ export function PluginStoreDetail(props: {
                             ["Made by", store.publisher.name || "—"],
                             ["Category", store.category.title],
                             ["Pricing", pluginPricingLabel(store.pricing.kind)],
+                            ...(plugin.sharing
+                                ? [["Sharing", pluginSharingLabel(plugin.sharing)]]
+                                : []),
                             ...(state === "notInstalled"
                                 ? []
-                                : [["Installed for", feature ? "Just you" : "Whole team"]]),
+                                : [["Installed for", mine ? "Just you" : "Whole team"]]),
                             ["Version", plugin.version],
                         ].map(([label, value]) => (
                             <div className="happy-plugin-store-page__info-row" key={label}>
@@ -268,6 +293,7 @@ export function PluginStoreDetail(props: {
                                 <span className="happy-plugin-store-page__installation-name">
                                     {pluginInstallationTitle(entry)}
                                 </span>
+                                <PluginInstallationOwnerTag installation={entry} />
                                 <PluginInstallationStatus installation={entry} />
                                 {configurable(entry) ? (
                                     <Button
@@ -286,7 +312,7 @@ export function PluginStoreDetail(props: {
             {configuringInstallation ? (
                 <PluginConfigureDialog
                     installation={configuringInstallation}
-                    manage={props.manage}
+                    manage={pluginInstallationManageable(configuringInstallation, props.manage)}
                     onClose={() => setConfiguring(undefined)}
                     onConfigure={page.onConfigure}
                     onConnect={page.onConnect}
@@ -298,6 +324,7 @@ export function PluginStoreDetail(props: {
                     {...(page.onLinkOpen ? { onLinkOpen: page.onLinkOpen } : {})}
                 />
             ) : null}
+            {install.dialog}
             {confirmingRemove && installation ? (
                 <ModalOverlay onDismiss={() => setConfirmingRemove(false)}>
                     <Modal
@@ -355,10 +382,23 @@ function PluginStoreNotice(props: {
     );
 }
 
+/** Who a plugin not installed yet is for, as the facts row says it. */
+const SHARING_FACT: Record<
+    NonNullable<HappyAgentPlugin["sharing"]>,
+    { readonly label: string; readonly value: string; readonly detail: string }
+> = {
+    teamOnly: { label: "For", value: "Whole team", detail: "Always the team's" },
+    team: { label: "For", value: "Whole team", detail: "Or just you" },
+    private: { label: "For", value: "Just you", detail: "Or the whole team" },
+    privateOnly: { label: "For", value: "Just you", detail: "Always yours" },
+};
+
 /** The row of facts under the hero: built from typed data, then the plugin's own. */
 function PluginFacts(props: {
     readonly plugin: HappyAgentPlugin & { readonly store: HappyAgentPluginStore };
     readonly state: HappyAgentPlugin["install"]["state"];
+    /** Whether its installation is the reader's own; null before it is installed. */
+    readonly mine: boolean | null;
     readonly actionCount: number;
     readonly groupCount: number;
 }) {
@@ -398,6 +438,19 @@ function PluginFacts(props: {
             value: store.publisher.name || "—",
             detail: store.publisher.builtIn ? "Built in" : null,
         },
+        ...(props.mine !== null
+            ? [
+                  {
+                      label: "For",
+                      value: props.mine ? "Just you" : "Whole team",
+                      detail: "Installed",
+                  },
+              ]
+            : props.plugin.kind === "feature"
+              ? [{ label: "For", value: "Just you", detail: "In every team" }]
+              : props.plugin.sharing
+                ? [SHARING_FACT[props.plugin.sharing]]
+                : []),
         ...store.facts,
     ];
     return (

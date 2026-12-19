@@ -74,6 +74,8 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     const continues = method?.type === "oauth" ? method.after : undefined;
     const [values, setValues] = useState<ReadonlyMap<string, string>>(new Map());
     const [refusal, setRefusal] = useState<HappyAgentPluginSetupRefusal>();
+    // What the form asks for next, by field key, once saving it went on.
+    const [nextStep, setNextStep] = useState<ReadonlyMap<string, string>>(new Map());
     const act = usePluginAct();
     const disconnect = usePluginAct();
     const groups = store?.toolGroups ?? [];
@@ -97,10 +99,18 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
             const outcome = await props.onConfigure(installation.id, method.id, values);
             if (outcome && "signInMethodId" in outcome) {
                 setRefusal(undefined);
+                setNextStep(new Map());
                 setMethodId(outcome.signInMethodId);
                 return;
             }
+            // The form goes on: keep what is typed, and say under each field what comes next.
+            if (outcome && "nextStep" in outcome) {
+                setRefusal(undefined);
+                setNextStep(outcome.nextStep);
+                return;
+            }
             setRefusal(outcome);
+            setNextStep(new Map());
             if (!outcome) setValues(new Map());
         });
     let step = 0;
@@ -131,6 +141,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                     onClick={() => {
                                         setMethodId(entry.id);
                                         setRefusal(undefined);
+                                        setNextStep(new Map());
                                         act.errorClear();
                                     }}
                                     role="radio"
@@ -252,6 +263,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                     ) : (
                         <MethodFields
                             method={method}
+                            nextStep={nextStep}
                             onSubmit={() => {
                                 if (!missing) save();
                             }}
@@ -342,7 +354,9 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                 description={
                     installation.kind === "feature"
                         ? "Just for you. You can change this any time."
-                        : "For the whole team. You can change this any time."
+                        : installation.owner === "me"
+                          ? "Just for you: only your agents use it. You can change this any time."
+                          : "For the whole team. You can change this any time."
                 }
                 title={`Set up ${plugin.name}`}
             >
@@ -382,6 +396,8 @@ function MethodFields(props: {
     readonly method: Extract<HappyAgentPluginAuthMethod, { type: "fields" }>;
     readonly values: ReadonlyMap<string, string>;
     readonly refusal: HappyAgentPluginSetupRefusal | undefined;
+    /** What the form asks for next, said under each field it names in place of its help. */
+    readonly nextStep: ReadonlyMap<string, string>;
     readonly hint: string;
     readonly onValueChange: (key: string, value: string) => void;
     readonly onSubmit: () => void;
@@ -391,7 +407,10 @@ function MethodFields(props: {
         <div className="happy-plugin-configure__fields">
             {fields.map((field, index) => {
                 const hint =
-                    [field.help, index === fields.length - 1 ? props.hint : ""]
+                    [
+                        props.nextStep.get(field.key) ?? field.help,
+                        index === fields.length - 1 ? props.hint : "",
+                    ]
                         .filter(Boolean)
                         .join(" ") || undefined;
                 const common = {

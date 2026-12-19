@@ -85,6 +85,7 @@ const plugin = (
     authRequired: false,
     authMethods: [],
     multiInstance: false,
+    sharing: "team",
     installRefusal: null,
     catalog: null,
     install: { state: "notInstalled", installationId: null },
@@ -275,6 +276,8 @@ const githubBase = plugin(
             },
         ],
         install: { state: "needsSetup", installationId: "gh-1" },
+        // It adds the team's repositories, so it is always the team's.
+        sharing: "teamOnly",
     },
 );
 
@@ -284,6 +287,7 @@ export const githubInstallation: HappyAgentPluginInstallation = {
     id: "gh-1",
     pluginId: "github",
     kind: "integration",
+    owner: "team",
     name: "GitHub",
     ordinal: 1,
     label: null,
@@ -426,12 +430,14 @@ const revenueCat = simple(
     "Subscribers, offerings and revenue metrics",
     CATEGORIES.apps,
 );
+/* Private by default here: each person deploys with their own Vercel account. */
 const vercel = simple(
     "vercel",
     "Vercel",
     own("icon-vercel.webp"),
     "Deploy, watch logs, manage domains",
     CATEGORIES.developer,
+    { sharing: "private" },
 );
 const cloudflare = simple(
     "cloudflare",
@@ -469,6 +475,66 @@ const stripe = simple(
     CATEGORIES.business,
 );
 
+/* A personal account's plugin: always the installer's own, signed in over several steps. */
+export const telegramPersonalPlugin = simple(
+    "personal_telegram",
+    "Telegram (personal)",
+    null,
+    "Your own chats, read and answered by your agents",
+    CATEGORIES.business,
+    {
+        sharing: "privateOnly",
+        authRequired: true,
+        multiInstance: true,
+        authMethods: [
+            {
+                type: "fields",
+                id: "phone",
+                label: "Sign in with your phone number",
+                fields: [
+                    {
+                        key: "phone",
+                        label: "Phone number",
+                        help: "The account's number with its country code, such as +14155550123.",
+                        required: true,
+                        secret: false,
+                        multiline: false,
+                    },
+                    {
+                        key: "code",
+                        label: "Login code",
+                        help: "The code Telegram sends to your Telegram apps after the first step.",
+                        required: false,
+                        secret: true,
+                        multiline: false,
+                    },
+                    {
+                        key: "password",
+                        label: "Two-step verification password",
+                        help: "Only when the account has one: Telegram asks for it after the code.",
+                        required: false,
+                        secret: true,
+                        multiline: false,
+                    },
+                ],
+            },
+        ],
+        install: { state: "needsSetup", installationId: "personal_telegram-1" },
+    },
+);
+
+export const telegramPersonalInstallation: HappyAgentPluginInstallation = {
+    ...githubInstallation,
+    id: "personal_telegram-1",
+    pluginId: "personal_telegram",
+    name: "Telegram (personal)",
+    owner: "me",
+    image: null,
+    toolPrefix: "plugin__personal_telegram__",
+    defaultTools: null,
+    defaultToolGroups: [],
+};
+
 const readyInstallation = (source: HappyAgentPlugin): HappyAgentPluginInstallation => ({
     ...githubInstallation,
     id: `${source.id}-1`,
@@ -495,10 +561,16 @@ export const storeSnapshot: HappyAgentPluginsSnapshot = {
         imagePlugin,
         revenueCat,
         stripe,
+        { ...telegramPersonalPlugin, install: { state: "notInstalled", installationId: null } },
         vercel,
         video,
     ],
-    installations: [githubInstallation, readyInstallation(audio), readyInstallation(appStore)],
+    installations: [
+        githubInstallation,
+        // The reader installed Audio just for themselves.
+        { ...readyInstallation(audio), owner: "me" },
+        readyInstallation(appStore),
+    ],
     customPlugins: [
         {
             id: "release-checklist",

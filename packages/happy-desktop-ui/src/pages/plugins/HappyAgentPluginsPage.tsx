@@ -1,8 +1,9 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type {
     HappyAgentCustomPlugin,
     HappyAgentPlugin,
     HappyAgentPluginInstallation,
+    HappyAgentPluginOwner,
     HappyAgentPluginsSnapshot,
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
@@ -13,15 +14,19 @@ import { TextField } from "../../TextField";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import type { HappyAgentPluginPageProps } from "./HappyAgentPluginPage";
 import { PluginConfigureDialog } from "./PluginConfigureDialog";
+import { usePluginInstall } from "./PluginInstallDialog";
 import {
+    PluginInstallationOwnerTag,
     PluginInstallationStatus,
     PluginMark,
+    PluginSharingTag,
     PluginStorePill,
     pluginConfigurable,
+    pluginInstallable,
     pluginInstallationImage,
+    pluginInstallationManageable,
     pluginInstallationTitle,
     pluginStoreAction,
-    usePluginAct,
     type PluginStoreAction,
 } from "./pluginPresentation";
 
@@ -29,8 +34,12 @@ export interface HappyAgentPluginsPageProps {
     /** The plugins as their store holds them. */
     plugins: HappyAgentPluginsSnapshot;
     onPluginOpen: (pluginId: string) => void;
-    /** Installs one plugin and answers the new installation's ID; rejects with the reason to show. */
-    onPluginInstall: (pluginId: string) => Promise<string>;
+    /**
+     * Installs one plugin, the team's or the reader's own as they chose where
+     * the plugin asks, and answers the new installation's ID; rejects with the
+     * reason to show.
+     */
+    onPluginInstall: (pluginId: string, owner?: HappyAgentPluginOwner) => Promise<string>;
     /**
      * How the setup dialog that follows an install signs the installation in.
      * Absent, installing leaves the setup to the plugin's page.
@@ -71,8 +80,8 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     // install answers; its setup dialog shows once the list has read it back.
     const [configuring, setConfiguring] = useState<string>();
     const setup = props.setup;
-    const install = async (pluginId: string): Promise<string> => {
-        const installationId = await props.onPluginInstall(pluginId);
+    const install = async (pluginId: string, owner?: HappyAgentPluginOwner): Promise<string> => {
+        const installationId = await props.onPluginInstall(pluginId, owner);
         setConfiguring(installationId);
         return installationId;
     };
@@ -141,9 +150,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
         ) : tab === "installed" ? (
             snapshot.installations.length === 0 ? (
                 <p className="happy-plugin-store__note">
-                    {snapshot.manage
-                        ? "Nothing installed yet. Install a plugin from Discover to give agents its tools."
-                        : "Nothing installed yet."}
+                    Nothing installed yet. Install a plugin from Discover to give agents its tools.
                 </p>
             ) : (
                 <div className="happy-plugin-store__grid" role="list">
@@ -250,7 +257,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
             pluginConfigurable(configuringPlugin, configuringInstallation, snapshot.manage) ? (
                 <PluginConfigureDialog
                     installation={configuringInstallation}
-                    manage={snapshot.manage}
+                    manage={pluginInstallationManageable(configuringInstallation, snapshot.manage)}
                     onClose={() => setConfiguring(undefined)}
                     onConfigure={setup.onConfigure}
                     onConnect={setup.onConnect}
@@ -299,30 +306,37 @@ function ShelfHeading(props: { readonly title: string }) {
 }
 
 /**
- * What pressing a plugin's pill does: Install installs it, Open and Configure
- * open its page, where the setup is.
+ * What pressing a plugin's pill does: Install installs it, asking first whose
+ * it is where the plugin lets the installer choose; Open and Configure open
+ * its page, where the setup is.
  */
 function usePluginPill(props: {
     readonly plugin: HappyAgentPlugin;
     readonly manage: boolean;
     readonly onOpen: (pluginId: string) => void;
-    readonly onInstall: (pluginId: string) => Promise<unknown>;
+    readonly onInstall: (pluginId: string, owner?: HappyAgentPluginOwner) => Promise<unknown>;
 }): {
     readonly action: PluginStoreAction;
     readonly pending: boolean;
     readonly error: string | undefined;
     readonly refusal: string | null;
+    readonly dialog: ReactNode;
     press(): void;
 } {
     const plugin = props.plugin;
-    const install = usePluginAct();
+    const install = usePluginInstall({
+        plugin,
+        manage: props.manage,
+        onInstall: (owner) => props.onInstall(plugin.id, owner),
+    });
     const action = pluginStoreAction(plugin);
-    // A feature plugin is the reader's own, whoever manages the team's.
+    // A feature plugin, and one that may be the reader's own, they install
+    // whoever manages the team's.
     const refusal =
         action !== "install"
             ? null
             : (plugin.installRefusal ??
-              (props.manage || plugin.kind === "feature"
+              (pluginInstallable(plugin, props.manage)
                   ? null
                   : "Only people who manage plugins can install them."));
     return {
@@ -330,10 +344,8 @@ function usePluginPill(props: {
         pending: install.pending,
         error: install.error,
         refusal,
-        press: () =>
-            action === "install"
-                ? void install.run(() => props.onInstall(plugin.id))
-                : props.onOpen(plugin.id),
+        dialog: install.dialog,
+        press: () => (action === "install" ? install.press() : props.onOpen(plugin.id)),
     };
 }
 
@@ -341,7 +353,7 @@ function PluginShelfRow(props: {
     readonly plugin: HappyAgentPlugin;
     readonly manage: boolean;
     readonly onOpen: (pluginId: string) => void;
-    readonly onInstall: (pluginId: string) => Promise<unknown>;
+    readonly onInstall: (pluginId: string, owner?: HappyAgentPluginOwner) => Promise<unknown>;
 }) {
     const plugin = props.plugin;
     const pill = usePluginPill(props);
@@ -358,7 +370,10 @@ function PluginShelfRow(props: {
             >
                 <PluginMark image={plugin.image} size="tile" />
                 <span className="happy-plugin-store-row__text">
-                    <span className="happy-plugin-store-row__name">{plugin.name}</span>
+                    <span className="happy-plugin-store-row__title">
+                        <span className="happy-plugin-store-row__name">{plugin.name}</span>
+                        <PluginSharingTag plugin={plugin} />
+                    </span>
                     <span
                         className="happy-plugin-store-row__tagline"
                         data-tone={pill.error ? "error" : undefined}
@@ -374,6 +389,7 @@ function PluginShelfRow(props: {
                 onPress={pill.press}
                 {...(pill.refusal === null ? {} : { title: pill.refusal })}
             />
+            {pill.dialog}
         </div>
     );
 }
@@ -398,8 +414,11 @@ function InstallationShelfRow(props: {
             >
                 <PluginMark image={pluginInstallationImage(installation)} size="tile" />
                 <span className="happy-plugin-store-row__text">
-                    <span className="happy-plugin-store-row__name">
-                        {pluginInstallationTitle(installation)}
+                    <span className="happy-plugin-store-row__title">
+                        <span className="happy-plugin-store-row__name">
+                            {pluginInstallationTitle(installation)}
+                        </span>
+                        <PluginInstallationOwnerTag installation={installation} />
                     </span>
                     <span className="happy-plugin-store-row__tagline">
                         <PluginInstallationStatus installation={installation} />
@@ -424,7 +443,7 @@ function FeaturedCard(props: {
     readonly plugin: HappyAgentPlugin;
     readonly manage: boolean;
     readonly onOpen: (pluginId: string) => void;
-    readonly onInstall: (pluginId: string) => Promise<unknown>;
+    readonly onInstall: (pluginId: string, owner?: HappyAgentPluginOwner) => Promise<unknown>;
 }) {
     const plugin = props.plugin;
     const featured = plugin.store?.featured;
@@ -461,7 +480,10 @@ function FeaturedCard(props: {
             <div className="happy-plugin-store-feature__foot">
                 <PluginMark image={plugin.image} size="feature" />
                 <span className="happy-plugin-store-row__text">
-                    <span className="happy-plugin-store-feature__name">{plugin.name}</span>
+                    <span className="happy-plugin-store-row__title">
+                        <span className="happy-plugin-store-feature__name">{plugin.name}</span>
+                        <PluginSharingTag plugin={plugin} />
+                    </span>
                     <span className="happy-plugin-store-feature__tagline">
                         {pill.error ?? plugin.store?.tagline}
                     </span>
@@ -475,6 +497,7 @@ function FeaturedCard(props: {
                     {...(pill.refusal === null ? {} : { title: pill.refusal })}
                 />
             </div>
+            {pill.dialog}
         </article>
     );
 }
