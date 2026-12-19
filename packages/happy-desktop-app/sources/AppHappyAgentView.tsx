@@ -2112,6 +2112,9 @@ const ROW_MENU_SETTINGS = "settings";
 const ROW_MENU_BOT_SETTINGS = "bot-settings";
 const ROW_MENU_BOT_PICTURE_CHANGE = "bot-picture-change";
 const ROW_MENU_BOT_PICTURE_REMOVE = "bot-picture-remove";
+/** Opens the Chief of Staff with an unsent draft asking it to change the bot. */
+const ROW_MENU_BOT_PICTURE_ASK = "bot-picture-ask";
+const ROW_MENU_BOT_RENAME_ASK = "bot-rename-ask";
 /**
  * Starts another session in the row's project or worktree. The tab strip's
  * "+" does the same, but a workspace of one chat leaves its strip out, and
@@ -2329,6 +2332,8 @@ export function rowMenuItems(
         // Whoever may rename a bot may change or take away its picture too;
         // Happy Cloud says so with `canRename`.
         const renamable = placed ? bot.canRename === true : true;
+        // Asking needs a Chief of Staff whose draft the reader can write.
+        const chief = bots.find((candidate) => candidate.systemKey === "chief_of_staff");
         const groups: MenuItem[][] = [
             [
                 ...(renamable
@@ -2352,6 +2357,25 @@ export function rowMenuItems(
                                 ] as const)),
                       ] as const)
                     : []),
+                // Offered on every bot, whoever may change it directly: the
+                // Chief of Staff can make a picture, and refuses where policy
+                // forbids the change.
+                ...(chief === undefined
+                    ? []
+                    : ([
+                          {
+                              kind: "item",
+                              id: ROW_MENU_BOT_PICTURE_ASK,
+                              label: `Ask ${chief.name} for a new picture`,
+                              icon: "image",
+                          },
+                          {
+                              kind: "item",
+                              id: ROW_MENU_BOT_RENAME_ASK,
+                              label: `Ask ${chief.name} to rename`,
+                              icon: "edit",
+                          },
+                      ] as const)),
                 ...(bot.kind === "personal" && bot.editable === true
                     ? ([
                           {
@@ -5825,6 +5849,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     void workspace.botPictureChoose(bot.id, file);
                 });
             if (actionId === ROW_MENU_BOT_PICTURE_REMOVE) workspace.botAvatarRemove(bot.id);
+            if (actionId === ROW_MENU_BOT_PICTURE_ASK || actionId === ROW_MENU_BOT_RENAME_ASK) {
+                const rename = actionId === ROW_MENU_BOT_RENAME_ASK;
+                void workspace
+                    .chiefOfStaffDraftAppend(
+                        bot.systemKey === "chief_of_staff"
+                            ? { kind: rename ? "chiefOfStaffRename" : "chiefOfStaffPictureChange" }
+                            : {
+                                  kind: rename ? "botRename" : "botPictureChange",
+                                  agentId: bot.conversation.id,
+                                  name: bot.name,
+                              },
+                    )
+                    .catch(() => undefined);
+            }
             return;
         }
         const owner = rowOwnerFind(happyAgent.projects, row.id);
