@@ -170,3 +170,35 @@ it(
         expect(title("cards")).toBe(title("none"));
     },
 );
+
+it(
+    "opened on a new thread, takes the page from its top padding to its bottom",
+    { timeout: 90000 },
+    async () => {
+        const view = createRenderer();
+        view.render(
+            () => (
+                <div
+                    data-testid="page"
+                    style={{ display: "flex", flexDirection: "column", height: "640px" }}
+                >
+                    <HappyAgentCreateTaskPage
+                        homeCards={{ cards: CARDS, onAction: () => undefined }}
+                    />
+                </div>
+            ),
+            { width: 1000, height: 640 },
+        );
+        await view.ready();
+        (view.$('[data-happy-desktop-ui="home-cards-stack"]').element as HTMLButtonElement).click();
+        const page = box(view.$('[data-testid="page"]').element);
+        const cards = () => box(view.$('[data-happy-desktop-ui="home-cards"]').element);
+        // One glide, then the cards start at the page's 32px top padding.
+        await vi.waitFor(() => expect(cards().top - page.top).toBe(32), { timeout: 2000 });
+        expect(page.bottom - cards().bottom).toBe(32);
+        const header = view.$('[data-happy-desktop-ui="happy-agent-create-task-header"]').element;
+        expect(box(header).height).toBe(0);
+        expect(getComputedStyle(header).opacity).toBe("0");
+        await vi.waitFor(() => expect(getComputedStyle(header).visibility).toBe("hidden"));
+    },
+);

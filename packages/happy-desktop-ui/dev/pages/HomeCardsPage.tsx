@@ -83,7 +83,7 @@ export function HomeCardsPage() {
             ))}
             {MODES.map((mode) => (
                 <Specimen
-                    detail={`${mode} · opened: every card in full, the list scrolling above the composer · close at the top right`}
+                    detail={`${mode} · opened: the header folds up and fades in one glide, and the list takes the page from its top padding to the composer · close at the top right`}
                     key={`page-open-${mode}`}
                     label={`On a new thread, open · ${mode}`}
                     number={next()}

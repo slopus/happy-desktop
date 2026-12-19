@@ -135,15 +135,44 @@
     transition: flex-grow 240ms ease;
 }
 
-/* The open list takes the space above the header too: the header glides up
-   once, to the column's top, and comes back down the same way on close. */
+/* With cards, the header can fold away. Its height is bounded so the fold
+   is one glide: the tallest header (scene, title, two-line lede) fits. */
+.happy-agent-create-task[data-home-cards] > .happy-agent-create-task__header {
+    max-height: 240px;
+    overflow: hidden;
+    transition:
+        max-height 240ms ease,
+        margin-bottom 240ms ease,
+        opacity 160ms ease,
+        visibility 0s;
+}
+
+/* The open list takes the whole column, from the page's top padding down to
+   the composer: the space above the header goes, and the header folds up and
+   fades, its two 24px gaps given back with it. Closing brings both back the
+   same way. */
 .happy-agent-create-task[data-home-cards]:has(.happy-home-cards[data-expanded])
     > .happy-agent-create-task__spacer {
     flex-grow: 0;
 }
 
+.happy-agent-create-task[data-home-cards]:has(.happy-home-cards[data-expanded])
+    > .happy-agent-create-task__header {
+    max-height: 0;
+    margin-bottom: -48px;
+    opacity: 0;
+    /* Out of reach once folded, the scene's replay button included. */
+    visibility: hidden;
+    transition:
+        max-height 240ms ease,
+        margin-bottom 240ms ease,
+        opacity 160ms ease,
+        visibility 0s 240ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .happy-agent-create-task__spacer {
+    .happy-agent-create-task__spacer,
+    .happy-agent-create-task[data-home-cards] > .happy-agent-create-task__header {
         transition: none;
     }
 }
