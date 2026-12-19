@@ -623,6 +623,7 @@ import {
 } from "./taskRepositories";
 import { sidebarReadAheadRows } from "./sidebarReadAhead";
 import {
+    SIDEBAR_LAYOUT_MENU_REMOVE,
     SIDEBAR_LAYOUT_RECENTS_SECTION,
     SPACE_MENU_ICONS_ADD,
     SPACE_MENU_LIST_ADD,
@@ -1525,6 +1526,8 @@ export interface AppHappyAgentViewProps {
     ): boolean;
     /** Removes every history visit to a file tab that the reader closed. */
     onFileClose(happyAgentId: string, groupId: string, path: string): void;
+    /** Closes a group on screen and drops it from Back/Forward history. */
+    onGroupClose?(happyAgentId: string, groupId: string): void;
     /**
      * Addresses a file tab over the session currently visible in its workspace.
      * An absent chat is the empty-workspace form of the same destination.
@@ -5789,6 +5792,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : workspace.projectArchive(owner.project.id)
         ).catch(() => undefined);
     };
+    // A task or bot taken out of the sidebar closes on screen too, as does
+    // one of its subtasks being read: nothing is left to say where it stands.
+    const sidebarRemovedClose = (rowId: string): void => {
+        const row = happyAgentItemParse(rowId);
+        const groupId = props.groupId;
+        if (
+            !active ||
+            row.happyAgentId !== active.id ||
+            props.happyAgentId !== active.id ||
+            props.surfaceId !== undefined ||
+            groupId === undefined
+        )
+            return;
+        const root = [...active.bots, ...tasksShown(active)].find(
+            (entry) => entry.workspaceId === row.id,
+        );
+        if (!root) return;
+        const shown =
+            root.workspaceId === groupId ||
+            happyAgentBotSubtasks([root]).some((task) => task.workspaceId === groupId);
+        if (shown) props.onGroupClose?.(active.id, groupId);
+    };
     const rowSelect = (id: string): void => {
         const entry = messagingEntryOf(id);
         if (entry) {
@@ -6147,8 +6172,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     sidebarShareOf(layoutKey)?.();
                     return;
                 }
-                if (layoutKey && sidebarLayoutMenuSelect(sidebarLayoutStore, layoutKey, actionId))
+                if (layoutKey && sidebarLayoutMenuSelect(sidebarLayoutStore, layoutKey, actionId)) {
+                    if (actionId === SIDEBAR_LAYOUT_MENU_REMOVE) sidebarRemovedClose(item.id);
                     return;
+                }
                 rowMenuSelect(item, actionId);
             }}
             // The Bots heading's menu of hidden bots puts one, or all, back.

@@ -1289,6 +1289,9 @@ function HappyAgentWorkspaceLayout() {
                     void router.load({ action: { type: "REPLACE" } });
                 return changed;
             }}
+            onGroupClose={(happyAgentId, groupId) =>
+                happyAgentRouterGroupForget(router, happyAgentId, groupId)
+            }
             onFileClose={(happyAgentId, groupId, path) => {
                 // The route helper owns history repair; the surface owns the
                 // tab bytes and closes those immediately after this callback.

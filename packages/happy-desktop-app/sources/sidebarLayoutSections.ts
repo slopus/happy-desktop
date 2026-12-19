@@ -164,7 +164,8 @@ export function sidebarLayoutView(
 const MENU_PIN = "layout:pin";
 const MENU_PIN_ICON = "layout:pin-icon";
 const MENU_UNPIN = "layout:unpin";
-const MENU_REMOVE = "layout:remove";
+/** Takes the row out of the sidebar; the app also closes it if it is on screen. */
+export const SIDEBAR_LAYOUT_MENU_REMOVE = "layout:remove";
 /** Opens the Share dialog for the row's Happy Space or automaton. */
 export const SIDEBAR_LAYOUT_MENU_SHARE = "layout:share";
 
@@ -231,7 +232,7 @@ export function sidebarLayoutMenuItems(
             ? ([
                   {
                       kind: "item",
-                      id: MENU_REMOVE,
+                      id: SIDEBAR_LAYOUT_MENU_REMOVE,
                       label: "Remove from sidebar",
                       icon: "close",
                   },
@@ -253,7 +254,7 @@ export function sidebarLayoutMenuSelect(
     if (actionId === MENU_PIN) store.itemPin(key, "list");
     else if (actionId === MENU_PIN_ICON) store.itemPin(key, "icons");
     else if (actionId === MENU_UNPIN) store.itemUnpin(key);
-    else if (actionId === MENU_REMOVE) store.itemRemove(key);
+    else if (actionId === SIDEBAR_LAYOUT_MENU_REMOVE) store.itemRemove(key);
     else return false;
     return true;
 }
