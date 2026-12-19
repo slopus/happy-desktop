@@ -3,6 +3,7 @@ import {
     COMPOSER_QUOTE_MAX_LENGTH,
     composerQuoteOf,
     composerQuoteRefusal,
+    composerQuoteTextClip,
     type ComposerMentionSubject,
     type ComposerMessageQuote,
     type ComposerSnapshot,
@@ -582,12 +583,24 @@ export function ConversationDock(props: ConversationDockProps) {
                                 setQuoteEditor((open) => {
                                     // A passage the transcript has stopped drawing,
                                     // as it does far out of view, leaves its editor
-                                    // where it last stood.
+                                    // where it last stood; drawn anew, its words
+                                    // are found where they were, as a waiting
+                                    // quote's are.
+                                    if (open?.kind === "add" && open.range.collapsed) {
+                                        const range = quoteSources?.passageAt(
+                                            open.capture.source,
+                                            composerQuoteTextClip(
+                                                open.capture.text,
+                                                open.capture.codeBlock,
+                                            ),
+                                        );
+                                        return range
+                                            ? { ...open, range, anchor: quoteAnchorOf(range) }
+                                            : open;
+                                    }
                                     const anchor =
                                         open?.kind === "add"
-                                            ? open.range.collapsed
-                                                ? undefined
-                                                : quoteAnchorOf(open.range)
+                                            ? quoteAnchorOf(open.range)
                                             : open && quoteSources?.anchorOf(open.quoteId);
                                     return open &&
                                         anchor &&

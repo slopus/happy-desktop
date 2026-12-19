@@ -102,6 +102,11 @@ export type QuoteSources = {
     focus(by: "row" | "passage" | "editor", quoteId: string | undefined): void;
     /** The waiting passage under a point of the viewport, if any. */
     at(x: number, y: number): string | undefined;
+    /**
+     * A passage not yet quoted, at its range of its message as drawn now, once
+     * that range still reads as its words, as a waiting quote's is found again.
+     */
+    passageAt(source: ComposerQuoteSource, text: string): Range | undefined;
     anchorOf(quoteId: string): QuoteAnchor | undefined;
     /** Where a passage is against what its transcript shows, when it is drawn. */
     where(quoteId: string): "above" | "below" | "visible" | undefined;
@@ -233,14 +238,12 @@ export function quoteSourcesCreate(): QuoteSources {
      * The drawn body of a quoted message. Looked up only for a quote, so a
      * transcript with nothing quoted keeps no record of its bodies at all.
      */
-    const bodyOf = (quote: QuoteSourceQuote): Element | undefined =>
-        (quote.source &&
-            root?.querySelector(
-                `[${QUOTE_SOURCE_ATTRIBUTE}="${CSS.escape(quote.source.messageId)}"]`,
-            )) ??
+    const bodyOf = (source: ComposerQuoteSource | undefined): Element | undefined =>
+        (source &&
+            root?.querySelector(`[${QUOTE_SOURCE_ATTRIBUTE}="${CSS.escape(source.messageId)}"]`)) ??
         undefined;
 
-    const bind = (quote: QuoteSourceQuote, body = bodyOf(quote)): void => {
+    const bind = (quote: QuoteSourceQuote, body = bodyOf(quote.source)): void => {
         const range = body && quoteRangeAt(body, quote.source!.start, quote.source!.end);
         if (range && quoteTextMatches(range.toString(), quote.text)) {
             ranges.set(quote.id, range);
@@ -262,7 +265,7 @@ export function quoteSourcesCreate(): QuoteSources {
 
     /** The whole message a quote came from, while it is drawn. */
     const messageRangeOf = (quote: QuoteSourceQuote): Range | undefined => {
-        const body = bodyOf(quote);
+        const body = bodyOf(quote.source);
         if (!body) return undefined;
         const range = body.ownerDocument.createRange();
         range.selectNodeContents(body);
@@ -389,6 +392,11 @@ export function quoteSourcesCreate(): QuoteSources {
                 if (textRects(range).some((rect) => inside(rect, x, y))) return quote.id;
             }
             return undefined;
+        },
+        passageAt(source, text) {
+            const body = bodyOf(source);
+            const range = body && quoteRangeAt(body, source.start, source.end);
+            return range && quoteTextMatches(range.toString(), text) ? range : undefined;
         },
         anchorOf(quoteId) {
             const range = found(quoteId);
