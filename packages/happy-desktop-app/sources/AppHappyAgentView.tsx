@@ -588,11 +588,11 @@ import { HappyAgentPipelinesSurface } from "./views/HappyAgentPipelinesSurface";
 import {
     AUTOMATA_NONE,
     AUTOMATA_ITEM,
-    automataShown,
     automataSidebarItems,
     automatonRowId,
     automatonRowParse,
     HappyAgentAutomatonSurface,
+    HappyAgentAutomationsSurface,
     type HappyAgentAutomatonLinks,
 } from "./views/HappyAgentAutomataSurface";
 import { useFeatureAvailable } from "./featureAvailable";
@@ -1618,6 +1618,10 @@ export interface AppHappyAgentViewProps {
     pipelineRunId?: string;
     /** Addresses one pipeline run on one server. */
     onPipelineRunOpen?(happyAgentId: string, runId: string): void;
+    /** Whether the URL addresses every automation on the addressed Happy Cloud server. */
+    automationsOpen?: boolean;
+    /** Addresses one server's automations. */
+    onAutomationsOpen?(happyAgentId: string): void;
     /** The automaton the URL opens on the addressed Happy Cloud server. */
     automatonId?: string;
     /** Addresses one automaton on one server. */
@@ -5837,18 +5841,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             props.onPipelinesOpen?.(active?.id ?? props.happyAgentId);
             return;
         }
-        // Automations opens the first automaton, which unfolds the
-        // rest under it. Only the Chief of Staff makes automata: with
-        // none, the row writes the request into that conversation's
-        // draft and opens it.
+        // Automations opens its own page, every automation on the server.
         if (id === AUTOMATA_ITEM) {
-            const first = automataShown(automata)[0];
-            if (first) sidebarLayoutOpened(automatonRowId(first.id));
-            if (first) props.onAutomatonOpen?.(active?.id ?? props.happyAgentId, first.id);
-            else
-                void active?.session?.workspace
-                    .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
-                    .catch(() => undefined);
+            props.onAutomationsOpen?.(active?.id ?? props.happyAgentId);
             return;
         }
         const automatonId = automatonRowParse(id);
@@ -6005,27 +6000,29 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       ? INBOX_ITEM
                       : props.automatonId !== undefined
                         ? automatonRowId(props.automatonId)
-                        : props.spacesOpen && spaces
-                          ? props.spaceId
-                              ? spaceRowId(props.spaceId)
-                              : ARTIFACTS_ITEM
-                          : props.artifactsOpen
-                            ? ARTIFACTS_ITEM
-                            : props.pipelinesOpen && pipelinesAvailable
-                              ? PIPELINES_ITEM
-                              : props.feedOpen
-                                ? FEED_ITEM
-                                : props.surfaceId === undefined && props.groupId
-                                  ? happyAgentItemId(
-                                        props.happyAgentId,
-                                        activeRowId(
-                                            active?.bots ?? [],
-                                            active === undefined ? [] : tasksShown(active),
-                                            props.groupId,
-                                            props.chatId,
-                                        ),
-                                    )
-                                  : ""
+                        : props.automationsOpen
+                          ? AUTOMATA_ITEM
+                          : props.spacesOpen && spaces
+                            ? props.spaceId
+                                ? spaceRowId(props.spaceId)
+                                : ARTIFACTS_ITEM
+                            : props.artifactsOpen
+                              ? ARTIFACTS_ITEM
+                              : props.pipelinesOpen && pipelinesAvailable
+                                ? PIPELINES_ITEM
+                                : props.feedOpen
+                                  ? FEED_ITEM
+                                  : props.surfaceId === undefined && props.groupId
+                                    ? happyAgentItemId(
+                                          props.happyAgentId,
+                                          activeRowId(
+                                              active?.bots ?? [],
+                                              active === undefined ? [] : tasksShown(active),
+                                              props.groupId,
+                                              props.chatId,
+                                          ),
+                                      )
+                                    : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -6866,6 +6863,39 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 </>
             );
 
+        // Every automation on the addressed Happy Cloud server. Only the Chief
+        // of Staff makes them: asking for one writes the request into that
+        // conversation's draft and opens it.
+        if (props.automationsOpen && active?.session) {
+            const session = active.session;
+            const serverAutomata = session.automata?.();
+            if (!serverAutomata)
+                return (
+                    <EmptyState
+                        description="This server does not run automations."
+                        icon="zap"
+                        size="panel"
+                        title="No automations here"
+                    />
+                );
+            return (
+                <HappyAgentAutomationsSurface
+                    automata={serverAutomata}
+                    clock={session.clock}
+                    team={session.team?.()}
+                    onAutomationOpen={(automatonId) => {
+                        sidebarLayoutOpened(automatonRowId(automatonId));
+                        props.onAutomatonOpen?.(active.id, automatonId);
+                    }}
+                    onAutomationCreate={() =>
+                        void session.workspace
+                            .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
+                            .catch(() => undefined)
+                    }
+                />
+            );
+        }
+
         // An automaton belongs to the addressed Happy Cloud server, as its
         // pipelines do. Its page is its canvas and its chat, never its transcript.
         if (props.automatonId !== undefined && active?.session) {
@@ -7656,6 +7686,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                             props.spaceId,
                                                             props.spacePreview,
                                                             props.pipelinesOpen,
+                                                            props.automationsOpen,
                                                             props.botCreateOpen,
                                                             props.taskCreateOpen,
                                                             props.bugReportCreateOpen,

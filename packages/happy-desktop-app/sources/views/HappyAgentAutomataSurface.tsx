@@ -33,6 +33,7 @@ import {
     ComposerModelControl,
     EmptyState,
     HappyAgentAutomatonPage,
+    HappyAgentAutomationsPage,
     HappyAgentBotSettingsDialog,
     type FileLinkOpenHandler,
     type GenUiActionHandler,
@@ -287,6 +288,47 @@ const AUTOMATA_SIDEBAR_ITEM: SidebarItem = {
     label: "Automations",
     reorderable: false,
 };
+
+/**
+ * Every automation on one Happy Cloud server, as the sidebar's Automations row
+ * opens them: the list stays current on its own from the server's automata.
+ */
+export function HappyAgentAutomationsSurface(props: {
+    readonly automata: HappyAgentAutomata;
+    readonly clock: HappyAgentClockStore;
+    /** The team the connection holds, which names who may see a private automaton. */
+    readonly team?: HappyAgentTeamRoster | undefined;
+    onAutomationOpen(id: HappyAgentAutomatonId): void;
+    /** Asks the Chief of Staff for one, which alone makes automata. */
+    onAutomationCreate?(): void;
+}) {
+    const list = props.automata.list();
+    const snapshot = useSyncExternalStore(list.subscribe, list.get, list.get);
+    const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
+    const shown = automataShown(snapshot);
+    return (
+        <HappyAgentAutomationsPage
+            automations={shown.map((automaton) => {
+                const audience = automatonAudience(automaton, props.team);
+                return {
+                    id: automaton.id,
+                    name: automaton.name,
+                    status: automaton.status,
+                    ...automatonFace(automaton),
+                    ...(audience ? { audience } : {}),
+                };
+            })}
+            error={snapshot.error?.message ?? null}
+            loading={snapshot.loading && shown.length === 0}
+            now={now}
+            onAutomationOpen={(id) => {
+                const automaton = shown.find((entry) => entry.id === id);
+                if (automaton) props.onAutomationOpen(automaton.id);
+            }}
+            {...(props.onAutomationCreate ? { onAutomationCreate: props.onAutomationCreate } : {})}
+        />
+    );
+}
 
 /**
  * Where what an automaton's chat and canvas link to opens: the page has no
