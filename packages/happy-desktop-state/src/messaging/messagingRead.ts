@@ -297,6 +297,8 @@ export interface MessagingPage {
     readonly reactions: ReadonlyMap<HappyMessagingMessageId, HappyMessageReactions>;
     readonly nextBeforeSeq: number | null;
     readonly nextAfterSeq: number | null;
+    /** The previews of the page's links, as the server wrote them. */
+    readonly linkPreviews: unknown;
 }
 
 export function messagingPageRead(value: unknown): MessagingPage {
@@ -315,5 +317,6 @@ export function messagingPageRead(value: unknown): MessagingPage {
         reactions,
         nextBeforeSeq: seqOf(page?.nextBeforeSeq),
         nextAfterSeq: seqOf(page?.nextAfterSeq),
+        linkPreviews: page?.linkPreviews,
     };
 }

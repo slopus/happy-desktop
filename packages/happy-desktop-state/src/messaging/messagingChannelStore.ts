@@ -261,6 +261,8 @@ export interface HappyMessagingChannelStoreDeps {
     readonly list?: HappyMessagingStoreWriter;
     readonly now?: () => number;
     readonly fileSave?: (data: Blob, name: string) => void;
+    /** Told the link previews each read of messages carried, before its messages are shown. */
+    readonly linkPreviewsRead?: (values: unknown) => void;
 }
 
 /** One change this window asked for, held over the channel until the server answers. */
@@ -799,6 +801,11 @@ export function happyMessagingChannelStoreCreate(
         republish({ status: "missing", draftAttachments: [] });
     };
 
+    /* What a page carried besides its messages, handed on before they are published. */
+    const pageCarried = (page: MessagingPage): MessagingPage => {
+        deps.linkPreviewsRead?.(page.linkPreviews);
+        return page;
+    };
     /** One page, or `undefined` when the reader can't see the channel. */
     const pageRead = (
         signal: AbortSignal,
@@ -821,8 +828,8 @@ export function happyMessagingChannelStoreCreate(
                     `limit=${String(options.limit)}`,
                 ].join("&");
                 try {
-                    return messagingPageRead(
-                        await deps.request("GET", `${path}/messages?${query}`),
+                    return pageCarried(
+                        messagingPageRead(await deps.request("GET", `${path}/messages?${query}`)),
                     );
                 } catch (error) {
                     if (happyMessagingMissing(error)) return undefined;
@@ -1758,10 +1765,12 @@ export function happyMessagingChannelStoreCreate(
             if (!authoritative.has(messageId)) {
                 let page: MessagingPage | undefined;
                 try {
-                    page = messagingPageRead(
-                        await deps.request(
-                            "GET",
-                            `${path}/messages?aroundId=${encodeURIComponent(messageId)}&limit=${String(PAGE_LIMIT)}`,
+                    page = pageCarried(
+                        messagingPageRead(
+                            await deps.request(
+                                "GET",
+                                `${path}/messages?aroundId=${encodeURIComponent(messageId)}&limit=${String(PAGE_LIMIT)}`,
+                            ),
                         ),
                     );
                 } catch (error) {

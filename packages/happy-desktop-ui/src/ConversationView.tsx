@@ -114,6 +114,7 @@ import type { HappyAgentUserInputAnswerMap } from "./HappyAgentUserInputPrompt";
 import { ScrollArea } from "./Scrollbar";
 import { toolCallStillGlyph } from "./toolCallStillGlyph";
 import { RetainedViewUnreadyContext } from "./RetainedViews";
+import { MessageListRevealHoldMark } from "./messageListRevealHold";
 import { WindowOverlay } from "./WindowOverlay";
 import { conversationMediaRunRows, conversationMediaRuns } from "./conversationMediaRuns";
 import { conversationInlineLayouts } from "./conversationInlineLayouts";
@@ -899,6 +900,13 @@ export function ConversationView(props: ConversationViewProps) {
         entry.message.deleted !== true
             ? messageLinkPreviewUrl(entry.message.text)
             : undefined;
+    /* A link whose preview is not read yet; one the reads carried is drawn at its size at once. */
+    const linkPreviewPending = (entry: ConversationEntry) => {
+        const url = props.linkPreviews === undefined ? undefined : linkPreviewUrlOf(entry);
+        if (url === undefined || artifactPreviewOf(entry) !== undefined) return false;
+        const state = props.linkPreviews?.get(url);
+        return state === undefined || state.status === "loading";
+    };
     const linkPreviewOf = (entry: ConversationEntry | undefined) => {
         const url = props.linkPreviews === undefined ? undefined : linkPreviewUrlOf(entry);
         const state = url === undefined ? undefined : props.linkPreviews?.get(url);
@@ -1486,6 +1494,7 @@ export function ConversationView(props: ConversationViewProps) {
                                             : undefined,
                                     )}
                                     {...(inlinePage ? { inlinePage: inlinePage.props } : {})}
+                                    {...(linkPreviewPending(entry) ? { revealHeld: true } : {})}
                                     errorAssistance={errorAssistanceFor(entry)}
                                     failure={failureFor(entry)}
                                     onErrorAssistanceRequest={props.onErrorAssistanceRequest}
@@ -1675,14 +1684,19 @@ export function ConversationView(props: ConversationViewProps) {
 const ConversationRow = memo(function ConversationRow(
     props: Omit<ConversationEntryViewProps, "onRowExpandedChange"> & {
         readonly onEntryExpandedChange: (entry: ConversationEntry, expanded: boolean) => void;
+        /** Its size waits on something still being read: the list is not shown before it. */
+        readonly revealHeld?: boolean;
     },
 ) {
-    const { onEntryExpandedChange, ...entryProps } = props;
+    const { onEntryExpandedChange, revealHeld, ...entryProps } = props;
     return (
-        <ConversationEntryView
-            {...entryProps}
-            onRowExpandedChange={(expanded) => onEntryExpandedChange(props.entry, expanded)}
-        />
+        <>
+            <ConversationEntryView
+                {...entryProps}
+                onRowExpandedChange={(expanded) => onEntryExpandedChange(props.entry, expanded)}
+            />
+            {revealHeld ? <MessageListRevealHoldMark /> : null}
+        </>
     );
 });
 

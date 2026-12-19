@@ -1216,6 +1216,11 @@ export const messageHistoryResponseSchema = Type.Object({
      * left out. Absent on older daemons.
      */
     artifacts: Type.Optional(Type.Array(artifactSchema)),
+    /**
+     * The previews the server holds of the links people's messages here carry, each as
+     * `GET /v0/link-previews` answers for it, by its `url`. Absent on older daemons.
+     */
+    linkPreviews: Type.Optional(Type.Array(Type.Unknown())),
 });
 
 /** `GET /v0/agents/:agentId/messages` */
