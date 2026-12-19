@@ -5,13 +5,15 @@ import { moduleSpecifiersParse } from "./moduleSpecifiersParse.mjs";
 const root = new URL("../src/", import.meta.url).pathname;
 const files = walk(root).filter((path) => path.endsWith(".ts"));
 const failures: string[] = [];
-// happy-desktop-client, Desktop's own copy of the client, declares the transport contract; Yjs is the
+// happy-desktop-i18n is the window's one language and its catalogs, which the
+// locale store switches; happy-desktop-client, Desktop's own copy of the client, declares the transport contract; Yjs is the
 // framework-independent value type used by Notes; picomatch's POSIX entry is
 // the dependency-free glob matcher behind the Changes tiers. TypeBox validates
 // the client's explicit wire schemas at the transport boundary, and composes
 // the whole message from them where the client publishes only its parts.
 const allowedExternalSpecifiers = new Set([
     "happy-desktop-client",
+    "happy-desktop-i18n",
     "@sinclair/typebox",
     "@sinclair/typebox/value",
     "picomatch/posix",

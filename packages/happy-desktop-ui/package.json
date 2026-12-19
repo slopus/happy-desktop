@@ -47,6 +47,7 @@
         "@tanstack/react-virtual": "^3.14.6",
         "beautiful-mermaid": "1.1.3",
         "es-module-lexer": "2.3.0",
+        "happy-desktop-i18n": "workspace:*",
         "happy-desktop-state": "workspace:*",
         "katex": "^0.19.0",
         "mdast-util-math": "^3.0.0",

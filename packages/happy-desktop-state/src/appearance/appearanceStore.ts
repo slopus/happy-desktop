@@ -1,3 +1,4 @@
+import type { LocaleStore } from "../locale/localeStore.js";
 import { customThemeEqual, type CustomTheme, type ThemePalette } from "./customTheme.js";
 import {
     libraryThemeCustom,
@@ -79,6 +80,13 @@ export interface AppearanceSnapshot {
 export interface AppearanceStore {
     /** Modes supported by the host, fixed for this store's lifetime. */
     readonly supportedModes: readonly ThemeMode[];
+    /**
+     * The window's language, which settings show beside the theme. It is its
+     * own store, handed over by the host that owns it so the surfaces that
+     * already receive the appearance can offer it; absent where the host keeps
+     * no language choice.
+     */
+    readonly locale?: LocaleStore;
     get(): AppearanceSnapshot;
     subscribe(listener: () => void): () => void;
     /**
@@ -151,6 +159,8 @@ export interface AppearanceStoreOptions {
     /** Injected subscription to platform appearance changes; returns an unsubscribe. */
     readonly systemAppearanceSubscribe?: (listener: () => void) => () => void;
     readonly onOutput?: (output: AppearanceOutput) => void;
+    /** The window's language store, offered through `AppearanceStore.locale`. */
+    readonly locale?: LocaleStore;
 }
 
 function browserSystemAppearance(): "dark" | "light" {
@@ -282,6 +292,7 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
 
     const store: AppearanceStore = {
         supportedModes,
+        ...(options.locale ? { locale: options.locale } : {}),
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);

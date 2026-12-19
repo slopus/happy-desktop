@@ -1,0 +1,18 @@
+{
+    "name": "happy-desktop-i18n",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc --project tsconfig.json",
+        "format": "oxfmt --write .",
+        "format:check": "oxfmt --check .",
+        "lint": "oxlint ."
+    },
+    "devDependencies": {
+        "typescript": "^7.0.2"
+    }
+}

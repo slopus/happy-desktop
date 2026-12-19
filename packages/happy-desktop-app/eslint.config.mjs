@@ -9,6 +9,7 @@ import globals from "globals";
 import layoutPolicy from "../../eslint/layout-policy.mjs";
 import reactPolicy from "../../eslint/react-policy.mjs";
 import themePolicy from "../../eslint/theme-policy.mjs";
+import i18nPolicy from "../../eslint/i18n-policy.mjs";
 
 const common = {
     plugins: { "happy-layout": layoutPolicy, "happy-react": reactPolicy },
@@ -91,6 +92,19 @@ export default defineConfig(
             "happy-theme/no-direct-color": "error",
             "happy-theme/theme-color-variables-only": "error",
             "happy-theme/theme-color-variable-references-only": "error",
+        },
+    },
+    {
+        /* Every word shown comes from the happy-desktop-i18n catalog, and every
+           date and number is formatted in the language the person chose. */
+        files: ["sources/**/*.{ts,tsx}"],
+        ignores: [],
+        plugins: { "happy-i18n": i18nPolicy },
+        rules: {
+            "happy-i18n/no-raw-text": "error",
+            "happy-i18n/no-fixed-locale": "error",
+            "happy-i18n/no-module-scope-messages": "error",
+            "happy-i18n/require-i18n-exception-reason": "error",
         },
     },
 );

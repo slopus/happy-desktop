@@ -5,6 +5,7 @@ import type {
     HappyAgentNewSessionStart,
     HappyAgentPermissionMode,
 } from "happy-desktop-state";
+import { LOCALE_NATIVE_NAMES, LOCALES, t, type Locale } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { ComposerModelControl, type ComposerModelControlProps } from "../../ComposerModelControl";
@@ -33,7 +34,18 @@ export type HappyAgentScrollbarVisibilityChoice = "always" | "automatic";
 /** Where a clicked web link opens: the side panel's browser tab, or the machine's browser. */
 export type HappyAgentLinkOpenPlacementChoice = "panel" | "browser";
 
+export type HappyAgentLanguageChoice = "system" | Locale;
+
 export type HappyAgentGeneralSettingsProps = {
+    /**
+     * The window's language: what the person chose, the language `system`
+     * resolves to, and how to choose. Absent where the host keeps no choice.
+     */
+    language?: {
+        readonly preference: HappyAgentLanguageChoice;
+        readonly systemLocale: Locale;
+        readonly onChange: (preference: HappyAgentLanguageChoice) => void;
+    };
     appearance: HappyAgentAppearanceChoice;
     appearanceModes?: readonly HappyAgentAppearanceChoice[];
     /** The person's saved themes on this server, offered by name after the built-in ones. */
@@ -201,6 +213,37 @@ const linkOpenSegments = [
     { value: "browser", label: "Browser" },
 ];
 
+/** The language picker: the platform's language first, then each language by its own name. */
+function languageRow(language: NonNullable<HappyAgentGeneralSettingsProps["language"]>) {
+    const words = t().common.language;
+    return (
+        <FormRow
+            control={
+                <Select
+                    aria-label={words.title}
+                    onValueChange={(value) => language.onChange(value as HappyAgentLanguageChoice)}
+                    options={[
+                        {
+                            value: "system",
+                            label: words.systemWith({
+                                language: LOCALE_NATIVE_NAMES[language.systemLocale],
+                            }),
+                        },
+                        ...LOCALES.map((locale) => ({
+                            value: locale,
+                            label: LOCALE_NATIVE_NAMES[locale],
+                        })),
+                    ]}
+                    size="small"
+                    value={language.preference}
+                />
+            }
+            description={words.description}
+            label={words.title}
+        />
+    );
+}
+
 /**
  * The General category: how the window looks, and what a new session on this
  * machine starts with. The model list is the daemon's catalog, so the picker
@@ -222,6 +265,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                 </Banner>
             ) : null}
             <HappyAgentSettingsSection title="Appearance">
+                {props.language ? languageRow(props.language) : null}
                 <FormRow
                     control={
                         props.appearanceThemes !== undefined &&

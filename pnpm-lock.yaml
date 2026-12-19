@@ -97,6 +97,9 @@ importers:
       '@tanstack/react-router':
         specifier: ^1.170.18
         version: 1.170.18(react-dom@19.2.7(patch_hash=14e2cfa7d72d4064e573a384fedfcdcc7589b6d08ab00ac90e41ef11f9496979)(react@19.2.7))(react@19.2.7)
+      happy-desktop-i18n:
+        specifier: workspace:*
+        version: link:../happy-desktop-i18n
       happy-desktop-state:
         specifier: workspace:*
         version: link:../happy-desktop-state
@@ -256,6 +259,9 @@ importers:
       happy-desktop-app:
         specifier: workspace:*
         version: link:../happy-desktop-app
+      happy-desktop-i18n:
+        specifier: workspace:*
+        version: link:../happy-desktop-i18n
       happy-desktop-state:
         specifier: workspace:*
         version: link:../happy-desktop-state
@@ -327,6 +333,12 @@ importers:
         specifier: ^4.1.10
         version: 4.1.10(@types/node@26.1.1)(@vitest/browser-playwright@4.1.10)(esbuild@0.28.1)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.2.0))(tsx@4.23.0)(yaml@2.9.0)
 
+  packages/happy-desktop-i18n:
+    devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/happy-desktop-state:
     dependencies:
       '@noble/hashes':
@@ -338,6 +350,9 @@ importers:
       happy-desktop-client:
         specifier: workspace:*
         version: link:../happy-desktop-client
+      happy-desktop-i18n:
+        specifier: workspace:*
+        version: link:../happy-desktop-i18n
       mediabunny:
         specifier: 1.66.5
         version: 1.66.5
@@ -423,6 +438,9 @@ importers:
       es-module-lexer:
         specifier: 2.3.0
         version: 2.3.0
+      happy-desktop-i18n:
+        specifier: workspace:*
+        version: link:../happy-desktop-i18n
       happy-desktop-state:
         specifier: workspace:*
         version: link:../happy-desktop-state
