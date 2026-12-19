@@ -123,6 +123,7 @@ import {
     type HappyAgentWorkspaceSnapshot,
     type HappyAgentWorkspaceStore,
     type HappyCloudInviteSnapshot,
+    type HappyCloudOnboardingChatAvatar,
     type HappyDesktopMobileStep,
     type HappyMobileOnboardingSnapshot,
     type HappyMobileOnboardingStore,
@@ -157,6 +158,7 @@ import type {
     DesktopCloudConnectSurface,
 } from "./desktopCloudConnectStore";
 import type { DesktopWaysStore } from "./desktopWaysStore";
+import { desktopCloudOnboardingChatCompleted } from "./desktopCloudOnboardingChatCompleted";
 import type {
     DesktopCloudInviteJoinFailure,
     DesktopCloudInviteReport,
@@ -311,6 +313,7 @@ export interface DesktopScreensSource {
      */
     readonly cloudConnect?: {
         get(): CloudConnectView | undefined;
+        chat: DesktopCloudConnectStore["chat"];
         subscribe(listener: () => void): () => void;
         surface(): DesktopCloudConnectSurface;
     };
@@ -482,7 +485,7 @@ function cloudStepOf(view: CloudConnectView): AnalyticsGettingInStep | null | un
             return view.waitlist?.joined ? "waitlist" : "create_server";
         // The onboarding chat makes the server, in the name form's place.
         case "chat":
-            return "create_server";
+            return "interview";
         case "deviceCode":
         case "deviceClaimed":
         case "deviceSigningIn":
@@ -3437,8 +3440,11 @@ export function desktopAnalyticsCreate(options: {
                 // reader's onboarding even with no gate shown here; one a
                 // finished reader sends again on a start is neither.
                 if (walk.startedAt === undefined && !first) return;
+                // A server made in the onboarding chat says whose face it showed.
+                const interviewAvatar = desktopCloudOnboardingChatCompleted(happyAgentId)?.avatar;
                 track(happyAgentId, "onboarding_completed", {
                     part: walk.organization ? "organization" : "person",
+                    ...(interviewAvatar ? { interview_avatar: interviewAvatar } : {}),
                     // Read from the answer alone: the reader's own Chief of Staff, or home.
                     lands_on: landing ? "chief_of_staff" : "home",
                     ...(walk.startedAt === undefined
@@ -4202,6 +4208,8 @@ export function desktopAnalyticsCreate(options: {
             const sentAt = new Map<AnalyticsScreen, number>();
             /** The step on the way in last on top, likewise. */
             let gettingIn: AnalyticsGettingInStep | undefined;
+            /** Waiting for the onboarding chat's first read, to know its face. */
+            let interviewUnsubscribe: (() => void) | undefined;
             const forget = (): void => {
                 arrival = undefined;
                 sentAt.clear();
@@ -4219,6 +4227,8 @@ export function desktopAnalyticsCreate(options: {
              * own welcome.
              */
             const gettingInCheck = (): void => {
+                interviewUnsubscribe?.();
+                interviewUnsubscribe = undefined;
                 // An invitation stands over the way in, its own step once per
                 // arrival; what is under it arrives again once it is gone.
                 const invite = source.invite?.get();
@@ -4243,9 +4253,23 @@ export function desktopAnalyticsCreate(options: {
                       }
                     | undefined;
                 const cloud = source.cloudConnect?.get();
+                let avatar: HappyCloudOnboardingChatAvatar | undefined;
                 if (cloud !== undefined) {
                     const step = cloudStepOf(cloud);
                     if (step === undefined) return;
+                    // The chat is on screen once its first read answered,
+                    // with the face the server assigned it.
+                    if (step === "interview" && step !== gettingIn) {
+                        const chat = source.cloudConnect!.chat();
+                        const read = chat?.get();
+                        if (!read?.loaded) {
+                            interviewUnsubscribe = chat?.subscribe(() => {
+                                if (chat.get().loaded) check();
+                            });
+                            return;
+                        }
+                        avatar = read.avatar;
+                    }
                     if (step !== null)
                         next = {
                             step,
@@ -4271,6 +4295,7 @@ export function desktopAnalyticsCreate(options: {
                     track(next.subject, "onboarding_step_viewed", {
                         step: next.step,
                         surface: next.surface,
+                        ...(avatar ? { interview_avatar: avatar } : {}),
                         previous_screen: placeArrive(`step_${next.step}`, next.subject, {
                             surface: next.surface,
                         }),
@@ -4402,6 +4427,7 @@ export function desktopAnalyticsCreate(options: {
                 followed?.stop();
                 followed = undefined;
                 cloudUnsubscribe?.();
+                interviewUnsubscribe?.();
                 waysUnsubscribe?.();
                 inviteUnsubscribe?.();
                 localSetupOnTop = () => true;

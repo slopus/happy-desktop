@@ -296,7 +296,11 @@ function PhoneSignedIn() {
     );
 }
 
-function page(
+/**
+ * A gate's title, words, body and picture, as the walkthrough's page draws
+ * them and the onboarding chat's step card draws them too.
+ */
+export function cloudOnboardingStepPage(
     view: CloudOnboardingView,
     serverLabel: string | undefined,
     onConfirm: (id: string) => void,
@@ -632,7 +636,7 @@ function page(
 function cardOffer(
     view: Extract<CloudOnboardingView, { readonly kind: "payment" }>,
     promotion: CloudOnboardingPromotion,
-): ReturnType<typeof page> {
+): ReturnType<typeof cloudOnboardingStepPage> {
     const offer = promotion.offer;
     const title = offer?.headline ?? "Add a card";
     return {
@@ -840,7 +844,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     // The finding whose error the reader opened: told only when asked, never by itself.
     const [errorShown, setErrorShown] = useState<string>();
     const view = props.view;
-    const current = page(view, props.serverLabel, setRemoving, setErrorShown);
+    const current = cloudOnboardingStepPage(view, props.serverLabel, setRemoving, setErrorShown);
     const ai = view.kind === "inference" ? view : undefined;
     const failure = ai?.rows
         .flatMap((row) => row.found ?? [])

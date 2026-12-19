@@ -33,6 +33,12 @@ export const APPEARANCE_THEME_SETTING_KEY = THEME_SETTING_KEY;
 export interface AppearanceThemeSync {
     /** Carries a mode the person picked in this window to the active server. */
     themeUpdate(mode: ThemeMode): void;
+    /**
+     * Carries a mode the person picked for one server to that server, whether
+     * or not it is the one on screen: a server still being set up behind its
+     * onboarding chat is not the active one yet.
+     */
+    connectionThemeUpdate(connectionId: string, mode: ThemeMode): void;
     /** Moves the active server's choice to this device's own entry, or back to the shared one. */
     themeDeviceOnlyUpdate(deviceOnly: boolean): void;
     /** The server whose settings this window shows, as the rail's selection changes. */
@@ -181,17 +187,22 @@ export function appearanceThemeSyncCreate(
         migrate();
         deliver();
     });
-    const write = (choice: ThemeChoice, deviceOnly?: boolean): void => {
-        if (active === undefined) return;
-        const settings = driver.choicesRead(active);
-        driver.choicesUpdate(active, {
+    const writeTo = (connectionId: string, choice: ThemeChoice, deviceOnly?: boolean): void => {
+        const settings = driver.choicesRead(connectionId);
+        driver.choicesUpdate(connectionId, {
             ...settings,
             ...themeChoiceWrite(settings, options.platform, deviceKey, choice, deviceOnly),
         });
     };
+    const write = (choice: ThemeChoice, deviceOnly?: boolean): void => {
+        if (active !== undefined) writeTo(active, choice, deviceOnly);
+    };
     return {
         themeUpdate(mode) {
             write(mode === "midnight" ? "dark" : mode);
+        },
+        connectionThemeUpdate(connectionId, mode) {
+            writeTo(connectionId, mode === "midnight" ? "dark" : mode);
         },
         themeDeviceOnlyUpdate(deviceOnly) {
             if (active === undefined || deviceKey === undefined) return;

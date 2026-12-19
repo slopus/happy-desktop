@@ -1,0 +1,382 @@
+/*
+ * C-410 OnboardingStepCard — the one card every setup step of the onboarding
+ * chat is drawn in. It sits on the onboarding sky and takes its ink; every
+ * colour is an onboarding role, and every dimension is on the 4px grid.
+ *
+ * The frame is 20px from its content on every side (`master-plans/11-design.md`):
+ * the header's tile on the left and top, the rows' end boxes and Later's ink
+ * on the right, the status line's ink at the bottom. Inside it, two columns:
+ * the marks, 44px wide, and the words, 12px after them.
+ *
+ * Band heights, top to bottom, with 16px between bands:
+ *   header   44    the title's line and the why's
+ *   rows     n×56  one rule over each row and one under the last (1px)
+ *   actions  36    the buttons, or the summary that replaces them
+ *   status   20    8px under the actions
+ */
+
+.happy-step-card {
+    --happy-step-card-marks: 44px;
+    --happy-step-card-gutter: 12px;
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    /* The frame's edge is part of the inset: 1px of it, 19px of padding. The
+       last line's ink stops 4px short of its line box, which the bottom gives back. */
+    padding: 19px 19px 15px;
+    border: 1px solid var(--onboarding-panel-edge);
+    border-radius: var(--happy-peer-radius-top, 16px) var(--happy-peer-radius, 16px)
+        var(--happy-peer-radius, 16px) var(--happy-peer-radius-bottom, 16px);
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+    text-align: start;
+}
+
+/* Asked again further down: the whole card steps back. */
+.happy-step-card[data-state="superseded"] {
+    opacity: 0.72;
+}
+
+/* ---- Header ------------------------------------------------------------------ */
+
+.happy-step-card__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--happy-step-card-gutter);
+    height: 44px;
+    margin: 0;
+}
+
+.happy-step-card__tile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--happy-step-card-marks);
+    height: 44px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+    color: var(--onboarding-foreground);
+}
+
+.happy-step-card__words {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-step-card__title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 24px;
+}
+
+.happy-step-card__why {
+    margin: 0;
+    color: var(--onboarding-muted);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+/* One line each, as the header's height promises. */
+.happy-step-card__title,
+.happy-step-card__why,
+.happy-step-card__row-label,
+.happy-step-card__row-detail,
+.happy-step-card__summary-label,
+.happy-step-card__status-text {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ---- Rows -------------------------------------------------------------------- */
+
+.happy-step-card__rows {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    /* Reserved by count: as tall with one row as with all of them. */
+    height: calc(var(--happy-step-card-rows) * 56px + 1px);
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
+    list-style: none;
+}
+
+.happy-step-card__row {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--happy-step-card-gutter);
+    height: 56px;
+    border-top: 1px solid color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
+}
+
+.happy-step-card__row-mark,
+.happy-step-card__waiting-mark,
+.happy-step-card__summary-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--happy-step-card-marks);
+    height: 28px;
+}
+
+.happy-step-card__row-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-step-card__row-label {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-step-card__row-detail {
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-step-card__row-detail[data-tone="problem"] {
+    color: var(--onboarding-problem);
+}
+
+/* One box whatever stands in it, so the words beside it never rewrap. */
+.happy-step-card__row-end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: 96px;
+    height: 28px;
+}
+
+.happy-step-card__row-state {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-size: 13px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.happy-step-card__row-state[data-kind="done"] {
+    color: var(--onboarding-foreground);
+    font-weight: 600;
+}
+
+.happy-step-card__row-state[data-kind="done"] > .happy-icon {
+    color: var(--onboarding-positive);
+}
+
+.happy-step-card__row-state[data-kind="failed"] {
+    color: var(--onboarding-problem);
+}
+
+/* Not in play: the same row in the same place, quieter. */
+.happy-step-card__row[data-quiet] .happy-step-card__row-mark {
+    opacity: 0.56;
+}
+
+.happy-step-card__row[data-quiet] .happy-step-card__row-label {
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-weight: 500;
+}
+
+.happy-step-card__row[data-quiet] .happy-step-card__row-detail {
+    color: color-mix(in srgb, var(--onboarding-foreground) 56%, transparent);
+}
+
+/* ---- Body (a step that is not rows) ------------------------------------------ */
+
+/*
+ * No rule above or under it: what a body holds, such as the code to scan, is a
+ * tile of its own, and a line run across the card beside a tile's edge reads
+ * as a stray hairline. The card's own gap is what sets the body apart.
+ */
+.happy-step-card__body {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-width: 0;
+}
+
+.happy-step-card__body[data-quiet] {
+    opacity: 0.56;
+}
+
+/* ---- Footer: actions or summary, then status ---------------------------------- */
+
+.happy-step-card__footer {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    /* In the words' column. */
+    padding-inline-start: calc(var(--happy-step-card-marks) + var(--happy-step-card-gutter));
+}
+
+.happy-step-card__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+}
+
+/* One width whatever it says, so nothing beside it moves when its words change. */
+.happy-step-card__primary.happy-button {
+    width: 168px;
+}
+
+/* Later's ink ends on the frame's inset; its hover pill reaches past it. */
+.happy-step-card__later.happy-button {
+    margin-inline: auto -14px;
+}
+
+/*
+ * What a step with nothing to press waits for, where its primary would be: a
+ * spinner in the marks column and its words in the words', exactly where the
+ * summary's mark and words then stand, so nothing moves as the step finishes.
+ */
+.happy-step-card__waiting {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--happy-step-card-gutter);
+    margin-inline-start: calc(-1 * (var(--happy-step-card-marks) + var(--happy-step-card-gutter)));
+    color: var(--onboarding-foreground);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+}
+
+.happy-step-card__summary {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--happy-step-card-gutter);
+    height: 36px;
+    margin: 0;
+    /* Its mark stands in the marks column, its words in the words'. */
+    margin-inline-start: calc(-1 * (var(--happy-step-card-marks) + var(--happy-step-card-gutter)));
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+}
+
+.happy-step-card__summary-mark {
+    color: var(--onboarding-muted);
+}
+
+.happy-step-card__summary[data-outcome="done"] .happy-step-card__summary-mark {
+    color: var(--onboarding-positive);
+}
+
+.happy-step-card__summary:not([data-outcome="done"]) .happy-step-card__summary-label {
+    color: var(--onboarding-muted);
+    font-weight: 500;
+}
+
+.happy-step-card__status {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    margin: 0;
+    color: var(--onboarding-muted);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-step-card__status[data-tone="problem"] {
+    color: var(--onboarding-problem);
+}
+
+.happy-step-card__status > .happy-icon,
+.happy-step-card__status > .happy-spinner {
+    flex: none;
+}
+
+/* ---- Controls on the sky ------------------------------------------------------ */
+
+.happy-step-card .happy-spinner {
+    color: currentColor;
+}
+
+.happy-step-card .happy-button[data-variant="primary"] {
+    background: var(--onboarding-foreground);
+    color: var(--onboarding-action-label);
+}
+
+.happy-step-card .happy-button[data-variant="primary"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-action-label) 8%, var(--onboarding-foreground));
+}
+
+/* Not yet: the primary's box, held quietly, so the row to press stands out. */
+.happy-step-card__primary.happy-button:disabled:not([data-loading]) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
+    color: color-mix(in srgb, var(--onboarding-foreground) 56%, transparent);
+    opacity: 1;
+}
+
+.happy-step-card .happy-button[data-variant="primary"] .happy-spinner {
+    color: var(--onboarding-action-label);
+}
+
+.happy-step-card .happy-button[data-variant="secondary"] {
+    border-color: color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
+    background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
+    color: var(--onboarding-foreground);
+}
+
+.happy-step-card .happy-button[data-variant="secondary"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+}
+
+.happy-step-card .happy-button[data-variant="ghost"] {
+    border-radius: var(--happy-radius-pill);
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}
+
+.happy-step-card .happy-button[data-variant="ghost"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+    color: var(--onboarding-foreground);
+}
+
+.happy-step-card .happy-button:focus-visible {
+    outline: 2px solid var(--onboarding-tag);
+    outline-offset: 2px;
+}
+
+/* ---- A step's own form, in the dialog its row opens --------------------------- */
+
+.happy-step-card-sheet {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    min-width: 0;
+}

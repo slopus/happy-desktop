@@ -56,9 +56,10 @@ function isPasteShortcut(event: KeyboardEvent): boolean {
  * hijack. It is typing when a single character was produced without a command
  * modifier and no composition is in flight; it is unclaimed when nothing has
  * already handled the event, no text control has focus, no focused button is
- * being pressed with Space, and no modal is up — while a dialog owns the screen
- * the surface behind it is not where the reader is writing. A control that is
- * not rendered cannot be typed into either.
+ * being pressed with Space, and no modal is up over the control — while a dialog
+ * owns the screen the surface behind it is not where the reader is writing, but
+ * a control inside that dialog is. A control that is not rendered cannot be
+ * typed into either.
  *
  * The button rule is the point of the split: `:focus-visible` cannot tell a
  * clicked button from a tabbed-to one (Chromium reports it for both once a key
@@ -81,8 +82,10 @@ function typingIsUnclaimed(event: KeyboardEvent, control: HTMLElement): boolean 
         // A button answers to Space, but never to paste.
         if (!paste && event.key === " " && target.closest(ACTIVATION_TARGETS)) return false;
     }
-    if (document.querySelector('[data-happy-desktop-ui="modal-overlay"], [role="dialog"]'))
-        return false;
+    for (const modal of document.querySelectorAll(
+        '[data-happy-desktop-ui="modal-overlay"], [role="dialog"]',
+    ))
+        if (!modal.contains(control)) return false;
     return control.isConnected && !control.closest("[inert]") && control.checkVisibility();
 }
 

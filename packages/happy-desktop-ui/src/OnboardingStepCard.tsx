@@ -1,0 +1,389 @@
+import type { CSSProperties, ReactNode } from "react";
+import { Button } from "./Button";
+import { Icon } from "./Icon";
+import { Spinner } from "./Spinner";
+import { Ionicon } from "./vectorIcons/VectorIcon";
+
+/*
+ * C-410 OnboardingStepCard — the one card every setup step of the onboarding
+ * chat is drawn in, and its parts. Four bands in one frame, always in this
+ * order: the header (a mark, the title, one line of why), the rows, the
+ * actions, the status line. A card's height is the sum of its bands, and every
+ * band has one height in every state: the rows are reserved by count, the
+ * actions and the summary that replaces them share one box, and the status
+ * line always says something. So a step that starts, works, fails, finishes
+ * or is left for later changes what its card says and never how tall it is.
+ *
+ * Two columns run through the whole card: the marks (the header's tile, each
+ * row's mark, the summary's check) and the words (title, why, row text,
+ * buttons, status). Props only; see `docs/onboarding-step-cards.md`.
+ */
+
+/** Where a step stands, as its card shows it. */
+export type OnboardingStepCardState =
+    /** Waiting for the person. */
+    | "idle"
+    /** Finding out what to offer, such as looking for sign-ins on this computer. */
+    | "loading"
+    /** The step's own work is running: signing in, pairing, connecting. */
+    | "working"
+    /** The work stopped; the status line says why. */
+    | "failed"
+    | "done"
+    | "skipped"
+    /** Asked again further down the chat: this card points there. */
+    | "superseded"
+    /** Nothing can be done in it yet: the server behind it is still being set up. */
+    | "unavailable";
+
+export interface OnboardingStepCardProps {
+    /** The step, for tests and styles, such as `computer`. */
+    readonly step: string;
+    readonly state: OnboardingStepCardState;
+    /** The mark in the header's tile: one 20px glyph. */
+    readonly mark: ReactNode;
+    readonly title: string;
+    /** Why the step matters, in one line. The same in every state. */
+    readonly why: string;
+    /** The body band: `StepCardRows` or `StepCardBody`. */
+    readonly children: ReactNode;
+    /** The action band: `StepCardActions` while the step is open, `StepCardSummary` once it is not. */
+    readonly footer: ReactNode;
+    /** The status band: one `StepCardStatus`. */
+    readonly status: ReactNode;
+    /** Called with the card's element once it is on screen, and with `null` as it leaves. */
+    readonly onElement?: (element: HTMLElement | null) => void;
+}
+
+/** The card's frame and header; its three other bands are its parts, passed in. */
+export function OnboardingStepCard(props: OnboardingStepCardProps) {
+    const { onElement } = props;
+    const element = (node: HTMLElement | null) => onElement?.(node);
+    return (
+        <section
+            aria-label={props.title}
+            className="happy-step-card"
+            data-happy-desktop-ui="onboarding-step-card"
+            data-state={props.state}
+            data-step={props.step}
+            ref={element}
+        >
+            <header className="happy-step-card__header" data-happy-desktop-ui="step-card-header">
+                <span
+                    aria-hidden
+                    className="happy-step-card__tile"
+                    data-happy-desktop-ui="step-card-tile"
+                >
+                    {props.mark}
+                </span>
+                <div className="happy-step-card__words">
+                    <h2 className="happy-step-card__title">{props.title}</h2>
+                    <p className="happy-step-card__why">{props.why}</p>
+                </div>
+            </header>
+            {props.children}
+            <div className="happy-step-card__footer" data-happy-desktop-ui="step-card-footer">
+                {props.footer}
+                {props.status}
+            </div>
+        </section>
+    );
+}
+
+/**
+ * The rows band. `reserve` is how many rows the card always has room for: the
+ * band is that tall whatever it holds, so a card whose rows come later, or
+ * are fewer than it reserved, is the same height from its first frame.
+ */
+export function StepCardRows(props: {
+    readonly reserve: number;
+    readonly children: ReactNode;
+    /** What the rows are, for a screen reader, such as "AI accounts". */
+    readonly label?: string;
+}) {
+    return (
+        <ul
+            aria-label={props.label}
+            className="happy-step-card__rows"
+            data-happy-desktop-ui="step-card-rows"
+            style={{ "--happy-step-card-rows": props.reserve } as CSSProperties}
+        >
+            {props.children}
+        </ul>
+    );
+}
+
+/** What stands at a row's end, in its one fixed box. */
+export type StepCardRowEnd =
+    /** The row's own action, such as Import or Connect. Its label holds while it runs. */
+    | {
+          readonly kind: "action";
+          readonly label: string;
+          /** The one the card suggests: at most one row of a card. */
+          readonly emphasis?: "primary";
+          readonly busy?: boolean;
+          readonly disabled?: boolean;
+          readonly onSelect?: () => void;
+          /** Names the action with its row, such as "Import Claude Max". */
+          readonly ariaLabel?: string;
+      }
+    /** Under way by itself: a spinner and a word. */
+    | { readonly kind: "working"; readonly label: string }
+    /** Finished: a check and a word, such as Connected. */
+    | { readonly kind: "done"; readonly label: string }
+    | { readonly kind: "failed"; readonly label: string }
+    /** A plain word, such as Offline. */
+    | { readonly kind: "note"; readonly label: string };
+
+export interface StepCardRowProps {
+    /** A provider's, account's or host's mark, up to 24px, centred in the marks column. */
+    readonly mark: ReactNode;
+    /** What the row is. One line; a longer one ends in an ellipsis. */
+    readonly label: string;
+    /** One quiet line under it: what it offers, or where it stands. */
+    readonly detail: string;
+    /** `problem`: the detail says what went wrong. */
+    readonly tone?: "problem";
+    /** Still there but not in play: a row of a finished card, or one not on offer. */
+    readonly quiet?: boolean;
+    readonly end?: StepCardRowEnd;
+}
+
+function RowEnd(props: { readonly end: StepCardRowEnd }) {
+    const { end } = props;
+    switch (end.kind) {
+        case "action":
+            return (
+                <Button
+                    aria-label={end.ariaLabel}
+                    disabled={end.disabled || !end.onSelect}
+                    fullWidth
+                    loading={end.busy}
+                    onClick={end.onSelect}
+                    size="small"
+                    variant={end.emphasis === "primary" ? "primary" : "secondary"}
+                >
+                    {end.label}
+                </Button>
+            );
+        case "working":
+            return (
+                <span className="happy-step-card__row-state" data-kind="working" role="status">
+                    <Spinner size={14} tone="muted" />
+                    {end.label}
+                </span>
+            );
+        case "done":
+            return (
+                <span className="happy-step-card__row-state" data-kind="done">
+                    <Icon name="check" size={14} />
+                    {end.label}
+                </span>
+            );
+        case "failed":
+            return (
+                <span className="happy-step-card__row-state" data-kind="failed">
+                    <Icon name="alert" size={14} />
+                    {end.label}
+                </span>
+            );
+        case "note":
+            return (
+                <span className="happy-step-card__row-state" data-kind="note">
+                    {end.label}
+                </span>
+            );
+    }
+}
+
+/**
+ * One row of a card: a mark, two lines of words, and one box at its end. The
+ * same component draws a provider, an account found on this computer, a code
+ * host and a machine, so every card's rows line up with every other's.
+ */
+export function StepCardRow(props: StepCardRowProps) {
+    return (
+        <li
+            className="happy-step-card__row"
+            data-happy-desktop-ui="step-card-row"
+            data-quiet={props.quiet ? "" : undefined}
+        >
+            <span aria-hidden className="happy-step-card__row-mark">
+                {props.mark}
+            </span>
+            <span className="happy-step-card__row-text">
+                <span className="happy-step-card__row-label" title={props.label}>
+                    {props.label}
+                </span>
+                <span
+                    className="happy-step-card__row-detail"
+                    data-tone={props.tone}
+                    title={props.detail}
+                >
+                    {props.detail}
+                </span>
+            </span>
+            {/* Kept while empty, so the words end at one place in every state. */}
+            <span className="happy-step-card__row-end" data-happy-desktop-ui="step-card-row-end">
+                {props.end ? <RowEnd end={props.end} /> : null}
+            </span>
+        </li>
+    );
+}
+
+/**
+ * The body band of a card whose step is not rows, such as the phone's code to
+ * scan: one box of a declared height, in the rows' place.
+ */
+export function StepCardBody(props: {
+    readonly height: number;
+    readonly children: ReactNode;
+    /** A finished card's body stays where it was, still and quieter. */
+    readonly quiet?: boolean;
+}) {
+    return (
+        <div
+            className="happy-step-card__body"
+            data-happy-desktop-ui="step-card-body"
+            data-quiet={props.quiet ? "" : undefined}
+            inert={props.quiet ? true : undefined}
+            style={{ height: props.height }}
+        >
+            {props.children}
+        </div>
+    );
+}
+
+export interface StepCardAction {
+    readonly label: string;
+    readonly busy?: boolean;
+    readonly disabled?: boolean;
+    readonly onSelect?: () => void;
+}
+
+/**
+ * The action band while a step is open: the primary in one box of one width,
+ * whatever it says; one secondary beside it; and the quiet way out, Later, at
+ * the far end. Each keeps its place whether or not the others are there. A
+ * step with nothing to press says what it waits for instead, so the band is
+ * never empty.
+ */
+export function StepCardActions(props: {
+    readonly primary?: StepCardAction;
+    readonly secondary?: StepCardAction;
+    /** Leaving the step for later, or another way through it, said quietly. */
+    readonly later?: StepCardAction;
+    /**
+     * For a step that finishes somewhere else, such as on the phone, and so
+     * has no primary: what it waits for, where the primary would be.
+     */
+    readonly waiting?: string;
+}) {
+    const { primary, secondary, later } = props;
+    return (
+        <div className="happy-step-card__actions" data-happy-desktop-ui="step-card-actions">
+            {!primary && props.waiting ? (
+                <span className="happy-step-card__waiting" role="status">
+                    <span aria-hidden className="happy-step-card__waiting-mark">
+                        <Spinner size={16} tone="muted" />
+                    </span>
+                    {props.waiting}
+                </span>
+            ) : null}
+            {primary ? (
+                <Button
+                    className="happy-step-card__primary"
+                    disabled={primary.disabled || !primary.onSelect}
+                    loading={primary.busy}
+                    onClick={primary.onSelect}
+                    size="medium"
+                    variant="primary"
+                >
+                    {primary.label}
+                </Button>
+            ) : null}
+            {secondary ? (
+                <Button
+                    className="happy-step-card__secondary"
+                    disabled={secondary.disabled || !secondary.onSelect}
+                    loading={secondary.busy}
+                    onClick={secondary.onSelect}
+                    size="medium"
+                    variant="ghost"
+                >
+                    {secondary.label}
+                </Button>
+            ) : null}
+            {later ? (
+                <Button
+                    className="happy-step-card__later"
+                    disabled={later.disabled || !later.onSelect}
+                    onClick={later.onSelect}
+                    size="medium"
+                    variant="ghost"
+                >
+                    {later.label}
+                </Button>
+            ) : null}
+        </div>
+    );
+}
+
+/**
+ * The action band once a step is no longer open, in the actions' own box: a
+ * mark in the marks column and what became of the step in the words'.
+ */
+export function StepCardSummary(props: {
+    readonly outcome: "done" | "skipped" | "superseded" | "unavailable";
+    /** What became of it, such as "Paired Priya's MacBook Pro". */
+    readonly label: string;
+}) {
+    return (
+        <p
+            className="happy-step-card__summary"
+            data-happy-desktop-ui="step-card-summary"
+            data-outcome={props.outcome}
+            role="status"
+        >
+            <span aria-hidden className="happy-step-card__summary-mark">
+                {props.outcome === "done" ? (
+                    <Icon name="check" size={18} />
+                ) : props.outcome === "skipped" ? (
+                    <Ionicon name="play-skip-forward-outline" size={18} />
+                ) : props.outcome === "superseded" ? (
+                    <Icon name="arrow-down" size={18} />
+                ) : (
+                    <Spinner size={16} tone="muted" />
+                )}
+            </span>
+            <span className="happy-step-card__summary-label" title={props.label}>
+                {props.label}
+            </span>
+        </p>
+    );
+}
+
+/**
+ * The status band: one line under the actions that always says something.
+ * Quiet, it is the step's standing note; `working`, what is under way, with a
+ * spinner; `problem`, why it stopped.
+ */
+export function StepCardStatus(props: {
+    readonly tone?: "quiet" | "working" | "problem";
+    readonly children: string;
+}) {
+    const tone = props.tone ?? "quiet";
+    return (
+        <p
+            className="happy-step-card__status"
+            data-happy-desktop-ui="step-card-status"
+            data-tone={tone}
+            role={tone === "problem" ? "alert" : "status"}
+            title={props.children}
+        >
+            {tone === "working" ? <Spinner size={13} tone="muted" /> : null}
+            {tone === "problem" ? <Icon name="alert" size={14} /> : null}
+            <span className="happy-step-card__status-text">{props.children}</span>
+        </p>
+    );
+}

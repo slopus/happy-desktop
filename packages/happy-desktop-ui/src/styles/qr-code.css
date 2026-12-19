@@ -20,6 +20,16 @@
     container-type: size;
 }
 
+/*
+ * On the onboarding sky the tile is one of its panels: their soft edge and
+ * shadow, not a divider's line, which reads as a hairline on the gradient. The
+ * edge keeps its 1px, so the tile and the symbol are where they were.
+ */
+[data-backdrop="sky"] .happy-qr-code {
+    border-color: var(--onboarding-panel-edge);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+}
+
 .happy-qr-code__symbol {
     display: block;
     width: 100%;

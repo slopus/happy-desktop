@@ -89,6 +89,12 @@ export interface AppearanceStore {
     appearanceToggle(): void;
     /** Selects a mode directly, including returning to `system`. */
     appearanceSelect(mode: ThemeMode): void;
+    /**
+     * Shows a mode in this window while the person is still choosing, as a
+     * theme picker's choice moves: nothing is told to the owner, so nothing
+     * is kept on a server until `appearanceSelect` picks one.
+     */
+    appearancePreview(mode: ThemeMode): void;
     /** Keeps the shown theme for this device alone, or returns it to the shared choice. */
     themeDeviceOnlyUpdate(deviceOnly: boolean): void;
     scrollbarVisibilitySelect(visibility: ScrollbarVisibility): void;
@@ -303,6 +309,10 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
         appearanceSelect(next) {
             toggleReturn = undefined;
             modeSelect(next);
+        },
+        appearancePreview(next) {
+            toggleReturn = undefined;
+            modeSet(next);
         },
         themeDeviceOnlyUpdate(deviceOnly) {
             if (themeDeviceOnly === undefined || themeDeviceOnly === deviceOnly) return;

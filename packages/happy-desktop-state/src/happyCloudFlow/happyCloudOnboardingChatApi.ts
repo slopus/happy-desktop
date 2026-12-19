@@ -19,6 +19,24 @@ export interface HappyCloudOnboardingChatItem {
     /** The agent item a user item answers; `null` for agent items, or where the server leaves it out. */
     readonly replyTo: string | null;
     readonly createdAt: string;
+    /**
+     * A user item the server wrote when the setup step its agent item asked
+     * for finished: drawn as that step's card, done or skipped, not as words.
+     */
+    readonly step?: HappyCloudOnboardingChatStepResult;
+    /** An agent item that asked for a setup step: the gate's ID, where the server says it. */
+    readonly offers?: string;
+    /** On the code step it asked for: the code host it put first. */
+    readonly offersFocus?: "github" | "gitlab";
+}
+
+/** What became of a setup step the agent asked for, as the server says it. */
+export interface HappyCloudOnboardingChatStepResult {
+    /** The onboarding gate's ID. */
+    readonly id: string;
+    readonly outcome: "done" | "skipped";
+    /** The server's words for it, the item's text, such as "Paired Priya's MacBook Pro". */
+    readonly label: string;
 }
 
 export interface HappyCloudOnboardingChatOption {
@@ -26,13 +44,48 @@ export interface HappyCloudOnboardingChatOption {
     readonly label: string;
 }
 
+/** A look of the app the chat's theme picker offers, by the theme setting's own value. */
+export type HappyCloudOnboardingChatThemeId = "system" | "light" | "dark";
+
+export interface HappyCloudOnboardingChatTheme {
+    readonly id: HappyCloudOnboardingChatThemeId;
+    readonly label: string;
+}
+
 /** What may be answered, while the chat is `waiting`; `none` otherwise. */
 export type HappyCloudOnboardingChatInput =
     | { readonly kind: "none" }
     | { readonly kind: "text"; readonly placeholder: string | null }
-    | { readonly kind: "options"; readonly options: readonly HappyCloudOnboardingChatOption[] };
+    /** Options to tap; with `text`, an answer may be typed instead. */
+    | {
+          readonly kind: "options";
+          readonly options: readonly HappyCloudOnboardingChatOption[];
+          readonly text?: { readonly placeholder: string | null };
+      }
+    /**
+     * The theme picker: the looks to choose from, in the server's order. The
+     * answer is one of them, sent as an option by its ID.
+     */
+    | { readonly kind: "theme"; readonly themes: readonly HappyCloudOnboardingChatTheme[] }
+    /**
+     * A setup step, by its onboarding gate's ID: its card under the agent's
+     * message. The step's own actions finish it; text may still be typed.
+     */
+    | {
+          readonly kind: "step";
+          readonly step: string;
+          readonly placeholder: string | null;
+          /** On the code step: the code host the agent puts first. */
+          readonly focus?: "github" | "gitlab";
+      };
 
 /** The server the chat belongs to, under its current name. */
+/**
+ * Who the agent's messages are from, as the server assigned this signup:
+ * `founder`, the founder's portrait; `happy`, Happy's mark.
+ */
+export type HappyCloudOnboardingChatAvatar = "founder" | "happy";
+
 export interface HappyCloudOnboardingChatServer {
     readonly id: string;
     /** Its handle: the temporary `new-…` until the chat is completed. */
@@ -47,8 +100,17 @@ export interface HappyCloudOnboardingChatRead {
     readonly input: HappyCloudOnboardingChatInput;
     /** The agent item `input` answers, and an answer's idempotency key; `null` when none is asked. */
     readonly awaiting: string | null;
+    /**
+     * Text may be sent now: the server's word (`text_open`), true while what
+     * the agent asks takes typed words, alone or beside options. A server
+     * from before it says nothing: text is then open exactly while `input`
+     * offers it.
+     */
+    readonly textOpen: boolean;
     readonly server: HappyCloudOnboardingChatServer;
     readonly cursor: string;
+    /** The face beside the agent's messages; absent where the server assigns none. */
+    readonly avatar?: HappyCloudOnboardingChatAvatar;
 }
 
 /** What became of an answer: taken as `item`, or no longer asked for. */
@@ -88,7 +150,11 @@ export type HappyCloudOnboardingChatCall =
     | {
           readonly kind: "message";
           readonly serverId: string;
-          /** The agent item answered; the server takes one answer per item, so a retry is safe. */
+          /**
+           * The agent item answered. An option is taken once, by the item that
+           * offers it; text may name any agent item, and the same text to the
+           * same item is one message however often it is sent, so a retry is safe.
+           */
           readonly replyTo: string;
           readonly content: HappyCloudOnboardingChatContent;
           readonly after?: string;
@@ -163,6 +229,9 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
     const role = item?.role;
     if (id === undefined || text === undefined || (role !== "agent" && role !== "user"))
         return undefined;
+    const step = stepResultRead(item?.step);
+    // The step an agent item offered: `offers_step`, the gate's ID.
+    const offers = stepIdRead(item?.offers_step);
     return {
         id,
         role,
@@ -170,7 +239,26 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
         optionId: stringOf(item?.option_id) ?? null,
         replyTo: stringOf(item?.reply_to) ?? null,
         createdAt: stringOf(item?.created_at) ?? "",
+        ...(step && role === "user" ? { step: { ...step, label: step.label || text } } : {}),
+        ...(role === "agent" && offers !== undefined ? { offers } : {}),
+        ...(role === "agent" && (item?.offers_focus === "github" || item?.offers_focus === "gitlab")
+            ? { offersFocus: item.offers_focus }
+            : {}),
     };
+}
+
+function stepIdRead(value: unknown): string | undefined {
+    const id = typeof value === "string" ? value : stringOf(objectOf(value)?.id);
+    return id === undefined || id === "" ? undefined : id;
+}
+
+function stepResultRead(value: unknown): HappyCloudOnboardingChatStepResult | undefined {
+    const step = objectOf(value);
+    const id = stringOf(step?.id);
+    const outcome = step?.outcome;
+    if (id === undefined || id === "" || (outcome !== "done" && outcome !== "skipped"))
+        return undefined;
+    return { id, outcome, label: stringOf(step?.label) ?? "" };
 }
 
 function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
@@ -188,12 +276,60 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
                 const label = stringOf(option?.label);
                 return id === undefined || label === undefined ? [] : [{ id, label }];
             });
-            return { kind: "options", options };
+            const text = objectOf(input.text);
+            return {
+                kind: "options",
+                options,
+                ...(text ? { text: { placeholder: stringOf(text.placeholder) ?? null } } : {}),
+            };
+        }
+        case "step": {
+            const step = stringOf(input.step);
+            if (step === undefined || step === "") return undefined;
+            const focus =
+                input.focus === "github" || input.focus === "gitlab" ? input.focus : undefined;
+            return {
+                kind: "step",
+                step,
+                placeholder: stringOf(input.placeholder) ?? null,
+                ...(focus ? { focus } : {}),
+            };
+        }
+        case "theme": {
+            const listed = Array.isArray(input.themes)
+                ? input.themes.flatMap((value): HappyCloudOnboardingChatTheme[] => {
+                      const theme = objectOf(value);
+                      const id = THEME_IDS.find((id) => id === theme?.id);
+                      const label = stringOf(theme?.label);
+                      // A look this app does not have is left out.
+                      return id === undefined ? [] : [{ id, label: label || THEME_LABELS[id] }];
+                  })
+                : [];
+            const themes = listed.filter(
+                (theme, index) => listed.findIndex((other) => other.id === theme.id) === index,
+            );
+            return { kind: "theme", themes: themes.length > 0 ? themes : THEMES_DEFAULT };
         }
         default:
-            return undefined;
+            // A kind from a newer server than this app: its words still ask
+            // something, and text answers it.
+            return input && typeof input.kind === "string"
+                ? { kind: "text", placeholder: stringOf(input.placeholder) ?? null }
+                : undefined;
     }
 }
+
+const THEME_IDS: readonly HappyCloudOnboardingChatThemeId[] = ["system", "light", "dark"];
+const THEME_LABELS: Readonly<Record<HappyCloudOnboardingChatThemeId, string>> = {
+    system: "System",
+    light: "Light",
+    dark: "Dark",
+};
+/** The looks offered where the server names none: the ones the theme setting keeps on every device. */
+const THEMES_DEFAULT: readonly HappyCloudOnboardingChatTheme[] = THEME_IDS.map((id) => ({
+    id,
+    label: THEME_LABELS[id],
+}));
 
 const STATUSES: readonly HappyCloudOnboardingChatStatus[] = [
     "working",
@@ -201,6 +337,8 @@ const STATUSES: readonly HappyCloudOnboardingChatStatus[] = [
     "completable",
     "completed",
 ];
+
+const AVATARS: readonly HappyCloudOnboardingChatAvatar[] = ["founder", "happy"];
 
 /** A read's body, or `undefined` when it is not one. */
 export function happyCloudOnboardingChatReadParse(
@@ -212,6 +350,7 @@ export function happyCloudOnboardingChatReadParse(
     const server = serverRead(json?.server);
     const cursor = stringOf(json?.cursor);
     const input = inputRead(json?.input);
+    const avatar = AVATARS.find((avatar) => avatar === json?.avatar);
     if (!json || !status || !server || cursor === undefined || !input) return undefined;
     if (!Array.isArray(json.items)) return undefined;
     const items = json.items.flatMap((value) => {
@@ -219,13 +358,19 @@ export function happyCloudOnboardingChatReadParse(
         return item ? [item] : [];
     });
     // `input` counts only while the agent waits for it.
+    const asked: HappyCloudOnboardingChatInput = status === "waiting" ? input : { kind: "none" };
     return {
         status,
         items,
-        input: status === "waiting" ? input : { kind: "none" },
+        input: asked,
         awaiting: status === "waiting" ? awaiting : null,
+        textOpen:
+            typeof json.text_open === "boolean"
+                ? json.text_open
+                : asked.kind === "text" || (asked.kind === "options" && asked.text !== undefined),
         server,
         cursor,
+        ...(avatar ? { avatar } : {}),
     };
 }
 

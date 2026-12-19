@@ -95,7 +95,10 @@ export {
     happyAgentWelcomeWayLocalReady,
     happyAgentWelcomeWaysLabel,
 } from "./onboarding/happyAgentWelcomeWays";
-export { appCloudServerCreateSteps } from "./components/AppCloudOnboarding";
+export {
+    AppCloudOnboardingChatCard,
+    appCloudServerCreateSteps,
+} from "./components/AppCloudOnboarding";
 export { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 export { gptLiveDropSoundConnect } from "./gptLive/gptLiveDropSound";
 export { gptLiveMediaOpen } from "./gptLive/gptLiveMedia";

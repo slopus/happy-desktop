@@ -80,6 +80,12 @@
     color: var(--text-secondary);
 }
 
+/* On the onboarding sky, the code's own soft edge there (see qr-code.css). */
+[data-backdrop="sky"] .happy-mobile-pairing__placeholder {
+    border-color: var(--onboarding-panel-edge);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+}
+
 /* The card is the code's white in either theme, so its spinner takes the
    code's own ink rather than the page's, which is light in the dark. */
 .happy-mobile-pairing__placeholder > .happy-spinner {

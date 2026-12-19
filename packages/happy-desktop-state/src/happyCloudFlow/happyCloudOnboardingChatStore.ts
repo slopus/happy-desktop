@@ -3,6 +3,7 @@ import {
     happyCloudOnboardingChatComplete,
     happyCloudOnboardingChatRead,
     happyCloudOnboardingChatSend,
+    type HappyCloudOnboardingChatAvatar,
     type HappyCloudOnboardingChatContent,
     type HappyCloudOnboardingChatHost,
     type HappyCloudOnboardingChatInput,
@@ -11,6 +12,7 @@ import {
     type HappyCloudOnboardingChatResult,
     type HappyCloudOnboardingChatServer,
     type HappyCloudOnboardingChatStatus,
+    type HappyCloudOnboardingChatThemeId,
 } from "./happyCloudOnboardingChatApi.js";
 
 /** An answer on its way: to which agent item, what it says, and how it reads in its bubble. */
@@ -39,14 +41,32 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly status: HappyCloudOnboardingChatStatus;
     /** Every item so far, in order, each once. */
     readonly items: readonly HappyCloudOnboardingChatItem[];
-    /** What may be answered; `none` unless the agent waits and no answer is on its way. */
+    /**
+     * What the agent asks for; `none` unless it waits. Options go while an
+     * answer is on its way; a step's card stays.
+     */
     readonly input: HappyCloudOnboardingChatInput;
     /** The agent item `input` belongs to, which an answer replies to; `null` when none is asked. */
     readonly awaiting: string | null;
+    /**
+     * Text may be sent now: the agent's question takes typed words, alone or
+     * beside options (the server's word). Not while an answer is on its way.
+     */
+    readonly textOpen: boolean;
     /** What is typed into the text field. */
     readonly text: string;
-    /** The person's answer on its way, drawn as theirs until the transcript has it. */
-    readonly pending?: { readonly replyTo: string; readonly text: string };
+    /**
+     * The person's answer on its way, drawn as theirs until the transcript has
+     * it. `key` names its row, which the item it becomes keeps: see `rowKeys`.
+     */
+    readonly pending?: { readonly key: string; readonly replyTo: string; readonly text: string };
+    /**
+     * The row key of each item that was an answer sent from here, by item ID:
+     * the key its answer had on its way, so the bubble turns into the item in
+     * place instead of one going and another coming. Every other item's row is
+     * keyed by its own ID.
+     */
+    readonly rowKeys: ReadonlyMap<string, string>;
     /** Complete was tapped and the server's real name is being settled. */
     readonly completing: boolean;
     /**
@@ -58,6 +78,8 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly error?: { readonly message: string };
     /** Completed: the server under its real name. */
     readonly completed?: HappyCloudOnboardingChatServer;
+    /** The face beside the agent's messages, once a read named one. */
+    readonly avatar?: HappyCloudOnboardingChatAvatar;
 }
 
 export type HappyCloudOnboardingChatOutput =
@@ -72,6 +94,11 @@ export type HappyCloudOnboardingChatOutput =
  * answer on its way, or Complete, until either is answered, and otherwise
  * long-polls the chat; off screen it does neither, and the answer on its way
  * waits in its keeper.
+ *
+ * The account works a setup step's result out only as a read starts and as
+ * an answer is sent, never while a read waits. So whoever hears that a gate
+ * of the chat's server changed says so (`gateChange`), and the read that
+ * waits is started again.
  */
 export interface HappyCloudOnboardingChatStore {
     get(): HappyCloudOnboardingChatSnapshot;
@@ -79,12 +106,25 @@ export interface HappyCloudOnboardingChatStore {
     /** The chat's screen came on, or went off, screen. */
     presenceUpdate(present: boolean): void;
     textUpdate(value: string): void;
-    /** Answers with what is typed, while the agent waits for text. */
+    /**
+     * Sends what is typed, while text is open: an answer to what the agent
+     * asks, or a message beside it, to the agent's latest item.
+     */
     textSubmit(): void;
     /** Answers with an option the agent offers. */
     optionPick(optionId: string): void;
+    /** Answers the theme picker with one of the looks it offers. */
+    themePick(themeId: HappyCloudOnboardingChatThemeId): void;
     /** Completes a completable chat. */
     completeTap(): void;
+    /**
+     * A setup gate of the chat's server changed, as its owner heard live from
+     * that server. The read that waits is let go and a new one starts from the
+     * same place, which brings the step's result and wakes the agent. Once
+     * per call; nothing while an answer or Complete is on its way, whose own
+     * read follows it.
+     */
+    gateChange(): void;
 }
 
 /** Tries that fail in a row before the chat says so. */
@@ -126,12 +166,20 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     // screen shows, and the work under way, which aborting lets go.
     let cursor: string | undefined;
     let pending = keeper.get(serverId);
+    // The row key of the answer on its way, new for each one made here.
+    let sends = 0;
+    let pendingKey = "sent-0";
+    // How long the transcript was when the answer on its way was made.
+    let pendingSince = 0;
     let present = false;
     let work: AbortController | undefined;
+    // The work under way is a read of the chat.
+    let reading = false;
     // A read the API refused for good: nothing is read again.
     let readRefused = false;
-    // The input an answer on its way hid, for when it is refused.
+    // The input an answer on its way hid, and whether text was open, for when it is refused.
     let lastInput: HappyCloudOnboardingChatInput = { kind: "none" };
+    let lastTextOpen = false;
     let snapshot: HappyCloudOnboardingChatSnapshot = {
         server: input.server,
         loaded: false,
@@ -139,8 +187,12 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         items: [],
         input: { kind: "none" },
         awaiting: null,
+        textOpen: false,
         text: "",
-        ...(pending ? { pending: { replyTo: pending.replyTo, text: pending.text } } : {}),
+        ...(pending
+            ? { pending: { key: pendingKey, replyTo: pending.replyTo, text: pending.text } }
+            : {}),
+        rowKeys: new Map(),
         completing: false,
     };
 
@@ -180,16 +232,20 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             loaded: true,
             status: read.status,
             items: fresh.length === 0 ? snapshot.items : [...snapshot.items, ...fresh],
-            // An answer on its way hides the input it answers.
-            input: pending ? { kind: "none" } : read.input,
+            // An answer on its way hides the input it answers; a step's card stays, whatever is typed beside it.
+            input: pending && read.input.kind !== "step" ? { kind: "none" } : read.input,
             awaiting: read.awaiting,
+            // Nothing more is typed while an answer is on its way.
+            textOpen: pending ? false : read.textOpen,
+            ...(read.avatar ? { avatar: read.avatar } : {}),
         };
     };
 
     /**
      * A read joined as `merge` does, with the answer on its way let go once
-     * the read shows what became of it: its item, which names what it
-     * answers, is in the transcript, or the chat no longer waits on it. Its
+     * the read shows what became of it: its item, which names what it answers
+     * and says the same, is in the transcript, or the chat no longer takes it
+     * (an option whose item is no longer awaited, text once text is closed). Its
      * bubble goes in the same snapshot that brings the item, so the two never
      * show at once. One the chat moved past is sent once more to settle it,
      * and what that send comes to is left to the reads.
@@ -201,10 +257,26 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         const next = merge(read, extra);
         const answer = pending;
         if (!answer) return next;
-        const taken = next.items.some(
-            (item) => item.role === "user" && item.replyTo === answer.replyTo,
-        );
-        if (!taken && read.awaiting === answer.replyTo) return next;
+        // Several messages may answer one item: the one on its way is the one
+        // that says the same. An item that does not name what it answers is
+        // it only when it came after the answer was made.
+        const { content } = answer;
+        // The latest such item is the one this answer became.
+        const became = next.items
+            .filter(
+                (item, index) =>
+                    item.role === "user" &&
+                    (item.replyTo === answer.replyTo ||
+                        (item.replyTo === null && index >= pendingSince)) &&
+                    ("optionId" in content
+                        ? item.optionId === content.optionId
+                        : item.optionId === null && item.text === content.text),
+            )
+            .at(-1);
+        const taken = became !== undefined;
+        const asked =
+            read.awaiting === answer.replyTo || (!("optionId" in content) && read.textOpen);
+        if (!taken && asked) return next;
         pendingSet(undefined);
         if (!taken)
             void happyCloudOnboardingChatSend(
@@ -215,7 +287,16 @@ export function happyCloudOnboardingChatStoreCreate(input: {
                 undefined,
             );
         const { pending: _pending, ...rest } = next;
-        return { ...rest, input: read.input };
+        return {
+            ...rest,
+            input: read.input,
+            textOpen: read.textOpen,
+            // The item takes over the row its answer had on its way; one that
+            // was in the transcript before the answer was made keeps its own.
+            ...(became && next.items.indexOf(became) >= pendingSince
+                ? { rowKeys: new Map(rest.rowKeys).set(became.id, pendingKey) }
+                : {}),
+        };
     };
 
     /** Completed, wherever that was learned: the server under its real name, told once. */
@@ -223,7 +304,14 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         if (over()) return;
         work?.abort();
         work = undefined;
-        set({ ...snapshot, server, completing: false, completed: server, input: { kind: "none" } });
+        set({
+            ...snapshot,
+            server,
+            completing: false,
+            completed: server,
+            input: { kind: "none" },
+            textOpen: false,
+        });
         output({ type: "chatCompleted", server });
     };
 
@@ -235,6 +323,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         work?.abort();
         const stop = new AbortController();
         work = stop;
+        reading = step === readStep;
         const live = () => work === stop;
         void (async () => {
             let failures = 0;
@@ -327,8 +416,15 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             const { read, answer: outcome } = sent.value;
             pendingSet(undefined);
             const item = outcome.outcome === "accepted" ? outcome.item : undefined;
+            // The item the answer became takes over its row, unless it already shows.
+            const became =
+                item && !snapshot.items.some((known) => known.id === item.id) ? item : undefined;
             const { pending: _pending, error: _error, ...merged } = merge(read, item);
-            set(merged);
+            set(
+                became
+                    ? { ...merged, rowKeys: new Map(merged.rowKeys).set(became.id, pendingKey) }
+                    : merged,
+            );
             if (read.status === "completed") finish(read.server);
             return "done";
         }
@@ -352,6 +448,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         set({
             ...settled(),
             input: snapshot.awaiting === answer.replyTo ? lastInput : snapshot.input,
+            textOpen: snapshot.awaiting === answer.replyTo ? lastTextOpen : snapshot.textOpen,
             text: "text" in answer.content ? answer.content.text : snapshot.text,
             error: { message: problem.refused },
         });
@@ -373,17 +470,24 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         return "done";
     };
 
-    /** An answer, as the person's own, on its way until it is answered. */
-    const answer = (content: HappyCloudOnboardingChatContent, text: string): void => {
-        const replyTo = snapshot.awaiting;
-        if (replyTo === null) return;
+    /** An answer to the agent item `replyTo`, as the person's own, on its way until it is answered. */
+    const answer = (
+        replyTo: string,
+        content: HappyCloudOnboardingChatContent,
+        text: string,
+    ): void => {
         lastInput = snapshot.input;
+        lastTextOpen = snapshot.textOpen;
+        pendingSince = snapshot.items.length;
+        sends += 1;
+        pendingKey = `sent-${String(sends)}`;
         pendingSet({ replyTo, content, text });
         set({
             ...settled(),
             text: "text" in content ? "" : snapshot.text,
-            pending: { replyTo, text },
-            input: { kind: "none" },
+            pending: { key: pendingKey, replyTo, text },
+            input: snapshot.input.kind === "step" ? snapshot.input : { kind: "none" },
+            textOpen: false,
         });
         // The read under way is let go: the answer goes now.
         if (present) run(sendStep);
@@ -410,20 +514,39 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         },
         textSubmit() {
             const text = snapshot.text.trim();
-            if (snapshot.status !== "waiting" || snapshot.input.kind !== "text") return;
-            if (text === "" || pending || over()) return;
-            answer({ text }, text);
+            if (!snapshot.textOpen || text === "" || pending || over()) return;
+            // What the agent asks, where it asks; otherwise its latest item, which
+            // the server takes text for at any time and delivers after the agent's turn.
+            const replyTo =
+                snapshot.awaiting ??
+                snapshot.items.filter((item) => item.role === "agent").at(-1)?.id;
+            if (replyTo === undefined) return;
+            answer(replyTo, { text }, text);
         },
         optionPick(optionId) {
             if (snapshot.status !== "waiting" || snapshot.input.kind !== "options") return;
             const option = snapshot.input.options.find((option) => option.id === optionId);
-            if (!option || pending || over()) return;
-            answer({ optionId }, option.label);
+            if (!option || pending || over() || snapshot.awaiting === null) return;
+            answer(snapshot.awaiting, { optionId }, option.label);
+        },
+        themePick(themeId) {
+            if (snapshot.status !== "waiting" || snapshot.input.kind !== "theme") return;
+            const theme = snapshot.input.themes.find((theme) => theme.id === themeId);
+            if (!theme || pending || over() || snapshot.awaiting === null) return;
+            // The bubble on its way reads as the item the server writes for the pick.
+            answer(snapshot.awaiting, { optionId: theme.id }, `Picked the ${theme.label} theme`);
         },
         completeTap() {
             if (snapshot.status !== "completable" || snapshot.completing || over()) return;
             set({ ...settled(), completing: true });
             if (present) run(completeStep);
+        },
+        gateChange() {
+            // The first read answers at once, and the one after it starts
+            // after the change. The read let go cannot be called back from
+            // the host: its answer is not looked at.
+            if (!present || over() || !work || !reading || !snapshot.loaded) return;
+            run(readStep);
         },
     };
 }

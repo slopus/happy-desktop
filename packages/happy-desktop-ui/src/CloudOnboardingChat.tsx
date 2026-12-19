@@ -1,9 +1,24 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
+import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
+import { happyLogoBlackUrl } from "./assets";
+import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+import {
+    CloudOnboardingChatStep,
+    CloudOnboardingChatStepMemory,
+    type CloudOnboardingChatStepProps,
+} from "./CloudOnboardingChatStep";
+import {
+    CloudOnboardingChatThemes,
+    type CloudOnboardingChatTheme,
+    type CloudOnboardingChatThemeId,
+} from "./CloudOnboardingChatThemes";
 import { OnboardingSky } from "./OnboardingSky";
+import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
+import type { ThemeCrossfadeFrom } from "./themeCrossfade";
 import { WindowDragRegion } from "./TitleBar";
 
 /** One message of the onboarding chat. */
@@ -14,6 +29,11 @@ export interface CloudOnboardingChatMessage {
     readonly text: string;
     /** The person's message on its way: drawn as theirs, quieter, until it is in. */
     readonly sending?: true;
+    /**
+     * A setup step the agent asked for with this message: its card under the
+     * words, in the agent's run, where it stays, live and then done or skipped.
+     */
+    readonly step?: CloudOnboardingChatStepProps;
 }
 
 export interface CloudOnboardingChatOption {
@@ -21,14 +41,42 @@ export interface CloudOnboardingChatOption {
     readonly label: string;
 }
 
-/** What may be answered under the transcript; `none` draws nothing at all. */
+/**
+ * What the agent offers to tap, in the dock's lane: options, or the app's
+ * looks to choose from; `none` offers nothing.
+ */
 export type CloudOnboardingChatInput =
     | { readonly kind: "none" }
-    | { readonly kind: "text"; readonly value: string; readonly placeholder?: string }
-    | { readonly kind: "options"; readonly options: readonly CloudOnboardingChatOption[] };
+    | { readonly kind: "options"; readonly options: readonly CloudOnboardingChatOption[] }
+    | {
+          readonly kind: "theme";
+          readonly themes: readonly CloudOnboardingChatTheme[];
+          /** The look the app shows now. */
+          readonly shown: CloudOnboardingChatThemeId;
+      };
+
+/**
+ * The text field, in the dock under what the agent offers to tap. It is
+ * there only while the agent's question takes typed words: asked for alone,
+ * or beside options. Once an answer is sent it goes, until text is offered
+ * again.
+ */
+export interface CloudOnboardingChatComposer {
+    readonly value: string;
+    /** What the agent asks to be typed; without it the field says what may be typed. */
+    readonly placeholder?: string;
+}
+
+/**
+ * Who the agent's messages are from, as the server assigned them: `founder`,
+ * Kirill's portrait; `happy`, Happy's mark.
+ */
+export type CloudOnboardingChatAvatar = "founder" | "happy";
 
 export interface CloudOnboardingChatProps {
     readonly appearance: ThemeMode;
+    /** The face beside the agent's messages; none without it. */
+    readonly avatar?: CloudOnboardingChatAvatar;
     /**
      * The chat has been read once. Until then nothing is drawn in the
      * transcript; what it then shows was already there, and is not typed out.
@@ -36,14 +84,17 @@ export interface CloudOnboardingChatProps {
      */
     readonly loaded?: boolean;
     readonly messages: readonly CloudOnboardingChatMessage[];
-    /** The agent is writing: the typing indicator under the last message. */
+    /** The agent is writing: the typing indicator in the dock's lane. */
     readonly working: boolean;
     readonly input: CloudOnboardingChatInput;
+    /** The text field, while the chat takes text; its place is kept without it. */
+    readonly composer?: CloudOnboardingChatComposer;
     /**
-     * The chat can be completed: Complete stands under the last agent
-     * message, and nothing else may be answered. `busy` once it was tapped.
+     * The chat can be completed: Complete stands in the dock's lane, over the
+     * text field. `busy` once it was tapped; `opening` then says, in
+     * Complete's place, what is being opened.
      */
-    readonly complete?: { readonly busy?: boolean };
+    readonly complete?: { readonly busy?: boolean; readonly opening?: string };
     /** What went wrong, inline; `retry` offers Try again. */
     readonly error?: { readonly message: string; readonly retry?: boolean };
     /**
@@ -56,6 +107,13 @@ export interface CloudOnboardingChatProps {
     onTextChange(value: string): void;
     onTextSubmit(): void;
     onOptionPick(id: string): void;
+    /**
+     * The theme picker's choice moved: the app is shown in that look, which
+     * spreads from `from`, the tile chosen.
+     */
+    onThemeChoose?(id: CloudOnboardingChatThemeId, from: ThemeCrossfadeFrom): void;
+    /** The chosen look is kept: the person's answer. */
+    onThemePick?(id: CloudOnboardingChatThemeId): void;
     onComplete(): void;
     /** Try again, where `error.retry` offers it. */
     onRetry?(): void;
@@ -203,7 +261,12 @@ function glideAttach(
     const follow = () => {
         const target = leaving ? 0 : inner.getBoundingClientRect().height;
         const held = outer.style.height;
-        if (held !== "" && Math.abs(parseFloat(held) - target) < 0.5) return;
+        if (held !== "" && Math.abs(parseFloat(held) - target) < 0.5) {
+            // One that goes before it ever opened has no glide to wait for.
+            if (leaving && !outer.getAnimations().some((running) => running.id === "glide"))
+                gone?.();
+            return;
+        }
         const shown = outer.getBoundingClientRect().height;
         for (const running of outer.getAnimations()) if (running.id === "glide") running.cancel();
         outer.style.height = `${String(target)}px`;
@@ -251,19 +314,37 @@ function Glide(props: {
     );
 }
 
-/** One entry of the transcript: a message, or the line under it saying what went wrong. */
+/**
+ * One entry of the transcript: a bubble, the card of the step a message asked
+ * for, or the line under them saying what went wrong.
+ */
 type Entry =
     | {
           readonly key: string;
           readonly kind: "message";
+          readonly role: "agent" | "user";
           readonly message: CloudOnboardingChatMessage;
       }
     | {
-          readonly key: "error";
+          readonly key: string;
+          readonly kind: "step";
+          readonly role: "agent";
+          /** The message that asked for it. */
+          readonly of: string;
+          readonly step: CloudOnboardingChatStepProps;
+      }
+    | {
+          readonly key: string;
           readonly kind: "error";
+          readonly role?: undefined;
           readonly error: NonNullable<CloudOnboardingChatProps["error"]>;
       }
-    | { readonly key: "trouble"; readonly kind: "trouble"; readonly trouble: "network" | "server" };
+    | {
+          readonly key: string;
+          readonly kind: "trouble";
+          readonly role?: undefined;
+          readonly trouble: "network" | "server";
+      };
 
 /** An entry that went, closing where it stood: after `after`, or first. */
 interface Leaving {
@@ -273,27 +354,49 @@ interface Leaving {
 
 const keysOf = (entries: readonly Entry[]): string => entries.map((entry) => entry.key).join("\n");
 
+/** The agent's face, beside the last of its messages in a row and its typing. */
+function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefined }) {
+    if (!props.avatar) return null;
+    return (
+        <span aria-hidden className="happy-cloud-chat__face" data-avatar={props.avatar}>
+            {props.avatar === "founder" ? (
+                <Avatar imageUrl={kirillFounder} initials="K" size="sm" />
+            ) : (
+                <Avatar imageTheme="brand" imageUrl={happyLogoBlackUrl} initials="H" size="sm" />
+            )}
+        </span>
+    );
+}
+
 /**
  * C-405 CloudOnboardingChat — Happy Cloud's onboarding chat, full window on
  * the onboarding sky: the agent's messages on the left, the person's on the
- * right, and under them, in the dock, exactly what the chat asks for: the
- * answer field, the options, Complete, or three dots while the agent writes.
+ * right, a setup step's card under the message that asked for it, and under
+ * them the dock.
  *
- * Nothing jumps. Every message, hint and the dock is a box whose height only
- * ever glides, and all glide on one curve: a message that comes opens its
- * room, one that goes closes it, and the dock glides to the height of what it
- * holds, so whatever stands above or below moves in one glide or not at all.
+ * The dock is one room, as tall with nothing in it as with what it usually
+ * holds. Its lane holds what the agent offers or does right now: options to
+ * tap, the theme picker, Complete (and, once tapped, what is being opened),
+ * or three dots while it writes; with a step's card waiting in the
+ * transcript, nothing. The text field stands under the lane only while the
+ * agent's question takes typed words.
  *
- * Where it sits: the transcript and the dock are one column. While it is short
- * it hangs from a baseline lifted off the window's foot by half of whatever
- * the window has over 640px, so on a large window it sits near the middle and
- * on a small one at the foot; new messages push the older ones up. Once it
- * reaches the top, the dock comes down towards the foot as it grows, and the
- * messages stay where they are; once it fills the window it scrolls, anchored
- * to its end.
+ * Nothing jumps. Every message, card, hint and the dock is a box whose height
+ * only ever glides, and all glide on one curve: a message that comes opens
+ * its room, one that goes closes it, and the dock glides to the height of
+ * what it holds, so whatever stands above or below moves in one glide or not
+ * at all. A step's card is one height in every state of its step, and the
+ * lane is one height for everything but options and the theme picker.
+ *
+ * Where it sits: the transcript and the dock are one column, and the dock's
+ * foot is one line of the window for the whole chat: lifted off the window's
+ * foot by half of whatever the window has over 640px, so on a large window it
+ * sits near the middle and on a small one at the foot. New messages push the
+ * older ones up; once they reach the top the transcript scrolls above the
+ * dock, anchored to its end, and the dock stays where it is.
  */
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
-    const { messages, input } = props;
+    const { messages, input, composer } = props;
     const loaded = props.loaded ?? true;
     // Whether the chat had been read as it came on screen: if not, what the
     // first read shows opens as one glide.
@@ -303,15 +406,43 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
         loaded ? new Set(messages.map((message) => message.id)) : null,
     );
     if (present === null && loaded) setPresent(new Set(messages.map((message) => message.id)));
+    const said: Entry[] =
+        // A message and the card of the step it asks for are rows of one run.
+        loaded
+            ? messages.flatMap((message): Entry[] => [
+                  ...(message.text !== "" || !message.step || message.role !== "agent"
+                      ? [
+                            {
+                                key: message.id,
+                                kind: "message" as const,
+                                role: message.role,
+                                message,
+                            },
+                        ]
+                      : []),
+                  ...(message.step && message.role === "agent"
+                      ? [
+                            {
+                                key: `${message.id}:step`,
+                                kind: "step" as const,
+                                role: "agent" as const,
+                                of: message.id,
+                                step: message.step,
+                            },
+                        ]
+                      : []),
+              ])
+            : [];
+    // A hint belongs under what it was said under: one that comes back under
+    // a later message is a new line there, while the old one closes in place.
+    const under = said.at(-1)?.key ?? "";
     const entries: Entry[] = [
-        ...(loaded
-            ? messages.map((message): Entry => ({ key: message.id, kind: "message", message }))
-            : []),
+        ...said,
         ...(props.error
-            ? [{ key: "error" as const, kind: "error" as const, error: props.error }]
+            ? [{ key: `error:${under}`, kind: "error" as const, error: props.error }]
             : []),
         ...(props.trouble && !props.error
-            ? [{ key: "trouble" as const, kind: "trouble" as const, trouble: props.trouble }]
+            ? [{ key: `trouble:${under}`, kind: "trouble" as const, trouble: props.trouble }]
             : []),
     ];
     // Entries that went stay, closing, until their room is gone.
@@ -344,193 +475,288 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
         setLeaving((current) => current.filter(({ entry }) => entry.key !== key));
     const arriving = (id: string) => present !== null && !present.has(id);
 
-    // The one thing the person can do now, in the dock's one slot: what the
-    // agent asks, or that it is writing. Only the slot's contents change.
-    const slot: "typing" | "text" | "options" | "complete" | "none" = props.complete
+    // What the dock's lane holds: what the agent offers, or that it is
+    // writing. Only the dock's contents change, never its room.
+    const slot: "typing" | "options" | "theme" | "complete" | "none" = props.complete
         ? "complete"
         : input.kind !== "none"
           ? input.kind
           : props.working
             ? "typing"
             : "none";
-    const lines =
-        input.kind === "text"
-            ? Math.min(FIELD_LINES_MAX, Math.max(1, input.value.split("\n").length))
-            : 1;
+    const latest = entries.at(-1);
+    // An open step's card is the last thing in the transcript: typing is the other way on.
+    const stepOpen =
+        latest?.kind === "step" &&
+        !latest.step.result &&
+        !latest.step.superseded &&
+        (latest.step.view !== undefined || latest.step.live !== undefined);
+    const placeholder =
+        composer?.placeholder ??
+        (slot === "options"
+            ? "Or type your own answer"
+            : slot === "theme"
+              ? "Or tell Happy what you'd like"
+              : stepOpen
+                ? "Ask a question, or use the step above"
+                : slot === "complete"
+                  ? "Anything else before you finish?"
+                  : "Type your answer");
+    const lines = Math.min(
+        FIELD_LINES_MAX,
+        Math.max(1, (composer?.value ?? "").split("\n").length),
+    );
+    const submit = () => {
+        if (composer) props.onTextSubmit();
+    };
     return (
-        <div
-            className="happy-cloud-chat"
-            data-appearance={props.appearance}
-            data-backdrop="sky"
-            data-happy-desktop-ui="cloud-onboarding-chat"
-            data-testid="cloud-onboarding-chat"
-        >
-            <OnboardingSky appearance={props.appearance} />
-            <WindowDragRegion />
-            <div className="happy-cloud-chat__scroll" data-happy-desktop-ui="cloud-chat-scroll">
-                {/* The scrollport is reversed, so once full it stays at its end. */}
-                <div className="happy-cloud-chat__stage">
-                    <div
-                        className="happy-cloud-chat__column"
-                        role="log"
-                        aria-label="Onboarding chat"
-                    >
-                        {shown.map(({ entry, leaving: going }) => {
-                            const from =
-                                entry.kind === "message"
-                                    ? arriving(entry.message.id) || !loadedAtMount
-                                        ? "closed"
-                                        : "open"
-                                    : "closed";
-                            const common = {
-                                "data-entry": entry.key,
-                                from,
-                                leaving: going,
-                                gone: goneAt(entry.key),
-                            } as const;
-                            if (entry.kind === "error")
-                                return (
-                                    <Glide
-                                        className="happy-cloud-chat__entry"
-                                        key={entry.key}
-                                        {...common}
-                                    >
-                                        <div className="happy-cloud-chat__error" role="alert">
-                                            <p>{entry.error.message}</p>
-                                            {entry.error.retry ? (
-                                                <Button
-                                                    onClick={props.onRetry}
-                                                    size="small"
-                                                    variant="secondary"
-                                                >
-                                                    Try again
-                                                </Button>
-                                            ) : null}
-                                        </div>
-                                    </Glide>
-                                );
-                            if (entry.kind === "trouble")
-                                return (
-                                    <Glide
-                                        className="happy-cloud-chat__entry"
-                                        key={entry.key}
-                                        {...common}
-                                    >
-                                        <p className="happy-cloud-chat__reconnecting" role="status">
-                                            {entry.trouble === "network"
-                                                ? "Reconnecting…"
-                                                : "Happy Cloud is having trouble. Retrying…"}
-                                        </p>
-                                    </Glide>
-                                );
-                            const { message } = entry;
-                            const typed = message.role === "agent" && arriving(message.id);
-                            return (
-                                <Glide
-                                    className="happy-cloud-chat__entry"
-                                    data-arriving={arriving(message.id) ? "" : undefined}
-                                    data-role={message.role}
-                                    data-sending={message.sending ? "" : undefined}
-                                    key={entry.key}
-                                    {...common}
-                                >
-                                    <div className="happy-cloud-chat__row">
-                                        <div
-                                            className="happy-cloud-chat__bubble"
-                                            data-happy-desktop-ui="cloud-chat-bubble"
+        <CloudOnboardingChatStepMemory>
+            <div
+                className="happy-cloud-chat"
+                data-appearance={props.appearance}
+                data-avatar={props.avatar}
+                data-backdrop="sky"
+                data-happy-desktop-ui="cloud-onboarding-chat"
+                data-testid="cloud-onboarding-chat"
+            >
+                <OnboardingSky appearance={props.appearance} />
+                <WindowDragRegion />
+                <div className="happy-cloud-chat__scroll" data-happy-desktop-ui="cloud-chat-scroll">
+                    {/* The scrollport is reversed, so once full it stays at its end. */}
+                    <div className="happy-cloud-chat__stage">
+                        <div
+                            className="happy-cloud-chat__column"
+                            role="log"
+                            aria-label="Onboarding chat"
+                        >
+                            {shown.map(({ entry, leaving: going }, index) => {
+                                const from =
+                                    entry.kind === "message"
+                                        ? arriving(entry.message.id) || !loadedAtMount
+                                            ? "closed"
+                                            : "open"
+                                        : entry.kind === "step"
+                                          ? arriving(entry.of) || !loadedAtMount
+                                              ? "closed"
+                                              : "open"
+                                          : "closed";
+                                const common = {
+                                    "data-entry": entry.key,
+                                    from,
+                                    leaving: going,
+                                    gone: goneAt(entry.key),
+                                } as const;
+                                if (entry.kind === "error")
+                                    return (
+                                        <Glide
+                                            className="happy-cloud-chat__entry"
+                                            key={entry.key}
+                                            {...common}
                                         >
-                                            {message.role === "agent" ? (
-                                                <AgentText
-                                                    arriving={typed}
-                                                    text={message.text}
-                                                    {...(props.onLinkOpen
-                                                        ? { onLinkOpen: props.onLinkOpen }
-                                                        : {})}
-                                                />
+                                            <div className="happy-cloud-chat__error" role="alert">
+                                                <p>{entry.error.message}</p>
+                                                {entry.error.retry ? (
+                                                    <Button
+                                                        onClick={props.onRetry}
+                                                        size="small"
+                                                        variant="secondary"
+                                                    >
+                                                        Try again
+                                                    </Button>
+                                                ) : null}
+                                            </div>
+                                        </Glide>
+                                    );
+                                if (entry.kind === "trouble")
+                                    return (
+                                        <Glide
+                                            className="happy-cloud-chat__entry"
+                                            key={entry.key}
+                                            {...common}
+                                        >
+                                            <p
+                                                className="happy-cloud-chat__reconnecting"
+                                                role="status"
+                                            >
+                                                {entry.trouble === "network"
+                                                    ? "Reconnecting…"
+                                                    : "Happy Cloud is having trouble. Retrying…"}
+                                            </p>
+                                        </Glide>
+                                    );
+                                // A run is one sender's rows in a row: they stand close,
+                                // their inner corners joined, the agent's face by its last.
+                                const opens = shown[index - 1]?.entry.role !== entry.role;
+                                const closes = shown[index + 1]?.entry.role !== entry.role;
+                                const came = arriving(
+                                    entry.kind === "step" ? entry.of : entry.message.id,
+                                );
+                                return (
+                                    <Glide
+                                        className="happy-cloud-chat__entry"
+                                        data-arriving={came ? "" : undefined}
+                                        data-closes={closes ? "" : undefined}
+                                        data-opens={opens ? "" : undefined}
+                                        data-role={entry.role}
+                                        data-sending={
+                                            entry.kind === "message" && entry.message.sending
+                                                ? ""
+                                                : undefined
+                                        }
+                                        key={entry.key}
+                                        {...common}
+                                    >
+                                        <div className="happy-cloud-chat__row">
+                                            {entry.role === "agent" && props.avatar ? (
+                                                closes ? (
+                                                    <AgentFace avatar={props.avatar} />
+                                                ) : (
+                                                    <span
+                                                        aria-hidden
+                                                        className="happy-cloud-chat__face"
+                                                    />
+                                                )
+                                            ) : null}
+                                            {entry.kind === "step" ? (
+                                                <div className="happy-cloud-chat__card-slot">
+                                                    <CloudOnboardingChatStep {...entry.step} />
+                                                </div>
                                             ) : (
-                                                <p>{message.text}</p>
+                                                <div
+                                                    className="happy-cloud-chat__bubble"
+                                                    data-happy-desktop-ui="cloud-chat-bubble"
+                                                >
+                                                    {entry.role === "agent" ? (
+                                                        <AgentText
+                                                            arriving={came}
+                                                            text={entry.message.text}
+                                                            {...(props.onLinkOpen
+                                                                ? { onLinkOpen: props.onLinkOpen }
+                                                                : {})}
+                                                        />
+                                                    ) : (
+                                                        <p>{entry.message.text}</p>
+                                                    )}
+                                                </div>
                                             )}
                                         </div>
-                                    </div>
-                                </Glide>
-                            );
-                        })}
-                    </div>
-                    <Glide
-                        className="happy-cloud-chat__dock"
-                        data-happy-desktop-ui="cloud-chat-dock"
-                        from="open"
-                    >
-                        <div className="happy-cloud-chat__slot" data-slot={slot} key={slot}>
-                            {slot === "typing" ? (
+                                    </Glide>
+                                );
+                            })}
+                        </div>
+                        {/* One room under the transcript for everything the person
+                        answers with. It is as tall with nothing in it as with the
+                        most it usually holds, so what comes and goes in it never
+                        moves the transcript. */}
+                        <Glide
+                            className="happy-cloud-chat__dock"
+                            data-happy-desktop-ui="cloud-chat-dock"
+                            from="open"
+                        >
+                            {slot === "none" ? null : (
                                 <div
-                                    aria-label="Happy is typing"
-                                    className="happy-cloud-chat__typing"
-                                    role="status"
+                                    className="happy-cloud-chat__slot"
+                                    data-happy-desktop-ui="cloud-chat-lane"
+                                    data-slot={slot}
+                                    key={slot}
                                 >
-                                    <span />
-                                    <span />
-                                    <span />
-                                </div>
-                            ) : null}
-                            {input.kind === "options" && slot === "options" ? (
-                                <div
-                                    className="happy-cloud-chat__options"
-                                    role="group"
-                                    aria-label="Answers"
-                                >
-                                    {input.options.map((option) => (
-                                        <Button
-                                            className="happy-cloud-chat__option"
-                                            key={option.id}
-                                            onClick={() => props.onOptionPick(option.id)}
-                                            size="large"
-                                            variant="secondary"
+                                    {slot === "typing" ? (
+                                        <>
+                                            {/* The face already stands by the agent's last row; the dots keep its lane. */}
+                                            {props.avatar && latest?.role === "agent" ? (
+                                                <span
+                                                    aria-hidden
+                                                    className="happy-cloud-chat__face"
+                                                />
+                                            ) : (
+                                                <AgentFace avatar={props.avatar} />
+                                            )}
+                                            <div
+                                                aria-label="Happy is typing"
+                                                className="happy-cloud-chat__typing"
+                                                role="status"
+                                            >
+                                                <span />
+                                                <span />
+                                                <span />
+                                            </div>
+                                        </>
+                                    ) : null}
+                                    {input.kind === "options" && slot === "options" ? (
+                                        <div
+                                            className="happy-cloud-chat__options"
+                                            role="group"
+                                            aria-label="Answers"
                                         >
-                                            {option.label}
+                                            {input.options.map((option) => (
+                                                <Button
+                                                    className="happy-cloud-chat__option"
+                                                    key={option.id}
+                                                    onClick={() => props.onOptionPick(option.id)}
+                                                    size="large"
+                                                    variant="secondary"
+                                                >
+                                                    {option.label}
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    ) : null}
+                                    {input.kind === "theme" && slot === "theme" ? (
+                                        <CloudOnboardingChatThemes
+                                            onChoose={(id, from) => props.onThemeChoose?.(id, from)}
+                                            onPick={(id) => props.onThemePick?.(id)}
+                                            shown={input.shown}
+                                            themes={input.themes}
+                                        />
+                                    ) : null}
+                                    {props.complete?.busy && props.complete.opening ? (
+                                        <p className="happy-cloud-chat__opening" role="status">
+                                            <Spinner size={16} tone="muted" />
+                                            <span>{props.complete.opening}</span>
+                                        </p>
+                                    ) : props.complete && slot === "complete" ? (
+                                        <Button
+                                            autoFocus
+                                            className="happy-cloud-chat__complete"
+                                            loading={props.complete.busy}
+                                            onClick={props.onComplete}
+                                            size="large"
+                                            variant="primary"
+                                            width={240}
+                                        >
+                                            Complete
                                         </Button>
-                                    ))}
+                                    ) : null}
                                 </div>
-                            ) : null}
-                            {props.complete && slot === "complete" ? (
-                                <Button
-                                    autoFocus
-                                    className="happy-cloud-chat__complete"
-                                    loading={props.complete.busy}
-                                    onClick={props.onComplete}
-                                    size="large"
-                                    variant="primary"
-                                    width={240}
-                                >
-                                    Complete
-                                </Button>
-                            ) : null}
-                            {input.kind === "text" && slot === "text" ? (
+                            )}
+                            {composer ? (
                                 <form
                                     className="happy-cloud-chat__compose"
+                                    data-happy-desktop-ui="cloud-chat-compose"
                                     onSubmit={(event) => {
                                         event.preventDefault();
-                                        props.onTextSubmit();
+                                        submit();
                                     }}
                                 >
                                     <TextField
                                         aria-label="Your answer"
+                                        // The field comes when the agent asks for words: the caret is in it.
                                         autoFocus
                                         className="happy-cloud-chat__field"
                                         focusOnType
                                         fullWidth
                                         multiline
-                                        onSubmit={props.onTextSubmit}
+                                        onSubmit={submit}
                                         onValueChange={props.onTextChange}
-                                        placeholder={input.placeholder ?? "Type your answer"}
+                                        placeholder={placeholder}
                                         rows={lines}
                                         size="large"
-                                        value={input.value}
+                                        value={composer.value}
                                     />
                                     <Button
                                         aria-label="Send"
                                         className="happy-cloud-chat__send"
-                                        disabled={input.value.trim() === ""}
+                                        disabled={composer.value.trim() === ""}
                                         icon="arrow-up"
                                         iconOnly
                                         size="large"
@@ -539,22 +765,22 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     />
                                 </form>
                             ) : null}
-                        </div>
-                    </Glide>
+                        </Glide>
+                    </div>
                 </div>
+                {props.back ? (
+                    <div className="happy-cloud-chat__back">
+                        <Button
+                            icon="arrow-left"
+                            onClick={props.back.onSelect}
+                            size="medium"
+                            variant="ghost"
+                        >
+                            Back
+                        </Button>
+                    </div>
+                ) : null}
             </div>
-            {props.back ? (
-                <div className="happy-cloud-chat__back">
-                    <Button
-                        icon="arrow-left"
-                        onClick={props.back.onSelect}
-                        size="medium"
-                        variant="ghost"
-                    >
-                        Back
-                    </Button>
-                </div>
-            ) : null}
-        </div>
+        </CloudOnboardingChatStepMemory>
     );
 }

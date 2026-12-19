@@ -78,6 +78,10 @@ import { desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopModelUsesPersistence } from "./desktopModelUses";
 import { desktopOnboardingState, desktopOnboardingStateUpdate } from "./desktopOnboardingState";
 import {
+    desktopCloudOnboardingChatCompleted,
+    desktopCloudOnboardingChatCompletedSubscribe,
+} from "./desktopCloudOnboardingChatCompleted";
+import {
     desktopCloudServerCreated,
     desktopCloudServerCreatedUpdate,
 } from "./desktopCloudServerCreated";
@@ -724,6 +728,9 @@ export function happyAgentConnectionOpen(input: {
               token: "happy-local-capability",
           })
         : undefined;
+    /** Setup was done in the server's onboarding chat here: the landing moves on by itself. */
+    const inChat = (): boolean =>
+        desktopCloudOnboardingChatCompleted(input.happyAgentId) !== undefined;
     const cachedOnboarding = desktopOnboardingState(input.happyAgentId);
     const onboardingStore = happyAgentOnboardingStoreCreate(directClient, agentConnection.sync, {
         setupActive: input.happyAgentId !== "local" && welcome.get().welcomeAcknowledged,
@@ -741,6 +748,7 @@ export function happyAgentConnectionOpen(input: {
                   ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
+                  chiefStartsBySelf: inChat,
                   ...(input.deps.cloudObserve
                       ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }
                       : {}),
@@ -931,6 +939,14 @@ export function happyAgentConnectionOpen(input: {
     });
     // Observing Cloud onboarding reads the computer store, which needs this client.
     const onboarding = cloudObserve?.onboarding(onboardingPaired) ?? onboardingPaired;
+    // A chat completed after setup finished still lands in the Chief of Staff's conversation.
+    const onboardingChatLand = desktopCloudOnboardingChatCompletedSubscribe(
+        input.happyAgentId,
+        () => {
+            const intro = onboarding.get().chiefIntro;
+            if (intro && !intro.starting && !intro.error) onboarding.chiefStart();
+        },
+    );
     // Keep account authentication subscribed for this connection's lifetime so
     // browser callbacks are handled even when Settings is closed or reloading.
     const cloudStore = configObserved("cloud", client.cloud());
@@ -1283,6 +1299,7 @@ export function happyAgentConnectionOpen(input: {
             }
             for (const unsubscribe of accountKeepWarm) unsubscribe();
             window.removeEventListener("focus", onboardingFocusRead);
+            onboardingChatLand();
             onboarding[Symbol.dispose]();
             client[Symbol.dispose]();
             mobileConnector[Symbol.dispose]();

@@ -42,8 +42,10 @@ import { electronEntrypointResolve, workspaceRootResolve } from "./paths.js";
  *
  * Each recording's frames are checked as the browser chaos test checks its
  * own (`CloudOnboardingChat.chaos.test.tsx`): no box steps in height, no
- * message moves except by what glided, nothing overlaps. Screenshots of each
- * window size go next to the videos, with `report.json`.
+ * message moves except by what glided, nothing overlaps. Two more hold on
+ * every frame: the dock's foot and left edge stay where they are in the
+ * window, and a step's card is the same DOM node from frame to frame.
+ * Screenshots of each window size go next to the videos, with `report.json`.
  */
 
 interface Arguments {
@@ -80,6 +82,8 @@ function chatScript(account: FakeHappyCloudAccount) {
             text: "Nice to meet you. What will your agents mostly work on?",
             input: {
                 kind: "options",
+                // Tap or type: the text field comes under the options.
+                text: { placeholder: "Or say it in your own words" },
                 options: [
                     "Code",
                     "Research",
@@ -239,22 +243,29 @@ const SAMPLER = `(() => {
         const top = box.getBoundingClientRect().top + room;
         return { top: Math.max(rect.top, top), bottom: Math.max(top, rect.bottom) };
     };
+    const nodes = window.__happyChatNodes || (window.__happyChatNodes = new Map());
     const read = () => {
         const boxes = [];
         const chat = document.querySelector('[data-testid="cloud-onboarding-chat"]');
         if (!chat) return boxes;
         for (const outer of chat.querySelectorAll(".happy-cloud-chat__entry")) {
-            const content = outer.querySelector(".happy-cloud-chat__bubble") ||
+            const content = outer.querySelector(".happy-cloud-chat__bubble, .happy-cloud-chat__card-slot") ||
                 outer.querySelector(".happy-cloud-chat__error, .happy-cloud-chat__reconnecting");
             const glide = glideOf(outer);
+            // A step's card: which node it is, numbered as first seen, and its state.
+            const card = outer.querySelector('[data-happy-desktop-ui="onboarding-step-card"]');
+            if (card && !nodes.has(card)) nodes.set(card, nodes.size + 1);
             boxes.push({ key: outer.dataset.entry, ...clip(content, outer),
                 height: outer.getBoundingClientRect().height, glide,
-                entering: content.getAnimations().length > 0 });
+                entering: content.getAnimations().length > 0,
+                ...(card ? { card: { node: nodes.get(card), state: card.dataset.state } } : {}) });
         }
+        // The dock: one room for the lane and the text field, whatever of them is there.
         const dock = chat.querySelector('[data-happy-desktop-ui="cloud-chat-dock"]');
-        const slot = dock.querySelector(".happy-cloud-chat__slot");
-        boxes.push({ key: "dock", content: slot.dataset.slot, ...clip(slot, dock),
-            height: dock.getBoundingClientRect().height, glide: glideOf(dock), entering: false });
+        const room = dock.getBoundingClientRect();
+        boxes.push({ key: "dock", content: "room", ...clip(dock.firstElementChild, dock),
+            height: room.height, glide: glideOf(dock), entering: false,
+            foot: room.bottom, left: room.left });
         return boxes;
     };
     // Read once the frame has been painted: a task posted from the frame's
@@ -283,6 +294,11 @@ interface SampledBox {
     readonly glide?: { readonly from: number; readonly to: number; readonly time: number };
     readonly entering: boolean;
     readonly content?: string;
+    /** The dock's foot and left edge in the window. */
+    readonly foot?: number;
+    readonly left?: number;
+    /** A step's card: which DOM node it is, and the state it shows. */
+    readonly card?: { readonly node: number; readonly state: string };
 }
 interface SampledFrame {
     readonly at: number;
@@ -346,6 +362,25 @@ function jumpsFind(frames: readonly SampledFrame[], typing: boolean): string[] {
                     `${box.key} jumped ${move.toFixed(1)}px at frame ${String(index)} (heights glided ${changed.toFixed(1)}px, window ${resized.toFixed(1)}px)`,
                 );
         }
+        // The dock keeps one place in the window, whatever comes and goes above and in it.
+        const dock = now.get("dock");
+        const dockWas = before.get("dock");
+        if (dock?.foot !== undefined && dockWas?.foot !== undefined && resized === 0) {
+            const moved = Math.max(
+                Math.abs(dock.foot - dockWas.foot),
+                Math.abs((dock.left ?? 0) - (dockWas.left ?? 0)),
+            );
+            if (moved > 0.5)
+                problems.push(`the dock moved ${moved.toFixed(1)}px at frame ${String(index)}`);
+        }
+        // A step's card is one node for its whole life.
+        for (const box of now.values()) {
+            const was = before.get(box.key);
+            if (box.card && was?.card && box.card.node !== was.card.node)
+                problems.push(
+                    `${box.key}: its card was replaced going from ${was.card.state} to ${box.card.state} at frame ${String(index)}`,
+                );
+        }
         const shown = [...now.values()]
             .filter((box) => box.bottom - box.top > 1)
             .sort((a, b) => a.top - b.top);
@@ -361,7 +396,20 @@ function jumpsFind(frames: readonly SampledFrame[], typing: boolean): string[] {
 interface Recording {
     readonly video: GymElectronVideoResult;
     readonly frames: number;
+    /** Where the dock's foot stood, lowest and highest, over the frames at the first frame's window size. */
+    readonly dockFoot: readonly [number, number];
     readonly problems: readonly string[];
+}
+
+/** The range the dock's foot stood in, while the window was the size it started at. */
+function dockFootRange(frames: readonly SampledFrame[]): readonly [number, number] {
+    const first = frames[0];
+    const feet = frames
+        .filter((frame) => frame.width === first?.width && frame.height === first.height)
+        .flatMap((frame) =>
+            frame.boxes.flatMap((box) => (box.foot === undefined ? [] : [box.foot])),
+        );
+    return [Math.min(...feet), Math.max(...feet)];
 }
 
 /** Records `act` to `<out>/<name>.webm` while every chat box is read on every frame. */
@@ -383,6 +431,7 @@ async function record(
     return {
         video: result,
         frames: frames.length,
+        dockFoot: dockFootRange(frames),
         problems: jumpsFind(frames, typing).slice(0, 20),
     };
 }
@@ -489,8 +538,12 @@ async function main(): Promise<number> {
     const workspaceRoot = workspaceRootResolve();
     const scratch = process.env.TMPDIR ?? options.out;
     const recordings: Record<string, Recording> = {};
-    const shot = (page: Page, name: string) =>
-        page.screenshot({ path: join(options.out, `${name}.png`) });
+    // A hidden surface with nothing consuming its frames can leave a screenshot
+    // waiting for one, as on Linux between recordings: asking again gets it.
+    const shot = async (page: Page, name: string) => {
+        const path = join(options.out, `${name}.png`);
+        await page.screenshot({ path, timeout: 5_000 }).catch(() => page.screenshot({ path }));
+    };
 
     await session(workspaceRoot, scratch, SMALL, async (page) => {
         await shot(page, "small-first-question");
@@ -564,6 +617,7 @@ async function main(): Promise<number> {
                 video: recording.video.path,
                 durationMs: recording.video.durationMs,
                 framesSampled: recording.frames,
+                dockFoot: recording.dockFoot,
                 problems: recording.problems,
             },
         ]),

@@ -53,6 +53,7 @@ import {
     type HappyAgentRouter,
     type CallMicrophoneAccess,
     viewersActivityCreate,
+    AppCloudOnboardingChatCard,
     appCloudServerCreateSteps,
     happyNetworkProbeBrowser,
 } from "happy-desktop-app";
@@ -119,8 +120,13 @@ import {
     type HappyAgentSessionId,
     happyCloudServerLinkParse,
     happyAgentOnboardingCovers,
+    type HappyAgentOnboardingStore,
     type HappyCloudOnboardingChatSnapshot,
+    HAPPY_CLOUD_ONBOARDING_CHAT_LANDING,
+    type HappyCloudOnboardingChatTheme,
     type HappyCloudOnboardingChatStore,
+    happyCloudOnboardingChatCards,
+    type HappyCloudOnboardingChatCard,
 } from "happy-desktop-state";
 import {
     CodeHighlightWorkers,
@@ -160,6 +166,10 @@ import {
     type MenuItem,
     SetupRestartContext,
     type SetupRestart,
+    type CloudOnboardingChatStepKind,
+    type CloudOnboardingChatStepProps,
+    themeCrossfade,
+    windowCrossfade,
 } from "happy-desktop-ui";
 import {
     happyArtifactPartition,
@@ -251,6 +261,7 @@ import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
+import { desktopCloudChatGatesFollow } from "./desktopCloudChatGates";
 import { desktopCloudOnboardingChatKeeperCreate } from "./desktopCloudOnboardingChatKeeper";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
@@ -1025,6 +1036,8 @@ interface DesktopRendererProps {
     analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
     connectionUis: ReadonlyMap<string, DesktopConnectionUi>;
     appearance: AppearanceStore;
+    /** Keeps a theme picked in a server's onboarding chat on that server. */
+    appearanceTheme: Pick<AppearanceThemeSync, "connectionThemeUpdate">;
     commandPalette: CommandPaletteStore;
     daemon?: AppHappyAgentDaemonStore;
     debug: AppHappyAgentDebugStore;
@@ -1579,6 +1592,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                         />
                         <DesktopCloudConnect
                             appearance={props.appearance}
+                            appearanceTheme={props.appearanceTheme}
                             happyAgents={props.happyAgents}
                             localHappy={props.localHappy}
                             runtime={props.store}
@@ -2077,36 +2091,99 @@ function desktopCloudConnectInTab(view: CloudConnectView | undefined): boolean {
 const pictureSubscribeNone = () => () => undefined;
 const pictureNone = () => undefined;
 
+const CHAT_STEP_KINDS: readonly CloudOnboardingChatStepKind[] = [
+    "profile",
+    "computer",
+    "mobileApp",
+    "inference",
+    "plugins",
+    "teammates",
+    "paymentMethod",
+    "payment",
+];
+
+/** What the chat says of a step's card: open, what became of it, or asked again further down. */
+type DesktopCloudChatStepLive = (
+    card: HappyCloudOnboardingChatCard,
+    kind: CloudOnboardingChatStepKind,
+) => ReactNode;
+
+/**
+ * A step's card as the transcript places it: finished, pointing further down,
+ * or open. With `stepLive` the card is the app's own, the same element in
+ * every state, so it stays one node while its step goes from waiting for the
+ * server to what became of it.
+ */
+function desktopCloudChatStep(
+    card: HappyCloudOnboardingChatCard,
+    stepLive: DesktopCloudChatStepLive | undefined,
+): CloudOnboardingChatStepProps {
+    const kind = CHAT_STEP_KINDS.find((kind) => kind === card.gate) ?? "unknown";
+    return {
+        id: card.gate,
+        kind,
+        ...(card.focus ? { focus: card.focus } : {}),
+        ...(card.state === "superseded"
+            ? { superseded: true as const }
+            : card.state === "live"
+              ? {}
+              : { result: { outcome: card.state, label: card.label } }),
+        ...(stepLive ? { live: stepLive(card, kind) } : {}),
+    };
+}
+
 /** The onboarding chat's snapshot as its screen draws it, with the store's actions. */
 function desktopCloudChatProps(
     store: HappyCloudOnboardingChatStore,
     chat: HappyCloudOnboardingChatSnapshot,
     back: (() => void) | undefined,
     externalOpen: ((url: string) => void) | undefined,
+    /** Each step's card, drawn from the chat's server once it is connected. */
+    stepLive?: DesktopCloudChatStepLive,
+    /** The window's look, which the theme picker shows and changes. */
+    theme?: {
+        readonly appearance: AppearanceStore;
+        /** Keeps a picked look as the person's theme on the chat's server. */
+        keep(mode: ThemeMode): void;
+    },
 ): NonNullable<CloudConnectScreenProps["chat"]> {
     const over = chat.completing || chat.completed !== undefined;
-    // An answer and the item it becomes share one row, keyed by what it
-    // answers, so the bubble on its way turns into the item in place.
-    const pending =
-        chat.pending &&
-        !chat.items.some((item) => item.role === "user" && item.replyTo === chat.pending?.replyTo)
-            ? chat.pending
-            : undefined;
+    const cards = happyCloudOnboardingChatCards(chat);
+    // The message on its way: the store lets it go in the same snapshot that
+    // brings its item, which keeps its row (`rowKeys`), so the bubble turns
+    // into the item in place.
+    const { pending } = chat;
+    // What the agent asks to be typed, where it says; otherwise the field says what may be typed.
+    const placeholder =
+        chat.input.kind === "text" || chat.input.kind === "step"
+            ? chat.input.placeholder
+            : chat.input.kind === "options"
+              ? (chat.input.text?.placeholder ?? null)
+              : null;
     return {
         loaded: chat.loaded,
+        // Whose face the server gave the agent's messages, as on every other device.
+        ...(chat.avatar ? { avatar: chat.avatar } : {}),
         messages: [
-            ...chat.items.map((item) => ({
-                id:
-                    item.role === "user" && item.replyTo !== null
-                        ? `answer-${item.replyTo}`
-                        : item.id,
-                role: item.role,
-                text: item.text,
-            })),
+            // A step's result is no bubble: the card it finished says it, in place.
+            ...chat.items.flatMap((item) => {
+                if (item.step) return [];
+                const card = cards.get(item.id);
+                return [
+                    {
+                        // Several messages may answer one agent item: each is keyed by
+                        // its own ID, or by the row it had while it was on its way.
+                        id: chat.rowKeys.get(item.id) ?? item.id,
+                        role: item.role,
+                        text: item.text,
+                        ...(card ? { step: desktopCloudChatStep(card, stepLive) } : {}),
+                    },
+                ];
+            }),
             ...(pending
                 ? [
                       {
-                          id: `answer-${pending.replyTo}`,
+                          id: pending.key,
                           role: "user" as const,
                           text: pending.text,
                           sending: true as const,
@@ -2120,16 +2197,24 @@ function desktopCloudChatProps(
             !chat.error &&
             (!chat.loaded || chat.status === "working" || pending !== undefined),
         input:
-            chat.input.kind === "text"
-                ? {
-                      kind: "text",
+            chat.input.kind === "options"
+                ? { kind: "options", options: chat.input.options }
+                : chat.input.kind === "theme" && theme
+                  ? desktopCloudChatThemes(chat.input.themes, theme.appearance)
+                  : { kind: "none" },
+        // The field is there only while the agent's question takes typed words.
+        ...(chat.textOpen && !over
+            ? {
+                  composer: {
                       value: chat.text,
-                      ...(chat.input.placeholder === null
-                          ? {}
-                          : { placeholder: chat.input.placeholder }),
-                  }
-                : chat.input,
-        ...(chat.status === "completable" || over ? { complete: { busy: over } } : {}),
+                      ...(placeholder === null ? {} : { placeholder }),
+                  },
+              }
+            : {}),
+        // Once tapped it says what opens next, until the server's own surface takes over.
+        ...(chat.status === "completable" || over
+            ? { complete: { busy: over, opening: HAPPY_CLOUD_ONBOARDING_CHAT_LANDING } }
+            : {}),
         ...(chat.error ? { error: { message: chat.error.message } } : {}),
         ...(chat.trouble ? { trouble: chat.trouble } : {}),
         ...(back ? { back: { onSelect: back } } : {}),
@@ -2137,7 +2222,42 @@ function desktopCloudChatProps(
         onTextChange: store.textUpdate,
         onTextSubmit: store.textSubmit,
         onOptionPick: store.optionPick,
+        ...(theme
+            ? {
+                  // The window shows the look as the choice moves; nothing is kept yet.
+                  onThemeChoose: (id, from) =>
+                      themeCrossfade(() => theme.appearance.appearancePreview(id), from),
+                  // Kept as the person's theme, here and on the server, and answered.
+                  // The window already shows it where the picker's choice put it
+                  // there; a look kept unseen (over a saved theme) spreads as any.
+                  onThemePick(id) {
+                      const keep = () => theme.appearance.appearanceSelect(id);
+                      if (theme.appearance.get().mode === id) keep();
+                      else themeCrossfade(keep);
+                      theme.keep(id);
+                      store.themePick(id);
+                  },
+              }
+            : {}),
         onComplete: store.completeTap,
+    };
+}
+/** The theme picker's looks: the ones this window can show, and the one it shows now. */
+function desktopCloudChatThemes(
+    themes: readonly HappyCloudOnboardingChatTheme[],
+    appearance: AppearanceStore,
+): NonNullable<CloudConnectScreenProps["chat"]>["input"] {
+    const offered = themes.filter((theme) => appearance.supportedModes.includes(theme.id));
+    if (offered.length === 0) return { kind: "none" };
+    const { mode, palette } = appearance.get();
+    return {
+        kind: "theme",
+        themes: offered,
+        // A saved theme, or Midnight, is none of these: the picker starts on
+        // the look it is drawn in.
+        shown:
+            offered.find((theme) => theme.id === mode)?.id ??
+            (palette === "light" ? "light" : "dark"),
     };
 }
 /**
@@ -2149,6 +2269,7 @@ function DesktopCloudConnect(props: {
     ways: DesktopWaysStore;
     tab?: boolean;
     appearance: AppearanceStore;
+    appearanceTheme: Pick<AppearanceThemeSync, "connectionThemeUpdate">;
     runtime: DesktopRuntimeStore;
     happyAgents: HappyAgentDirectoryStore;
     localHappy: DesktopLocalHappy;
@@ -2189,6 +2310,34 @@ function DesktopCloudConnect(props: {
         chatStore?.get ?? pictureNone,
         chatStore?.get ?? pictureNone,
     );
+    // The chat's server, connected behind the chat, draws its steps' cards.
+    const chatServerId = chat
+        ? `connection:${happyCloudConnectionId(chat.server.name)}`
+        : undefined;
+    const chatServer = useSyncExternalStore(
+        props.happyAgents.subscribe,
+        () => props.happyAgents.get().happyAgents.find((entry) => entry.id === chatServerId),
+        () => props.happyAgents.get().happyAgents.find((entry) => entry.id === chatServerId),
+    );
+    const chatSetup = chatServer?.setup;
+    // One element per card in every state of its step and of its server, so
+    // the card is the same node from the moment its message asks for it.
+    const stepLive: DesktopCloudChatStepLive = (card, kind) => (
+        <AppCloudOnboardingChatCard
+            gate={card.gate}
+            kind={kind}
+            {...(card.focus ? { focus: card.focus } : {})}
+            {...(card.state === "superseded"
+                ? { superseded: true }
+                : card.state === "live"
+                  ? {}
+                  : { result: { outcome: card.state, label: card.label } })}
+            placeholderSeed={chatServer?.remoteId ?? chatServer?.id ?? card.gate}
+            {...(chatSetup ? { setup: chatSetup } : {})}
+            {...(chatServer?.label ? { serverLabel: chatServer.label } : {})}
+            {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
+        />
+    );
     if (!view) return null;
     // The tab draws what may stand in it while it is selected; the window, the rest.
     if ((tabSelected && desktopCloudConnectInTab(view)) !== (props.tab === true)) return null;
@@ -2204,6 +2353,17 @@ function DesktopCloudConnect(props: {
                           chat,
                           view.back ? props.store.chatBack : undefined,
                           props.externalOpen,
+                          stepLive,
+                          {
+                              appearance: props.appearance,
+                              keep: (mode) =>
+                                  chatServerId === undefined
+                                      ? undefined
+                                      : props.appearanceTheme.connectionThemeUpdate(
+                                            chatServerId,
+                                            mode,
+                                        ),
+                          },
                       ),
                   }
                 : {})}
@@ -2875,6 +3035,10 @@ if (cloudWebJoinOpened) {
             happyAgents.get().happyAgents.some((entry) => entry.remoteId === connectionId);
         // How long the window may take to hear that a server's sign-in ended.
         const CLOUD_SERVER_LEFT_WAIT_MS = 5_000;
+        // How long a completed onboarding chat may stand over its server.
+        const CLOUD_CHAT_LANDING_WAIT_MS = 30_000;
+        // How long its server may take to finish the setup the chat completed.
+        const CLOUD_CHAT_STEPS_WAIT_MS = 3_000;
         const cloudServerOpen = (connectionId: string, joined?: boolean): void => {
             const entry = happyAgents
                 .get()
@@ -2925,6 +3089,69 @@ if (cloudWebJoinOpened) {
                 }
                 return connected;
             };
+        /**
+         * A server opened from its onboarding chat has landed once its own
+         * surface has something to show in the chat's place: its workspace,
+         * setup finished and the Chief of Staff's first prompt gone, or a step
+         * of its setup that still needs the person. Completing the chat
+         * finishes the setup on the server a moment later, so its gates are
+         * read again, what the window knew before counts for nothing, and a
+         * step counts as left only once the server has had time to finish. A
+         * server that says neither in time is shown as it is.
+         */
+        const cloudServerLanded = (connectionId: string): Promise<void> =>
+            new Promise((resolve) => {
+                let watched: HappyAgentOnboardingStore | undefined;
+                let unwatch: (() => void) | undefined;
+                // What the watched store knew when it was first seen here, and
+                // whether the server has had time to finish the setup since.
+                let before: ReturnType<HappyAgentOnboardingStore["get"]>["state"];
+                let settled = false;
+                let settledTimer: ReturnType<typeof setTimeout> | undefined;
+                const end = (): void => {
+                    clearTimeout(timer);
+                    clearTimeout(settledTimer);
+                    unwatch?.();
+                    unsubscribe();
+                    resolve();
+                };
+                const check = (): void => {
+                    const entry = happyAgents
+                        .get()
+                        .happyAgents.find((candidate) => candidate.remoteId === connectionId);
+                    if (!entry) return end();
+                    const onboarding = entry.setup?.onboarding;
+                    if (onboarding !== watched) {
+                        unwatch?.();
+                        watched = onboarding;
+                        before = onboarding?.get().state;
+                        settled = false;
+                        clearTimeout(settledTimer);
+                        settledTimer = setTimeout(() => {
+                            settled = true;
+                            check();
+                        }, CLOUD_CHAT_STEPS_WAIT_MS);
+                        unwatch = onboarding?.subscribe(check);
+                        // An answer already on its way is dropped for this one.
+                        onboarding?.onboardingRead();
+                    }
+                    const read = onboarding?.get();
+                    if (!read || (read.state === before && !settled)) return;
+                    const gate = read.flow?.screen === "walking" ? read.flow.current : undefined;
+                    const asks =
+                        settled &&
+                        gate !== undefined &&
+                        (gate.blocking || (gate.status !== "done" && gate.status !== "skipped"));
+                    const finished =
+                        read.state !== undefined &&
+                        (read.state.completed || read.state.member?.completed === true) &&
+                        !happyAgentOnboardingCovers(read);
+                    if (asks || finished || read.chiefIntro?.error) end();
+                };
+                const timer = setTimeout(end, CLOUD_CHAT_LANDING_WAIT_MS);
+                const unsubscribe = happyAgents.subscribe(check);
+                check();
+            });
         // Happy Cloud's connect flow. Where it goes is the shared model's to
         // say; the directory only does what the flow's effects ask of a server.
         const { happyAgentCloudAsk, happyAgentCloudKeep, happyAgentCloudEnter } = happyAgents;
@@ -2949,7 +3176,12 @@ if (cloudWebJoinOpened) {
                           // Its reservation gave way: the server itself, with
                           // its "Sign in again", through the start page too.
                           signInShow: cloudServerOpen,
+                          landed: cloudServerLanded,
+                          gatesFollow: (connectionId, changed) =>
+                              desktopCloudChatGatesFollow(happyAgents, connectionId, changed),
                       },
+                      // The chat gives way to its server in one cross-fade of the window.
+                      landingDraw: windowCrossfade,
                       ...(serverHost ? { sessions: serverHost.sessions } : {}),
                       report: (report) => analytics.cloudConnectReport(report),
                       firstLaunch: () => !welcome.get().welcomeAcknowledged,
@@ -3547,6 +3779,7 @@ if (cloudWebJoinOpened) {
                                         analytics={analytics}
                                         connectionUis={connectionUis}
                                         appearance={appearanceShown}
+                                        appearanceTheme={appearanceTheme}
                                         commandPalette={commandPalette}
                                         {...(daemon ? { daemon } : {})}
                                         debug={debug}
@@ -3616,6 +3849,7 @@ if (cloudWebJoinOpened) {
                         {cloudConnectShown ? (
                             <DesktopCloudConnect
                                 appearance={appearance}
+                                appearanceTheme={appearanceTheme}
                                 happyAgents={happyAgents}
                                 localHappy={localHappy}
                                 runtime={runtimeStore}

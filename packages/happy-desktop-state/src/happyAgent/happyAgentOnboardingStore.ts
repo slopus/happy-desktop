@@ -240,6 +240,15 @@ export interface HappyAgentOnboardingStore {
     onboardingCompleteOwed(owed: boolean): void;
     /** The selected connection owns the window, including its setup cover. */
     onboardingShow(shown: boolean, joined?: boolean): void;
+    /**
+     * A step of this setup is shown as a card in the onboarding chat, or no
+     * longer is. Shown as `onboardingShow` shows it, with one difference: a
+     * server that sends its steps to the chat announces every change of a
+     * gate, so the step is not read again on a timer while its card is there.
+     * It is read on the server's events, on a reconnect and when the window
+     * comes back.
+     */
+    onboardingChatShow(shown: boolean): void;
     gateContinue(gateId: string): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite to the typed address; a server without email makes a link instead. */
@@ -368,6 +377,12 @@ export function happyAgentOnboardingStoreCreate(
          * of this window: shown in the setup progress bar.
          */
         readonly creator?: () => boolean;
+        /**
+         * Setup went on in the onboarding chat, which lands in the Chief of
+         * Staff's conversation by itself: its first prompt is sent without
+         * the intro page.
+         */
+        readonly chiefStartsBySelf?: () => boolean;
         /** Route the selected connection to the server’s conversation. */
         readonly onFinished?: (
             landing: HappyAgentOnboardingLanding,
@@ -591,6 +606,13 @@ export function happyAgentOnboardingStoreCreate(
         poll();
         for (const listener of listeners) listener();
         completeOwedSynchronize();
+        if (
+            chiefIntro &&
+            !chiefIntro.starting &&
+            !chiefIntro.error &&
+            options.chiefStartsBySelf?.()
+        )
+            queueMicrotask(chiefStart);
         computer.gateUpdate(
             flow?.gates.find((gate) => gate.kind === "computer"),
             walk.top !== "other" && gate?.kind === "computer",
@@ -675,6 +697,8 @@ export function happyAgentOnboardingStoreCreate(
             }
         }
     };
+    // The step is shown as a card in the onboarding chat.
+    let chatShown = false;
     function pollStop() {
         clearTimeout(gatePoll);
         inferencePollDelay = undefined;
@@ -716,6 +740,8 @@ export function happyAgentOnboardingStoreCreate(
             return;
         }
         if (flow?.screen !== "walking" || !flow.current) return;
+        // In the onboarding chat the server announces these changes itself.
+        if (chatShown) return;
         if (GATE_POLL_KINDS.has(flow.current.kind) || flow.stance !== "act")
             gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
     }
@@ -1356,6 +1382,22 @@ export function happyAgentOnboardingStoreCreate(
                 refresh();
             });
     };
+    function show(shown: boolean, joined: boolean) {
+        clearTimeout(coverTimer);
+        if (shown) send({ type: "opened", joined });
+        else {
+            landing?.abort();
+            landing = undefined;
+        }
+        send({ type: "shown", top: shown ? "home" : "other" });
+        if (walk.covered && !walk.answer)
+            coverTimer = setTimeout(() => {
+                send({ type: "settled" });
+                publish(snapshot);
+            }, 3000);
+        publish(snapshot);
+        void land();
+    }
     return {
         mobile,
         computer,
@@ -1371,22 +1413,14 @@ export function happyAgentOnboardingStoreCreate(
             if (owed) completeOwedSynchronize();
             else completeOwedStop();
         },
+        onboardingChatShow(shown) {
+            if (disposed) return;
+            chatShown = shown;
+            show(shown, false);
+        },
         onboardingShow(shown, joined = false) {
             if (disposed) return;
-            clearTimeout(coverTimer);
-            if (shown) send({ type: "opened", joined });
-            else {
-                landing?.abort();
-                landing = undefined;
-            }
-            send({ type: "shown", top: shown ? "home" : "other" });
-            if (walk.covered && !walk.answer)
-                coverTimer = setTimeout(() => {
-                    send({ type: "settled" });
-                    publish(snapshot);
-                }, 3000);
-            publish(snapshot);
-            void land();
+            show(shown, joined);
         },
         gateContinue,
         inviteEmailUpdate(value) {

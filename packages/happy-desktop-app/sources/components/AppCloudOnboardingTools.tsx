@@ -68,6 +68,7 @@ export function cloudOnboardingToolsView(input: {
             .find((plugin) => plugin.id === HAPPY_AGENT_PLUGIN_GITHUB)
             ?.authMethods.some((method) => method.type === "oauth") === true;
     const connectable = input.connectable && plugins !== undefined && !plugins.loading;
+    const gitlab = tools.find((tool) => tool.id === "gitlab");
     const rest = tools.filter((tool) => tool.id !== HAPPY_AGENT_PLUGIN_GITHUB && !jobOf(tool));
     return {
         ...(github
@@ -89,6 +90,22 @@ export function cloudOnboardingToolsView(input: {
                                               open: input.open,
                                           })
                                     : () => store.pluginDialogOpen({ kind: "github" }),
+                            }
+                          : {}),
+                  },
+              }
+            : {}),
+        // GitLab, which the chat's code card offers beside GitHub, through its own sign-in.
+        ...(gitlab
+            ? {
+                  gitlab: {
+                      image: gitlab.image,
+                      connected: gitlab.connected,
+                      busy: gitlab.connecting === true,
+                      ...(connectable
+                          ? {
+                                onConnect: () =>
+                                    store.pluginToolOpen(gitlab.id, { open: input.open }),
                             }
                           : {}),
                   },

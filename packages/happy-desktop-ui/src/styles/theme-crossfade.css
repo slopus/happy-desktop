@@ -1,0 +1,71 @@
+/*
+ * `themeCrossfade` and `windowCrossfade`: a picture of the window as it
+ * becomes, over a picture of the window as it was. Both are the same size and
+ * nothing in either moves. The old picture stays whole, as it was, for the
+ * whole change, and the new one comes over it with ordinary blending (the
+ * browser's own default fades the old one out as well, adding the two up).
+ * The marker on the root keeps this to these changes and says which it is.
+ */
+@property --happy-theme-spread-at {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+}
+
+:root[data-happy-theme-fade]::view-transition-image-pair(root) {
+    isolation: auto;
+}
+
+:root[data-happy-theme-fade]::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+:root[data-happy-theme-fade]::view-transition-new(root) {
+    mix-blend-mode: normal;
+}
+
+/*
+ * A change of place: the new window fades in over the old one. Even on the
+ * way in and out: a curve that does most of its change in its first frames
+ * reads as a cut with a tail, not as a fade.
+ */
+:root[data-happy-theme-fade="fade"]::view-transition-new(root) {
+    animation: happy-window-fade-in 280ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes happy-window-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/*
+ * A change of look: the new one spreads from the choice that asked for it,
+ * a circle with a soft edge growing until it covers the window. Each part of
+ * the window is in the old look or the new, never both at half strength, so
+ * text keeps its contrast on every frame; only the edge passing over it is a
+ * blend, 96px wide.
+ */
+:root[data-happy-theme-fade="spread"]::view-transition-new(root) {
+    animation: happy-theme-spread 420ms cubic-bezier(0.3, 0, 0.3, 1) both;
+    mask-image: radial-gradient(
+        circle at var(--happy-theme-spread-x, 50%) var(--happy-theme-spread-y, 50%),
+        black calc(var(--happy-theme-spread-at) - 96px),
+        transparent var(--happy-theme-spread-at)
+    );
+}
+
+@keyframes happy-theme-spread {
+    from {
+        --happy-theme-spread-at: 0px;
+    }
+
+    to {
+        --happy-theme-spread-at: var(--happy-theme-spread-reach, 200vmax);
+    }
+}

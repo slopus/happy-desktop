@@ -73,22 +73,28 @@ const SPECIMENS: readonly {
     },
     {
         label: "Working",
-        detail: "status working · the typing indicator, no input at all",
-        chat: { ...HANDLERS, messages: [HELLO, TEAM], working: true, input: { kind: "none" } },
+        detail: "status working · the dots at the top of the dock, nothing to answer with",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM],
+            working: true,
+            input: { kind: "none" },
+        },
     },
     {
         label: "Text input",
-        detail: "waiting for text · the placeholder the agent gave, and Send",
+        detail: "waiting for words · the field at the top of the dock, the placeholder the agent gave, and Send",
         chat: {
             ...HANDLERS,
             messages: [HELLO],
             working: false,
-            input: { kind: "text", value: "", placeholder: "Your team's name" },
+            input: { kind: "none" },
+            composer: { value: "", placeholder: "Your team's name" },
         },
     },
     {
         label: "Options",
-        detail: "waiting for an option · each one sends its id",
+        detail: "waiting for an option · each one sends its id; no field: this question is answered by a tap",
         chat: {
             ...HANDLERS,
             messages: [HELLO, TEAM, WORK],
@@ -105,8 +111,27 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "Options or words",
+        detail: "waiting for an option or typed words · the field under the options, the transcript where it was",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, WORK],
+            working: false,
+            input: {
+                kind: "options",
+                options: [
+                    { id: "code", label: "Code" },
+                    { id: "research", label: "Research" },
+                    { id: "ops", label: "Operations" },
+                    { id: "other", label: "Something else" },
+                ],
+            },
+            composer: { value: "" },
+        },
+    },
+    {
         label: "Input none",
-        detail: "waiting with input none · no field, no options, the dock's box still held",
+        detail: "waiting with nothing asked · the dock empty, its room kept, so nothing moved",
         chat: {
             ...HANDLERS,
             messages: [HELLO, TEAM, WORK, PICKED, NAME],
@@ -116,7 +141,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Completable",
-        detail: "completable · Complete under the last agent message, nothing else to answer",
+        detail: "completable · Complete at the top of the dock",
         chat: {
             ...HANDLERS,
             messages: [HELLO, TEAM, WORK, PICKED, NAME, DONE],
@@ -165,7 +190,8 @@ const SPECIMENS: readonly {
             ...HANDLERS,
             messages: [HELLO],
             working: false,
-            input: { kind: "text", value: "Acme Robotics" },
+            input: { kind: "none" },
+            composer: { value: "Acme Robotics" },
             error: { message: "That's more than this chat takes. Try a shorter answer." },
         },
     },
@@ -176,7 +202,8 @@ const SPECIMENS: readonly {
             ...HANDLERS,
             messages: [HELLO],
             working: false,
-            input: { kind: "text", value: "Acme Robotics" },
+            input: { kind: "none" },
+            composer: { value: "Acme Robotics" },
         },
     },
     {
@@ -186,7 +213,8 @@ const SPECIMENS: readonly {
             ...HANDLERS,
             messages: [HELLO],
             working: false,
-            input: { kind: "text", value: "Acme Robotics" },
+            input: { kind: "none" },
+            composer: { value: "Acme Robotics" },
             back: { onSelect: noop },
         },
     },

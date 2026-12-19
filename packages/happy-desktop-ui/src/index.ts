@@ -899,6 +899,13 @@ export {
     type CloudOnboardingChatOption,
     type CloudOnboardingChatProps,
 } from "./CloudOnboardingChat";
+export { themeCrossfade, windowCrossfade } from "./themeCrossfade";
+export {
+    CloudOnboardingChatStep,
+    type CloudOnboardingChatStepKind,
+    type CloudOnboardingChatStepProps,
+    type CloudOnboardingChatStepResult,
+} from "./CloudOnboardingChatStep";
 export {
     CloudServerAccessScreen,
     type CloudServerAccessScreenProps,

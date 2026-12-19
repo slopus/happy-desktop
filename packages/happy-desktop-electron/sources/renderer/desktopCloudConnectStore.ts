@@ -39,6 +39,7 @@ import type {
 } from "../shared/desktopContract";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import { desktopCloudServerLeft } from "./desktopCloudInviteStore";
+import { desktopCloudOnboardingChatCompletedNote } from "./desktopCloudOnboardingChatCompleted";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
     HAPPY_CLOUD_API_URL,
@@ -180,6 +181,19 @@ export interface DesktopCloudConnectServers {
     open(connectionId: string, joined?: boolean): void;
     /** A kept server whose own sign-in ended: shown as itself, with its "Sign in again". */
     signInShow?(connectionId: string): void;
+    /**
+     * A server opened from its onboarding chat: answers once its own surface
+     * has something to show in the chat's place, which is its workspace with
+     * the Chief of Staff's conversation, or a step of its setup that is still
+     * to do. Until then the chat stays on screen as Complete left it.
+     */
+    landed?(connectionId: string): Promise<void>;
+    /**
+     * Follows a server's setup gates while its onboarding chat is on show:
+     * `changed` is told each time one turns done or skipped, as the window
+     * learns it live from that server. Answers how to stop.
+     */
+    gatesFollow?(connectionId: string, changed: () => void): () => void;
 }
 
 const LOGO_PRESSES = 10;
@@ -286,6 +300,11 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly memory?: DesktopCloudSignInMemory;
     /** Where an onboarding chat's answer on its way outlives a restart. */
     readonly chatKeeper?: HappyCloudOnboardingChatPendingKeeper;
+    /**
+     * Draws the chat giving way to its server as one change of the whole
+     * window (a cross-fade). Absent, the change is made at once.
+     */
+    readonly landingDraw?: (change: () => void) => void;
     /** Decodes and crops the picture the create step is given. */
     readonly photoCodec?: HappyAgentProfilePhotoCodec;
     /** Whether a server, by its connection ID, is already in this app. */
@@ -372,9 +391,18 @@ export function desktopCloudConnectStoreCreate(input: {
         | { readonly server: string; readonly store: HappyCloudOnboardingChatStore }
         | undefined;
     let chatShown: (() => void) | undefined;
-    const chatHost = cloud.onboardingChatCall
-        ? { call: cloud.onboardingChatCall.bind(cloud) }
-        : undefined;
+    let chatGates: (() => void) | undefined;
+    // A chat that was completed, standing as Complete left it over the
+    // server it opened, until that server has its own surface to show: the
+    // same chat from the first message to the cross-fade into the workspace.
+    let landing: { readonly server: string } | undefined;
+    // Only a shell that supports the chat (`onboardingChat`: its
+    // serverConnect keeps the account session while the chat is open) has
+    // one; on any other the chat is off and the usual onboarding screens show.
+    const chatHost =
+        cloud.onboardingChat === true && cloud.onboardingChatCall
+            ? { call: cloud.onboardingChatCall.bind(cloud) }
+            : undefined;
 
     // The sign-in itself: its step while the flow is signed out, absent on
     // the welcome; the provider chosen; the browser's attempt; the request on
@@ -514,8 +542,9 @@ export function desktopCloudConnectStoreCreate(input: {
     const project = (screen: HappyCloudFlowScreen): CloudConnectView | undefined => {
         switch (screen.kind) {
             case "closed":
-            case "entered":
                 return undefined;
+            case "entered":
+                return landing ? { kind: "chat" } : undefined;
             case "signedOut":
                 if (device && deviceStore) return deviceView(deviceStore.get());
                 return signInView ?? welcome();
@@ -645,10 +674,12 @@ export function desktopCloudConnectStoreCreate(input: {
                 home: {
                     waitlist: about?.serverWaitlist === true,
                     servers: listed.value.map((server) => server.name),
-                    chat: read.value.onboardingChat,
-                    chats: listed.value.flatMap((server) =>
-                        server.onboardingChatOpen ? [server.name] : [],
-                    ),
+                    chat: chatHost !== undefined && read.value.onboardingChat,
+                    chats: chatHost
+                        ? listed.value.flatMap((server) =>
+                              server.onboardingChatOpen ? [server.name] : [],
+                          )
+                        : [],
                     ...(about
                         ? {
                               account: {
@@ -728,6 +759,39 @@ export function desktopCloudConnectStoreCreate(input: {
         return { result: { type: "rejected", problem: "refused" }, code: problem.message };
     };
 
+    /**
+     * The chat's server, connected behind the chat while it is open: its name
+     * is final from creation, so the setup steps the agent asks for are drawn
+     * from its own stores, and completing the chat finds it signed in already.
+     * Nothing is shown or selected; a failure leaves the steps waiting, and
+     * completing connects it as any server. The shell keeps the account's
+     * pass the chat runs on: it supports the chat, or there is none.
+     */
+    const chatConnect = async (server: string): Promise<void> => {
+        const pass = happyCloudConnectionId(server);
+        const listed = known.get(server);
+        const open = () => chat?.server === server;
+        if (!chatHost || !listed || !happyCloudServerNameValid(server)) return;
+        if (sessionOf(pass) === "signedOut" && acquired?.connectionId !== pass) {
+            await signedOut;
+            if (!open() || sessionOf(pass) !== "signedOut") return;
+            if (input.inApp?.(pass) !== true) fresh.add(server);
+            const added = await cloud.serverConnect(listed.id).catch(() => undefined);
+            if (!added?.ok || added.value !== pass || !open()) return;
+            acquiredClear();
+            acquired = {
+                connectionId: pass,
+                unsubscribe: input.sessions?.subscribe(() => {
+                    if (sessionOf(pass) !== "signedIn") acquiredClear();
+                }),
+            };
+        }
+        if (sessionOf(pass) === "restoring") return;
+        const asked = await input.servers.ask(pass).catch(() => undefined);
+        if (!asked?.ok || asked.access !== "active" || !open()) return;
+        await input.servers.enter(pass).catch(() => undefined);
+    };
+
     /** The chat comes on screen for `server`, or goes when it is not on show. */
     const chatFollow = (screen: HappyCloudFlowScreen): void => {
         // A completed chat stays on show, Complete busy, while its server is connected.
@@ -735,7 +799,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const server =
             screen.kind === "chatting"
                 ? screen.server
-                : drawnAs === "chat" && connecting
+                : (drawnAs === "chat" && connecting) || (screen.kind === "entered" && landing)
                   ? chat?.server
                   : undefined;
         if (chat && chat.server === server) return;
@@ -743,6 +807,8 @@ export function desktopCloudConnectStoreCreate(input: {
             chat.store.presenceUpdate(false);
             chatShown?.();
             chatShown = undefined;
+            chatGates?.();
+            chatGates = undefined;
             chat = undefined;
         }
         const listed = server === undefined ? undefined : known.get(server);
@@ -755,10 +821,16 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (chat?.store !== store) return;
                 if (output.type === "sessionExpired") return void send({ type: "sessionEnded" });
                 chatServerKnow(output.server, false);
+                // Its server lands in the Chief of Staff's conversation by itself.
+                desktopCloudOnboardingChatCompletedNote(output.server.name, store.get().avatar);
                 send({ type: "chatCompleted", server: output.server.name });
             },
         });
         chat = { server, store };
+        // The account works a step's result out as a read starts: a gate
+        // that changes on the chat's server starts the chat's read again.
+        chatGates = input.servers.gatesFollow?.(happyCloudConnectionId(server), store.gateChange);
+        if (screen.kind === "chatting") void chatConnect(server);
         // Read only while the window shows it.
         if (typeof document !== "undefined") {
             const shown = () => store.presenceUpdate(windowShown());
@@ -1134,8 +1206,32 @@ export function desktopCloudConnectStoreCreate(input: {
         // A sign-in whose session the accounts service would not take at once.
         if (fromSignIn && result?.type === "expired")
             signInView = { kind: "failed", message: SIGN_IN_FAILED };
+        // A completed chat's server is opened under the chat, which stays until it lands.
+        const lands =
+            next.screen.kind === "entered" &&
+            before.kind !== "entered" &&
+            drawnAs === "chat" &&
+            chat?.server === next.screen.server &&
+            input.servers.landed !== undefined
+                ? { server: next.screen.server }
+                : undefined;
+        if (next.screen !== before) landing = lands;
         chatFollow(next.screen);
         for (const effect of effects) run(effect);
+        if (lands) {
+            const done = (): void => {
+                if (landing !== lands) return;
+                const change = (): void => {
+                    if (landing !== lands) return;
+                    landing = undefined;
+                    chatFollow(flow.screen);
+                    publish();
+                };
+                if (input.landingDraw) input.landingDraw(change);
+                else change();
+            };
+            void input.servers.landed?.(happyCloudConnectionId(lands.server)).then(done, done);
+        }
         if (next.screen.kind === "closed" || next.screen.kind === "entered") {
             if (!quiet) deviceAccount = undefined;
             if (made) fresh.delete(made.server);

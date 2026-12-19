@@ -1,0 +1,214 @@
+/*
+ * C-411 CloudOnboardingChatThemes — the onboarding chat's theme picker, in
+ * the dock's lane. A row of tiles over one button, one size whatever is
+ * chosen, on the 4px grid:
+ *
+ *   tile     136 x 104   6 padding, picture 64, 6 gap, name 22
+ *   row      104         tiles 16 apart
+ *   gap      12
+ *   button   240 x 44
+ *            160 in all
+ *
+ * The tiles and the button wear the chat's own surfaces. Only a tile's
+ * picture is painted in the theme it stands for, from that theme's roles.
+ */
+
+.happy-chat-themes {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-chat-themes__tiles {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    height: 104px;
+}
+
+.happy-chat-themes__tile {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 1 136px;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    height: 104px;
+    margin: 0;
+    padding: 5px;
+    border: 1px solid var(--onboarding-panel-edge);
+    border-radius: 16px;
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    color: var(--onboarding-foreground);
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.happy-chat-themes__tile:hover:not([data-chosen]) {
+    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
+}
+
+/* The ring: drawn outside the tile's box, so choosing changes no size. */
+.happy-chat-themes__tile[data-chosen] {
+    border-color: var(--onboarding-tag);
+    box-shadow:
+        0 0 0 1px var(--onboarding-tag),
+        0 8px 24px -16px var(--onboarding-panel-shadow);
+}
+
+.happy-chat-themes__tile:focus-visible {
+    outline: 2px solid var(--onboarding-tag);
+    outline-offset: 3px;
+}
+
+.happy-chat-themes__picture {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 64px;
+    overflow: hidden;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
+}
+
+/* System: the light look's left half beside the dark look's right half. */
+.happy-chat-themes__half {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.happy-chat-themes__half[data-half="end"] {
+    justify-content: flex-end;
+}
+
+.happy-chat-themes__half > .happy-theme-scope > .happy-chat-themes__look {
+    flex: 0 0 200%;
+}
+
+/* Happy in miniature: the sidebar, a message of the person's, the agent's
+   words and the composer, each in the role the app paints it with. */
+.happy-chat-themes__look {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--surface);
+}
+
+.happy-chat-themes__look-side {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 36px;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 7px;
+    border-right: 1px solid var(--divider);
+    background: var(--groupped-background);
+}
+
+.happy-chat-themes__look-side > span {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--text-secondary);
+    opacity: 0.45;
+}
+
+.happy-chat-themes__look-side > span[data-row="selected"] {
+    background: var(--text);
+    opacity: 0.85;
+}
+
+.happy-chat-themes__look-main {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 5px;
+    min-width: 0;
+    padding: 8px;
+}
+
+.happy-chat-themes__look-own {
+    align-self: flex-end;
+    width: 44%;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--user-message-background);
+}
+
+.happy-chat-themes__look-theirs {
+    width: 68%;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--text);
+    opacity: 0.7;
+}
+
+.happy-chat-themes__look-field {
+    height: 12px;
+    border-radius: 6px;
+    background: var(--input-background);
+    box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+.happy-chat-themes__name {
+    display: flex;
+    flex: 0 0 22px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-chat-themes__dot {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 14px;
+    align-items: center;
+    justify-content: center;
+    height: 14px;
+    border: 2px solid color-mix(in srgb, var(--onboarding-foreground) 36%, transparent);
+    border-radius: 50%;
+}
+
+.happy-chat-themes__tile[data-chosen] .happy-chat-themes__dot {
+    border-color: var(--onboarding-tag);
+}
+
+.happy-chat-themes__tile[data-chosen] .happy-chat-themes__dot::after {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--onboarding-tag);
+    content: "";
+}
+
+.happy-chat-themes__label {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The person's own accent, as Complete wears it. */
+.happy-chat-themes__pick.happy-button {
+    flex: none;
+    border-color: transparent;
+    background: var(--onboarding-tag);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    color: var(--onboarding-tag-label);
+}
+
+.happy-chat-themes__pick.happy-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
+}

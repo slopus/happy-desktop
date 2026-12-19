@@ -19,8 +19,8 @@ import { testDepthCount } from "./testing/testDepth";
  * Every run drives the chat through what a real one goes through, in random
  * order and at random pace, often before the last change has settled: the
  * transcript loading after a restart, the agent typing and then speaking
- * (short, long Markdown, long enough to scroll), the answer field growing to
- * several lines and being sent, a long list of options being picked from, an
+ * (short, long Markdown, long enough to scroll), the text field, which is
+ * there the whole time, growing to several lines and being sent, a long list of options being picked from, an
  * answer on its way being confirmed or let go, Complete, the reconnecting and
  * error lines coming and going, and the window being resized. Every box is
  * read on every frame, and the run fails on the first frame that breaks the
@@ -88,7 +88,11 @@ interface Box {
     readonly glide?: { readonly from: number; readonly to: number; readonly time: number };
     /** Still coming in: its own entrance is not a move. */
     readonly entering: boolean;
-    /** What the dock holds: new when it changes, and faded in, which is not a move. */
+    /**
+     * What the dock's lane holds, or how many lines the text field has: new
+     * when it changes, and faded in or grown under the person's hands, which
+     * is not a move.
+     */
     readonly content?: string;
 }
 interface Frame {
@@ -124,7 +128,7 @@ const read = (chat: HTMLElement): Map<string, Box> => {
     for (const outer of chat.querySelectorAll<HTMLElement>(".happy-cloud-chat__entry")) {
         const key = outer.dataset.entry!;
         const content =
-            outer.querySelector(".happy-cloud-chat__bubble") ??
+            outer.querySelector(".happy-cloud-chat__bubble, .happy-cloud-chat__card-slot") ??
             outer.querySelector(".happy-cloud-chat__error, .happy-cloud-chat__reconnecting")!;
         const glide = glideOf(outer);
         boxes.set(key, {
@@ -135,13 +139,14 @@ const read = (chat: HTMLElement): Map<string, Box> => {
             entering: content.getAnimations().length > 0,
         });
     }
+    // The dock: one room for the lane and the text field, whatever of them is there.
     const dock = chat.querySelector<HTMLElement>('[data-happy-desktop-ui="cloud-chat-dock"]')!;
-    const slot = dock.querySelector<HTMLElement>(".happy-cloud-chat__slot")!;
+    const room = dock.firstElementChild!.getBoundingClientRect();
     const glide = glideOf(dock);
     boxes.set("dock", {
         key: "dock",
-        content: slot.dataset.slot!,
-        ...clip(slot.getBoundingClientRect(), dock, dock.dataset.gliding !== undefined),
+        content: "room",
+        ...clip(room, dock, dock.dataset.gliding !== undefined),
         height: dock.getBoundingClientRect().height,
         ...(glide ? { glide } : {}),
         entering: false,
@@ -325,26 +330,42 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
     let width = size.width;
     let height = size.height;
 
-    const asked = (): CloudOnboardingChatInput => {
+    /**
+     * What the agent asks with a message: to type (`none`, and it waits),
+     * options, options or typed words, or nothing as it goes on. The text
+     * field is there only where words are asked for.
+     */
+    const asked = (): {
+        readonly input: CloudOnboardingChatInput;
+        readonly waits: boolean;
+        readonly text: boolean;
+    } => {
         const roll = next();
-        if (roll < 0.45) return { kind: "text", value: "" };
+        if (roll < 0.3) return { input: { kind: "none" }, waits: true, text: true };
         if (roll < 0.85)
             return {
-                kind: "options",
-                options: OPTIONS.slice(0, 2 + Math.floor(next() * (OPTIONS.length - 1))).map(
-                    (label) => ({ id: label, label }),
-                ),
+                input: {
+                    kind: "options",
+                    options: OPTIONS.slice(0, 2 + Math.floor(next() * (OPTIONS.length - 1))).map(
+                        (label) => ({ id: label, label }),
+                    ),
+                },
+                waits: true,
+                text: roll >= 0.6,
             };
-        return { kind: "none" };
+        return { input: { kind: "none" }, waits: false, text: false };
     };
     const pending = () => model.messages.find((message) => message.sending);
-    const answer = (text: string) =>
+    /** An answer on its way: what was offered goes, the text field with it. */
+    const answer = (text: string) => {
+        const { composer: _composer, ...rest } = model;
         show({
-            ...model,
+            ...rest,
             messages: [...model.messages, { id: id("answer-"), role: "user", text, sending: true }],
             input: { kind: "none" },
             working: true,
         });
+    };
 
     /** The changes the chat can go through from where it stands, by name. */
     const changes = (): [string, () => void][] => {
@@ -366,7 +387,8 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
                         loaded: true,
                         messages: history,
                         working: false,
-                        input: { kind: "text", value: "" },
+                        input: { kind: "none" },
+                        composer: { value: "" },
                     });
                 },
             ]);
@@ -376,25 +398,28 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
                 "agent",
                 () => {
                     const text = pick([SHORT, SHORT, LONG, LONG, HUGE]);
-                    const next = asked();
-                    const completes = next.kind === "none" && model.messages.length > 2;
+                    const { input: next, waits, text: words } = asked();
+                    const completes = !waits && model.messages.length > 2;
+                    const { composer: _composer, ...rest } = model;
                     show({
-                        ...model,
+                        ...rest,
                         messages: [...model.messages, { id: id("a"), role: "agent", text }],
-                        working: !completes && next.kind === "none",
-                        input: completes ? { kind: "none" } : next,
+                        working: !completes && !waits,
+                        input: next,
+                        // The text field comes with a question that takes words.
+                        ...(words ? { composer: { value: "" } } : {}),
                         ...(completes ? { complete: {} } : {}),
                     });
                 },
             ]);
-        if (input.kind === "text") {
-            list.push([
-                "type",
-                () => show({ ...model, input: { kind: "text", value: pick(ANSWERS) } }),
-            ]);
-            if (input.value !== "") list.push(["submit", () => answer(input.value)]);
+        // The field takes text while it is there.
+        const { composer } = model;
+        if (composer) {
+            list.push(["type", () => show({ ...model, composer: { value: pick(ANSWERS) } })]);
+            if (composer.value !== "") list.push(["submit", () => answer(composer.value)]);
         }
-        if (input.kind === "options") list.push(["pick", () => answer(pick(input.options).label)]);
+        if (input.kind === "options" && !pending())
+            list.push(["pick", () => answer(pick(input.options).label)]);
         const sending = pending();
         if (sending) {
             list.push([
@@ -415,7 +440,8 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
                             ...model,
                             messages: model.messages.filter((message) => message !== sending),
                             working: false,
-                            input: { kind: "text", value: sending.text },
+                            input: { kind: "none" },
+                            composer: { value: sending.text },
                             error: { message: "That answer isn't one this chat takes." },
                         }),
                 ]);

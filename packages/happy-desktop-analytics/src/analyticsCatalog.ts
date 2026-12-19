@@ -240,6 +240,7 @@ export const ANALYTICS_GETTING_IN_STEPS = [
     "email",
     "email_code",
     "servers",
+    "interview",
     "create_server",
     "waitlist",
     "qr_sign_in",
@@ -248,6 +249,7 @@ export const ANALYTICS_GETTING_IN_STEPS = [
     "server_sign_in",
 ] as const;
 export type AnalyticsGettingInStep = (typeof ANALYTICS_GETTING_IN_STEPS)[number];
+const INTERVIEW_AVATARS = ["founder", "happy"] as const;
 
 /**
  * Why a first-run Setup attempt did not end with Happy Agent connected, by the
@@ -959,6 +961,7 @@ export interface AnalyticsEvents {
         | { readonly step: (typeof ANALYTICS_LOCAL_SETUP_STEPS)[number] }
         | { readonly step: AnalyticsGettingInStep; readonly surface: AnalyticsSignInSurface }
     ) & {
+        readonly interview_avatar?: (typeof INTERVIEW_AVATARS)[number];
         /** The place on top just before this arrival. */
         readonly previous_screen: AnalyticsPlace;
     };
@@ -994,6 +997,7 @@ export interface AnalyticsEvents {
               /** `organization` when the walk had a server-scope gate. */
               readonly part: AnalyticsOnboardingPart;
               readonly lands_on: AnalyticsLanding;
+              readonly interview_avatar?: (typeof INTERVIEW_AVATARS)[number];
               /** From the walk's first gate on screen here; absent when none showed. */
               readonly duration?: AnalyticsDuration;
           };
@@ -1303,6 +1307,7 @@ export const ANALYTICS_EVENT_RULES: {
     app_opened: { is_cold_start: BOOL },
     onboarding_step_viewed: {
         step: oneOf([...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS]),
+        interview_avatar: optional(oneOf(INTERVIEW_AVATARS)),
         surface: optional(oneOf(ANALYTICS_SIGN_IN_SURFACES)),
         previous_screen: PREVIOUS_SCREEN,
     },
@@ -1322,6 +1327,7 @@ export const ANALYTICS_EVENT_RULES: {
     onboarding_mobile: { action: oneOf(["paired", "skipped"]) },
     onboarding_completed: {
         part: optional(oneOf(ANALYTICS_ONBOARDING_PARTS)),
+        interview_avatar: optional(oneOf(INTERVIEW_AVATARS)),
         lands_on: optional(oneOf(ANALYTICS_LANDINGS)),
         duration: optional(oneOf(ANALYTICS_DURATIONS)),
     },

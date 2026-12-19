@@ -19,11 +19,40 @@ import {
     SetupCover,
     SetupPage,
     WelcomeScreen,
+    windowCrossfade,
     type LocalOnboardingView,
 } from "happy-desktop-ui";
 import { happyAgentWelcomeSlides } from "../onboarding/happyAgentWelcomeSlides";
 import { AppCloudOnboarding } from "./AppCloudOnboarding";
 import { useAppMobilePairingOptions } from "./AppMobilePairing";
+
+/** One subscribe per onboarding store, so the boundary's subscription is stable. */
+const landingSubscribers = new WeakMap<
+    HappyAgentOnboardingStore,
+    (listener: () => void) => () => void
+>();
+
+/**
+ * The store's subscribe, with one difference: the notification that ends
+ * setup, the server's own surface taking the place of what covered it, is
+ * drawn as one cross-fade of the window rather than a cut from the onboarding
+ * sky to the app.
+ */
+function landingSubscribe(store: HappyAgentOnboardingStore): (listener: () => void) => () => void {
+    const kept = landingSubscribers.get(store);
+    if (kept) return kept;
+    const subscribe = (listener: () => void) => {
+        let covered = happyAgentOnboardingCovers(store.get());
+        return store.subscribe(() => {
+            const was = covered;
+            covered = happyAgentOnboardingCovers(store.get());
+            if (was && !covered) windowCrossfade(listener);
+            else listener();
+        });
+    };
+    landingSubscribers.set(store, subscribe);
+    return subscribe;
+}
 
 export function HappyAgentOnboardingBoundary(props: {
     readonly store: HappyAgentOnboardingStore;
@@ -48,7 +77,11 @@ export function HappyAgentOnboardingBoundary(props: {
     readonly providers?: () => HappyAgentProvidersStore;
     readonly children: ReactNode;
 }) {
-    const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
+    const snapshot = useSyncExternalStore(
+        landingSubscribe(props.store),
+        props.store.get,
+        props.store.get,
+    );
     const welcome = useSyncExternalStore(
         props.welcome.subscribe,
         props.welcome.get,

@@ -13,6 +13,9 @@ import {
     type HappyAgentProfileStore,
 } from "happy-desktop-state";
 import {
+    CloudOnboardingChatStep,
+    type CloudOnboardingChatStepKind,
+    type CloudOnboardingChatStepResult,
     type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerOs,
     type CloudOnboardingComputerProgress,
@@ -24,6 +27,7 @@ import {
     type CloudOnboardingStepGroup,
     type ThemeMode,
 } from "happy-desktop-ui";
+import type { AppHappyAgentSetup } from "../AppHappyAgentView";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import {
     appCloudDiscovered,
@@ -199,12 +203,8 @@ function computerCommand(
     }
 }
 
-/**
- * A Happy Cloud server's onboarding: the gate the server puts on screen, drawn
- * by `CloudOnboardingScreen`, with each step's action handed to the store that
- * owns it. Which gate shows and whether it may be skipped is the server's.
- */
-export function AppCloudOnboarding(props: {
+/** What a step is drawn from: the server's onboarding and the stores its steps use. */
+interface AppCloudOnboardingStepInput {
     readonly store: HappyAgentOnboardingStore;
     readonly snapshot: HappyAgentOnboardingSnapshot;
     readonly profile: HappyAgentProfileStore;
@@ -213,23 +213,34 @@ export function AppCloudOnboarding(props: {
     readonly plugins?: () => HappyAgentPluginsStore | undefined;
     readonly payments?: () => HappyAgentPaymentsStore | undefined;
     readonly providers?: () => HappyAgentProvidersStore;
-    readonly appearance: ThemeMode;
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
-}) {
-    const flow = props.snapshot.flow!;
-    const gate = flow.current!;
-    const finishing = flow.screen === "finishing";
-    const gateError = finishing ? undefined : flow.error;
-    const providersStore = gate.kind === "inference" ? props.cloudProviders?.() : undefined;
+}
+
+/**
+ * One gate of a Happy Cloud server's onboarding as a screen draws it: its
+ * view, with each of its actions handed to the store that owns it, and the
+ * dialogs it opens. Nothing where there is no gate to draw, which is how a
+ * chat card that is not the step on screen, or whose server is still
+ * connecting, calls it: the same card, mounted for its step's whole life,
+ * only reads the stores while its step is open.
+ */
+function useAppCloudOnboardingStep(
+    input: AppCloudOnboardingStepInput | undefined,
+    gate: HappyAgentOnboardingGate | undefined,
+) {
+    const flow = input?.snapshot.flow;
+    const finishing = flow?.screen === "finishing";
+    const gateError = finishing ? undefined : flow?.error;
+    const providersStore = gate?.kind === "inference" ? input?.cloudProviders?.() : undefined;
     const providers = useStepStore(providersStore);
     const pluginDialog =
         providers && providersStore
             ? appPluginProviderDialogProps(providers, providersStore)
             : undefined;
     // The team's own providers, for the Custom tile, where the reader may add one.
-    const customStore = providers?.teamAllowed ? props.providers?.() : undefined;
+    const customStore = providers?.teamAllowed ? input?.providers?.() : undefined;
     const custom = useStepStore(customStore);
     const customCreate = customStore
         ? () => {
@@ -237,25 +248,29 @@ export function AppCloudOnboarding(props: {
               customStore.customProviderCreateOpen();
           }
         : undefined;
-    const pluginsStore = gate.kind === "plugins" ? props.plugins?.() : undefined;
+    const pluginsStore = gate?.kind === "plugins" ? input?.plugins?.() : undefined;
     const plugins = useStepStore(pluginsStore);
     const paymentsStore =
-        gate.kind === "paymentMethod" || gate.kind === "payment" ? props.payments?.() : undefined;
+        gate?.kind === "paymentMethod" || gate?.kind === "payment"
+            ? input?.payments?.()
+            : undefined;
     const payments = useStepStore(paymentsStore);
     const cardBonus = useStepStore(
-        gate.kind === "paymentMethod" ? props.store.cardBonus : undefined,
+        gate?.kind === "paymentMethod" ? input?.store.cardBonus : undefined,
     )?.promotion;
     // The AI step imports from this computer, as the computer step left it.
     const computerStore =
-        gate.kind === "computer" || gate.kind === "inference" ? props.store.computer : undefined;
+        gate?.kind === "computer" || gate?.kind === "inference" ? input?.store.computer : undefined;
     const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
     const thisComputer = useStepStore(thisComputerStore);
     const discoveryStore =
-        gate.kind === "inference" && !computer?.remote && (!flow.stance || flow.stance === "act")
+        gate?.kind === "inference" && !computer?.remote && (!flow?.stance || flow.stance === "act")
             ? thisComputerStore?.discovery
             : undefined;
     const discovery = useStepStore(discoveryStore);
+    if (!input || !flow || !gate) return undefined;
+    const props = input;
     const { store, profile, profileSnapshot } = props;
     const pending = flow.pending === gate.id;
     const done = !gate.blocking && (gate.status === "done" || gate.status === "skipped");
@@ -635,6 +650,50 @@ export function AppCloudOnboarding(props: {
                 };
         }
     })();
+    const dialogs = (
+        <>
+            {tools
+                ? cloudOnboardingToolsDialog({
+                      view: tools,
+                      plugins,
+                      snapshot: props.snapshot,
+                      store,
+                      open,
+                  })
+                : null}
+            {pluginDialog ? <HappyAgentPluginProviderDialog {...pluginDialog} /> : null}
+            {customStore && custom ? (
+                <AppCustomProviderDialog snapshot={custom} store={customStore} />
+            ) : null}
+        </>
+    );
+    // The app's own runner pairs this computer by itself; the chat still
+    // lets the person leave it for later where the server allows.
+    const later = screen.skip ?? (gate.kind === "computer" ? skip : undefined);
+    return {
+        gate,
+        flow,
+        screen,
+        dialogs,
+        later,
+        done,
+        finishing,
+        proceed,
+    };
+}
+
+/**
+ * A Happy Cloud server's onboarding: the gate the server puts on screen, drawn
+ * by `CloudOnboardingScreen`, with each step's action handed to the store that
+ * owns it. Which gate shows and whether it may be skipped is the server's.
+ */
+export function AppCloudOnboarding(
+    props: AppCloudOnboardingStepInput & { readonly appearance: ThemeMode },
+) {
+    // The boundary draws this only while the server has a gate on screen.
+    const step = useAppCloudOnboardingStep(props, props.snapshot.flow?.current);
+    if (!step) return null;
+    const { gate, flow, screen, dialogs, finishing, proceed } = step;
     return (
         <>
             <CloudOnboardingScreen
@@ -670,19 +729,110 @@ export function AppCloudOnboarding(props: {
                       }
                     : {})}
             />
-            {tools
-                ? cloudOnboardingToolsDialog({
-                      view: tools,
-                      plugins,
-                      snapshot: props.snapshot,
-                      store,
-                      open,
-                  })
-                : null}
-            {pluginDialog ? <HappyAgentPluginProviderDialog {...pluginDialog} /> : null}
-            {customStore && custom ? (
-                <AppCustomProviderDialog snapshot={custom} store={customStore} />
-            ) : null}
+            {dialogs}
         </>
+    );
+}
+
+/**
+ * A setup step's card in the onboarding chat while the chat is still open:
+ * one card for its step's whole life, changing in place. It waits while the
+ * chat's server is connecting (`setup` absent), is live from that server's
+ * own stores while its step is the one the setup is on, says it is moving on
+ * once the step has what it needs, and ends on what the chat says became of
+ * it (`result`), or pointing to where the step is asked again (`superseded`).
+ * The server's setup counts as on screen while the card is open.
+ */
+export function AppCloudOnboardingChatCard(props: {
+    /** The chat's server, once it is connected behind the chat. */
+    readonly setup?: AppHappyAgentSetup;
+    /** The onboarding gate's ID, as the chat names it. */
+    readonly gate: string;
+    readonly kind: CloudOnboardingChatStepKind;
+    readonly focus?: "github" | "gitlab";
+    /** What became of the step, as the chat's transcript says. */
+    readonly result?: CloudOnboardingChatStepResult;
+    /** Asked again further down. */
+    readonly superseded?: true;
+    readonly serverLabel?: string;
+    readonly placeholderSeed: string;
+    readonly onExternalOpen?: (url: string) => void;
+}) {
+    const { setup } = props;
+    const onboarding = setup?.onboarding;
+    const snapshot = useStepStore(onboarding);
+    const profile = useStepStore(setup?.profile);
+    const open = !props.result && !props.superseded;
+    const current = snapshot?.flow?.current;
+    const step = useAppCloudOnboardingStep(
+        setup && snapshot && profile
+            ? {
+                  store: setup.onboarding,
+                  snapshot,
+                  profile: setup.profile,
+                  profileSnapshot: profile,
+                  placeholderSeed: props.placeholderSeed,
+                  ...(setup.cloudProviders ? { cloudProviders: setup.cloudProviders } : {}),
+                  ...(setup.plugins ? { plugins: setup.plugins } : {}),
+                  ...(setup.payments ? { payments: setup.payments } : {}),
+                  ...(setup.providers ? { providers: setup.providers } : {}),
+                  ...(props.serverLabel ? { serverLabel: props.serverLabel } : {}),
+                  ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
+              }
+            : undefined,
+        // Only the open card of the step the setup is on reads that step's stores.
+        open && current?.id === props.gate && snapshot?.flow?.screen !== "finishing"
+            ? current
+            : undefined,
+    );
+    const shown = (node: HTMLElement | null) => {
+        if (!node || !onboarding) return undefined;
+        onboarding.onboardingChatShow(true);
+        return () => onboarding.onboardingChatShow(false);
+    };
+    // In the chat nothing asks for Continue: a step the server counts done (or
+    // skipped) is left as soon as it is, so the setup behind the chat is on
+    // the step the agent asks for next by the time its card is drawn.
+    const leaves =
+        current !== undefined &&
+        snapshot?.flow?.screen === "walking" &&
+        snapshot.flow.pending === undefined &&
+        !current.blocking &&
+        (current.status === "done" || current.status === "skipped")
+            ? current.id
+            : undefined;
+    const follow = (node: HTMLElement | null) => {
+        if (node && onboarding && leaves !== undefined)
+            queueMicrotask(() => onboarding.gateContinue(leaves));
+    };
+    return (
+        <div className="happy-cloud-chat__card-live">
+            {/* Always the first child, and always this one component: the
+            card's own node stays the same node in every state of its step. */}
+            <CloudOnboardingChatStep
+                id={props.gate}
+                kind={props.kind}
+                {...(props.focus ? { focus: props.focus } : {})}
+                {...(props.result ? { result: props.result } : {})}
+                {...(props.superseded ? { superseded: true } : {})}
+                {...(step
+                    ? {
+                          view: step.screen.view,
+                          // Done: the card says it is moving on, and leaves the step.
+                          ...(step.done ? { complete: true } : {}),
+                          ...(step.screen.action ? { action: step.screen.action } : {}),
+                          ...(step.later ? { later: step.later } : {}),
+                          ...(step.screen.alternative
+                              ? { alternative: step.screen.alternative }
+                              : {}),
+                          ...(step.screen.footnote ? { footnote: step.screen.footnote } : {}),
+                      }
+                    : {})}
+                {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+            />
+            {step?.dialogs}
+            {open && onboarding ? <span hidden ref={shown} /> : null}
+            {open && onboarding ? <span hidden ref={follow} /> : null}
+        </div>
     );
 }

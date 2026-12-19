@@ -75,6 +75,8 @@ export interface FakeHappyCloudAccountChatTurn {
         | {
               readonly kind: "options";
               readonly options: readonly { readonly id: string; readonly label: string }[];
+              /** An answer may be typed instead of tapped. */
+              readonly text?: { readonly placeholder?: string };
           };
 }
 
@@ -170,6 +172,10 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
             items: chat.items.slice(Number.isFinite(from) ? from : 0).map((item) => itemView(item)),
             input: asking && input ? input : { kind: "none" },
             awaiting: asking ? chat.items[chat.items.length - 1]!.id : null,
+            // Text is open while what the agent asks takes typed words.
+            text_open:
+                asking &&
+                (input?.kind === "text" || (input?.kind === "options" && input.text !== undefined)),
             server: serverView(server),
             cursor: String(chat.items.length),
         };
