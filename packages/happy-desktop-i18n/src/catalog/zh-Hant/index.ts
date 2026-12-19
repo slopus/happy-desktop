@@ -5,7 +5,8 @@ import settingsGeneral from "./settingsGeneral.js";
 import onboarding from "./onboarding.js";
 import conversation from "./conversation.js";
 import shell from "./shell.js";
-import pages from "./pages.js";
+import content from "./content.js";
+import surfaces from "./surfaces.js";
 import app from "./app.js";
 import desktop from "./desktop.js";
 
@@ -16,7 +17,8 @@ export default {
     onboarding,
     conversation,
     shell,
-    pages,
+    content,
+    surfaces,
     app,
     desktop,
 } satisfies CatalogTranslation<"zh-Hant">;
