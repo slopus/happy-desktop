@@ -1769,6 +1769,7 @@ export function happyAgentWorkspaceClientCreate(
             artifacts ??= happyAgentArtifactsCreate({
                 client: deps.client,
                 sync: deps.connection.sync,
+                historyArtifacts: deps.connection.historyArtifacts,
                 ...(deps.artifactDocumentInline
                     ? { documentInline: deps.artifactDocumentInline }
                     : {}),

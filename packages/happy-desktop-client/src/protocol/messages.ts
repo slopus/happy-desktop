@@ -19,7 +19,12 @@ import {
     type MessageMode,
     type Timestamp,
 } from "./common.js";
-import { artifactDisplaySchema, artifactTitleSchema, artifactTypeSchema } from "./artifacts.js";
+import {
+    artifactDisplaySchema,
+    artifactSchema,
+    artifactTitleSchema,
+    artifactTypeSchema,
+} from "./artifacts.js";
 import { attachmentKindSchema, type KnownAttachmentKind } from "./attachments.js";
 import type { FileBlock } from "./attachments.js";
 import { mediaLayoutStyleSchema } from "./mediaLayoutStyle.js";
@@ -1205,6 +1210,12 @@ export const messageHistoryResponseSchema = Type.Object({
     anchorPending: Type.Optional(Type.Boolean()),
     /** Oldest first, whole runs only. */
     runs: Type.Array(Type.Unsafe<HistoryRun>({ type: "object" })),
+    /**
+     * Every artifact these runs' calls present, as `GET /v0/artifacts/:artifactId` reads it,
+     * so a transcript sizes their cards with its first frame; one that no longer exists is
+     * left out. Absent on older daemons.
+     */
+    artifacts: Type.Optional(Type.Array(artifactSchema)),
 });
 
 /** `GET /v0/agents/:agentId/messages` */

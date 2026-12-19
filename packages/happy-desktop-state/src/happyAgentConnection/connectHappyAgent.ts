@@ -158,6 +158,7 @@ import type {
 } from "./types.js";
 import { sidebarReadAheadOrder, type SidebarReadAheadRows } from "./types.js";
 import type { HappyAgentGenUiConversationActions } from "../happyAgent/happyAgentGenUiActionResult.js";
+import { happyAgentArtifactHistoryReadsCreate } from "../artifacts/artifactHistoryRead.js";
 
 const INITIAL_RECONNECT_MS = 250;
 const MAXIMUM_RECONNECT_MS = 5_000;
@@ -431,6 +432,7 @@ interface PendingDraftSave extends DraftSave {
 
 export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgentConnection {
     const sync = happyAgentSyncCreate();
+    const historyArtifacts = happyAgentArtifactHistoryReadsCreate();
     const client = options.client ?? new HappyAgentClient(options);
     const endpoint = options.endpoint.toString();
     const rootController = new AbortController();
@@ -2516,6 +2518,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 // together, so a reader never sees the transcript catch up.
                 publishDefer(() => {
                     replaceAgent(bootstrap.agent);
+                    // Their cards are drawn with the transcript that shows them.
+                    historyArtifacts.artifactsRead(history.artifacts ?? []);
                     publishSession(entry, true);
                     for (const event of buffered) applyEventNow(event);
                 });
@@ -6483,6 +6487,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         }),
         config: () => (configReloads === 0 ? config : undefined),
         sync: sync.source,
+        historyArtifacts,
         retry: retryUpdates,
         environmentCheck: environmentReport,
         connectGroups(subscription) {
@@ -8178,6 +8183,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // A read of the session that landed meanwhile may have let go of the run this page
             // continues from; laid down then, it would sit behind a hole in the transcript.
             if (runsOrderedOf(entry)[0]?.id !== token) return;
+            historyArtifacts.artifactsRead(page.artifacts ?? []);
             ingestSessionHistory(entry, page.runs, []);
             entry.hasMore = page.hasMore;
         } catch (error) {
@@ -8257,6 +8263,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             reactionsSweep();
         }
         const oldestHeld = runsOrderedOf(entry)[0];
+        historyArtifacts.artifactsRead(page.artifacts ?? []);
         ingestSessionHistory(entry, window, []);
         entry.runsOrdered = undefined;
         // What lies before the window is known only where it reaches past what was held.
@@ -8303,6 +8310,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (closed || entry.gap !== gap) return;
             const tailStart = entry.runs.get(gap.tailRunId)?.startedAt;
             const runs = [...page.runs].sort(runCompare);
+            historyArtifacts.artifactsRead(page.artifacts ?? []);
             ingestSessionHistory(entry, runs, []);
             entry.runsOrdered = undefined;
             const newest = runs.at(-1);

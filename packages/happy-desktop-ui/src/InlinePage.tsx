@@ -11,6 +11,7 @@ import {
     type InlinePageRender,
 } from "./inlinePageFit";
 import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
+import { useMessageListRevealHold } from "./messageListRevealHold";
 import { usePeekLink, type PeekLink } from "./peekLinks";
 
 /** The height a page that failed to load reserves for the line saying so. */
@@ -80,6 +81,13 @@ function InlinePageLine(props: InlinePageProps) {
     /* Opening beside the chat is a reading action: the list holds still, so
        the controls stay under the pointer. */
     const disclosureAnchor = useMessageListDisclosureAnchor();
+    /* Content with no height yet holds the list's first reveal while it
+       measures, so a transcript opened cold is placed against it. */
+    const revealHold = useMessageListRevealHold();
+    const measuringFirst = (element: HTMLDivElement | null) => {
+        if (!element || !revealHold) return;
+        return revealHold();
+    };
     const fitFor = (frame: Shown): InlinePageFit => ({
         heightChanged(raw) {
             if (!Number.isFinite(raw)) return;
@@ -197,6 +205,11 @@ function InlinePageLine(props: InlinePageProps) {
                             className="happy-inline-page__frame"
                             data-measuring={measuring ? "" : undefined}
                             key={frame.key}
+                            ref={
+                                measuring && geometry.height === undefined
+                                    ? measuringFirst
+                                    : undefined
+                            }
                             style={measuring ? { height: Math.max(1, height) } : undefined}
                         >
                             {(frame.key === page?.key ? page : frame).render(fitFor(frame))}

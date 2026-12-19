@@ -50,6 +50,7 @@ import type {
     HappyAgentRepositoryBinding,
 } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentSync } from "./happyAgentSync.js";
+import type { HappyAgentArtifactHistoryReads } from "../artifacts/artifactHistoryRead.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
 import type { UserProfile } from "./userProfiles.js";
 import type { HappyAgentSpaceResult } from "../spaces/spaceResult.js";
@@ -1372,6 +1373,8 @@ export interface HappyAgentTeamRoster {
 export interface HappyAgentConnection {
     /** Shared authoritative transport input for this connection's feature stores. */
     readonly sync: HappyAgentSync;
+    /** The artifacts this connection's transcript reads carried, for the stores that show them. */
+    readonly historyArtifacts: HappyAgentArtifactHistoryReads;
     /**
      * The other people on the team, in name order, as the latest bootstrap
      * listed them with the names their profile updates carried since. Held

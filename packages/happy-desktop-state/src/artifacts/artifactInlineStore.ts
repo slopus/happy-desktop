@@ -1,4 +1,5 @@
-import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
+import { HappyAgentApiError, type Artifact, type HappyAgentClient } from "happy-desktop-client";
+import type { HappyAgentArtifactHistoryReads } from "./artifactHistoryRead.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
@@ -89,6 +90,8 @@ export interface HappyAgentInlineArtifactsDeps {
         | "endpoint"
     >;
     readonly sync: HappyAgentSync;
+    /** The artifacts transcript reads carried, held as read without asking again. */
+    readonly historyArtifacts?: HappyAgentArtifactHistoryReads;
 }
 
 function notFound(error: unknown): boolean {
@@ -208,6 +211,52 @@ export function happyAgentInlineArtifactsStoreCreate(
             () => undefined,
         );
     };
+    const readyOf = (
+        artifact: Artifact,
+        pageMode: HappyAgentArtifactPageMode | undefined,
+    ): Ready => {
+        const pictures = links();
+        const cover = pictures.covers ? happyAgentArtifactCoverProject(artifact, pictures) : null;
+        return {
+            type: "ready",
+            title: artifact.title,
+            status: artifact.status,
+            artifactType: happyAgentArtifactTypeProject(artifact.type),
+            latestVersion: artifact.latestVersion,
+            ...(artifact.live ? { live: artifact.live } : {}),
+            ...(pageMode === undefined ? {} : { pageMode }),
+            thumbnail: happyAgentArtifactThumbnailProject(artifact, cover, pictures),
+        };
+    };
+    /**
+     * Holds what a transcript read carried, keeping an HTML artifact's mode
+     * while its version is the one held. Not asked for, so not read again on
+     * a reconnect: the transcript's next read carries it again.
+     */
+    const historySet = (
+        artifacts: Iterable<Artifact>,
+        next: Map<HappyAgentArtifactId, HappyAgentInlineArtifact>,
+    ): boolean => {
+        let changed = false;
+        for (const artifact of artifacts) {
+            const artifactId = artifact.id as HappyAgentArtifactId;
+            const held = next.get(artifactId);
+            const pageMode =
+                held?.type === "ready" && held.latestVersion === artifact.latestVersion
+                    ? held.pageMode
+                    : undefined;
+            const ready = readyOf(artifact, pageMode);
+            if (held?.type === "ready" && readyEqual(held, ready)) continue;
+            next.set(artifactId, ready);
+            changed = true;
+        }
+        return changed;
+    };
+    const historyPageModesEnsure = (artifacts: Iterable<Artifact>): void => {
+        if (!following) return;
+        for (const artifact of artifacts)
+            pageModeEnsure(artifact.id as HappyAgentArtifactId, following.signal);
+    };
     const artifactRead = (artifactId: HappyAgentArtifactId, signal: AbortSignal): void => {
         if (reading.has(artifactId)) {
             stale.add(artifactId);
@@ -242,20 +291,7 @@ export function happyAgentInlineArtifactsStoreCreate(
                     return;
                 }
                 const { artifact, pageMode } = read;
-                const pictures = links();
-                const cover = pictures.covers
-                    ? happyAgentArtifactCoverProject(artifact, pictures)
-                    : null;
-                artifactSet(artifactId, {
-                    type: "ready",
-                    title: artifact.title,
-                    status: artifact.status,
-                    artifactType: happyAgentArtifactTypeProject(artifact.type),
-                    latestVersion: artifact.latestVersion,
-                    ...(artifact.live ? { live: artifact.live } : {}),
-                    ...(pageMode === undefined ? {} : { pageMode }),
-                    thumbnail: happyAgentArtifactThumbnailProject(artifact, cover, pictures),
-                });
+                artifactSet(artifactId, readyOf(artifact, pageMode));
                 pageModeEnsure(artifactId, signal);
             })
             .catch(() => undefined)
@@ -266,7 +302,22 @@ export function happyAgentInlineArtifactsStoreCreate(
     };
     const reconcile = (signal: AbortSignal): void => {
         for (const artifactId of wanted) artifactRead(artifactId, signal);
+        for (const artifactId of snapshot.keys())
+            if (!wanted.has(artifactId)) pageModeEnsure(artifactId, signal);
     };
+    /* What reads before this store carried, then each read as it lands, in its
+       transcript's own task. */
+    const history = deps.historyArtifacts;
+    if (history) {
+        const seeded = new Map(snapshot);
+        if (historySet(history.held(), seeded)) snapshot = seeded;
+    }
+    const historyUnsubscribe = history?.subscribe((artifacts) => {
+        if (disposed) return;
+        const next = new Map(snapshot);
+        if (historySet(artifacts, next)) publish(next);
+        historyPageModesEnsure(artifacts);
+    });
 
     const start = (): void => {
         if (disposed || following || listeners.size === 0) return;
@@ -370,6 +421,7 @@ export function happyAgentInlineArtifactsStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            historyUnsubscribe?.();
             stop();
             pageModes.clear();
             listeners.clear();
