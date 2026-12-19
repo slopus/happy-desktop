@@ -321,6 +321,8 @@
     flex-direction: column;
     overflow-x: hidden;
     overflow-y: auto;
+    /* Scrolling stops at either end: no elastic bounce past the rows. */
+    overscroll-behavior: none;
 }
 
 /* Inner content wrapper carries the shared panel inset around the sections —
