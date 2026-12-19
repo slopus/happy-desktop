@@ -9,7 +9,7 @@ export const componentNumber = "C-373";
 
 const ways: readonly WelcomeWay[] = [
     { id: "local", label: "Local" },
-    { id: "cloud", label: "Happy Cloud", tag: "Beta" },
+    { id: "cloud", label: "Cloud", tag: "Beta" },
 ];
 
 /** A patch of the onboarding sky, the only surface the toggle is drawn on. */

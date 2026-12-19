@@ -64,9 +64,9 @@ const welcomeWays = {
             onAction: noop,
         },
         {
-            actionLabel: "Get started",
+            actionLabel: "Continue",
             id: "cloud",
-            label: "Happy Cloud",
+            label: "Cloud",
             onAction: noop,
             tag: "Beta",
         },

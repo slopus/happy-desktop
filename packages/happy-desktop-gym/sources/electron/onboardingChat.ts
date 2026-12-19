@@ -481,8 +481,8 @@ async function appLaunch(root: string, workspaceRoot: string) {
 
 /** Signs in by email code from the first screen, which lands in a new onboarding chat. */
 async function signIn(page: Page, email: string) {
-    await page.getByText("Happy Cloud", { exact: true }).click();
-    await page.getByRole("button", { name: "Get started" }).click();
+    await page.getByText("Cloud", { exact: true }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
     await page.getByRole("button", { name: "Continue with email" }).click();
     await page.waitForTimeout(500);
     await page.keyboard.type(email);

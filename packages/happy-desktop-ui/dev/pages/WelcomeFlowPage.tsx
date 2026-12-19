@@ -96,9 +96,9 @@ function welcome(
                         onAction: noop,
                     },
                     {
-                        actionLabel: "Get started",
+                        actionLabel: "Continue",
                         id: "cloud",
-                        label: "Happy Cloud",
+                        label: "Cloud",
                         onAction: noop,
                         tag: options.waitlisted ? "Beta · Waitlist" : "Beta",
                     },
