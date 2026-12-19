@@ -17,6 +17,11 @@ export interface SidebarIconGridProps {
     readonly onContextMenu?: (item: SidebarItem, event: MouseEvent<HTMLElement>) => void;
     /** Enables dragging tiles into another order, reported once on release. */
     readonly onReorder?: (move: SidebarReorder) => void;
+    /**
+     * Draws the tiles large, three to a row: each wears its face big, with its
+     * name and `subtitle` under it, instead of the face alone.
+     */
+    readonly large?: boolean;
     /** An empty grid's one line, saying how to fill it. */
     readonly emptyLabel?: string;
     /**
@@ -194,6 +199,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             className="happy-sidebar-icon-grid"
             data-dragging={drag?.moved ? "" : undefined}
             data-happy-desktop-ui="sidebar-icon-grid"
+            data-large={props.large ? "" : undefined}
             data-settling={settling ? "" : undefined}
             role="list"
         >
@@ -241,7 +247,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                 else tileNodes.current.delete(item.id);
                             }}
                             style={transform ? { transform } : undefined}
-                            title={item.label}
+                            title={props.large ? undefined : item.label}
                             type="button"
                         >
                             <Avatar
@@ -250,7 +256,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                 imageUrl={item.imageUrl}
                                 initials={item.initials ?? item.label.slice(0, 1).toUpperCase()}
                                 placeholderSeed={item.placeholderSeed}
-                                size="xs"
+                                size={props.large ? "lg" : "xs"}
                                 tint={item.tint}
                                 tone={item.tone}
                                 type={
@@ -259,6 +265,21 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                         : "human"
                                 }
                             />
+                            {props.large ? (
+                                <span className="happy-sidebar-icon-grid__caption">
+                                    <span className="happy-sidebar-icon-grid__label">
+                                        {item.label}
+                                    </span>
+                                    {item.subtitle ? (
+                                        <span
+                                            className="happy-sidebar-icon-grid__subtitle"
+                                            data-happy-desktop-ui="sidebar-icon-grid-subtitle"
+                                        >
+                                            {item.subtitle}
+                                        </span>
+                                    ) : null}
+                                </span>
+                            ) : null}
                             {item.status === "working" ? (
                                 <span
                                     aria-hidden="true"

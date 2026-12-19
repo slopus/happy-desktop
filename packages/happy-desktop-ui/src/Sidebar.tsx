@@ -280,6 +280,11 @@ export type SidebarItem = {
      */
     tag?: string;
     /**
+     * A short line under the name where a tile has room for one, as a large
+     * avatar tile (`layout: "avatars"`) does. Rows draw nothing for it.
+     */
+    subtitle?: string;
+    /**
      * What GenUI Forms wait in this row's chat, in quiet secondary text after
      * the name: how many, then the first one's label as the server wrote it
      * ("Security · Computer access"). The label gives way to the name before
@@ -290,6 +295,11 @@ export type SidebarItem = {
         count: number;
     };
 };
+/** Whether a section draws its rows as a grid of tiles rather than a tree. */
+function sectionIsGrid(section: SidebarSection | undefined): boolean {
+    return section?.layout === "icons" || section?.layout === "avatars";
+}
+
 /**
  * Left inset of the row content at depth 0: `--happy-sidebar-row-leading`,
  * which centres the 20px leading lane 16px from the row's edge, as far as the
@@ -387,8 +397,11 @@ export type SidebarSection = {
      * With `itemDragAcrossSections`, a tile carried out lands among the rows of
      * a section that takes drops, and a row carried over the grid lands as a
      * tile when `acceptsDrops` is true.
+     *
+     * `avatars` is the same grid drawn large, three to a row: each tile wears
+     * the row's face big, with its name and `subtitle` under it.
      */
-    layout?: "icons";
+    layout?: "icons" | "avatars";
     /**
      * Whether a row dragged from another section may land here. Only read when
      * `itemDragAcrossSections` is set; a section that refuses keeps its rows'
@@ -3333,7 +3346,7 @@ export function Sidebar(props: SidebarProps) {
             let at = after + 1;
             while (after >= 0 && at < items.length && (items[at]!.depth ?? 0) > 0) at++;
             // A grid shows a block as one tile: its top row.
-            items.splice(at, 0, ...(section.layout === "icons" ? block.slice(0, 1) : block));
+            items.splice(at, 0, ...(sectionIsGrid(section) ? block.slice(0, 1) : block));
             return { ...section, items };
         });
     })();
@@ -3827,7 +3840,7 @@ export function Sidebar(props: SidebarProps) {
         for (const section of local.sections) {
             if (section.id !== listId && section.acceptsDrops === false) continue;
             // A grid of tiles is aimed at in two dimensions; see `gridTargetAt`.
-            if (section.layout === "icons") continue;
+            if (sectionIsGrid(section)) continue;
             const element = [
                 ...content.querySelectorAll<HTMLElement>(
                     '[data-happy-desktop-ui="sidebar-section"]',
@@ -3903,7 +3916,7 @@ export function Sidebar(props: SidebarProps) {
         clientY: number,
     ): SidebarDropSlot | undefined => {
         for (const section of local.sections) {
-            if (section.layout !== "icons" || section.acceptsDrops !== true) continue;
+            if (!sectionIsGrid(section) || section.acceptsDrops !== true) continue;
             const grid = previewRoot.current?.querySelector<HTMLElement>(
                 `[data-happy-desktop-ui="sidebar-section"][data-section-id="${CSS.escape(section.id)}"] [data-happy-desktop-ui="sidebar-icon-grid"]`,
             );
@@ -3963,8 +3976,9 @@ export function Sidebar(props: SidebarProps) {
             ? dropSlotNearest(
                   across.slots.filter(
                       (slot) =>
-                          local.sections.find((section) => section.id === slot.sectionId)
-                              ?.layout !== "icons",
+                          !sectionIsGrid(
+                              local.sections.find((section) => section.id === slot.sectionId),
+                          ),
                   ),
                   across.startY,
               )
@@ -4317,8 +4331,9 @@ export function Sidebar(props: SidebarProps) {
             const shown = section
                 ? sectionRows(section, local.activeItemId).map((row) => row.item)
                 : [];
-            const visual =
-                section?.layout === "icons" ? undefined : sectionDragOf(target.sectionId, shown);
+            const visual = sectionIsGrid(section)
+                ? undefined
+                : sectionDragOf(target.sectionId, shown);
             if (visual && !reducedMotion()) {
                 settleCapture({
                     carried: true,
@@ -5723,9 +5738,10 @@ export function Sidebar(props: SidebarProps) {
                                     ) : null}
                                     {!section.headingOnly &&
                                     !section.collapsed &&
-                                    section.layout === "icons" ? (
+                                    sectionIsGrid(section) ? (
                                         <SidebarIconGrid
                                             activeItemId={local.activeItemId}
+                                            large={section.layout === "avatars"}
                                             {...(dragPaint?.drag.moved &&
                                             dragPaint.drag.across?.target?.sectionId === section.id
                                                 ? {
@@ -5752,7 +5768,7 @@ export function Sidebar(props: SidebarProps) {
                                     ) : null}
                                     {!section.headingOnly &&
                                     !section.collapsed &&
-                                    section.layout !== "icons" ? (
+                                    !sectionIsGrid(section) ? (
                                         <div
                                             className="happy-sidebar__tree"
                                             data-connector-dragging={surfaceLift ? "" : undefined}

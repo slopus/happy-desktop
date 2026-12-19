@@ -25,6 +25,26 @@ const icons: SidebarItem[] = [
     { id: "growth", kind: "agent", label: "Growth seeker", placeholderSeed: "growth", badge: 2 },
 ];
 
+const avatars: SidebarItem[] = [
+    {
+        id: "chief-large",
+        kind: "agent",
+        label: "Chief of Staff",
+        placeholderSeed: "chief",
+        status: "working",
+        subtitle: "Planning the release",
+    },
+    {
+        id: "support-large",
+        kind: "agent",
+        label: "Support",
+        placeholderSeed: "support",
+        unread: true,
+        subtitle: "3 new tickets triaged",
+    },
+    { id: "writer-large", kind: "agent", label: "Writer", placeholderSeed: "writer" },
+];
+
 const pinned: SidebarItem[] = [
     { icon: "feed", tint: "red", id: "activity", kind: "project", label: "Activity" },
     { icon: "doc", tint: "purple", id: "artifacts", kind: "project", label: "Artifacts" },
@@ -76,11 +96,14 @@ function moveIn(items: readonly SidebarItem[], moved: SidebarItem, afterId: stri
     return [...rest.slice(0, at), moved, ...rest.slice(at)];
 }
 
-type Lists = Readonly<Record<"icons" | "pinned" | "later" | "recents", readonly SidebarItem[]>>;
+type Lists = Readonly<
+    Record<"avatars" | "icons" | "pinned" | "later" | "recents", readonly SidebarItem[]>
+>;
 
 function SpacesSidebar(props: { readonly spaceId: string }) {
     const [active, setActive] = useState(props.spaceId);
     const [lists, setLists] = useState<Lists>({
+        avatars,
         icons,
         pinned,
         later: [],
@@ -89,6 +112,12 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
     const [hidden, setHidden] = useState<readonly SidebarItem[]>([]);
     const [drafts, setDrafts] = useState(0);
     const sections: SidebarSection[] = [
+        {
+            id: "avatars",
+            layout: "avatars",
+            acceptsDrops: lists.avatars.length < 3,
+            items: lists.avatars.map(removable),
+        },
         { id: "icons", layout: "icons", acceptsDrops: true, items: lists.icons.map(removable) },
         { id: "pinned", acceptsDrops: true, items: lists.pinned.map(removable) },
         // An empty pinned list: drawn as nothing, still a place to drop a row.
@@ -96,10 +125,16 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
         { id: "recents", acceptsDrops: true, items: lists.recents.map(removable) },
     ];
     const take = (id: string): SidebarItem | undefined =>
-        [...lists.icons, ...lists.pinned, ...lists.later, ...lists.recents, ...hidden].find(
-            (item) => item.id === id,
-        );
+        [
+            ...lists.avatars,
+            ...lists.icons,
+            ...lists.pinned,
+            ...lists.later,
+            ...lists.recents,
+            ...hidden,
+        ].find((item) => item.id === id);
     const without = (id: string): Lists => ({
+        avatars: lists.avatars.filter((item) => item.id !== id),
         icons: lists.icons.filter((item) => item.id !== id),
         pinned: lists.pinned.filter((item) => item.id !== id),
         later: lists.later.filter((item) => item.id !== id),
@@ -191,6 +226,12 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
                     spaceMenuItems={[
                         { kind: "item", id: "list", label: "Add pinned list", icon: "list" },
                         { kind: "item", id: "icons", label: "Add pinned icons", icon: "pin" },
+                        {
+                            kind: "item",
+                            id: "avatars",
+                            label: "Add large bot avatars",
+                            icon: "pin",
+                        },
                     ]}
                     spaces={spaces}
                 />
@@ -205,7 +246,7 @@ export function SidebarSpacesPage() {
         <ComponentPage
             number={componentNumber}
             title="Sidebar spaces"
-            summary="Several sidebars a person swipes between: a search field, pinned widgets — rows, or icon-only tiles four to a row — then New thread over an unlabelled list of recents, and one footer holding the strip of spaces and the window’s controls."
+            summary="Several sidebars a person swipes between: a search field, pinned widgets — rows, icon-only tiles four to a row, or up to three bots as large avatars with a name and subtitle — then New thread over an unlabelled list of recents, and one footer holding the strip of spaces and the window’s controls."
         >
             <Specimen
                 label="Spaces"
@@ -232,13 +273,21 @@ export function SidebarSpacesPage() {
             </Specimen>
             <Specimen
                 label="Icon tiles"
-                detail="The open entry, an unread one and a counted one; an empty grid says how to fill it."
+                detail="The open entry, an unread one and a counted one; large avatars with their subtitles; an empty grid says how to fill it."
                 number="02"
                 stage="chrome"
             >
                 <div style={{ display: "flex", gap: 24 }}>
                     <div style={{ width: 276 }}>
                         <SidebarIconGrid activeItemId="release" items={icons} onSelect={noop} />
+                    </div>
+                    <div style={{ width: 276 }}>
+                        <SidebarIconGrid
+                            activeItemId="support-large"
+                            items={avatars}
+                            large
+                            onSelect={noop}
+                        />
                     </div>
                     <div style={{ width: 276 }}>
                         <SidebarIconGrid

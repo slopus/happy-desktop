@@ -1,4 +1,6 @@
 import {
+    HAPPY_AGENT_SIDEBAR_LIMITS,
+    happyAgentSidebarWidgetAccepts,
     happyAgentSidebarWidgetOf,
     type HappyAgentSidebarItemKey,
     type HappyAgentSidebarShared,
@@ -128,6 +130,14 @@ export function sidebarLayoutView(
             return block ? [block] : [];
         });
         const id = `${WIDGET_SECTION_PREFIX}${widget.id}`;
+        // Large faces of bots alone, three at most: a full one takes no more.
+        if (widget.kind === "avatars")
+            return {
+                id,
+                layout: "avatars",
+                acceptsDrops: widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.avatars,
+                items: blocks.map((block) => rowArranged(block[0]!)),
+            };
         if (widget.kind === "icons")
             return {
                 id,
@@ -163,6 +173,7 @@ export function sidebarLayoutView(
 
 const MENU_PIN = "layout:pin";
 const MENU_PIN_ICON = "layout:pin-icon";
+const MENU_PIN_AVATAR = "layout:pin-avatar";
 const MENU_UNPIN = "layout:unpin";
 /** Takes the row out of the sidebar; the app also closes it if it is on screen. */
 export const SIDEBAR_LAYOUT_MENU_REMOVE = "layout:remove";
@@ -213,6 +224,10 @@ export function sidebarLayoutMenuItems(
 ): MenuItem[] {
     const widget = happyAgentSidebarWidgetOf(layout.space, key);
     const listed = entries.listed.includes(key);
+    // A bot can be pinned large while the space's avatars have room, or it has none yet.
+    const avatars = layout.space.widgets.find((entry) => entry.kind === "avatars");
+    const avatarPinnable =
+        key.startsWith("bot:") && (!avatars || happyAgentSidebarWidgetAccepts(avatars, key));
     return [
         ...(shareable
             ? ([
@@ -225,6 +240,16 @@ export function sidebarLayoutMenuItems(
             : ([
                   { kind: "item", id: MENU_PIN, label: "Pin", icon: "pin" },
                   { kind: "item", id: MENU_PIN_ICON, label: "Pin as icon", icon: "pin" },
+                  ...(avatarPinnable
+                      ? ([
+                            {
+                                kind: "item",
+                                id: MENU_PIN_AVATAR,
+                                label: "Pin as large avatar",
+                                icon: "pin",
+                            },
+                        ] as const)
+                      : []),
               ] as const)),
         // Every entry can leave the sidebar; one the server lists on its own
         // stays out until it is opened or something new happens in it.
@@ -244,7 +269,7 @@ export function sidebarLayoutMenuItems(
 /** Runs a layout menu entry; false when the entry was not one of the layout's. */
 export function sidebarLayoutMenuSelect(
     store: {
-        itemPin(key: HappyAgentSidebarItemKey, kind: "list" | "icons"): void;
+        itemPin(key: HappyAgentSidebarItemKey, kind: "list" | "icons" | "avatars"): void;
         itemUnpin(key: HappyAgentSidebarItemKey): void;
         itemRemove(key: HappyAgentSidebarItemKey): void;
     },
@@ -253,6 +278,7 @@ export function sidebarLayoutMenuSelect(
 ): boolean {
     if (actionId === MENU_PIN) store.itemPin(key, "list");
     else if (actionId === MENU_PIN_ICON) store.itemPin(key, "icons");
+    else if (actionId === MENU_PIN_AVATAR) store.itemPin(key, "avatars");
     else if (actionId === MENU_UNPIN) store.itemUnpin(key);
     else if (actionId === SIDEBAR_LAYOUT_MENU_REMOVE) store.itemRemove(key);
     else return false;
@@ -261,6 +287,7 @@ export function sidebarLayoutMenuSelect(
 
 export const SPACE_MENU_LIST_ADD = "space:widget-list";
 export const SPACE_MENU_ICONS_ADD = "space:widget-icons";
+export const SPACE_MENU_AVATARS_ADD = "space:widget-avatars";
 export const SPACE_MENU_REMOVE = "space:remove";
 
 /** The shown space's own menu: the widgets it can add, and removing it. */
@@ -268,6 +295,12 @@ export function sidebarLayoutSpaceMenuItems(layout: HappyAgentSidebarLayoutSnaps
     return [
         { kind: "item", id: SPACE_MENU_LIST_ADD, label: "Add pinned list", icon: "list" },
         { kind: "item", id: SPACE_MENU_ICONS_ADD, label: "Add pinned icons", icon: "pin" },
+        {
+            kind: "item",
+            id: SPACE_MENU_AVATARS_ADD,
+            label: "Add large bot avatars",
+            icon: "pin",
+        },
         { kind: "separator" },
         {
             kind: "item",

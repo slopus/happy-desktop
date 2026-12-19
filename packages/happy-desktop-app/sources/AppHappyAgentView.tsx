@@ -628,6 +628,7 @@ import { sidebarReadAheadRows } from "./sidebarReadAhead";
 import {
     SIDEBAR_LAYOUT_MENU_REMOVE,
     SIDEBAR_LAYOUT_RECENTS_SECTION,
+    SPACE_MENU_AVATARS_ADD,
     SPACE_MENU_ICONS_ADD,
     SPACE_MENU_LIST_ADD,
     SPACE_MENU_REMOVE,
@@ -1753,6 +1754,8 @@ export function botSidebarItem(
         ...sidebarActivity(bot.conversation.activity),
         ...sidebarUnread([bot.conversation]),
         ...(muted ? { muted: true } : {}),
+        // What a large avatar tile says under the name: where the bot's work stands.
+        ...(bot.conversation.statusLine ? { subtitle: bot.conversation.statusLine.text } : {}),
     };
 }
 
@@ -6017,6 +6020,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       sidebarLayoutStore.widgetCreate("list");
                                   else if (id === SPACE_MENU_ICONS_ADD)
                                       sidebarLayoutStore.widgetCreate("icons");
+                                  else if (id === SPACE_MENU_AVATARS_ADD)
+                                      sidebarLayoutStore.widgetCreate("avatars");
                                   else if (id === SPACE_MENU_REMOVE)
                                       sidebarLayoutStore.spaceRemove(sidebarLayout.space.id);
                               }}

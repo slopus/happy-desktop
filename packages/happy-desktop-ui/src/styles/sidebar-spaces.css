@@ -220,6 +220,50 @@
     }
 }
 
+/* Large avatar tiles: three to a row, the face big over its name and subtitle. */
+.happy-sidebar-icon-grid[data-large] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.happy-sidebar-icon-grid[data-large] .happy-sidebar-icon-grid__tile {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    height: auto;
+    padding: 10px 6px 8px;
+    border-radius: 12px;
+}
+
+.happy-sidebar-icon-grid__caption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    width: 100%;
+    min-width: 0;
+}
+
+.happy-sidebar-icon-grid__label,
+.happy-sidebar-icon-grid__subtitle {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-sidebar-icon-grid__label {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-sidebar-icon-grid__subtitle {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 14px;
+}
+
 .happy-sidebar-icon-grid__empty {
     padding: 6px calc(var(--happy-panel-inset) + var(--happy-panel-row-padding));
     color: var(--text-secondary);

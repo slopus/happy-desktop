@@ -47,9 +47,12 @@ export function happyAgentSidebarItemKeyRead(value: unknown): HappyAgentSidebarI
 
 /**
  * A widget is one block of pinned items: `list` draws them as rows, `icons`
- * as a grid of tiles, the way Arc pins its favourites.
+ * as a grid of tiles, the way Arc pins its favourites, and `avatars` as up to
+ * three bots' large faces, each with its name and a subtitle.
  */
-export type HappyAgentSidebarWidgetKind = "list" | "icons";
+export type HappyAgentSidebarWidgetKind = "list" | "icons" | "avatars";
+
+const WIDGET_KINDS: readonly HappyAgentSidebarWidgetKind[] = ["list", "icons", "avatars"];
 
 export interface HappyAgentSidebarWidget {
     readonly id: string;
@@ -171,13 +174,13 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
             const widget = recordOf(candidate);
             if (
                 typeof widget?.id !== "string" ||
-                (widget.kind !== "list" && widget.kind !== "icons") ||
+                !(WIDGET_KINDS as readonly unknown[]).includes(widget.kind) ||
                 typeof widget.orderKey !== "string"
             )
                 continue;
             widgets.push({
                 id: widget.id,
-                kind: widget.kind,
+                kind: widget.kind as HappyAgentSidebarWidgetKind,
                 items: [],
                 orderKey: widget.orderKey,
             });
@@ -297,7 +300,26 @@ export type HappyAgentSidebarOp =
       };
 
 /** How many spaces, widgets and pins the server allows; the client refuses past them at once. */
-export const HAPPY_AGENT_SIDEBAR_LIMITS = { spaces: 24, widgets: 16, pinned: 96 } as const;
+export const HAPPY_AGENT_SIDEBAR_LIMITS = {
+    spaces: 24,
+    widgets: 16,
+    pinned: 96,
+    avatars: 3,
+} as const;
+
+/**
+ * Whether a widget can take one more item it does not hold yet, as the server
+ * decides: an `avatars` widget holds bots alone, three at most.
+ */
+export function happyAgentSidebarWidgetAccepts(
+    widget: HappyAgentSidebarWidget,
+    item: HappyAgentSidebarItemKey,
+): boolean {
+    if (widget.items.includes(item)) return true;
+    if (widget.kind === "avatars")
+        return item.startsWith("bot:") && widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.avatars;
+    return widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.pinned;
+}
 
 function placeAfter<T>(
     list: readonly T[],
@@ -440,8 +462,7 @@ export function happyAgentSidebarOpApply(
                 const there = list.includes(op.item);
                 if (op.afterItem === undefined && there && !space.hidden.includes(op.item))
                     return undefined;
-                if (target && !there && target.items.length >= HAPPY_AGENT_SIDEBAR_LIMITS.pinned)
-                    return undefined;
+                if (target && !happyAgentSidebarWidgetAccepts(target, op.item)) return undefined;
                 const placed =
                     op.afterItem === undefined
                         ? target
