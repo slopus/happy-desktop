@@ -17,11 +17,7 @@ import type {
     HappyCloudDeviceSignInHostState,
     HappyCloudDeviceSignInHostUpdate,
 } from "happy-desktop-state";
-import {
-    HAPPY_SHARE_LINK_ORIGIN,
-    happyCloudDeviceSignInEmoji,
-    happyCloudDeviceSignInMagicPages,
-} from "happy-desktop-state/host";
+import { HAPPY_SHARE_LINK_ORIGIN, happyCloudDeviceSignInEmoji } from "happy-desktop-state/host";
 import type { DesktopServerSignInResult } from "../shared/desktopContract";
 import {
     HAPPY_CLOUD_API_URL,
@@ -34,15 +30,10 @@ import {
  * Signing this computer in to a Happy Cloud server from a phone that is
  * already signed in to one. This process is the requester:
  *
- *     POST relay v2/auth/sign-in-request/start  {publicKey, document, signature, magic?} → 201 {id, watchToken, expiresAt}
- *     POST relay v2/auth/sign-in-request/events {id, watchToken}                 → text/event-stream of `state`, `woken` once a phone sees the H
+ *     POST relay v2/auth/sign-in-request/start  {publicKey, document, signature} → 201 {id, watchToken, expiresAt}
+ *     POST relay v2/auth/sign-in-request/events {id, watchToken}                 → text/event-stream of `state`
  *     POST relay v2/auth/sign-in-request/cancel {id, watchToken}                 → 204
  *     POST api   token  grant_type=urn:happy:grant-type:device-grant …           → 200 the server's tokens
- *
- * While nobody has scanned it, the code is replaced a minute before it ends:
- * a new request with new keys goes on screen, and the old one stays
- * claimable for its last minute. A magic request's code is also the colorful
- * H; once a phone has seen its first face, its code stays put.
  *
  * The request's Ed25519 and X25519 keys are made for it alone, live only in
  * this process's memory, and are dropped the moment it ends. The phone's
@@ -59,8 +50,7 @@ import {
  * token.
  */
 export interface HappyCloudDeviceSignIn {
-    /** `magic`: the code is also the colorful H, which a phone finds by its short code. */
-    begin(owner: number, magic: boolean): Promise<HappyCloudDeviceSignInHostUpdate>;
+    begin(owner: number): Promise<HappyCloudDeviceSignInHostUpdate>;
     wait(
         owner: number,
         attemptId: string,
@@ -86,21 +76,11 @@ const RECONNECT_FIRST_MS = 1_000;
 const RECONNECT_SLOWEST_MS = 15_000;
 /** The longest a request is followed, whatever expiry the relay names. */
 const LIFETIME_LONGEST_MS = 10 * 60_000;
-/**
- * A new code goes on screen this long before the shown one ends (four
- * minutes into the relay's five), so a phone that scanned the old one can
- * still finish with it.
- */
-const RENEW_BEFORE_END_MS = 60_000;
-/** A new code that could not be made is asked for again this often while the shown one lasts. */
-const RENEW_RETRY_MS = 15_000;
 const REDEEM_RETRY_FIRST_MS = 1_000;
 const DOCUMENT_BYTES_MAX = 2048;
 
 const SIGN_PREFIX = "happy-sign-in-request:v1\n";
 const EMOJI_PREFIX = "happy-sign-in-request:emoji:v1\n";
-/** The colorful H's code: the digest the phones' scanner and the relay's lookup share. */
-const MAGIC_PREFIX = "happy-prism:v1\n";
 const PROOF_PREFIX = "happy-device-grant:v1\n";
 const HPKE_INFO = "happy-device-grant:v1";
 const GRANT_TYPE = "urn:happy:grant-type:device-grant";
@@ -117,17 +97,11 @@ const grantBad = (problem: GrantProblem): string =>
     `Your phone's answer couldn't be checked (${problem}). Try again with a new code.`;
 const NOT_SIGNED_IN = "Happy Cloud couldn't sign this computer in. Try again with a new code.";
 
-/** One request at the relay, with keys made for it alone. A window's sign-in moves to a new one every few minutes. */
-interface Relayed {
+interface Attempt {
+    readonly id: string;
+    readonly owner: number;
     /** The relay's request ID: b64url(SHA-256(public key)). */
     readonly requestId: string;
-    readonly link: string;
-    readonly emoji: readonly string[];
-    readonly expiresAt: number;
-    /** A magic request's colorful H: its four faces. */
-    readonly pages?: readonly number[];
-    /** A phone saw the H's first face. */
-    woken: boolean;
     /** Held by this process alone, with the keys; all dropped the moment the request ends. */
     secrets:
         | {
@@ -142,24 +116,11 @@ interface Relayed {
               };
           }
         | undefined;
-    readonly abort: AbortController;
-}
-
-/** A window's sign-in: the request on screen, and the one shown before while a phone may still claim it. */
-interface Attempt {
-    readonly id: string;
-    readonly owner: number;
-    readonly magic: boolean;
-    /** The request on screen, or the one a phone claimed. */
-    request: Relayed;
-    /** The request shown before, in its last minute: a phone that scanned it may still claim it. */
-    previous?: Relayed;
-    /** Signed in, failed, cancelled or expired: nothing more happens. */
-    done: boolean;
+    readonly expiresAt: number;
     version: number;
     state: HappyCloudDeviceSignInHostState;
     readonly waiters: Set<() => void>;
-    /** The next new code while waiting, then the grant's end. */
+    readonly abort: AbortController;
     timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -201,7 +162,7 @@ export function happyCloudDeviceSignInCreate(input: {
             ...(signals.length > 0 ? { signal: AbortSignal.any(signals) } : {}),
         });
     };
-    const postJson = (url: URL, body: Record<string, string | boolean>, signal?: AbortSignal) =>
+    const postJson = (url: URL, body: Record<string, string>, signal?: AbortSignal) =>
         request(url, { body: JSON.stringify(body), type: "application/json" }, signal);
 
     const updateOf = (attempt: Attempt): HappyCloudDeviceSignInHostUpdate => ({
@@ -210,32 +171,10 @@ export function happyCloudDeviceSignInCreate(input: {
         state: attempt.state,
     });
 
-    const waitingOf = (relayed: Relayed): HappyCloudDeviceSignInHostState => ({
-        kind: "waiting",
-        link: relayed.link,
-        emoji: relayed.emoji,
-        expiresAt: relayed.expiresAt,
-        ...(relayed.pages ? { magic: { pages: relayed.pages, woken: relayed.woken } } : {}),
-    });
-
-    /** A request no longer followed: its keys, watch token and any grant go with it. */
-    const drop = (relayed: Relayed): void => {
-        relayed.secrets = undefined;
-        relayed.abort.abort();
-    };
-
-    /** Drops a request here and cancels it at the relay, which tells a phone that claimed it. */
-    const release = (relayed: Relayed): void => {
-        const secrets = relayed.secrets;
-        drop(relayed);
-        if (secrets === undefined) return;
-        void postJson(CANCEL_URL, { id: relayed.requestId, watchToken: secrets.watchToken })
-            .then((response) => response.body?.cancel())
-            .catch(() => undefined);
-    };
+    const ended = (attempt: Attempt): boolean => attempt.secrets === undefined;
 
     const publish = (attempt: Attempt, state: HappyCloudDeviceSignInHostState): void => {
-        if (attempt.done || sameState(attempt.state, state)) return;
+        if (ended(attempt) || sameState(attempt.state, state)) return;
         attempt.state = state;
         attempt.version += 1;
         if (
@@ -244,11 +183,10 @@ export function happyCloudDeviceSignInCreate(input: {
             state.kind !== "answered" &&
             state.kind !== "redeeming"
         ) {
-            attempt.done = true;
+            // The keys, the watch token and any grant go with the request.
+            attempt.secrets = undefined;
             clearTimeout(attempt.timer);
-            drop(attempt.request);
-            if (attempt.previous) drop(attempt.previous);
-            attempt.previous = undefined;
+            attempt.abort.abort();
         }
         for (const waiter of attempt.waiters) waiter();
         attempt.waiters.clear();
@@ -262,194 +200,23 @@ export function happyCloudDeviceSignInCreate(input: {
         return undefined;
     };
 
-    /** Cancels a sign-in here, and its requests at the relay while they can still be used. */
+    /** Cancels a request here, and at the relay while it can still be used. */
     const stop = (attempt: Attempt): void => {
-        release(attempt.request);
-        if (attempt.previous) release(attempt.previous);
+        const secrets = attempt.secrets;
         publish(attempt, { kind: "cancelled" });
-    };
-
-    /** A new request at the relay, with its own keys, document and code. */
-    const relayStart = async (
-        magic: boolean,
-    ): Promise<Relayed | { readonly failed: HappyCloudDeviceSignInHostState }> => {
-        const signing = generateKeyPairSync("ed25519");
-        const encryption = generateKeyPairSync("x25519");
-        const publicKey = rawPublic(signing.publicKey);
-        const document = Buffer.from(
-            JSON.stringify({
-                v: 1,
-                encryptionKey: rawPublic(encryption.publicKey).toString("base64url"),
-                name: await deviceName(),
-                platform: happyCloudDevicePlatform,
-                appVersion: Array.from(input.appVersion).slice(0, 40).join(""),
-            }),
-            "utf8",
-        );
-        if (document.length > DOCUMENT_BYTES_MAX)
-            return { failed: { kind: "failed", message: REFUSED } };
-        const signature = sign(
-            null,
-            Buffer.concat([Buffer.from(SIGN_PREFIX, "utf8"), document]),
-            signing.privateKey,
-        );
-        const requestId = createHash("sha256").update(publicKey).digest("base64url");
-        let response: Response;
-        try {
-            response = await postJson(START_URL, {
-                publicKey: publicKey.toString("base64url"),
-                document: document.toString("base64url"),
-                signature: signature.toString("base64url"),
-                ...(magic ? { magic: true } : {}),
-            });
-        } catch {
-            return { failed: { kind: "failed", message: UNREACHABLE } };
-        }
-        const json = await jsonRead(response);
-        if (response.status !== 201) {
-            if (response.status === 429) {
-                const seconds = Number(response.headers.get("retry-after"));
-                return {
-                    failed: {
-                        kind: "failed",
-                        message:
-                            Number.isFinite(seconds) && seconds > 0
-                                ? `Too many codes. Try again in ${String(Math.ceil(seconds))} seconds.`
-                                : "Too many codes. Try again in a minute.",
-                    },
-                };
-            }
-            return {
-                failed: {
-                    kind: "failed",
-                    message: response.status >= 500 ? UNREACHABLE : REFUSED,
-                },
-            };
-        }
-        const watchToken = json?.watchToken;
-        const expiresAt = json?.expiresAt;
-        if (
-            json?.id !== requestId ||
-            typeof watchToken !== "string" ||
-            watchToken.length === 0 ||
-            watchToken.length > 512 ||
-            typeof expiresAt !== "number" ||
-            !Number.isFinite(expiresAt)
-        )
-            return { failed: { kind: "failed", message: REFUSED } };
-        const emoji = happyCloudDeviceSignInEmoji(
-            createHash("sha256")
-                .update(Buffer.from(EMOJI_PREFIX, "utf8"))
-                .update(publicKey)
-                .update(document)
-                .digest(),
-        );
-        return {
-            requestId,
-            link: `${HAPPY_SHARE_LINK_ORIGIN}/#1/sign-in?${publicKey.toString("base64url")}`,
-            emoji,
-            expiresAt: now() + Math.min(Math.max(expiresAt - now(), 0), LIFETIME_LONGEST_MS),
-            ...(magic
-                ? {
-                      pages: happyCloudDeviceSignInMagicPages(
-                          createHash("sha256")
-                              .update(Buffer.from(MAGIC_PREFIX, "utf8"))
-                              .update(publicKey)
-                              .digest(),
-                      ),
-                  }
-                : {}),
-            woken: false,
-            secrets: {
-                watchToken,
-                signingKey: signing.privateKey,
-                encryptionKey: encryption.privateKey,
-            },
-            abort: new AbortController(),
-        };
-    };
-
-    /** Follows a request, and plans the next new code. */
-    const follow = (attempt: Attempt, relayed: Relayed): void => {
-        void watch(attempt, relayed).catch(() => {
-            if (relayed === attempt.request)
-                publish(attempt, { kind: "failed", message: UNREACHABLE });
-        });
-        renewPlan(attempt);
-    };
-
-    /**
-     * A new code a minute before the one on screen ends, while nobody has
-     * claimed it: the old one stays claimable for that minute. A woken H keeps
-     * its code until it ends.
-     */
-    const renewPlan = (attempt: Attempt): void => {
-        clearTimeout(attempt.timer);
-        const shown = attempt.request;
-        if (attempt.done || attempt.state.kind !== "waiting") return;
-        attempt.timer = shown.woken
-            ? setTimeout(() => relayEnded(attempt, shown), Math.max(0, shown.expiresAt - now()))
-            : setTimeout(
-                  () => void renew(attempt, false),
-                  Math.max(0, shown.expiresAt - RENEW_BEFORE_END_MS - now()),
-              );
-    };
-
-    /**
-     * Puts a new request on screen. `last` once the shown one has ended, when
-     * a failure is the window's; before that one is tried again while it lasts.
-     */
-    const renew = async (attempt: Attempt, last: boolean): Promise<void> => {
-        const shown = attempt.request;
-        const started = await relayStart(attempt.magic);
-        const wanted =
-            !attempt.done &&
-            attempt.request === shown &&
-            attempt.state.kind === "waiting" &&
-            (last || !shown.woken);
-        if ("failed" in started) {
-            if (!wanted) return;
-            if (last) return publish(attempt, started.failed);
-            if (now() + RENEW_RETRY_MS < shown.expiresAt)
-                attempt.timer = setTimeout(() => void renew(attempt, false), RENEW_RETRY_MS);
-            return;
-        }
-        if (!wanted) return release(started);
-        if (attempt.previous) release(attempt.previous);
-        attempt.previous = shown.secrets && now() < shown.expiresAt ? shown : undefined;
-        attempt.request = started;
-        publish(attempt, waitingOf(started));
-        follow(attempt, started);
-    };
-
-    /** A request expired or is gone at the relay. One on screen with no phone on it is renewed. */
-    const relayEnded = (attempt: Attempt, relayed: Relayed): void => {
-        // Heard both from the relay and from the clock: only the first counts.
-        if (relayed.secrets === undefined) return;
-        drop(relayed);
-        if (relayed === attempt.previous) attempt.previous = undefined;
-        if (relayed !== attempt.request || attempt.done) return;
-        if (attempt.state.kind !== "waiting") return publish(attempt, { kind: "expired" });
-        clearTimeout(attempt.timer);
-        void renew(attempt, true);
-    };
-
-    /** The request a phone claimed is the one followed from now on; the other is cancelled. */
-    const take = (attempt: Attempt, relayed: Relayed): void => {
-        clearTimeout(attempt.timer);
-        const other = relayed === attempt.request ? attempt.previous : attempt.request;
-        attempt.request = relayed;
-        attempt.previous = undefined;
-        if (other) release(other);
+        if (secrets === undefined) return;
+        void postJson(CANCEL_URL, { id: attempt.requestId, watchToken: secrets.watchToken })
+            .then((response) => response.body?.cancel())
+            .catch(() => undefined);
     };
 
     /**
      * The phone's answer: the grant opened with the request's key and checked
      * against the account API's keys. Anything off ends the request.
      */
-    const answered = async (attempt: Attempt, relayed: Relayed, sealed: unknown): Promise<void> => {
-        const secrets = relayed.secrets;
-        if (!secrets || attempt.done) return;
+    const answered = async (attempt: Attempt, sealed: unknown): Promise<void> => {
+        const secrets = attempt.secrets;
+        if (!secrets) return;
         let jwt: string;
         try {
             if (typeof sealed !== "string") throw new Error("No result.");
@@ -458,7 +225,7 @@ export function happyCloudDeviceSignInCreate(input: {
                     recipientKey: secrets.encryptionKey,
                     sealed: b64urlDecode(sealed),
                     info: Buffer.from(HPKE_INFO, "utf8"),
-                    aad: Buffer.from(relayed.requestId, "utf8"),
+                    aad: Buffer.from(attempt.requestId, "utf8"),
                 }),
             );
         } catch {
@@ -472,18 +239,18 @@ export function happyCloudDeviceSignInCreate(input: {
                 credentials: "omit",
                 redirect: "error",
                 signal: AbortSignal.any([
-                    relayed.abort.signal,
+                    attempt.abort.signal,
                     AbortSignal.timeout(REQUEST_TIMEOUT_MS),
                 ]),
             });
             if (!response.ok) throw new Error("No keys.");
             jwks = await response.json();
         } catch {
-            if (!attempt.done) publish(attempt, { kind: "failed", message: grantBad("jwks") });
+            if (!ended(attempt)) publish(attempt, { kind: "failed", message: grantBad("jwks") });
             return;
         }
-        if (attempt.done) return;
-        const grant = grantCheck(jwt, jwks, relayed.requestId, now());
+        if (ended(attempt)) return;
+        const grant = grantCheck(jwt, jwks, attempt.requestId, now());
         if ("problem" in grant)
             return publish(attempt, { kind: "failed", message: grantBad(grant.problem) });
         secrets.grant = { jwt, serverUrl: grant.serverUrl, serverName: grant.serverName };
@@ -504,49 +271,36 @@ export function happyCloudDeviceSignInCreate(input: {
         );
     };
 
-    /** One `state` event from the relay; true once this request is past waiting on it. */
-    const stateTake = (attempt: Attempt, relayed: Relayed, data: string): boolean => {
+    /** One `state` event from the relay; true once the request is past waiting on it. */
+    const stateTake = (attempt: Attempt, data: string): boolean => {
         let json: Record<string, unknown> | undefined;
         try {
             json = objectOf(JSON.parse(data));
         } catch {
             return false;
         }
-        if (relayed !== attempt.request && relayed !== attempt.previous) return true;
         const current = attempt.state;
         if (current.kind !== "waiting" && current.kind !== "claimed") return true;
         switch (json?.state) {
             case "waiting":
-                // A phone is reading the H: its code stays put until the sign-in ends.
-                if (json.woken === true && relayed === attempt.request && relayed.pages) {
-                    if (relayed.woken) return false;
-                    relayed.woken = true;
-                    publish(attempt, waitingOf(relayed));
-                    renewPlan(attempt);
-                }
                 return false;
             case "claimed":
-                take(attempt, relayed);
                 publish(attempt, {
                     kind: "claimed",
-                    emoji: relayed.emoji,
-                    expiresAt: relayed.expiresAt,
+                    emoji: current.emoji,
+                    expiresAt: attempt.expiresAt,
                 });
                 return false;
             case "answered":
-                take(attempt, relayed);
-                void answered(attempt, relayed, json.result).catch(() =>
+                void answered(attempt, json.result).catch(() =>
                     publish(attempt, { kind: "failed", message: grantBad("open") }),
                 );
                 return true;
             case "cancelled":
-                if (relayed === attempt.previous) {
-                    attempt.previous = undefined;
-                    drop(relayed);
-                } else publish(attempt, { kind: "cancelled" });
+                publish(attempt, { kind: "cancelled" });
                 return true;
             case "expired":
-                relayEnded(attempt, relayed);
+                publish(attempt, { kind: "expired" });
                 return true;
             default:
                 return false;
@@ -554,26 +308,19 @@ export function happyCloudDeviceSignInCreate(input: {
     };
 
     /**
-     * Follows one request's event stream until it is answered or ends,
+     * Follows the relay's event stream until the request is answered or ends,
      * opening it again after a silence, a drop, or a fault on the way.
      */
-    const watch = async (attempt: Attempt, relayed: Relayed): Promise<void> => {
+    const watch = async (attempt: Attempt): Promise<void> => {
         let delay = RECONNECT_FIRST_MS;
         const pause = (ms: number) =>
             new Promise<void>((resolve) => {
-                const timer = setTimeout(resolve, Math.min(ms, relayed.expiresAt - now()));
-                relayed.abort.signal.addEventListener(
-                    "abort",
-                    () => {
-                        clearTimeout(timer);
-                        resolve();
-                    },
-                    { once: true },
-                );
+                attempt.timer = setTimeout(resolve, Math.min(ms, attempt.expiresAt - now()));
+                attempt.abort.signal.addEventListener("abort", () => resolve(), { once: true });
             });
-        while (relayed.secrets && !attempt.done) {
-            if (now() >= relayed.expiresAt) return relayEnded(attempt, relayed);
-            const secrets = relayed.secrets;
+        while (!ended(attempt)) {
+            if (now() >= attempt.expiresAt) return publish(attempt, { kind: "expired" });
+            const secrets = attempt.secrets!;
             const silence = new AbortController();
             let silenceTimer = setTimeout(() => silence.abort(), SILENCE_MS);
             const heard = () => {
@@ -585,31 +332,29 @@ export function happyCloudDeviceSignInCreate(input: {
                     EVENTS_URL,
                     {
                         body: JSON.stringify({
-                            id: relayed.requestId,
+                            id: attempt.requestId,
                             watchToken: secrets.watchToken,
                         }),
                         type: "application/json",
                     },
-                    AbortSignal.any([relayed.abort.signal, silence.signal]),
+                    AbortSignal.any([attempt.abort.signal, silence.signal]),
                     false,
                 );
                 if (response.status === 404 || response.status === 410) {
                     void response.body?.cancel().catch(() => undefined);
-                    return relayEnded(attempt, relayed);
+                    return publish(attempt, { kind: "expired" });
                 }
                 if (!response.ok || !response.body) {
                     void response.body?.cancel().catch(() => undefined);
-                    if (response.status !== 429 && response.status < 500) {
-                        if (relayed !== attempt.request) return drop(relayed);
+                    if (response.status !== 429 && response.status < 500)
                         return publish(attempt, { kind: "failed", message: UNREACHABLE });
-                    }
                     throw new Error("Not now.");
                 }
                 heard();
                 delay = RECONNECT_FIRST_MS;
                 for await (const event of serverSentEvents(response.body)) {
                     heard();
-                    if (event.type === "state" && stateTake(attempt, relayed, event.data)) {
+                    if (event.type === "state" && stateTake(attempt, event.data)) {
                         silence.abort();
                         return;
                     }
@@ -619,7 +364,7 @@ export function happyCloudDeviceSignInCreate(input: {
             } finally {
                 clearTimeout(silenceTimer);
             }
-            if (!relayed.secrets || attempt.done) return;
+            if (ended(attempt)) return;
             await pause(delay);
             delay = Math.min(delay * 2, RECONNECT_SLOWEST_MS);
         }
@@ -627,8 +372,7 @@ export function happyCloudDeviceSignInCreate(input: {
 
     /** The grant, with its proof, traded at the account API for the server's sign-in. */
     const redeem = async (attempt: Attempt): Promise<void> => {
-        const relayed = attempt.request;
-        const secrets = relayed.secrets;
+        const secrets = attempt.secrets;
         const grant = secrets?.grant;
         if (!secrets || !grant || attempt.state.kind !== "answered") return;
         const { accountLabel, serverName, expiresAt } = attempt.state;
@@ -647,18 +391,18 @@ export function happyCloudDeviceSignInCreate(input: {
         }).toString();
         let delay = REDEEM_RETRY_FIRST_MS;
         for (;;) {
-            if (attempt.done) return;
+            if (ended(attempt)) return;
             let response: Response | undefined;
             try {
                 response = await request(
                     TOKEN_URL,
                     { body, type: "application/x-www-form-urlencoded" },
-                    relayed.abort.signal,
+                    attempt.abort.signal,
                 );
             } catch {
                 response = undefined;
             }
-            if (attempt.done) return;
+            if (ended(attempt)) return;
             const json = response ? await jsonRead(response) : undefined;
             if (response?.status === 200 && json) {
                 if (json.serverName !== undefined && json.serverName !== serverName)
@@ -684,30 +428,112 @@ export function happyCloudDeviceSignInCreate(input: {
     };
 
     return {
-        async begin(owner, magic) {
+        async begin(owner) {
             const before = attempts.get(owner);
             if (before) stop(before);
             const id = randomUUID();
             latest.set(owner, id);
-            const started = await relayStart(magic);
-            if ("failed" in started) return { attemptId: id, version: 1, state: started.failed };
+            const failed = (state: HappyCloudDeviceSignInHostState) => ({
+                attemptId: id,
+                version: 1,
+                state,
+            });
+            const signing = generateKeyPairSync("ed25519");
+            const encryption = generateKeyPairSync("x25519");
+            const publicKey = rawPublic(signing.publicKey);
+            const document = Buffer.from(
+                JSON.stringify({
+                    v: 1,
+                    encryptionKey: rawPublic(encryption.publicKey).toString("base64url"),
+                    name: await deviceName(),
+                    platform: happyCloudDevicePlatform,
+                    appVersion: Array.from(input.appVersion).slice(0, 40).join(""),
+                }),
+                "utf8",
+            );
+            if (document.length > DOCUMENT_BYTES_MAX)
+                return failed({ kind: "failed", message: REFUSED });
+            const signature = sign(
+                null,
+                Buffer.concat([Buffer.from(SIGN_PREFIX, "utf8"), document]),
+                signing.privateKey,
+            );
+            const requestId = createHash("sha256").update(publicKey).digest("base64url");
+            let response: Response;
+            try {
+                response = await postJson(START_URL, {
+                    publicKey: publicKey.toString("base64url"),
+                    document: document.toString("base64url"),
+                    signature: signature.toString("base64url"),
+                });
+            } catch {
+                return failed({ kind: "failed", message: UNREACHABLE });
+            }
+            const json = await jsonRead(response);
+            if (response.status !== 201) {
+                if (response.status === 429) {
+                    const seconds = Number(response.headers.get("retry-after"));
+                    return failed({
+                        kind: "failed",
+                        message:
+                            Number.isFinite(seconds) && seconds > 0
+                                ? `Too many codes. Try again in ${String(Math.ceil(seconds))} seconds.`
+                                : "Too many codes. Try again in a minute.",
+                    });
+                }
+                return failed({
+                    kind: "failed",
+                    message: response.status >= 500 ? UNREACHABLE : REFUSED,
+                });
+            }
+            const watchToken = json?.watchToken;
+            const expiresAt = json?.expiresAt;
+            if (
+                json?.id !== requestId ||
+                typeof watchToken !== "string" ||
+                watchToken.length === 0 ||
+                watchToken.length > 512 ||
+                typeof expiresAt !== "number" ||
+                !Number.isFinite(expiresAt)
+            )
+                return failed({ kind: "failed", message: REFUSED });
             // A window that asked again, or went, meanwhile: this one is not wanted.
             if (latest.get(owner) !== id) {
-                release(started);
-                return { attemptId: id, version: 1, state: { kind: "cancelled" } };
+                void postJson(CANCEL_URL, { id: requestId, watchToken }).catch(() => undefined);
+                return failed({ kind: "cancelled" });
             }
+            const until = now() + Math.min(Math.max(expiresAt - now(), 0), LIFETIME_LONGEST_MS);
+            const emoji = happyCloudDeviceSignInEmoji(
+                createHash("sha256")
+                    .update(Buffer.from(EMOJI_PREFIX, "utf8"))
+                    .update(publicKey)
+                    .update(document)
+                    .digest(),
+            );
             const attempt: Attempt = {
                 id,
                 owner,
-                magic,
-                request: started,
-                done: false,
+                requestId,
+                secrets: {
+                    watchToken,
+                    signingKey: signing.privateKey,
+                    encryptionKey: encryption.privateKey,
+                },
+                expiresAt: until,
                 version: 1,
-                state: waitingOf(started),
+                state: {
+                    kind: "waiting",
+                    link: `${HAPPY_SHARE_LINK_ORIGIN}/#1/sign-in?${publicKey.toString("base64url")}`,
+                    emoji,
+                    expiresAt: until,
+                },
                 waiters: new Set(),
+                abort: new AbortController(),
             };
             attempts.set(owner, attempt);
-            follow(attempt, started);
+            void watch(attempt).catch(() =>
+                publish(attempt, { kind: "failed", message: UNREACHABLE }),
+            );
             return updateOf(attempt);
         },
         async wait(owner, attemptId, version) {

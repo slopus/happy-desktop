@@ -87,42 +87,13 @@ export function happyCloudDeviceSignInEmoji(digest: Uint8Array): readonly string
     );
 }
 
-/**
- * The colorful H's four faces for a request's code digest: SHA-256 of
- * `happy-prism:v1\n` and the raw public key. Each face carries 15 of the
- * digest's high 60 bits, a nibble of their CRC-16 and its 2-bit index, as the
- * phones' scanner reads them.
- */
-export function happyCloudDeviceSignInMagicPages(digest: Uint8Array): readonly number[] {
-    let crc = 0xffff;
-    const pages: number[] = [];
-    for (let i = 0; i < 60; i++) {
-        const bit = (digest[i >> 3]! >> (7 - (i % 8))) & 1;
-        const mix = (crc >> 15) ^ bit;
-        crc = ((crc << 1) & 0xffff) ^ (mix ? 0x1021 : 0);
-        const page = Math.floor(i / 15);
-        pages[page] = ((pages[page] ?? 0) << 1) | bit;
-    }
-    return pages.map(
-        (payload, index) => payload | (((crc >> (12 - index * 4)) & 15) << 15) | (index << 19),
-    );
-}
-
 export type HappyCloudDeviceSignInHostState =
-    /**
-     * The code is on screen until `expiresAt` (epoch ms); no phone has scanned
-     * it. A new one replaces it a minute before then while nobody has.
-     */
+    /** The code is on screen until `expiresAt` (epoch ms); no phone has scanned it. */
     | {
           readonly kind: "waiting";
           readonly link: string;
           readonly emoji: readonly string[];
           readonly expiresAt: number;
-          /**
-           * A magic request's colorful H: its four faces, and whether a phone
-           * has seen the first one, after which its code stays put.
-           */
-          readonly magic?: { readonly pages: readonly number[]; readonly woken: boolean };
       }
     /** A phone scanned it: the person confirms there. */
     | { readonly kind: "claimed"; readonly emoji: readonly string[]; readonly expiresAt: number }
@@ -152,12 +123,8 @@ export interface HappyCloudDeviceSignInHostUpdate {
 
 /** The desktop shell's side: one request per window at a time. */
 export interface HappyCloudDeviceSignInHost {
-    /**
-     * Makes a new request and its code; any request this window had is
-     * cancelled. `magic`: the code is also the colorful H. A shell from before
-     * the H ignores it and answers no `magic`.
-     */
-    begin(magic: boolean): Promise<HappyCloudDeviceSignInHostUpdate>;
+    /** Makes a new request and its code; any request this window had is cancelled. */
+    begin(): Promise<HappyCloudDeviceSignInHostUpdate>;
     /** Answers once the request is past `version`, or at once when it already is. */
     wait(attemptId: string, version: number): Promise<HappyCloudDeviceSignInHostUpdate>;
     /** Trades the phone's approved grant for the server's sign-in. */
@@ -171,10 +138,7 @@ export type HappyCloudDeviceSignInState =
     | { readonly kind: "idle" }
     /** Asking the relay for a code. */
     | { readonly kind: "starting" }
-    /**
-     * The colorful H: no `display` while asking the relay, `unavailable` when
-     * the shell could not make one. `wake` once a phone has seen its first face.
-     */
+    /** `cancelled` here is only ever the phone's: one stopped here leaves the store idle. */
     | {
           readonly kind: "prism";
           readonly emoji?: readonly string[];
@@ -185,7 +149,6 @@ export type HappyCloudDeviceSignInState =
           };
           readonly unavailable?: true;
       }
-    /** `cancelled` here is only ever the phone's: one stopped here leaves the store idle. */
     | HappyCloudDeviceSignInHostState;
 
 export interface HappyCloudDeviceSignInStore {
@@ -206,6 +169,8 @@ const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
  */
 export function happyCloudDeviceSignInStoreCreate(input: {
     readonly host: HappyCloudDeviceSignInHost;
+    readonly prismListen?: (link: string, signal: AbortSignal) => Promise<void>;
+    readonly prismEnable?: (link: string, signal: AbortSignal) => Promise<readonly number[]>;
     /** The sign-in finished: the server is a connection of this app. */
     readonly onSignedIn?: (connectionId: string) => void;
 }): HappyCloudDeviceSignInStore {
@@ -215,17 +180,7 @@ export function happyCloudDeviceSignInStoreCreate(input: {
     // The request followed now; an answer for any other is let go.
     let current: { readonly attemptId: string } | undefined;
     let run: object | undefined;
-    /** The H on show: its faces and when it appeared and woke, on the display clock. */
-    /** The run that asked for the colorful H. */
-    let magic: object | undefined;
-    let display:
-        | {
-              readonly link: string;
-              readonly pages: readonly number[];
-              readonly ready: number;
-              readonly wake?: number;
-          }
-        | undefined;
+    let registration: AbortController | undefined;
 
     const set = (next: HappyCloudDeviceSignInState): void => {
         state = next;
@@ -236,26 +191,33 @@ export function happyCloudDeviceSignInStoreCreate(input: {
         if (run !== token) return;
         const next = update.state;
         // A request stopped here is no longer followed, so a cancellation heard is the phone's.
-        if (next.kind === "waiting" && magic === token) {
-            if (!next.magic) set({ kind: "prism", emoji: next.emoji, unavailable: true });
-            else {
-                // A new code is a new H; the same one keeps its clock and wakes once.
-                if (display?.link !== next.link)
-                    display = {
-                        link: next.link,
-                        pages: next.magic.pages,
-                        ready: performance.now(),
+        if (next.kind === "waiting" && registration && input.prismEnable) {
+            const controller = registration;
+            const pending = { kind: "prism" as const, emoji: next.emoji };
+            set(pending);
+            void input.prismEnable(next.link, controller.signal).then(
+                (pages) => {
+                    if (state !== pending || run !== token) return;
+                    const display = { pages, ready: performance.now() };
+                    const ready = { ...pending, display };
+                    set(ready);
+                    const wake = () => {
+                        if (state === ready && run === token && !controller.signal.aborted)
+                            set({ ...pending, display: { ...display, wake: performance.now() } });
                     };
-                if (next.magic.woken && display.wake === undefined)
-                    display = { ...display, wake: performance.now() };
-                const { pages, ready, wake } = display;
-                set({
-                    kind: "prism",
-                    emoji: next.emoji,
-                    display: { pages, ready, ...(wake === undefined ? {} : { wake }) },
-                });
-            }
-        } else set(next);
+                    if (input.prismListen)
+                        void input.prismListen(next.link, controller.signal).then(wake, wake);
+                    else wake();
+                },
+                () => {
+                    if (state === pending && run === token) set({ ...pending, unavailable: true });
+                },
+            );
+        } else {
+            registration?.abort();
+            registration = undefined;
+            set(next);
+        }
         if (next.kind === "signedIn") {
             current = undefined;
             run = undefined;
@@ -278,8 +240,8 @@ export function happyCloudDeviceSignInStoreCreate(input: {
     };
 
     const stop = (): void => {
-        display = undefined;
-        magic = undefined;
+        registration?.abort();
+        registration = undefined;
         const was = current;
         current = undefined;
         run = undefined;
@@ -290,11 +252,11 @@ export function happyCloudDeviceSignInStoreCreate(input: {
         stop();
         const token = {};
         run = token;
-        if (mode === "prism") {
-            magic = token;
+        if (mode === "prism" && input.prismEnable) {
+            registration = new AbortController();
             set({ kind: "prism" });
         } else set({ kind: "starting" });
-        void host.begin(mode === "prism").then(
+        void host.begin().then(
             (update) => {
                 if (run !== token) {
                     void host.cancel(update.attemptId).catch(() => undefined);

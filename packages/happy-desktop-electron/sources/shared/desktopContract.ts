@@ -159,11 +159,8 @@ export interface DesktopHappyCloudPhonePairing {
 
 /** The shell's sign-in of this computer from a phone; see `HappyCloudDeviceSignInHost`. */
 export interface DesktopHappyCloudDeviceSignIn {
-    /**
-     * Makes a new request and its code; any request this window had is
-     * cancelled. `magic`: the code is also the colorful H.
-     */
-    begin(magic: boolean): Promise<HappyCloudDeviceSignInHostUpdate>;
+    /** Makes a new request and its code; any request this window had is cancelled. */
+    begin(): Promise<HappyCloudDeviceSignInHostUpdate>;
     wait(attemptId: string, version: number): Promise<HappyCloudDeviceSignInHostUpdate>;
     confirm(attemptId: string): Promise<void>;
     cancel(attemptId: string): Promise<void>;

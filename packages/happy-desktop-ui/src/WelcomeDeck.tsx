@@ -216,12 +216,7 @@ export function WelcomeDeck(props: WelcomeDeckProps) {
                 onClick={props.onArtPress}
             >
                 {pages ? (
-                    // A new code is a new H: it fades in afresh rather than recoloring this one.
-                    <PrismCode
-                        display={pages}
-                        key={pages.ready}
-                        onUnavailable={() => setGraphicsFailed(true)}
-                    />
+                    <PrismCode display={pages} onUnavailable={() => setGraphicsFailed(true)} />
                 ) : active ? (
                     welcomeArt(active, reducedMotion || !!scanner)
                 ) : null}
