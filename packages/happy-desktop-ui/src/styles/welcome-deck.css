@@ -323,12 +323,6 @@
 }
 
 .happy-welcome-deck__live {
-    /* The transparent canvas extends past the stage so that the 384 px
-       backing store resolves at 2:1 on a 1× screen and 1:1 on Retina. The
-       original stage still holds the title and controls in place. */
-    flex: none;
-    width: 192px;
-    height: 192px;
     background: radial-gradient(ellipse 28% 3% at 50% 92%, rgb(21 18 40 / 16%), transparent)
         center/contain no-repeat;
     animation: happy-welcome-mark-in 280ms ease-out backwards;
