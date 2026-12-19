@@ -50,6 +50,7 @@ import {
     happyAgentArtifactTitlesStoreCreate,
     type HappyAgentArtifactTitlesStore,
 } from "./artifactTitlesStore.js";
+import type { HappyAgentArtifactHistoryReads } from "./artifactHistoryRead.js";
 import {
     happyAgentInlineArtifactsStoreCreate,
     type HappyAgentInlineArtifactsStore,
@@ -154,6 +155,8 @@ export interface HappyAgentArtifactsDeps {
         HappyAgentArtifactDocumentClient &
         HappyAgentArtifactCalendarClient;
     readonly sync: HappyAgentSync;
+    /** The artifacts transcript reads carried, so their cards are drawn with the transcript. */
+    readonly historyArtifacts?: HappyAgentArtifactHistoryReads;
     /** Whether this host renders a document of this media type inline. */
     readonly documentInline?: (mimeType: string) => boolean;
     /** Serves an HTML version as a live site, where the host has a guest to show it in. */
@@ -381,7 +384,11 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         },
         inline() {
             return (inline ??= inert(
-                happyAgentInlineArtifactsStoreCreate({ client: deps.client, sync: deps.sync }),
+                happyAgentInlineArtifactsStoreCreate({
+                    client: deps.client,
+                    sync: deps.sync,
+                    ...(deps.historyArtifacts ? { historyArtifacts: deps.historyArtifacts } : {}),
+                }),
             ));
         },
         people() {

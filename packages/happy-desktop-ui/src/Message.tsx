@@ -14,6 +14,7 @@ import {
     useLayoutEffect,
     useRef,
     useState,
+    useSyncExternalStore,
     type CSSProperties,
     type HTMLAttributes,
     type Key,
@@ -50,6 +51,7 @@ import {
     type MessageListDisclosureAnchor,
 } from "./messageListDisclosureAnchor";
 import { messageListRowHeightCheckRef } from "./messageListRowHeightCheck";
+import { MessageListRevealHoldProvider, messageListRevealCreate } from "./messageListRevealHold";
 import { linkPreviewHostShown } from "./LinkPreviewCard";
 import {
     markdownTablesSolve,
@@ -1906,6 +1908,14 @@ export function MessageList(props: MessageListProps) {
     };
     /* Context identity stays fixed for the mounted list: thousands of rows may
        consume it, and ordinary transcript renders must not notify them all. */
+    /* Rows whose content is measured once drawn hold the first reveal, so the
+       list is placed against their real heights before anyone sees it. */
+    const [reveal] = useState(messageListRevealCreate);
+    const revealing = useSyncExternalStore(reveal.subscribe, reveal.get, reveal.get);
+    useLayoutEffect(() => {
+        const view = list.current?.ownerDocument.defaultView;
+        if (view) reveal.mounted(view);
+    }, [reveal]);
     const disclosureAnchor = useRef<MessageListDisclosureAnchor>((disclosure, hold) => {
         const element = list.current;
         if (!element || !element.contains(disclosure)) return;
@@ -4511,116 +4521,121 @@ export function MessageList(props: MessageListProps) {
     }, [virtualized, virtualizer]);
     return (
         <MessageListDisclosureAnchorProvider value={disclosureAnchor}>
-            <MessageListRowWidthContext.Provider value={rowSizeModel.width}>
-                <ScrollArea
-                    className={["happy-message-list", props.className].filter(Boolean).join(" ")}
-                    data-happy-desktop-ui="message-list"
-                    data-header={headerLeads ? "" : undefined}
-                    style={props.style}
-                    viewportClassName="happy-message-list__viewport"
-                    viewportRef={list}
-                    overlay={
-                        props.jumpToEnd ? (
-                            <div className="happy-message-list__jump" hidden ref={jump}>
-                                <Button
-                                    aria-label="Jump to latest"
-                                    iconOnly
-                                    onClick={jumpToEnd}
-                                    size="small"
-                                    variant="secondary"
-                                >
-                                    {props.jumpToEndWorking ? (
-                                        <ShimmerText sweep="sheen" tone="inherit">
+            <MessageListRevealHoldProvider value={reveal.hold}>
+                <MessageListRowWidthContext.Provider value={rowSizeModel.width}>
+                    <ScrollArea
+                        className={["happy-message-list", props.className]
+                            .filter(Boolean)
+                            .join(" ")}
+                        data-happy-desktop-ui="message-list"
+                        data-header={headerLeads ? "" : undefined}
+                        data-revealing={revealing ? "" : undefined}
+                        style={props.style}
+                        viewportClassName="happy-message-list__viewport"
+                        viewportRef={list}
+                        overlay={
+                            props.jumpToEnd ? (
+                                <div className="happy-message-list__jump" hidden ref={jump}>
+                                    <Button
+                                        aria-label="Jump to latest"
+                                        iconOnly
+                                        onClick={jumpToEnd}
+                                        size="small"
+                                        variant="secondary"
+                                    >
+                                        {props.jumpToEndWorking ? (
+                                            <ShimmerText sweep="sheen" tone="inherit">
+                                                <Icon name="arrow-down" size={16} />
+                                            </ShimmerText>
+                                        ) : (
                                             <Icon name="arrow-down" size={16} />
-                                        </ShimmerText>
-                                    ) : (
-                                        <Icon name="arrow-down" size={16} />
-                                    )}
-                                </Button>
-                            </div>
-                        ) : undefined
-                    }
-                >
-                    <div
-                        className="happy-message-list__content"
-                        data-happy-desktop-ui="message-list-content"
-                        data-virtualized={virtualized ? "" : undefined}
+                                        )}
+                                    </Button>
+                                </div>
+                            ) : undefined
+                        }
                     >
                         <div
-                            aria-hidden="true"
-                            className="happy-message-list__spacer"
-                            data-happy-desktop-ui="message-list-spacer"
-                            ref={spacer}
-                        />
-                        {virtualized ? (
+                            className="happy-message-list__content"
+                            data-happy-desktop-ui="message-list-content"
+                            data-virtualized={virtualized ? "" : undefined}
+                        >
                             <div
-                                className="happy-message-list__virtual"
-                                data-happy-desktop-ui="message-list-virtual"
-                                ref={virtualContent}
-                                style={{ height: `${String(virtualizer.getTotalSize())}px` }}
-                            >
-                                {virtualItems.map((virtualItem) => (
-                                    <div
-                                        className="happy-message-list__virtual-row"
-                                        data-index={virtualItem.index}
-                                        data-item-id={
-                                            virtualItem.index === footerIndex
-                                                ? "working-status"
-                                                : undefined
-                                        }
-                                        key={virtualItem.key}
-                                        ref={messageListRowHeightCheckRef(
-                                            virtualItem.index === footerIndex
-                                                ? "working-status"
-                                                : virtualItem.key,
-                                            virtualItem.index,
-                                            virtualItem.size,
-                                        )}
-                                        style={{
-                                            transform: `translateY(${String(virtualItem.start)}px)`,
-                                        }}
-                                    >
-                                        {items[virtualItem.index]}
-                                    </div>
-                                ))}
-                                {modelRendered
-                                    ? props.sections?.map((section, at) => {
-                                          const startOf = (index: number) =>
-                                              virtualizer.measurementsCache[virtualIndex(index)]
-                                                  ?.start;
-                                          const top = startOf(section.index);
-                                          const next = props.sections?.[at + 1];
-                                          const bottom =
-                                              next === undefined
-                                                  ? virtualizer.getTotalSize()
-                                                  : startOf(next.index);
-                                          if (top === undefined || bottom === undefined)
-                                              return null;
-                                          return (
-                                              <div
-                                                  aria-hidden="true"
-                                                  className="happy-message-list__section"
-                                                  data-happy-desktop-ui="message-list-section"
-                                                  key={section.key}
-                                                  style={{
-                                                      top: `${String(top)}px`,
-                                                      height: `${String(bottom - top)}px`,
-                                                  }}
-                                              >
-                                                  <div className="happy-message-list__section-head">
-                                                      {section.head}
+                                aria-hidden="true"
+                                className="happy-message-list__spacer"
+                                data-happy-desktop-ui="message-list-spacer"
+                                ref={spacer}
+                            />
+                            {virtualized ? (
+                                <div
+                                    className="happy-message-list__virtual"
+                                    data-happy-desktop-ui="message-list-virtual"
+                                    ref={virtualContent}
+                                    style={{ height: `${String(virtualizer.getTotalSize())}px` }}
+                                >
+                                    {virtualItems.map((virtualItem) => (
+                                        <div
+                                            className="happy-message-list__virtual-row"
+                                            data-index={virtualItem.index}
+                                            data-item-id={
+                                                virtualItem.index === footerIndex
+                                                    ? "working-status"
+                                                    : undefined
+                                            }
+                                            key={virtualItem.key}
+                                            ref={messageListRowHeightCheckRef(
+                                                virtualItem.index === footerIndex
+                                                    ? "working-status"
+                                                    : virtualItem.key,
+                                                virtualItem.index,
+                                                virtualItem.size,
+                                            )}
+                                            style={{
+                                                transform: `translateY(${String(virtualItem.start)}px)`,
+                                            }}
+                                        >
+                                            {items[virtualItem.index]}
+                                        </div>
+                                    ))}
+                                    {modelRendered
+                                        ? props.sections?.map((section, at) => {
+                                              const startOf = (index: number) =>
+                                                  virtualizer.measurementsCache[virtualIndex(index)]
+                                                      ?.start;
+                                              const top = startOf(section.index);
+                                              const next = props.sections?.[at + 1];
+                                              const bottom =
+                                                  next === undefined
+                                                      ? virtualizer.getTotalSize()
+                                                      : startOf(next.index);
+                                              if (top === undefined || bottom === undefined)
+                                                  return null;
+                                              return (
+                                                  <div
+                                                      aria-hidden="true"
+                                                      className="happy-message-list__section"
+                                                      data-happy-desktop-ui="message-list-section"
+                                                      key={section.key}
+                                                      style={{
+                                                          top: `${String(top)}px`,
+                                                          height: `${String(bottom - top)}px`,
+                                                      }}
+                                                  >
+                                                      <div className="happy-message-list__section-head">
+                                                          {section.head}
+                                                      </div>
                                                   </div>
-                                              </div>
-                                          );
-                                      })
-                                    : null}
-                            </div>
-                        ) : (
-                            items
-                        )}
-                    </div>
-                </ScrollArea>
-            </MessageListRowWidthContext.Provider>
+                                              );
+                                          })
+                                        : null}
+                                </div>
+                            ) : (
+                                items
+                            )}
+                        </div>
+                    </ScrollArea>
+                </MessageListRowWidthContext.Provider>
+            </MessageListRevealHoldProvider>
         </MessageListDisclosureAnchorProvider>
     );
 }

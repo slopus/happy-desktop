@@ -2064,6 +2064,12 @@
     min-height: 0;
 }
 
+/* Laid out but unseen while rows that measure once drawn find their heights,
+   so the list's first frame is already placed against them. */
+.happy-message-list[data-revealing] {
+    visibility: hidden;
+}
+
 /* The way back to the newest row, centred over the transcript's lower edge.
    It floats over the rows rather than taking space from them, so showing it
    moves nothing; it is the composer's send control turned round, in the quiet
