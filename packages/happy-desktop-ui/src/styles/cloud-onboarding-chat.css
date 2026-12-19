@@ -1,24 +1,17 @@
 /*
  * C-405 CloudOnboardingChat — Happy Cloud's onboarding chat on the onboarding
- * sky. One readable column, centred: the transcript, then the dock, in a
- * reversed scrollport so that once it fills the window it stays at its end.
- * Every dimension is on the 4px grid.
+ * sky. One readable column, centred: the transcript, its lane inline under the
+ * agent's last message, and room beneath. Every dimension is on the 4px grid.
  *
- * The dock is one room under the transcript, 216px whatever it holds:
- *   room      16   between the transcript and what the dock holds
- *   answers  160   what the person answers with, from the top down:
- *                    lane   44   the dots, Complete, one line of options;
- *                                two lines are 96, the theme picker 160
- *                    gap    12
- *                    field  44   only while the agent's question takes
- *                                typed words; more lines grow it
+ * The dock stands over the window's foot, lifted by half of what the window
+ * has over 640px, 100px whatever it holds:
+ *   room      16
+ *   field     44   only while the agent's question takes typed words;
+ *                  more lines grow it upwards
  *   foot      40
- * Nothing in it changes its height, so the transcript stands still while the
- * lane's contents and the field come and go. Only more than 160px of answers
- * (three lines of options over the field, say) makes it taller, by a glide.
- *
- * Nor does it change its place: its foot is one line of the window for the
- * whole chat (`__scroll::before`), and the transcript scrolls above it.
+ * The transcript scrolls above it and fades out over it. A new batch of the
+ * agent's messages comes to rest 30% down what shows; the room under the
+ * transcript (`--happy-cloud-chat-floor`, set by the chat) only ever grows.
  */
 
 .happy-cloud-chat {
@@ -39,13 +32,21 @@
 }
 
 .happy-cloud-chat__scroll {
+    /* The dock's lift and its room, which the transcript fades out over. */
+    --happy-cloud-chat-lift: max(0px, calc(50% - 320px));
+    --happy-cloud-chat-dock: 100px;
     position: absolute;
     inset: 0;
-    mask-image: linear-gradient(to bottom, transparent, black 24px);
+    mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        black 24px,
+        black calc(100% - var(--happy-cloud-chat-lift) - var(--happy-cloud-chat-dock) - 48px),
+        transparent calc(100% - var(--happy-cloud-chat-lift) - var(--happy-cloud-chat-dock) + 16px)
+    );
     display: flex;
-    flex-direction: column-reverse;
-    /* Reversed, so once the conversation fills the window it scrolls and
-       stays at its end, the newest message right above the dock. */
+    flex-direction: column;
+    container-type: size;
     overflow-x: hidden;
     overflow-y: auto;
     /* The bar's room is kept on both sides from the start, so the column
@@ -54,34 +55,21 @@
 }
 
 /*
- * The lift: half of what the window has over 640px, kept under the dock for
- * the whole chat. Reversed, it is the scrollport's foot, so the dock stands
- * on it at one height from the first message to the last, on a large window
- * near the middle and on a small one at the foot.
- */
-.happy-cloud-chat__scroll::before {
-    flex: 0 0 auto;
-    height: max(0px, calc(50% - 320px));
-    content: "";
-}
-
-/*
- * The conversation: messages, then the dock. With the lift under it, it is at
- * least as tall as the window, its messages hanging down to the dock. Grown
- * past that, it scrolls, anchored to its end: the dock keeps its place and
- * the older messages go up and out under the window's top edge.
+ * The conversation: messages, then the lane, from the top down. The first
+ * message stands 30% down what shows, less the room over it; under the last
+ * is room for the dock, and never less room than the chat has shown.
  */
 .happy-cloud-chat__stage {
     box-sizing: border-box;
     display: flex;
     flex: 0 0 auto;
     flex-direction: column;
-    justify-content: flex-end;
     width: 100%;
     max-width: 640px;
-    min-height: min(100%, calc(50% + 320px));
+    min-height: max(100%, var(--happy-cloud-chat-floor, 0px));
     margin: 0 auto;
-    padding: 72px 24px 0;
+    padding: max(72px, calc((100cqh - max(0px, 50cqh - 320px) - 100px) * 0.3 - 12px)) 24px
+        calc(max(0px, 50cqh - 320px) + 100px);
 }
 
 .happy-cloud-chat__column {
@@ -325,33 +313,35 @@
  * or only words are asked for) it is not there. A change of what it holds
  * fades in.
  */
+/* The lane's room over it, as a new run of the agent's has. */
+.happy-cloud-chat__lane > .happy-cloud-chat__glide-inner {
+    padding-top: 12px;
+}
+
 .happy-cloud-chat__slot {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     min-width: 0;
     min-height: 44px;
     animation: happy-cloud-chat-answer 200ms ease-out both;
 }
 
-/* The agent writing stands where its message will: on the agent's side. */
-.happy-cloud-chat__slot[data-slot="typing"] {
-    justify-content: flex-start;
-}
-
 .happy-cloud-chat__options {
     display: flex;
+    flex: 1 1 auto;
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 8px;
+    min-width: 0;
 }
 
 /* Once Complete is tapped: what is being opened, in Complete's place and of its height. */
 .happy-cloud-chat__opening {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 10px;
     height: 44px;
     margin: 0;
@@ -391,17 +381,33 @@
     margin: 0;
 }
 
-/* The dock: room above it, 160px for the answers, and the foot. */
+/* The dock's line: over the window's foot by the lift, the column's width. */
+.happy-cloud-chat__dock-line {
+    position: absolute;
+    right: 0;
+    bottom: max(0px, calc(50% - 320px));
+    left: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+
+/* The dock: room above the field, the field, and the foot. */
 .happy-cloud-chat__dock {
     --happy-cloud-chat-glide-room: 16px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 640px;
+    padding: 0 24px;
+    pointer-events: auto;
 }
 
 .happy-cloud-chat__dock > .happy-cloud-chat__glide-inner {
     box-sizing: content-box;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    min-height: 160px;
+    min-height: 44px;
     padding: var(--happy-cloud-chat-glide-room) 0 40px;
 }
 
@@ -540,4 +546,13 @@
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
+}
+
+/* Inline in the lane, the theme picker starts where the agent's bubbles do. */
+.happy-cloud-chat__slot .happy-chat-themes {
+    align-items: flex-start;
+}
+
+.happy-cloud-chat__slot .happy-chat-themes__tiles {
+    justify-content: flex-start;
 }

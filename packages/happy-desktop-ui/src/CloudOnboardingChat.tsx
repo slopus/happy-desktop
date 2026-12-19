@@ -292,26 +292,147 @@ function glideAttach(
     return () => observer.disconnect();
 }
 
+/** Boxes whose first drawing was told. */
+const drawnSeen = new WeakSet<HTMLElement>();
+
 /** A box whose height only ever glides; see `glideAttach`. */
 function Glide(props: {
     readonly className: string;
     readonly from: "closed" | "open";
     readonly leaving?: boolean;
     readonly gone?: () => void;
+    /** Told once, as the box is first drawn. */
+    readonly drawn?: (outer: HTMLDivElement) => void;
     readonly children: ReactNode;
     readonly [data: `data-${string}`]: string | undefined;
 }) {
-    const { className, from, leaving, gone, children, ...data } = props;
+    const { className, from, leaving, gone, drawn, children, ...data } = props;
     return (
         <div
             className={`happy-cloud-chat__glide ${className}`}
             data-leaving={leaving ? "" : undefined}
             {...data}
-            ref={(outer) => (outer ? glideAttach(outer, from, leaving === true, gone) : undefined)}
+            ref={(outer) => {
+                if (!outer) return undefined;
+                const detach = glideAttach(outer, from, leaving === true, gone);
+                if (drawn && !drawnSeen.has(outer)) {
+                    drawnSeen.add(outer);
+                    drawn(outer);
+                }
+                return detach;
+            }}
         >
             <div className="happy-cloud-chat__glide-inner">{children}</div>
         </div>
     );
+}
+
+/** How long the transcript's own scroll to what came takes. */
+const SCROLL_MS = 420;
+/** Where a new batch of the agent's messages comes to rest: its first message's top, this far down what shows. */
+const BATCH_AT = 0.3;
+/**
+ * The dock's room at the foot of what shows: 16px over the field, the
+ * field's 44px, 40px under it (`.happy-cloud-chat__dock` and the fade over
+ * it in the CSS say the same).
+ */
+const DOCK_ROOM = 100;
+
+/** An ease-out: fast at first, settling into place; at its start three times its average speed. */
+const scrollEase = (t: number): number => 1 - (1 - t) ** 3;
+
+/** The transcript's scroll under way, by scrollport. */
+const scrolling = new WeakMap<HTMLElement, { frame: number }>();
+
+/** How tall what shows of the transcript is: the window less the dock's lift and its room. */
+function transcriptShown(scroll: HTMLElement): number {
+    const height = scroll.clientHeight;
+    return height - Math.max(0, height / 2 - 320) - DOCK_ROOM;
+}
+
+/** An element's top in the transcript's own coordinates. */
+function transcriptTop(scroll: HTMLElement, element: Element): number {
+    return (
+        element.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop
+    );
+}
+
+/**
+ * The room under the transcript: never less than any extent it has shown,
+ * so it only ever grows, and nothing that goes from under what shows pulls
+ * the transcript down.
+ */
+function floorRaise(scroll: HTMLElement, bottom: number): void {
+    const stage = scroll.firstElementChild as HTMLElement | null;
+    if (!stage) return;
+    const floor = parseFloat(stage.style.getPropertyValue("--happy-cloud-chat-floor")) || 0;
+    if (bottom > floor + 0.5)
+        stage.style.setProperty("--happy-cloud-chat-floor", `${String(Math.ceil(bottom))}px`);
+}
+
+function scrollStop(scroll: HTMLElement): void {
+    const running = scrolling.get(scroll);
+    if (!running) return;
+    cancelAnimationFrame(running.frame);
+    scrolling.delete(scroll);
+    delete scroll.dataset.scrollFrom;
+    delete scroll.dataset.scrollTo;
+}
+
+/**
+ * Scrolls the transcript on to where `place` says, in one glide: only ever
+ * on, never back, and with room added beneath where the transcript is too
+ * short to go there. `place` is asked every frame, so a box above that is
+ * still opening carries the target with it and nothing steps.
+ */
+function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): void {
+    scrollStop(scroll);
+    const from = scroll.scrollTop;
+    const target = (): number => {
+        const to = Math.max(from, place());
+        floorRaise(scroll, to + scroll.clientHeight);
+        return to;
+    };
+    if (place() <= from + 0.5) return;
+    if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        scroll.scrollTop = target();
+        return;
+    }
+    const start = performance.now();
+    const running = { frame: 0 };
+    const step = (now: number): void => {
+        const t = Math.min(1, Math.max(0, (now - start) / SCROLL_MS));
+        const to = target();
+        scroll.dataset.scrollFrom = String(from);
+        scroll.dataset.scrollTo = String(to);
+        scroll.scrollTop = from + (to - from) * scrollEase(t);
+        if (t < 1) running.frame = requestAnimationFrame(step);
+        else scrollStop(scroll);
+    };
+    running.frame = requestAnimationFrame(step);
+    scrolling.set(scroll, running);
+}
+
+/**
+ * The transcript's scrollport: the person's own scroll cuts the transcript's
+ * short, and every extent it shows is kept as room beneath.
+ */
+function scrollAttach(scroll: HTMLElement): () => void {
+    const stop = () => scrollStop(scroll);
+    const kept = () => floorRaise(scroll, scroll.scrollTop + scroll.clientHeight);
+    scroll.addEventListener("wheel", stop, { passive: true });
+    scroll.addEventListener("touchstart", stop, { passive: true });
+    scroll.addEventListener("pointerdown", stop);
+    scroll.addEventListener("keydown", stop);
+    scroll.addEventListener("scroll", kept, { passive: true });
+    return () => {
+        stop();
+        scroll.removeEventListener("wheel", stop);
+        scroll.removeEventListener("touchstart", stop);
+        scroll.removeEventListener("pointerdown", stop);
+        scroll.removeEventListener("keydown", stop);
+        scroll.removeEventListener("scroll", kept);
+    };
 }
 
 /**
@@ -374,12 +495,12 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
  * right, a setup step's card under the message that asked for it, and under
  * them the dock.
  *
- * The dock is one room, as tall with nothing in it as with what it usually
- * holds. Its lane holds what the agent offers or does right now: options to
- * tap, the theme picker, Complete (and, once tapped, what is being opened),
- * or three dots while it writes; with a step's card waiting in the
- * transcript, nothing. The text field stands under the lane only while the
- * agent's question takes typed words.
+ * Under the agent's last message, inline and lined up with its bubbles, the
+ * lane holds what the agent offers or does right now: options to tap, the
+ * theme picker, Complete (and, once tapped, what is being opened), or three
+ * dots while it writes; with a step's card waiting in the transcript,
+ * nothing. The dock under the transcript holds the text field, only while
+ * the agent's question takes typed words.
  *
  * Nothing jumps. Every message, card, hint and the dock is a box whose height
  * only ever glides, and all glide on one curve: a message that comes opens
@@ -388,12 +509,13 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
  * at all. A step's card is one height in every state of its step, and the
  * lane is one height for everything but options and the theme picker.
  *
- * Where it sits: the transcript and the dock are one column, and the dock's
- * foot is one line of the window for the whole chat: lifted off the window's
- * foot by half of whatever the window has over 640px, so on a large window it
- * sits near the middle and on a small one at the foot. New messages push the
- * older ones up; once they reach the top the transcript scrolls above the
- * dock, anchored to its end, and the dock stays where it is.
+ * Where it sits: the dock's foot is one line of the window for the whole
+ * chat, lifted off the window's foot by half of whatever the window has over
+ * 640px, and the transcript scrolls above it, fading out over it rather than
+ * cut off. A new batch of the agent's messages comes to rest with its first
+ * message's top 30% down what shows, the transcript scrolling there in one
+ * glide; room is added beneath where it is too short to, and room once added
+ * is never taken away, so nothing is ever pulled back.
  */
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input, composer } = props;
@@ -474,6 +596,50 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const goneAt = (key: string) => () =>
         setLeaving((current) => current.filter(({ entry }) => entry.key !== key));
     const arriving = (id: string) => present !== null && !present.has(id);
+    // Where each batch of the agent's rows starts: the first after the person's, or the first of all.
+    const heads = new Set(
+        entries.flatMap((entry, index) =>
+            entry.role === "agent" && entries[index - 1]?.role !== "agent" ? [entry.key] : [],
+        ),
+    );
+    const lastHead = [...heads].at(-1);
+    /**
+     * A row as it is first drawn. A new batch of the agent's comes to rest
+     * with its first row's top `BATCH_AT` down what shows; the latest batch
+     * of a chat opened with its transcript stands there from the start, and
+     * of one read later, once that read has opened. An answer that comes is
+     * scrolled into sight.
+     */
+    const drawn =
+        (entry: Entry, came: boolean) =>
+        (outer: HTMLDivElement): void => {
+            const scroll = outer.closest<HTMLElement>(".happy-cloud-chat__scroll");
+            const inner = outer.firstElementChild;
+            if (!scroll || !inner) return;
+            if (entry.role === "user") {
+                if (came)
+                    scrollOn(
+                        scroll,
+                        () =>
+                            transcriptTop(scroll, outer) +
+                            inner.getBoundingClientRect().height -
+                            transcriptShown(scroll),
+                        false,
+                    );
+                return;
+            }
+            if (!heads.has(entry.key) || (!came && entry.key !== lastHead)) return;
+            const room = parseFloat(getComputedStyle(inner).paddingTop) || 0;
+            const settle = (instant: boolean) =>
+                scrollOn(
+                    scroll,
+                    () => transcriptTop(scroll, outer) + room - BATCH_AT * transcriptShown(scroll),
+                    instant,
+                );
+            if (came) settle(false);
+            else if (loadedAtMount) settle(true);
+            else setTimeout(() => settle(false), GLIDE_MS);
+        };
 
     // What the dock's lane holds: what the agent offers, or that it is
     // writing. Only the dock's contents change, never its room.
@@ -521,8 +687,11 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             >
                 <OnboardingSky appearance={props.appearance} />
                 <WindowDragRegion />
-                <div className="happy-cloud-chat__scroll" data-happy-desktop-ui="cloud-chat-scroll">
-                    {/* The scrollport is reversed, so once full it stays at its end. */}
+                <div
+                    className="happy-cloud-chat__scroll"
+                    data-happy-desktop-ui="cloud-chat-scroll"
+                    ref={(scroll) => (scroll ? scrollAttach(scroll) : undefined)}
+                >
                     <div className="happy-cloud-chat__stage">
                         <div
                             className="happy-cloud-chat__column"
@@ -594,6 +763,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                 return (
                                     <Glide
                                         className="happy-cloud-chat__entry"
+                                        drawn={going ? undefined : drawn(entry, came)}
                                         data-arriving={came ? "" : undefined}
                                         data-closes={closes ? "" : undefined}
                                         data-opens={opens ? "" : undefined}
@@ -644,13 +814,13 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                 );
                             })}
                         </div>
-                        {/* One room under the transcript for everything the person
-                        answers with. It is as tall with nothing in it as with the
-                        most it usually holds, so what comes and goes in it never
-                        moves the transcript. */}
+                        {/* What the agent offers or does now, inline under what it
+                        said: the dots while it writes, options, the theme picker,
+                        Complete. It lines up with the agent's bubbles. */}
                         <Glide
-                            className="happy-cloud-chat__dock"
-                            data-happy-desktop-ui="cloud-chat-dock"
+                            className="happy-cloud-chat__lane"
+                            data-happy-desktop-ui="cloud-chat-lane-room"
+                            data-slot={slot}
                             from="open"
                         >
                             {slot === "none" ? null : (
@@ -660,6 +830,9 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     data-slot={slot}
                                     key={slot}
                                 >
+                                    {props.avatar && slot !== "typing" ? (
+                                        <span aria-hidden className="happy-cloud-chat__face" />
+                                    ) : null}
                                     {slot === "typing" ? (
                                         <>
                                             {/* The face already stands by the agent's last row; the dots keep its lane. */}
@@ -729,44 +902,54 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     ) : null}
                                 </div>
                             )}
-                            {composer ? (
-                                <form
-                                    className="happy-cloud-chat__compose"
-                                    data-happy-desktop-ui="cloud-chat-compose"
-                                    onSubmit={(event) => {
-                                        event.preventDefault();
-                                        submit();
-                                    }}
-                                >
-                                    <TextField
-                                        aria-label="Your answer"
-                                        // The field comes when the agent asks for words: the caret is in it.
-                                        autoFocus
-                                        className="happy-cloud-chat__field"
-                                        focusOnType
-                                        fullWidth
-                                        multiline
-                                        onSubmit={submit}
-                                        onValueChange={props.onTextChange}
-                                        placeholder={placeholder}
-                                        rows={lines}
-                                        size="large"
-                                        value={composer.value}
-                                    />
-                                    <Button
-                                        aria-label="Send"
-                                        className="happy-cloud-chat__send"
-                                        disabled={composer.value.trim() === ""}
-                                        icon="arrow-up"
-                                        iconOnly
-                                        size="large"
-                                        type="submit"
-                                        variant="secondary"
-                                    />
-                                </form>
-                            ) : null}
                         </Glide>
                     </div>
+                </div>
+                {/* The dock: the text field, at one line of the window for the
+                whole chat, the transcript fading out above it. */}
+                <div className="happy-cloud-chat__dock-line">
+                    <Glide
+                        className="happy-cloud-chat__dock"
+                        data-happy-desktop-ui="cloud-chat-dock"
+                        from="open"
+                    >
+                        {composer ? (
+                            <form
+                                className="happy-cloud-chat__compose"
+                                data-happy-desktop-ui="cloud-chat-compose"
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    submit();
+                                }}
+                            >
+                                <TextField
+                                    aria-label="Your answer"
+                                    // The field comes when the agent asks for words: the caret is in it.
+                                    autoFocus
+                                    className="happy-cloud-chat__field"
+                                    focusOnType
+                                    fullWidth
+                                    multiline
+                                    onSubmit={submit}
+                                    onValueChange={props.onTextChange}
+                                    placeholder={placeholder}
+                                    rows={lines}
+                                    size="large"
+                                    value={composer.value}
+                                />
+                                <Button
+                                    aria-label="Send"
+                                    className="happy-cloud-chat__send"
+                                    disabled={composer.value.trim() === ""}
+                                    icon="arrow-up"
+                                    iconOnly
+                                    size="large"
+                                    type="submit"
+                                    variant="secondary"
+                                />
+                            </form>
+                        ) : null}
+                    </Glide>
                 </div>
                 {props.back ? (
                     <div className="happy-cloud-chat__back">

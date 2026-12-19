@@ -157,16 +157,17 @@ parsed for it.
 | Get Happy on your phone              | The code and its four steps (176px)                                        | none: "Waiting for your phone…"         |                    |                                        |
 | Profile, team, card, credit, unknown | 1: what the step is and where it stands                                    | Opens the step's form                   |                    | The step's form                        |
 
-## The dock
+## The lane and the dock
 
-Under the transcript, one room for everything the person answers with. It is
-216px whatever it holds: 16px over it, 160px for the answers, 40px under.
-What it holds stands at its top, right under what the agent said:
+**The lane** stands inline in the transcript, under the agent's last message,
+and lines up with its bubbles (the face's room, then the bubbles' edge): what
+the agent offers or does now, options to tap, Complete, the typing dots, the
+theme picker. It is not there while a step's card waits in the transcript,
+or when only words are asked for. What it holds fades in where it stands;
+its height glides like any entry's.
 
-| In the room | Height | When                                                                                                                                                                                                                      |
-| ----------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lane        | 44     | What the agent offers or does now: options to tap, Complete, the typing dots. Two lines of options are 96, the theme picker 160. Not there while a step's card waits in the transcript, or when only words are asked for. |
-| Text field  | 44     | The field and Send, 12px under the lane, or at the top when there is no lane. It grows to five lines (124), then scrolls.                                                                                                 |
+**The dock** holds the text field, and only it: 16px over it, the 44px
+field, 40px under it, 100px in all.
 
 - **The text field is there only when the agent's question takes typed
   words**: asked for alone (input `text`), or beside options the person may
@@ -175,29 +176,32 @@ What it holds stands at its top, right under what the agent said:
   field goes, with the options, until the agent offers it again.
 - Its placeholder is the agent's where it gives one; otherwise "Type your
   answer", or "Or type your own answer" under options.
-- **Nothing in the room changes its height**, so the transcript stands still
-  while the options, the dots, the picker, Complete and the field come and
-  go; each fades in where it stands. An empty room is the same room: under
-  an open card there are 216px of sky, and the card does not move when the
-  next thing is offered.
-- More than 160px of answers (three lines of options over the field, a long
-  typed answer under two lines of options) is the one case that makes the
-  room taller, by a glide, and it glides back after.
+- The field grows upwards to five lines (124), then scrolls; the dock's foot
+  does not move.
 
-### Where the dock stands
+### Where the dock stands, and where the transcript rests
 
 The dock's foot is one line of the window for the whole chat, from the first
 message through the hand-off: lifted off the window's foot by half of what
 the window has over 640px (98px on a 1280×836 window, nothing at 640 or
-under). The lift is the reversed scrollport's own foot
-(`.happy-cloud-chat__scroll::before`), so nothing computes it and nothing
-can take it away.
+under). It stands over the transcript, which scrolls under it and **fades
+out** above it rather than being cut off.
 
-- While the transcript is short it hangs down to the dock, and new messages
-  push the older ones up.
-- Once it reaches the window's top it scrolls above the dock, anchored to
-  its end. The dock does not come down to make room: a tall card arriving
-  moves the transcript up by its own glide and leaves the dock where it is.
+- **A new batch of the agent's messages** (its rows after the person's)
+  comes to rest with the top of its first message about **30% down** what
+  shows of the transcript (the window less the dock's lift and room). The
+  transcript scrolls there in one 420ms ease-out (`scrollOn` in
+  `CloudOnboardingChat.tsx`), only ever forward. The first message of a chat
+  stands there from the start.
+- **Room is added beneath** where the transcript is too short to scroll
+  that far, and **room once added is never taken away**
+  (`--happy-cloud-chat-floor`, raised to every extent the chat has shown),
+  so nothing that goes or shrinks ever pulls the transcript back.
+- An answer the person sends is scrolled into sight above the dock.
+- A chat opened with its transcript stands with its latest batch at 30% at
+  once; one whose transcript arrives later glides there once it has opened.
+- The person's own scroll (wheel, touch, keys) stops the chat's scroll at
+  once.
 - The scrollbar's room is kept on both sides from the start
   (`scrollbar-gutter: stable both-edges`), so the column stands on the same
   centre before and after the bar comes.
@@ -335,7 +339,7 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)            |
 
 Card sizes, light and dark, in every state: computer 556×233, AI and code
-556×289, phone 556×352, the others 556×233. The dock is 216px on every frame;
+556×289, phone 556×352, the others 556×233. The dock is 100px with one line in its field;
 the theme picker 592×160.
 
 `gym:electron:onboarding-chat` holds the dock and the card nodes to this on

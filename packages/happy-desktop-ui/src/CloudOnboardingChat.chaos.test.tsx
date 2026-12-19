@@ -34,12 +34,21 @@ import { testDepthCount } from "./testing/testDepth";
  *     those changed: positions follow heights, so a step anywhere shows here;
  *   - a change made from rest moves each of them once, in one direction;
  *   - confirming an answer on its way moves nothing;
- *   - no two messages or hints overlap, and none overlaps the dock's contents.
+ *   - no two messages, hints or the lane overlap;
+ *   - the transcript scrolls only by its own glide on to a new batch or
+ *     answer, never back, and by no more in a frame than that glide can.
+ *
+ * Messages, hints and the lane are read where they stand in the transcript,
+ * so its own scroll is judged on its own; the dock is read in the window,
+ * where it keeps one place, and the transcript fades out under it.
  */
 
 const GLIDE_MS = 280;
 /** The glide curve's steepest slope, as a multiple of its average: cubic-bezier(0.2, 0, 0, 1) is 4.05. */
 const GLIDE_STEEPEST = 4.2;
+/** The transcript's own scroll: 420ms on an ease-out cubic, whose steepest slope is 3 times its average. */
+const SCROLL_MS = 420;
+const SCROLL_STEEPEST = 3.1;
 
 const random = (seed: number) => {
     let state = seed >>> 0 || 1;
@@ -102,6 +111,8 @@ interface Frame {
     readonly resized: number;
     /** Which change was made just before this frame, if any. */
     readonly change?: string;
+    /** The transcript's scroll, and its own glide under way, from and to. */
+    readonly scroll: { readonly top: number; readonly from?: number; readonly to?: number };
 }
 
 /** What of `content` shows: while its box is clipped for a glide, nothing above the room it keeps at its top. */
@@ -123,8 +134,26 @@ const glideOf = (element: Element) => {
     };
 };
 
+/** Where `edges` stand in the transcript, by its scroll. */
+const inTranscript = (edges: { top: number; bottom: number }, scroll: number) => ({
+    top: edges.top + scroll,
+    bottom: edges.bottom + scroll,
+});
+
+const scrollOf = (chat: HTMLElement): Frame["scroll"] => {
+    const scroll = chat.querySelector<HTMLElement>(".happy-cloud-chat__scroll")!;
+    const { scrollFrom, scrollTo } = scroll.dataset;
+    return {
+        top: scroll.scrollTop,
+        ...(scrollFrom !== undefined && scrollTo !== undefined
+            ? { from: Number(scrollFrom), to: Number(scrollTo) }
+            : {}),
+    };
+};
+
 const read = (chat: HTMLElement): Map<string, Box> => {
     const boxes = new Map<string, Box>();
+    const scroll = chat.querySelector<HTMLElement>(".happy-cloud-chat__scroll")!.scrollTop;
     for (const outer of chat.querySelectorAll<HTMLElement>(".happy-cloud-chat__entry")) {
         const key = outer.dataset.entry!;
         const content =
@@ -133,20 +162,46 @@ const read = (chat: HTMLElement): Map<string, Box> => {
         const glide = glideOf(outer);
         boxes.set(key, {
             key,
-            ...clip(content.getBoundingClientRect(), outer, outer.dataset.gliding !== undefined),
+            ...inTranscript(
+                clip(content.getBoundingClientRect(), outer, outer.dataset.gliding !== undefined),
+                scroll,
+            ),
             height: outer.getBoundingClientRect().height,
             ...(glide ? { glide } : {}),
             entering: content.getAnimations().length > 0,
         });
     }
-    // The dock: one room for the lane and the text field, whatever of them is there.
+    // The lane, inline under the agent's last message: what it holds fades in,
+    // which is not a move; empty, its foot.
+    const lane = chat.querySelector<HTMLElement>(".happy-cloud-chat__lane")!;
+    const slot = lane.querySelector<HTMLElement>(".happy-cloud-chat__slot");
+    const laneGlide = glideOf(lane);
+    const laneFoot = lane.getBoundingClientRect().bottom;
+    boxes.set("lane", {
+        key: "lane",
+        content: slot?.dataset.slot ?? "none",
+        ...inTranscript(
+            slot
+                ? clip(slot.getBoundingClientRect(), lane, lane.dataset.gliding !== undefined)
+                : { top: laneFoot, bottom: laneFoot },
+            scroll,
+        ),
+        height: lane.getBoundingClientRect().height,
+        ...(laneGlide ? { glide: laneGlide } : {}),
+        entering: false,
+    });
+    // The dock, in the window: the text field while it is there, by its lines;
+    // its foot otherwise. The field coming, going or growing is not a move.
     const dock = chat.querySelector<HTMLElement>('[data-happy-desktop-ui="cloud-chat-dock"]')!;
-    const room = dock.firstElementChild!.getBoundingClientRect();
+    const field = dock.querySelector<HTMLElement>('[data-happy-desktop-ui="cloud-chat-compose"]');
+    const foot = dock.getBoundingClientRect().bottom;
     const glide = glideOf(dock);
     boxes.set("dock", {
         key: "dock",
-        content: "room",
-        ...clip(room, dock, dock.dataset.gliding !== undefined),
+        content: field ? `field ${String(field.querySelector("textarea")?.rows ?? 1)}` : "empty",
+        ...(field
+            ? clip(field.getBoundingClientRect(), dock, dock.dataset.gliding !== undefined)
+            : { top: foot, bottom: foot }),
         height: dock.getBoundingClientRect().height,
         ...(glide ? { glide } : {}),
         entering: false,
@@ -210,8 +265,29 @@ const check = (frames: readonly Frame[]): string[] => {
                     `${box.key} jumped ${move.toFixed(1)}px at frame ${String(index)}, while heights glided ${changed.toFixed(1)}px and the window changed ${now.resized.toFixed(1)}px (${now.change ?? "no change"})`,
                 );
         }
+        // The transcript's scroll moves only on, by its own glide, or as the
+        // heights under it and the window let it.
+        const scrolled = now.scroll.top - before.scroll.top;
+        if (Math.abs(scrolled) > 0.5) {
+            const glide = now.scroll.to !== undefined ? now.scroll : before.scroll;
+            const most =
+                glide.to !== undefined && glide.from !== undefined
+                    ? Math.abs(glide.to - glide.from) *
+                          Math.min(1, (SCROLL_STEEPEST * dt) / SCROLL_MS) +
+                      changed +
+                      1
+                    : changed + now.resized + 0.5;
+            if (Math.abs(scrolled) > most)
+                problems.push(
+                    `the transcript scrolled ${scrolled.toFixed(1)}px in ${dt.toFixed(0)}ms at frame ${String(index)}, more than ${most.toFixed(1)} (${now.change ?? "no change"})`,
+                );
+            if (glide.to !== undefined && scrolled < -0.5 && now.resized === 0)
+                problems.push(
+                    `the transcript scrolled back ${scrolled.toFixed(1)}px at frame ${String(index)}`,
+                );
+        }
         const shown = [...now.boxes.values()]
-            .filter((box) => box.bottom - box.top > 1)
+            .filter((box) => box.key !== "dock" && box.bottom - box.top > 1)
             .sort((a, b) => a.top - b.top);
         for (let at = 1; at < shown.length; at += 1)
             if (shown[at]!.top < shown[at - 1]!.bottom - 1) {
@@ -476,6 +552,7 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
         frames.push({
             at,
             boxes: read(chat),
+            scroll: scrollOf(chat),
             resized,
             ...(change ? { change } : {}),
         });
