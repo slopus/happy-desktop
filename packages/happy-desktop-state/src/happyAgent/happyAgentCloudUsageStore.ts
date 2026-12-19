@@ -3,7 +3,7 @@ import type { HappyAgentCloudProvidersSnapshot } from "./happyAgentCloudProvider
 import { happyAgentCloudRouteMissing } from "./happyAgentCloudProviders.js";
 import type { HappyAgentCloudUsage, HappyAgentCloudUsageApi } from "./happyAgentCloudUsage.js";
 import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
-import { deepEqual } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
 
 /** What is known about one connection's accounts. */
 export interface HappyAgentCloudUsageReading {
@@ -18,6 +18,8 @@ export interface HappyAgentCloudUsageSnapshot {
      * reader, is absent rather than an error: its accounts are listed without it.
      */
     readonly readings: ReadonlyMap<string, HappyAgentCloudUsageReading>;
+    /** True while the server is reading accounts from their vendors again. */
+    readonly refreshing: boolean;
 }
 
 /**
@@ -25,9 +27,23 @@ export interface HappyAgentCloudUsageSnapshot {
  * Settings and the model picker. Read while watched: every minute, for each
  * provider the providers list shows with its credentials. The server has no
  * realtime channel for usage yet, so this polls only while subscribed.
+ *
+ * Polling only reads what the server last heard from each vendor, which moves
+ * when an account runs. Refreshing has the server ask each vendor again.
  */
 export interface HappyAgentCloudUsageStore {
     get(): HappyAgentCloudUsageSnapshot;
+    /**
+     * Someone asked to re-check every account now, however recently each was
+     * read. Settles once every connection has answered; the readings land in
+     * the snapshot.
+     */
+    usageRefresh(): Promise<void>;
+    /**
+     * Someone opened a surface that lists the accounts: refreshes them unless
+     * they were refreshed within the last hour.
+     */
+    usageRefreshStale(): void;
     subscribe(listener: () => void): () => void;
     [Symbol.dispose](): void;
 }
@@ -44,6 +60,8 @@ export interface HappyAgentCloudUsageStoreDeps {
 }
 
 const USAGE_INTERVAL_MS = 60_000;
+/** Opening a surface refreshes the accounts from their vendors at most this often. */
+const REFRESH_STALE_MS = 60 * 60_000;
 const NO_READINGS: ReadonlyMap<string, HappyAgentCloudUsageReading> = new Map();
 
 /** The connections worth reading: those with credentials to show. */
@@ -68,7 +86,10 @@ function refusedForGood(error: unknown): boolean {
 export function happyAgentCloudUsageStoreCreate(
     deps: HappyAgentCloudUsageStoreDeps,
 ): HappyAgentCloudUsageStore {
-    const store = createStore<HappyAgentCloudUsageSnapshot>()(() => ({ readings: NO_READINGS }));
+    const store = createStore<HappyAgentCloudUsageSnapshot>()(() => ({
+        readings: NO_READINGS,
+        refreshing: false,
+    }));
     const listeners = new Set<() => void>();
     const intervalMs = deps.intervalMs ?? USAGE_INTERVAL_MS;
     let disposed = false;
@@ -86,7 +107,7 @@ export function happyAgentCloudUsageStoreCreate(
         if (deepEqual(readings.get(connectionId)?.usage, usage)) return;
         const updated = new Map(readings);
         updated.set(connectionId, { usage });
-        store.setState({ readings: updated }, true);
+        store.setState({ readings: updated });
     };
 
     const readingDrop = (connectionId: string): void => {
@@ -94,7 +115,7 @@ export function happyAgentCloudUsageStoreCreate(
         if (!readings.has(connectionId)) return;
         const updated = new Map(readings);
         updated.delete(connectionId);
-        store.setState({ readings: updated }, true);
+        store.setState({ readings: updated });
     };
 
     const failed =
@@ -135,6 +156,7 @@ export function happyAgentCloudUsageStoreCreate(
         }
         // A connection that just appeared is read at once.
         for (const id of added) read(id);
+        if (added.length > 0) staleRefresh();
     };
 
     const start = (): void => {
@@ -147,7 +169,64 @@ export function happyAgentCloudUsageStoreCreate(
         }, intervalMs);
     };
 
+    /** When accounts were last refreshed from their vendors, in milliseconds. */
+    let refreshedAt: number | undefined;
+    /** The refresh under way, which a second request joins. */
+    let refreshing: Promise<void> | undefined;
+
+    /**
+     * Has the server read again every account of each connection with
+     * credentials to show; an answer lands only on a connection still watched.
+     */
+    const refreshAll = (): Promise<void> => {
+        if (disposed) return Promise.resolve();
+        if (refreshing) return refreshing;
+        const connections = watched.filter((id) => !refused.has(id));
+        // Before the providers list arrives there is nothing to refresh, and no cooldown begins.
+        if (connections.length === 0) return Promise.resolve();
+        store.setState({ refreshing: true });
+        refreshing = Promise.all(
+            connections.map(async (connectionId) => {
+                const current = landing(connectionId);
+                try {
+                    const usage = await deps.api.usageRefresh(connectionId);
+                    if (current()) usageSet(connectionId, usage);
+                } catch (error) {
+                    // A server without the refresh route still has its last readings to give.
+                    if (happyAgentCloudRouteMissing(error)) {
+                        read(connectionId);
+                        return;
+                    }
+                    failed(connectionId)(error);
+                    throw error;
+                }
+            }),
+        ).then(() => undefined);
+        refreshedAt = Date.now();
+        const settled = (): void => {
+            refreshing = undefined;
+            if (!disposed) store.setState({ refreshing: false });
+        };
+        refreshing.then(settled, settled);
+        return refreshing;
+    };
+
+    /** A surface opened before the providers list named any connection to refresh. */
+    let staleWanted = false;
+
+    const staleRefresh = (): void => {
+        if (!staleWanted || disposed) return;
+        if (refreshedAt !== undefined && Date.now() - refreshedAt < REFRESH_STALE_MS) {
+            staleWanted = false;
+            return;
+        }
+        if (watched.length === 0) return;
+        staleWanted = false;
+        void refreshAll().catch(() => undefined);
+    };
+
     const stop = (): void => {
+        staleWanted = false;
         unsubscribeProviders?.();
         unsubscribeProviders = undefined;
         if (timer !== undefined) clearInterval(timer);
@@ -157,6 +236,17 @@ export function happyAgentCloudUsageStoreCreate(
 
     return {
         get: () => store.getState(),
+        async usageRefresh() {
+            try {
+                await refreshAll();
+            } catch (error) {
+                throw happyAgentUserError(error);
+            }
+        },
+        usageRefreshStale() {
+            staleWanted = true;
+            staleRefresh();
+        },
         subscribe(listener) {
             if (disposed) return () => undefined;
             listeners.add(listener);
@@ -177,10 +267,12 @@ export function happyAgentCloudUsageStoreCreate(
 }
 
 /** A store for where there is no Happy Cloud: nothing is ever read. */
-const NOOP_SNAPSHOT: HappyAgentCloudUsageSnapshot = { readings: NO_READINGS };
+const NOOP_SNAPSHOT: HappyAgentCloudUsageSnapshot = { readings: NO_READINGS, refreshing: false };
 
 export const happyAgentCloudUsageStoreNoop: HappyAgentCloudUsageStore = {
     get: () => NOOP_SNAPSHOT,
+    usageRefresh: () => Promise.resolve(),
+    usageRefreshStale: () => undefined,
     subscribe: () => () => undefined,
     [Symbol.dispose]: () => undefined,
 };

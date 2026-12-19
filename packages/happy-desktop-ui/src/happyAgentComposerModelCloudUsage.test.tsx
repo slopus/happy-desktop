@@ -136,7 +136,10 @@ function providers(connections: readonly HappyAgentCloudConnection[]) {
 }
 
 function usage(reading: HappyAgentCloudUsage | undefined): HappyAgentCloudUsageSnapshot {
-    return { readings: new Map(reading ? [[reading.providerId, { usage: reading }]] : []) };
+    return {
+        readings: new Map(reading ? [[reading.providerId, { usage: reading }]] : []),
+        refreshing: false,
+    };
 }
 
 it("lists every account under its provider, each with its week or why it is not used", () => {
