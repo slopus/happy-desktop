@@ -19,6 +19,12 @@ export interface SidebarLayoutEntries {
      * top of the recents until it has, where the server will put it.
      */
     readonly listed: readonly HappyAgentSidebarItemKey[];
+    /**
+     * The app's own pages no space starts with pinned, such as Widgets: each
+     * is drawn after the first pinned list's rows until the space places it
+     * somewhere or takes it out.
+     */
+    readonly navShown?: readonly HappyAgentSidebarItemKey[];
 }
 
 /** The sidebar as one space draws it, and how its rows are told back apart. */
@@ -122,8 +128,16 @@ export function sidebarLayoutView(
 ): SidebarLayoutView {
     const keyOfRow = new Map<string, HappyAgentSidebarItemKey>();
     for (const [key, block] of entries.blocks) for (const row of block) keyOfRow.set(row.id, key);
+    const placedAnywhere = new Set([
+        ...layout.space.widgets.flatMap((widget) => widget.items),
+        ...layout.space.recents,
+        ...layout.space.hidden,
+    ]);
+    const navUnplaced = (entries.navShown ?? []).filter((key) => !placedAnywhere.has(key));
+    const firstList = layout.space.widgets.find((widget) => widget.kind === "list");
     const sections: SidebarSection[] = layout.space.widgets.map((widget): SidebarSection => {
-        const blocks = widget.items.flatMap((key) => {
+        const keys = widget === firstList ? [...widget.items, ...navUnplaced] : widget.items;
+        const blocks = keys.flatMap((key) => {
             const block = entries.blocks.get(key);
             return block ? [block] : [];
         });
@@ -212,7 +226,7 @@ export function sidebarLayoutMenuItems(
     shareable = false,
 ): MenuItem[] {
     const widget = happyAgentSidebarWidgetOf(layout.space, key);
-    const listed = entries.listed.includes(key);
+    const listed = entries.listed.includes(key) || (entries.navShown ?? []).includes(key);
     return [
         ...(shareable
             ? ([

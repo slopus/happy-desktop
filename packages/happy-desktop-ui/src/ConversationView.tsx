@@ -15,6 +15,7 @@ import {
 } from "./MessageMarkdown";
 import type { MessageReferences } from "./messageReferences";
 import { conversationGenUi } from "./conversationGenUi";
+import { conversationWidget, type ConversationWidgets } from "./conversationWidget";
 import type { GenUiMessageHost } from "./genUi/GenUiMessage";
 import {
     entryKey,
@@ -433,6 +434,11 @@ export type ConversationViewProps = {
     inlinePages?: ConversationInlinePages;
     /** Safe actions for direct Gen UI message content; rendering needs no artifact host. */
     genUi?: GenUiMessageHost;
+    /**
+     * The server's widgets, which `widget_present` calls draw live. Absent,
+     * such a call draws the card as it was presented.
+     */
+    widgets?: ConversationWidgets;
     onRequestAnswer?: (requestId: string, answers: HappyAgentUserInputAnswerMap) => void;
     /** Request-id-scoped local answer submission lifecycles. */
     requestSubmissions?: readonly ConversationRequestSubmission[];
@@ -925,12 +931,14 @@ export function ConversationView(props: ConversationViewProps) {
     const inlinePages = props.inlinePages;
     const inlinePageOf = (entry: ConversationEntry | undefined) => {
         if (entry === undefined) return undefined;
-        const direct = conversationGenUi(
-            entry,
-            rowExpansionKey(entry),
-            inlinePageLocal,
-            props.genUi,
-        );
+        const direct =
+            conversationWidget(
+                entry,
+                rowExpansionKey(entry),
+                inlinePageLocal,
+                props.widgets,
+                props.genUi,
+            ) ?? conversationGenUi(entry, rowExpansionKey(entry), inlinePageLocal, props.genUi);
         return (
             direct ??
             (inlinePages === undefined
@@ -1329,6 +1337,8 @@ export function ConversationView(props: ConversationViewProps) {
                             inlinePageGeneration,
                             inlinePages?.artifacts,
                             inlinePages?.spaceOpen !== undefined,
+                            props.widgets?.items,
+                            props.widgets?.removed,
                         ]}
                         estimateRowSize={(index, width) =>
                             conversationRowHeight(...rowGeometry(index, width))

@@ -1,0 +1,188 @@
+import type { ConversationGenUiDocument, ConversationGenUiImage } from "happy-desktop-state";
+import type { CSSProperties, ReactNode } from "react";
+import type { HappyAgentActivityCardActions } from "./HappyAgentActivityCard";
+import { Icon } from "./Icon";
+import { genUiMessageDocumentParse, genUiMessageLinkSafe } from "./genUi/genUiMessageDocument";
+import type { GenUiActionType } from "./genUi/genUiRender";
+import { GenUiRenderView, type GenUiActionHandler } from "./genUi/GenUiRenderView";
+
+/**
+ * Where a widget card is drawn: `page` on the Widgets page, with its
+ * description and controls; `sidebar` as a sidebar entry, its name over its
+ * card, as narrow as the sidebar; `chat` where an agent presented it.
+ */
+export type HappyAgentWidgetCardPlacement = "page" | "sidebar" | "chat";
+
+export interface HappyAgentWidgetCardProps {
+    readonly name: string;
+    /** Shown on the Widgets page only; empty shows nothing. */
+    readonly description?: string;
+    /** The widget's compiled Gen UI document. */
+    readonly render: ConversationGenUiDocument;
+    /** The pictures its `image` elements name, by `file`; one not given keeps its placeholder. */
+    readonly images?: readonly ConversationGenUiImage[];
+    readonly placement: HappyAgentWidgetCardPlacement;
+    /** What its buttons can do, from the host; without it every action is drawn unavailable. */
+    readonly actions?: HappyAgentActivityCardActions;
+    /** Controls under the card, such as the Widgets page's sidebar and delete buttons. */
+    readonly footer?: ReactNode;
+    /** Opens the widget where it lives; the name is then a control. */
+    readonly onOpen?: () => void;
+    /** Marks the card as the one the reader came to see. */
+    readonly focused?: boolean;
+    /** Being deleted: drawn muted, and refusing its controls. */
+    readonly deleting?: boolean;
+    /** Holds every loop of the card on one frame, for fixtures and screenshots. */
+    readonly still?: boolean;
+    readonly className?: string;
+    readonly "data-testid"?: string;
+    readonly style?: CSSProperties;
+}
+
+const NO_ACTIONS: ReadonlySet<GenUiActionType> = new Set();
+/** The only actions a widget's card may hold: it sends no messages and asks for no secrets. */
+const WIDGET_ACTIONS: ReadonlySet<GenUiActionType> = new Set(["open", "copy", "plugin", "billing"]);
+
+/**
+ * What a widget's buttons can do in a host: the host's own actions, narrowed
+ * to the ones a widget may hold, and only safe links opened.
+ */
+export function happyAgentWidgetActions(host: {
+    readonly actionsSupported: ReadonlySet<GenUiActionType>;
+    readonly onAction: GenUiActionHandler;
+}): HappyAgentActivityCardActions {
+    const supported = new Set(
+        [...host.actionsSupported].filter((type) => WIDGET_ACTIONS.has(type)),
+    );
+    return {
+        actionsSupported: supported,
+        onAction: (key, action) => {
+            if (!supported.has(action.type)) return;
+            if (action.type === "open" && !genUiMessageLinkSafe(action.url)) return;
+            return host.onAction(key, action);
+        },
+    };
+}
+/* An address that never loads: a picture the card was not given keeps its placeholder. */
+const MISSING_FILE = "data:,";
+
+/**
+ * HappyAgentWidgetCard — a widget: a named live Gen UI card an agent keeps
+ * current. Its name leads, the description follows on the Widgets page, then
+ * the agent's own card, drawn as an activity's body is.
+ */
+export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
+    const document = genUiMessageDocumentParse(props.render);
+    const files = new Map((props.images ?? []).map((image) => [image.file, image.url]));
+    const description =
+        props.placement === "page" && props.description ? props.description : undefined;
+    const title = (
+        <>
+            <Icon name="widget" size={14} />
+            <span className="happy-agent-widget-card__name">{props.name}</span>
+        </>
+    );
+    return (
+        <article
+            aria-busy={props.deleting ? true : undefined}
+            aria-label={props.name}
+            className={["happy-agent-widget-card", props.className].filter(Boolean).join(" ")}
+            data-deleting={props.deleting ? "" : undefined}
+            data-focused={props.focused ? "" : undefined}
+            data-happy-desktop-ui="happy-agent-widget-card"
+            data-placement={props.placement}
+            data-testid={props["data-testid"]}
+            style={props.style}
+        >
+            <header className="happy-agent-widget-card__header">
+                {props.onOpen ? (
+                    <button
+                        aria-label={`Open ${props.name}`}
+                        className="happy-agent-widget-card__title"
+                        onClick={props.onOpen}
+                        type="button"
+                    >
+                        {title}
+                    </button>
+                ) : (
+                    <span className="happy-agent-widget-card__title">{title}</span>
+                )}
+                {description ? (
+                    <p className="happy-agent-widget-card__description">{description}</p>
+                ) : null}
+            </header>
+            <div
+                className="happy-agent-widget-card__body"
+                data-happy-desktop-ui="happy-agent-widget-card-body"
+            >
+                <GenUiRenderView
+                    actionsSupported={props.actions?.actionsSupported ?? NO_ACTIONS}
+                    document={document}
+                    fileUrl={(path) => files.get(path) ?? MISSING_FILE}
+                    inCard
+                    {...(props.actions ? { onAction: props.actions.onAction } : {})}
+                    {...(props.still ? { still: true } : {})}
+                />
+            </div>
+            {props.footer ? (
+                <footer className="happy-agent-widget-card__footer">{props.footer}</footer>
+            ) : null}
+        </article>
+    );
+}
+
+export interface HappyAgentWidgetRemovedProps {
+    /** The widget's name when it was presented. */
+    readonly name: string;
+    readonly className?: string;
+    readonly "data-testid"?: string;
+}
+
+/** HappyAgentWidgetRemoved — where a deleted widget was presented: one quiet line with its name. */
+export function HappyAgentWidgetRemoved(props: HappyAgentWidgetRemovedProps) {
+    return (
+        <div
+            className={["happy-agent-widget-removed", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="happy-agent-widget-removed"
+            data-testid={props["data-testid"]}
+            role="note"
+        >
+            <Icon name="widget" size={14} />
+            <span className="happy-agent-widget-removed__name">{props.name}</span>
+            <span className="happy-agent-widget-removed__status">Widget removed</span>
+        </div>
+    );
+}
+
+export interface HappyAgentWidgetCreateCardProps {
+    readonly onCreate: () => void;
+    readonly className?: string;
+    readonly "data-testid"?: string;
+}
+
+/**
+ * HappyAgentWidgetCreateCard — the Widgets page's standing invitation: one
+ * dashed card that asks the Chief of Staff for a widget.
+ */
+export function HappyAgentWidgetCreateCard(props: HappyAgentWidgetCreateCardProps) {
+    return (
+        <button
+            className={["happy-agent-widget-create", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="happy-agent-widget-create"
+            data-testid={props["data-testid"]}
+            onClick={props.onCreate}
+            type="button"
+        >
+            <span aria-hidden="true" className="happy-agent-widget-create__mark">
+                <Icon name="plus" size={16} />
+            </span>
+            <span className="happy-agent-widget-create__text">
+                <span className="happy-agent-widget-create__title">Create a widget</span>
+                <span className="happy-agent-widget-create__description">
+                    Ask your Chief of Staff to make a widget: a live card for anything you want to
+                    keep an eye on.
+                </span>
+            </span>
+        </button>
+    );
+}

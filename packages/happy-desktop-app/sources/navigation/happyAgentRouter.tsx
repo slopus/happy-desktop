@@ -748,6 +748,18 @@ const automationsRoute = createRoute({
     path: "/automata/$happyAgentId",
 });
 
+/** Every widget on a Happy Cloud server. */
+const widgetsRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/widgets/$happyAgentId",
+});
+
+/** The Widgets page with one widget brought into view, as a sidebar card opens it. */
+const widgetRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/widgets/$happyAgentId/$widgetId",
+});
+
 /**
  * One automaton on the Happy Cloud server that keeps it: its canvas, and its
  * chat beside it. The chat is its root agent's ordinary conversation, opened
@@ -943,6 +955,8 @@ const routeTree = rootRoute.addChildren([
         pipelineRunRoute,
         automationsRoute,
         automatonRoute,
+        widgetsRoute,
+        widgetRoute,
         feedRoute,
         userProfileRoute,
         messagingChannelRoute,
@@ -1070,6 +1084,7 @@ function HappyAgentWorkspaceLayout() {
             matched.has(pipelineRunRoute.id),
         automations: matched.has(automationsRoute.id),
         automaton: matched.has(automatonRoute.id),
+        widgets: matched.has(widgetsRoute.id) || matched.has(widgetRoute.id),
         messagingChannel: matched.has(messagingChannelRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
@@ -1169,6 +1184,18 @@ function HappyAgentWorkspaceLayout() {
                     params: { happyAgentId, pipelineId },
                     to: "/pipelines/$happyAgentId/$pipelineId",
                 })
+            }
+            widgetsOpen={shows.widgets}
+            {...(shows.widgets && params.widgetId !== undefined
+                ? { widgetId: params.widgetId }
+                : {})}
+            onWidgetsOpen={(happyAgentId, widgetId) =>
+                void (widgetId === undefined
+                    ? navigate({ params: { happyAgentId }, to: "/widgets/$happyAgentId" })
+                    : navigate({
+                          params: { happyAgentId, widgetId },
+                          to: "/widgets/$happyAgentId/$widgetId",
+                      }))
             }
             automationsOpen={shows.automations}
             onAutomationsOpen={(happyAgentId) =>

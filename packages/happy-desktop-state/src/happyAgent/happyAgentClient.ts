@@ -349,6 +349,8 @@ import { happyAgentArtifactsCreate, type HappyAgentArtifacts } from "../artifact
 import { happyAgentFeedCreate, type HappyAgentFeed } from "../feed/feed.js";
 import { happyAgentActivitiesCreate } from "../activities/activities.js";
 import type { HappyAgentActivities } from "../activities/activityTypes.js";
+import { happyAgentWidgetsCreate } from "../widgets/widgets.js";
+import type { HappyAgentWidgets } from "../widgets/widgetTypes.js";
 import { happyAgentPreviewsCreate } from "../previews/previews.js";
 import type { HappyAgentPreviews } from "../previews/previewTypes.js";
 import { happyAgentAutomataCreate } from "../automata/automata.js";
@@ -729,6 +731,12 @@ export interface HappyAgentWorkspaceClient {
      * `capabilities.activities` says so through each store's availability.
      */
     activities(): HappyAgentActivities | undefined;
+    /**
+     * The widgets of a Happy Cloud server: named live Gen UI cards every
+     * member sees. Undefined anywhere but Happy Cloud; a server whose health
+     * does not say `capabilities.widgets` says so through its availability.
+     */
+    widgets(): HappyAgentWidgets | undefined;
     /**
      * Computer previews on a Happy Cloud server: the web pages and screen
      * streams agents opened on their computers. Undefined anywhere but Happy
@@ -1445,6 +1453,17 @@ export function happyAgentWorkspaceClientCreate(
             endpoint: deps.client.endpoint,
         }));
     };
+    let widgets: HappyAgentWidgets | undefined;
+    const widgetsOf = (): HappyAgentWidgets | undefined => {
+        const request = deps.cloudRequest;
+        if (!request) return undefined;
+        return (widgets ??= happyAgentWidgetsCreate({
+            request,
+            sync: deps.connection.sync,
+            endpoint: deps.client.endpoint,
+            idCreate: () => globalThis.crypto.randomUUID(),
+        }));
+    };
     let previews: HappyAgentPreviews | undefined;
     const previewsOf = (): HappyAgentPreviews | undefined => {
         const request = deps.cloudRequest;
@@ -1829,6 +1848,10 @@ export function happyAgentWorkspaceClientCreate(
         activities() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             return activitiesOf();
+        },
+        widgets() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            return widgetsOf();
         },
         previews() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2930,6 +2953,7 @@ export function happyAgentWorkspaceClientCreate(
             spaces = undefined;
             handbookStore?.[Symbol.dispose]();
             activities?.[Symbol.dispose]();
+            widgets?.[Symbol.dispose]();
             previews?.[Symbol.dispose]();
             automata?.[Symbol.dispose]();
             handbookStore = undefined;

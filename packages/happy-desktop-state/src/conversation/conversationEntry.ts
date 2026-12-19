@@ -6,6 +6,7 @@ import type {
 } from "../artifacts/artifactTypes.js";
 import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
 import type { HappyAgentSpaceResult } from "../spaces/spaceResult.js";
+import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
 import type { HappyAgentGenUiToolCall } from "../happyAgent/happyAgentGenUiActionResult.js";
@@ -37,6 +38,13 @@ export interface ConversationGenUiImage {
     readonly width: number;
     readonly height: number;
     readonly thumbhash: string;
+}
+
+/** A widget a `widget_present` call showed, as the call names it. */
+export interface ConversationGenUiWidget {
+    readonly widgetId: HappyAgentWidgetId;
+    /** Its name when presented. */
+    readonly name: string;
 }
 
 /**
@@ -490,6 +498,12 @@ export type ConversationActivityPresentation =
           readonly form?: ConversationGenUiForm;
           /** Set when the call raised a GenUI Form: the transcript draws one line, the tray the form. */
           readonly formRef?: HappyAgentFormRef;
+          /**
+           * Set when the card is a widget a call presented: `document` and
+           * `images` are its card when presented, which stands for the live
+           * one where the server keeps widgets, and once it is deleted.
+           */
+          readonly widget?: ConversationGenUiWidget;
       }
     /**
      * The artifact a call made, changed, or took up. `shows` is `"latest"`
