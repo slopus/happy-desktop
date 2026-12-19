@@ -15,16 +15,6 @@ function snapshotOf(
     const link = supervisor.links.find((entry) => entry.connectionId === connectionId);
     if (!link) return NONE;
     const { process } = link;
-    if (process.kind === "installing")
-        return {
-            state: {
-                kind: "installing",
-                progress:
-                    process.totalBytes === null
-                        ? null
-                        : Math.min(1, process.receivedBytes / process.totalBytes),
-            },
-        };
     // A runner that stopped is started again by the shell; until then its link is down.
     if (process.kind === "failed" || process.kind === "unsupported")
         return { state: { kind: "failed", error: process.message } };

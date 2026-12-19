@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { desktopFlavorRead } from "./desktopFlavors.mjs";
+import { afterPack } from "../packages/happy-desktop-electron/build/bundle-supervisor.mjs";
 import { desktopBuildVersion } from "./release/desktopVersion.mjs";
 import { packagedFilesVerify, packagedMainModulesVerify } from "./verify-packaged-main-modules.mjs";
 
@@ -69,6 +70,7 @@ await build({
             signExts: [".exe", ".dll", ".node"],
             azureSignOptions: signing,
         },
+        afterPack,
         appId: flavor.appId,
         productName: flavor.productName,
         artifactName: `${flavor.artifactPrefix}-\${version}-\${arch}.\${ext}`,

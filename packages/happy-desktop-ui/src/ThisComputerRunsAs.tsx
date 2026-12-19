@@ -38,7 +38,7 @@ export function ThisComputerRunsAs(props: ThisComputerRunsAsProps) {
                     {props.hostOs ? HERE[props.hostOs] : "this computer"}
                 </span>
                 <span className="happy-this-computer-runs-as__detail">
-                    They can read and change {props.user}’s files. Only your own agents use it.
+                    Happy asks before your agents can use your files or open ports.
                 </span>
             </span>
         </div>

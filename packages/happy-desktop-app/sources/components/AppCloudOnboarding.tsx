@@ -163,14 +163,6 @@ function thisComputerProgress(
             if (local.pending) return { kind: "working", label: "Preparing" };
             if (local.error) return { kind: "failed", reason: local.error };
             return { kind: "idle" };
-        case "installing":
-            return {
-                kind: "working",
-                label:
-                    state.progress === null
-                        ? "Downloading"
-                        : `Downloading ${String(Math.round(state.progress * 100))}%`,
-            };
         case "starting":
             return { kind: "working", label: "Starting" };
         case "joining":

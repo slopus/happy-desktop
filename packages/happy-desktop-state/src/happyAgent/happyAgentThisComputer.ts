@@ -14,8 +14,6 @@ import { happyAgentUserError } from "./happyAgentSupport.js";
 export type HappyAgentThisComputerState =
     /** Not set up for this server. */
     | { readonly kind: "none" }
-    /** The runner is being downloaded and checked; `progress` from 0 to 1 when its size is known. */
-    | { readonly kind: "installing"; readonly progress: number | null }
     | { readonly kind: "starting" }
     /** Joining the server. */
     | { readonly kind: "joining" }

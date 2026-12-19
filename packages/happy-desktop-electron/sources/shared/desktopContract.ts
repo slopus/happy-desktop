@@ -58,21 +58,15 @@ export type DesktopHappyCloudAvailability =
 
 /**
  * Happy's runner for one server on this computer: a happy-supervisor process
- * in personal mode, which the shell downloads, checks and runs hidden for as
+ * in personal mode, which the shell bundles and runs hidden for as
  * long as the app runs, one per server.
  *
  * - `stopped`: not started yet.
- * - `installing`: its release is being downloaded and checked.
  * - `failed`: it stopped, or could not start; the shell starts it again by itself.
  * - `unsupported`: it cannot run here, such as for a root user.
  */
 export type DesktopSupervisorProcess =
     | { readonly kind: "stopped" }
-    | {
-          readonly kind: "installing";
-          readonly receivedBytes: number;
-          readonly totalBytes: number | null;
-      }
     | { readonly kind: "starting" }
     | { readonly kind: "running"; readonly version: string }
     | { readonly kind: "failed"; readonly message: string }

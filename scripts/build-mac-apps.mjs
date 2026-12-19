@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { desktopFlavorNames, desktopFlavorRead } from "./desktopFlavors.mjs";
+import { afterPack } from "../packages/happy-desktop-electron/build/bundle-supervisor.mjs";
 import { desktopBuildVersion } from "./release/desktopVersion.mjs";
 import {
     provisioningProfileRead,
@@ -136,6 +137,7 @@ function builderConfiguration(base, output, app, flavorName, selectedFlavor, uni
     const icon = join(desktopDirectory, "assets", "app-icon", "generated", "app-icon.icns");
     return {
         ...structuredClone(base),
+        afterPack,
         appId: selectedFlavor.appId,
         productName: selectedFlavor.productName,
         artifactName: `${selectedFlavor.artifactPrefix}-\${version}-\${arch}.\${ext}`,

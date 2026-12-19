@@ -168,6 +168,7 @@ import {
     cloudSignInLoopbackHostCreate,
     cloudSignInLoopbackRequestValid,
 } from "./cloudSignInLoopback";
+import { supervisorAccessCreate } from "./supervisorAccess";
 import { supervisorHostCreate } from "./supervisorHost";
 import {
     happyExternalLinkUrl,
@@ -555,21 +556,39 @@ function processUser(): string {
 /**
  * Happy's runner: the happy-supervisor binary, run hidden as the signed-in
  * user while the app runs, one link per Happy Cloud server this computer was
- * set up for. Nothing runs until the person sets this computer up once.
+ * set up for. Each process starts locked until the native host grants access.
  */
 const supervisorHost = supervisorHostCreate({
     root: join(app.getPath("userData"), "supervisor"),
+    access: supervisorAccessCreate(join(app.getPath("userData"), "supervisor", "access"), () => {
+        if (desktopWindowsHidden || quitting || !runtime) return undefined;
+        // On macOS an agent may ask while the app has no open window.
+        const window = windowLifecycle.get() ?? windowSynchronize(runtime.get());
+        if (window.isMinimized()) window.restore();
+        return window;
+    }),
     fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
     env: process.env,
     platform: process.platform,
-    arch: process.arch,
+    resources: app.isPackaged
+        ? process.resourcesPath
+        : join(import.meta.dirname, "..", ".context", "resources"),
     uid: process.getuid?.(),
     sessions: serverSessions,
     servers: () => happyCloud.direct.servers(),
     computerName: hostname(),
     user: processUser(),
 });
+let computerMenuServers = "";
 supervisorHost.subscribe(() => {
+    const names = supervisorHost
+        .get()
+        .links.map((entry) => entry.connectionId)
+        .join(",");
+    if (names !== computerMenuServers) {
+        computerMenuServers = names;
+        if (runtime) applicationMenuInstall(runtime.get());
+    }
     const window = windowLifecycle.get();
     if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
     window.webContents.send(desktopIpc.happyCloudSupervisorChanged, supervisorHost.get());
@@ -2009,6 +2028,17 @@ function applicationMenuInstall(snapshot: ReturnType<DesktopRuntime["get"]>): vo
             direction,
         } satisfies DesktopNavigationStep);
     };
+    const computers = supervisorHost.get().links.map(({ connectionId }) => ({
+        label: `${happyCloudServerNameOf(connectionId)}…`,
+        click: () =>
+            void supervisorHost
+                .review(connectionId)
+                .catch(() => console.error("Happy couldn't reset computer access.")),
+    }));
+    const permissions: MenuItemConstructorOptions = {
+        label: "Computer access",
+        submenu: computers.length ? computers : [{ label: "No connected servers", enabled: false }],
+    };
     const template: MenuItemConstructorOptions[] = [
         process.platform === "darwin"
             ? {
@@ -2020,6 +2050,7 @@ function applicationMenuInstall(snapshot: ReturnType<DesktopRuntime["get"]>): vo
                   role: "appMenu",
                   submenu: [
                       { role: "about" },
+                      permissions,
                       { type: "separator" },
                       { role: "services" },
                       { type: "separator" },
@@ -2034,7 +2065,12 @@ function applicationMenuInstall(snapshot: ReturnType<DesktopRuntime["get"]>): vo
                   // The services/hide roles above exist only on macOS; other
                   // platforms put quit under an ordinary first menu.
                   label: applicationName,
-                  submenu: [{ role: "about" }, { type: "separator" }, { role: "quit" }],
+                  submenu: [
+                      { role: "about" },
+                      permissions,
+                      { type: "separator" },
+                      { role: "quit" },
+                  ],
               },
         ...(desktopFlavor.kind === "local-web"
             ? []

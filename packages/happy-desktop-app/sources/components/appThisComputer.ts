@@ -174,14 +174,6 @@ export function appThisComputerSettingsState(
                 : computer.error
                   ? { kind: "failed", error: computer.error }
                   : { kind: "off" };
-        case "installing":
-            return {
-                kind: "working",
-                label:
-                    state.progress === null
-                        ? "Downloading"
-                        : `Downloading ${String(Math.round(state.progress * 100))}%`,
-            };
         case "starting":
             return { kind: "working", label: "Starting" };
         case "joining":

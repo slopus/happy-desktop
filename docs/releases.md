@@ -57,6 +57,23 @@ boots the newest Agent on the release's channel: stable for a stable Desktop, th
 newest stable or preview for a preview. Report completion of a combined release after each
 requested workflow and any required matching Agent version are verified.
 
+Desktop ships its personal computer supervisor inside the native app. The build
+hook in `packages/happy-desktop-electron/build/bundle-supervisor.mjs` pins the
+source commit. Land that commit in `slopus/happy-supervisor` before building on
+CI. Packaging needs Git, tar and Rust with Cargo. It compiles the locked binary
+for the target architecture before signing the app. An adjacent `happy-supervisor`
+checkout can supply the same commit for local builds. Use `pnpm --dir
+packages/happy-desktop-electron build:supervisor` to prepare a development build.
+The app never fetches or switches supervisor versions at runtime. A renderer
+release cannot change the executable or the native permission prompt.
+
+Deploy the matching Cluster support before distributing Desktop. Both ends
+require the personal access protocol to run commands or open ports. Users can
+review or reset a decision in the native **Happy → Computer access** menu. A
+reset stops active commands and ports for that server. Approval is scoped to
+the signed-in member and the registered computer. Permanent denial survives
+removing and re-adding the computer for that member.
+
 When a fix in the release came from someone outside the team, end the notes with a
 `## Thanks` section: one line per person, their linked `@login`, what they gave, and the
 issue or pull request. GitHub notifies everyone a release mentions, so include it only when

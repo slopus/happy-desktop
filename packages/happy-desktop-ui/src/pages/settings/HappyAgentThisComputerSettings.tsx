@@ -90,7 +90,7 @@ export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSett
                 : props.error;
     return (
         <HappyAgentSettingsSection
-            description="Your agents can work on this computer while Happy is open, and you can import the AI sign-ins and keys found here."
+            description="Happy asks for permission the first time a server needs this computer. Review or reset access in the Happy menu under Computer access."
             title="This computer"
         >
             <Box
