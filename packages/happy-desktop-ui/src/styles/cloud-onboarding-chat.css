@@ -41,7 +41,28 @@
 .happy-cloud-chat__scroll {
     position: absolute;
     inset: 0;
-    mask-image: linear-gradient(to bottom, transparent, black 24px);
+    /*
+     * Faded under the window's top edge, and under the controls the screen
+     * around it may stand in the top-right corner (their width and height
+     * from the window's edges, set on an ancestor), so whatever scrolls up
+     * under them on a narrow window goes before it meets them. The bar's own
+     * lane at the right edge stays whole. With no corner set, no more fades.
+     */
+    mask-image:
+        linear-gradient(to bottom, transparent, black 24px),
+        linear-gradient(
+            to left,
+            black var(--happy-scrollbar-track),
+            transparent var(--happy-scrollbar-track),
+            transparent var(--happy-cloud-chat-corner-width, -24px),
+            black calc(var(--happy-cloud-chat-corner-width, -24px) + 24px)
+        ),
+        linear-gradient(
+            to bottom,
+            transparent var(--happy-cloud-chat-corner-height, -24px),
+            black calc(var(--happy-cloud-chat-corner-height, -24px) + 24px)
+        );
+    mask-composite: intersect, add;
     display: flex;
     flex-direction: column-reverse;
     /* Reversed, so once the conversation fills the window it scrolls and
@@ -51,6 +72,8 @@
     /* The bar's room is kept on both sides from the start, so the column
        stands on the same centre before and after the bar comes. */
     scrollbar-gutter: stable both-edges;
+    /* The window's height, for the room the answers may take. */
+    container-type: size;
 }
 
 /*
@@ -340,11 +363,58 @@
     justify-content: flex-start;
 }
 
+/*
+ * Answers that outgrow the room left under the question scroll in their own
+ * area, so the question they answer stays in view however many there are or
+ * however long they read. The room is the window's height less the dock's
+ * lift, its room, foot and field (112px), and 128px for a three-line question
+ * under the top fade.
+ *
+ * The lane reaches out by what its answers paint past their boxes (a 4px
+ * focus ring over them, 16px of shadow under them, and 8px of either beside
+ * them, past the bar's lane on each side), and the answers take that room
+ * back inside, so they stand exactly where they would without it.
+ */
+.happy-cloud-chat__slot[data-slot="options"] {
+    margin: -4px -16px -16px;
+}
+
+.happy-cloud-chat__answers {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-height: calc(max(44px, 100cqh - 240px - max(0px, 50cqh - 320px)) + 20px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    /* Tab brings an answer in whole, its ring and shadow with it. */
+    scroll-padding-block: 4px 16px;
+    scrollbar-gutter: stable both-edges;
+}
+
 .happy-cloud-chat__options {
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
+    padding: 4px 8px 16px;
+}
+
+/* A long answer wraps inside its pill at its own size; one line is the same 44px pill. */
+.happy-cloud-chat__option.happy-button[data-size="large"] {
+    max-width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding-block: 11px;
+    border-radius: 22px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.happy-cloud-chat__option .happy-button__content,
+.happy-cloud-chat__option .happy-button__label {
+    flex-shrink: 1;
+    min-width: 0;
+    text-align: center;
 }
 
 /* Once Complete is tapped: what is being opened, in Complete's place and of its height. */

@@ -683,22 +683,30 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                         </>
                                     ) : null}
                                     {input.kind === "options" && slot === "options" ? (
+                                        // More answers than the room under the question scroll here.
                                         <div
-                                            className="happy-cloud-chat__options"
-                                            role="group"
-                                            aria-label="Answers"
+                                            className="happy-cloud-chat__answers"
+                                            data-happy-desktop-ui="cloud-chat-answers"
                                         >
-                                            {input.options.map((option) => (
-                                                <Button
-                                                    className="happy-cloud-chat__option"
-                                                    key={option.id}
-                                                    onClick={() => props.onOptionPick(option.id)}
-                                                    size="large"
-                                                    variant="secondary"
-                                                >
-                                                    {option.label}
-                                                </Button>
-                                            ))}
+                                            <div
+                                                className="happy-cloud-chat__options"
+                                                role="group"
+                                                aria-label="Answers"
+                                            >
+                                                {input.options.map((option) => (
+                                                    <Button
+                                                        className="happy-cloud-chat__option"
+                                                        key={option.id}
+                                                        onClick={() =>
+                                                            props.onOptionPick(option.id)
+                                                        }
+                                                        size="large"
+                                                        variant="secondary"
+                                                    >
+                                                        {option.label}
+                                                    </Button>
+                                                ))}
+                                            </div>
                                         </div>
                                     ) : null}
                                     {input.kind === "theme" && slot === "theme" ? (

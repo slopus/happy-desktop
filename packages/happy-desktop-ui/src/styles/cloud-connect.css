@@ -104,6 +104,17 @@
     app-region: no-drag;
 }
 
+/* The corner's room from the window's edges (one 36px button, or two 4px
+   apart), which the onboarding chat fades its transcript under. */
+.happy-cloud-connect__window {
+    --happy-cloud-chat-corner-width: 52px;
+    --happy-cloud-chat-corner-height: 48px;
+}
+
+.happy-cloud-connect__window:has(> .happy-cloud-connect__corner .happy-cloud-connect__close) {
+    --happy-cloud-chat-corner-width: 92px;
+}
+
 .happy-cloud-connect__corner .happy-button {
     border-radius: var(--happy-radius-pill);
     color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
