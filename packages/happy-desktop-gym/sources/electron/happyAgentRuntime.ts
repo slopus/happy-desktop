@@ -136,6 +136,10 @@ class LocalHappyAgentRuntime implements StartedHappyAgentRuntime {
             await gymRunProfileWrite(this.#paths, {
                 ...environmentCreate(this.#paths, this.#inference),
                 HAPPY_AGENT_SERVER_SOCKET_PATH: this.endpoint,
+                // The login shell needs both paths to select the synthetic agent exactly.
+                ...(this.#agent.memberToken
+                    ? { HAPPY_AGENT_SERVER_TOKEN_PATH: this.tokenPath }
+                    : {}),
             });
             if (this.#agent.memberToken)
                 await writeFile(this.tokenPath, this.token, { mode: 0o600 });
