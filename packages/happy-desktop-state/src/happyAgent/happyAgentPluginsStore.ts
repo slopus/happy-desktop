@@ -173,6 +173,19 @@ export interface HappyAgentPluginInstall {
  */
 export type HappyAgentPluginKind = "integration" | "feature";
 
+/**
+ * Whose an integration's installations are. `teamOnly` is always the whole
+ * team's and `privateOnly` always the installer's own; `team` is the team's
+ * and `private` the installer's own unless the installer chooses otherwise.
+ */
+export type HappyAgentPluginSharing = "teamOnly" | "team" | "private" | "privateOnly";
+
+/**
+ * Whose one installation is: the whole team's, or the reader's own, which
+ * only their agents use. Another member's own is never listed.
+ */
+export type HappyAgentPluginOwner = "team" | "me";
+
 /** One plugin the server offers, installed or not. */
 export interface HappyAgentPlugin {
     /** The store's own key for it; pass it back unchanged, never read into. */
@@ -192,6 +205,11 @@ export interface HappyAgentPlugin {
     readonly authMethods: readonly HappyAgentPluginAuthMethod[];
     /** Whether it may be installed again while installed. */
     readonly multiInstance: boolean;
+    /**
+     * Whose its installations are, and whether the installer may choose; null
+     * for a feature, always the reader's own, and a Happy Agent's plugins.
+     */
+    readonly sharing: HappyAgentPluginSharing | null;
     /** Why this server cannot install it, in plain words; null when it can. */
     readonly installRefusal: string | null;
     /** `cluster` for a Happy Agent plugin from its cluster's own catalog rather than the public one. */
@@ -259,6 +277,8 @@ export interface HappyAgentPluginInstallation {
     readonly pluginId: string;
     /** A `feature` installation is the reader's own, never another member's. */
     readonly kind: HappyAgentPluginKind;
+    /** The team's, or the reader's own, which they set up and remove without managing plugins. */
+    readonly owner: HappyAgentPluginOwner;
     /** The plugin's name, or its ID once the server stops offering it. */
     readonly name: string;
     /** Counts installations of one plugin from 1; never reused. */
@@ -333,6 +353,22 @@ export class HappyAgentPluginFieldsError extends UserError {
 }
 
 /**
+ * A setup the server accepted that goes on: send the form again, with the
+ * same values, and with what each field's message asks for, by its key.
+ * Not a refusal: the messages are instructions, such as the login code a
+ * service just sent.
+ */
+export class HappyAgentPluginNextStepError extends UserError {
+    constructor(
+        message: string,
+        readonly fields: ReadonlyMap<string, string>,
+    ) {
+        super(message, "next_step");
+        this.name = "HappyAgentPluginNextStepError";
+    }
+}
+
+/**
  * A setup the server accepted, whose provider signs people in: it goes on
  * with the sign-in method `methodId`.
  */
@@ -354,13 +390,17 @@ export class HappyAgentPluginSignInRequiredError extends UserError {
 export interface HappyAgentPluginsStore {
     get(): HappyAgentPluginsSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Installs one plugin and answers the new installation's ID. */
-    pluginInstall(pluginId: string): Promise<string>;
+    /**
+     * Installs one plugin, for the team or as the reader's own as `owner`
+     * says, else as its `sharing` says, and answers the new installation's ID.
+     */
+    pluginInstall(pluginId: string, owner?: HappyAgentPluginOwner): Promise<string>;
     /** Removes an installation with its secrets; one already gone counts as removed. */
     installationRemove(installationId: string): Promise<void>;
     /**
      * Signs an installation in with a fields method. Refused fields reject
-     * with `HappyAgentPluginFieldsError`; a provider that signs people in
+     * with `HappyAgentPluginFieldsError`, a form that goes on with
+     * `HappyAgentPluginNextStepError`; a provider that signs people in
      * rejects with `HappyAgentPluginSignInRequiredError`, naming the sign-in
      * to start next.
      */
@@ -480,6 +520,21 @@ function statusRead(status: unknown, reason: unknown): HappyAgentPluginInstallat
 /** A server older than feature plugins names no kind; every plugin it offers is an integration. */
 function kindRead(value: unknown): HappyAgentPluginKind {
     return value === "feature" ? "feature" : "integration";
+}
+
+function sharingRead(value: unknown): HappyAgentPluginSharing | null {
+    switch (value) {
+        case "team_only":
+            return "teamOnly";
+        case "team":
+            return "team";
+        case "private":
+            return "private";
+        case "private_only":
+            return "privateOnly";
+        default:
+            return null;
+    }
 }
 
 function numberOr(value: unknown, fallback: number): number {
@@ -709,6 +764,7 @@ export function happyAgentPluginsStoreCreate(deps: {
             }),
             // The person has a feature or does not.
             multiInstance: kind === "integration",
+            sharing: kind === "integration" ? sharingRead(plugin.sharing) : null,
             installRefusal: null,
             catalog: null,
             install: installRead(plugin.install),
@@ -770,6 +826,8 @@ export function happyAgentPluginsStoreCreate(deps: {
             id,
             pluginId,
             kind: kindRead(entry.kind),
+            // Another member's own is never listed, so an owner is always the reader.
+            owner: textOrNull(entry.ownerUserId) === null ? "team" : "me",
             name: textOrNull(entry.pluginName) ?? pluginId,
             ordinal: typeof entry.ordinal === "number" ? entry.ordinal : 1,
             label: textOrNull(entry.label),
@@ -926,10 +984,11 @@ export function happyAgentPluginsStoreCreate(deps: {
                 timer = undefined;
             };
         },
-        pluginInstall: (pluginId) =>
+        pluginInstall: (pluginId, owner) =>
             write(async () => {
                 const answer = await deps.request("POST", "v0/plugins/installations", {
                     plugin: pluginId,
+                    ...(owner === undefined ? {} : { private: owner === "me" }),
                 });
                 const id = textOrNull(recordOf(recordOf(answer)?.installation)?.id);
                 if (id === null) throw new UserError("The server's answer had no installation.");
@@ -961,17 +1020,21 @@ export function happyAgentPluginsStoreCreate(deps: {
                             throw new HappyAgentPluginSignInRequiredError(error.message, next);
                     }
                     const fields =
-                        error instanceof HappyCloudRequestRefusal && error.code === "invalid_fields"
+                        error instanceof HappyCloudRequestRefusal &&
+                        (error.code === "invalid_fields" || error.code === "next_step")
                             ? recordOf(recordOf(error.body)?.fields)
                             : undefined;
                     if (!fields) throw error;
+                    const messages = new Map(
+                        Object.entries(fields).flatMap(([key, message]) =>
+                            typeof message === "string" ? [[key, message] as const] : [],
+                        ),
+                    );
+                    if (error instanceof HappyCloudRequestRefusal && error.code === "next_step")
+                        throw new HappyAgentPluginNextStepError(error.message, messages);
                     throw new HappyAgentPluginFieldsError(
                         error instanceof Error ? error.message : "Some fields were refused.",
-                        new Map(
-                            Object.entries(fields).flatMap(([key, message]) =>
-                                typeof message === "string" ? [[key, message] as const] : [],
-                            ),
-                        ),
+                        messages,
                     );
                 }
             }),

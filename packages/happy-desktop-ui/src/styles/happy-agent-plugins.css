@@ -1464,3 +1464,44 @@
     gap: 12px;
     min-height: 28px;
 }
+
+/* ---- Private --------------------------------------------------------- */
+
+/* A name and the tag beside it: the name shortens, the tag stays whole. */
+.happy-plugin-store-row__title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* A plugin that is the installer's own, or an installation that is the reader's. */
+.happy-plugin-private-tag {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--input-background);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.happy-plugin-configure__method:disabled {
+    cursor: default;
+}
+
+.happy-plugin-configure__method:disabled .happy-plugin-configure__method-name,
+.happy-plugin-configure__method:disabled .happy-plugin-configure__radio {
+    opacity: 0.5;
+}
+
+/* On a featured card's artwork, in the card's own ink. */
+.happy-plugin-store-feature__foot .happy-plugin-private-tag {
+    background: color-mix(in srgb, currentcolor 16%, transparent);
+    color: inherit;
+}

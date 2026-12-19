@@ -1148,6 +1148,7 @@ export {
     HappyAgentPluginPage,
     HappyAgentPluginSetup,
     type HappyAgentPluginPageProps,
+    type HappyAgentPluginSetupNextStep,
     type HappyAgentPluginSetupOutcome,
     type HappyAgentPluginSetupRefusal,
     type HappyAgentPluginSignInRequired,

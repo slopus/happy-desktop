@@ -98,6 +98,8 @@ function pluginProject(entry: AvailablePlugin): HappyAgentPlugin {
         authRequired: false,
         authMethods: [],
         multiInstance: entry.multiInstance,
+        // The machine's, with nobody to choose between.
+        sharing: null,
         installRefusal: entry.installable
             ? null
             : (entry.reason ?? "This machine can't install this version."),
@@ -122,6 +124,8 @@ function installationsProject(
                 id: entry.id,
                 pluginId: key,
                 kind: "integration",
+                // On the machine, never one member's own.
+                owner: "team",
                 name: entry.name || entry.pluginId,
                 ordinal,
                 label: null,
