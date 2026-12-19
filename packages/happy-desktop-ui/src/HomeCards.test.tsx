@@ -9,7 +9,7 @@ const CARDS: readonly HomeCardItem[] = [
         id: "audit-deps",
         title: "Audit a dependency before you add it",
         text: "Check one package for maintenance, licences and known vulnerabilities, and say whether it is safe to adopt.",
-        icon: { kind: "text", text: "🔍" },
+        icon: { kind: "emoji", emoji: "🔍" },
         actionLabel: "Audit the dependency",
     },
     {
@@ -22,7 +22,7 @@ const CARDS: readonly HomeCardItem[] = [
         id: "notes",
         title: "Write release notes",
         text: "Group the changes.",
-        icon: { kind: "text", text: "📝" },
+        icon: { kind: "emoji", emoji: "📝" },
         actionLabel: "Write release notes",
     },
 ];
@@ -202,3 +202,79 @@ it(
         await vi.waitFor(() => expect(getComputedStyle(header).visibility).toBe("hidden"));
     },
 );
+
+it(
+    "paints a picture's ThumbHash, transparency kept, under it until it loads",
+    { timeout: 90000 },
+    async () => {
+        const view = createRenderer();
+        view.render(
+            () => (
+                <HomeCards
+                    cards={[
+                        {
+                            ...CARDS[1]!,
+                            icon: {
+                                kind: "image",
+                                url: "data:,",
+                                thumbhash: "JReFDQQ5KOd4d3J/51CAhYAIB1d3iIB3WA==",
+                            },
+                        },
+                    ]}
+                    onAction={() => undefined}
+                />
+            ),
+            { width: 640, height: 120 },
+        );
+        await view.ready();
+        const icon = view.$('[data-happy-desktop-ui="home-card-icon"]').element as HTMLElement;
+        expect(icon.dataset.kind).toBe("image");
+        expect(icon.style.backgroundImage).toMatch(/^url\("data:image\/png;base64,/u);
+        expect(icon.querySelector("img")?.getAttribute("src")).toBe("data:,");
+        // The ThumbHash keeps alpha: the decoded placeholder has transparent corners.
+        const placeholder = new Image();
+        placeholder.src = icon.style.backgroundImage.slice(5, -2);
+        await placeholder.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = placeholder.width;
+        canvas.height = placeholder.height;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(placeholder, 0, 0);
+        expect(context.getImageData(0, 0, 1, 1).data[3]).toBeLessThan(64);
+        const center = context.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+        expect(center[3]).toBeGreaterThan(192);
+        expect(getComputedStyle(icon.querySelector("img")!).visibility).toBe("hidden");
+    },
+);
+
+it("shows the picture once it loads, and lets its placeholder go", { timeout: 90000 }, async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 8;
+    canvas.height = 8;
+    canvas.getContext("2d")!.fillRect(0, 0, 8, 8);
+    const url = canvas.toDataURL("image/png");
+    const view = createRenderer();
+    view.render(
+        () => (
+            <HomeCards
+                cards={[
+                    {
+                        ...CARDS[1]!,
+                        icon: {
+                            kind: "image",
+                            url,
+                            thumbhash: "JReFDQQ5KOd4d3J/51CAhYAIB1d3iIB3WA==",
+                        },
+                    },
+                ]}
+                onAction={() => undefined}
+            />
+        ),
+        { width: 640, height: 120 },
+    );
+    await view.ready();
+    const icon = view.$('[data-happy-desktop-ui="home-card-icon"]').element as HTMLElement;
+    await vi.waitFor(() => expect(icon.dataset.loaded).toBe(""));
+    expect(icon.style.backgroundImage).toBe("");
+    expect(getComputedStyle(icon.querySelector("img")!).visibility).toBe("visible");
+});

@@ -14,14 +14,23 @@ const AUDIT = {
     id: "audit-deps",
     title: "Audit a dependency",
     text: "Check one package for risk",
-    icon: "🔍",
+    emoji: "🔍",
+    image: null,
     action: { label: "Audit the dependency" },
 };
 const GRINDERS = {
     id: "grinders",
     title: "Compare grinders",
     text: "Burr size and price",
-    icon: "https://example.com/grinder.png",
+    emoji: null,
+    image: {
+        url: "/v0/home-cards/images/abc123",
+        digest: "abc123",
+        mime: "image/png",
+        width: 512,
+        height: 512,
+        thumbhash: "5faBHQg5gIyLhrhYiHB5B1iHCEiIh4CHSA==",
+    },
     action: { label: "Build grinder comparison" },
 };
 
@@ -71,6 +80,7 @@ function created(
     });
     const store = happyAgentHomeCardsStoreCreate({
         request,
+        endpoint: "https://cloud.example/",
         ...(sync ? { sync } : {}),
         ...(onReadFailure ? { onReadFailure } : {}),
     });
@@ -83,9 +93,9 @@ afterEach(() => {
 });
 
 describe("home cards", () => {
-    it("reads the cards in the server's order, with emoji and picture icons", async () => {
+    it("reads the cards in the server's order: a picture under the server, an emoji, or nothing", async () => {
         const { store } = created(() => ({
-            cards: [AUDIT, GRINDERS, { ...AUDIT, id: "x", icon: null }],
+            cards: [AUDIT, GRINDERS, { ...AUDIT, id: "x", emoji: null }],
         }));
         store.subscribe(() => undefined);
         await vi.waitFor(() => expect(store.get().cards).toHaveLength(3));
@@ -94,14 +104,20 @@ describe("home cards", () => {
                 id: "audit-deps",
                 title: "Audit a dependency",
                 text: "Check one package for risk",
-                icon: { kind: "text", text: "🔍" },
+                icon: { kind: "emoji", emoji: "🔍" },
                 actionLabel: "Audit the dependency",
             },
             {
                 id: "grinders",
                 title: "Compare grinders",
                 text: "Burr size and price",
-                icon: { kind: "image", url: "https://example.com/grinder.png" },
+                icon: {
+                    kind: "image",
+                    url: "https://cloud.example/v0/home-cards/images/abc123?v=abc123",
+                    thumbhash: "5faBHQg5gIyLhrhYiHB5B1iHCEiIh4CHSA==",
+                    width: 512,
+                    height: 512,
+                },
                 actionLabel: "Build grinder comparison",
             },
             {

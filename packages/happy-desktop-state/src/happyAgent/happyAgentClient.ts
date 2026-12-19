@@ -2079,6 +2079,7 @@ export function happyAgentWorkspaceClientCreate(
                 return undefined;
             homeCardsStore ??= happyAgentHomeCardsStoreCreate({
                 request,
+                endpoint: deps.client.endpoint,
                 sync: deps.connection.sync,
                 onReadFailure: (error) =>
                     console.warn(`Home cards were not read: ${error.message}`),

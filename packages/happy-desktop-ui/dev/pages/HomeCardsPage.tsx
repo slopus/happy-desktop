@@ -4,7 +4,7 @@ import { HomeCards } from "../../src/HomeCards";
 import { ThemeScope, type ThemeMode } from "../../src/ThemeScope";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 import { taskCreationSpecimen } from "./HappyAgentCreateTaskBlueprintPage";
-import { HOME_CARDS } from "./homeCardsFixtures";
+import { HOME_CARDS, HOME_CARDS_LOADING } from "./homeCardsFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-413";
@@ -121,6 +121,27 @@ export function HomeCardsPage() {
                         mode,
                     )}
                     <DimensionRule label="card 64px · 12px inset · mark 40px · radius 24px, picture 12px · title 15/20 bold · text 13/18" />
+                </Specimen>
+            ))}
+            {MODES.map((mode) => (
+                <Specimen
+                    detail={`${mode} · a picture still loading: its ThumbHash, transparency kept, in the picture's place · an emoji and no icon beside it`}
+                    key={`loading-${mode}`}
+                    label={`Picture loading · ${mode}`}
+                    number={next()}
+                    stage="surface"
+                >
+                    {column(
+                        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+                            <HomeCards cards={HOME_CARDS_LOADING.slice(1, 2)} onAction={noop} />
+                            <HomeCards
+                                cards={HOME_CARDS_LOADING.slice(1, 2)}
+                                defaultExpanded
+                                onAction={noop}
+                            />
+                        </div>,
+                        mode,
+                    )}
                 </Specimen>
             ))}
             {MODES.map((mode) => (

@@ -1,10 +1,14 @@
 import { useState, type CSSProperties } from "react";
 import { Button } from "./Button";
+import { thumbhashDataUrl } from "./thumbhashDataUrl";
 
-/** What a home card wears beside its title: an emoji or short text, or a picture. */
+/**
+ * What a home card wears beside its title: an emoji, or a picture painted
+ * over its ThumbHash, transparency kept, until the picture loads.
+ */
 export type HomeCardIcon =
-    | { readonly kind: "text"; readonly text: string }
-    | { readonly kind: "image"; readonly url: string };
+    | { readonly kind: "emoji"; readonly emoji: string }
+    | { readonly kind: "image"; readonly url: string; readonly thumbhash: string };
 
 /** One suggestion, as the home screen shows it. */
 export interface HomeCardItem {
@@ -33,19 +37,38 @@ export interface HomeCardsProps {
 /** How many cards peek out from behind the first while the stack is closed. */
 const PEEK_MAX = 2;
 
+/**
+ * The card's mark. A picture is painted over its ThumbHash, transparency kept,
+ * and shown only once it has loaded, when the placeholder goes; one that does
+ * not load leaves the placeholder.
+ */
 function HomeCardMark(props: { readonly icon: HomeCardIcon | undefined }) {
     const icon = props.icon;
+    // The picture's own address, so a new picture starts over its own placeholder.
+    const [loadedUrl, setLoadedUrl] = useState<string | undefined>(undefined);
+    const loaded = icon?.kind === "image" && loadedUrl === icon.url;
+    const placeholder =
+        icon?.kind === "image" && icon.thumbhash && !loaded
+            ? thumbhashDataUrl(icon.thumbhash)
+            : undefined;
     return (
         <span
             aria-hidden="true"
             className="happy-home-cards__icon"
             data-happy-desktop-ui="home-card-icon"
             data-kind={icon?.kind ?? "none"}
+            data-loaded={loaded ? "" : undefined}
+            style={placeholder ? { backgroundImage: `url("${placeholder}")` } : undefined}
         >
             {icon?.kind === "image" ? (
-                <img alt="" draggable={false} src={icon.url} />
-            ) : icon?.kind === "text" ? (
-                icon.text
+                <img
+                    alt=""
+                    draggable={false}
+                    onLoad={() => setLoadedUrl(icon.url)}
+                    src={icon.url}
+                />
+            ) : icon?.kind === "emoji" ? (
+                icon.emoji
             ) : null}
         </span>
     );

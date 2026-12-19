@@ -132,6 +132,18 @@
     line-height: 40px;
 }
 
+/* A picture's ThumbHash is painted under it until it loads, in the same
+   rounded square, and the picture covers it. */
+.happy-home-cards__icon[data-kind="image"] {
+    border-radius: 12px;
+    background-position: center;
+    background-size: cover;
+}
+
+.happy-home-cards__card .happy-home-cards__icon[data-kind="image"] {
+    border-radius: 8px;
+}
+
 .happy-home-cards__icon[data-kind="none"] {
     display: none;
 }
@@ -142,6 +154,12 @@
     height: 100%;
     border-radius: 12px;
     object-fit: cover;
+}
+
+/* Hidden until it has loaded, so a picture on its way or one that failed
+   leaves its ThumbHash, never a broken-image mark. */
+.happy-home-cards__icon:not([data-loaded]) img {
+    visibility: hidden;
 }
 
 .happy-home-cards__card .happy-home-cards__icon img {
