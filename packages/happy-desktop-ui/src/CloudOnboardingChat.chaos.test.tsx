@@ -36,7 +36,10 @@ import { testDepthCount } from "./testing/testDepth";
  *   - confirming an answer on its way moves nothing;
  *   - no two messages, hints or the lane overlap;
  *   - the transcript scrolls only by its own glide on to a new batch or
- *     answer, never back, and by no more in a frame than that glide can.
+ *     answer, never back, and by no more in a frame than that glide can;
+ *   - once Complete is tapped the chat holds still until it is taken away:
+ *     the same Complete stands in the same place, spinning, and nothing
+ *     comes in its place or under it (no "Opening…" line, no other page).
  *
  * Messages, hints and the lane are read where they stand in the transcript,
  * so its own scroll is judged on its own; the dock is read in the window,
@@ -139,6 +142,18 @@ const inTranscript = (edges: { top: number; bottom: number }, scroll: number) =>
     top: edges.top + scroll,
     bottom: edges.bottom + scroll,
 });
+
+/** Complete, whether it spins, and the words its lane shows besides. */
+const completeRead = (chat: HTMLElement) => {
+    const node = chat.querySelector<HTMLElement>(".happy-cloud-chat__complete");
+    const lane = chat.querySelector<HTMLElement>('[data-happy-desktop-ui="cloud-chat-lane"]');
+    return {
+        node,
+        busy: node?.dataset.loading !== undefined,
+        // What the lane says besides Complete's own label: nothing may come in its place.
+        words: (lane?.textContent ?? "").replace("Complete", "").trim(),
+    };
+};
 
 const scrollOf = (chat: HTMLElement): Frame["scroll"] => {
     const scroll = chat.querySelector<HTMLElement>(".happy-cloud-chat__scroll")!;
@@ -523,7 +538,14 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
                 ]);
         }
         if (model.complete && !model.complete.busy)
-            list.push(["complete", () => show({ ...model, complete: { busy: true } })]);
+            // Tapped, the text field goes with everything else that answers.
+            list.push([
+                "complete",
+                () => {
+                    const { composer: _composer, ...rest } = model;
+                    show({ ...rest, complete: { busy: true } });
+                },
+            ]);
         list.push([
             model.trouble ? "recovered" : "trouble",
             () => {
@@ -544,11 +566,26 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
     };
 
     const frames: Frame[] = [];
+    // Complete as it stood when tapped: its node, and the words its lane shows.
+    let completing: ReturnType<typeof completeRead> | undefined;
     let settledFrom: number | undefined;
     let settledChange: string | undefined;
     const problems: string[] = [];
     const sample = async (change?: string, resized = 0) => {
         const at = await frame();
+        if (completing) {
+            const now = completeRead(chat);
+            if (now.node !== completing.node)
+                problems.push(
+                    `Complete was replaced after it was tapped (${change ?? "no change"})`,
+                );
+            else if (!now.busy)
+                problems.push(
+                    `Complete stopped spinning after it was tapped (${change ?? "no change"})`,
+                );
+            if (now.words !== completing.words)
+                problems.push(`the chat said "${now.words}" after Complete was tapped`);
+        }
         frames.push({
             at,
             boxes: read(chat),
@@ -581,6 +618,7 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
             continue;
         }
         apply();
+        if (change === "complete") completing = completeRead(chat);
         const start = frames.length;
         await sample(change);
         // Often the next change comes before this one has settled.
@@ -591,6 +629,33 @@ const chaos = async (seed: number, steps: number, size: { width: number; height:
             settledChange = change;
             problems.push(...checkSettled(frames.slice(settledFrom - 1), settledChange));
         }
+    }
+    // Every run ends as a chat does: the agent's last words with Complete,
+    // then Complete tapped, after which the chat holds still.
+    if (!model.complete) {
+        const { composer: _composer, error: _error, ...rest } = model;
+        show({
+            ...rest,
+            messages: [
+                ...model.messages.map((message) =>
+                    message.sending ? { ...message, sending: undefined } : message,
+                ),
+                { id: id("a"), role: "agent", text: SHORT },
+            ] as CloudOnboardingChatMessage[],
+            working: false,
+            input: { kind: "none" },
+            complete: {},
+        });
+        await sample("agent");
+        for (let wait = 0; wait < 24; wait += 1) await sample();
+    }
+    if (!model.complete?.busy) {
+        const { composer: _composer, ...rest } = model;
+        show({ ...rest, complete: { busy: true } });
+        completing = completeRead(chat);
+        if (!completing.node || !completing.busy)
+            problems.push("Complete did not spin when tapped");
+        await sample("complete");
     }
     for (let wait = 0; wait < 30; wait += 1) await sample();
     skyless.remove();

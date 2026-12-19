@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import {
-    HAPPY_CLOUD_ONBOARDING_CHAT_LANDING,
     happyCloudOnboardingChatCards,
     type AppearanceStore,
     type HappyCloudOnboardingChatCard,
@@ -145,10 +144,8 @@ export function appCloudOnboardingChatProps(
                   },
               }
             : {}),
-        // Once tapped it says what opens next, until the server's own surface takes over.
-        ...(chat.status === "completable" || over
-            ? { complete: { busy: over, opening: HAPPY_CLOUD_ONBOARDING_CHAT_LANDING } }
-            : {}),
+        // Once tapped it spins, the chat standing until the Chief of Staff's conversation is ready.
+        ...(chat.status === "completable" || over ? { complete: { busy: over } } : {}),
         ...(chat.error ? { error: { message: chat.error.message } } : {}),
         ...(chat.trouble ? { trouble: chat.trouble } : {}),
         ...(back ? { back: { onSelect: back } } : {}),

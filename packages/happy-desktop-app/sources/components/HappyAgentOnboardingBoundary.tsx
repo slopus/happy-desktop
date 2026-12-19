@@ -163,13 +163,10 @@ export function HappyAgentOnboardingBoundary(props: {
     // naming its Chief of Staff, happens in that bot's chat.
     if (!happyAgentOnboardingCovers(snapshot)) return props.children;
     // The chat stands in the setup's place while it is open, and once
-    // Complete is tapped, saying what opens, until the server's own surface
-    // takes the window in one cross-fade.
-    if (
-        chatStore &&
-        chat &&
-        (snapshot.state?.chat?.status === "open" || chat.completing || chat.completed !== undefined)
-    ) {
+    // completed, its Complete spinning, until the Chief of Staff's
+    // conversation is ready under it: the window then cross-fades from the
+    // chat straight into it, with no page between.
+    if (chatStore && chat && (snapshot.state?.chat?.status === "open" || snapshot.chatLanding)) {
         const setup = {
             welcome: props.welcome,
             onboarding: props.store,

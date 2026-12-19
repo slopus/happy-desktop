@@ -3,9 +3,6 @@ import type {
     HappyCloudOnboardingChatItem,
 } from "./happyCloudOnboardingChatApi.js";
 
-/** Said in Complete's place once it is tapped: where the window goes next. */
-export const HAPPY_CLOUD_ONBOARDING_CHAT_LANDING = "Opening your Chief of Staff…";
-
 /** How a step's card under an agent message stands, from the transcript alone. */
 export type HappyCloudOnboardingChatCard = {
     readonly gate: string;

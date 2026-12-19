@@ -15,7 +15,6 @@ import {
     type CloudOnboardingChatThemeId,
 } from "./CloudOnboardingChatThemes";
 import { OnboardingSky } from "./OnboardingSky";
-import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
 import type { ThemeCrossfadeFrom } from "./themeCrossfade";
@@ -90,11 +89,11 @@ export interface CloudOnboardingChatProps {
     /** The text field, while the chat takes text; its place is kept without it. */
     readonly composer?: CloudOnboardingChatComposer;
     /**
-     * The chat can be completed: Complete stands in the dock's lane, over the
-     * text field. `busy` once it was tapped; `opening` then says, in
-     * Complete's place, what is being opened.
+     * The chat can be completed: Complete stands in the lane under the
+     * agent's last words. `busy` once it was tapped: it spins in its place,
+     * and the chat stands as it is until what it opens is ready under it.
      */
-    readonly complete?: { readonly busy?: boolean; readonly opening?: string };
+    readonly complete?: { readonly busy?: boolean };
     /** What went wrong, inline; `retry` offers Try again. */
     readonly error?: { readonly message: string; readonly retry?: boolean };
     /**
@@ -882,12 +881,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                             themes={input.themes}
                                         />
                                     ) : null}
-                                    {props.complete?.busy && props.complete.opening ? (
-                                        <p className="happy-cloud-chat__opening" role="status">
-                                            <Spinner size={16} tone="muted" />
-                                            <span>{props.complete.opening}</span>
-                                        </p>
-                                    ) : props.complete && slot === "complete" ? (
+                                    {props.complete && slot === "complete" ? (
                                         <Button
                                             autoFocus
                                             className="happy-cloud-chat__complete"

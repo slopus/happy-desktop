@@ -285,29 +285,38 @@ wraps anywhere.
 
 ## After Complete
 
-Tapping Complete puts "Opening your Chief of Staff…" with a spinner in
-Complete's place, at its height. **The same chat stands exactly like that**,
-its transcript and its dock where they were, while the server takes its real
-name, connects, finishes its setup and starts the Chief of Staff's
-conversation. Then the window cross-fades once from the sky to that
-conversation (`windowCrossfade`: the new window fades in over the old one,
-which stays whole under it), in the look the person picked. No setup page,
-no empty chat and no second copy of the transcript stands in between.
+Tapping Complete makes it spin in its place, as on iOS; nothing else is said.
+**The same chat stands exactly like that**, its transcript and its dock where
+they were, while the server takes its real name, connects, finishes its setup
+and starts the Chief of Staff's conversation. Once that conversation is ready
+under it, the window cross-fades once from the chat straight into it
+(`windowCrossfade`: the new window fades in over the old one, which stays
+whole under it), in the look the person picked. No "Opening…" line, no Chief
+of Staff intro, no home screen, no empty chat and no second copy of the
+transcript stands in between. `CloudOnboardingChat.chaos.test.tsx` ends every
+run by tapping Complete and fails if Complete is replaced, stops spinning, or
+anything is said in its lane after.
 
-- The chat is the connect screen's own, kept on screen over the server it
-  opened (`landing` in `desktopCloudConnectStore`). The server is entered and
-  selected under it, and says when it has something to show
-  (`servers.landed`): its workspace, setup finished and the first prompt
-  gone. Completing the chat finishes the setup on the server a moment later,
-  so the gates are read again and what the window knew before counts for
-  nothing; a step still open 3s after is one the server left for the person,
-  and is shown. A server that says neither within 30s is shown as it is.
+- The chat that ran on the account API is the connect screen's own, kept on
+  screen over the server it opened (`landing` in `desktopCloudConnectStore`).
+  The server is entered and selected under it, and says when it has something
+  to show (`servers.landed`): its workspace, setup finished and the Chief of
+  Staff's conversation open. Completing the chat finishes the setup on the
+  server a moment later, so the gates are read again and what the window knew
+  before counts for nothing; a step still open 3s after is one the server
+  left for the person, and is shown.
+- The chat that ran on the server's own API (a computer signed in to the
+  server alone, as one signed in from a phone is) stands in the server's own
+  setup cover (`HappyAgentOnboardingBoundary`) the same way, held by the
+  onboarding store's `chatLanding` until nothing else covers the server.
+- **At most 10s.** A server that is not ready by then is shown as it is. The
+  Chief of Staff's intro page shows only where starting it failed, with why.
 - The chat leaving and the workspace coming are one cross-fade: changes of
   the window asked for at the same moment are drawn as one.
 - A step the server still asks for after the chat is shown by the server's
   own setup, on its usual pages. The window remembers that the chat was
-  completed here (`desktopCloudOnboardingChatCompleted`), so the Chief of
-  Staff's first prompt goes by itself instead of waiting on its intro page.
+  completed here, so the Chief of Staff's first prompt goes by itself
+  instead of waiting on its intro page.
 - The agent's face stands beside its messages in the chat as it does
   afterwards and on the phone: the server's `avatar`.
 
@@ -330,13 +339,13 @@ The Desktop app, hidden, through `gymElectronLaunch`, 1280×836, against a
 local happy-cluster with scripted agent turns: the whole chat from sign-in to
 the Chief of Staff's conversation, read on every painted frame (about 6,000).
 
-|                                                                    |                                                                        |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| The dock's foot in the window                                      | 737.5 on every frame                                                   |
-| The dock's left edge                                               | 344 on every frame                                                     |
-| The chat after Complete                                            | the same chat, its rows and "Opening…" unchanged, until one cross-fade |
-| A card's DOM nodes over its life                                   | 1 each, over 7 state changes                                           |
-| Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)            |
+|                                                                    |                                                                               |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| The dock's foot in the window                                      | 737.5 on every frame                                                          |
+| The dock's left edge                                               | 344 on every frame                                                            |
+| The chat after Complete                                            | the same chat, its rows and Complete spinning unchanged, until one cross-fade |
+| A card's DOM nodes over its life                                   | 1 each, over 7 state changes                                                  |
+| Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
 Card sizes, light and dark, in every state: computer 556×233, AI and code
 556×289, phone 556×352, the others 556×233. The dock is 100px with one line in its field;

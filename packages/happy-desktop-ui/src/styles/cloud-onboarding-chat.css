@@ -337,20 +337,6 @@
     min-width: 0;
 }
 
-/* Once Complete is tapped: what is being opened, in Complete's place and of its height. */
-.happy-cloud-chat__opening {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 10px;
-    height: 44px;
-    margin: 0;
-    color: var(--onboarding-muted);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 22px;
-}
-
 @keyframes happy-cloud-chat-answer {
     from {
         opacity: 0;

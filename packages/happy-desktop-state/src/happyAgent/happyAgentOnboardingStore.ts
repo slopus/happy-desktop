@@ -206,6 +206,14 @@ export interface HappyAgentOnboardingSnapshot {
      * `current` gate.
      */
     readonly flow?: HappyAgentOnboardingFlow;
+    /**
+     * The onboarding chat was completed here, and stands over the server
+     * until the Chief of Staff's conversation is ready under it: the window
+     * then cross-fades from the chat straight into it. It ends sooner where
+     * starting the Chief of Staff fails, or a step is still asked for, and
+     * after `CHAT_LANDING_MS` at most.
+     */
+    readonly chatLanding?: true;
     /** The Chief of Staff's intro, the page onboarding ends on. */
     readonly chiefIntro?: HappyAgentOnboardingChiefIntro;
     readonly covered?: boolean;
@@ -221,7 +229,7 @@ export interface HappyAgentOnboardingSnapshot {
  * a member still has to do. Nothing is decided before the first read.
  */
 export function happyAgentOnboardingCovers(snapshot: HappyAgentOnboardingSnapshot): boolean {
-    if (snapshot.covered || snapshot.chiefIntro) return true;
+    if (snapshot.covered || snapshot.chiefIntro || snapshot.chatLanding) return true;
     // The onboarding chat stands in the setup's place until it is completed.
     if (snapshot.state?.chat?.status === "open") return true;
     if (snapshot.flow) return snapshot.flow.screen !== "away";
@@ -337,6 +345,8 @@ const COMPLETE_OWED_RETRY_MIN_MS = 2_000;
 const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
 /** How long the intro waits for the started conversation to open before giving the window back. */
 const CHIEF_OPEN_LIMIT_MS = 30_000;
+/** The longest a completed onboarding chat stands over its server waiting for the Chief of Staff. */
+const CHAT_LANDING_MS = 10_000;
 
 /** Release the read queue even if a disconnected transport ignores cancellation. */
 async function bounded<T>(
@@ -607,7 +617,13 @@ export function happyAgentOnboardingStoreCreate(
         if (walk.covered && walk.answer && walk.screen.kind !== "landing")
             send({ type: "settled" });
         const flow = flowOf();
-        const { flow: _previous, chiefIntro: _intro, pluginDialog, ...rest } = next;
+        const {
+            flow: _previous,
+            chiefIntro: _intro,
+            chatLanding: _landing,
+            pluginDialog,
+            ...rest
+        } = next;
         const chiefIntro = chiefIntroOf(next.state);
         // GitHub sent the person back connected: the dialog that sent them there is done.
         const gate = flow?.current;
@@ -616,11 +632,29 @@ export function happyAgentOnboardingStoreCreate(
             pluginDialog.waiting &&
             gate?.kind === "plugins" &&
             gate.plugins.some((entry) => entry.id === HAPPY_AGENT_PLUGIN_GITHUB && entry.active);
+        // A chat completed here lands once the server reads completed: on the
+        // Chief of Staff's conversation, where nothing else covers the server;
+        // on the intro, where starting the Chief of Staff failed; or on a step
+        // the server still asks for.
+        if (chatLanding && next.state?.chat?.status === "completed") {
+            const asked =
+                flow?.screen === "walking" &&
+                flow.current !== undefined &&
+                (flow.current.blocking ||
+                    (flow.current.status !== "done" && flow.current.status !== "skipped"));
+            const ready =
+                !walk.covered &&
+                !chiefIntro &&
+                (!flow || flow.screen === "away") &&
+                (next.state.completed || next.state.member?.completed === true);
+            if (asked || ready || chiefIntro?.error) chatLandingEnd();
+        }
         snapshot = {
             ...rest,
             covered: walk.covered,
             ...(flow ? { flow } : {}),
             ...(chiefIntro ? { chiefIntro } : {}),
+            ...(chatLanding ? { chatLanding: true as const } : {}),
             ...(pluginDialog && !connected ? { pluginDialog } : {}),
         };
         poll();
@@ -722,6 +756,14 @@ export function happyAgentOnboardingStoreCreate(
     // The server's onboarding chat, once asked for, and whether it was completed here.
     let chat: HappyCloudOnboardingChatStore | undefined;
     let chatCompletedHere = false;
+    // The completed chat standing over the server, and its cap.
+    let chatLanding = false;
+    let chatLandingTimer: ReturnType<typeof setTimeout> | undefined;
+    function chatLandingEnd(): void {
+        chatLanding = false;
+        clearTimeout(chatLandingTimer);
+        chatLandingTimer = undefined;
+    }
     function pollStop() {
         clearTimeout(gatePoll);
         inferencePollDelay = undefined;
@@ -1452,7 +1494,15 @@ export function happyAgentOnboardingStoreCreate(
                 server: { id: "", name: "", displayName: "" },
                 onOutput(output) {
                     // Completed here: the Chief of Staff's first prompt goes by itself.
-                    if (output.type === "chatCompleted") chatCompletedHere = true;
+                    if (output.type === "chatCompleted") {
+                        chatCompletedHere = true;
+                        chatLanding = true;
+                        chatLandingTimer = setTimeout(() => {
+                            chatLandingEnd();
+                            publish(snapshot);
+                        }, CHAT_LANDING_MS);
+                        publish(snapshot);
+                    }
                     // Completed, or the sign-in ended: the server says where setup stands now.
                     refresh();
                 },
@@ -1615,6 +1665,7 @@ export function happyAgentOnboardingStoreCreate(
             disposed = true;
             stop();
             chat?.presenceUpdate(false);
+            chatLandingEnd();
             mobile[Symbol.dispose]();
             computer[Symbol.dispose]();
             cardBonus?.[Symbol.dispose]();

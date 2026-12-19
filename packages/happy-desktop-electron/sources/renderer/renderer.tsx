@@ -2860,7 +2860,7 @@ if (cloudWebJoinOpened) {
         // How long the window may take to hear that a server's sign-in ended.
         const CLOUD_SERVER_LEFT_WAIT_MS = 5_000;
         // How long a completed onboarding chat may stand over its server.
-        const CLOUD_CHAT_LANDING_WAIT_MS = 30_000;
+        const CLOUD_CHAT_LANDING_WAIT_MS = 10_000;
         // How long its server may take to finish the setup the chat completed.
         const CLOUD_CHAT_STEPS_WAIT_MS = 3_000;
         const cloudServerOpen = (connectionId: string, joined?: boolean): void => {
