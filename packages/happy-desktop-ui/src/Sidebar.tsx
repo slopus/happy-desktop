@@ -3616,9 +3616,12 @@ export function Sidebar(props: SidebarProps) {
             if (!content) return;
             if (viewport.scrollTop <= 0) content.style.removeProperty("min-height");
             else
+                // Never past the end the rows already reach: an elastic
+                // overscroll reports an offset beyond it, and holding that
+                // would let the rows scroll up forever.
                 content.style.setProperty(
                     "min-height",
-                    `${String(viewport.scrollTop + viewport.clientHeight)}px`,
+                    `${String(Math.min(viewport.scrollTop + viewport.clientHeight, viewport.scrollHeight))}px`,
                 );
         };
         // Which rows are on screen, reported once per frame and only when it changed.
