@@ -70,13 +70,31 @@ export type QuoteSourcesDock = {
      * away from it, or by itself, carrying the passage somewhere else.
      */
     readonly scrolled: (byReader: boolean) => void;
+    /** Whether its reply editor is open over the transcript. */
+    readonly editing: boolean;
 };
+
+/** The marker a message body carries, naming its message, when its words can be quoted. */
+export const QUOTE_SOURCE_ATTRIBUTE = "data-happy-quote-source";
 
 export type QuoteSources = {
     /** Called by a dock as it draws; the cleanup detaches it. */
     dockAttach(dock: QuoteSourcesDock): () => void;
     dock(): QuoteSourcesDock | undefined;
-    /** A message body drawn, or `null` once it is gone. */
+    /** The transcript whose message bodies the quotes are found in; the cleanup lets it go. */
+    rootAttach(root: Element): () => void;
+    /**
+     * Whether anything is quoted or being quoted here: a quote waiting in the
+     * draft, the reply editor open, or the Quote control up. Until then nothing watches the
+     * transcript's pointer or scrolling.
+     */
+    active(): boolean;
+    /** The Quote control over a selection, shown or hidden; shown, it makes this view active. */
+    controlSet(shown: boolean): void;
+    controlShown(): boolean;
+    /** Called each time `active` changes; the cleanup stops it. */
+    activeWatch(listener: (active: boolean) => void): () => void;
+    /** A message body drawn, or `null` once it is gone; nothing is done unless it was quoted. */
     bodyDrawn(messageId: string, body: Element | null): void;
     /** A quote's row in the composer, lit while its passage is pointed at. */
     rowAttach(quoteId: string, row: HTMLElement): () => void;
@@ -185,7 +203,10 @@ type HighlightsFromPoint = (
 
 /** One conversation view's quote passages; created once per view. */
 export function quoteSourcesCreate(): QuoteSources {
-    const bodies = new Map<string, Element>();
+    let root: Element | undefined;
+    const watchers = new Set<(active: boolean) => void>();
+    let wasActive = false;
+    let control = false;
     const rows = new Map<string, HTMLElement>();
     const ranges = new Map<string, Range>();
     /**
@@ -200,8 +221,26 @@ export function quoteSourcesCreate(): QuoteSources {
     let painted: readonly Range[] = [];
     let paintedFocus: Range | undefined;
 
-    const bind = (quote: QuoteSourceQuote): void => {
-        const body = quote.source && bodies.get(quote.source.messageId);
+    const active = (): boolean => control || quotes.length > 0 || dock?.editing === true;
+    const activeNotify = (): void => {
+        const now = active();
+        if (now === wasActive) return;
+        wasActive = now;
+        for (const watcher of [...watchers]) watcher(now);
+    };
+
+    /**
+     * The drawn body of a quoted message. Looked up only for a quote, so a
+     * transcript with nothing quoted keeps no record of its bodies at all.
+     */
+    const bodyOf = (quote: QuoteSourceQuote): Element | undefined =>
+        (quote.source &&
+            root?.querySelector(
+                `[${QUOTE_SOURCE_ATTRIBUTE}="${CSS.escape(quote.source.messageId)}"]`,
+            )) ??
+        undefined;
+
+    const bind = (quote: QuoteSourceQuote, body = bodyOf(quote)): void => {
         const range = body && quoteRangeAt(body, quote.source!.start, quote.source!.end);
         if (range && quoteTextMatches(range.toString(), quote.text)) {
             ranges.set(quote.id, range);
@@ -223,8 +262,8 @@ export function quoteSourcesCreate(): QuoteSources {
 
     /** The whole message a quote came from, while it is drawn. */
     const messageRangeOf = (quote: QuoteSourceQuote): Range | undefined => {
-        const body = quote.source && bodies.get(quote.source.messageId);
-        if (!body?.isConnected) return undefined;
+        const body = bodyOf(quote);
+        if (!body) return undefined;
         const range = body.ownerDocument.createRange();
         range.selectNodeContents(body);
         return range;
@@ -259,6 +298,7 @@ export function quoteSourcesCreate(): QuoteSources {
             if (focused[by] !== undefined && !next.some((quote) => quote.id === focused[by]))
                 focused[by] = undefined;
         paint();
+        activeNotify();
     };
 
     /** Where a quote points: its passage, or the message it came from once that is gone. */
@@ -271,29 +311,49 @@ export function quoteSourcesCreate(): QuoteSources {
         dockAttach(next) {
             dock = next;
             quotesSet(next.quotes);
+            activeNotify();
             return () => {
                 if (dock !== next) return;
                 dock = undefined;
                 // A dock drawing again attaches before this runs; one that is
-                // gone leaves no passages marked.
+                // gone leaves no passages marked and no editor open. A dock
+                // with nothing quoted has nothing to let go.
+                if (quotes.length === 0 && !next.editing) return;
                 queueMicrotask(() => {
-                    if (dock === undefined) quotesSet([]);
+                    if (dock !== undefined) return;
+                    quotesSet([]);
+                    activeNotify();
                 });
             };
         },
         dock: () => dock,
+        rootAttach(next) {
+            root = next;
+            // Quotes kept from before the transcript was drawn find their passages now.
+            if (quotes.length > 0) paint();
+            return () => {
+                if (root === next) root = undefined;
+            };
+        },
+        active,
+        controlSet(shown) {
+            if (control === shown) return;
+            control = shown;
+            activeNotify();
+        },
+        controlShown: () => control,
+        activeWatch(listener) {
+            watchers.add(listener);
+            return () => void watchers.delete(listener);
+        },
         bodyDrawn(messageId, body) {
-            if (body === null) {
-                bodies.delete(messageId);
-                return;
-            }
-            bodies.set(messageId, body);
+            if (body === null || quotes.length === 0) return;
             const drawn = quotes.filter(
                 (quote) => quote.source?.messageId === messageId && !live(ranges.get(quote.id)),
             );
             for (const quote of drawn) missed.delete(quote.id);
             if (drawn.length === 0) return;
-            for (const quote of drawn) bind(quote);
+            for (const quote of drawn) bind(quote, body);
             paint();
         },
         rowAttach(quoteId, row) {
@@ -312,8 +372,11 @@ export function quoteSourcesCreate(): QuoteSources {
             if (ranges.size === 0) return undefined;
             // Where the engine can say which highlights lie under a point, a
             // point over none of them costs nothing more.
-            const fromPoint = (CSS.highlights as { highlightsFromPoint?: HighlightsFromPoint })
-                .highlightsFromPoint;
+            const fromPoint =
+                typeof CSS !== "undefined" && "highlights" in CSS
+                    ? (CSS.highlights as { highlightsFromPoint?: HighlightsFromPoint })
+                          .highlightsFromPoint
+                    : undefined;
             if (fromPoint) {
                 const staged = CSS.highlights.get(STAGED_HIGHLIGHT);
                 const hits = fromPoint.call(CSS.highlights, x, y);
