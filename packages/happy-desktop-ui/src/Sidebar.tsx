@@ -2526,128 +2526,163 @@ function SidebarRow({
                         marks
                     ))(
                     <>
-                        <span
-                            aria-label={
-                                props.rename ? `Rename ${props.rename.initialValue}` : undefined
-                            }
-                            aria-multiline={props.rename ? false : undefined}
-                            className={
-                                props.rename
-                                    ? "happy-sidebar__item-label happy-sidebar__item-rename"
-                                    : "happy-sidebar__item-label"
-                            }
-                            contentEditable={props.rename ? "plaintext-only" : undefined}
-                            data-escape-own={props.rename ? "" : undefined}
-                            data-happy-desktop-ui="sidebar-item-label"
-                            onBlur={
-                                props.rename
-                                    ? (event) => renameFinish(event.currentTarget.textContent ?? "")
-                                    : undefined
-                            }
-                            onClick={props.rename ? (event) => event.stopPropagation() : undefined}
-                            onContextMenu={
-                                props.rename ? (event) => event.stopPropagation() : undefined
-                            }
-                            onPointerDown={
-                                props.rename ? (event) => event.stopPropagation() : undefined
-                            }
-                            onPaste={
-                                props.rename
-                                    ? (event) => {
-                                          event.preventDefault();
-                                          // insertText preserves the browser's undo history for single-line paste.
-                                          document.execCommand(
-                                              "insertText",
-                                              false,
-                                              event.clipboardData
-                                                  .getData("text/plain")
-                                                  .replace(/[\r\n]+/g, " "),
-                                          );
-                                      }
-                                    : undefined
-                            }
-                            onKeyDown={
-                                props.rename
-                                    ? (event) => {
-                                          event.stopPropagation();
-                                          if (event.nativeEvent.isComposing) return;
-                                          if (event.key === "Enter" || event.key === "Escape") {
-                                              event.preventDefault();
-                                              if (event.repeat) return;
-                                              renameRestoreFocus.current = true;
-                                              renameFinish(
-                                                  event.key === "Enter"
-                                                      ? (event.currentTarget.textContent ?? "")
-                                                      : undefined,
-                                              );
-                                          }
-                                      }
-                                    : undefined
-                            }
-                            ref={props.rename ? renameLabelRef : undefined}
-                            role={props.rename ? "textbox" : undefined}
-                            suppressContentEditableWarning={props.rename !== undefined}
-                            tabIndex={props.rename ? 0 : undefined}
-                            // A name ends in an ellipsis when the row's marks need
-                            // its room, and names that share a prefix then read
-                            // alike, so the whole name stays a hover away.
-                            title={
-                                props.rename || props.tooltip !== undefined
-                                    ? undefined
-                                    : item().label
-                            }
-                        >
-                            {/* The row's own colour, with a near-white band wiping through
+                        {((name: ReactNode) =>
+                            /* Outside the lanes the name takes the row's free space,
+                               so what it carries after it would be pushed to the far
+                               edge beside the row's report. The name and its marks
+                               share one run instead, and the run takes the space. */
+                            !lanes && (item().mark || item().tag || item().voiceFocus) ? (
+                                <span
+                                    className="happy-sidebar__item-name"
+                                    data-happy-desktop-ui="sidebar-item-name"
+                                >
+                                    {name}
+                                </span>
+                            ) : (
+                                name
+                            ))(
+                            <>
+                                <span
+                                    aria-label={
+                                        props.rename
+                                            ? `Rename ${props.rename.initialValue}`
+                                            : undefined
+                                    }
+                                    aria-multiline={props.rename ? false : undefined}
+                                    className={
+                                        props.rename
+                                            ? "happy-sidebar__item-label happy-sidebar__item-rename"
+                                            : "happy-sidebar__item-label"
+                                    }
+                                    contentEditable={props.rename ? "plaintext-only" : undefined}
+                                    data-escape-own={props.rename ? "" : undefined}
+                                    data-happy-desktop-ui="sidebar-item-label"
+                                    onBlur={
+                                        props.rename
+                                            ? (event) =>
+                                                  renameFinish(
+                                                      event.currentTarget.textContent ?? "",
+                                                  )
+                                            : undefined
+                                    }
+                                    onClick={
+                                        props.rename
+                                            ? (event) => event.stopPropagation()
+                                            : undefined
+                                    }
+                                    onContextMenu={
+                                        props.rename
+                                            ? (event) => event.stopPropagation()
+                                            : undefined
+                                    }
+                                    onPointerDown={
+                                        props.rename
+                                            ? (event) => event.stopPropagation()
+                                            : undefined
+                                    }
+                                    onPaste={
+                                        props.rename
+                                            ? (event) => {
+                                                  event.preventDefault();
+                                                  // insertText preserves the browser's undo history for single-line paste.
+                                                  document.execCommand(
+                                                      "insertText",
+                                                      false,
+                                                      event.clipboardData
+                                                          .getData("text/plain")
+                                                          .replace(/[\r\n]+/g, " "),
+                                                  );
+                                              }
+                                            : undefined
+                                    }
+                                    onKeyDown={
+                                        props.rename
+                                            ? (event) => {
+                                                  event.stopPropagation();
+                                                  if (event.nativeEvent.isComposing) return;
+                                                  if (
+                                                      event.key === "Enter" ||
+                                                      event.key === "Escape"
+                                                  ) {
+                                                      event.preventDefault();
+                                                      if (event.repeat) return;
+                                                      renameRestoreFocus.current = true;
+                                                      renameFinish(
+                                                          event.key === "Enter"
+                                                              ? (event.currentTarget.textContent ??
+                                                                    "")
+                                                              : undefined,
+                                                      );
+                                                  }
+                                              }
+                                            : undefined
+                                    }
+                                    ref={props.rename ? renameLabelRef : undefined}
+                                    role={props.rename ? "textbox" : undefined}
+                                    suppressContentEditableWarning={props.rename !== undefined}
+                                    tabIndex={props.rename ? 0 : undefined}
+                                    // A name ends in an ellipsis when the row's marks need
+                                    // its room, and names that share a prefix then read
+                                    // alike, so the whole name stays a hover away.
+                                    title={
+                                        props.rename || props.tooltip !== undefined
+                                            ? undefined
+                                            : item().label
+                                    }
+                                >
+                                    {/* The row's own colour, with a near-white band wiping through
                         it. Busy is a passing state, so it may not restyle the name:
                         an unread row is already heavier and darker than its
                         neighbours, and painting the name again here would stack a
                         second emphasis on top of one the row had already earned.
                         Only the travelling band is new. */}
-                            {props.rename ? (
-                                props.rename.initialValue
-                            ) : shimmerLabel() ? (
-                                <ShimmerText sweep="sheen" tone="inherit">
-                                    {item().label}
-                                </ShimmerText>
-                            ) : (
-                                item().label
-                            )}
-                        </span>
-                        {item().mark ? (
-                            // The row's own `title` precedent: a bubble would be clipped
-                            // by the list's scrollport and drawn under the next row.
-                            <span
-                                aria-label={item().mark!.label}
-                                className="happy-sidebar__item-mark"
-                                data-happy-desktop-ui="sidebar-item-mark"
-                                data-testid="sidebar-item-mark"
-                                role="img"
-                                title={[item().mark!.label, item().mark!.detail]
-                                    .filter(Boolean)
-                                    .join("\n")}
-                            >
-                                <Icon name={item().mark!.icon} size={12} />
-                            </span>
-                        ) : null}
-                        {item().tag ? (
-                            <span
-                                className="happy-sidebar__item-tag"
-                                data-happy-desktop-ui="sidebar-item-tag"
-                                data-testid="sidebar-item-tag"
-                            >
-                                {item().tag}
-                            </span>
-                        ) : null}
-                        {item().voiceFocus ? (
-                            <span
-                                aria-label="Voice focus"
-                                className="happy-sidebar__item-voice"
-                                data-happy-desktop-ui="sidebar-item-voice"
-                                role="img"
-                            >
-                                <Icon name="mic" size={12} />
-                            </span>
-                        ) : null}
+                                    {props.rename ? (
+                                        props.rename.initialValue
+                                    ) : shimmerLabel() ? (
+                                        <ShimmerText sweep="sheen" tone="inherit">
+                                            {item().label}
+                                        </ShimmerText>
+                                    ) : (
+                                        item().label
+                                    )}
+                                </span>
+                                {item().mark ? (
+                                    // The row's own `title` precedent: a bubble would be clipped
+                                    // by the list's scrollport and drawn under the next row.
+                                    <span
+                                        aria-label={item().mark!.label}
+                                        className="happy-sidebar__item-mark"
+                                        data-happy-desktop-ui="sidebar-item-mark"
+                                        data-testid="sidebar-item-mark"
+                                        role="img"
+                                        title={[item().mark!.label, item().mark!.detail]
+                                            .filter(Boolean)
+                                            .join("\n")}
+                                    >
+                                        <Icon name={item().mark!.icon} size={12} />
+                                    </span>
+                                ) : null}
+                                {item().tag ? (
+                                    <span
+                                        className="happy-sidebar__item-tag"
+                                        data-happy-desktop-ui="sidebar-item-tag"
+                                        data-testid="sidebar-item-tag"
+                                    >
+                                        {item().tag}
+                                    </span>
+                                ) : null}
+                                {item().voiceFocus ? (
+                                    <span
+                                        aria-label="Voice focus"
+                                        className="happy-sidebar__item-voice"
+                                        data-happy-desktop-ui="sidebar-item-voice"
+                                        role="img"
+                                    >
+                                        <Icon name="mic" size={12} />
+                                    </span>
+                                ) : null}
+                            </>,
+                        )}
                         {props.shortcut && props.shortcutAlwaysVisible ? (
                             <KeyCap
                                 className="happy-sidebar__item-shortcut"

@@ -1430,6 +1430,27 @@
     flex: none;
 }
 
+/* Outside the lanes, a name and the marks it carries after it — a lock, a tag,
+   the voice microphone — share one run that takes the row's free space, so the
+   marks follow the name rather than the row's far edge. */
+.happy-sidebar__item-name {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-sidebar__item-name > .happy-sidebar__item-label {
+    flex: 0 1 auto;
+    text-overflow: ellipsis;
+    mask-image: none;
+}
+
+.happy-sidebar__item-name > :not(.happy-sidebar__item-label) {
+    flex: none;
+}
+
 .happy-sidebar__item-main > .happy-sidebar__item-activity {
     margin: 0;
 }
