@@ -1215,12 +1215,6 @@ export interface HappyAgentFileComments {
 
 const FILE_COMMENTS_IDLE: HappyAgentFileComments = { comments: [] };
 
-/** The notes a draft was sent with, by checkout and note. */
-interface FileCommentsSubmitted {
-    readonly groupId: HappyAgentGroupId | undefined;
-    readonly ids: ReadonlySet<HappyAgentCommentId>;
-}
-
 /**
  * Why a file a reference named could not be opened: the path as it was
  * written, and what the checkout said. Held until the reader puts it away or
@@ -4369,50 +4363,19 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     /**
-     * The notes a draft is sent with: the checkout they are about and which
-     * ones, read when it is submitted, since the reader may write more or
-     * address another checkout before the send completes.
-     */
-    const fileCommentsSubmitted = (
-        attachments: readonly ComposerAttachment[],
-    ): FileCommentsSubmitted | undefined =>
-        attachments.some((attachment) => attachment.kind === "reviewComments")
-            ? {
-                  groupId: addressedGroupId,
-                  ids: new Set(fileComments.comments.map((comment) => comment.id)),
-              }
-            : undefined;
-
-    /**
-     * The notes went with a message that was sent, so they are spent; notes
-     * written since, or about another checkout, stay.
+     * The notes went with a message that was sent, so they are spent.
      *
      * The draft that carried them clears itself on confirmation, but a send
      * from a group opens the conversation it created before it returns, and
      * that new draft was built while the notes were still waiting. Projecting
      * again is what takes the spent chip back out of it.
      */
-    const fileCommentsSpend = (submitted: FileCommentsSubmitted | undefined): void => {
-        if (submitted === undefined) return;
-        const unspent = (notes: HappyAgentFileComments): HappyAgentFileComments => ({
-            ...notes,
-            comments: notes.comments.filter((comment) => !submitted.ids.has(comment.id)),
-        });
-        if (submitted.groupId === addressedGroupId) {
-            if (!fileComments.comments.some((comment) => submitted.ids.has(comment.id))) return;
-            fileComments = unspent(fileComments);
-            fileCommentsProject();
-            recompute();
-            return;
-        }
-        // Put aside when the reader addressed another checkout mid-send.
-        if (submitted.groupId === undefined) return;
-        const held = fileCommentsHeld.get(submitted.groupId);
-        if (held === undefined) return;
-        const next = unspent(held);
-        if (next.comments.length === 0 && next.draft === undefined)
-            fileCommentsHeld.delete(submitted.groupId);
-        else fileCommentsHeld.set(submitted.groupId, next);
+    const fileCommentsSpend = (attachments: readonly ComposerAttachment[]): void => {
+        if (!attachments.some((attachment) => attachment.kind === "reviewComments")) return;
+        if (fileComments.comments.length === 0) return;
+        fileComments = { ...fileComments, comments: [] };
+        fileCommentsProject();
+        recompute();
     };
 
     /**
@@ -6716,7 +6679,6 @@ export function happyAgentWorkspaceStoreCreate(
                             });
                             return;
                         }
-                        const notes = fileCommentsSubmitted(event.attachments);
                         const submission = composerSubmissions.get(conversationId) ?? {
                             composer: created,
                             pending: 0,
@@ -6847,8 +6809,8 @@ export function happyAgentWorkspaceStoreCreate(
                                         hasAttachment: event.attachments.length > 0,
                                         steering,
                                     });
-                                    // Settled before the notes are spent: taking
-                                    // their chip out changes the draft, which a
+                                    // Confirmed before the quotes leave: taking
+                                    // them out changes the draft, which a
                                     // confirmation would then no longer clear.
                                     created.getState().composerInput({
                                         type: "submissionConfirmed",
@@ -6857,7 +6819,7 @@ export function happyAgentWorkspaceStoreCreate(
                                     created
                                         .getState()
                                         .composerInput({ type: "quotesSent", quoteIds });
-                                    fileCommentsSpend(notes);
+                                    fileCommentsSpend(event.attachments);
                                 }),
                             event.attachments,
                             () => {
@@ -9580,8 +9542,7 @@ export function happyAgentWorkspaceStoreCreate(
                         case "quoteCommentUpdated":
                             attachmentsRemember(groupAttachments, groupId, created);
                             return;
-                        case "textSubmitted": {
-                            const notes = fileCommentsSubmitted(event.attachments);
+                        case "textSubmitted":
                             groupSubmitting(
                                 event.revision,
                                 event.attachments,
@@ -9592,15 +9553,10 @@ export function happyAgentWorkspaceStoreCreate(
                                         event.attachments,
                                         selection,
                                     );
-                                    created.getState().composerInput({
-                                        type: "submissionConfirmed",
-                                        revision: event.revision,
-                                    });
-                                    fileCommentsSpend(notes);
+                                    fileCommentsSpend(event.attachments);
                                 },
                             );
                             return;
-                        }
                         case "commandInvoked": {
                             // Only a submitted draft starts a conversation: a
                             // skill picked from the menu is written into the
