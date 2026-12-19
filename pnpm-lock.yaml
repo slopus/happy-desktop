@@ -597,6 +597,9 @@ importers:
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
+      esbuild:
+        specifier: 0.28.1
+        version: 0.28.1
       pixelmatch:
         specifier: ^7.2.0
         version: 7.2.0

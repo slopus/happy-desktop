@@ -44,6 +44,7 @@ An agent never saves or switches to a theme the person has not seen. First:
 | `contrast --references ios` | The same audit on the real apps' screenshots (`references/`), held against the harness's. `android` too. Exits 1 when the two disagree.       |
 | `dev [theme.json]`          | Live page on `http://127.0.0.1:5199` (`--port`). Reloads when a named file changes. An invalid theme shows its problems in the error overlay. |
 | `build [--out p.html]`      | One self-contained HTML file (`dist/index.html`) with a paste box for a theme or a settings snapshot.                                         |
+| `bundle [--out dir]`        | `shot` and `contrast` as a folder that runs with only Node 22+ and a Chromium (below). Default `dist/standalone`.                             |
 | `check:resolve`             | Checks the resolver against the contract's examples.                                                                                          |
 | `compare android`           | Diffs the Android panel's screens against the app's own renders (below). Exits 1 over the threshold.                                          |
 | `compare ios`               | Diffs the iPhone panel's screens against simulator captures of the app (below). Exits 1 over the threshold.                                   |
@@ -311,6 +312,29 @@ pnpm --dir packages/happy-theme-preview shot --settings packages/happy-theme-pre
 - `references/themes/`: the themes the references were captured with, byte for byte. The
   examples have changed since (Gruvbox Dark failed the audit); `compare` and the Android
   replica's Appearance fixture read these, so the references stay comparable without a recapture.
+
+## Standalone
+
+`bundle` makes the harness a folder an agent can run without this repository: no checkout,
+install or build. It is what the team skill `theme-preview` ships (`/skills/team/theme-preview`).
+
+- `preview.html.br`: the built page, brotli'd (about 3 MB), unpacked on first run. Only what the
+  screens load is kept: `bundle` serves the page with every large data URL turned into a request
+  and every code grammar instrumented, renders every screen of every panel under Light, Dark
+  and the per-platform example, and empties what nothing asked for.
+- `cli/shot.mjs`, `cli/contrast.mjs`: the commands, bundled with esbuild, with Playwright
+  replaced by `cli/standalone/playwrightCdp.ts`, a DevTools client over Node's own WebSocket
+  that takes screenshots as Playwright does (whole-pixel clip, still animations, fonts ready).
+- `maps/`: the apps' maps.
+
+```bash
+node <dir>/cli/shot.mjs theme.json --out .context/theme.png
+```
+
+Chromium is `HAPPY_CHROME` (or `CHROME_PATH`), else Playwright's cache, else a system Chrome or
+Chromium. Every audit screen it renders is pixel-identical to `shot`'s, and the contrast reports
+are the same; only labels that print a file's path differ. Run `bundle` again, and copy the
+folder into the skill, when the page, the apps' screens or the maps change.
 
 ## Known gaps
 
