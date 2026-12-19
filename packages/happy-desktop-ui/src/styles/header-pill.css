@@ -144,3 +144,26 @@
 .happy-header-pill > .happy-tooltip > .happy-copy-button[data-copied] {
     color: var(--success);
 }
+
+/* A wider control than a circle: a pill holding one alone keeps its ends. */
+.happy-header-pill:has(> :is(.happy-private-task-bar, .happy-task-audience):not([data-empty])) {
+    width: auto;
+    padding: var(--happy-header-pill-inset);
+}
+
+/* A private task's controls are the pill's own: round at its control size. */
+.happy-header-pill .happy-private-task-bar .happy-button {
+    height: var(--happy-header-pill-control);
+    border-radius: var(--happy-radius-pill);
+}
+
+.happy-header-pill .happy-private-task-bar .happy-button[data-icon-only] {
+    width: var(--happy-header-pill-control);
+}
+
+/* The Shared | Private choice is a capsule inside the capsule, concentric with
+   its ends. */
+.happy-header-pill .happy-task-audience,
+.happy-header-pill .happy-task-audience__mode {
+    border-radius: var(--happy-radius-pill);
+}

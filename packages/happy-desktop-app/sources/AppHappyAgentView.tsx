@@ -427,6 +427,7 @@ import {
     HappyAgentCreateBotPage,
     HappyAgentCreateTaskPage,
     HappyAgentPrivateTaskBar,
+    TaskAudienceSwitch,
     HappyAgentProjectCloneDialog,
     HappyAgentTaskBrowseDialog,
     filePick,
@@ -1840,25 +1841,6 @@ function taskSidebarItem(
               }),
         ...sidebarActivity(task.conversation.activity),
         ...sidebarUnread([task.conversation]),
-    };
-}
-
-/** A private task's bar over its transcript, with any passing notice under it. */
-function privateTaskNotice(
-    bar: ReactNode | undefined,
-    passing: { readonly notice?: ReactNode },
-): { readonly notice?: ReactNode } {
-    if (bar === undefined) return passing;
-    return {
-        notice:
-            passing.notice === undefined ? (
-                bar
-            ) : (
-                <>
-                    {bar}
-                    {passing.notice}
-                </>
-            ),
     };
 }
 
@@ -10532,7 +10514,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         agentTitles,
     );
     // The task whose own chat is open, which heads its own new-thread page
-    // while it is a draft and wears its privacy over its transcript after.
+    // while it is a draft and wears its privacy in its header after.
     const openTask =
         openGroup === undefined || props.chatId === undefined
             ? undefined
@@ -10559,6 +10541,20 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     ? {}
                     : { selfDestruct: openTaskSelfDestruct })}
                 selfDestructAt={openTask.selfDestructAt ?? null}
+            />
+        ) : undefined;
+    // A draft chooses who can read it in the header, beside the side pane's
+    // toggle: Shared or Private.
+    const openTaskAudience =
+        openTask !== undefined &&
+        openTask.draft === true &&
+        workspace.privateTasksSupported === true ? (
+            <TaskAudienceSwitch
+                {...(availability.online ? {} : { disabled: true })}
+                onChange={(value) =>
+                    props.workspace.taskPrivateUpdate(openTask.id, value === "private")
+                }
+                value={openTask.private === true ? "private" : "shared"}
             />
         ) : undefined;
     // The open chat and every subtask under it: the checkouts any of them
@@ -12128,89 +12124,81 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 onReferenceGroupOpen={referenceGroupOpen}
                 activitySelected={panel.open && panel.activeViewId === "activity"}
                 conversation={conversation}
-                // A private task's bar holds over its transcript, above any
-                // passing notice.
-                {...privateTaskNotice(
-                    openTaskPrivateBar,
-                    workspace.fileOpenFailure === undefined
-                        ? chatPins.failure !== undefined
+                {...(workspace.fileOpenFailure === undefined
+                    ? chatPins.failure !== undefined
+                        ? {
+                              notice: (
+                                  <Banner
+                                      data-testid="pin-failure"
+                                      onDismiss={() => chatPinsStore?.failureDismiss()}
+                                      title="The pin wasn't changed"
+                                      tone="warning"
+                                  >
+                                      {chatPins.failure.message}
+                                  </Banner>
+                              ),
+                          }
+                        : conversation.type === "ready" && conversation.value.reactionFailure
+                          ? {
+                                notice: (
+                                    <Banner
+                                        data-testid="reaction-failure"
+                                        onDismiss={() =>
+                                            props.workspace.reactionFailureDismiss(
+                                                conversation.value
+                                                    .conversationId as HappyAgentSessionId,
+                                            )
+                                        }
+                                        title="Your reaction wasn't changed"
+                                        tone="warning"
+                                    >
+                                        {conversation.value.reactionFailure.message}
+                                    </Banner>
+                                ),
+                            }
+                          : conversation.type === "ready" && conversation.value.messageUnavailable
                             ? {
                                   notice: (
                                       <Banner
-                                          data-testid="pin-failure"
-                                          onDismiss={() => chatPinsStore?.failureDismiss()}
-                                          title="The pin wasn't changed"
+                                          data-testid="message-link-unavailable"
+                                          onDismiss={() =>
+                                              props.workspace.messageUnavailableDismiss()
+                                          }
+                                          title="This message isn't available"
                                           tone="warning"
                                       >
-                                          {chatPins.failure.message}
+                                          It may have been deleted, or you may not have access to
+                                          it.
                                       </Banner>
                                   ),
                               }
-                            : conversation.type === "ready" && conversation.value.reactionFailure
+                            : conversation.type === "ready" && conversation.value.agentNoAccess
                               ? {
                                     notice: (
                                         <Banner
-                                            data-testid="reaction-failure"
-                                            onDismiss={() =>
-                                                props.workspace.reactionFailureDismiss(
-                                                    conversation.value
-                                                        .conversationId as HappyAgentSessionId,
-                                                )
-                                            }
-                                            title="Your reaction wasn't changed"
+                                            data-testid="agent-link-no-access"
+                                            onDismiss={() => props.workspace.agentNoAccessDismiss()}
+                                            title="You don't have access to that agent"
                                             tone="warning"
                                         >
-                                            {conversation.value.reactionFailure.message}
+                                            Its conversation belongs to someone else, or the
+                                            server’s policies keep it from you.
                                         </Banner>
                                     ),
                                 }
-                              : conversation.type === "ready" &&
-                                  conversation.value.messageUnavailable
-                                ? {
-                                      notice: (
-                                          <Banner
-                                              data-testid="message-link-unavailable"
-                                              onDismiss={() =>
-                                                  props.workspace.messageUnavailableDismiss()
-                                              }
-                                              title="This message isn't available"
-                                              tone="warning"
-                                          >
-                                              It may have been deleted, or you may not have access
-                                              to it.
-                                          </Banner>
-                                      ),
-                                  }
-                                : conversation.type === "ready" && conversation.value.agentNoAccess
-                                  ? {
-                                        notice: (
-                                            <Banner
-                                                data-testid="agent-link-no-access"
-                                                onDismiss={() =>
-                                                    props.workspace.agentNoAccessDismiss()
-                                                }
-                                                title="You don't have access to that agent"
-                                                tone="warning"
-                                            >
-                                                Its conversation belongs to someone else, or the
-                                                server’s policies keep it from you.
-                                            </Banner>
-                                        ),
-                                    }
-                                  : {}
-                        : {
-                              notice: (
-                                  <Banner
-                                      data-testid="file-reference-failure"
-                                      onDismiss={() => props.workspace.fileOpenFailureDismiss()}
-                                      title={`Could not open ${workspace.fileOpenFailure.path}`}
-                                      tone="warning"
-                                  >
-                                      {workspace.fileOpenFailure.message}
-                                  </Banner>
-                              ),
-                          },
-                )}
+                              : {}
+                    : {
+                          notice: (
+                              <Banner
+                                  data-testid="file-reference-failure"
+                                  onDismiss={() => props.workspace.fileOpenFailureDismiss()}
+                                  title={`Could not open ${workspace.fileOpenFailure.path}`}
+                                  tone="warning"
+                              >
+                                  {workspace.fileOpenFailure.message}
+                              </Banner>
+                          ),
+                      })}
                 emptyContent={
                     openBot?.systemKey === "chief_of_staff" &&
                     conversation.type === "ready" &&
@@ -12234,8 +12222,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                           ...(openTaskSelfDestruct === undefined
                                               ? {}
                                               : { selfDestruct: openTaskSelfDestruct }),
-                                          onPrivateChange: (next: boolean) =>
-                                              props.workspace.taskPrivateUpdate(openTask.id, next),
                                           onSelfDestructChange: (choice) =>
                                               props.workspace.taskSelfDestructUpdate(
                                                   openTask.id,
@@ -13229,6 +13215,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     text={taskShareLink}
                 />
             ) : null}
+            {openTaskAudience}
+            {openTaskPrivateBar}
         </>
     );
     const peek = place.peek;

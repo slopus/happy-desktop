@@ -6,6 +6,7 @@ import { ConversationView } from "../../src/ConversationView";
 import { HappyAgentCreateTaskPage } from "../../src/HappyAgentCreateTaskPage";
 import type { TaskSelfDestructChoice } from "../../src/taskSelfDestruct";
 import { HappyAgentSessionControls } from "../../src/HappyAgentSessionControls";
+import { TaskAudienceSwitch } from "../../src/TaskAudienceSwitch";
 import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
@@ -128,14 +129,20 @@ function PrivateSpecimen(props: { initial: boolean; selfDestruct?: TaskSelfDestr
         props.selfDestruct ?? "off",
     );
     return (
-        <HappyAgentCreateTaskPage
-            privacy={{
-                private: isPrivate,
-                selfDestruct,
-                onPrivateChange: setPrivate,
-                onSelfDestructChange: setSelfDestruct,
-            }}
-        />
+        <>
+            {/* The choice stands in the task's header in the app. */}
+            <TaskAudienceSwitch
+                onChange={(value) => setPrivate(value === "private")}
+                value={isPrivate ? "private" : "shared"}
+            />
+            <HappyAgentCreateTaskPage
+                privacy={{
+                    private: isPrivate,
+                    selfDestruct,
+                    onSelfDestructChange: setSelfDestruct,
+                }}
+            />
+        </>
     );
 }
 
@@ -206,7 +213,7 @@ export function HappyAgentCreateTaskBlueprintPage() {
                 )}
             </Specimen>
             <Specimen
-                detail="where the server makes private tasks · the Shared | Private choice 16px from the page's top right, Shared by default · the timer's row held, unseen, so the title does not move when the mode changes"
+                detail="where the server makes private tasks · the Shared | Private choice in the header (shown above the page here), Shared by default · the timer's row held, unseen, so the title does not move when the mode changes"
                 label="Private offered, Shared chosen"
                 number="06"
                 stage="app"
@@ -235,7 +242,6 @@ export function HappyAgentCreateTaskBlueprintPage() {
                                 private: true,
                                 selfDestruct: "off",
                                 disabled: true,
-                                onPrivateChange: noop,
                                 onSelfDestructChange: noop,
                             }}
                             submitDisabledReason="Happy Agent is offline. The draft is preserved."

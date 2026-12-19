@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { HappyAgentPrivateTaskBar } from "../../src/HappyAgentPrivateTaskBar";
+import { HeaderPill } from "../../src/HeaderPill";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -10,8 +11,15 @@ const noop = () => {};
 /** A fixed moment, written in a fixed zone, so the page is the same on every machine. */
 const DELETES_AT = Date.UTC(2026, 11, 21, 16, 0);
 
+/** Where the app stands it: in the task's header pill, at the trailing end. */
 function column(width: string, children: ReactNode) {
-    return <div style={{ padding: "24px", width }}>{children}</div>;
+    return (
+        <div style={{ display: "flex", justifyContent: "flex-end", padding: "24px", width }}>
+            <HeaderPill appearance="capsule" label="People and sharing">
+                {children}
+            </HeaderPill>
+        </div>
+    );
 }
 
 export function HappyAgentPrivateTaskBarBlueprintPage() {
@@ -19,7 +27,7 @@ export function HappyAgentPrivateTaskBarBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="What an open private task is, held above its transcript: the lock and Private, when it deletes itself with a menu of the timers, and Delete, which asks once in place."
+            summary="What an open private task is, among its header controls: the lock and Private, the timer menu (its glyph alone until one is set, then when the task goes), and Delete, which asks once in place."
             title="HappyAgentPrivateTaskBar"
         >
             <Specimen
@@ -30,17 +38,15 @@ export function HappyAgentPrivateTaskBarBlueprintPage() {
             >
                 {column(
                     "720px",
-                    <>
-                        <HappyAgentPrivateTaskBar
-                            onDelete={noop}
-                            onSelfDestructChange={noop}
-                            selfDestructAt={null}
-                            selfDestruct="off"
-                            timeZone="UTC"
-                        />
-                        <DimensionRule label="min-height 40 · 12px before the lock, 6px after Delete's frame" />
-                    </>,
+                    <HappyAgentPrivateTaskBar
+                        onDelete={noop}
+                        onSelfDestructChange={noop}
+                        selfDestructAt={null}
+                        selfDestruct="off"
+                        timeZone="UTC"
+                    />,
                 )}
+                <DimensionRule label="28px tall, a header pill's control · no frame of its own" />
             </Specimen>
             <Specimen
                 detail="the time it deletes itself, in the reader's zone · the chosen timer checked in its menu"

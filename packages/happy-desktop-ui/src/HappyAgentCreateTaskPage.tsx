@@ -2,16 +2,17 @@ import type { CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { LottieScene } from "./LottieScene";
 import { SegmentedControl } from "./SegmentedControl";
-import { TaskAudienceSwitch } from "./TaskAudienceSwitch";
 import { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 import magicWandStill from "./assets/animations/stills/magic-wand-start.webp?inline";
 
-/** Whether the new thread is private, and its timer, where the server makes private tasks. */
+/**
+ * Whether the new thread is private, and its timer, where the server makes
+ * private tasks. The Shared | Private choice itself stands in the header.
+ */
 export type HappyAgentCreateTaskPrivacy = {
     private: boolean;
     /** The timer chosen for it; absent, none of them is drawn as chosen. */
     selfDestruct?: TaskSelfDestructChoice;
-    onPrivateChange: (next: boolean) => void;
     onSelfDestructChange: (choice: TaskSelfDestructChoice) => void;
     /** Why neither can be changed right now, such as the Happy Agent being away. */
     disabled?: boolean;
@@ -28,9 +29,9 @@ export type HappyAgentCreateTaskPageProps = {
     /** Why the task cannot currently be made on its Happy Agent. */
     submitDisabledReason?: string;
     /**
-     * Offered where the server makes private tasks: the Shared | Private
-     * choice at the page's top right and, while Private is chosen, the
-     * self-destruct timer under the lede. Absent, the page has neither.
+     * Offered where the server makes private tasks: while Private is chosen,
+     * the private lede and the self-destruct timer under it. Absent, the page
+     * is a shared thread's and has no timer.
      */
     privacy?: HappyAgentCreateTaskPrivacy;
     className?: string;
@@ -53,8 +54,8 @@ export type HappyAgentCreateTaskPageProps = {
  * A bug report is a task with its own draft, so the same panel heads it: the
  * crow in place of the magic wand, and a word on why reports matter.
  *
- * Where the server makes private tasks, a Shared | Private choice stands at
- * the top right, Shared by default. With Private, the hear-no-evil monkey
+ * Where the server makes private tasks, the Shared | Private choice stands in
+ * the header, Shared by default. With Private, the hear-no-evil monkey
  * takes the wand's place and plays once, the page says what private means,
  * and the self-destruct timer shows under it. Its row is held either way, so
  * the title does not move when the mode changes.
@@ -103,18 +104,6 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            {privacy ? (
-                <span
-                    className="happy-agent-create-task__corner"
-                    data-happy-desktop-ui="happy-agent-create-task-corner"
-                >
-                    <TaskAudienceSwitch
-                        {...(privacy.disabled ? { disabled: true } : {})}
-                        onChange={(value) => privacy.onPrivateChange(value === "private")}
-                        value={privacy.private ? "private" : "shared"}
-                    />
-                </span>
-            ) : null}
             <header
                 className="happy-agent-create-task__header"
                 data-happy-desktop-ui="happy-agent-create-task-header"

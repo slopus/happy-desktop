@@ -1,12 +1,10 @@
 /*
- * C-409 HappyAgentPrivateTaskBar — what an open private task is, above its
- * transcript.
+ * C-409 HappyAgentPrivateTaskBar — what an open private task is, among the
+ * controls in its header.
  *
- * One 40px row framed as a banner is: the lock, "Private" and a quiet word on
- * what that means at the start; the timer and Delete, ghost controls, at the
- * end. The frame keeps its words 12px from its start and its controls 6px
- * from its end, where a ghost control's own 8px inset brings its ink about as
- * far in, so the content sits the same distance from every edge.
+ * No frame: it stands in a HeaderPill, whose 28px controls it matches. The
+ * lock and "Private" lead, 8px in from the pill's end like a ghost control's
+ * ink; the timer and Delete are ghost controls after them.
  */
 
 .happy-private-task-bar,
@@ -18,13 +16,8 @@
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 40px;
-    padding: 6px 6px 6px 12px;
-    border: 1px solid var(--divider);
-    border-radius: var(--happy-radius-md);
-    background-color: var(--surface-high);
+    gap: 2px;
+    height: 28px;
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
@@ -32,12 +25,13 @@
 
 .happy-private-task-bar__mark {
     display: flex;
-    flex: 1 1 auto;
+    flex: none;
     align-items: center;
     gap: 6px;
-    min-width: 0;
-    font-size: 13px;
-    line-height: 18px;
+    height: 28px;
+    padding: 0 6px 0 8px;
+    font-size: 12px;
+    line-height: 16px;
     white-space: nowrap;
 }
 
@@ -46,23 +40,17 @@
     font-weight: 600;
 }
 
-.happy-private-task-bar__detail {
-    overflow: hidden;
-    color: var(--text-secondary);
-    text-overflow: ellipsis;
-}
-
 .happy-private-task-bar__actions {
     display: flex;
     flex: none;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
 }
 
 .happy-private-task-bar__timer {
     padding: 0 8px;
     color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 18px;
+    font-size: 12px;
+    line-height: 16px;
     white-space: nowrap;
 }

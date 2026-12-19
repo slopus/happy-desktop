@@ -14,7 +14,6 @@
 }
 
 .happy-agent-create-task {
-    position: relative;
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
@@ -94,15 +93,6 @@
     font-weight: 400;
     line-height: 18px;
     text-align: center;
-}
-
-/* The Shared | Private choice at the page's top right, out of the column's
-   flow so the centred column is where it is with the choice and without it. */
-.happy-agent-create-task__corner {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    display: flex;
 }
 
 /* The self-destruct timer under the lede while the thread is private. Its row
