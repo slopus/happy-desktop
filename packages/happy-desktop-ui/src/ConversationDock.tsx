@@ -575,14 +575,19 @@ export function ConversationDock(props: ConversationDockProps) {
                                     return;
                                 // The reader takes it away only while nothing is
                                 // typed into it; otherwise it goes with its passage.
-                                if (byReader) {
-                                    if (!quoteEditorDirty.current) quoteEditorClose(false);
+                                if (byReader && !quoteEditorDirty.current) {
+                                    quoteEditorClose(false);
                                     return;
                                 }
                                 setQuoteEditor((open) => {
+                                    // A passage the transcript has stopped drawing,
+                                    // as it does far out of view, leaves its editor
+                                    // where it last stood.
                                     const anchor =
                                         open?.kind === "add"
-                                            ? quoteAnchorOf(open.range)
+                                            ? open.range.collapsed
+                                                ? undefined
+                                                : quoteAnchorOf(open.range)
                                             : open && quoteSources?.anchorOf(open.quoteId);
                                     return open &&
                                         anchor &&
