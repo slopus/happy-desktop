@@ -6295,14 +6295,14 @@ export function happyAgentWorkspaceStoreCreate(
     // Retain the owning composer, not a mirrored draft. Never persisted or shared with another window.
     const voiceComposers = new Map<HappyAgentSessionId, ComposerStore>();
 
-    /** Quotes whose message has been handed over and is not yet accepted. */
+    /** Quotes whose message is being handed over and has not yet left. */
     const quotesSending = new Set<string>();
 
     /**
      * Remembers what a draft holds. Files stay for the window's life. Quotes
      * are words rather than bytes, so the host's storage keeps them too, and
      * a window that closes or crashes mid-thought gets them back; quotes on
-     * their way out stay written down until their message is accepted.
+     * their way out stay written down until their message has left.
      */
     const attachmentsRemember = <Key extends string>(
         held: Map<Key, readonly ComposerAttachment[]>,
@@ -6339,7 +6339,7 @@ export function happyAgentWorkspaceStoreCreate(
         ),
     ];
 
-    /** A sent message's quotes are forgotten once the host has it, or has refused it. */
+    /** A sent message's quotes are forgotten once it has left, or been refused. */
     const quotesSendSettle = (key: string, quoteIds: readonly string[]): void => {
         for (const id of quoteIds) quotesSending.delete(id);
         const record = client.memory.quoteDraftRead(key) ?? [];
@@ -6727,17 +6727,13 @@ export function happyAgentWorkspaceStoreCreate(
                                         attachment.kind === "messageQuote" ? [attachment.id] : [],
                                     );
                                     for (const id of quoteIds) quotesSending.add(id);
+                                    let returned = false;
                                     const sent = store.messageSend(
                                         text,
                                         images,
-                                        (outcome) => {
-                                            // A message not saved on this device
-                                            // fails its send below, which keeps its
-                                            // quotes; one discarded from the outbox
-                                            // stopped needing them when it was queued.
-                                            if (outcome.kind === "lost") return;
+                                        () => {
+                                            returned = true;
                                             quotesSendSettle(conversationId, quoteIds);
-                                            if (outcome.kind === "accepted") return;
                                             // Refused after it left the composer,
                                             // as a send racing the start of a drain
                                             // is: the words come back, unless
@@ -6785,11 +6781,11 @@ export function happyAgentWorkspaceStoreCreate(
                                         for (const id of quoteIds) quotesSending.delete(id);
                                         throw error;
                                     });
-                                    // Happy Cloud keeps a queued message on this
-                                    // device until it is delivered, so its quotes
-                                    // need no copy of their own from here on.
-                                    if (client.happyCloud === true)
-                                        quotesSendSettle(conversationId, quoteIds);
+                                    // The quotes left inside the message's words,
+                                    // as its text did, so the draft's copy of them
+                                    // is spent whatever becomes of the message; a
+                                    // refusal gives them back to the draft above.
+                                    if (!returned) quotesSendSettle(conversationId, quoteIds);
                                     // Keep the persisted draft until every attachment
                                     // has arrived and this conversation accepts the send.
                                     // A draft edited during the upload owns its own text.
@@ -9769,10 +9765,9 @@ export function happyAgentWorkspaceStoreCreate(
                     await new Promise<void>((resolve, reject) => {
                         let refused = false;
                         void acquired.store
-                            .messageSend(text, undefined, (outcome) => {
-                                if (outcome.kind !== "refused") return;
+                            .messageSend(text, undefined, (error) => {
                                 refused = true;
-                                reject(outcome.error);
+                                reject(error);
                             })
                             .then(() => {
                                 if (!refused) resolve();

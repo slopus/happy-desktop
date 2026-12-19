@@ -797,12 +797,6 @@ export type HappyAgentChatOutput =
           readonly requestId: string;
       };
 
-/** What became of a message once it left the composer. */
-export type HappyAgentMessageSettlement =
-    | { readonly kind: "accepted" }
-    | { readonly kind: "refused"; readonly error: UserError }
-    | { readonly kind: "lost" };
-
 export interface HappyAgentChatStore {
     get(): HappyAgentChatSnapshot;
     /** True while an action still needs this store to surface a rejection. */
@@ -825,15 +819,13 @@ export interface HappyAgentChatStore {
     historyFollowingSet(following: boolean): void;
     /**
      * Sends a message the moment it is handed over, resolving once it is on its
-     * way. `settled` says once what became of it: the host has it; the host
-     * refused it outright, so it was never delivered and its row has gone and
-     * the caller can put its words back; or it was lost otherwise, as a
-     * message that could not be saved on this device or was discarded is.
+     * way. `refused` is called if the host then refuses it outright, so it was
+     * never delivered and its row has gone: the caller can put its words back.
      */
     messageSend(
         text: string,
         images?: readonly HappyAgentImageInput[],
-        settled?: (outcome: HappyAgentMessageSettlement) => void,
+        refused?: (error: UserError) => void,
         /** Files already uploaded to this Happy Cloud conversation. */
         files?: readonly HappyCloudFileBlock[],
         uploads?: readonly HappyCloudAttachmentFile[],
@@ -1820,7 +1812,7 @@ export function happyAgentChatStoreCreate(
                 });
                 output({ type: "messageSent", sessionId, steered });
             }),
-        messageSend: (text, images, settled, files, uploads) =>
+        messageSend: (text, images, refused, files, uploads) =>
             rejecting(async () => {
                 if (!arrived()) await arrivalWait();
                 const pendingQuestion = store.getState().pendingUserInputs[0];
@@ -1891,16 +1883,11 @@ export function happyAgentChatStoreCreate(
                         },
                         () => undefined,
                     );
-                if (settled !== undefined)
-                    void deps.connectActions.sendAcceptanceWait(mutationId).then(
-                        () => settled({ kind: "accepted" }),
-                        (error: unknown) =>
-                            settled(
-                                error instanceof MessageRefusedError
-                                    ? { kind: "refused", error: happyAgentUserError(error) }
-                                    : { kind: "lost" },
-                            ),
-                    );
+                if (refused !== undefined)
+                    void deps.connectActions.sendAcceptanceWait(mutationId).catch((error) => {
+                        if (error instanceof MessageRefusedError)
+                            refused(happyAgentUserError(error));
+                    });
                 const queued = deps.connectActions.sendQueuedWait?.(mutationId);
                 if (queued) await queued;
                 output({ type: "messageSent", sessionId, steered });
