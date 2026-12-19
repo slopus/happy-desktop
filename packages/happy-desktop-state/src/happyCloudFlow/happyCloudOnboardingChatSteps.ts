@@ -1,4 +1,5 @@
 import type {
+    HappyCloudOnboardingChatFocus,
     HappyCloudOnboardingChatInput,
     HappyCloudOnboardingChatItem,
 } from "./happyCloudOnboardingChatApi.js";
@@ -6,8 +7,8 @@ import type {
 /** How a step's card under an agent message stands, from the transcript alone. */
 export type HappyCloudOnboardingChatCard = {
     readonly gate: string;
-    /** On the code step: the code host the agent put first, in every state of the card. */
-    readonly focus?: "github" | "gitlab";
+    /** What the agent put first on the card, in every state of it: a code host, or the AI they use. */
+    readonly focus?: HappyCloudOnboardingChatFocus;
 } &
     /** Still open: the card is live, from the connected server's own state. */
     (

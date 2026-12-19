@@ -679,19 +679,26 @@ function cardOffer(
                         ))}
                     </ul>
                 ) : null}
-                <span className="happy-cloud-onboarding__offer-method">
-                    <Icon name="lock" size={14} />
-                    {view.method ?? "Stripe keeps the card details."}
-                    {view.testMode ? <Tag label="Test mode" tone="attention" /> : null}
+                {/* One quiet line under the perks: how the card is kept, or,
+                in its place, what went wrong or what it waits on. */}
+                <span
+                    className="happy-cloud-onboarding__offer-method"
+                    data-happy-desktop-ui="cloud-onboarding-hint"
+                    data-tone={view.error ? "attention" : undefined}
+                    role="status"
+                >
+                    {view.error ? (
+                        view.error
+                    ) : view.waiting ? (
+                        "Finish in your browser. This page moves on by itself."
+                    ) : (
+                        <>
+                            <Icon name="lock" size={14} />
+                            {view.method ?? "Stripe keeps the card details."}
+                            {view.testMode ? <Tag label="Test mode" tone="attention" /> : null}
+                        </>
+                    )}
                 </span>
-                <Hint
-                    text={
-                        view.error ??
-                        (view.waiting
-                            ? "Finish in your browser. This page moves on by itself."
-                            : undefined)
-                    }
-                />
             </div>
         ),
     };

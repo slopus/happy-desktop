@@ -380,3 +380,33 @@
     gap: 16px;
     min-width: 0;
 }
+
+/* A step that sells something, such as the credit a card earns: its picture
+   and its words centred over what it offers. */
+.happy-step-card-sheet[data-stack] {
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-step-card-sheet__copy {
+    margin: 0 0 4px;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+}
+
+/* What the credit buys, two to a row in the dialog's width, so each line of
+   it takes one or two lines. */
+.happy-step-card-sheet .happy-cloud-onboarding__perk {
+    flex-basis: calc((100% - 8px) / 2);
+    gap: 10px;
+    padding: 10px 12px;
+}
+
+.happy-step-card-sheet .happy-cloud-onboarding__perk-emoji {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+}

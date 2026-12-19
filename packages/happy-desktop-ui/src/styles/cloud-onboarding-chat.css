@@ -287,7 +287,7 @@
 
 /* A step's card comes with the message that asks for it, as its room opens. */
 .happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__card-slot {
-    animation: happy-cloud-chat-answer 280ms ease-out both;
+    animation: happy-cloud-chat-answer 280ms ease-out var(--happy-cloud-chat-after, 0ms) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -325,7 +325,8 @@
     justify-content: flex-start;
     min-width: 0;
     min-height: 44px;
-    animation: happy-cloud-chat-answer 200ms ease-out both;
+    /* What the agent offers comes once its words are typed out. */
+    animation: happy-cloud-chat-answer 200ms ease-out var(--happy-cloud-chat-after, 0ms) both;
 }
 
 .happy-cloud-chat__options {
@@ -406,7 +407,7 @@
     gap: 8px;
     min-width: 0;
     margin: 0;
-    animation: happy-cloud-chat-answer 200ms ease-out both;
+    animation: happy-cloud-chat-answer 200ms ease-out var(--happy-cloud-chat-after, 0ms) both;
 }
 
 .happy-cloud-chat__field {

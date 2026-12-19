@@ -71,8 +71,11 @@ export interface CloudOnboardingChatStepProps {
     readonly result?: CloudOnboardingChatStepResult;
     /** The computer the app runs on, for the computer card's frame where its step isn't live. */
     readonly hostOs?: CloudOnboardingComputerOs;
-    /** The code host the agent put first on the code step: its row leads, as the primary one. */
-    readonly focus?: "github" | "gitlab";
+    /**
+     * What the agent put first: on the code step the code host, on the AI
+     * step the AI the person said they use. Its row leads, as the primary one.
+     */
+    readonly focus?: "github" | "gitlab" | "chatgpt" | "claude";
     /** Asked again further down: this card points there. */
     readonly superseded?: true;
     /**
@@ -610,10 +613,15 @@ function AiCard(props: {
         if (signingIn?.onExternalOpen) signingIn.onExternalOpen(url);
         else window.open(url, "_blank", "noopener,noreferrer");
     };
+    // The AI the person said they use leads.
+    const order =
+        step.focus === "claude"
+            ? (["claude", "chatgpt"] as const)
+            : (["chatgpt", "claude"] as const);
     // The first finding ready to import is the one the card suggests, until one is connected.
     const suggested = connected
         ? undefined
-        : AI_ROWS.find(
+        : order.find(
               (id) => viewRows.find((row) => row.id === id)?.found?.[0]?.state.kind === "ready",
           );
     const openingOf = (id: (typeof AI_ROWS)[number]): Row => ({
@@ -675,6 +683,10 @@ function AiCard(props: {
                   kind: "action",
                   label: "Connect",
                   ariaLabel: `Connect ${label}`,
+                  // With nothing to import, the AI they said they use is the one to connect.
+                  ...(!connected && suggested === undefined && step.focus === id
+                      ? { emphasis: "primary" as const }
+                      : {}),
                   disabled: signingIn !== undefined,
                   ...(row.onOpen ? { onSelect: row.onOpen } : {}),
               };
@@ -739,8 +751,8 @@ function AiCard(props: {
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view ? AI_ROWS.map(rowOf) : undefined,
-        AI_ROWS.map(openingOf),
+        view ? order.map(rowOf) : undefined,
+        order.map(openingOf),
     );
     const importing = viewRows.some((row) =>
         row.found?.some((item) => item.state.kind === "importing"),
@@ -805,7 +817,7 @@ function AiCard(props: {
                 status={status}
             >
                 <StepCardRows label="AI accounts" reserve={AI_ROWS.length}>
-                    {rows.map((row, index) => rowDraw(row, AI_ROWS[index]))}
+                    {rows.map((row, index) => rowDraw(row, order[index]))}
                 </StepCardRows>
                 {open ? <span hidden ref={lookRef} /> : null}
             </Card>
@@ -1184,8 +1196,15 @@ function OtherCard(props: {
                         size="medium"
                         title={page.title}
                     >
-                        <div className="happy-step-card-sheet">
+                        <div
+                            className="happy-step-card-sheet"
+                            data-stack={page.stack ? "" : undefined}
+                        >
                             {page.art}
+                            {/* A step that sells something says what under its picture. */}
+                            {page.stack ? (
+                                <p className="happy-step-card-sheet__copy">{page.copy}</p>
+                            ) : null}
                             {page.body}
                         </div>
                     </Modal>

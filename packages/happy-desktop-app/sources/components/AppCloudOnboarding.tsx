@@ -15,6 +15,7 @@ import {
 import {
     CloudOnboardingChatStep,
     type CloudOnboardingChatStepKind,
+    type CloudOnboardingChatStepProps,
     type CloudOnboardingChatStepResult,
     type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerOs,
@@ -741,7 +742,7 @@ export function AppCloudOnboardingChatCard(props: {
     /** The onboarding gate's ID, as the chat names it. */
     readonly gate: string;
     readonly kind: CloudOnboardingChatStepKind;
-    readonly focus?: "github" | "gitlab";
+    readonly focus?: CloudOnboardingChatStepProps["focus"];
     /** What became of the step, as the chat's transcript says. */
     readonly result?: CloudOnboardingChatStepResult;
     /** Asked again further down. */

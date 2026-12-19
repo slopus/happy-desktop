@@ -131,6 +131,40 @@ const TYPE_LONGEST = 1400;
 const TYPE_HALF = 40;
 /** The bubble grows from the typing dots' size first; the words come after this. */
 const TYPE_AFTER = 160;
+/** How long one word takes to come in (`.happy-cloud-chat__word` in the CSS). */
+const TYPE_WORD_MS = 220;
+
+/** How long a message takes to be typed out, to its last word in. */
+function typingLasts(text: string): number {
+    const words = text.split(/\s+/u).filter((word) => word !== "").length;
+    if (words === 0) return 0;
+    return TYPE_AFTER + (TYPE_LONGEST * (words - 1)) / (words - 1 + TYPE_HALF) + TYPE_WORD_MS;
+}
+
+/** Until when the agent's arriving words are still being typed out, by chat. */
+const typedUntil = new WeakMap<Element, number>();
+
+/** An arriving message of the agent's is being typed out from now. */
+function typingStart(chat: Element, text: string): void {
+    const until = performance.now() + typingLasts(text);
+    if (until > (typedUntil.get(chat) ?? 0)) typedUntil.set(chat, until);
+}
+
+/**
+ * What the agent offers under its words (options, a step's card, the theme
+ * picker, Complete, the text field) comes once those words are typed out: as
+ * it is first drawn, its coming waits for what is left of them. Its room is
+ * there from the start, so nothing moves when it comes.
+ */
+function typingAfter(node: HTMLElement | null): void {
+    if (!node || node.style.getPropertyValue("--happy-cloud-chat-after") !== "") return;
+    const chat = node.closest(".happy-cloud-chat");
+    const left = chat ? (typedUntil.get(chat) ?? 0) - performance.now() : 0;
+    node.style.setProperty(
+        "--happy-cloud-chat-after",
+        `${String(Math.max(0, Math.round(left)))}ms`,
+    );
+}
 
 interface HastNode {
     type: string;
@@ -620,6 +654,9 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             const scroll = outer.closest<HTMLElement>(".happy-cloud-chat__scroll");
             const inner = outer.firstElementChild;
             if (!scroll || !inner) return;
+            const chat = scroll.closest(".happy-cloud-chat");
+            if (came && chat && entry.kind === "message" && entry.role === "agent")
+                typingStart(chat, entry.message.text);
             if (entry.role === "user") {
                 if (came)
                     scrollOn(
@@ -792,7 +829,10 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                 )
                                             ) : null}
                                             {entry.kind === "step" ? (
-                                                <div className="happy-cloud-chat__card-slot">
+                                                <div
+                                                    className="happy-cloud-chat__card-slot"
+                                                    ref={came ? typingAfter : undefined}
+                                                >
                                                     <CloudOnboardingChatStep {...entry.step} />
                                                 </div>
                                             ) : (
@@ -832,7 +872,10 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     className="happy-cloud-chat__slot"
                                     data-happy-desktop-ui="cloud-chat-lane"
                                     data-slot={slot}
-                                    key={slot}
+                                    // What the agent offers under new words is new: it comes
+                                    // again, once they are typed out.
+                                    key={slot === "typing" ? slot : `${slot}:${under}`}
+                                    ref={slot === "typing" ? undefined : typingAfter}
                                 >
                                     {props.avatar && slot !== "typing" ? (
                                         <span aria-hidden className="happy-cloud-chat__face" />
@@ -915,6 +958,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                         {composer ? (
                             <form
                                 className="happy-cloud-chat__compose"
+                                ref={typingAfter}
                                 data-happy-desktop-ui="cloud-chat-compose"
                                 onSubmit={(event) => {
                                     event.preventDefault();

@@ -149,13 +149,13 @@ parsed for it.
 
 ## The cards
 
-| Step                                 | Rows                                                                       | Primary                                 | Secondary          | Over the chat                          |
-| ------------------------------------ | -------------------------------------------------------------------------- | --------------------------------------- | ------------------ | -------------------------------------- |
-| Pair your computer                   | 1: this computer, or the machine joined by command                         | Use this Mac / Try again / Show command | Advanced           | The command for another machine        |
-| Connect your AI                      | 2: ChatGPT, Claude (what was found on this computer, or their own sign-in) | none: each row acts                     | Use something else | Other providers; a provider's own form |
-| Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                   | none: each row acts                     | Other tools        | The other tools                        |
-| Get Happy on your phone              | The code and its four steps (176px)                                        | none: "Waiting for your phone…"         |                    |                                        |
-| Profile, team, card, credit, unknown | 1: what the step is and where it stands                                    | Opens the step's form                   |                    | The step's form                        |
+| Step                                 | Rows                                                                                                                                 | Primary                                 | Secondary          | Over the chat                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ------------------ | -------------------------------------- |
+| Pair your computer                   | 1: this computer, or the machine joined by command                                                                                   | Use this Mac / Try again / Show command | Advanced           | The command for another machine        |
+| Connect your AI                      | 2: ChatGPT, Claude (what was found on this computer, or their own sign-in), the agent's focus (the AI they said) first and suggested | none: each row acts                     | Use something else | Other providers; a provider's own form |
+| Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                                                                             | none: each row acts                     | Other tools        | The other tools                        |
+| Get Happy on your phone              | The code and its four steps (176px)                                                                                                  | none: "Waiting for your phone…"         |                    |                                        |
+| Profile, team, card, credit, unknown | 1: what the step is and where it stands                                                                                              | Opens the step's form                   |                    | The step's form                        |
 
 ## The lane and the dock
 
@@ -165,6 +165,11 @@ the agent offers or does now, options to tap, Complete, the typing dots, the
 theme picker. It is not there while a step's card waits in the transcript,
 or when only words are asked for. What it holds fades in where it stands;
 its height glides like any entry's.
+
+**What the agent offers comes after its words.** Options, the theme picker,
+Complete, a step's card and the text field fade in only once the agent's
+arriving words are typed out (`typingAfter` in `CloudOnboardingChat.tsx`).
+Their room is there from the start, so nothing moves when they come.
 
 **The dock** holds the text field, and only it: 16px over it, the 44px
 field, 40px under it, 100px in all.

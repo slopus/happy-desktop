@@ -483,10 +483,17 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    min-height: 20px;
+    text-align: center;
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
     font-family: var(--happy-font-ui);
     font-size: 12px;
     line-height: 16px;
+}
+
+.happy-cloud-onboarding__offer-method[data-tone="attention"] {
+    color: var(--onboarding-foreground);
+    font-weight: 600;
 }
 
 .happy-cloud-onboarding__amounts {

@@ -26,8 +26,20 @@ export interface HappyCloudOnboardingChatItem {
     readonly step?: HappyCloudOnboardingChatStepResult;
     /** An agent item that asked for a setup step: the gate's ID, where the server says it. */
     readonly offers?: string;
-    /** On the code step it asked for: the code host it put first. */
-    readonly offersFocus?: "github" | "gitlab";
+    /** What it put first on the step it asked for: a code host, or the AI the person uses. */
+    readonly offersFocus?: HappyCloudOnboardingChatFocus;
+}
+
+/**
+ * What the agent puts first on a step's card: on the code step the code host,
+ * on the AI step the AI the person said they use.
+ */
+export type HappyCloudOnboardingChatFocus = "github" | "gitlab" | "chatgpt" | "claude";
+
+const FOCUSES: readonly HappyCloudOnboardingChatFocus[] = ["github", "gitlab", "chatgpt", "claude"];
+
+function focusRead(value: unknown): HappyCloudOnboardingChatFocus | undefined {
+    return FOCUSES.find((focus) => focus === value);
 }
 
 /** What became of a setup step the agent asked for, as the server says it. */
@@ -75,8 +87,8 @@ export type HappyCloudOnboardingChatInput =
           readonly kind: "step";
           readonly step: string;
           readonly placeholder: string | null;
-          /** On the code step: the code host the agent puts first. */
-          readonly focus?: "github" | "gitlab";
+          /** What the agent puts first on the card: a code host, or the AI the person uses. */
+          readonly focus?: HappyCloudOnboardingChatFocus;
       };
 
 /** The server the chat belongs to, under its current name. */
@@ -232,6 +244,7 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
     const step = stepResultRead(item?.step);
     // The step an agent item offered: `offers_step`, the gate's ID.
     const offers = stepIdRead(item?.offers_step);
+    const offersFocus = focusRead(item?.offers_focus);
     return {
         id,
         role,
@@ -241,9 +254,7 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
         createdAt: stringOf(item?.created_at) ?? "",
         ...(step && role === "user" ? { step: { ...step, label: step.label || text } } : {}),
         ...(role === "agent" && offers !== undefined ? { offers } : {}),
-        ...(role === "agent" && (item?.offers_focus === "github" || item?.offers_focus === "gitlab")
-            ? { offersFocus: item.offers_focus }
-            : {}),
+        ...(role === "agent" && offersFocus ? { offersFocus } : {}),
     };
 }
 
@@ -286,8 +297,7 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
         case "step": {
             const step = stringOf(input.step);
             if (step === undefined || step === "") return undefined;
-            const focus =
-                input.focus === "github" || input.focus === "gitlab" ? input.focus : undefined;
+            const focus = focusRead(input.focus);
             return {
                 kind: "step",
                 step,
