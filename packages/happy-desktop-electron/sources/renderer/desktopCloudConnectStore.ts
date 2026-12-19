@@ -194,6 +194,12 @@ export interface DesktopCloudConnectServers {
      * learns it live from that server. Answers how to stop.
      */
     gatesFollow?(connectionId: string, changed: () => void): () => void;
+    /**
+     * A server this computer was signed in to from a phone, which was
+     * pairing a computer: its computer step, still open once its setup is
+     * read, is answered with this computer. Answers how to stop.
+     */
+    computerPair?(connectionId: string): () => void;
 }
 
 const LOGO_PRESSES = 10;
@@ -1478,6 +1484,9 @@ export function desktopCloudConnectStoreCreate(input: {
         const attempt = begun;
         begun = undefined;
         report({ kind: "signInCompleted", ...attempt });
+        // The phone was pairing a computer: this one. Its step turns done
+        // once the server sees it run work, and the phone moves on with it.
+        input.servers.computerPair?.(connectionId);
         const active = new AbortController();
         deviceWait = active;
         void sessionReady(connectionId, active.signal).then(() => {
