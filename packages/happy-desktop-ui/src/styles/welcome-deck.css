@@ -322,11 +322,6 @@
     }
 }
 
-/* The shadow stays on the ground while the composited canvas floats. */
-.happy-welcome-deck__stage:has(> .happy-welcome-deck__live) {
-    background: radial-gradient(ellipse 34% 3.5% at 50% 96%, rgb(21 18 40 / 16%), transparent);
-}
-
 .happy-welcome-deck__live {
     /* The transparent canvas extends past the stage so that the 384 px
        backing store resolves at 2:1 on a 1× screen and 1:1 on Retina. The
@@ -334,18 +329,9 @@
     flex: none;
     width: 192px;
     height: 192px;
-    animation:
-        happy-welcome-mark-in 280ms ease-out backwards,
-        happy-welcome-float 2800ms ease-in-out infinite alternate;
-}
-
-@keyframes happy-welcome-float {
-    from {
-        transform: translateY(0);
-    }
-    to {
-        transform: translateY(6px);
-    }
+    background: radial-gradient(ellipse 28% 3% at 50% 92%, rgb(21 18 40 / 16%), transparent)
+        center/contain no-repeat;
+    animation: happy-welcome-mark-in 280ms ease-out backwards;
 }
 
 /* Keep the stage reserved on startup and renewal. A fast response should
@@ -364,10 +350,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .happy-welcome-deck__live {
-        animation: none;
-    }
-
+    .happy-welcome-deck__live,
     .happy-welcome-deck__stage[data-awaiting-code] .happy-welcome-deck__mark {
         animation-duration: 0s;
     }
