@@ -528,7 +528,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 };
             case "signedIn":
                 return deviceAccount
-                    ? { kind: "deviceSigningIn", ...deviceAccount }
+                    ? { kind: "deviceSigningIn", ...deviceAccount, signedIn: true }
                     : { kind: "deviceCode" };
             case "expired":
                 return { kind: "deviceEnded", reason: "expired" };
@@ -541,7 +541,7 @@ export function desktopCloudConnectStoreCreate(input: {
     /** The server signed in to from a phone, being entered. */
     const deviceEntering = (): CloudConnectView | undefined =>
         drawnAs === "device" && deviceAccount
-            ? { kind: "deviceSigningIn", ...deviceAccount }
+            ? { kind: "deviceSigningIn", ...deviceAccount, signedIn: true }
             : undefined;
 
     /** `flow.screen` as this window draws it. */

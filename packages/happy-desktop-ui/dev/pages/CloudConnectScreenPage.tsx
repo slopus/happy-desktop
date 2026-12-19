@@ -141,6 +141,16 @@ const SPECIMENS: readonly {
         view: { kind: "deviceSigningIn", accountLabel: "steve@example.com", serverName: "acme" },
     },
     {
+        label: "QR signed in",
+        detail: "this computer is signed in · the server opening",
+        view: {
+            kind: "deviceSigningIn",
+            accountLabel: "steve@example.com",
+            serverName: "acme",
+            signedIn: true,
+        },
+    },
+    {
         label: "Replace saved sign-in",
         detail: "the selected account would replace a sign-in on this computer",
         view: {

@@ -107,11 +107,15 @@ export type CloudConnectView = (
       }
     /** A phone scanned the code: the person confirms there. */
     | { readonly kind: "deviceClaimed"; readonly emoji: readonly string[] }
-    /** The phone approved: signing in as its account, then into its server. */
+    /**
+     * The phone approved: signing in as its account, then into its server;
+     * `signedIn` once this computer is signed in and the server is opening.
+     */
     | {
           readonly kind: "deviceSigningIn";
           readonly accountLabel: string;
           readonly serverName: string;
+          readonly signedIn?: true;
       }
     /**
      * The code ran out, the phone cancelled, or signing in from the phone did
@@ -758,10 +762,23 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <SetupPage
                                     {...frame}
-                                    copy="Your phone approved signing in on this computer."
+                                    copy={
+                                        view.signedIn
+                                            ? "This computer is signed in with your phone."
+                                            : "Your phone approved signing in on this computer."
+                                    }
                                     placement="top"
-                                    status={{ busy: true, label: "Signing in…" }}
-                                    title={`Signing in to ${view.serverName}`}
+                                    status={{
+                                        busy: true,
+                                        label: view.signedIn
+                                            ? `Opening ${view.serverName}…`
+                                            : "Signing in…",
+                                    }}
+                                    title={
+                                        view.signedIn
+                                            ? `Signed in to ${view.serverName}`
+                                            : `Signing in to ${view.serverName}`
+                                    }
                                 >
                                     <div className="happy-cloud-connect__column">
                                         <div
