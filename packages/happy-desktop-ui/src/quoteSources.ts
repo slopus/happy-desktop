@@ -7,7 +7,8 @@
  * the character range of that message body's text. A body that is drawn,
  * whether the first time or again after scrolling back into view, binds the
  * quotes taken from it to fresh ranges, once those ranges still read as the
- * quoted words. Nothing in the transcript's DOM is changed: the marks are CSS
+ * quoted words. A quote whose range reads otherwise points at its whole
+ * message instead; it is not searched for. Nothing in the transcript's DOM is changed: the marks are CSS
  * Custom Highlights, where the engine has them, and only their named layers
  * are shared by every view in the document.
  */
@@ -135,38 +136,6 @@ export function quoteRangeAt(body: Element, start: number, end: number): Range |
     return undefined;
 }
 
-/** A character a passage is recognised by, as `quoteTextKey` keeps them. */
-const QUOTE_TEXT_IGNORED = /^[\s\p{Co}]$/u;
-
-/**
- * The range of `body`'s text that reads as `quoted`, when it reads so in one
- * place only: a passage whose words moved since it was quoted, as they do
- * when something drawn before them changed.
- */
-function quoteRangeFind(body: Element, quoted: string): Range | undefined {
-    const text = body.textContent ?? "";
-    // The body's keyed text, and where each of its characters sits in `text`.
-    let key = "";
-    const offsets: number[] = [];
-    let offset = 0;
-    for (const char of text) {
-        if (!QUOTE_TEXT_IGNORED.test(char)) {
-            key += char;
-            for (let unit = 0; unit < char.length; unit += 1) offsets.push(offset + unit);
-        }
-        offset += char.length;
-    }
-    const want = quoteTextKey(quoted);
-    // A clipped quote ends in an ellipsis its passage does not have.
-    for (const words of want.endsWith("…") ? [want, want.slice(0, -1)] : [want]) {
-        const at = words.length === 0 ? -1 : key.indexOf(words);
-        if (at < 0) continue;
-        if (key.includes(words, at + 1)) return undefined;
-        return quoteRangeAt(body, offsets[at]!, offsets[at + words.length - 1]! + 1);
-    }
-    return undefined;
-}
-
 /** A named highlight layer, shared by every view in the document. */
 export function quoteHighlightLayer(name: string, priority = 0): Highlight | undefined {
     if (typeof CSS === "undefined" || !("highlights" in CSS)) return undefined;
@@ -219,6 +188,12 @@ export function quoteSourcesCreate(): QuoteSources {
     const bodies = new Map<string, Element>();
     const rows = new Map<string, HTMLElement>();
     const ranges = new Map<string, Range>();
+    /**
+     * Quotes whose passage their drawn message no longer reads as: they point
+     * at the message instead, and are looked for again only once it is drawn
+     * anew, never on each paint.
+     */
+    const missed = new Set<string>();
     let quotes: readonly QuoteSourceQuote[] = [];
     let dock: QuoteSourcesDock | undefined;
     const focused: { row?: string; passage?: string; editor?: string } = {};
@@ -227,22 +202,32 @@ export function quoteSourcesCreate(): QuoteSources {
 
     const bind = (quote: QuoteSourceQuote): void => {
         const body = quote.source && bodies.get(quote.source.messageId);
-        const stored = body && quoteRangeAt(body, quote.source!.start, quote.source!.end);
-        // Where it was quoted first; failing that, wherever its words alone now read.
-        const range =
-            stored && quoteTextMatches(stored.toString(), quote.text)
-                ? stored
-                : body && quoteRangeFind(body, quote.text);
-        if (range) ranges.set(quote.id, range);
-        else ranges.delete(quote.id);
+        const range = body && quoteRangeAt(body, quote.source!.start, quote.source!.end);
+        if (range && quoteTextMatches(range.toString(), quote.text)) {
+            ranges.set(quote.id, range);
+            missed.delete(quote.id);
+        } else {
+            ranges.delete(quote.id);
+            if (body) missed.add(quote.id);
+        }
     };
 
     /** The passage's range, bound again when the transcript redrew it. */
     const rangeOf = (quote: QuoteSourceQuote): Range | undefined => {
         const range = ranges.get(quote.id);
         if (live(range) && quoteTextMatches(range.toString(), quote.text)) return range;
+        if (missed.has(quote.id)) return undefined;
         bind(quote);
         return ranges.get(quote.id);
+    };
+
+    /** The whole message a quote came from, while it is drawn. */
+    const messageRangeOf = (quote: QuoteSourceQuote): Range | undefined => {
+        const body = quote.source && bodies.get(quote.source.messageId);
+        if (!body?.isConnected) return undefined;
+        const range = body.ownerDocument.createRange();
+        range.selectNodeContents(body);
+        return range;
     };
 
     const paint = (): void => {
@@ -254,7 +239,8 @@ export function quoteSourcesCreate(): QuoteSources {
         for (const range of painted) staged?.add(range);
         const id = focused.row ?? focused.passage ?? focused.editor;
         const quote = quotes.find((item) => item.id === id);
-        paintedFocus = quote && ranges.get(quote.id);
+        // A quote whose passage is gone lights its whole message instead.
+        paintedFocus = quote && (ranges.get(quote.id) ?? messageRangeOf(quote));
         if (paintedFocus) focus?.add(paintedFocus);
         for (const [quoteId, row] of rows)
             row.toggleAttribute("data-passage-hover", quoteId === focused.passage);
@@ -266,6 +252,8 @@ export function quoteSourcesCreate(): QuoteSources {
         quotes = next;
         for (const quoteId of ranges.keys())
             if (!next.some((quote) => quote.id === quoteId)) ranges.delete(quoteId);
+        for (const quoteId of missed)
+            if (!next.some((quote) => quote.id === quoteId)) missed.delete(quoteId);
         // A quote sent or removed takes its brightening with it.
         for (const by of ["row", "passage", "editor"] as const)
             if (focused[by] !== undefined && !next.some((quote) => quote.id === focused[by]))
@@ -273,9 +261,10 @@ export function quoteSourcesCreate(): QuoteSources {
         paint();
     };
 
+    /** Where a quote points: its passage, or the message it came from once that is gone. */
     const found = (quoteId: string): Range | undefined => {
         const quote = quotes.find((item) => item.id === quoteId);
-        return quote && rangeOf(quote);
+        return quote && (rangeOf(quote) ?? messageRangeOf(quote));
     };
 
     return {
@@ -302,6 +291,7 @@ export function quoteSourcesCreate(): QuoteSources {
             const drawn = quotes.filter(
                 (quote) => quote.source?.messageId === messageId && !live(ranges.get(quote.id)),
             );
+            for (const quote of drawn) missed.delete(quote.id);
             if (drawn.length === 0) return;
             for (const quote of drawn) bind(quote);
             paint();
