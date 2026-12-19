@@ -58,15 +58,16 @@ ${sheet}
         <label><input type="radio" name="duration" value="1">1 hour</label>
         <label><input type="radio" name="duration" value="8" checked>8 hours</label>
         <label><input type="radio" name="duration" value="24">24 hours</label>
-        ${props.persistent ? '<label><input type="radio" name="duration" value="always">Always</label>' : ""}
+        <label><input type="radio" name="duration" value="always" aria-describedby="duration-note" ${props.persistent ? "" : "disabled"}>Forever</label>
       </div>
+      <p class="context" id="duration-note">${props.persistent ? "You can revoke access in Happy → Computer access." : "Forever requires secure storage, which is unavailable on this computer."}</p>
     </fieldset>
   </div></main>
   <footer>
     <button type="submit" name="action" value="later" autofocus>Not now</button>
     <button type="submit" name="action" value="allow" class="allow">
       <span data-time="1">Allow for 1 hour</span><span data-time="8">Allow for 8 hours</span>
-      <span data-time="24">Allow for 24 hours</span><span data-time="always">Always allow</span>
+      <span data-time="24">Allow for 24 hours</span><span data-time="always">Allow forever</span>
     </button>
     <button type="submit" name="action" value="deny" class="deny">Deny forever</button>
   </footer>

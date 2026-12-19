@@ -30,7 +30,7 @@ export function ComputerAccessSheetPage() {
                             sandbox=""
                             srcDoc={computerAccessDocument({
                                 dark: !privateTask,
-                                server: "acme.happy-clusters.com",
+                                server: "Acme Studio",
                                 teamServer: true,
                                 privateTask,
                                 privateOnly: true,

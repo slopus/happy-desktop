@@ -38,6 +38,7 @@ function canKeepGrant(): boolean {
 /** A denial survives removal and re-adding. An allow is also bound to this registration. */
 export function supervisorAccessCreate(
     directory: string,
+    serverName: (connectionId: string) => string,
     mainWindow: () => BrowserWindow | undefined,
 ) {
     const memory = new Map<string, { nodeId: string; decision: Saved }>();
@@ -99,7 +100,7 @@ export function supervisorAccessCreate(
                     window,
                     {
                         dark: nativeTheme.shouldUseDarkColors,
-                        server: new URL(owner.origin).host,
+                        server: serverName(owner.connectionId),
                         privateTask,
                         teamServer: owner.teamServer,
                         privateOnly: owner.teamServer || privateTask,
@@ -166,14 +167,14 @@ export function supervisorAccessCreate(
                 if (saved?.kind === "allow") {
                     const duration =
                         saved.expiresAt === null
-                            ? "No time limit."
+                            ? "Allowed forever."
                             : `Until ${new Date(saved.expiresAt).toLocaleString()}.`;
                     status = `${scope}. ${duration}`;
                 }
                 const { response } = await dialog.showMessageBox(window, {
                     type: "question",
                     title: "Computer access",
-                    message: `Computer access for ${new URL(owner.origin).host}`,
+                    message: `Computer access for ${serverName(owner.connectionId)}`,
                     detail: `${status}\n\nResetting stops this server’s running commands and ports. Happy will ask again the next time the server needs access.`,
                     buttons: ["Cancel", "Reset access"],
                     defaultId: 0,

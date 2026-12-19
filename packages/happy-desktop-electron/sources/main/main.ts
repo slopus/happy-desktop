@@ -528,6 +528,15 @@ const cloudDevice = happyCloudDeviceCreate(
 );
 const happyCloud = happyCloudCreate({
     listPath: join(app.getPath("userData"), "happy-cloud-servers.json"),
+    onServerNameChange: (name) => {
+        if (
+            runtime &&
+            supervisorHost
+                .get()
+                .links.some((entry) => entry.connectionId === happyCloudConnectionId(name))
+        )
+            applicationMenuInstall(runtime.get());
+    },
     fetch: cloudDevice.fetch,
     sessions: () => serverSessions,
     vault: happyCloudVaultCreate({
@@ -560,13 +569,17 @@ function processUser(): string {
  */
 const supervisorHost = supervisorHostCreate({
     root: join(app.getPath("userData"), "supervisor"),
-    access: supervisorAccessCreate(join(app.getPath("userData"), "supervisor", "access"), () => {
-        if (desktopWindowsHidden || quitting || !runtime) return undefined;
-        // On macOS an agent may ask while the app has no open window.
-        const window = windowLifecycle.get() ?? windowSynchronize(runtime.get());
-        if (window.isMinimized()) window.restore();
-        return window;
-    }),
+    access: supervisorAccessCreate(
+        join(app.getPath("userData"), "supervisor", "access"),
+        computerServerName,
+        () => {
+            if (desktopWindowsHidden || quitting || !runtime) return undefined;
+            // On macOS an agent may ask while the app has no open window.
+            const window = windowLifecycle.get() ?? windowSynchronize(runtime.get());
+            if (window.isMinimized()) window.restore();
+            return window;
+        },
+    ),
     fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
     env: process.env,
     platform: process.platform,
@@ -579,6 +592,10 @@ const supervisorHost = supervisorHostCreate({
     computerName: hostname(),
     user: processUser(),
 });
+function computerServerName(connectionId: string): string {
+    const name = happyCloudServerNameOf(connectionId);
+    return name ? happyCloud.serverDisplayName(name) : "Happy Cloud";
+}
 let computerMenuServers = "";
 supervisorHost.subscribe(() => {
     const names = supervisorHost
@@ -2028,13 +2045,16 @@ function applicationMenuInstall(snapshot: ReturnType<DesktopRuntime["get"]>): vo
             direction,
         } satisfies DesktopNavigationStep);
     };
-    const computers = supervisorHost.get().links.map(({ connectionId }) => ({
-        label: `${happyCloudServerNameOf(connectionId)}…`,
-        click: () =>
-            void supervisorHost
-                .review(connectionId)
-                .catch(() => console.error("Happy couldn't reset computer access.")),
-    }));
+    const computers = supervisorHost.get().links.map(({ connectionId }) => {
+        const name = computerServerName(connectionId);
+        return {
+            label: `${process.platform === "darwin" ? name : name.replaceAll("&", "&&")}…`,
+            click: () =>
+                void supervisorHost
+                    .review(connectionId)
+                    .catch(() => console.error("Happy couldn't reset computer access.")),
+        };
+    });
     const permissions: MenuItemConstructorOptions = {
         label: "Computer access",
         submenu: computers.length ? computers : [{ label: "No connected servers", enabled: false }],

@@ -170,6 +170,14 @@ button:hover {
     height: 100%;
     opacity: 0;
 }
+.segments label:has(:disabled),
+.segments input:disabled {
+    color: var(--text-secondary);
+    cursor: not-allowed;
+}
+.segments label:has(:disabled) {
+    opacity: 0.6;
+}
 .segments label:has(:checked) {
     background: var(--surface);
     box-shadow:

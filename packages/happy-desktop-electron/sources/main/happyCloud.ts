@@ -31,6 +31,8 @@ export interface HappyCloud {
     readonly direct: NonNullable<ServerSessionsDeps["direct"]>;
     /** Who the signed-in account is: `GET /v1/me`, read with the account's session. */
     accountRead(): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
+    /** The directory's most recent label for a server's stable name. */
+    serverDisplayName(name: string): string;
     serversList(): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
     /** `GET /v1/servers` with whether the account's onboarding chat is on. */
     serversRead(): Promise<
@@ -137,6 +139,7 @@ const INVITE_ACCEPT_TIMEOUT_MS = 30_000;
  */
 export function happyCloudCreate(input: {
     readonly listPath: string;
+    readonly onServerNameChange?: (name: string) => void;
     readonly fetch: typeof globalThis.fetch;
     readonly sessions: () => ServerSessions;
     /** Where the servers' sign-ins are kept across restarts, when this computer can. */
@@ -214,7 +217,10 @@ export function happyCloudCreate(input: {
     /** Every server the account was seen to belong to, by ID, from list, create and join. */
     const known = new Map<string, HappyCloudServer>();
     const seen = (server: HappyCloudServer): HappyCloudServer => {
+        const previous = known.get(server.id);
         known.set(server.id, server);
+        if (previous?.displayName !== server.displayName || previous.name !== server.name)
+            input.onServerNameChange?.(server.name);
         return server;
     };
 
@@ -382,6 +388,14 @@ export function happyCloudCreate(input: {
         );
 
     return {
+        serverDisplayName(name) {
+            for (const server of known.values()) {
+                if (server.name !== name) continue;
+                // Keep untrusted labels to one line in native permission surfaces.
+                return server.displayName.replace(/[\p{Cc}\p{Bidi_Control}]/gu, " ").trim() || name;
+            }
+            return name;
+        },
         direct: {
             servers,
             ...(input.vault ? { vault: input.vault } : {}),
