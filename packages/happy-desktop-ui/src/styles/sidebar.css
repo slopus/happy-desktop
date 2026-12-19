@@ -1451,6 +1451,12 @@
     flex: none;
 }
 
+/* A name being edited and emptied keeps room for its caret: sized to its text,
+   it would otherwise be 0px wide and clip the caret away. */
+.happy-sidebar__item-name > .happy-sidebar__item-label.happy-sidebar__item-rename {
+    min-width: 2px;
+}
+
 .happy-sidebar__item-main > .happy-sidebar__item-activity {
     margin: 0;
 }
