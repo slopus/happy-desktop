@@ -32,7 +32,6 @@ const avatars: SidebarItem[] = [
         label: "Chief of Staff",
         placeholderSeed: "chief",
         status: "working",
-        subtitle: "Planning the release",
     },
     {
         id: "support-large",
@@ -40,7 +39,6 @@ const avatars: SidebarItem[] = [
         label: "Support",
         placeholderSeed: "support",
         unread: true,
-        subtitle: "3 new tickets triaged",
     },
     { id: "writer-large", kind: "agent", label: "Writer", placeholderSeed: "writer" },
 ];
@@ -246,7 +244,7 @@ export function SidebarSpacesPage() {
         <ComponentPage
             number={componentNumber}
             title="Sidebar spaces"
-            summary="Several sidebars a person swipes between: a search field, pinned widgets — rows, icon-only tiles four to a row, or up to three bots as large avatars with a name and subtitle — then New thread over an unlabelled list of recents, and one footer holding the strip of spaces and the window’s controls."
+            summary="Several sidebars a person swipes between: a search field, pinned widgets — rows, icon-only tiles four to a row, or up to three bots as large avatars with their names — then New thread over an unlabelled list of recents, and one footer holding the strip of spaces and the window’s controls."
         >
             <Specimen
                 label="Spaces"
@@ -273,7 +271,7 @@ export function SidebarSpacesPage() {
             </Specimen>
             <Specimen
                 label="Icon tiles"
-                detail="The open entry, an unread one and a counted one; large avatars with their subtitles; an empty grid says how to fill it."
+                detail="The open entry, an unread one and a counted one; large avatars with their names; an empty grid says how to fill it."
                 number="02"
                 stage="chrome"
             >

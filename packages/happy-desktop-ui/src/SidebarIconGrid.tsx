@@ -19,7 +19,7 @@ export interface SidebarIconGridProps {
     readonly onReorder?: (move: SidebarReorder) => void;
     /**
      * Draws the tiles large, three to a row: each wears its face big, with its
-     * name and `subtitle` under it, instead of the face alone.
+     * name under it, instead of the face alone.
      */
     readonly large?: boolean;
     /** An empty grid's one line, saying how to fill it. */
@@ -270,14 +270,6 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                     <span className="happy-sidebar-icon-grid__label">
                                         {item.label}
                                     </span>
-                                    {item.subtitle ? (
-                                        <span
-                                            className="happy-sidebar-icon-grid__subtitle"
-                                            data-happy-desktop-ui="sidebar-icon-grid-subtitle"
-                                        >
-                                            {item.subtitle}
-                                        </span>
-                                    ) : null}
                                 </span>
                             ) : null}
                             {item.status === "working" ? (

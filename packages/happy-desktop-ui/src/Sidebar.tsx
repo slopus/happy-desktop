@@ -280,11 +280,6 @@ export type SidebarItem = {
      */
     tag?: string;
     /**
-     * A short line under the name where a tile has room for one, as a large
-     * avatar tile (`layout: "avatars"`) does. Rows draw nothing for it.
-     */
-    subtitle?: string;
-    /**
      * What GenUI Forms wait in this row's chat, in quiet secondary text after
      * the name: how many, then the first one's label as the server wrote it
      * ("Security · Computer access"). The label gives way to the name before
@@ -399,7 +394,7 @@ export type SidebarSection = {
      * tile when `acceptsDrops` is true.
      *
      * `avatars` is the same grid drawn large, three to a row: each tile wears
-     * the row's face big, with its name and `subtitle` under it.
+     * the row's face big, with its name under it.
      */
     layout?: "icons" | "avatars";
     /**

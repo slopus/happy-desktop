@@ -48,7 +48,7 @@ export function happyAgentSidebarItemKeyRead(value: unknown): HappyAgentSidebarI
 /**
  * A widget is one block of pinned items: `list` draws them as rows, `icons`
  * as a grid of tiles, the way Arc pins its favourites, and `avatars` as up to
- * three bots' large faces, each with its name and a subtitle.
+ * three bots' large faces, each with its name under it.
  */
 export type HappyAgentSidebarWidgetKind = "list" | "icons" | "avatars";
 

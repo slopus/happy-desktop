@@ -1754,8 +1754,6 @@ export function botSidebarItem(
         ...sidebarActivity(bot.conversation.activity),
         ...sidebarUnread([bot.conversation]),
         ...(muted ? { muted: true } : {}),
-        // What a large avatar tile says under the name: where the bot's work stands.
-        ...(bot.conversation.statusLine ? { subtitle: bot.conversation.statusLine.text } : {}),
     };
 }
 

@@ -220,7 +220,7 @@
     }
 }
 
-/* Large avatar tiles: three to a row, the face big over its name and subtitle. */
+/* Large avatar tiles: three to a row, the face big over its name. */
 .happy-sidebar-icon-grid[data-large] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -244,24 +244,11 @@
 }
 
 .happy-sidebar-icon-grid__label,
-.happy-sidebar-icon-grid__subtitle {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .happy-sidebar-icon-grid__label {
     color: var(--text);
     font-size: 12px;
     font-weight: 500;
     line-height: 16px;
-}
-
-.happy-sidebar-icon-grid__subtitle {
-    color: var(--text-secondary);
-    font-size: 11px;
-    line-height: 14px;
 }
 
 .happy-sidebar-icon-grid__empty {
