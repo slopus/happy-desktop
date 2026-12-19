@@ -753,10 +753,10 @@ const automatonRoute = createRoute({
     loader: async ({ abortController, context, params }) => {
         const workspace = happyAgentWorkspace(context, params.happyAgentId);
         const automatonId = happyAgentAutomatonIdRead(params.automatonId);
-        const automata = context.happyAgents
+        const session = context.happyAgents
             .get()
-            .happyAgents.find((happyAgent) => happyAgent.id === params.happyAgentId)
-            ?.session?.automata?.();
+            .happyAgents.find((happyAgent) => happyAgent.id === params.happyAgentId)?.session;
+        const automata = session?.automata?.();
         if (!workspace || !automata || automatonId === undefined) return;
         // One that is gone, or not the reader's, says so on its page.
         const automaton = await automata
@@ -764,6 +764,12 @@ const automatonRoute = createRoute({
             .automatonFind(automatonId, abortController.signal)
             .catch(() => null);
         if (automaton === null || abortController.signal.aborted) return;
+        // However it was opened (the sidebar, ⌘K, a link), it joins the new
+        // sidebar's recents, which has no Automations row to reach it from,
+        // and a share of it is no longer new.
+        const sidebarLayout = session?.sidebarLayout?.();
+        sidebarLayout?.itemOpened(`automaton:${automaton.id}`);
+        sidebarLayout?.itemSeen(`automaton:${automaton.id}`);
         const location = happyAgentAutomatonLocation(automaton);
         workspace.conversationOpen(location.sessionId, location.groupId);
     },
