@@ -81,15 +81,22 @@ function buildSupervisor(platform, arch, resources) {
         for (const file of ["NOTICE", "src/sandbox/windows/LICENSE-codex", "vendor/yawc/LICENSE"]) {
             copyFileSync(join(source, file), join(folder, file.split("/").at(-1)));
         }
+        return join(folder, binary);
     } finally {
         rmSync(source, { recursive: true, force: true });
     }
 }
 
 // electron-builder runs this once per target, before signing, including the hosted-renderer flavor.
-export function afterPack({ packager, appOutDir, electronPlatformName, arch }) {
+export async function afterPack({ packager, appOutDir, electronPlatformName, arch }) {
     const { Arch } = createRequire(import.meta.url)("electron-builder");
-    buildSupervisor(electronPlatformName, Arch[arch], packager.getResourcesDir(appOutDir));
+    const binary = buildSupervisor(
+        electronPlatformName,
+        Arch[arch],
+        packager.getResourcesDir(appOutDir),
+    );
+    // Windows signing walks only app.asar.unpacked, so the supervisor beside it is signed here.
+    if (electronPlatformName === "win32") await packager.signIf(binary);
 }
 
 if (import.meta.main)
