@@ -105,8 +105,9 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
                 ...(read.unread > 0 ? { badge: read.unread, badgeTone: "unread" } : {}),
             };
         });
-    // Hidden channels are shown again from Browse channels; hidden direct
-    // messages from their heading, which offers them while there are any.
+    // Channels, hidden or not joined, are found through the window's search;
+    // hidden direct messages from their heading, which offers them while there
+    // are any.
     const hiddenDms = snapshot.hidden.filter(({ channel }) => channel.kind === "dm");
     return [
         {
@@ -114,7 +115,6 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
             label: "Channels",
             items: rows(snapshot.channels),
             ...(snapshot.failure ? { error: snapshot.failure.message } : {}),
-            secondaryAction: { icon: "search", label: "Browse channels" },
             ...(snapshot.channelCreate ? { action: { icon: "plus", label: "New channel" } } : {}),
         },
         {

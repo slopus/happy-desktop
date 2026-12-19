@@ -5894,12 +5894,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                 : []),
                                             {
                                                 kind: "item",
-                                                id: "browse",
-                                                label: "Browse channels",
-                                                icon: "search",
-                                            } as const,
-                                            {
-                                                kind: "item",
                                                 id: "dm",
                                                 label: "New direct message",
                                                 icon: "plus",
@@ -5911,7 +5905,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               onCreateSelect={(id) => {
                                   if (id === "space") sidebarLayoutStore.spaceCreate();
                                   else if (id === "channel") messagingStore.channelCreateOpen();
-                                  else if (id === "browse") messagingStore.browseOpen();
                                   else if (id === "dm") messagingStore.dmCreateOpen();
                                   else if (id === "bot" && active) {
                                       const workspace = active.session?.workspace;
@@ -6061,11 +6054,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     if (source === "empty") sidebarLayoutStore.widgetRemove(widgetId);
                     return;
                 }
-                if (sectionId === "messaging-channels") {
-                    if (source === "secondary") messagingStore.browseOpen();
-                    else messagingStore.channelCreateOpen();
-                    return;
-                }
+                if (sectionId === "messaging-channels") return messagingStore.channelCreateOpen();
                 if (sectionId === "messaging-dms") return messagingStore.dmCreateOpen();
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
