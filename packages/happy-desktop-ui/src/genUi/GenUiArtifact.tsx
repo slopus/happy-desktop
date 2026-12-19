@@ -83,9 +83,10 @@ function handbookApproval(
 }
 
 /**
- * Whether this person may approve every page: the team's need `handbook.apply`,
- * security pages `policy.edit` too, and a private page is its owner's, the one
- * person its card is shown to. `undefined` until their rights are read.
+ * Whether this person may approve every page: the team's need the handbook's
+ * policies to let them apply, security pages to let them change those too,
+ * and a private page is its owner's, the one person its card is shown to.
+ * `undefined` until their rights are read.
  */
 function handbookMayApply(
     pages: readonly GenUiHandbookApproval[],

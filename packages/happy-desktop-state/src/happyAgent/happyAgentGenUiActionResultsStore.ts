@@ -39,7 +39,9 @@ export interface HappyAgentGenUiHandbookPreview {
 
 /**
  * What this person may apply in the team's handbook, read once when a review
- * card is first shown: `handbook.apply`, and `policy.edit` for security pages.
+ * card is first shown: what the handbook's policies let them do, as
+ * `GET /v0/handbook` answers it (`access.apply`, and `access.security` for
+ * security pages).
  */
 export interface HappyAgentGenUiHandbookRights {
     get(): { readonly apply: boolean; readonly security: boolean } | undefined;
@@ -163,13 +165,15 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             rightsListeners.add(listener);
             if (!disposed && !rightsReading && rights === undefined) {
                 rightsReading = true;
-                void deps.request("GET", "v0/permissions").then(
+                // The handbook's policies decide, as the handbook list answers them.
+                void deps.request("GET", "v0/handbook").then(
                     (answer) => {
                         if (disposed) return;
-                        const granted = record(answer)?.granted;
-                        const has = (permission: string) =>
-                            Array.isArray(granted) && granted.includes(permission);
-                        rights = { apply: has("handbook.apply"), security: has("policy.edit") };
+                        const access = record(record(answer)?.access);
+                        rights = {
+                            apply: access?.apply === true,
+                            security: access?.security === true,
+                        };
                         for (const notify of rightsListeners) notify();
                     },
                     () => {
