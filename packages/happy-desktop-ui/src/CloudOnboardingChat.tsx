@@ -382,7 +382,8 @@ function scrollStop(scroll: HTMLElement): void {
  * Scrolls the transcript on to where `place` says, in one glide: only ever
  * on, never back, and with room added beneath where the transcript is too
  * short to go there. `place` is asked every frame, so a box above that is
- * still opening carries the target with it and nothing steps.
+ * still opening carries the target with it and nothing steps, even where
+ * every box is still closed as it starts.
  */
 function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): void {
     scrollStop(scroll);
@@ -392,9 +393,8 @@ function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): v
         floorRaise(scroll, to + scroll.clientHeight);
         return to;
     };
-    if (place() <= from + 0.5) return;
     if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        scroll.scrollTop = target();
+        if (place() > from + 0.5) scroll.scrollTop = target();
         return;
     }
     const start = performance.now();
@@ -595,11 +595,16 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const goneAt = (key: string) => () =>
         setLeaving((current) => current.filter(({ entry }) => entry.key !== key));
     const arriving = (id: string) => present !== null && !present.has(id);
-    // Where each batch of the agent's rows starts: the first after the person's, or the first of all.
+    // Where each batch of the agent's rows starts: the first after the person's, the
+    // first of all, or the agent's words after a step's card, which come once it is done.
     const heads = new Set(
-        entries.flatMap((entry, index) =>
-            entry.role === "agent" && entries[index - 1]?.role !== "agent" ? [entry.key] : [],
-        ),
+        entries.flatMap((entry, index) => {
+            const before = entries[index - 1];
+            return entry.role === "agent" &&
+                (before?.role !== "agent" || (entry.kind === "message" && before.kind === "step"))
+                ? [entry.key]
+                : [];
+        }),
     );
     const lastHead = [...heads].at(-1);
     /**

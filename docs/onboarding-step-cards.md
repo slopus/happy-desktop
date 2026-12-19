@@ -187,8 +187,9 @@ the window has over 640px (98px on a 1280×836 window, nothing at 640 or
 under). It stands over the transcript, which scrolls under it and **fades
 out** above it rather than being cut off.
 
-- **A new batch of the agent's messages** (its rows after the person's)
-  comes to rest with the top of its first message about **30% down** what
+- **A new batch of the agent's messages** (its rows after the person's, or
+  its words after a step's card, which come once the step is done) comes
+  to rest with the top of its first message about **30% down** what
   shows of the transcript (the window less the dock's lift and room). The
   transcript scrolls there in one 420ms ease-out (`scrollOn` in
   `CloudOnboardingChat.tsx`), only ever forward. The first message of a chat
