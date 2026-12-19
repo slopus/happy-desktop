@@ -835,10 +835,13 @@ export function composerStoreCreate(
                         (item) => item.kind !== "messageQuote" || !sent.has(item.id),
                     );
                     if (attachments.length === snapshot.attachments.length) return;
+                    // A later send of this draft, pending or failed, keeps its
+                    // standing: a pending one still clears on its confirmation.
                     set({
                         attachments,
-                        revision: snapshot.revision + 1,
-                        submission: { status: "idle" },
+                        ...(snapshot.submission.status === "pending"
+                            ? {}
+                            : { revision: snapshot.revision + 1 }),
                         ...draftDerive(snapshot.text, { ...snapshot, attachments }),
                     });
                     return;
