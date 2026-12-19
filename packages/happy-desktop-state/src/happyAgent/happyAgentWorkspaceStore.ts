@@ -9718,6 +9718,11 @@ export function happyAgentWorkspaceStoreCreate(
                         throw new Error(
                             "The composer contains a human draft. Voice left it unchanged.",
                         );
+                    // The draft takes no voice text beside quotes: say so rather than drop it.
+                    if (
+                        current.attachments.some((attachment) => attachment.kind === "messageQuote")
+                    )
+                        throw new Error("The draft holds quotes. Voice left it unchanged.");
                     current.composerInput({ type: "voiceTextAppended", text });
                 },
                 async messageSend(text) {
