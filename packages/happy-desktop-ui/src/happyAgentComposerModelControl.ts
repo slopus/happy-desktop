@@ -634,7 +634,9 @@ const USAGE_AGE_TICK_MS = 15_000;
  * the store's reading changes or the clock moves on. A subscriber is held for
  * as long as it is mounted, so the closed pill can warn of a running-out
  * account: the store follows the daemon's account changes, and the watch
- * passes on the refresh requests the picker makes as its menu opens. The
+ * passes on the refresh requests the picker makes as its menu opens, which
+ * on Happy Cloud also have the server read every account from its vendor
+ * when that was last done over an hour ago. The
  * picker shows no token counts, so it does not follow them, and the store
  * keeps following across the remount of every conversation opened in turn
  * rather than reading again. On Happy Cloud it follows each provider's pool
@@ -745,7 +747,12 @@ export function happyAgentComposerModelUsageWatch(
                 release = undefined;
             };
         },
-        refresh: (accounts) => store.usageRefresh(accounts),
-        recheck: () => store.usageRecheck(),
+        refresh: (accounts) => {
+            store.usageRefresh(accounts);
+            // Happy Cloud reads its accounts from their vendors at most hourly on its own.
+            cloud?.usage.usageRefreshStale();
+        },
+        // On Happy Cloud every account is the server's to read from its vendor.
+        recheck: cloud ? () => cloud.usage.usageRefresh() : () => store.usageRecheck(),
     };
 }

@@ -66,6 +66,11 @@ export interface HappyAgentCloudUsage {
 /** Happy Cloud's account usage route for one connection. */
 export interface HappyAgentCloudUsageApi {
     usageRead(connectionId: string): Promise<HappyAgentCloudUsage>;
+    /**
+     * Has the server read every subscription account of the connection from
+     * its vendor again, and answers the summary that follows.
+     */
+    usageRefresh(connectionId: string): Promise<HappyAgentCloudUsage>;
 }
 
 const WINDOWS: ReadonlySet<string> = new Set(["fiveHour", "weekly", "monthly", "fableWeekly"]);
@@ -157,6 +162,14 @@ export function happyAgentCloudUsageApiCreate(request: HappyCloudRequest): Happy
         usageRead: async (connectionId) =>
             happyAgentCloudUsageRead(
                 await request("GET", `v0/account-usage/${encodeURIComponent(connectionId)}`),
+            ),
+        usageRefresh: async (connectionId) =>
+            happyAgentCloudUsageRead(
+                await request(
+                    "POST",
+                    `v0/account-usage/${encodeURIComponent(connectionId)}/refresh`,
+                    {},
+                ),
             ),
     };
 }

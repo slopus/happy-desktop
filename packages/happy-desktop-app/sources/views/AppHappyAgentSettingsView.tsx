@@ -70,6 +70,7 @@ import {
     happyAgentCloudUsageStoreNoop,
     type HappyAgentCloudUsageReading,
     type HappyAgentCloudUsageSnapshot,
+    type HappyAgentCloudUsageStore,
     happyAgentPoliciesStoreNoop,
     happyAgentRepositoriesStoreNoop,
     happyAgentPluginsStoreNone,
@@ -1218,7 +1219,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     // How much of each provider's accounts is used, read while Providers is on screen.
     const cloudUsageStore = section === "providers" ? host?.session?.cloudUsage?.() : undefined;
     const cloudUsage = useSyncExternalStore(
-        (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).subscribe,
+        cloudUsageOpenSubscribe(cloudUsageStore ?? happyAgentCloudUsageStoreNoop),
         (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
         (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
     );
@@ -2915,6 +2916,32 @@ const daemonStoreNoop: AppHappyAgentDaemonStore = {
     subscribe: noSubscribe,
 };
 
+const cloudUsageOpenSubscribes = new WeakMap<
+    HappyAgentCloudUsageStore,
+    (listener: () => void) => () => void
+>();
+
+/**
+ * Subscribes Inference to Happy Cloud's account usage and, each time it opens,
+ * has the server read every account from its vendor again unless that was
+ * done within the hour. Identity contract: one function per store, so React
+ * keeps the subscription (and asks no second time) while the page stays open.
+ */
+function cloudUsageOpenSubscribe(
+    store: HappyAgentCloudUsageStore,
+): (listener: () => void) => () => void {
+    let subscribe = cloudUsageOpenSubscribes.get(store);
+    if (subscribe === undefined) {
+        subscribe = (listener) => {
+            const release = store.subscribe(listener);
+            store.usageRefreshStale();
+            return release;
+        };
+        cloudUsageOpenSubscribes.set(store, subscribe);
+    }
+    return subscribe;
+}
+
 const usageOpenSubscribes = new WeakMap<
     HappyAgentProviderUsageStore,
     (listener: () => void) => () => void
@@ -3224,13 +3251,14 @@ function cloudVendorName(vendor: string): string {
 }
 
 /**
- * The quota windows each vendor keeps, whether or not one is read yet: a
- * Claude subscription has a week, a Fable week and a session; ChatGPT a week
- * and a session; an API key none.
+ * The quota window every subscription of a vendor keeps, whether or not one
+ * is read yet: the week. The others (a session, Claude's Fable week) depend on
+ * the plan, so they are columns only where an account reports them: a Claude
+ * Team seat has no session at all.
  */
 const CLOUD_VENDOR_WINDOWS: Readonly<Record<string, readonly HappyAgentCloudWindowId[]>> = {
-    "claude-code": ["weekly", "fableWeekly", "fiveHour"],
-    codex: ["weekly", "fiveHour"],
+    "claude-code": ["weekly"],
+    codex: ["weekly"],
 };
 
 /**
@@ -3595,7 +3623,7 @@ function cloudSections(
                       : name,
             tile: vendorTile,
             pool: vendors.length === 1 ? (reading?.usage?.pool ?? null) : null,
-            // Its vendor's windows, and any other one its readings report.
+            // Its vendor's week, and every other window its accounts' readings report.
             columns: happyAgentCloudColumns([
                 ...(CLOUD_VENDOR_WINDOWS[vendor] ?? []),
                 ...(reading?.usage?.accounts

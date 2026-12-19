@@ -626,6 +626,7 @@ const PICKER_CLOUD = happyAgentComposerModelCloudProject(
                 { usage: provider.usage },
             ]),
         ),
+        refreshing: false,
     },
     {
         connections: PICKER_PROVIDERS.map((provider) => provider.connection),
