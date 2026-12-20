@@ -1,5 +1,7 @@
 import type { HappyMessagingDraftAttachment, HappyMessagingFileDigest } from "happy-desktop-state";
 import type { ComposerAttachmentPreview } from "../../ComposerAttachmentPreviews";
+import { surfaceSizeText } from "../surfaces/surfaceSizeText";
+import { formatPercent, t } from "happy-desktop-i18n";
 
 export type HappyMessagingMediaSource = (
     digest: HappyMessagingFileDigest,
@@ -7,10 +9,10 @@ export type HappyMessagingMediaSource = (
 ) => string | undefined;
 
 function sizeLabel(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} KB`;
-    if (bytes < 1024 ** 3) return `${Math.round((bytes / 1024 ** 2) * 10) / 10} MB`;
-    return `${Math.round((bytes / 1024 ** 3) * 10) / 10} GB`;
+    if (bytes < 1024) return surfaceSizeText(bytes, 0);
+    if (bytes < 1024 ** 2) return surfaceSizeText(Math.round(bytes / 1024), 1);
+    if (bytes < 1024 ** 3) return surfaceSizeText(Math.round((bytes / 1024 ** 2) * 10) / 10, 2);
+    return surfaceSizeText(Math.round((bytes / 1024 ** 3) * 10) / 10, 3);
 }
 
 /**
@@ -44,17 +46,20 @@ export function happyMessagingDraftPreviews(
                   : file.status === "preparing"
                     ? 0
                     : undefined;
+        const words = t().surfaces.messaging.attachment;
         const detail =
             file.status === "failed"
                 ? file.message
                 : file.status === "preparing"
-                  ? "Preparing…"
+                  ? words.preparing
                   : file.status === "compressing"
-                    ? `Compressing… ${String(Math.round(file.progress * 100))}%`
+                    ? words.compressing({ percent: formatPercent(file.progress) })
                     : file.status === "uploading"
                       ? file.sent >= file.total
-                          ? "Finishing…"
-                          : `${String(Math.round((file.sent / Math.max(1, file.total)) * 100))}% uploaded`
+                          ? words.finishing
+                          : words.uploaded({
+                                percent: formatPercent(file.sent / Math.max(1, file.total)),
+                            })
                       : sizeLabel(file.size);
         return {
             id: file.id,

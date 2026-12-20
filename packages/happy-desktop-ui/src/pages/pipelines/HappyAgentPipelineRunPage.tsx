@@ -18,9 +18,9 @@ import { PipelineNodeRunFacts, PipelineValue } from "./PipelineNodeRunDetail";
 import { PipelineRunRelativeRow } from "./PipelineRunRelativeRow";
 import { PipelineTimeline } from "./PipelineTimeline";
 import {
-    PIPELINE_NODE_STATE_LABEL,
+    pipelineNodeStateLabel,
     PIPELINE_NODE_STATE_TONE,
-    PIPELINE_RUN_STATE_LABEL,
+    pipelineRunStateLabel,
     PIPELINE_RUN_STATE_TONE,
     PipelineStateMark,
     pipelineChildVia,
@@ -28,6 +28,7 @@ import {
     pipelineTriggerText,
     type PipelineLabels,
 } from "./pipelinePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentPipelineRunPageProps {
     readonly run: PipelineRunSnapshot;
@@ -70,6 +71,7 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
     const abortable = run !== null && pipelineRunAbortable(run.state);
     const childRunIds = run === null ? [] : pipelineRunChildIds(run);
     const shownKind = shown?.kind ?? shownDefinition?.kind;
+    const words = t().surfaces.pipelineRun;
     return (
         <div
             className={["happy-pipeline-page", props.className].filter(Boolean).join(" ")}
@@ -79,13 +81,13 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
         >
             <ArtifactHeader
                 className="happy-pipeline-page__header"
-                {...(run ? { subtitle: `Run of version ${String(run.version)}` } : {})}
+                {...(run ? { subtitle: words.subtitle({ version: String(run.version) }) } : {})}
                 title={
                     run
                         ? props.labels.pipeline(run.pipelineId)
                         : snapshot.loading
-                          ? "Run"
-                          : "Run not found"
+                          ? words.run
+                          : words.notFound
                 }
                 {...(run
                     ? {
@@ -95,12 +97,10 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                                   loading={snapshot.abort.state === "sending"}
                                   onClick={props.onAbort}
                                   size="small"
-                                  {...(abortable
-                                      ? {}
-                                      : { title: "Only a queued or running run can be aborted." })}
+                                  {...(abortable ? {} : { title: words.abortDisabled })}
                                   variant="danger"
                               >
-                                  Abort
+                                  {words.abort}
                               </Button>
                           ),
                       }
@@ -111,14 +111,14 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                     <EmptyState
                         description={
                             snapshot.loading
-                                ? "Reading this run."
+                                ? words.loadingDescription
                                 : snapshot.missing
-                                  ? "This server has no such run."
-                                  : (snapshot.error?.message ?? "This run could not be read.")
+                                  ? words.missingDescription
+                                  : (snapshot.error?.message ?? words.unreadable)
                         }
                         icon={snapshot.loading ? "clock" : "pipeline"}
                         size="panel"
-                        title={snapshot.loading ? "Loading run…" : "Run not found"}
+                        title={snapshot.loading ? words.loadingTitle : words.notFound}
                     />
                 </div>
             ) : (
@@ -126,7 +126,7 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                     <div className="happy-pipeline-page__strip">
                         <div className="happy-pipeline-page__bar">
                             <PipelineStateMark
-                                label={PIPELINE_RUN_STATE_LABEL[run.state]}
+                                label={pipelineRunStateLabel(run.state)}
                                 tone={PIPELINE_RUN_STATE_TONE[run.state]}
                             />
                             <span className="happy-pipeline-page__version">
@@ -143,7 +143,9 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                         </div>
                         {definition ? (
                             <PipelineTimeline
-                                aria-label={`Timeline of this run of ${props.labels.pipeline(run.pipelineId)}`}
+                                aria-label={words.timelineLabel({
+                                    pipeline: props.labels.pipeline(run.pipelineId),
+                                })}
                                 definition={definition}
                                 labels={props.labels}
                                 now={props.now}
@@ -159,8 +161,10 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                         ) : (
                             <p className="happy-pipeline-page__strip-note">
                                 {snapshot.definition?.state === "failed"
-                                    ? `The graph is unavailable: ${snapshot.definition.error.message}`
-                                    : "Reading the version this run pinned…"}
+                                    ? t().surfaces.pipeline.graphUnavailable({
+                                          error: snapshot.definition.error.message,
+                                      })
+                                    : words.graphLoading}
                             </p>
                         )}
                     </div>
@@ -175,7 +179,7 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                                         : { onClose: () => props.onNodeSelect(null) })}
                                 >
                                     <PipelineStateMark
-                                        label={PIPELINE_NODE_STATE_LABEL[shown?.state ?? "pending"]}
+                                        label={pipelineNodeStateLabel(shown?.state ?? "pending")}
                                         tone={PIPELINE_NODE_STATE_TONE[shown?.state ?? "pending"]}
                                     />
                                     <span className="happy-pipeline-pane__subtitle">
@@ -193,7 +197,7 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                             shown?.state !== "pending" &&
                             shown?.state !== "skipped" ? (
                                 <PipelineNodeLog
-                                    aria-label={`Log of ${props.log.nodeId}`}
+                                    aria-label={words.logLabel({ node: props.log.nodeId })}
                                     // A new node's log is a new reading position.
                                     key={props.log.nodeId}
                                     live={shown?.state === "running"}
@@ -203,10 +207,10 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                             ) : (
                                 <p className="happy-pipeline-log__empty">
                                     {shown?.state === "skipped"
-                                        ? "This node was skipped; it did nothing."
+                                        ? words.nodeSkipped
                                         : shown?.state === "pending"
-                                          ? "This node has not started."
-                                          : "No node has started yet."}
+                                          ? words.nodeNotStarted
+                                          : words.noNodeStarted}
                                 </p>
                             )}
                         </section>
@@ -217,34 +221,36 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                             >
                                 <div className="happy-pipeline-detail__body">
                                     {snapshot.abort.state === "failed" ? (
-                                        <Banner tone="danger" title="The run was not aborted">
+                                        <Banner tone="danger" title={words.notAborted}>
                                             {snapshot.abort.error.message}
                                         </Banner>
                                     ) : null}
                                     {snapshot.error ? (
-                                        <Banner tone="danger" title="This run may be out of date">
+                                        <Banner tone="danger" title={words.outOfDate}>
                                             {snapshot.error.message}
                                         </Banner>
                                     ) : null}
-                                    <PipelineDetailSection title="Run">
+                                    <PipelineDetailSection title={words.run}>
                                         <PipelineFacts
                                             empty=""
                                             facts={[
                                                 [
-                                                    "Started by",
+                                                    t().surfaces.pipeline.startedBy,
                                                     pipelineTriggerText(run.trigger, props.labels),
                                                 ],
-                                                ["Group", run.group ?? ""],
+                                                [words.group, run.group ?? ""],
                                                 [
-                                                    "Batch",
+                                                    words.batch,
                                                     definition?.concurrency.batch &&
                                                     Array.isArray(run.input)
-                                                        ? `${String(run.input.length)} ${run.input.length === 1 ? "input" : "inputs"}, below`
+                                                        ? words.batchInputs({
+                                                              count: run.input.length,
+                                                          })
                                                         : "",
                                                 ],
-                                                ["Queued", props.labels.time(run.createdAt)],
+                                                [words.queued, props.labels.time(run.createdAt)],
                                                 [
-                                                    "Ended",
+                                                    words.ended,
                                                     run.endedAt === null
                                                         ? ""
                                                         : props.labels.time(run.endedAt),
@@ -257,12 +263,12 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                                                 size="small"
                                                 variant="secondary"
                                             >
-                                                Open pipeline
+                                                {words.openPipeline}
                                             </Button>
                                         </div>
                                     </PipelineDetailSection>
                                     {run.parentRunId !== null ? (
-                                        <PipelineDetailSection title="Parent run">
+                                        <PipelineDetailSection title={words.parentRun}>
                                             <div className="happy-pipeline-relatives">
                                                 <PipelineRunRelativeRow
                                                     labels={props.labels}
@@ -276,8 +282,10 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                                                     runId={run.parentRunId}
                                                     via={
                                                         run.trigger?.kind === "pipeline"
-                                                            ? `Started this run from its node ${run.trigger.nodeId}`
-                                                            : "Started this run"
+                                                            ? words.startedFromNode({
+                                                                  node: run.trigger.nodeId,
+                                                              })
+                                                            : words.startedThisRun
                                                     }
                                                 />
                                             </div>
@@ -285,7 +293,7 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                                     ) : null}
                                     {childRunIds.length > 0 ? (
                                         <PipelineDetailSection
-                                            title={`Child runs · ${String(childRunIds.length)}`}
+                                            title={words.childRuns({ count: childRunIds.length })}
                                         >
                                             <div className="happy-pipeline-relatives">
                                                 {childRunIds.map((childRunId) => {
@@ -338,17 +346,19 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                                     ) : null}
                                     <div className="happy-pipeline-detail__group">
                                         <h3 className="happy-pipeline-detail__group-title">
-                                            The run
+                                            {words.theRun}
                                         </h3>
                                         {definition?.concurrency.batch &&
                                         Array.isArray(run.input) ? (
                                             <PipelineDetailSection
-                                                title={`Inputs · ${String(run.input.length)}`}
+                                                title={words.inputs({ count: run.input.length })}
                                             >
                                                 <p className="happy-pipeline-detail__note">
                                                     {run.input.length === 1
-                                                        ? "A batch of one: no other trigger joined this run."
-                                                        : `${String(run.input.length)} triggers joined this run while its group was busy; their inputs, oldest first. Started by names the first.`}
+                                                        ? words.batchOne
+                                                        : words.batchMany({
+                                                              count: run.input.length,
+                                                          })}
                                                 </p>
                                                 <ol className="happy-pipeline-batch">
                                                     {run.input.map((input: unknown, order) => (
@@ -367,12 +377,14 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
                                                 </ol>
                                             </PipelineDetailSection>
                                         ) : (
-                                            <PipelineDetailSection title="Input">
+                                            <PipelineDetailSection
+                                                title={t().surfaces.pipeline.input}
+                                            >
                                                 <PipelineValue value={run.input} />
                                             </PipelineDetailSection>
                                         )}
                                         {run.result ? (
-                                            <PipelineDetailSection title="Result">
+                                            <PipelineDetailSection title={words.result}>
                                                 <PipelineValue value={run.result.outputs} />
                                             </PipelineDetailSection>
                                         ) : null}

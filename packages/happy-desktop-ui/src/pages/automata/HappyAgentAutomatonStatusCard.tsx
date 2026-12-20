@@ -4,6 +4,7 @@ import {
     HappyAgentActivityStatusPill,
     happyAgentActivityUpdatedText,
 } from "../../HappyAgentActivityCard";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentAutomatonStatusCardProps {
     status: HappyAgentAutomatonStatus;
@@ -31,7 +32,7 @@ export function HappyAgentAutomatonStatusCard(props: HappyAgentAutomatonStatusCa
     const { status } = props;
     return (
         <section
-            aria-label="Status"
+            aria-label={t().surfaces.automaton.status}
             className={["happy-automaton-status", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-automaton-status"
             data-state={status.state}

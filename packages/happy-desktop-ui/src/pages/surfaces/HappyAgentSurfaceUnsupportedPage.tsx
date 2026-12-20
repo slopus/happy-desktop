@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { EmptyState } from "../../EmptyState";
 import { HappyAgentSurfaceHeader } from "./HappyAgentSurfaceHeader";
 import type { HappyAgentSurfaceView } from "./surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentSurfaceUnsupportedPageProps {
     surface: HappyAgentSurfaceView;
@@ -33,10 +34,10 @@ export function HappyAgentSurfaceUnsupportedPage(props: HappyAgentSurfaceUnsuppo
             <HappyAgentSurfaceHeader surface={props.surface} viewers={props.viewers} />
             <div className="happy-agent-surface-unsupported__body">
                 <EmptyState
-                    description={`It is a “${type}”, which this version of Happy can’t show yet. Its members and its place in the sidebar work as usual.`}
+                    description={t().surfaces.surface.unsupportedDescription({ type })}
                     icon="package"
                     size="panel"
-                    title="Can’t show this yet"
+                    title={t().surfaces.surface.unsupportedTitle}
                 />
             </div>
         </div>

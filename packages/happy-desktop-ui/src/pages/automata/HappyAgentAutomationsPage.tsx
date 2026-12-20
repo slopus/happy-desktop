@@ -10,6 +10,7 @@ import {
 import { Icon } from "../../Icon";
 import { ScrollArea } from "../../Scrollbar";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
+import { t } from "happy-desktop-i18n";
 
 /** One automaton as the list draws it. */
 export interface HappyAgentAutomationsPageEntry {
@@ -50,6 +51,7 @@ export interface HappyAgentAutomationsPageProps {
 export function HappyAgentAutomationsPage(props: HappyAgentAutomationsPageProps) {
     const count = props.automations.length;
     const create = props.onAutomationCreate;
+    const words = t().surfaces.automations;
     return (
         <div
             className={["happy-automations", props.className].filter(Boolean).join(" ")}
@@ -59,16 +61,12 @@ export function HappyAgentAutomationsPage(props: HappyAgentAutomationsPageProps)
         >
             <ArtifactHeader
                 className="happy-automations__header"
-                subtitle={
-                    props.loading
-                        ? "Loading…"
-                        : `${String(count)} ${count === 1 ? "automation" : "automations"}`
-                }
-                title="Automations"
+                subtitle={props.loading ? t().common.state.loading : words.count({ count })}
+                title={words.title}
             />
             {props.error ? (
                 <div className="happy-automations__banner">
-                    <Banner tone="danger" title="Automations may be out of date">
+                    <Banner tone="danger" title={words.outOfDate}>
                         {props.error}
                     </Banner>
                 </div>
@@ -77,17 +75,15 @@ export function HappyAgentAutomationsPage(props: HappyAgentAutomationsPageProps)
                 <div className="happy-automations__empty">
                     <EmptyState
                         description={
-                            props.loading
-                                ? "Reading this server's automations."
-                                : "An automation is an agent that keeps working toward a goal. Ask the Chief of Staff to set one up and it appears here."
+                            props.loading ? words.loadingDescription : words.emptyDescription
                         }
                         icon={props.loading ? "clock" : "zap"}
                         size="panel"
-                        title={props.loading ? "Loading automations…" : "No automations yet"}
+                        title={props.loading ? words.loadingTitle : words.emptyTitle}
                         {...(!props.loading && create
                             ? {
                                   action: {
-                                      label: "Ask the Chief of Staff",
+                                      label: words.askChiefOfStaff,
                                       icon: "zap",
                                       onClick: create,
                                   },
@@ -148,7 +144,10 @@ function AutomationRow(props: {
                             <span
                                 aria-label={automation.audience.label}
                                 className="happy-automation-row__lock"
-                                title={`${automation.audience.label}. ${automation.audience.detail}`}
+                                title={t().surfaces.automations.audienceTitle({
+                                    label: automation.audience.label,
+                                    detail: automation.audience.detail,
+                                })}
                             >
                                 <Icon name="lock" size={12} />
                             </span>

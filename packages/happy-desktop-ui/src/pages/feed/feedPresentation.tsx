@@ -11,6 +11,7 @@ import {
     type LocalTimeZone,
 } from "../../localTime";
 import { ArtifactTypeGlyph } from "../artifacts/artifactPresentation";
+import { formatList, formatLocale, t } from "happy-desktop-i18n";
 
 /**
  * What a feed entry is about, as far as its glyph and its kind's name go. The
@@ -207,19 +208,20 @@ export function FeedActorFaces(props: { actors: readonly HappyAgentFeedActor[]; 
 
 /** The kind of thing an entry is about, in a word or two. */
 export function feedSubjectLabel(subject: HappyAgentFeedSubjectKind): string {
+    const words = t().surfaces.feed.subject;
     switch (subject) {
         case "task":
-            return "Task";
+            return words.task;
         case "bot":
-            return "Bot";
+            return words.bot;
         case "artifact":
-            return "Artifact";
+            return words.artifact;
         case "surface":
-            return "Surface";
+            return words.surface;
         case "activity":
-            return "Activity";
+            return words.activity;
         case "unknown":
-            return "Update";
+            return words.unknown;
     }
 }
 
@@ -227,20 +229,22 @@ export function feedSubjectLabel(subject: HappyAgentFeedSubjectKind): string {
 export function feedActorsText(actors: readonly HappyAgentFeedActor[], count: number): string {
     const names = actors.map((actor) => actor.name);
     const total = Math.max(count, names.length);
-    if (names.length === 0) return total === 0 ? "" : total === 1 ? "Someone" : `${total} people`;
+    const words = t().surfaces.feed;
+    if (names.length === 0)
+        return total === 0 ? "" : total === 1 ? words.someone : words.people({ count: total });
     if (total === 1) return names[0]!;
-    if (total === 2 && names.length >= 2) return `${names[0]} and ${names[1]}`;
-    const others = total - 1;
-    return `${names[0]} and ${others} ${others === 1 ? "other" : "others"}`;
+    if (total === 2 && names.length >= 2) return formatList([names[0]!, names[1]!]);
+    return words.actorAndOthers({ name: names[0]!, count: total - 1 });
 }
 
-/** What one folded change to a subject is, in the singular and the plural. */
-function changeNoun(subject: HappyAgentFeedSubjectKind): readonly [string, string] {
+/** One folded change to a subject, counted as what it is. */
+function changeCount(subject: HappyAgentFeedSubjectKind, count: number): string {
+    const words = t().surfaces.feed;
     switch (subject) {
         case "artifact":
-            return ["new version", "new versions"];
+            return words.newVersions({ count });
         default:
-            return ["update", "updates"];
+            return words.updates({ count });
     }
 }
 
@@ -252,12 +256,11 @@ function changeNoun(subject: HappyAgentFeedSubjectKind): readonly [string, strin
 export function feedActivityText(
     entry: Pick<HappyAgentFeedEntry, "created" | "updates" | "subject">,
 ): string {
-    const [one, many] = changeNoun(entry.subject);
-    const changes =
-        entry.updates > 0 ? `${String(entry.updates)} ${entry.updates === 1 ? one : many}` : "";
-    if (entry.created && changes) return `Created · ${changes}`;
-    if (entry.created) return "Created";
-    return changes || "Changed";
+    const words = t().surfaces.feed;
+    const changes = entry.updates > 0 ? changeCount(entry.subject, entry.updates) : "";
+    if (entry.created && changes) return words.createdWith({ changes });
+    if (entry.created) return words.created;
+    return changes || words.changed;
 }
 
 /**
@@ -274,10 +277,11 @@ export type HappyAgentFeedDateBucket =
 
 const monthFormats = new Map<string, Intl.DateTimeFormat>();
 function monthFormat(zone: LocalTimeZone, withYear: boolean): Intl.DateTimeFormat {
-    const key = JSON.stringify([zone.locale ?? null, zone.timeZone ?? null, withYear]);
+    const locale = zone.locale ?? formatLocale();
+    const key = JSON.stringify([locale, zone.timeZone ?? null, withYear]);
     let value = monthFormats.get(key);
     if (value === undefined) {
-        value = new Intl.DateTimeFormat(zone.locale, {
+        value = new Intl.DateTimeFormat(locale, {
             month: "long",
             ...(withYear ? { year: "numeric" } : {}),
             ...(zone.timeZone === undefined ? {} : { timeZone: zone.timeZone }),
@@ -288,6 +292,7 @@ function monthFormat(zone: LocalTimeZone, withYear: boolean): Intl.DateTimeForma
 }
 
 function yearMonthOf(at: number, zone: LocalTimeZone): { year: number; month: number } {
+    // eslint-disable-next-line happy-i18n/no-fixed-locale -- numeric parts parsed back by code, not shown.
     const parts = new Intl.DateTimeFormat("en-US", {
         year: "numeric",
         month: "numeric",
@@ -319,13 +324,13 @@ export function feedDateBucketLabel(
 ): string {
     switch (bucket.kind) {
         case "today":
-            return "Today";
+            return t().common.word.today;
         case "yesterday":
-            return "Yesterday";
+            return t().common.word.yesterday;
         case "previous7Days":
-            return "Previous 7 days";
+            return t().surfaces.feed.previous7Days;
         case "previous30Days":
-            return "Previous 30 days";
+            return t().surfaces.feed.previous30Days;
         case "month": {
             const thisYear = yearMonthOf(now, zone).year;
             // The middle of the month, so no time zone moves it into another.

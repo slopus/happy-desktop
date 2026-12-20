@@ -3,6 +3,7 @@ import { Avatar } from "../../Avatar";
 import { Icon, type IconName } from "../../Icon";
 import { PersonOpenButton, usePersonOpen } from "../../PersonOpen";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
+import { formatList, t } from "happy-desktop-i18n";
 
 /** A picture the daemon serves, and the ThumbHash that stands in until it loads. */
 export interface HappyAgentSurfacePicture {
@@ -59,31 +60,36 @@ export function surfaceTypeIcon(type: HappyAgentSurfaceType): IconName {
 
 /** What a Surface is, in words: the kind this build shows, or the daemon's own name for one it cannot. */
 export function surfaceTypeLabel(type: HappyAgentSurfaceType): string {
+    const words = t().surfaces.surface.type;
     switch (type.kind) {
         case "vault":
-            return "Vault";
+            return words.vault;
         case "system_monitor":
-            return "System Monitor";
+            return words.systemMonitor;
         case "chat":
-            return "Chat";
+            return words.chat;
         case "artifact":
-            return "Artifact";
+            return words.artifact;
         case "bot":
-            return "Bot";
+            return words.bot;
         case "task":
-            return "Task";
+            return words.task;
         case "unsupported":
-            return `Unsupported type “${type.type}”`;
+            return words.unsupported({ type: type.type });
     }
 }
 
 /** Who is in a Surface, in words: up to two names, then how many more. */
 export function surfaceMembersText(members: readonly HappyAgentSurfaceMemberView[]): string {
-    if (members.length === 0) return "Nobody has joined";
+    const words = t().surfaces.surface;
+    if (members.length === 0) return words.nobodyJoined;
     if (members.length === 1) return members[0]!.name;
-    if (members.length === 2) return `${members[0]!.name} and ${members[1]!.name}`;
-    const others = members.length - 2;
-    return `${members[0]!.name}, ${members[1]!.name} and ${String(others)} ${others === 1 ? "other" : "others"}`;
+    if (members.length === 2) return formatList([members[0]!.name, members[1]!.name]);
+    return words.membersAndOthers({
+        first: members[0]!.name,
+        second: members[1]!.name,
+        count: members.length - 2,
+    });
 }
 
 /** Up to two initials from a name, for a face with no photo. */

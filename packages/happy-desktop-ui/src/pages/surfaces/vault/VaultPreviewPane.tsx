@@ -32,6 +32,7 @@ import {
     vaultTimeText,
     type VaultNames,
 } from "./vaultPresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface VaultPreviewPaneProps {
     preview: HappyAgentVaultPreview;
@@ -85,20 +86,21 @@ export function VaultPreviewPane(props: VaultPreviewPaneProps) {
     const entry = preview.file;
     const shown = preview.versionShown;
     const older = entry !== undefined && shown !== undefined && shown !== entry.latestVersion;
+    const words = t().surfaces.vault.preview;
     return (
         <aside
-            aria-label={`Preview of ${happyAgentVaultPathShown(preview.path)}`}
+            aria-label={words.label({ path: happyAgentVaultPathShown(preview.path) })}
             className="happy-vault-preview"
             data-happy-desktop-ui="vault-preview"
         >
             <div className="happy-vault-preview__bar">
                 <SegmentedControl
-                    aria-label="What the pane shows"
+                    aria-label={words.panel}
                     data-testid="happy-vault-preview-panel"
                     onChange={(value) => props.onPanelChange(value as "preview" | "history")}
                     segments={[
-                        { value: "preview", label: "Preview" },
-                        { value: "history", label: "History" },
+                        { value: "preview", label: words.preview },
+                        { value: "history", label: t().surfaces.vault.page.history },
                     ]}
                     size="small"
                     value={preview.panel}
@@ -108,30 +110,30 @@ export function VaultPreviewPane(props: VaultPreviewPaneProps) {
                 <div className="happy-vault-preview__notices">
                     {entry === undefined ? (
                         <Banner icon="alert" tone="neutral">
-                            This is no longer in the vault.
+                            {words.gone}
                         </Banner>
                     ) : preview.inTrash ? (
                         <Banner
                             action={{
-                                label: "Restore",
+                                label: t().surfaces.vault.page.restore,
                                 onClick: () => props.onTrashRestore(preview.itemId),
                             }}
                             icon="trash"
                             tone="neutral"
                         >
-                            This is in the Trash.
+                            {words.inTrash}
                         </Banner>
                     ) : null}
                     {older ? (
                         <Banner
                             action={{
-                                label: "Show newest",
+                                label: words.showNewest,
                                 onClick: () => props.onVersionSelect(undefined),
                             }}
                             tone="info"
-                            title={`Showing version ${String(shown)}`}
+                            title={words.showing({ number: String(shown) })}
                         >
-                            {`The newest is version ${String(entry.latestVersion)}.`}
+                            {words.newestIs({ number: String(entry.latestVersion) })}
                         </Banner>
                     ) : null}
                 </div>
@@ -248,7 +250,11 @@ function VaultPreviewContent(props: VaultPreviewPaneProps) {
                     omitted={page.omitted}
                     reason={page.reason}
                     text={page.text}
-                    title={entry ? happyAgentVaultNameShown(entry.name) : "App"}
+                    title={
+                        entry
+                            ? happyAgentVaultNameShown(entry.name)
+                            : t().surfaces.vault.preview.app
+                    }
                 />
             );
         return (
@@ -271,39 +277,62 @@ function VaultPreviewContent(props: VaultPreviewPaneProps) {
 function folderName(props: VaultPreviewPaneProps, folderId: HappyAgentVaultItemId | null) {
     if (folderId === null) return props.rootName;
     const folder = props.items.get(folderId);
-    return folder ? happyAgentVaultNameShown(folder.name) : "another folder";
+    return folder
+        ? happyAgentVaultNameShown(folder.name)
+        : t().surfaces.vault.activity.anotherFolder;
 }
 
-/** What a record says happened, after who did it. */
-function activityText(props: VaultPreviewPaneProps, activity: HappyAgentVaultActivity): string {
+/** What a record says happened, and who did it. */
+function activityText(
+    props: VaultPreviewPaneProps,
+    activity: HappyAgentVaultActivity,
+    actor: string,
+): string {
+    const words = t().surfaces.vault.activity;
     switch (activity.kind) {
         case "created":
             return activity.copiedFrom === null
-                ? `created it in ${folderName(props, activity.parentId)}`
-                : `made it as a copy in ${folderName(props, activity.parentId)}`;
+                ? words.created({ actor, folder: folderName(props, activity.parentId) })
+                : words.copied({ actor, folder: folderName(props, activity.parentId) });
         case "moved": {
             const renamed = activity.fromName !== activity.toName;
             const moved = activity.fromParentId !== activity.toParentId;
             if (renamed && moved)
-                return `moved it to ${folderName(props, activity.toParentId)} and renamed it “${happyAgentVaultNameShown(activity.toName)}”`;
+                return words.movedRenamed({
+                    actor,
+                    folder: folderName(props, activity.toParentId),
+                    name: happyAgentVaultNameShown(activity.toName),
+                });
             if (renamed)
-                return `renamed it from “${happyAgentVaultNameShown(activity.fromName)}” to “${happyAgentVaultNameShown(activity.toName)}”`;
-            return `moved it from ${folderName(props, activity.fromParentId)} to ${folderName(props, activity.toParentId)}`;
+                return words.renamed({
+                    actor,
+                    from: happyAgentVaultNameShown(activity.fromName),
+                    to: happyAgentVaultNameShown(activity.toName),
+                });
+            return words.moved({
+                actor,
+                from: folderName(props, activity.fromParentId),
+                to: folderName(props, activity.toParentId),
+            });
         }
         case "deleted":
-            return "moved it to the Trash";
+            return words.deleted({ actor });
         case "restored":
-            return `restored it from the Trash to ${folderName(props, activity.parentId)}`;
+            return words.restored({ actor, folder: folderName(props, activity.parentId) });
         case "version_created":
             return activity.restoredFrom === null
-                ? `made version ${String(activity.number)}`
-                : `made version ${String(activity.number)} from version ${String(activity.restoredFrom)}`;
+                ? words.versionCreated({ actor, number: String(activity.number) })
+                : words.versionRestored({
+                      actor,
+                      number: String(activity.number),
+                      from: String(activity.restoredFrom),
+                  });
         case "pinned":
-            return `pinned version ${String(activity.number)}`;
+            return words.pinned({ actor, number: String(activity.number) });
         case "unpinned":
-            return `unpinned version ${String(activity.number)}`;
+            return words.unpinned({ actor, number: String(activity.number) });
         case "changed":
-            return "changed it";
+            return words.changed({ actor });
     }
 }
 
@@ -325,12 +354,13 @@ function VaultHistory(props: VaultPreviewPaneProps) {
     const history = preview.history;
     const latest = preview.file?.latestVersion;
     const shown = preview.versionShown ?? latest;
+    const words = t().surfaces.vault.history;
     if (history.status === "loading")
-        return <p className="happy-vault-history__note">Reading the history…</p>;
+        return <p className="happy-vault-history__note">{words.loading}</p>;
     if (history.status === "failed")
         return (
             <div className="happy-vault-preview__notices">
-                <Banner icon="alert" title="The history could not be read" tone="warning">
+                <Banner icon="alert" title={words.unreadable} tone="warning">
                     {history.error.message}
                 </Banner>
             </div>
@@ -348,10 +378,12 @@ function VaultHistory(props: VaultPreviewPaneProps) {
                 >
                     <span className="happy-vault-history__line">
                         <span className="happy-vault-history__title">
-                            Version {String(item.number)}
+                            {words.version({ number: String(item.number) })}
                         </span>
-                        {newest ? <span className="happy-vault-tag">Newest</span> : null}
-                        {item.pinned ? <span className="happy-vault-tag">Pinned</span> : null}
+                        {newest ? <span className="happy-vault-tag">{words.newest}</span> : null}
+                        {item.pinned ? (
+                            <span className="happy-vault-tag">{words.pinned}</span>
+                        ) : null}
                     </span>
                     <span className="happy-vault-history__meta">
                         <ActorMark agent={item.actor.agentId !== null} />
@@ -363,7 +395,7 @@ function VaultHistory(props: VaultPreviewPaneProps) {
                     </span>
                     {item.restoredFrom === null ? null : (
                         <span className="happy-vault-history__meta">
-                            Restored from version {String(item.restoredFrom)}
+                            {words.restoredFrom({ number: String(item.restoredFrom) })}
                         </span>
                     )}
                 </button>
@@ -372,27 +404,23 @@ function VaultHistory(props: VaultPreviewPaneProps) {
                         <Button
                             onClick={() => props.onVersionRestore(item.number)}
                             size="small"
-                            title={`Make version ${String(item.number)} the newest`}
+                            title={words.makeNewest({ number: String(item.number) })}
                             variant="ghost"
                         >
-                            Restore
+                            {t().surfaces.vault.page.restore}
                         </Button>
                     )}
                     <Button
                         aria-label={
                             item.pinned
-                                ? `Unpin version ${String(item.number)}`
-                                : `Pin version ${String(item.number)}`
+                                ? words.unpin({ number: String(item.number) })
+                                : words.pin({ number: String(item.number) })
                         }
                         aria-pressed={item.pinned}
                         iconOnly
                         onClick={() => props.onVersionPinnedChange(item.number, !item.pinned)}
                         size="small"
-                        title={
-                            item.pinned
-                                ? "Unpin: it may be removed by the vault’s retention"
-                                : "Pin: never removed by the vault’s retention"
-                        }
+                        title={item.pinned ? words.unpinTitle : words.pinTitle}
                         variant="ghost"
                     >
                         <Ionicon name={item.pinned ? "pin" : "pin-outline"} size={14} />
@@ -409,9 +437,9 @@ function VaultHistory(props: VaultPreviewPaneProps) {
         >
             <div className="happy-vault-history__content">
                 <section className="happy-vault-history__section">
-                    <h2 className="happy-vault-history__heading">Versions</h2>
+                    <h2 className="happy-vault-history__heading">{words.versions}</h2>
                     {history.versions.length === 0 ? (
-                        <p className="happy-vault-history__note">No versions to show.</p>
+                        <p className="happy-vault-history__note">{words.noVersions}</p>
                     ) : (
                         <ol className="happy-vault-history__list">
                             {history.versions.map(version)}
@@ -420,7 +448,7 @@ function VaultHistory(props: VaultPreviewPaneProps) {
                 </section>
                 {history.activity.length > 0 ? (
                     <section className="happy-vault-history__section">
-                        <h2 className="happy-vault-history__heading">Activity</h2>
+                        <h2 className="happy-vault-history__heading">{words.activity}</h2>
                         <ol className="happy-vault-history__list">
                             {history.activity.map((activity) => (
                                 <li
@@ -432,8 +460,11 @@ function VaultHistory(props: VaultPreviewPaneProps) {
                                     <ActorMark agent={activity.actor.agentId !== null} />
                                     <span className="happy-vault-history__activity-text">
                                         <span>
-                                            {vaultActorName(activity.actor, props.names)}{" "}
-                                            {activityText(props, activity)}
+                                            {activityText(
+                                                props,
+                                                activity,
+                                                vaultActorName(activity.actor, props.names),
+                                            )}
                                         </span>
                                         <span className="happy-vault-history__time">
                                             {vaultTimeText(activity.at, props.now, props.zone)}
@@ -451,7 +482,7 @@ function VaultHistory(props: VaultPreviewPaneProps) {
                         size="small"
                         variant="ghost"
                     >
-                        Show older
+                        {words.showOlder}
                     </Button>
                 ) : null}
             </div>

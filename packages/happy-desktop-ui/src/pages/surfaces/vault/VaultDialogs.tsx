@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
     happyAgentVaultNameShown,
     happyAgentVaultNameProblem,
@@ -20,6 +20,7 @@ import { ModalOverlay } from "../../../ModalOverlay";
 import { Select } from "../../../Select";
 import { Switch } from "../../../Switch";
 import { TextField } from "../../../TextField";
+import { t } from "happy-desktop-i18n";
 
 /**
  * A name asked for once: a new folder's, or an entry's new one. The vault's
@@ -50,7 +51,7 @@ export function VaultNameDialog(props: {
                 footer={
                     <>
                         <Button onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button disabled={!ready} onClick={submit} variant="primary">
                             {props.action}
@@ -65,7 +66,7 @@ export function VaultNameDialog(props: {
                     <TextField
                         autoFocus
                         fullWidth
-                        label="Name"
+                        label={t().common.word.name}
                         {...(problem === undefined ? {} : { error: problem })}
                         onSubmit={submit}
                         onValueChange={setName}
@@ -133,18 +134,24 @@ export function VaultMoveDialog(props: {
                 footer={
                     <>
                         <Button onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button disabled={!ready} onClick={submit} variant="primary">
-                            Move
+                            {t().surfaces.vault.dialog.move}
                         </Button>
                     </>
                 }
                 onClose={props.onClose}
                 size="small"
-                title={`Move “${happyAgentVaultNameShown(props.item.name)}”`}
+                title={t().surfaces.vault.dialog.moveTitle({
+                    name: happyAgentVaultNameShown(props.item.name),
+                })}
             >
-                <div aria-label="Folders" className="happy-vault-move" role="listbox">
+                <div
+                    aria-label={t().surfaces.vault.dialog.folders}
+                    className="happy-vault-move"
+                    role="listbox"
+                >
                     {targets.map((target) => {
                         const here = target.id === props.item.parentId;
                         const selected = picked !== undefined && picked.id === target.id;
@@ -172,7 +179,9 @@ export function VaultMoveDialog(props: {
                                 />
                                 <span className="happy-vault-move__name">{target.name}</span>
                                 {here ? (
-                                    <span className="happy-vault-move__note">Current folder</span>
+                                    <span className="happy-vault-move__note">
+                                        {t().surfaces.vault.dialog.currentFolder}
+                                    </span>
                                 ) : null}
                             </button>
                         );
@@ -183,26 +192,29 @@ export function VaultMoveDialog(props: {
     );
 }
 
-const PRESETS: readonly {
+function presets(): readonly {
     readonly value: HappyAgentVaultRetentionPreset;
     readonly label: string;
     readonly description: string;
     readonly default?: true;
-}[] = [
-    {
-        value: "timeMachine",
-        label: "Time Machine",
-        description: "Every version for a day, then daily for a month, then weekly",
-        default: true,
-    },
-    { value: "everything", label: "Keep everything", description: "Never remove old versions" },
-    {
-        value: "lastTen",
-        label: "Last 10 versions",
-        description: "Keep the 10 newest versions of each file",
-    },
-    { value: "custom", label: "Custom", description: "Set the rules yourself" },
-];
+}[] {
+    const words = t().surfaces.vault.settings.preset;
+    return [
+        {
+            value: "timeMachine",
+            label: words.timeMachine,
+            description: words.timeMachineDescription,
+            default: true,
+        },
+        {
+            value: "everything",
+            label: words.everything,
+            description: words.everythingDescription,
+        },
+        { value: "lastTen", label: words.lastTen, description: words.lastTenDescription },
+        { value: "custom", label: words.custom, description: words.customDescription },
+    ];
+}
 
 const TRASH_DAYS = [7, 14, 30, 60, 90, 180, 365];
 
@@ -214,6 +226,22 @@ function numberRead(value: string): number {
 function numberText(value: number): string {
     return Number.isNaN(value) ? "" : String(value);
 }
+
+/**
+ * A sentence with controls set into it, in the order its language puts them:
+ * `text` is the message read with each control's name as `\ue000name\ue000`,
+ * and each run of words between them is its own span.
+ */
+function sentence(text: string, controls: Readonly<Record<string, ReactNode>>): ReactNode[] {
+    return text.split(/\ue000(\w+)\ue000/u).flatMap((part, index) => {
+        if (index % 2 === 1) return [<Fragment key={`control-${part}`}>{controls[part]}</Fragment>];
+        const words = part.trim();
+        return words === "" ? [] : [<span key={`text-${String(index)}`}>{words}</span>];
+    });
+}
+
+/** A control's place in a message read for `sentence`. */
+const slot = (name: string) => `\ue000${name}\ue000`;
 
 /** A small number field set into a sentence. */
 function DaysField(props: { label: string; value: number; onChange: (value: number) => void }) {
@@ -252,21 +280,23 @@ export function VaultSettingsDialog(props: {
                     data-testid="happy-vault-settings"
                     footer={
                         <Button onClick={props.onClose} variant="ghost">
-                            Close
+                            {t().common.action.close}
                         </Button>
                     }
                     icon="settings"
                     onClose={props.onClose}
                     size="medium"
-                    title="Vault settings"
+                    title={t().surfaces.vault.page.settings}
                 >
                     <div className="happy-vault-dialog">
                         {settings.status === "loading" ? (
-                            <p className="happy-vault-settings__note">Reading the settings…</p>
+                            <p className="happy-vault-settings__note">
+                                {t().surfaces.vault.settings.loading}
+                            </p>
                         ) : (
                             <Banner
                                 icon="alert"
-                                title="The settings could not be read"
+                                title={t().surfaces.vault.settings.unreadable}
                                 tone="warning"
                             >
                                 {settings.error.message}
@@ -292,12 +322,13 @@ function VaultSettingsForm(props: {
     const problem = happyAgentVaultRetentionProblem(draft);
     const changed = !happyAgentVaultRetentionEqual(draft, props.retention);
     const update = (change: Partial<HappyAgentVaultRetention>) => setDraft({ ...draft, ...change });
+    const words = t().surfaces.vault.settings;
     const trashOptions = [
-        ...TRASH_DAYS.map((days) => ({ value: String(days), label: `${String(days)} days` })),
+        ...TRASH_DAYS.map((days) => ({ value: String(days), label: words.days({ count: days }) })),
         ...(draft.trashDays !== null && !TRASH_DAYS.includes(draft.trashDays)
-            ? [{ value: String(draft.trashDays), label: `${String(draft.trashDays)} days` }]
+            ? [{ value: String(draft.trashDays), label: words.days({ count: draft.trashDays }) }]
             : []),
-        { value: "forever", label: "Forever" },
+        { value: "forever", label: words.forever },
     ];
     return (
         <Modal
@@ -305,31 +336,31 @@ function VaultSettingsForm(props: {
             footer={
                 <>
                     <Button onClick={props.onClose} variant="ghost">
-                        Cancel
+                        {t().common.action.cancel}
                     </Button>
                     <Button
                         disabled={!changed || problem !== undefined}
                         onClick={() => props.onSave(draft)}
                         variant="primary"
                     >
-                        Save
+                        {t().common.action.save}
                     </Button>
                 </>
             }
             icon="settings"
             onClose={props.onClose}
             size="medium"
-            title="Vault settings"
+            title={t().surfaces.vault.page.settings}
         >
             <div className="happy-vault-dialog happy-vault-settings">
                 <section className="happy-vault-settings__section">
-                    <h3 className="happy-vault-settings__heading">Earlier versions</h3>
+                    <h3 className="happy-vault-settings__heading">{words.earlierVersions}</h3>
                     <div
-                        aria-label="Which earlier versions the vault keeps"
+                        aria-label={words.presetsLabel}
                         className="happy-vault-settings__presets"
                         role="radiogroup"
                     >
-                        {PRESETS.map((option) => (
+                        {presets().map((option) => (
                             <button
                                 aria-checked={preset === option.value}
                                 className="happy-vault-settings__preset"
@@ -355,7 +386,9 @@ function VaultSettingsForm(props: {
                                             {option.label}
                                         </span>
                                         {option.default ? (
-                                            <span className="happy-vault-tag">Default</span>
+                                            <span className="happy-vault-tag">
+                                                {t().surfaces.vault.page.defaultMarker}
+                                            </span>
                                         ) : null}
                                     </span>
                                     <span className="happy-vault-settings__preset-description">
@@ -365,20 +398,22 @@ function VaultSettingsForm(props: {
                             </button>
                         ))}
                     </div>
-                    <p className="happy-vault-settings__note">Pinned versions are always kept.</p>
+                    <p className="happy-vault-settings__note">{words.pinnedKept}</p>
                     {custom ? (
                         <div
                             className="happy-vault-settings__custom"
                             data-happy-desktop-ui="vault-settings-custom"
                         >
                             <div className="happy-vault-settings__sentence">
-                                <span>Keep every version for</span>
-                                <DaysField
-                                    label="Days every version is kept"
-                                    onChange={(keepAllDays) => update({ keepAllDays })}
-                                    value={draft.keepAllDays}
-                                />
-                                <span>days</span>
+                                {sentence(words.keepAll({ days: slot("days") }), {
+                                    days: (
+                                        <DaysField
+                                            label={words.keepAllLabel}
+                                            onChange={(keepAllDays) => update({ keepAllDays })}
+                                            value={draft.keepAllDays}
+                                        />
+                                    ),
+                                })}
                             </div>
                             {draft.thinning.map((tier, index) => (
                                 <div
@@ -386,33 +421,49 @@ function VaultSettingsForm(props: {
                                     // A step has no identity but its place in the list.
                                     key={index}
                                 >
-                                    <span>After</span>
-                                    <DaysField
-                                        label={`Days before step ${String(index + 1)} starts`}
-                                        onChange={(afterDays) =>
-                                            update({
-                                                thinning: draft.thinning.map((item, at) =>
-                                                    at === index ? { ...item, afterDays } : item,
-                                                ),
-                                            })
-                                        }
-                                        value={tier.afterDays}
-                                    />
-                                    <span>days, keep one every</span>
-                                    <DaysField
-                                        label={`Days between versions kept in step ${String(index + 1)}`}
-                                        onChange={(everyDays) =>
-                                            update({
-                                                thinning: draft.thinning.map((item, at) =>
-                                                    at === index ? { ...item, everyDays } : item,
-                                                ),
-                                            })
-                                        }
-                                        value={tier.everyDays}
-                                    />
-                                    <span>days</span>
+                                    {sentence(
+                                        words.step({ after: slot("after"), every: slot("every") }),
+                                        {
+                                            after: (
+                                                <DaysField
+                                                    label={words.stepAfterLabel({
+                                                        step: String(index + 1),
+                                                    })}
+                                                    onChange={(afterDays) =>
+                                                        update({
+                                                            thinning: draft.thinning.map(
+                                                                (item, at) =>
+                                                                    at === index
+                                                                        ? { ...item, afterDays }
+                                                                        : item,
+                                                            ),
+                                                        })
+                                                    }
+                                                    value={tier.afterDays}
+                                                />
+                                            ),
+                                            every: (
+                                                <DaysField
+                                                    label={words.stepEveryLabel({
+                                                        step: String(index + 1),
+                                                    })}
+                                                    onChange={(everyDays) =>
+                                                        update({
+                                                            thinning: draft.thinning.map(
+                                                                (item, at) =>
+                                                                    at === index
+                                                                        ? { ...item, everyDays }
+                                                                        : item,
+                                                            ),
+                                                        })
+                                                    }
+                                                    value={tier.everyDays}
+                                                />
+                                            ),
+                                        },
+                                    )}
                                     <Button
-                                        aria-label={`Remove step ${String(index + 1)}`}
+                                        aria-label={words.removeStep({ step: String(index + 1) })}
                                         icon="close"
                                         iconOnly
                                         onClick={() =>
@@ -450,43 +501,43 @@ function VaultSettingsForm(props: {
                                         size="small"
                                         variant="ghost"
                                     >
-                                        Add a step
+                                        {words.addStep}
                                     </Button>
                                 </div>
                             ) : null}
                             <div className="happy-vault-settings__sentence">
                                 <Switch
                                     checked={draft.maxVersions !== null}
-                                    label="Keep at most"
+                                    label={words.keepAtMost}
                                     onChange={(on) => update({ maxVersions: on ? 100 : null })}
                                     size="small"
                                 />
                                 {draft.maxVersions === null ? null : (
                                     <>
                                         <DaysField
-                                            label="Versions kept at most"
+                                            label={words.keepAtMostLabel}
                                             onChange={(maxVersions) => update({ maxVersions })}
                                             value={draft.maxVersions}
                                         />
-                                        <span>versions of each file</span>
+                                        <span>{words.versionsOfEachFile}</span>
                                     </>
                                 )}
                             </div>
                             <div className="happy-vault-settings__sentence">
                                 <Switch
                                     checked={draft.maxAgeDays !== null}
-                                    label="Drop versions older than"
+                                    label={words.dropOlder}
                                     onChange={(on) => update({ maxAgeDays: on ? 365 : null })}
                                     size="small"
                                 />
                                 {draft.maxAgeDays === null ? null : (
                                     <>
                                         <DaysField
-                                            label="Days after which versions are dropped"
+                                            label={words.dropOlderLabel}
                                             onChange={(maxAgeDays) => update({ maxAgeDays })}
                                             value={draft.maxAgeDays}
                                         />
-                                        <span>days</span>
+                                        <span>{words.daysUnit}</span>
                                     </>
                                 )}
                             </div>
@@ -494,19 +545,30 @@ function VaultSettingsForm(props: {
                     ) : null}
                 </section>
                 <section className="happy-vault-settings__section">
-                    <h3 className="happy-vault-settings__heading">Trash</h3>
+                    <h3 className="happy-vault-settings__heading">
+                        {t().surfaces.vault.page.trash}
+                    </h3>
                     <div className="happy-vault-settings__sentence">
-                        <span>Keep deleted items for</span>
-                        <Select
-                            aria-label="How long the Trash keeps deleted items"
-                            onValueChange={(value) =>
-                                update({ trashDays: value === "forever" ? null : Number(value) })
-                            }
-                            options={trashOptions}
-                            size="small"
-                            value={draft.trashDays === null ? "forever" : String(draft.trashDays)}
-                            width={128}
-                        />
+                        {sentence(words.keepDeleted({ duration: slot("duration") }), {
+                            duration: (
+                                <Select
+                                    aria-label={words.keepDeletedLabel}
+                                    onValueChange={(value) =>
+                                        update({
+                                            trashDays: value === "forever" ? null : Number(value),
+                                        })
+                                    }
+                                    options={trashOptions}
+                                    size="small"
+                                    value={
+                                        draft.trashDays === null
+                                            ? "forever"
+                                            : String(draft.trashDays)
+                                    }
+                                    width={128}
+                                />
+                            ),
+                        })}
                     </div>
                 </section>
                 {problem === undefined ? null : (

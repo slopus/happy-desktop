@@ -38,6 +38,7 @@ import {
     messagingConversationEntries,
     messagingConversationReferences,
 } from "./messagingConversation";
+import { t } from "happy-desktop-i18n";
 
 /** A channel's voice calls, as its page shows them. */
 export interface HappyMessagingChannelCalls {
@@ -280,6 +281,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const direct = dm && (channel.dmUserIds?.filter((id) => id !== viewerId).length ?? 0) <= 1;
     const title =
         channel === undefined ? "" : happyMessagingChannelTitle(channel, snapshot.people, viewerId);
+    const words = t().surfaces.messaging.channel;
     const composer: ComposerSnapshot = {
         agentUserIds: [],
         attachments: [],
@@ -323,10 +325,10 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         data-testid="happy-messaging-editing"
                     >
                         <span className="happy-messaging-channel__editing-label">
-                            Editing message
+                            {words.editing}
                         </span>
                         <Button onClick={props.onMessageEditCancel} size="small" variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                     </div>
                 )}
@@ -337,21 +339,19 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const unavailableChannel = snapshot.status === "missing";
     const emptyContent = unavailableChannel ? (
         <EmptyState
-            description="It may have been archived, or you're no longer in it."
+            description={words.missingDescription}
             icon="hash"
             size="panel"
-            title="This channel isn't here"
+            title={words.missingTitle}
         />
     ) : (
         <EmptyState
             description={
-                dm
-                    ? `This is the start of your conversation with ${title}.`
-                    : `This is the start of #${channel?.name ?? ""}. Everyone in it reads and writes here.`
+                dm ? words.startDm({ title }) : words.startChannel({ channel: channel?.name ?? "" })
             }
             icon={dm ? "users" : "hash"}
             size="panel"
-            title="No messages yet"
+            title={words.emptyTitle}
         />
     );
     // A file in the channel is saved the way its card saves it; a picture is
@@ -371,7 +371,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                       const file = fileOf(attachment);
                       return file
                           ? props.onAttachmentDownload(file)
-                          : Promise.reject(new Error("This file is no longer in the channel."));
+                          : Promise.reject(new Error(words.fileGone));
                   },
               };
     return (
@@ -520,9 +520,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     data-happy-desktop-ui="messaging-channel-join"
                                 >
                                     <span className="happy-messaging-channel__join-text">
-                                        {`You're reading #${channel.name ?? ""}. Join it to write here.`}
+                                        {words.reading({ channel: channel.name ?? "" })}
                                     </span>
-                                    <Button onClick={props.onJoin}>Join channel</Button>
+                                    <Button onClick={props.onJoin}>{words.join}</Button>
                                 </div>
                             ) : (
                                 <ConversationDock
@@ -536,10 +536,12 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     composerFocusOnType={props.focusOnType}
                                     composerPlaceholder={
                                         channel === undefined
-                                            ? "Message"
+                                            ? words.placeholder
                                             : dm
-                                              ? `Message ${title}`
-                                              : `Message #${channel.name ?? ""}`
+                                              ? words.placeholderDm({ title })
+                                              : words.placeholderChannel({
+                                                    channel: channel.name ?? "",
+                                                })
                                     }
                                     data-testid="happy-messaging-dock"
                                     {...(props.typing === undefined
@@ -583,7 +585,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         footer={
                             <>
                                 <Button onClick={() => setDeleting(undefined)} variant="ghost">
-                                    Cancel
+                                    {t().common.action.cancel}
                                 </Button>
                                 <Button
                                     data-testid="happy-messaging-delete-confirm"
@@ -593,19 +595,23 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     }}
                                     variant="danger"
                                 >
-                                    Delete
+                                    {t().common.action.delete}
                                 </Button>
                             </>
                         }
                         icon="trash"
                         onClose={() => setDeleting(undefined)}
                         size="small"
-                        title="Delete this message?"
+                        title={words.deleteTitle}
                     >
                         <p className="happy-messaging-channel__confirm">
                             {messages.find((entry) => entry.id === deleting)?.service
-                                ? `It will be removed for everyone in ${dm ? "this conversation" : `#${channel?.name ?? ""}`}. This can’t be undone.`
-                                : `Everyone in ${dm ? "this conversation" : `#${channel?.name ?? ""}`} will see that it was deleted. This can’t be undone.`}
+                                ? dm
+                                    ? words.deleteServiceDm
+                                    : words.deleteService({ channel: channel?.name ?? "" })
+                                : dm
+                                  ? words.deleteDm
+                                  : words.deleteChannel({ channel: channel?.name ?? "" })}
                         </p>
                     </Modal>
                 </ModalOverlay>
@@ -627,7 +633,7 @@ function linkPreviewImageName(preview: LinkPreview): string {
 /** Saves a picture link's picture, fetched from where its card shows it. */
 async function linkPreviewImageDownload(url: string, name: string): Promise<void> {
     const response = await fetch(url);
-    if (!response.ok) throw new Error("The picture could not be downloaded.");
+    if (!response.ok) throw new Error(t().surfaces.messaging.channel.pictureDownloadFailed);
     const objectUrl = URL.createObjectURL(await response.blob());
     const anchor = document.createElement("a");
     anchor.href = objectUrl;

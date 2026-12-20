@@ -5,6 +5,7 @@ import type {
 } from "happy-desktop-state";
 import type { CSSProperties } from "react";
 import { Tooltip } from "../../Tooltip";
+import { formatCompactNumber, t } from "happy-desktop-i18n";
 
 export interface HappyAgentAutomatonUsageStripProps {
     /** What its tree spent; `null` while not read yet, which shows dashes. */
@@ -14,22 +15,19 @@ export interface HappyAgentAutomatonUsageStripProps {
     style?: CSSProperties;
 }
 
-const SPANS: readonly {
+function spans(): readonly {
     readonly span: HappyAgentAutomatonUsageSpan;
     readonly label: string;
-    readonly over: string;
-}[] = [
-    { span: "hour", label: "Hour", over: "in the last hour" },
-    { span: "day", label: "Day", over: "in the last day" },
-    { span: "week", label: "Week", over: "in the last week" },
-    { span: "total", label: "Total", over: "in all" },
-];
-
-const TOKENS = new Intl.NumberFormat("en-US");
-const TOKENS_COMPACT = new Intl.NumberFormat("en-US", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-});
+    readonly over: (count: number) => string;
+}[] {
+    const words = t().surfaces.automatonUsage;
+    return [
+        { span: "hour", label: words.hour, over: (count) => words.tokensHour({ count }) },
+        { span: "day", label: words.day, over: (count) => words.tokensDay({ count }) },
+        { span: "week", label: words.week, over: (count) => words.tokensWeek({ count }) },
+        { span: "total", label: words.total, over: (count) => words.tokensTotal({ count }) },
+    ];
+}
 
 /** What a span's tokens were spent on: each kind, every model's together. */
 function spanDetail(usage: HappyAgentAutomatonSpanUsage): string | undefined {
@@ -44,15 +42,16 @@ function spanDetail(usage: HappyAgentAutomatonSpanUsage): string | undefined {
         cacheRead += model.counts.cacheReadTokens;
         cacheWrite += model.counts.cacheWriteTokens;
     }
-    const kinds = [
-        `In ${TOKENS_COMPACT.format(input)}`,
-        `out ${TOKENS_COMPACT.format(output)}`,
-        `cache ${TOKENS_COMPACT.format(cacheRead + cacheWrite)}`,
-    ].join(" · ");
+    const words = t().surfaces.automatonUsage;
+    const kinds = words.kinds({
+        input: formatCompactNumber(input),
+        output: formatCompactNumber(output),
+        cache: formatCompactNumber(cacheRead + cacheWrite),
+    });
     const models =
         usage.models.length === 1
             ? (usage.models[0]?.modelId ?? "")
-            : `${String(usage.models.length)} models`;
+            : words.models({ count: usage.models.length });
     return `${kinds} · ${models}`;
 }
 
@@ -65,13 +64,13 @@ function spanDetail(usage: HappyAgentAutomatonSpanUsage): string | undefined {
 export function HappyAgentAutomatonUsageStrip(props: HappyAgentAutomatonUsageStripProps) {
     return (
         <dl
-            aria-label="Token usage"
+            aria-label={t().surfaces.automatonUsage.label}
             className={["happy-automaton-usage", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-automaton-usage"
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            {SPANS.map(({ span, label, over }) => {
+            {spans().map(({ span, label, over }) => {
                 const usage = props.usage?.[span];
                 const detail = usage ? spanDetail(usage) : undefined;
                 return (
@@ -89,11 +88,11 @@ export function HappyAgentAutomatonUsageStrip(props: HappyAgentAutomatonUsageStr
                                               ? "start"
                                               : "center"
                                     }
-                                    label={`${TOKENS.format(usage.totalTokens)} tokens ${over}`}
+                                    label={over(usage.totalTokens)}
                                     placement="bottom"
                                     {...(detail === undefined ? {} : { detail })}
                                 >
-                                    <span>{TOKENS_COMPACT.format(usage.totalTokens)}</span>
+                                    <span>{formatCompactNumber(usage.totalTokens)}</span>
                                 </Tooltip>
                             )}
                         </dd>

@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { PanelHeader } from "../../PanelHeader";
+import { t } from "happy-desktop-i18n";
 
 /** Where a Surface's shared chat is, as the panel beside the Surface shows it. */
 export type HappyAgentSurfaceChatPanelState =
@@ -35,15 +36,16 @@ export interface HappyAgentSurfaceChatPanelProps {
  * when it could not be, a quiet state in its place.
  */
 export function HappyAgentSurfaceChatPanel(props: HappyAgentSurfaceChatPanelProps) {
+    const words = t().surfaces.surface.chat;
     const body = () => {
         switch (props.state.phase) {
             case "opening":
                 return (
                     <EmptyState
-                        description="Everyone here shares one chat."
+                        description={words.openingDescription}
                         icon="chat"
                         size="panel"
-                        title="Opening the chat…"
+                        title={words.opening}
                     />
                 );
             case "failed":
@@ -52,7 +54,7 @@ export function HappyAgentSurfaceChatPanel(props: HappyAgentSurfaceChatPanelProp
                         description={props.state.message}
                         icon="chat"
                         size="panel"
-                        title="The chat couldn’t be opened"
+                        title={words.failed}
                     />
                 );
             case "open":
@@ -61,7 +63,7 @@ export function HappyAgentSurfaceChatPanel(props: HappyAgentSurfaceChatPanelProp
     };
     return (
         <section
-            aria-label={`Chat in ${props.surfaceName}`}
+            aria-label={words.label({ name: props.surfaceName })}
             className={["happy-agent-surface-chat", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-surface-chat"
             data-phase={props.state.phase}
@@ -70,13 +72,13 @@ export function HappyAgentSurfaceChatPanel(props: HappyAgentSurfaceChatPanelProp
         >
             <PanelHeader className="happy-agent-surface-chat__header" edgeControl>
                 <div className="happy-agent-surface-chat__lead">
-                    <h2 className="happy-agent-surface-chat__title">Chat</h2>
+                    <h2 className="happy-agent-surface-chat__title">{words.title}</h2>
                     <span className="happy-agent-surface-chat__scope">
-                        Shared with everyone in {props.surfaceName}
+                        {words.scope({ name: props.surfaceName })}
                     </span>
                 </div>
                 <Button
-                    aria-label="Close the chat"
+                    aria-label={t().surfaces.surface.header.closeChat}
                     icon="close"
                     iconOnly
                     onClick={props.onClose}

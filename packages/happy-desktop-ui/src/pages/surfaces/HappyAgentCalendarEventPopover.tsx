@@ -21,6 +21,8 @@ import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
+import { calendarDateLabel } from "./calendarLayout";
+import { t } from "happy-desktop-i18n";
 
 /** What the popover tells its owner as the reader edits the event. */
 export interface HappyAgentCalendarEditorHandlers {
@@ -48,31 +50,40 @@ export interface HappyAgentCalendarEventPopoverProps extends HappyAgentCalendarE
     style?: CSSProperties;
 }
 
-const FREQUENCIES = [
-    { value: "none", label: "Does not repeat" },
-    { value: "daily", label: "Daily" },
-    { value: "weekly", label: "Weekly" },
-    { value: "monthly", label: "Monthly" },
-    { value: "yearly", label: "Yearly" },
-] as const;
+function frequencies() {
+    const words = t().surfaces.calendar.frequency;
+    return [
+        { value: "none", label: words.none },
+        { value: "daily", label: words.daily },
+        { value: "weekly", label: words.weekly },
+        { value: "monthly", label: words.monthly },
+        { value: "yearly", label: words.yearly },
+    ];
+}
 
-const INTERVAL_UNITS = {
-    daily: ["day", "days"],
-    weekly: ["week", "weeks"],
-    monthly: ["month", "months"],
-    yearly: ["year", "years"],
-} as const satisfies Record<HappyAgentCalendarFrequency, readonly [string, string]>;
+/** The unit an interval counts in, as it reads after the number. */
+function intervalUnit(frequency: HappyAgentCalendarFrequency, interval: number): string {
+    const words = t().surfaces.calendar.intervalUnit;
+    switch (frequency) {
+        case "daily":
+            return words.days({ count: interval });
+        case "weekly":
+            return words.weeks({ count: interval });
+        case "monthly":
+            return words.months({ count: interval });
+        case "yearly":
+            return words.years({ count: interval });
+    }
+}
 
-/** One letter per weekday, Monday first, with its full name for the reader's assistive tech. */
-const WEEKDAY_LETTERS = {
-    monday: ["M", "Monday"],
-    tuesday: ["T", "Tuesday"],
-    wednesday: ["W", "Wednesday"],
-    thursday: ["T", "Thursday"],
-    friday: ["F", "Friday"],
-    saturday: ["S", "Saturday"],
-    sunday: ["S", "Sunday"],
-} as const satisfies Record<HappyAgentCalendarWeekday, readonly [string, string]>;
+/**
+ * A weekday's narrow mark and its full name for the reader's assistive tech,
+ * in the reader's language: 1 January 2024 was a Monday, so Monday first.
+ */
+function weekdayLabel(day: HappyAgentCalendarWeekday, width: "narrow" | "long"): string {
+    const date = `2024-01-${String(1 + HAPPY_AGENT_CALENDAR_WEEKDAYS.indexOf(day)).padStart(2, "0")}`;
+    return calendarDateLabel(date, { weekday: width });
+}
 
 function minutesText(minutes: number): string {
     return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -223,10 +234,10 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                   : { kind: "never" as const };
         props.onRecurrenceChange({ ...recurrence, end });
     };
-    const unit = recurrence === null ? undefined : INTERVAL_UNITS[recurrence.frequency];
+    const words = t().surfaces.calendar.editor;
     return (
         <div
-            aria-label={isNew ? "New event" : "Event"}
+            aria-label={isNew ? words.newEvent : words.event}
             className={["happy-calendar-popover", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="calendar-popover"
             data-testid={props["data-testid"]}
@@ -245,7 +256,7 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
         >
             <div className="happy-calendar-popover__head">
                 <TextField
-                    aria-label="Title"
+                    aria-label={words.title}
                     autoFocus
                     className="happy-calendar-popover__title"
                     data-testid="happy-agent-calendar-title"
@@ -254,12 +265,12 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                     onValueChange={(value) =>
                         props.onTitleChange(value.slice(0, HAPPY_AGENT_CALENDAR_TITLE_LIMIT))
                     }
-                    placeholder="(No title)"
+                    placeholder={t().surfaces.calendar.noTitle}
                     size="large"
                     value={draft.title}
                 />
                 <Button
-                    aria-label="Close"
+                    aria-label={t().common.action.close}
                     icon="close"
                     iconOnly
                     onClick={props.onClose}
@@ -275,42 +286,42 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                     {editor.series ? (
                         <p className="happy-calendar-popover__series">
                             <Icon name="repeat" size={14} />
-                            Changes all events in this series
+                            {t().surfaces.calendar.seriesNote}
                         </p>
                     ) : null}
                     <Switch
                         checked={draft.allDay}
                         data-testid="happy-agent-calendar-all-day"
-                        label="All day"
+                        label={t().surfaces.calendar.allDay}
                         onChange={props.onAllDayChange}
                         size="small"
                     />
                     <div className="happy-calendar-popover__when">
-                        <span className="happy-calendar-popover__label">Starts</span>
+                        <span className="happy-calendar-popover__label">{words.starts}</span>
                         <div className="happy-calendar-popover__row">
                             <CalendarDateInput
-                                aria-label="Start date"
+                                aria-label={words.startDate}
                                 onChange={props.onStartDateChange}
                                 value={draft.startDate}
                             />
                             {draft.allDay ? null : (
                                 <CalendarTimeInput
-                                    aria-label="Start time"
+                                    aria-label={words.startTime}
                                     minutes={draft.startMinutes}
                                     onChange={props.onStartMinutesChange}
                                 />
                             )}
                         </div>
-                        <span className="happy-calendar-popover__label">Ends</span>
+                        <span className="happy-calendar-popover__label">{words.ends}</span>
                         <div className="happy-calendar-popover__row">
                             <CalendarDateInput
-                                aria-label="End date"
+                                aria-label={words.endDate}
                                 onChange={props.onEndDateChange}
                                 value={draft.endDate}
                             />
                             {draft.allDay ? null : (
                                 <CalendarTimeInput
-                                    aria-label="End time"
+                                    aria-label={words.endTime}
                                     minutes={draft.endMinutes}
                                     onChange={props.onEndMinutesChange}
                                 />
@@ -318,9 +329,11 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                         </div>
                         {draft.allDay ? null : (
                             <>
-                                <span className="happy-calendar-popover__label">Time zone</span>
+                                <span className="happy-calendar-popover__label">
+                                    {words.timeZone}
+                                </span>
                                 <Select
-                                    aria-label="Time zone"
+                                    aria-label={words.timeZone}
                                     fullWidth
                                     onValueChange={props.onTimeZoneChange}
                                     options={(props.timeZones.includes(draft.timeZone)
@@ -335,22 +348,22 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                                 />
                             </>
                         )}
-                        <span className="happy-calendar-popover__label">Repeats</span>
+                        <span className="happy-calendar-popover__label">{words.repeats}</span>
                         <Select
-                            aria-label="Repeats"
+                            aria-label={words.repeats}
                             data-testid="happy-agent-calendar-frequency"
                             fullWidth
                             onValueChange={frequencyChange}
-                            options={[...FREQUENCIES]}
+                            options={frequencies()}
                             size="small"
                             value={recurrence?.frequency ?? "none"}
                         />
-                        {recurrence !== null && unit !== undefined ? (
+                        {recurrence !== null ? (
                             <>
-                                <span className="happy-calendar-popover__label">Every</span>
+                                <span className="happy-calendar-popover__label">{words.every}</span>
                                 <div className="happy-calendar-popover__row">
                                     <CalendarNumberInput
-                                        aria-label="Repeat every"
+                                        aria-label={words.repeatEvery}
                                         max={HAPPY_AGENT_CALENDAR_INTERVAL_LIMIT}
                                         min={1}
                                         onChange={(interval) =>
@@ -359,14 +372,16 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                                         value={recurrence.interval}
                                     />
                                     <span className="happy-calendar-popover__unit">
-                                        {recurrence.interval === 1 ? unit[0] : unit[1]}
+                                        {intervalUnit(recurrence.frequency, recurrence.interval)}
                                     </span>
                                 </div>
                                 {recurrence.frequency === "weekly" ? (
                                     <>
-                                        <span className="happy-calendar-popover__label">On</span>
+                                        <span className="happy-calendar-popover__label">
+                                            {words.on}
+                                        </span>
                                         <div
-                                            aria-label="Repeat on"
+                                            aria-label={words.repeatOn}
                                             className="happy-calendar-popover__weekdays"
                                             role="group"
                                         >
@@ -376,7 +391,7 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                                                 ).includes(day);
                                                 return (
                                                     <button
-                                                        aria-label={WEEKDAY_LETTERS[day][1]}
+                                                        aria-label={weekdayLabel(day, "long")}
                                                         aria-pressed={on}
                                                         className="happy-calendar-popover__weekday"
                                                         data-happy-desktop-ui="calendar-weekday"
@@ -384,28 +399,28 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                                                         onClick={() => weekdayToggle(day)}
                                                         type="button"
                                                     >
-                                                        {WEEKDAY_LETTERS[day][0]}
+                                                        {weekdayLabel(day, "narrow")}
                                                     </button>
                                                 );
                                             })}
                                         </div>
                                     </>
                                 ) : null}
-                                <span className="happy-calendar-popover__label">Ends</span>
+                                <span className="happy-calendar-popover__label">{words.ends}</span>
                                 <div className="happy-calendar-popover__ends">
                                     <SegmentedControl
                                         onChange={endKindChange}
                                         segments={[
-                                            { value: "never", label: "Never" },
-                                            { value: "until", label: "On date" },
-                                            { value: "count", label: "After" },
+                                            { value: "never", label: words.endNever },
+                                            { value: "until", label: words.endOnDate },
+                                            { value: "count", label: words.endAfter },
                                         ]}
                                         size="small"
                                         value={recurrence.end.kind}
                                     />
                                     {recurrence.end.kind === "until" ? (
                                         <CalendarDateInput
-                                            aria-label="Repeat until"
+                                            aria-label={words.repeatUntil}
                                             onChange={(date) =>
                                                 props.onRecurrenceChange({
                                                     ...recurrence,
@@ -418,7 +433,7 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                                     {recurrence.end.kind === "count" ? (
                                         <div className="happy-calendar-popover__row">
                                             <CalendarNumberInput
-                                                aria-label="Number of times"
+                                                aria-label={words.numberOfTimes}
                                                 max={HAPPY_AGENT_CALENDAR_COUNT_LIMIT}
                                                 min={1}
                                                 onChange={(count) =>
@@ -430,7 +445,7 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                                                 value={recurrence.end.count}
                                             />
                                             <span className="happy-calendar-popover__unit">
-                                                {recurrence.end.count === 1 ? "time" : "times"}
+                                                {words.times({ count: recurrence.end.count })}
                                             </span>
                                         </div>
                                     ) : null}
@@ -439,7 +454,7 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                         ) : null}
                     </div>
                     <TextField
-                        aria-label="Location"
+                        aria-label={words.location}
                         fullWidth
                         leadingIcon="location"
                         onValueChange={(value) =>
@@ -447,18 +462,18 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                                 value.slice(0, HAPPY_AGENT_CALENDAR_LOCATION_LIMIT),
                             )
                         }
-                        placeholder="Add a location"
+                        placeholder={words.addLocation}
                         size="small"
                         value={draft.location}
                     />
                     <TextField
-                        aria-label="Notes"
+                        aria-label={words.notes}
                         fullWidth
                         multiline
                         onValueChange={(value) =>
                             props.onNotesChange(value.slice(0, HAPPY_AGENT_CALENDAR_NOTES_LIMIT))
                         }
-                        placeholder="Add notes"
+                        placeholder={words.addNotes}
                         rows={3}
                         size="small"
                         value={draft.notes}
@@ -481,7 +496,7 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                         size="small"
                         variant="ghost"
                     >
-                        {editor.series ? "Delete series" : "Delete"}
+                        {editor.series ? words.deleteSeries : t().common.action.delete}
                     </Button>
                 )}
                 <Button
@@ -491,7 +506,7 @@ export function HappyAgentCalendarEventPopover(props: HappyAgentCalendarEventPop
                     size="small"
                     variant="primary"
                 >
-                    Save
+                    {t().common.action.save}
                 </Button>
             </div>
         </div>

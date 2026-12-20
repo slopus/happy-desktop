@@ -1,4 +1,5 @@
 import { Icon } from "../../Icon";
+import { t } from "happy-desktop-i18n";
 
 /**
  * CalendarSeriesNote — the note beside the pointer while an occurrence of a
@@ -25,7 +26,7 @@ export function CalendarSeriesNote(props: {
             }}
         >
             <Icon name="repeat" size={12} />
-            Changes all events in this series
+            {t().surfaces.calendar.seriesNote}
         </span>
     );
 }

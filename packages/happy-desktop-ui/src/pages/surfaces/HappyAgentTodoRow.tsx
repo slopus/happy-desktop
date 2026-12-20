@@ -5,6 +5,7 @@ import { PersonOpenButton } from "../../PersonOpen";
 import { REORDERING_LIST_STATIC } from "../../ReorderingList";
 import { Tooltip } from "../../Tooltip";
 import { initialsOf, type HappyAgentSurfacePersonView } from "./surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 /** The todo's text is bounded by the daemon. */
 const TEXT_LIMIT = 10_000;
@@ -44,6 +45,7 @@ export interface HappyAgentTodoRowProps {
  */
 export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
     const heading = props.heading;
+    const words = t().surfaces.todo.row;
     return (
         <div
             className="happy-agent-todo-row"
@@ -57,8 +59,8 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
                     <Checkbox
                         aria-label={
                             props.completed
-                                ? `Mark “${props.text}” not done`
-                                : `Mark “${props.text}” done`
+                                ? words.markNotDone({ text: props.text })
+                                : words.markDone({ text: props.text })
                         }
                         checked={props.completed}
                         onChange={props.onCompletedChange}
@@ -68,7 +70,7 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
             {props.editing !== undefined ? (
                 <input
                     {...REORDERING_LIST_STATIC}
-                    aria-label="Todo text"
+                    aria-label={words.textLabel}
                     autoFocus
                     className="happy-agent-todo-row__field"
                     maxLength={TEXT_LIMIT}
@@ -114,7 +116,7 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
                 // a press anywhere else on it.
                 <Tooltip
                     className="happy-agent-todo-row__author"
-                    label={`Added by ${props.author.name}`}
+                    label={words.addedBy({ name: props.author.name })}
                     placement="top"
                 >
                     <PersonOpenButton
@@ -123,7 +125,7 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
                         userId={props.author.userId}
                     >
                         <Avatar
-                            aria-label={`Added by ${props.author.name}`}
+                            aria-label={words.addedBy({ name: props.author.name })}
                             imageUrl={props.author.photo?.url}
                             initials={initialsOf(props.author.name)}
                             size="xs"
@@ -134,7 +136,9 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
             <Button
                 {...REORDERING_LIST_STATIC}
                 aria-label={
-                    heading === undefined ? `Delete “${props.text}”` : `Delete heading “${heading}”`
+                    heading === undefined
+                        ? words.delete({ text: props.text })
+                        : words.deleteHeading({ heading })
                 }
                 className="happy-agent-todo-row__delete"
                 icon="trash"

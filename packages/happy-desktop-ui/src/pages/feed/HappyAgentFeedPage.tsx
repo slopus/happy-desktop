@@ -19,6 +19,7 @@ import {
     type HappyAgentFeedListState,
     type HappyAgentFeedSlot,
 } from "./feedPresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentFeedPageProps {
     /** Everything on the team, newest change first. */
@@ -98,6 +99,7 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
     const [chosen, viewSet] = useState<FeedView>("forYou");
     const forYou = props.forYou;
     const view: FeedView = forYou === undefined ? "everything" : chosen;
+    const words = t().surfaces.feed;
     return (
         <div
             className={["happy-agent-feed", props.className].filter(Boolean).join(" ")}
@@ -108,17 +110,17 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
             <ArtifactHeader
                 className="happy-agent-feed__header"
                 mark={<Avatar icon="feed" initials="A" size="xs" tint="red" type="agent" />}
-                title="Activity"
+                title={words.title}
                 {...(forYou === undefined
                     ? {}
                     : {
                           views: {
-                              label: "Activity view",
+                              label: words.view,
                               value: view,
                               segments: [
                                   {
                                       value: "forYou",
-                                      label: "For you",
+                                      label: words.forYou,
                                       ...(forYou.unread > 0
                                           ? {
                                                 badge:
@@ -128,7 +130,7 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
                                             }
                                           : {}),
                                   },
-                                  { value: "everything", label: "Everything" },
+                                  { value: "everything", label: words.everything },
                               ],
                               onChange: (value: string) =>
                                   viewSet(value === "everything" ? "everything" : "forYou"),
@@ -142,7 +144,7 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
                                             size="small"
                                             variant="ghost"
                                         >
-                                            Mark all read
+                                            {words.markAllRead}
                                         </Button>
                                     ),
                                 }
@@ -265,22 +267,22 @@ function FeedEntryCards(props: {
 
 function FeedForYou(props: { forYou: HappyAgentFeedForYou; now: number; zone?: LocalTimeZone }) {
     const list = props.forYou.list;
+    const words = t().surfaces.feed;
     return (
         <>
-            <FeedNotice error={list.error} title="For you may be out of date" />
+            <FeedNotice error={list.error} title={words.forYouOutOfDate} />
             <FeedEntryCards
                 // Its own list, never the Feed's: switching views keeps each one's place.
                 key="forYou"
                 empty={{
-                    loading: "Reading what concerns you.",
-                    title: "Nothing for you yet",
+                    loading: words.forYouLoading,
+                    title: words.forYouEmptyTitle,
                     icon: "at",
-                    description:
-                        "Mentions of you, reactions to your messages, your messages pinned, and folders shared with you appear here.",
+                    description: words.forYouEmptyDescription,
                 }}
-                label="For you"
+                label={words.forYou}
                 list={list}
-                loadingTitle="Loading…"
+                loadingTitle={t().common.state.loading}
                 now={props.now}
                 onLoadMore={props.forYou.onLoadMore}
                 onOpen={props.forYou.onOpen}
@@ -292,23 +294,23 @@ function FeedForYou(props: { forYou: HappyAgentFeedForYou; now: number; zone?: L
 
 function FeedActivity(props: HappyAgentFeedPageProps) {
     const feed = props.feed;
+    const words = t().surfaces.feed;
     return (
         <>
-            <FeedNotice error={feed.error} title="Activity may be out of date" />
+            <FeedNotice error={feed.error} title={words.outOfDate} />
             <FeedEntryCards
                 key="everything"
                 empty={{
-                    loading: "Reading what happened on this Happy Agent.",
-                    title: "Nothing has happened yet",
+                    loading: words.loading,
+                    title: words.emptyTitle,
                     icon: "feed",
-                    description:
-                        "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
+                    description: words.emptyDescription,
                 }}
-                label="Activity"
+                label={words.title}
                 {...(props.leading === undefined ? {} : { leading: props.leading })}
                 list={feed}
                 {...(props.defaultExpanded ? { defaultExpanded: props.defaultExpanded } : {})}
-                loadingTitle="Loading activity…"
+                loadingTitle={words.loadingTitle}
                 now={props.now}
                 onLoadMore={props.onLoadMore}
                 onOpen={props.onEntryOpen}

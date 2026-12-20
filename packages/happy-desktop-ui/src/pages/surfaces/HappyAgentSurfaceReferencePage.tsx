@@ -6,6 +6,7 @@ import {
     type HappyAgentSurfaceChatToggle,
 } from "./HappyAgentSurfaceHeader";
 import { surfaceTypeIcon, type HappyAgentSurfaceView } from "./surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 /** What a reference Surface's page can say about what it points at. */
 export type HappyAgentSurfaceReferenceView =
@@ -35,17 +36,15 @@ export interface HappyAgentSurfaceReferencePageProps {
     style?: CSSProperties;
 }
 
-const OPEN_LABELS = {
-    artifact: "Open artifact",
-    bot: "Open chat",
-    task: "Open chat",
-} as const satisfies Record<HappyAgentSurfaceReferenceKind, string>;
+function openLabel(kind: HappyAgentSurfaceReferenceKind): string {
+    const words = t().surfaces.surface.reference;
+    return kind === "artifact" ? words.openArtifact : words.openChat;
+}
 
-const GONE = {
-    artifact: "It was deleted, or you can’t see it. It stays here in case it comes back.",
-    bot: "It was archived, or you can’t see it. It stays here in case it comes back.",
-    task: "It was archived, or you can’t see it. It stays here in case it comes back.",
-} as const satisfies Record<HappyAgentSurfaceReferenceKind, string>;
+function goneText(kind: HappyAgentSurfaceReferenceKind): string {
+    const words = t().surfaces.surface.reference;
+    return kind === "artifact" ? words.deleted : words.archived;
+}
 
 /**
  * HappyAgentSurfaceReferencePage — an artifact, bot, or task kept among the
@@ -70,14 +69,13 @@ export function HappyAgentSurfaceReferencePage(props: HappyAgentSurfaceReference
                         action={{
                             label:
                                 reference.action === "join"
-                                    ? "Join task"
-                                    : OPEN_LABELS[reference.kind],
+                                    ? t().surfaces.surface.reference.joinTask
+                                    : openLabel(reference.kind),
                             onClick: props.onOpen,
                         }}
                         {...(reference.action === "join"
                             ? {
-                                  description:
-                                      "You’re not in this task yet. Joining puts it in your Tasks and opens its chat.",
+                                  description: t().surfaces.surface.reference.joinDescription,
                               }
                             : {})}
                         icon={surfaceTypeIcon({ kind: reference.kind })}
@@ -88,10 +86,12 @@ export function HappyAgentSurfaceReferencePage(props: HappyAgentSurfaceReference
             case "unavailable":
                 return (
                     <EmptyState
-                        description={GONE[reference.kind]}
+                        description={goneText(reference.kind)}
                         icon={surfaceTypeIcon({ kind: reference.kind })}
                         size="panel"
-                        title={`${props.surface.name} isn’t available`}
+                        title={t().surfaces.surface.reference.unavailable({
+                            name: props.surface.name,
+                        })}
                     />
                 );
         }

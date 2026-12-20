@@ -7,7 +7,8 @@ import {
     type PipelineGraphLayoutMetrics,
     type PipelineGraphPoint,
 } from "./pipelineGraphLayout";
-import { PIPELINE_KIND_ICON, PIPELINE_KIND_LABEL } from "./pipelinePresentation";
+import { PIPELINE_KIND_ICON, pipelineKindLabel } from "./pipelinePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface PipelineGraphNode {
     readonly id: string;
@@ -150,8 +151,8 @@ export function PipelineGraph(props: PipelineGraphProps) {
                             <button
                                 aria-label={[
                                     node.id,
-                                    PIPELINE_KIND_LABEL[node.kind],
-                                    isRoot ? "start" : undefined,
+                                    pipelineKindLabel(node.kind),
+                                    isRoot ? t().surfaces.pipeline.graphStart : undefined,
                                 ]
                                     .filter(Boolean)
                                     .join(", ")}
@@ -195,11 +196,11 @@ export function PipelineGraphLegend() {
         <span className="happy-pipeline-legend" data-happy-desktop-ui="pipeline-legend">
             <span className="happy-pipeline-legend__item">
                 <span aria-hidden className="happy-pipeline-legend__stroke" data-on="success" />
-                On success
+                {t().surfaces.pipeline.onSuccess}
             </span>
             <span className="happy-pipeline-legend__item">
                 <span aria-hidden className="happy-pipeline-legend__stroke" data-on="failure" />
-                On failure
+                {t().surfaces.pipeline.onFailure}
             </span>
         </span>
     );

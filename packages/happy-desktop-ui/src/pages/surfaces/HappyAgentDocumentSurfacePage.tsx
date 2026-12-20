@@ -9,6 +9,7 @@ import {
 import { EmptyState } from "../../EmptyState";
 import { MarkdownDocument } from "../../MarkdownDocument";
 import { ScrollArea } from "../../Scrollbar";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Whether what was written here has reached the Happy Agent: all of it, some
@@ -82,6 +83,7 @@ export interface HappyAgentDocumentSurfacePageProps {
  */
 export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePageProps) {
     const content = props.content;
+    const words = t().surfaces.document;
     const offline =
         content.kind === "live" && content.sync === "offline" ? (
             <span
@@ -89,7 +91,7 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                 data-testid="happy-agent-document-save"
                 role="status"
             >
-                Offline · kept here until the connection is back
+                {words.offline}
             </span>
         ) : undefined;
     const body = () => {
@@ -100,10 +102,10 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                 return (
                     <div className="happy-agent-document-surface__missing">
                         <EmptyState
-                            description="It may belong to a Happy Agent this one can’t reach."
+                            description={words.missingDescription}
                             icon="doc"
                             size="panel"
-                            title="This document isn’t here"
+                            title={words.missingTitle}
                         />
                     </div>
                 );
@@ -116,7 +118,7 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                                 data-testid="happy-agent-document-failure"
                                 role="alert"
                             >
-                                That change couldn’t be saved, so it was undone: {content.failure}
+                                {words.undone({ error: content.failure })}
                             </div>
                         )}
                         <ScrollArea
@@ -151,7 +153,7 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                             data-testid="happy-agent-document-read-only"
                             role="status"
                         >
-                            Editing this document here needs a newer Happy Agent.
+                            {words.readOnly}
                         </div>
                         {content.text.trim().length === 0 ? null : (
                             <div

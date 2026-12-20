@@ -17,6 +17,7 @@ import {
     systemMonitorPercent as percent,
     systemMonitorRatio as ratio,
 } from "./systemMonitorFormat";
+import { formatNumber, formatTime, t } from "happy-desktop-i18n";
 
 export interface HappyAgentSystemMonitorSurfacePageProps {
     monitor: HappyAgentSystemMonitorSnapshot;
@@ -31,14 +32,24 @@ export interface HappyAgentSystemMonitorSurfacePageProps {
     style?: CSSProperties;
 }
 
-const rate = (value: number | null) => (value === null ? "—" : `${bytes(value)}/s`);
-const temperature = (value: number | null) => (value === null ? "—" : `${Math.round(value)} °C`);
+const rate = (value: number | null) =>
+    value === null ? "—" : t().surfaces.systemMonitor.unit.perSecond({ size: bytes(value) });
+const temperature = (value: number | null) =>
+    value === null
+        ? "—"
+        : t().surfaces.systemMonitor.unit.celsius({ value: formatNumber(Math.round(value)) });
+/** A moment on the monitor's clock, to the second. */
+const clock = (at: number) =>
+    formatTime(at, { hour: "numeric", minute: "2-digit", second: "2-digit" });
 
 function uptime(seconds: number): string {
     const days = Math.floor(seconds / 86400);
     const hours = Math.floor(seconds / 3600) % 24;
     const minutes = Math.floor(seconds / 60) % 60;
-    return days > 0 ? `${days}d ${hours}h` : `${hours}h ${minutes}m`;
+    const words = t().surfaces.systemMonitor.unit;
+    return days > 0
+        ? words.uptimeDays({ days: String(days), hours: String(hours) })
+        : words.uptimeHours({ hours: String(hours), minutes: String(minutes) });
 }
 
 function Detail(props: { label: string; value: string; meter?: number | null }) {
@@ -101,20 +112,17 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
     const diskTotal = sample?.disks.reduce((sum, disk) => sum + disk.totalBytes, 0) ?? 0;
     const diskUsed = sample?.disks.reduce((sum, disk) => sum + disk.usedBytes, 0) ?? 0;
     const computer = props.subject === "computer";
+    const words = t().surfaces.systemMonitor;
+    const unit = words.unit;
+    const notice = words.notice;
     const notices: Record<HappyAgentSystemMonitorSnapshot["status"], string> = {
-        loading: computer ? "Connecting to this computer…" : "Connecting to this machine…",
-        ready: "Live",
-        reconnecting: "Reconnecting · showing last sample",
-        offline: sample
-            ? "Offline · showing last sample"
-            : "This computer is offline. Its monitor returns when it reconnects.",
-        missing: computer
-            ? "This computer is no longer available."
-            : "This System Monitor is no longer available.",
-        unsupported: computer
-            ? "Update this computer to see its monitor."
-            : "This Happy Agent does not support System Monitor yet.",
-        absent: "This Happy Agent has no System Monitor to read yet.",
+        loading: computer ? notice.connectingComputer : notice.connectingMachine,
+        ready: notice.live,
+        reconnecting: notice.reconnecting,
+        offline: sample ? notice.offlineLast : notice.offline,
+        missing: computer ? notice.missingComputer : notice.missing,
+        unsupported: computer ? notice.unsupportedComputer : notice.unsupported,
+        absent: notice.absent,
     };
     return (
         <div
@@ -129,12 +137,18 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                 <div className="system-monitor__content">
                     <div className="system-monitor__host">
                         <div className="system-monitor__host-copy">
-                            <span className="system-monitor__eyebrow">Machine overview</span>
-                            <h1>{sample?.host.hostname ?? "System Monitor"}</h1>
+                            <span className="system-monitor__eyebrow">{words.overview}</span>
+                            <h1>
+                                {sample?.host.hostname ?? t().surfaces.surface.type.systemMonitor}
+                            </h1>
                             <span className="system-monitor__host-meta">
                                 {sample
-                                    ? `${sample.host.osName} · ${sample.host.arch} · Uptime ${uptime(sample.host.uptimeSeconds)}`
-                                    : "CPU, graphics, memory, and storage at a glance"}
+                                    ? words.hostMeta({
+                                          os: sample.host.osName,
+                                          arch: sample.host.arch,
+                                          uptime: uptime(sample.host.uptimeSeconds),
+                                      })
+                                    : words.hostPlaceholder}
                             </span>
                         </div>
                         <span
@@ -151,11 +165,11 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                     ) : null}
                     <div className="system-monitor__cards">
                         <Card
-                            title="CPU"
+                            title={words.cpu.title}
                             icon="hardware-chip-outline"
                             tone="cpu"
                             value={sample ? percent(sample.cpu.usagePercent) : "—"}
-                            subtitle={sample?.cpu.model ?? "Waiting for processor data"}
+                            subtitle={sample?.cpu.model ?? words.cpu.waiting}
                             chart={
                                 <Trend
                                     points={history.map((point) => ({
@@ -163,7 +177,7 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                         value: point.cpuPercent,
                                     }))}
                                     maximum={100}
-                                    label="CPU usage history"
+                                    label={words.cpu.history}
                                 />
                             }
                         >
@@ -171,24 +185,29 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                 values={sample?.cpu.perCoreUsagePercent ?? null}
                             />
                             <Detail
-                                label="Logical cores"
-                                value={sample ? String(sample.cpu.logicalCores) : "—"}
+                                label={words.cpu.cores}
+                                value={sample ? formatNumber(sample.cpu.logicalCores) : "—"}
                             />
                             <Detail
-                                label="Frequency"
+                                label={words.cpu.frequency}
                                 value={
                                     sample?.cpu.speedMhz == null
                                         ? "—"
-                                        : `${(sample.cpu.speedMhz / 1000).toFixed(2)} GHz`
+                                        : unit.gigahertz({
+                                              value: formatNumber(sample.cpu.speedMhz / 1000, {
+                                                  minimumFractionDigits: 2,
+                                                  maximumFractionDigits: 2,
+                                              }),
+                                          })
                                 }
                             />
                             <Detail
-                                label="Temperature"
+                                label={words.temperature}
                                 value={temperature(sample?.cpu.temperatureCelsius ?? null)}
                             />
                         </Card>
                         <Card
-                            title="GPU"
+                            title={words.gpu.title}
                             icon="cube-outline"
                             tone="gpu"
                             value={percent(gpuUsage)}
@@ -196,8 +215,8 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                 sample
                                     ? sample.gpus.length
                                         ? sample.gpus.map((gpu) => gpu.name).join(" · ")
-                                        : "No GPU detected"
-                                    : "Waiting for graphics data"
+                                        : words.gpu.none
+                                    : words.gpu.waiting
                             }
                             chart={
                                 <Trend
@@ -206,7 +225,7 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                         value: point.gpuPercent,
                                     }))}
                                     maximum={100}
-                                    label="GPU usage history"
+                                    label={words.gpu.history}
                                 />
                             }
                         >
@@ -223,44 +242,52 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                             />
                                         ) : null}
                                         <Detail
-                                            label="Video memory"
+                                            label={words.gpu.memory}
                                             value={
                                                 gpu.memoryTotalBytes === null
                                                     ? "—"
-                                                    : `${bytes(gpu.memoryUsedBytes)} / ${bytes(gpu.memoryTotalBytes)}`
+                                                    : unit.usedOfTotal({
+                                                          used: bytes(gpu.memoryUsedBytes),
+                                                          total: bytes(gpu.memoryTotalBytes),
+                                                      })
                                             }
                                         />
                                         <Detail
-                                            label="Temperature"
+                                            label={words.temperature}
                                             value={temperature(gpu.temperatureCelsius)}
                                         />
                                         <Detail
-                                            label="Power"
+                                            label={words.gpu.power}
                                             value={
                                                 gpu.powerWatts === null
                                                     ? "—"
-                                                    : `${gpu.powerWatts.toFixed(1)} W`
+                                                    : unit.watts({
+                                                          value: formatNumber(gpu.powerWatts, {
+                                                              minimumFractionDigits: 1,
+                                                              maximumFractionDigits: 1,
+                                                          }),
+                                                      })
                                             }
                                         />
                                     </div>
                                 ))
                             ) : (
                                 <p className="system-monitor__empty">
-                                    {sample
-                                        ? "Graphics metrics are unavailable on this machine."
-                                        : "Graphics metrics will appear here."}
+                                    {sample ? words.gpu.unavailable : words.gpu.pending}
                                 </p>
                             )}
                         </Card>
                         <Card
-                            title="Memory"
+                            title={words.memory.title}
                             icon="layers-outline"
                             tone="memory"
                             value={sample ? bytes(sample.memory.usedBytes) : "—"}
                             subtitle={
                                 sample
-                                    ? `of ${bytes(sample.memory.totalBytes)} physical memory`
-                                    : "Waiting for memory data"
+                                    ? words.memory.ofTotal({
+                                          total: bytes(sample.memory.totalBytes),
+                                      })
+                                    : words.memory.waiting
                             }
                             chart={
                                 <Trend
@@ -269,7 +296,7 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                         value: point.memoryUsedBytes,
                                     }))}
                                     {...(sample ? { maximum: sample.memory.totalBytes } : {})}
-                                    label="Memory usage history"
+                                    label={words.memory.history}
                                     valueFormat={bytes}
                                 />
                             }
@@ -280,15 +307,15 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                         ? ratio(sample.memory.usedBytes, sample.memory.totalBytes)
                                         : null
                                 }
-                                label="Physical memory used"
+                                label={words.memory.used}
                             />
                             <Detail
-                                label="Available"
+                                label={words.memory.available}
                                 value={bytes(sample?.memory.availableBytes ?? null)}
                             />
                             {sample && sample.memory.cachedBytes !== null ? (
                                 <Detail
-                                    label="Cached"
+                                    label={words.memory.cached}
                                     value={bytes(sample.memory.cachedBytes)}
                                     meter={ratio(
                                         sample.memory.cachedBytes,
@@ -297,7 +324,7 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                 />
                             ) : null}
                             <Detail
-                                label="Swap"
+                                label={words.memory.swap}
                                 meter={
                                     sample?.memory.swapTotalBytes == null ||
                                     sample.memory.swapUsedBytes === null
@@ -310,32 +337,38 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                 value={
                                     sample?.memory.swapTotalBytes == null
                                         ? "—"
-                                        : `${bytes(sample.memory.swapUsedBytes)} / ${bytes(sample.memory.swapTotalBytes)}`
+                                        : unit.usedOfTotal({
+                                              used: bytes(sample.memory.swapUsedBytes),
+                                              total: bytes(sample.memory.swapTotalBytes),
+                                          })
                                 }
                             />
                         </Card>
                         <Card
-                            title="Disk"
+                            title={words.disk.title}
                             icon="server-outline"
                             tone="disk"
                             value={sample?.disks.length ? percent(ratio(diskUsed, diskTotal)) : "—"}
                             subtitle={
                                 sample?.disks.length
-                                    ? `${bytes(diskUsed)} of ${bytes(diskTotal)} used`
-                                    : "No volumes available"
+                                    ? words.disk.used({
+                                          used: bytes(diskUsed),
+                                          total: bytes(diskTotal),
+                                      })
+                                    : words.disk.none
                             }
                             chart={
                                 <div className="system-monitor__io-history">
                                     <div className="system-monitor__io-legend">
-                                        <span>Read I/O</span>
-                                        <span>Write I/O</span>
+                                        <span>{words.disk.readIo}</span>
+                                        <span>{words.disk.writeIo}</span>
                                     </div>
                                     <DitherChart
-                                        label="Disk read and write I/O history"
+                                        label={words.disk.history}
                                         series={[
                                             {
                                                 id: "read",
-                                                label: "Read",
+                                                label: words.disk.read,
                                                 color: "blue",
                                                 points: history.map((point) => ({
                                                     x: point.sampledAt,
@@ -344,7 +377,7 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                             },
                                             {
                                                 id: "write",
-                                                label: "Write",
+                                                label: words.disk.write,
                                                 color: "orange",
                                                 points: history.map((point) => ({
                                                     x: point.sampledAt,
@@ -353,18 +386,18 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                             },
                                         ]}
                                         valueFormat={rate}
-                                        xFormat={(x) => new Date(x).toLocaleTimeString("en-US")}
+                                        xFormat={clock}
                                     />
                                 </div>
                             }
                         >
                             <div className="system-monitor__throughput">
                                 <Detail
-                                    label="Read"
+                                    label={words.disk.read}
                                     value={rate(sample?.diskIo?.readBytesPerSecond ?? null)}
                                 />
                                 <Detail
-                                    label="Write"
+                                    label={words.disk.write}
                                     value={rate(sample?.diskIo?.writeBytesPerSecond ?? null)}
                                 />
                             </div>
@@ -375,14 +408,16 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                                 >
                                     <Detail
                                         label={disk.mountPoint}
-                                        value={`${bytes(disk.availableBytes)} free`}
+                                        value={words.disk.free({
+                                            size: bytes(disk.availableBytes),
+                                        })}
                                     />
                                     <Meter
                                         value={ratio(disk.usedBytes, disk.totalBytes)}
-                                        label={`${disk.mountPoint} storage used`}
+                                        label={words.disk.storageUsed({ mount: disk.mountPoint })}
                                     />
                                     <span className="system-monitor__volume-meta">
-                                        {disk.fileSystem ?? "Unknown filesystem"} ·{" "}
+                                        {disk.fileSystem ?? words.disk.unknownFileSystem} ·{" "}
                                         {bytes(disk.totalBytes)}
                                     </span>
                                 </div>
@@ -397,13 +432,22 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
                     <div className="system-monitor__footer">
                         <span>
                             {history.length > 1
-                                ? `${Math.round(((history.at(-1)?.sampledAt ?? 0) - (history[0]?.sampledAt ?? 0)) / 1000)} seconds of activity`
-                                : "Collecting activity history"}
+                                ? words.activitySeconds({
+                                      count: Math.round(
+                                          ((history.at(-1)?.sampledAt ?? 0) -
+                                              (history[0]?.sampledAt ?? 0)) /
+                                              1000,
+                                      ),
+                                  })
+                                : words.collecting}
                         </span>
                         <span>
                             {sample
-                                ? `Sampled ${new Date(sample.sampledAt).toLocaleTimeString("en-US")} · Every ${(sample.intervalMs / 1000).toLocaleString("en-US")}s`
-                                : "Waiting for the first sample"}
+                                ? words.sampled({
+                                      time: clock(sample.sampledAt),
+                                      seconds: formatNumber(sample.intervalMs / 1000),
+                                  })
+                                : words.waitingFirst}
                         </span>
                     </div>
                 </div>

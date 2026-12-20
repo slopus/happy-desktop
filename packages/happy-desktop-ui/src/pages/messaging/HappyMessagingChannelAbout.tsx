@@ -2,6 +2,7 @@ import type { HappyMessagingChannelSnapshot } from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
 import { initialsOf } from "../surfaces/surfacePresentation";
 import { happyMessagingMemberCountText } from "./HappyMessagingDialogs";
+import { t } from "happy-desktop-i18n";
 
 /** How many faces stand for the people in it before the rest are only counted. */
 const FACES = 3;
@@ -41,7 +42,7 @@ export function HappyMessagingChannelAbout(props: HappyMessagingChannelAboutProp
         const person = snapshot.people.get(userId);
         return (
             <Avatar
-                initials={initialsOf(person?.name ?? "Someone")}
+                initials={initialsOf(person?.name ?? t().surfaces.messaging.someone)}
                 key={userId}
                 placeholderSeed={userId}
                 size="xs"
@@ -71,7 +72,9 @@ export function HappyMessagingChannelAbout(props: HappyMessagingChannelAboutProp
             {!dm && channel.topic !== "" ? (
                 props.onAboutOpen ? (
                     <button
-                        aria-label={`Topic: ${channel.topic}. Open channel settings`}
+                        aria-label={t().surfaces.messaging.about.topicLabel({
+                            topic: channel.topic,
+                        })}
                         className="happy-messaging-about__topic"
                         data-happy-desktop-ui="messaging-about-topic"
                         onClick={props.onAboutOpen}
@@ -92,11 +95,13 @@ export function HappyMessagingChannelAbout(props: HappyMessagingChannelAboutProp
             ) : null}
             {!dm && props.onMembersOpen ? (
                 <button
-                    aria-label={`${happyMessagingMemberCountText(count)}: see who is in it`}
+                    aria-label={t().surfaces.messaging.about.membersLabel({
+                        members: happyMessagingMemberCountText(count),
+                    })}
                     className="happy-messaging-about__members"
                     data-happy-desktop-ui="messaging-about-members"
                     onClick={props.onMembersOpen}
-                    title="Members"
+                    title={t().surfaces.messaging.about.members}
                     type="button"
                 >
                     {members}
@@ -104,7 +109,9 @@ export function HappyMessagingChannelAbout(props: HappyMessagingChannelAboutProp
             ) : (
                 <span
                     aria-label={
-                        dm ? `${String(count)} people` : happyMessagingMemberCountText(count)
+                        dm
+                            ? t().surfaces.messaging.people({ count })
+                            : happyMessagingMemberCountText(count)
                     }
                     className="happy-messaging-about__members"
                     data-happy-desktop-ui="messaging-about-members"
