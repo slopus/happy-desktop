@@ -586,6 +586,41 @@ function LivePage() {
     );
 }
 
+/**
+ * The live vault page over these fixtures, for a page that hosts a vault,
+ * such as Files: the Studio tree, an empty vault, or one still being read.
+ */
+export function VaultBlueprintLive(props: {
+    surface: HappyAgentSurfaceView;
+    contents?: "studio" | "empty" | "loading";
+}) {
+    const [folderId, setFolderId] = useState<HappyAgentVaultItemId | null>(null);
+    const [selectedId, setSelectedId] = useState<HappyAgentVaultItemId>();
+    const contents = props.contents ?? "studio";
+    const base =
+        contents === "studio"
+            ? vaultOf(folderId)
+            : vaultOf(null, {
+                  status: contents === "loading" ? "loading" : "ready",
+                  items: new Map(),
+                  children: new Map(),
+                  crumbs: [{ id: null, name: "Vault" }],
+              });
+    return (
+        <HappyAgentVaultSurfacePage
+            {...handlers}
+            now={NOW}
+            onItemOpen={(itemId) => {
+                if (ITEM_MAP.get(itemId)?.kind === "folder") setFolderId(itemId);
+            }}
+            onItemSelect={setSelectedId}
+            onFolderOpen={setFolderId}
+            surface={props.surface}
+            vault={{ ...base, ...(selectedId === undefined ? {} : { selectedId }) }}
+        />
+    );
+}
+
 const WINDOW = { width: 1100, height: 760 };
 
 export function HappyAgentVaultBlueprintPage() {

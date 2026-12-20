@@ -975,6 +975,29 @@ export default translation<"it", typeof en>()({
             showOlder: "Mostra precedenti",
         },
     },
+    files: {
+        title: "File",
+        vaults: "Archivi",
+        vaultCount: plural({
+            one: "{count} archivio",
+            many: "{count} di archivi",
+            other: "{count} archivi",
+        }),
+        fileCount: plural({ one: "{count} file", many: "{count} di file", other: "{count} file" }),
+        contents: "{files} · {size}",
+        empty: "Vuoto",
+        reading: "Lettura…",
+        gone: "Non disponibile",
+        loadingTitle: "Apertura dei file…",
+        noneTitle: "Ancora nessun archivio",
+        noneDescription:
+            "Un archivio è una cartella condivisa che conserva ogni versione dei suoi file. Chiedi a un agente di crearne uno.",
+        unsupportedTitle: "Nessun archivio qui",
+        unsupportedDescription: "Questo Happy Agent non gestisce archivi.",
+        stale: "L’elenco degli archivi potrebbe non essere aggiornato.",
+        missingTitle: "Questo archivio non è disponibile",
+        missingDescription: "Potrebbe essere stato rimosso, o non puoi più vederlo.",
+    },
     widgets: {
         title: "Widget",
         count: plural({

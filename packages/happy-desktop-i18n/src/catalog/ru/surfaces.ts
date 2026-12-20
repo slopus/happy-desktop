@@ -1009,6 +1009,35 @@ export default translation<"ru", typeof en>()({
             showOlder: "Показать более ранние",
         },
     },
+    files: {
+        title: "Файлы",
+        vaults: "Хранилища",
+        vaultCount: plural({
+            one: "{count} хранилище",
+            few: "{count} хранилища",
+            many: "{count} хранилищ",
+            other: "{count} хранилища",
+        }),
+        fileCount: plural({
+            one: "{count} файл",
+            few: "{count} файла",
+            many: "{count} файлов",
+            other: "{count} файла",
+        }),
+        contents: "{files} · {size}",
+        empty: "Пусто",
+        reading: "Чтение…",
+        gone: "Недоступно",
+        loadingTitle: "Открываем файлы…",
+        noneTitle: "Хранилищ пока нет",
+        noneDescription:
+            "Хранилище — это общая папка, которая хранит каждую версию файлов. Попросите агента создать его.",
+        unsupportedTitle: "Здесь нет хранилищ",
+        unsupportedDescription: "Этот Happy Agent не ведёт хранилища.",
+        stale: "Список хранилищ может быть неактуален.",
+        missingTitle: "Это хранилище недоступно",
+        missingDescription: "Возможно, его удалили или у вас больше нет к нему доступа.",
+    },
     widgets: {
         title: "Виджеты",
         count: plural({

@@ -971,6 +971,33 @@ export default translation<"pt", typeof en>()({
             showOlder: "Mostrar anteriores",
         },
     },
+    files: {
+        title: "Arquivos",
+        vaults: "Cofres",
+        vaultCount: plural({
+            one: "{count} cofre",
+            many: "{count} de cofres",
+            other: "{count} cofres",
+        }),
+        fileCount: plural({
+            one: "{count} arquivo",
+            many: "{count} de arquivos",
+            other: "{count} arquivos",
+        }),
+        contents: "{files} · {size}",
+        empty: "Vazio",
+        reading: "Lendo…",
+        gone: "Indisponível",
+        loadingTitle: "Abrindo Arquivos…",
+        noneTitle: "Nenhum cofre ainda",
+        noneDescription:
+            "Um cofre é uma pasta compartilhada que guarda cada versão dos seus arquivos. Peça a um agente para criar um.",
+        unsupportedTitle: "Nenhum cofre aqui",
+        unsupportedDescription: "Este Happy Agent não mantém cofres.",
+        stale: "A lista de cofres pode estar desatualizada.",
+        missingTitle: "Este cofre não está disponível",
+        missingDescription: "Ele pode ter sido removido, ou você não pode mais vê-lo.",
+    },
     widgets: {
         title: "Widgets",
         count: plural({

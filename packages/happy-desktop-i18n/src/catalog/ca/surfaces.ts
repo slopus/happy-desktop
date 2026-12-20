@@ -975,6 +975,33 @@ export default translation<"ca", typeof en>()({
             showOlder: "Mostra'n de més antigues",
         },
     },
+    files: {
+        title: "Fitxers",
+        vaults: "Cofres",
+        vaultCount: plural({
+            one: "{count} cofre",
+            many: "{count} de cofres",
+            other: "{count} cofres",
+        }),
+        fileCount: plural({
+            one: "{count} fitxer",
+            many: "{count} de fitxers",
+            other: "{count} fitxers",
+        }),
+        contents: "{files} · {size}",
+        empty: "Buit",
+        reading: "Llegint…",
+        gone: "No disponible",
+        loadingTitle: "Obrint Fitxers…",
+        noneTitle: "Encara no hi ha cofres",
+        noneDescription:
+            "Un cofre és una carpeta compartida que guarda cada versió dels seus fitxers. Demana a un agent que en creï un.",
+        unsupportedTitle: "Aquí no hi ha cofres",
+        unsupportedDescription: "Aquest Happy Agent no guarda cofres.",
+        stale: "Pot ser que la llista de cofres no estigui al dia.",
+        missingTitle: "Aquest cofre no està disponible",
+        missingDescription: "Potser s’ha eliminat o ja no el pots veure.",
+    },
     widgets: {
         title: "Ginys",
         count: plural({ one: "{count} giny", many: "{count} de ginys", other: "{count} ginys" }),

@@ -985,6 +985,33 @@ export default translation<"fr", typeof en>()({
             showOlder: "Afficher les plus anciennes",
         },
     },
+    files: {
+        title: "Fichiers",
+        vaults: "Coffres",
+        vaultCount: plural({
+            one: "{count} coffre",
+            many: "{count} de coffres",
+            other: "{count} coffres",
+        }),
+        fileCount: plural({
+            one: "{count} fichier",
+            many: "{count} de fichiers",
+            other: "{count} fichiers",
+        }),
+        contents: "{files} · {size}",
+        empty: "Vide",
+        reading: "Lecture…",
+        gone: "Indisponible",
+        loadingTitle: "Ouverture des fichiers…",
+        noneTitle: "Aucun coffre pour l’instant",
+        noneDescription:
+            "Un coffre est un dossier partagé qui garde chaque version de ses fichiers. Demandez à un agent d’en créer un.",
+        unsupportedTitle: "Aucun coffre ici",
+        unsupportedDescription: "Ce Happy Agent ne gère pas de coffres.",
+        stale: "La liste des coffres n’est peut-être pas à jour.",
+        missingTitle: "Ce coffre n’est pas disponible",
+        missingDescription: "Il a peut-être été supprimé, ou vous ne pouvez plus le voir.",
+    },
     widgets: {
         title: "Widgets",
         count: plural({

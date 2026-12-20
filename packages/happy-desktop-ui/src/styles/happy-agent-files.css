@@ -1,0 +1,230 @@
+/*
+ * P-071 Happy Agent Files: every vault the reader can see, a column of them
+ * beside the chosen vault's own page.
+ *
+ * The column sits on the vault page's grouped background and meets it on
+ * one hairline, which the column owns. Its header is the window's shared
+ * band, so the column's title and the vault's name stand on one line. Rows
+ * are one fixed height: a tile, the vault's name, and what it holds under
+ * it, whose line is held from the first frame so a count arriving moves
+ * nothing. The chosen row wears the same quiet selected fill as a file row.
+ *
+ * A page narrower than the column and a usable vault folds the column to its
+ * tiles alone; the name is the row's tooltip and accessible name then.
+ *
+ * Everything is flexbox. Colors, radii, and type come only from theme roles;
+ * a vault's tile is the blue of its folders.
+ */
+
+.happy-files,
+.happy-files * {
+    box-sizing: border-box;
+}
+
+.happy-files {
+    container-type: inline-size;
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    background: var(--groupped-background);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+/* ---- Column ------------------------------------------------------------- */
+
+.happy-files__column {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 264px;
+    min-height: 0;
+    border-right: 1px solid var(--divider);
+}
+
+.happy-files__column-header {
+    gap: 8px;
+}
+
+.happy-files__title {
+    flex: none;
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 20px;
+}
+
+.happy-files__count {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-files__scroll {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+}
+
+.happy-files__viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+}
+
+/* The rows' gutter is the content wrapper's, never the scrollport's; 8px
+   from either edge leaves the focus ring whole. */
+.happy-files__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 8px 12px;
+}
+
+.happy-files__stale {
+    flex: none;
+}
+
+.happy-files__item {
+    display: flex;
+    flex: none;
+}
+
+.happy-files__vault {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 52px;
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--happy-radius-md);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-files__vault:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-files__vault[aria-current] {
+    background: var(--surface-selected);
+}
+
+.happy-files__vault:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-files__tile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    overflow: hidden;
+    border-radius: 8px;
+    background-color: var(--happy-tile-blue-fill);
+    background-position: center;
+    background-size: cover;
+    color: var(--happy-tile-blue);
+}
+
+.happy-files__tile[data-image] {
+    background-color: var(--surface-ripple);
+}
+
+.happy-files__tile-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.happy-files__vault-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-files__vault-name,
+.happy-files__vault-contents {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-files__vault-name {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 18px;
+}
+
+.happy-files__vault[aria-current] .happy-files__vault-name {
+    font-weight: 600;
+}
+
+/* Held at its height while the vault is read, so the count fills it in place. */
+.happy-files__vault-contents {
+    min-height: 16px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+}
+
+.happy-files__vault-contents[data-status="loading"] {
+    color: var(--groupped-section-title);
+}
+
+/* ---- Main --------------------------------------------------------------- */
+
+.happy-files__main {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* ---- Narrow ------------------------------------------------------------- */
+
+/* Too narrow for the column and a vault side by side: the column keeps the
+   tiles, each row its tile's square, and its title gives way. */
+@container (max-width: 680px) {
+    .happy-files__column {
+        width: 64px;
+    }
+
+    .happy-files__title,
+    .happy-files__count,
+    .happy-files__vault-text,
+    .happy-files__stale {
+        display: none;
+    }
+
+    .happy-files__vault {
+        justify-content: center;
+        padding: 0;
+    }
+}
