@@ -94,10 +94,15 @@ export function HappyAgentMemoryPage(props: HappyAgentMemoryPageProps) {
     const selectedSummary =
         props.selectedId === null ? null : (props.graph?.entities.get(props.selectedId) ?? null);
 
+    // The switch is for memory there is to show, or about to be.
+    const viewable =
+        props.availability !== "unsupported" &&
+        props.availability !== "refused" &&
+        !(model !== null && total === 0);
     const header = (
         <ArtifactHeader
             className="happy-memory__header"
-            mark={<IconTile ionicon="share-social-outline" size="small" tone="indigo" />}
+            mark={<IconTile icon="memory" size="small" tone="indigo" />}
             subtitle={
                 props.loading && !model
                     ? t().common.state.loading
@@ -106,17 +111,21 @@ export function HappyAgentMemoryPage(props: HappyAgentMemoryPageProps) {
                       : undefined
             }
             title={words.title}
-            views={{
-                label: words.views,
-                value: view,
-                segments: [
-                    { value: "graph", label: words.graph, icon: "pipeline" },
-                    { value: "table", label: words.table, icon: "list" },
-                ],
-                onChange: (value) => {
-                    if (value === "graph" || value === "table") viewSet(value);
-                },
-            }}
+            {...(viewable
+                ? {
+                      views: {
+                          label: words.views,
+                          value: view,
+                          segments: [
+                              { value: "graph", label: words.graph, icon: "pipeline" },
+                              { value: "table", label: words.table, icon: "list" },
+                          ],
+                          onChange: (value: string) => {
+                              if (value === "graph" || value === "table") viewSet(value);
+                          },
+                      },
+                  }
+                : {})}
         />
     );
 
