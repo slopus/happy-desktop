@@ -339,6 +339,7 @@ export {
 export { InlinePage, type InlinePageProps } from "./InlinePage";
 export {
     ConversationArtifactCard,
+    type ConversationArtifactCardModel,
     type ConversationArtifactCardPreview,
     type ConversationArtifactCardProps,
 } from "./ConversationArtifactCard";
@@ -1140,6 +1141,7 @@ export {
     type MediaImageTileProps,
 } from "./ConversationMedia";
 export { MediaVideoTile, type MediaVideoTileProps } from "./MediaVideoTile";
+export { MediaModelTile, type MediaModelTileProps } from "./MediaModelTile";
 export { type EmojiItem, EmojiPicker, type EmojiPickerProps } from "./EmojiPicker";
 export { type PinnedMessage, PinnedMessages, type PinnedMessagesProps } from "./PinnedMessages";
 export { TerminalPanel, type TerminalPanelProps } from "./TerminalPanel";

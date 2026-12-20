@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { MediaImageTile } from "./ConversationMedia";
+import { MediaModelTile } from "./MediaModelTile";
+import type { ModelFormat } from "./modelViewer/modelFormat";
 import {
     ARTIFACT_CARD_COVER_HEIGHT,
     ARTIFACT_CARD_SLOT,
@@ -23,6 +25,13 @@ export interface ConversationArtifactCardPreview {
     readonly fit: "cover" | "contain";
 }
 
+/** A 3D model a card draws live where a picture would be: its entry, and the parser that reads it. */
+export interface ConversationArtifactCardModel {
+    readonly url: string;
+    readonly format: ModelFormat;
+    readonly name: string;
+}
+
 export interface ConversationArtifactCardProps {
     readonly title: string;
     /** The artifact's type glyph, or what stands for it, such as an app's; drawn where it has no picture. */
@@ -35,6 +44,8 @@ export interface ConversationArtifactCardProps {
     readonly gone?: boolean;
     /** Its cover or its own picture; absent, the card leads with its glyph's slot. */
     readonly preview?: ConversationArtifactCardPreview;
+    /** A model artifact's own model, drawn live in the picture's box where it has no cover. */
+    readonly model?: ConversationArtifactCardModel;
     /** Opens the artifact beside the conversation; absent, the card opens nothing. */
     onOpen?(): void;
     /**
@@ -62,6 +73,8 @@ export interface ConversationArtifactCardProps {
  */
 export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
     const preview = props.preview;
+    const model = preview === undefined ? props.model : undefined;
+    const pictured = preview !== undefined || model !== undefined;
     const disclosureAnchor = useMessageListDisclosureAnchor();
     const peek = usePeekLink(props.onOpen ? props.peekLink : undefined);
     const onOpen = props.onOpen;
@@ -101,7 +114,25 @@ export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
             </span>
         </span>
     );
-    const content = preview ? (
+    const content = model ? (
+        <>
+            <span
+                aria-hidden="true"
+                className="happy-artifact-card__cover"
+                data-happy-desktop-ui="artifact-card-cover"
+                style={{ height: `${String(ARTIFACT_CARD_COVER_HEIGHT)}px` }}
+            >
+                <MediaModelTile
+                    className="happy-artifact-card__picture"
+                    format={model.format}
+                    name={model.name}
+                    style={{ width: "100%", height: "100%" }}
+                    url={model.url}
+                />
+            </span>
+            {text}
+        </>
+    ) : preview ? (
         <>
             <span
                 aria-hidden="true"
@@ -161,10 +192,10 @@ export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
         className: "happy-artifact-card",
         "data-happy-desktop-ui": "artifact-card",
         "data-action": props.openLabel && onOpen ? "" : undefined,
-        "data-preview": preview ? "" : undefined,
+        "data-preview": pictured ? "" : undefined,
         "data-gone": props.gone ? "" : undefined,
         "data-testid": props["data-testid"],
-        style: { height: `${String(artifactCardHeight(preview !== undefined))}px` },
+        style: { height: `${String(artifactCardHeight(pictured))}px` },
     } as const;
     if (!onOpen) return <div {...shared}>{content}</div>;
     return (

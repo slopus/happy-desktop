@@ -9,7 +9,13 @@ import {
 } from "react";
 import type { ConversationMediaItem, ConversationMediaLayout } from "happy-desktop-state";
 import { artifactSizeText } from "./pages/artifacts/artifactPresentation";
-import { conversationMediaPlan, mediaFlowPointSize } from "./mediaLayout";
+import {
+    conversationMediaPlan,
+    mediaFlowPointSize,
+    MEDIA_MODEL_TILE_HEIGHT,
+    MEDIA_MODEL_TILE_MAX_WIDTH,
+} from "./mediaLayout";
+import { MediaModelTile } from "./MediaModelTile";
 import { MediaFlow } from "./MediaFlow";
 import { MediaVideoTile } from "./MediaVideoTile";
 import { MediaTree } from "./MediaTree";
@@ -347,6 +353,28 @@ export function ConversationMedia(props: ConversationMediaProps) {
             />
         );
     };
+    // A 3D model is drawn live in a tile whose height the transcript reserved;
+    // in an agent's own tree it keeps the card the tree measured.
+    const model = (index: number) => {
+        const item = items[index]!;
+        const format = modelFormatOf(item);
+        if (format === undefined) return card(index);
+        return (
+            <MediaModelTile
+                detail={`${mediaTypeLabel(item)} · ${artifactSizeText(item.size)}`}
+                format={format}
+                name={item.name}
+                {...(open ? { onOpen: () => open(index) } : {})}
+                onContextMenu={menuOf(index)}
+                style={{
+                    width: "100%",
+                    maxWidth: `${String(MEDIA_MODEL_TILE_MAX_WIDTH)}px`,
+                    height: `${String(MEDIA_MODEL_TILE_HEIGHT)}px`,
+                }}
+                url={item.url}
+            />
+        );
+    };
     const layout = props.layout;
     if (layout?.type === "tree")
         return (
@@ -418,7 +446,7 @@ export function ConversationMedia(props: ConversationMediaProps) {
             ) : null}
             {indexed.map(({ item, index }) =>
                 item.kind === "image" || item.kind === "video" ? null : (
-                    <Fragment key={index}>{card(index)}</Fragment>
+                    <Fragment key={index}>{model(index)}</Fragment>
                 ),
             )}
             {fileMenu.menu}

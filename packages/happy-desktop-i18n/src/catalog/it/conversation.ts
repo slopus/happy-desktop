@@ -211,6 +211,7 @@ export default translation<"it", typeof en>()({
         },
         subject: {
             aFile: "un file",
+            fileAndMore: "{name} e altri {count}",
             anArtifact: "un artefatto",
             aSpace: "uno Space",
             aCommand: "un comando",

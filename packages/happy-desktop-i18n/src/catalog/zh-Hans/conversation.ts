@@ -196,6 +196,7 @@ export default translation<"zh-Hans", typeof en>()({
         },
         subject: {
             aFile: "一个文件",
+            fileAndMore: "{name} 及另外 {count} 个",
             anArtifact: "一个产物",
             aSpace: "一个 Space",
             aCommand: "一条命令",

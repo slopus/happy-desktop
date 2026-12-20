@@ -4,6 +4,7 @@ import type {
     HappyAgentArtifactId,
 } from "happy-desktop-state";
 import type { MessageReferences } from "../../src/messageReferences";
+import { pyramidUrl } from "./modelFixtures";
 import { videoClipWide } from "./videoClips";
 
 /*
@@ -327,12 +328,20 @@ export const presentedFilesTool = presentedTool("tool-present-files", "present_f
 /** A 3D model `show_file` presented: a file, typed as the model it is. */
 export const mediaModel: ConversationMediaItem = {
     kind: "file",
-    name: "bracket.glb",
-    mimeType: "model/gltf-binary",
-    size: 184_320,
-    url: "data:model/gltf-binary;base64,",
+    name: "pyramid.stl",
+    mimeType: "model/stl",
+    size: 12_288,
+    url: pyramidUrl,
 };
 export const shownModelTool = presentedTool("tool-show-model", "show_file", [mediaModel]);
+/** `show_file` still running, before what it presented arrives: named by its paths. */
+export const showingModelsTool: ConversationToolCall = {
+    toolCallId: "tool-showing-models",
+    toolName: "show_file",
+    arguments: { paths: ["models/bracket.glb", "models/clip.stl", "notes.md"] },
+    status: "running",
+    failed: false,
+};
 
 export const artifactId = "a7k2m9q4r8t1v5w3x6y0z2b4" as HappyAgentArtifactId;
 

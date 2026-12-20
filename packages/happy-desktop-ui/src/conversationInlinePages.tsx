@@ -7,6 +7,7 @@ import type {
 import { Icon } from "./Icon";
 import type { InlinePageProps } from "./InlinePage";
 import type { InlinePageGeometry } from "./inlinePageFit";
+import { modelFormatOf } from "./modelViewer/modelFormat";
 import { ArtifactTypeGlyph } from "./pages/artifacts/artifactPresentation";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import { t } from "happy-desktop-i18n";
@@ -119,9 +120,26 @@ export function conversationInlinePage(
         // says it is one.
         const app = type === "html" && live === undefined && artifact?.pageMode === "app";
         const thumbnail = gone ? null : (artifact?.thumbnail ?? null);
+        // A model with no cover is drawn live in the picture's box.
+        const modelEntry = gone || thumbnail !== null ? undefined : artifact?.model;
+        const modelFormat =
+            modelEntry === undefined
+                ? undefined
+                : modelFormatOf({
+                      mimeType: modelEntry.mimeType,
+                      name: modelEntry.path,
+                  });
+        const model =
+            modelEntry === undefined || modelFormat === undefined
+                ? undefined
+                : {
+                      url: modelEntry.url,
+                      format: modelFormat,
+                      name: modelEntry.path.slice(modelEntry.path.lastIndexOf("/") + 1),
+                  };
         const geometry: InlinePageGeometry = {
             placement: "card",
-            preview: thumbnail !== null,
+            preview: thumbnail !== null || model !== undefined,
             ...(entry.shownAlone ? { alone: true } : {}),
         };
         const words = t().conversation.inlinePages;
@@ -168,6 +186,7 @@ export function conversationInlinePage(
                     meta,
                     ...(latest === undefined ? {} : { version: latest }),
                     ...(gone ? { gone: true } : {}),
+                    ...(model === undefined ? {} : { model }),
                     ...(thumbnail === null
                         ? {}
                         : {

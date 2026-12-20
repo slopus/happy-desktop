@@ -145,6 +145,7 @@ export * from "./automata/automata.js";
 export * from "./conversationReads/conversationReadTypes.js";
 export type {
     HappyAgentInlineArtifact,
+    HappyAgentInlineArtifactModel,
     HappyAgentInlineArtifactsSnapshot,
     HappyAgentInlineArtifactsStore,
 } from "./artifacts/artifactInlineStore.js";

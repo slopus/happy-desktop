@@ -5,6 +5,7 @@ import {
 import { Icon } from "../../src/Icon";
 import { ArtifactTypeGlyph } from "../../src/pages/artifacts/artifactPresentation";
 import { ComponentPage, Specimen } from "../kit";
+import { pyramidUrl } from "./modelFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-394";
@@ -17,6 +18,17 @@ const COAST = new URL("../assets/genui/assets/coast.jpg", import.meta.url).href;
 
 /** Each card as a reply would hold it, in a column as wide as a reply's. */
 const CARDS: readonly { readonly label: string; readonly card: ConversationArtifactCardProps }[] = [
+    {
+        label: "3D model, drawn live",
+        card: {
+            title: "Stepped pyramid",
+            glyph: <ArtifactTypeGlyph size={18} type="model" />,
+            version: 1,
+            meta: ["3D model"],
+            model: { url: pyramidUrl, format: "stl", name: "pyramid.stl" },
+            onOpen: noop,
+        },
+    },
     {
         label: "Wide cover",
         card: {

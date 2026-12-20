@@ -348,3 +348,11 @@ export function mediaFlowGeometry(plan: MediaFlowPlan, measure: number): MediaFl
 export function mediaFlowHeight(plan: MediaFlowPlan, measure: number): number {
     return mediaFlowGeometry(plan, measure).height;
 }
+
+/**
+ * A 3D model a tool presented is drawn live in a tile of this fixed height,
+ * reserved before the model is read, so nothing below it moves when it lands.
+ */
+export const MEDIA_MODEL_TILE_HEIGHT = 240;
+/** The widest such a tile is drawn; narrower where the column is. */
+export const MEDIA_MODEL_TILE_MAX_WIDTH = 400;

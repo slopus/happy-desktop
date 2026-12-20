@@ -215,6 +215,7 @@ export default translation<"ru", typeof en>()({
         },
         subject: {
             aFile: "файл",
+            fileAndMore: "{name} и ещё {count}",
             anArtifact: "артефакт",
             aSpace: "Space",
             aCommand: "команда",

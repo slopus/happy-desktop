@@ -694,10 +694,24 @@ function toolAction(
         const file = argumentFilePath(tool.arguments);
         return said("read", "reading", file === undefined ? words.subject.aFile : fileName(file));
     }
-    // A file being shown, before what it presented arrives, is named by its path.
-    if (presentation === undefined && lower === "show_file") {
-        const file = argumentFilePath(tool.arguments);
-        return said("showed", "showing", file === undefined ? words.subject.aFile : fileName(file));
+    // Files being shown, before what they presented arrives, are named by
+    // their paths: the first, and how many more.
+    const presentedKey = presentation === undefined ? PRESENTED_FILES_ARGUMENT[lower] : undefined;
+    if (presentedKey !== undefined) {
+        const files = argumentStrings(tool.arguments, presentedKey);
+        const first = files[0] ?? argumentFilePath(tool.arguments);
+        return said(
+            "showed",
+            "showing",
+            first === undefined
+                ? words.subject.aFile
+                : files.length > 1
+                  ? words.subject.fileAndMore({
+                        name: fileName(first),
+                        count: String(files.length - 1),
+                    })
+                  : fileName(first),
+        );
     }
     if (presentation === undefined && lower === "create_artifact") {
         const title = argumentString(tool.arguments, "title");
@@ -774,6 +788,23 @@ function toolAction(
         );
     }
     return undefined;
+}
+
+/** The tools that show files, by the argument their list of paths arrives under. */
+const PRESENTED_FILES_ARGUMENT: Readonly<Record<string, string>> = {
+    show_file: "paths",
+    present_files: "filepaths",
+};
+
+/** The nonblank strings of one list argument of a call, in order; none when it has no such list. */
+function argumentStrings(argumentsValue: ConversationToolCall["arguments"], key: string): string[] {
+    if (typeof argumentsValue !== "object" || argumentsValue === null) return [];
+    if (Array.isArray(argumentsValue)) return [];
+    const value = (argumentsValue as Record<string, ConversationJson>)[key];
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((entry) =>
+        typeof entry === "string" && entry.trim().length > 0 ? [entry.trim()] : [],
+    );
 }
 
 /** Argument names the file-reading and file-writing tools carry a path under. */

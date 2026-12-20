@@ -196,6 +196,7 @@ export default translation<"zh-Hant", typeof en>()({
         },
         subject: {
             aFile: "一個檔案",
+            fileAndMore: "{name} 及另外 {count} 個",
             anArtifact: "一個產物",
             aSpace: "一個 Space",
             aCommand: "一個指令",

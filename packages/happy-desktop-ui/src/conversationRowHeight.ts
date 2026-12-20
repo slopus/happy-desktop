@@ -96,8 +96,10 @@ import {
     mediaFlowGeometry,
     mediaFlowHeight,
     mediaJustifiedPlan,
+    MEDIA_MODEL_TILE_HEIGHT,
     type MediaFlowImage,
 } from "./mediaLayout";
+import { modelFormatOf } from "./modelViewer/modelFormat";
 import { mediaItemsFramed, mediaVideoFramesSignature } from "./mediaVideoFrames";
 import { mediaTreeHeight } from "./MediaTree";
 import { userInputRuleText } from "./userInputRule";
@@ -672,7 +674,7 @@ function mediaHeight(images: readonly MediaFlowImage[], measure: number, hasBody
 const TOOL_MEDIA_GAP = 8;
 /** A failed checkout's line under its call: one 18px line. */
 const CHECKOUT_FAILURE_LINE_HEIGHT = 18;
-/** A file or document presented by a tool is one 64px `ResultCard`. */
+/** A file or document presented by a tool is one 64px `ResultCard`; a 3D model, its live tile. */
 const RESULT_CARD_HEIGHT = 64;
 
 /**
@@ -693,7 +695,10 @@ export function conversationMediaHeight(
     if (visuals.length > 0)
         blocks.push(mediaFlowHeight(conversationMediaPlan(visuals, layout), measure));
     for (const item of items)
-        if (item.kind !== "image" && item.kind !== "video") blocks.push(RESULT_CARD_HEIGHT);
+        if (item.kind !== "image" && item.kind !== "video")
+            blocks.push(
+                modelFormatOf(item) === undefined ? RESULT_CARD_HEIGHT : MEDIA_MODEL_TILE_HEIGHT,
+            );
     if (blocks.length === 0) return 0;
     return blocks.reduce((total, block) => total + block, 0) + (blocks.length - 1) * TOOL_MEDIA_GAP;
 }

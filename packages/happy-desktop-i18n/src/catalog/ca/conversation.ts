@@ -211,6 +211,7 @@ export default translation<"ca", typeof en>()({
         },
         subject: {
             aFile: "un fitxer",
+            fileAndMore: "{name} i {count} més",
             anArtifact: "un artefacte",
             aSpace: "un Space",
             aCommand: "una ordre",

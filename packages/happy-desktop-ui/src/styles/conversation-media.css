@@ -312,6 +312,115 @@ button.happy-media-image-tile:focus-visible {
     color: var(--text-secondary);
 }
 
+/* ---- MediaModelTile --------------------------------------------------- */
+
+/* A model drawn live, in a box its host fixed before it was read: a picture's
+   corners, hairline and resting fill, with the scene laid over the fill. */
+.happy-media-model-tile {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    background: var(--surface-pressed);
+    border: 0;
+    border-radius: var(--happy-radius-window);
+    font-family: var(--happy-font-ui);
+    color: var(--text);
+    appearance: none;
+}
+
+.happy-media-model-tile::after {
+    /* Absolute: the hairline is an overlay of the tile's own box. */
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--divider);
+    border-radius: inherit;
+    pointer-events: none;
+    content: "";
+    transition: border-color 120ms ease;
+}
+
+button.happy-media-model-tile {
+    cursor: zoom-in;
+}
+
+button.happy-media-model-tile:hover::after {
+    border-color: var(--surface-selected);
+}
+
+button.happy-media-model-tile:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+/* The scene, the notice and the caption are layers of one box. The scene
+   takes no pointer: the tile is a picture, and a click opens the viewer. */
+.happy-media-model-tile__stage {
+    display: flex;
+    /* Absolute: the scene fills the box beneath the notice and the caption. */
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.happy-media-model-tile__notice {
+    /* Absolute: the notice is laid over the box it explains. */
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.happy-media-model-tile__failure-name {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-media-model-tile__failure-detail {
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-media-model-tile__caption {
+    /* Absolute: the name sits along the foot of the scene, over it. */
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 16px);
+    padding: 3px 8px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    pointer-events: none;
+}
+
+.happy-media-model-tile__caption-name {
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* ---- MediaVideoTile --------------------------------------------------- */
 
 /* The recording at its own shape, with a picture's corners and hairline. Every

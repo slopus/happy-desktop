@@ -196,6 +196,7 @@ export default translation<"ja", typeof en>()({
         },
         subject: {
             aFile: "ファイル",
+            fileAndMore: "{name} ほか {count} 件",
             anArtifact: "アーティファクト",
             aSpace: "Space",
             aCommand: "コマンド",

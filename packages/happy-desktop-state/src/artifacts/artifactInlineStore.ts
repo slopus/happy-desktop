@@ -46,9 +46,21 @@ export type HappyAgentInlineArtifact =
            * video's own preview; `null` for none, and the card is its title.
            */
           readonly thumbnail: HappyAgentArtifactThumbnail | null;
+          /**
+           * A 3D model's entry, which its card draws live in place of a
+           * picture: present for a `model` artifact with no cover.
+           */
+          readonly model?: HappyAgentInlineArtifactModel;
       }
     /** No artifact has this id here, or this reader cannot see it. */
     | { readonly type: "missing" };
+
+/** The file a model artifact's card draws: its latest version's entry, where it is read from. */
+export interface HappyAgentInlineArtifactModel {
+    readonly url: string;
+    readonly path: string;
+    readonly mimeType: string;
+}
 
 /** Every artifact asked for and read so far, by id; an absent one is still being read. */
 export type HappyAgentInlineArtifactsSnapshot = ReadonlyMap<
@@ -112,6 +124,7 @@ function readyEqual(left: Ready, right: Ready): boolean {
         left.pageMode === right.pageMode &&
         left.live?.url === right.live?.url &&
         left.live?.networkId === right.live?.networkId &&
+        left.model?.url === right.model?.url &&
         happyAgentArtifactThumbnailSame(left.thumbnail, right.thumbnail)
     );
 }
@@ -217,6 +230,7 @@ export function happyAgentInlineArtifactsStoreCreate(
     ): Ready => {
         const pictures = links();
         const cover = pictures.covers ? happyAgentArtifactCoverProject(artifact, pictures) : null;
+        const thumbnail = happyAgentArtifactThumbnailProject(artifact, cover, pictures);
         return {
             type: "ready",
             title: artifact.title,
@@ -225,7 +239,20 @@ export function happyAgentInlineArtifactsStoreCreate(
             latestVersion: artifact.latestVersion,
             ...(artifact.live ? { live: artifact.live } : {}),
             ...(pageMode === undefined ? {} : { pageMode }),
-            thumbnail: happyAgentArtifactThumbnailProject(artifact, cover, pictures),
+            thumbnail,
+            ...(artifact.type === "model" && thumbnail === null
+                ? {
+                      model: {
+                          url: pictures.file(
+                              artifact.id as HappyAgentArtifactId,
+                              artifact.latestVersion,
+                              artifact.entry.path,
+                          ),
+                          path: artifact.entry.path,
+                          mimeType: artifact.entry.mimeType,
+                      },
+                  }
+                : {}),
         };
     };
     /**
@@ -368,6 +395,7 @@ export function happyAgentInlineArtifactsStoreCreate(
                         : { pageMode: held.pageMode }),
                     // The picture held stays until the new version's is read.
                     thumbnail: held.thumbnail,
+                    ...(held.model === undefined ? {} : { model: held.model }),
                 });
                 pageModeEnsure(event.artifactId, active.signal);
                 if (
@@ -375,7 +403,8 @@ export function happyAgentInlineArtifactsStoreCreate(
                     (links().covers ||
                         held.artifactType === "image" ||
                         held.artifactType === "image_series" ||
-                        held.artifactType === "video")
+                        held.artifactType === "video" ||
+                        held.artifactType === "model")
                 )
                     artifactRead(event.artifactId, active.signal);
             }

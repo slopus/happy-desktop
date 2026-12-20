@@ -196,6 +196,7 @@ export default source({
         },
         subject: {
             aFile: "a file",
+            fileAndMore: "{name} and {count} more",
             anArtifact: "an artifact",
             aSpace: "a Space",
             aCommand: "a command",

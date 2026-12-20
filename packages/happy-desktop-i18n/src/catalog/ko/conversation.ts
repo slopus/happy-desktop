@@ -194,6 +194,7 @@ export default translation<"ko", typeof en>()({
         },
         subject: {
             aFile: "파일",
+            fileAndMore: "{name} 외 {count}개",
             anArtifact: "아티팩트",
             aSpace: "스페이스",
             aCommand: "명령어",

@@ -15,6 +15,7 @@ import {
     modelSurfaces,
     type ModelLook,
 } from "./modelViewer/modelLook";
+import { modelRuntime } from "./modelViewer/modelRuntime";
 import type { ModelScene, ModelStats } from "./modelViewer/modelScene";
 
 /** What the viewer is looking at, once the caller has resolved the file. */
@@ -54,12 +55,6 @@ type ModelLoad =
 
 /** The tool bar's three pickers; one is open at a time. */
 type ModelMenu = "surface" | "lighting" | "backdrop";
-
-/**
- * The renderer and every parser are about 1 MB of JavaScript that most
- * sessions never need, so they load the first time a model is opened.
- */
-let runtime: Promise<typeof import("./modelViewer/modelScene")> | undefined;
 
 function statsLabel(stats: ModelStats): string {
     switch (stats.kind) {
@@ -121,8 +116,7 @@ export function ModelViewer(props: ModelViewerProps) {
             if (url === undefined || stage === null) return;
             const abort = new AbortController();
             let scene: ModelScene | undefined;
-            runtime ??= import("./modelViewer/modelScene");
-            runtime
+            modelRuntime()
                 .then((module) =>
                     module.modelSceneOpen(
                         stage,
