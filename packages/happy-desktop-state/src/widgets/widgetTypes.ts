@@ -58,8 +58,14 @@ export interface HappyAgentWidgetsSnapshot {
      * deleted.
      */
     readonly removed: ReadonlySet<HappyAgentWidgetId>;
-    /** Widgets whose deletion the reader asked for and the server has not answered yet. */
+    /**
+     * Widgets whose deletion the reader asked for and the server has not
+     * answered yet. They are already out of `items`; one the server refuses
+     * comes back where it stood.
+     */
     readonly deleting: ReadonlySet<HappyAgentWidgetId>;
+    /** The widget whose deletion the reader is being asked to confirm, from the sidebar. */
+    readonly deleteConfirm: HappyAgentWidgetId | null;
     /** The first list has not answered yet. */
     readonly loading: boolean;
     /** The last read that failed, until the next one succeeds. */
@@ -82,11 +88,15 @@ export interface HappyAgentWidgetsStore {
      */
     widgetsRequest(ids: readonly HappyAgentWidgetId[]): void;
     /**
-     * Deletes a widget, under one mutation ID for all its attempts. It stays
-     * where it stands, marked `deleting`, until the server answers; a refusal
-     * lands in `failure`.
+     * Deletes a widget, under one mutation ID for all its attempts. It leaves
+     * `items` at once and stays in `deleting` until the server answers; a
+     * refusal puts it back where it stood and lands in `failure`.
      */
     widgetDelete(id: HappyAgentWidgetId): void;
+    /** Asks the reader to confirm deleting a widget. */
+    widgetDeleteConfirmOpen(id: HappyAgentWidgetId): void;
+    /** Puts the confirmation away without deleting anything. */
+    widgetDeleteConfirmClose(): void;
     failureDismiss(): void;
 }
 

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ConversationGenUiDocument } from "happy-desktop-state";
 import {
     HappyAgentWidgetCard,
@@ -8,7 +9,12 @@ import {
     HappyAgentWidgetsPage,
     type HappyAgentWidgetsPageEntry,
 } from "../../src/pages/widgets/HappyAgentWidgetsPage";
-import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sidebar";
+import {
+    Sidebar,
+    type SidebarItem,
+    type SidebarReorder,
+    type SidebarSection,
+} from "../../src/Sidebar";
 import { designDocument, releaseDocument } from "../activityFixtures";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 
@@ -101,6 +107,73 @@ const SIDEBAR: readonly SidebarSection[] = [
     },
 ];
 
+/** The sections with one row moved into `sectionId`, after `afterId` or first, as the layout does. */
+function sectionsMoved(
+    sections: readonly SidebarSection[],
+    sectionId: string,
+    move: SidebarReorder,
+): SidebarSection[] {
+    const row = sections.flatMap((section) => section.items).find((item) => item.id === move.id);
+    if (!row) return [...sections];
+    return sections.map((section) => {
+        const items = section.items.filter((item) => item.id !== move.id);
+        if (section.id !== sectionId) return { ...section, items };
+        const at =
+            move.afterId === null ? 0 : items.findIndex((item) => item.id === move.afterId) + 1;
+        return { ...section, items: [...items.slice(0, at), row, ...items.slice(at)] };
+    });
+}
+
+/** The sidebar specimen, arranged by drags as the layout store would arrange it. */
+function WidgetsSidebar() {
+    const [sections, sectionsSet] = useState<readonly SidebarSection[]>(SIDEBAR);
+    return (
+        <Sidebar
+            activeItemId="widget:release"
+            itemCard={(item) => {
+                const widget = CARDS.get(item.id);
+                return widget ? (
+                    <HappyAgentWidgetCard
+                        name={widget.name}
+                        placement="sidebar"
+                        render={widget.render}
+                        still
+                    />
+                ) : null;
+            }}
+            itemDragAcrossSections
+            itemMenuItems={(item) =>
+                item.kind === "widget"
+                    ? [
+                          { kind: "item", id: "unpin", label: "Unpin", icon: "pin" },
+                          { kind: "item", id: "pin-icon", label: "Pin as icon", icon: "pin" },
+                          {
+                              kind: "item",
+                              id: "remove",
+                              label: "Remove from sidebar",
+                              icon: "close",
+                          },
+                          { kind: "separator" },
+                          {
+                              kind: "item",
+                              id: "delete",
+                              label: "Delete widget",
+                              icon: "trash",
+                              danger: true,
+                          },
+                      ]
+                    : []
+            }
+            onItemReorder={(sectionId, move) =>
+                sectionsSet((current) => sectionsMoved(current, sectionId, move))
+            }
+            onItemSelect={noop}
+            onSectionAction={noop}
+            sections={[...sections]}
+        />
+    );
+}
+
 const CARDS = new Map(WIDGETS.map((widget) => [`widget:${widget.id}`, widget]));
 
 export function HappyAgentWidgetsBlueprintPage() {
@@ -151,7 +224,7 @@ export function HappyAgentWidgetsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Pinned widgets are drawn as their live cards in a list widget, and as tiles in an icons widget."
+                detail="Pinned widgets are drawn as their live cards in a list widget, and as tiles in an icons widget. Drag a card to reorder it, or into the icons; right click for its menu."
                 label="Sidebar"
                 number="03"
                 screen="03-sidebar-360x720"
@@ -165,25 +238,7 @@ export function HappyAgentWidgetsBlueprintPage() {
                         width: "100%",
                     }}
                 >
-                    <Sidebar
-                        activeItemId="widget:release"
-                        itemCard={(item) => {
-                            const widget = CARDS.get(item.id);
-                            return widget ? (
-                                <HappyAgentWidgetCard
-                                    name={widget.name}
-                                    placement="sidebar"
-                                    render={widget.render}
-                                    still
-                                />
-                            ) : null;
-                        }}
-                        onItemReorder={noop}
-                        itemDragAcrossSections
-                        onItemSelect={noop}
-                        onSectionAction={noop}
-                        sections={[...SIDEBAR]}
-                    />
+                    <WidgetsSidebar />
                 </div>
             </FullScreenSpecimen>
             <FullScreenSpecimen

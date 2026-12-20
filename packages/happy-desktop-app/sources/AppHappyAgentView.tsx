@@ -4642,6 +4642,8 @@ const FEED_ITEM = "feed";
 /** A subscription to nothing, for a hook whose store is absent. */
 const SUBSCRIBE_NONE = (): (() => void) => () => undefined;
 const WIDGETS_SNAPSHOT_NONE = () => undefined;
+/** A widget's sidebar menu entry that deletes it for everyone, after a confirmation. */
+const SIDEBAR_WIDGET_MENU_DELETE = "widget:delete";
 const WIDGETS_NONE: ReadonlyMap<string, import("happy-desktop-state").HappyAgentWidget> = new Map();
 
 /** The automata of a connection without them. */
@@ -5093,6 +5095,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     : (props.onExternalLinkOpen ?? openExternalLink)(url),
         }),
     );
+    /** Whether the reader may delete a widget: its creator or a server owner. The server decides. */
+    const widgetDeletable = (widget: import("happy-desktop-state").HappyAgentWidget): boolean =>
+        messaging.owner ||
+        (widget.createdByUserId !== null && widget.createdByUserId === messaging.viewerId);
+    const widgetDeleteConfirm =
+        widgetsSnapshot?.deleteConfirm == null
+            ? undefined
+            : widgetsSnapshot.items.get(widgetsSnapshot.deleteConfirm);
     const widgetsHost: AppWidgetsHost | undefined = widgetsStore
         ? {
               store: widgetsStore,
@@ -6275,7 +6285,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             itemMenuItems={(item) => {
                 // In the new sidebar a row's menu leads with where it stands.
                 const layoutKey = sidebarLayoutKeyOf(item.id);
-                const layoutItems =
+                const layoutItems: MenuItem[] =
                     layoutKey && sidebarLayoutEntries && (item.depth ?? 0) === 0
                         ? sidebarLayoutMenuItems(
                               sidebarLayout,
@@ -6284,6 +6294,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               sidebarShareOf(layoutKey) !== undefined,
                           )
                         : [];
+                // A widget its creator or an owner may delete offers that last, apart.
+                const widget =
+                    layoutKey?.startsWith("widget:") === true
+                        ? widgetsSnapshot?.items.get(layoutKey.slice("widget:".length) as never)
+                        : undefined;
+                if (widget && widgetDeletable(widget))
+                    layoutItems.push(
+                        { kind: "separator" },
+                        {
+                            kind: "item",
+                            id: SIDEBAR_WIDGET_MENU_DELETE,
+                            label: "Delete widget",
+                            icon: "trash",
+                            danger: true,
+                        },
+                    );
                 const own = rowMenuItemsOf(item);
                 return layoutItems.length === 0
                     ? own
@@ -6370,6 +6396,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             onItemMenuSelect={(item, actionId) => {
                 const layoutKey = sidebarLayoutKeyOf(item.id);
+                if (layoutKey?.startsWith("widget:") && actionId === SIDEBAR_WIDGET_MENU_DELETE) {
+                    widgetsStore?.widgetDeleteConfirmOpen(
+                        layoutKey.slice("widget:".length) as never,
+                    );
+                    return;
+                }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_SHARE) {
                     sidebarShareOf(layoutKey)?.();
                     return;
@@ -7108,11 +7140,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWidgetsSurface
                     actions={widgetActions}
-                    deletable={(widget) =>
-                        messaging.owner ||
-                        (widget.createdByUserId !== null &&
-                            widget.createdByUserId === messaging.viewerId)
-                    }
+                    deletable={widgetDeletable}
                     {...(props.widgetId === undefined ? {} : { focusedId: props.widgetId })}
                     onCreate={() =>
                         void session.workspace
@@ -7870,6 +7898,24 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             <HappyAgentVersionProvider lastKnownVersion={active?.version}>
                 <GenUiMachineContext value={genUiMachine}>
                     <AppWidgetsContext value={widgetsHost}>
+                        {widgetDeleteConfirm && widgetsStore ? (
+                            // Asked in place, light: a press anywhere else puts it away.
+                            <ModalOverlay
+                                backdrop="clear"
+                                onDismiss={widgetsStore.widgetDeleteConfirmClose}
+                            >
+                                <ConfirmPopover
+                                    confirmLabel="Delete widget"
+                                    message="It leaves every member's sidebar and every conversation that shows it."
+                                    onCancel={widgetsStore.widgetDeleteConfirmClose}
+                                    onConfirm={() =>
+                                        widgetsStore.widgetDelete(widgetDeleteConfirm.id)
+                                    }
+                                    title={`Delete “${widgetDeleteConfirm.name}”?`}
+                                    tone="danger"
+                                />
+                            </ModalOverlay>
+                        ) : null}
                         <LinkPreviewsContext value={linkPreviews}>
                             <ArtifactEditorContext value={artifactEditor}>
                                 <MessageSettingsLinksContext.Provider value={settingsLinks}>

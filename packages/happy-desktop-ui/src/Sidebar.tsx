@@ -3976,6 +3976,8 @@ export function Sidebar(props: SidebarProps) {
      * cell under the pointer, counted among the other tiles, so the tile the
      * preview opens for the row never moves the cell it is aimed at.
      */
+    /** The grid a carried row was last aimed at, with its bounds before the preview moved it. */
+    const gridAimed = useRef<{ sectionId: string; bounds: DOMRect }>(undefined);
     const gridTargetAt = (
         heldId: string,
         clientX: number,
@@ -3991,13 +3993,18 @@ export function Sidebar(props: SidebarProps) {
             );
             const bounds = grid?.getBoundingClientRect();
             if (!grid || !bounds) continue;
-            if (
-                clientX < bounds.left ||
-                clientX > bounds.right ||
-                clientY < bounds.top ||
-                clientY > bounds.bottom
-            )
-                continue;
+            const inside = (rect: DOMRect): boolean =>
+                clientX >= rect.left &&
+                clientX <= rect.right &&
+                clientY >= rect.top &&
+                clientY <= rect.bottom;
+            // Aiming at the grid opens a tile in it and takes the row out of its
+            // list, which can slide the grid out from under a pointer that has not
+            // moved. Where the grid stood when it was first aimed at still counts.
+            const held =
+                gridAimed.current?.sectionId === section.id ? gridAimed.current : undefined;
+            if (!inside(bounds) && !(held && inside(held.bounds))) continue;
+            if (!held) gridAimed.current = { sectionId: section.id, bounds };
             const others = section.items.filter((item) => item.id !== heldId);
             const style = getComputedStyle(grid);
             const columns = style.gridTemplateColumns.split(" ").length;
@@ -4112,6 +4119,7 @@ export function Sidebar(props: SidebarProps) {
                 ? dropSlotsOf(event.currentTarget, listId, items[rowIndex]!.id, event.clientY)
                 : undefined;
         previewHeldTops.current.clear();
+        gridAimed.current = undefined;
         if (across) {
             for (const index of blocks[blockIndex] ?? []) {
                 const node = rows[index];

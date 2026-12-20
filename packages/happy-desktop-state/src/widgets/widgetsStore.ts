@@ -67,6 +67,7 @@ export function widgetsStoreCreate(deps: {
         items: ITEMS_NONE,
         removed: IDS_NONE,
         deleting: IDS_NONE,
+        deleteConfirm: null,
         loading: true,
         error: null,
         failure: null,
@@ -94,6 +95,8 @@ export function widgetsStoreCreate(deps: {
 
     /** One widget as it was read again: it stays, changes in place, arrives first, or leaves. */
     const answered = (id: HappyAgentWidgetId, widget: HappyAgentWidget | null): void => {
+        // One being deleted stays out until the server answers the deletion.
+        if (widget !== null && snapshot.deleting.has(id)) return;
         const held = snapshot.items.get(id);
         if (widget === null) {
             const removed = setWith(snapshot.removed, id);
@@ -154,7 +157,7 @@ export function widgetsStoreCreate(deps: {
             if (signal.aborted) return;
             const items = new Map<HappyAgentWidgetId, HappyAgentWidget>();
             for (const widget of read) {
-                if (items.has(widget.id)) continue;
+                if (items.has(widget.id) || snapshot.deleting.has(widget.id)) continue;
                 const known = snapshot.items.get(widget.id);
                 items.set(widget.id, known?.version === widget.version ? known : widget);
             }
@@ -222,6 +225,9 @@ export function widgetsStoreCreate(deps: {
         }
     };
 
+    /** Where each widget being deleted stood, to put it back if the server refuses. */
+    const deletedFrom = new Map<HappyAgentWidgetId, { widget: HappyAgentWidget; index: number }>();
+
     const deleteSend = async (id: HappyAgentWidgetId): Promise<void> => {
         const mutationId = deps.idCreate();
         let error: unknown;
@@ -238,12 +244,16 @@ export function widgetsStoreCreate(deps: {
         }
         if (life.signal.aborted) return;
         const deleting = setWithout(snapshot.deleting, id);
+        const was = deletedFrom.get(id);
+        deletedFrom.delete(id);
         if (error !== undefined) {
-            publish({ deleting, failure: happyAgentUserError(error) });
+            // Refused: it comes back where it stood, unless the list has it again already.
+            const entries = [...snapshot.items].filter(([key]) => key !== id);
+            if (was) entries.splice(Math.min(was.index, entries.length), 0, [id, was.widget]);
+            publish({ items: new Map(entries), deleting, failure: happyAgentUserError(error) });
             return;
         }
-        publish({ deleting });
-        answered(id, null);
+        publish({ deleting, removed: setWith(snapshot.removed, id) });
     };
 
     return {
@@ -279,9 +289,24 @@ export function widgetsStoreCreate(deps: {
             }
         },
         widgetDelete(id) {
-            if (life.signal.aborted || snapshot.deleting.has(id) || !snapshot.items.has(id)) return;
-            publish({ deleting: setWith(snapshot.deleting, id), failure: null });
+            const widget = snapshot.items.get(id);
+            if (life.signal.aborted || snapshot.deleting.has(id) || !widget) return;
+            deletedFrom.set(id, { widget, index: [...snapshot.items.keys()].indexOf(id) });
+            const items = new Map(snapshot.items);
+            items.delete(id);
+            publish({
+                items,
+                deleting: setWith(snapshot.deleting, id),
+                deleteConfirm: null,
+                failure: null,
+            });
             void deleteSend(id);
+        },
+        widgetDeleteConfirmOpen(id) {
+            if (snapshot.items.has(id)) publish({ deleteConfirm: id });
+        },
+        widgetDeleteConfirmClose() {
+            publish({ deleteConfirm: null });
         },
         failureDismiss() {
             publish({ failure: null });
