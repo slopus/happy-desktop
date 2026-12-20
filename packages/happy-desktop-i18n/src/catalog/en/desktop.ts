@@ -298,11 +298,11 @@ export default source({
             "Private pages are applied on their own, apart from the team handbook. Close this and apply them separately.",
         kilobytes: "{size} KB",
         alwaysBudget:
-            "Items always in context would take {size} than the {limit} every agent is given. Turn “Always in context” off for an item first.",
+            "Items always in context would take {size}, more than the {limit} every agent is given. Turn “Always in context” off for an item first.",
         alwaysBudgetUnknown:
             "Items always in context would take more than the {limit} every agent is given. Turn “Always in context” off for an item first.",
         securityBudget:
-            "Security documents would take {size} than the {limit} the Auto reviewer reads. Shorten one, or turn “Security document” off for one first.",
+            "Security documents would take {size}, more than the {limit} the Auto reviewer reads. Shorten one, or turn “Security document” off for one first.",
         securityBudgetUnknown:
             "Security documents would take more than the {limit} the Auto reviewer reads. Shorten one, or turn “Security document” off for one first.",
         revisionUnreadable: "The revision could not be read.",
