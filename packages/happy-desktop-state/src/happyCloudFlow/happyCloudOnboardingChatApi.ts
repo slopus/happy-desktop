@@ -106,6 +106,14 @@ export interface HappyCloudOnboardingChatServer {
     readonly displayName: string;
 }
 
+/** Why the server offers to go on without the chat: its agent failed, stopped answering, or let go. */
+export type HappyCloudOnboardingChatFallbackReason = "agent_failed" | "stalled" | "handed_off";
+
+/** The server's word that the chat can't go on by itself: the person continues without it. */
+export interface HappyCloudOnboardingChatFallback {
+    readonly reason: HappyCloudOnboardingChatFallbackReason;
+}
+
 /** One read of the chat: the items after the cursor sent, and where it stands now. */
 export interface HappyCloudOnboardingChatRead {
     readonly status: HappyCloudOnboardingChatStatus;
@@ -124,6 +132,8 @@ export interface HappyCloudOnboardingChatRead {
     readonly cursor: string;
     /** The face beside the agent's messages; absent where the server assigns none. */
     readonly avatar?: HappyCloudOnboardingChatAvatar;
+    /** The chat can't go on by itself; `null` while it can, and from a server before it said. */
+    readonly fallback: HappyCloudOnboardingChatFallback | null;
 }
 
 /** What became of an answer: taken as `item`, or no longer asked for. */
@@ -186,6 +196,12 @@ export type HappyCloudOnboardingChatReply =
 /** The desktop shell's side: it adds the account's bearer and sends the call. */
 export interface HappyCloudOnboardingChatHost {
     call(call: HappyCloudOnboardingChatCall): Promise<HappyCloudOnboardingChatReply>;
+    /**
+     * `POST …/continue-manually`: closes the chat so its server's own setup
+     * takes over. Absent where the host can't send it (the shell's account
+     * API, for now): the person then connects to the server as it is.
+     */
+    continueManually?(): Promise<HappyCloudOnboardingChatReply>;
 }
 
 /** Why a call did not do what it asked. */
@@ -194,6 +210,8 @@ export type HappyCloudOnboardingChatProblem =
     | { readonly kind: "expired" }
     /** Final: the chat is off, the answer is not one it takes, or past its limits. */
     | { readonly kind: "refused"; readonly message: string }
+    /** The chat isn't there to be read (`409 unavailable`): the person goes on without it. */
+    | { readonly kind: "unavailable" }
     /**
      * Not answered (`network`), or answered with a server error (`server`):
      * the same call is sent again.
@@ -356,6 +374,20 @@ const STATUSES: readonly HappyCloudOnboardingChatStatus[] = [
 
 const AVATARS: readonly HappyCloudOnboardingChatAvatar[] = ["founder", "happy"];
 
+const FALLBACK_REASONS: readonly HappyCloudOnboardingChatFallbackReason[] = [
+    "agent_failed",
+    "stalled",
+    "handed_off",
+];
+
+function fallbackRead(value: unknown): HappyCloudOnboardingChatFallback | null {
+    const fallback = objectOf(value);
+    if (!fallback) return null;
+    // A reason from a newer server than this app still means the chat can't go on.
+    const reason = FALLBACK_REASONS.find((reason) => reason === fallback.reason) ?? "agent_failed";
+    return { reason };
+}
+
 /** A read's body, or `undefined` when it is not one. */
 export function happyCloudOnboardingChatReadParse(
     body: unknown,
@@ -387,6 +419,7 @@ export function happyCloudOnboardingChatReadParse(
         server,
         cursor,
         ...(avatar ? { avatar } : {}),
+        fallback: fallbackRead(json.fallback),
     };
 }
 
@@ -473,9 +506,12 @@ export async function happyCloudOnboardingChatRead(
         wait: Math.max(0, Math.min(HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX, Math.round(wait))),
         ...(after === undefined ? {} : { after }),
     } as const;
-    return replied(await callSafe(host, call), t().desktop.cloudChat.readFailed, (status, body) =>
-        status === 200 ? found(happyCloudOnboardingChatReadParse(body)) : undefined,
-    );
+    return replied(await callSafe(host, call), t().desktop.cloudChat.readFailed, (status, body) => {
+        if (status === 200) return found(happyCloudOnboardingChatReadParse(body));
+        // A read is never refused as a conflict but when the chat isn't there.
+        if (status === 409) return refusal({ kind: "unavailable" });
+        return undefined;
+    });
 }
 
 function sentParse(body: unknown): HappyCloudOnboardingChatSent | undefined {
@@ -555,4 +591,29 @@ export async function happyCloudOnboardingChatComplete(
             return undefined;
         },
     );
+}
+
+/**
+ * `POST …/onboarding-chat/continue-manually`: the chat closed, and its server
+ * as `complete` answers it, the same when repeated. `refused` where the host
+ * can't send it, or the chat isn't there to close (`409`/`503 unavailable`).
+ */
+export async function happyCloudOnboardingChatContinueManually(
+    host: HappyCloudOnboardingChatHost,
+): Promise<HappyCloudOnboardingChatResult<HappyCloudOnboardingChatServer>> {
+    const fallback = t().desktop.cloudChat.completeFailed;
+    if (!host.continueManually) return refusal({ kind: "refused", message: fallback });
+    const reply = await host.continueManually().catch(
+        (): HappyCloudOnboardingChatReply => ({
+            ok: false,
+            code: "invalid_request",
+            message: fallback,
+        }),
+    );
+    return replied(reply, fallback, (status, body) => {
+        if (status === 200) return found(serverRead(objectOf(body)?.server));
+        if (status === 409 || status === 503)
+            return refusal({ kind: "refused", message: fallback });
+        return undefined;
+    });
 }

@@ -785,6 +785,8 @@ export default translation<"zh-Hant", typeof en>()({
         label: "初始設定聊天",
         reconnecting: "正在重新連線…",
         trouble: "Happy Cloud 發生問題。正在重試…",
+        somethingWrong: "發生了一些問題。",
+        continueManually: "手動繼續",
         typing: "Happy 正在輸入",
         answers: "回答",
         complete: "完成",

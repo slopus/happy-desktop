@@ -784,6 +784,8 @@ export default translation<"zh-Hans", typeof en>()({
         label: "引导聊天",
         reconnecting: "正在重新连接…",
         trouble: "Happy Cloud 遇到问题。正在重试…",
+        somethingWrong: "出了点问题。",
+        continueManually: "手动继续",
         typing: "Happy 正在输入",
         answers: "回答",
         complete: "完成",

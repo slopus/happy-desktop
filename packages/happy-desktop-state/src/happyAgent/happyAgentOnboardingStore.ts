@@ -215,6 +215,12 @@ export interface HappyAgentOnboardingSnapshot {
      * after `CHAT_LANDING_MS` at most.
      */
     readonly chatLanding?: true;
+    /**
+     * The person went on without the onboarding chat here (Continue
+     * manually): the server's own setup stands in its place, even where the
+     * server still says the chat is open.
+     */
+    readonly chatLeft?: true;
     /** The Chief of Staff's intro, the page onboarding ends on. */
     readonly chiefIntro?: HappyAgentOnboardingChiefIntro;
     readonly covered?: boolean;
@@ -222,6 +228,11 @@ export interface HappyAgentOnboardingSnapshot {
     /** Authenticated setup endpoints are ready even before protected sync starts. */
     readonly available: boolean;
     readonly error?: string;
+}
+
+/** Whether the onboarding chat stands in the setup's place: open, and not left here. */
+export function happyAgentOnboardingChatOpen(snapshot: HappyAgentOnboardingSnapshot): boolean {
+    return snapshot.state?.chat?.status === "open" && snapshot.chatLeft !== true;
 }
 
 /**
@@ -232,7 +243,7 @@ export interface HappyAgentOnboardingSnapshot {
 export function happyAgentOnboardingCovers(snapshot: HappyAgentOnboardingSnapshot): boolean {
     if (snapshot.covered || snapshot.chiefIntro || snapshot.chatLanding) return true;
     // The onboarding chat stands in the setup's place until it is completed.
-    if (snapshot.state?.chat?.status === "open") return true;
+    if (happyAgentOnboardingChatOpen(snapshot)) return true;
     if (snapshot.flow) return snapshot.flow.screen !== "away";
     return (
         snapshot.state !== undefined &&
@@ -622,6 +633,7 @@ export function happyAgentOnboardingStoreCreate(
             flow: _previous,
             chiefIntro: _intro,
             chatLanding: _landing,
+            chatLeft: _left,
             pluginDialog,
             ...rest
         } = next;
@@ -656,6 +668,7 @@ export function happyAgentOnboardingStoreCreate(
             ...(flow ? { flow } : {}),
             ...(chiefIntro ? { chiefIntro } : {}),
             ...(chatLanding ? { chatLanding: true as const } : {}),
+            ...(chatLeft ? { chatLeft: true as const } : {}),
             ...(pluginDialog && !connected ? { pluginDialog } : {}),
         };
         poll();
@@ -757,6 +770,8 @@ export function happyAgentOnboardingStoreCreate(
     // The server's onboarding chat, once asked for, and whether it was completed here.
     let chat: HappyCloudOnboardingChatStore | undefined;
     let chatCompletedHere = false;
+    // The person went on without the chat here.
+    let chatLeft = false;
     // The completed chat standing over the server, and its cap.
     let chatLanding = false;
     let chatLandingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1487,7 +1502,7 @@ export function happyAgentOnboardingStoreCreate(
         },
         onboardingChat() {
             const request = options.cloudRequest;
-            if (disposed || !request || snapshot.state?.chat?.status !== "open") return chat;
+            if (disposed || !request || !happyAgentOnboardingChatOpen(snapshot)) return chat;
             chat ??= happyCloudOnboardingChatStoreCreate({
                 host: happyCloudOnboardingChatServerHostCreate(request),
                 // The chat's own reads name the server; the server's own API needs no ID.
@@ -1503,7 +1518,12 @@ export function happyAgentOnboardingStoreCreate(
                         }, CHAT_LANDING_MS);
                         publish(snapshot);
                     }
-                    // Completed, or the sign-in ended: the server says where setup stands now.
+                    // Left: the server's own setup takes over, whatever it says of the chat.
+                    if (output.type === "chatLeft") {
+                        chatLeft = true;
+                        publish(snapshot);
+                    }
+                    // Completed, left, or the sign-in ended: the server says where setup stands now.
                     refresh();
                 },
             });

@@ -2,6 +2,7 @@ import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
     happyAgentMobileConnectorStoreUnfollowed,
+    happyAgentOnboardingChatOpen,
     happyAgentOnboardingCovers,
     type AppearanceStore,
     type HappyAgentCloudProvidersStore,
@@ -167,7 +168,7 @@ export function HappyAgentOnboardingBoundary(props: {
     // completed, its Complete spinning, until the Chief of Staff's
     // conversation is ready under it: the window then cross-fades from the
     // chat straight into it, with no page between.
-    if (chatStore && chat && (snapshot.state?.chat?.status === "open" || snapshot.chatLanding)) {
+    if (chatStore && chat && (happyAgentOnboardingChatOpen(snapshot) || snapshot.chatLanding)) {
         const setup = {
             welcome: props.welcome,
             onboarding: props.store,

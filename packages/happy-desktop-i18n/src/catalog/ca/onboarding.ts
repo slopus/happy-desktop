@@ -834,6 +834,8 @@ export default translation<"ca", typeof en>()({
         label: "Xat de configuració inicial",
         reconnecting: "S'està tornant a connectar…",
         trouble: "Happy Cloud té problemes. S'està tornant a provar…",
+        somethingWrong: "Alguna cosa ha anat malament.",
+        continueManually: "Continua manualment",
         typing: "Happy està escrivint",
         answers: "Respostes",
         complete: "Fet",

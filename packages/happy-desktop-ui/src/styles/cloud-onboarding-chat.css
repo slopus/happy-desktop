@@ -368,6 +368,22 @@
     margin: 0;
 }
 
+/* The chat can't go on: what happened, and the way on without it. */
+.happy-cloud-chat__fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--onboarding-muted);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-cloud-chat__fallback > p {
+    margin: 0;
+}
+
 /* The dock's line: over the window's foot by the lift, the column's width. */
 .happy-cloud-chat__dock-line {
     position: absolute;

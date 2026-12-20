@@ -830,6 +830,8 @@ export default translation<"ru", typeof en>()({
         label: "Чат настройки",
         reconnecting: "Повторное подключение…",
         trouble: "У Happy Cloud проблемы. Повторная попытка…",
+        somethingWrong: "Что-то пошло не так.",
+        continueManually: "Продолжить вручную",
         typing: "Happy печатает",
         answers: "Ответы",
         complete: "Готово",

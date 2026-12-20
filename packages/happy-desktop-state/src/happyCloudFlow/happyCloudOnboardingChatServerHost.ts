@@ -81,5 +81,8 @@ export function happyCloudOnboardingChatServerHostCreate(
                     return send("POST", "v0/onboarding/chat/complete", undefined, CALL_TIMEOUT_MS);
             }
         },
+        continueManually() {
+            return send("POST", "v0/onboarding/chat/continue-manually", {}, CALL_TIMEOUT_MS);
+        },
     };
 }

@@ -833,6 +833,8 @@ export default translation<"pl", typeof en>()({
         label: "Czat wprowadzający",
         reconnecting: "Ponowne łączenie…",
         trouble: "Happy Cloud ma problemy. Ponawianie…",
+        somethingWrong: "Coś poszło nie tak.",
+        continueManually: "Kontynuuj ręcznie",
         typing: "Happy pisze",
         answers: "Odpowiedzi",
         complete: "Gotowe",

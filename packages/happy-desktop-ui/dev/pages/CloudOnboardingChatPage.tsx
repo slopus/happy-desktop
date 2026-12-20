@@ -59,6 +59,7 @@ const HANDLERS = {
     onOptionPick: noop,
     onComplete: noop,
     onRetry: noop,
+    onContinueManually: noop,
 } as const;
 
 const SPECIMENS: readonly {
@@ -193,6 +194,28 @@ const SPECIMENS: readonly {
             input: { kind: "none" },
             composer: { value: "Acme Robotics" },
             error: { message: "That's more than this chat takes. Try a shorter answer." },
+        },
+    },
+    {
+        label: "Fallback",
+        detail: "the agent failed, or the chat can't be reached · Something went wrong, and Continue manually under the chat",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, WORK],
+            working: false,
+            input: { kind: "none" },
+            fallback: {},
+        },
+    },
+    {
+        label: "Continuing manually",
+        detail: "Continue manually tapped · its spinner until the server's own setup is ready",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, WORK],
+            working: false,
+            input: { kind: "none" },
+            fallback: { busy: true },
         },
     },
     {

@@ -102,6 +102,12 @@ export interface CloudOnboardingChatProps {
      * the network is not answering or Happy Cloud answers with an error.
      */
     readonly trouble?: "network" | "server";
+    /**
+     * The chat can't go on by itself (its agent failed, or it can't be
+     * reached): a row under it says so and offers Continue manually, which
+     * spins once tapped (`busy`) until the server's own setup is ready.
+     */
+    readonly fallback?: { readonly busy?: boolean };
     /** Back to the account's servers, where there are others. */
     readonly back?: { onSelect(): void };
     onTextChange(value: string): void;
@@ -117,6 +123,8 @@ export interface CloudOnboardingChatProps {
     onComplete(): void;
     /** Try again, where `error.retry` offers it. */
     onRetry?(): void;
+    /** Goes on without the chat, where `fallback` offers it. */
+    onContinueManually?(): void;
     /** Opens a link from an agent message. Absent, links open in a new window. */
     onLinkOpen?(url: string): void;
 }
@@ -499,6 +507,12 @@ type Entry =
           readonly kind: "trouble";
           readonly role?: undefined;
           readonly trouble: "network" | "server";
+      }
+    | {
+          readonly key: string;
+          readonly kind: "fallback";
+          readonly role?: undefined;
+          readonly fallback: NonNullable<CloudOnboardingChatProps["fallback"]>;
       };
 
 /** An entry that went, closing where it stood: after `after`, or first. */
@@ -597,8 +611,12 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
         ...(props.error
             ? [{ key: `error:${under}`, kind: "error" as const, error: props.error }]
             : []),
-        ...(props.trouble && !props.error
+        // The fallback row says the chat can't go on: no line says it is retrying.
+        ...(props.trouble && !props.error && !props.fallback
             ? [{ key: `trouble:${under}`, kind: "trouble" as const, trouble: props.trouble }]
+            : []),
+        ...(props.fallback
+            ? [{ key: `fallback:${under}`, kind: "fallback" as const, fallback: props.fallback }]
             : []),
     ];
     // Entries that went stay, closing, until their room is gone.
@@ -776,6 +794,30 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                         {t().common.action.tryAgain}
                                                     </Button>
                                                 ) : null}
+                                            </div>
+                                        </Glide>
+                                    );
+                                if (entry.kind === "fallback")
+                                    return (
+                                        <Glide
+                                            className="happy-cloud-chat__entry"
+                                            key={entry.key}
+                                            {...common}
+                                        >
+                                            <div
+                                                className="happy-cloud-chat__fallback"
+                                                data-happy-desktop-ui="cloud-chat-fallback"
+                                                role="alert"
+                                            >
+                                                <p>{words.somethingWrong}</p>
+                                                <Button
+                                                    loading={entry.fallback.busy}
+                                                    onClick={props.onContinueManually}
+                                                    size="small"
+                                                    variant="secondary"
+                                                >
+                                                    {words.continueManually}
+                                                </Button>
                                             </div>
                                         </Glide>
                                     );

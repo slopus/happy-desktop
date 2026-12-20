@@ -850,6 +850,8 @@ export default translation<"fr", typeof en>()({
         label: "Discussion de prise en main",
         reconnecting: "Reconnexion…",
         trouble: "Happy Cloud rencontre un problème. Nouvelle tentative…",
+        somethingWrong: "Un problème est survenu.",
+        continueManually: "Continuer manuellement",
         typing: "Happy écrit",
         answers: "Réponses",
         complete: "Terminé",

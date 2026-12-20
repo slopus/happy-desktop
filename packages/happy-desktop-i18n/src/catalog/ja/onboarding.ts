@@ -828,6 +828,8 @@ export default translation<"ja", typeof en>()({
         label: "オンボーディングチャット",
         reconnecting: "再接続中…",
         trouble: "Happy Cloud で問題が発生しています。再試行中…",
+        somethingWrong: "問題が発生しました。",
+        continueManually: "手動で続ける",
         typing: "Happy が入力中",
         answers: "回答",
         complete: "完了",

@@ -836,6 +836,8 @@ export default translation<"it", typeof en>()({
         label: "Chat di configurazione iniziale",
         reconnecting: "Riconnessione…",
         trouble: "Happy Cloud ha qualche problema. Nuovo tentativo…",
+        somethingWrong: "Qualcosa è andato storto.",
+        continueManually: "Continua manualmente",
         typing: "Happy sta scrivendo",
         answers: "Risposte",
         complete: "Completato",

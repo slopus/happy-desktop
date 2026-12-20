@@ -148,6 +148,10 @@ export function appCloudOnboardingChatProps(
         ...(chat.status === "completable" || over ? { complete: { busy: over } } : {}),
         ...(chat.error ? { error: { message: chat.error.message } } : {}),
         ...(chat.trouble ? { trouble: chat.trouble } : {}),
+        // The chat can't go on by itself: the person is never held by it.
+        ...(chat.continuing || chat.fallback !== null || chat.unreachable
+            ? { fallback: { busy: chat.continuing } }
+            : {}),
         ...(back ? { back: { onSelect: back } } : {}),
         ...(externalOpen ? { onLinkOpen: externalOpen } : {}),
         onTextChange: store.textUpdate,
@@ -171,6 +175,7 @@ export function appCloudOnboardingChatProps(
               }
             : {}),
         onComplete: store.completeTap,
+        onContinueManually: store.continueManuallyTap,
     };
 }
 /** The theme picker's looks: the ones this window can show, and the one it shows now. */

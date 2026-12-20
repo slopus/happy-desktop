@@ -1,10 +1,12 @@
 import {
     HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX,
     happyCloudOnboardingChatComplete,
+    happyCloudOnboardingChatContinueManually,
     happyCloudOnboardingChatRead,
     happyCloudOnboardingChatSend,
     type HappyCloudOnboardingChatAvatar,
     type HappyCloudOnboardingChatContent,
+    type HappyCloudOnboardingChatFallback,
     type HappyCloudOnboardingChatHost,
     type HappyCloudOnboardingChatInput,
     type HappyCloudOnboardingChatItem,
@@ -79,6 +81,18 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly error?: { readonly message: string };
     /** Completed: the server under its real name. */
     readonly completed?: HappyCloudOnboardingChatServer;
+    /**
+     * The server's word that the chat can't go on by itself (its agent
+     * failed, stalled or let go); `null` while it can.
+     */
+    readonly fallback: HappyCloudOnboardingChatFallback | null;
+    /**
+     * The chat can't be reached: reads have failed for `UNREACHABLE_AFTER_MS`
+     * in a row, or the server says it isn't there. Until a read is answered.
+     */
+    readonly unreachable: boolean;
+    /** Continue manually was tapped: the chat is being closed, or its server connected as it is. */
+    readonly continuing: boolean;
     /** The face beside the agent's messages, once a read named one. */
     readonly avatar?: HappyCloudOnboardingChatAvatar;
 }
@@ -86,6 +100,12 @@ export interface HappyCloudOnboardingChatSnapshot {
 export type HappyCloudOnboardingChatOutput =
     /** Over: the server, under its real name, is connected as any server is. */
     | { readonly type: "chatCompleted"; readonly server: HappyCloudOnboardingChatServer }
+    /**
+     * The person went on without the chat: the server, closed as Complete
+     * closes it or as it was last known, is connected as any server is, and
+     * its own setup takes over.
+     */
+    | { readonly type: "chatLeft"; readonly server: HappyCloudOnboardingChatServer }
     /** The account's session is over. */
     | { readonly type: "sessionExpired" };
 
@@ -119,6 +139,12 @@ export interface HappyCloudOnboardingChatStore {
     /** Completes a completable chat. */
     completeTap(): void;
     /**
+     * Goes on without the chat, whatever it does: closes it on the server,
+     * tried once more after a short wait, and otherwise leaves it as it is.
+     * Either way the chat is over (`chatLeft`), so the person is never held.
+     */
+    continueManuallyTap(): void;
+    /**
      * A setup gate of the chat's server changed, as its owner heard live from
      * that server. The read that waits is let go and a new one starts from the
      * same place, which brings the step's result and wakes the agent. Once
@@ -130,6 +156,11 @@ export interface HappyCloudOnboardingChatStore {
 
 /** Tries that fail in a row before the chat says so. */
 const RECONNECTING_AFTER = 3;
+/** How long reads fail in a row before the chat counts as unreachable. */
+const UNREACHABLE_AFTER_MS = 30_000;
+/** Continue manually's tries, and the wait between them. */
+const CONTINUE_TRIES = 2;
+const CONTINUE_RETRY_MS = 1_500;
 const BACKOFF_FIRST_MS = 1_000;
 const BACKOFF_MAX_MS = 30_000;
 
@@ -150,10 +181,13 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     readonly pendingKeeper?: HappyCloudOnboardingChatPendingKeeper;
     /** Waits `ms`; answers false at once when `signal` is aborted. */
     readonly sleep?: (ms: number, signal: AbortSignal) => Promise<boolean>;
+    /** The time in milliseconds, as `Date.now` tells it. */
+    readonly now?: () => number;
 }): HappyCloudOnboardingChatStore {
     const { host } = input;
     const output = input.onOutput ?? (() => undefined);
     const sleep = input.sleep ?? sleepFor;
+    const now = input.now ?? Date.now;
     let kept: HappyCloudOnboardingChatPending | undefined;
     const keeper: HappyCloudOnboardingChatPendingKeeper = input.pendingKeeper ?? {
         get: () => kept,
@@ -178,6 +212,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     let reading = false;
     // A read the API refused for good: nothing is read again.
     let readRefused = false;
+    // When the reads that keep failing started to.
+    let readFailingSince: number | undefined;
     // The input an answer on its way hid, and whether text was open, for when it is refused.
     let lastInput: HappyCloudOnboardingChatInput = { kind: "none" };
     let lastTextOpen = false;
@@ -195,6 +231,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             : {}),
         rowKeys: new Map(),
         completing: false,
+        fallback: null,
+        unreachable: false,
+        continuing: false,
     };
 
     const set = (next: HappyCloudOnboardingChatSnapshot): void => {
@@ -221,6 +260,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         extra?: HappyCloudOnboardingChatItem,
     ): HappyCloudOnboardingChatSnapshot => {
         cursor = read.cursor;
+        readFailingSince = undefined;
         const seen = new Set(snapshot.items.map((item) => item.id));
         const fresh = [...read.items, ...(extra ? [extra] : [])].filter((item) => {
             if (seen.has(item.id)) return false;
@@ -239,6 +279,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             // Nothing more is typed while an answer is on its way.
             textOpen: pending ? false : read.textOpen,
             ...(read.avatar ? { avatar: read.avatar } : {}),
+            fallback: read.fallback,
+            // Answered: the chat is there.
+            unreachable: false,
         };
     };
 
@@ -300,8 +343,14 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         };
     };
 
-    /** Completed, wherever that was learned: the server under its real name, told once. */
-    const finish = (server: HappyCloudOnboardingChatServer): void => {
+    /**
+     * Over, wherever that was learned: completed, the server under its real
+     * name, or left (`chatLeft`); told once.
+     */
+    const finish = (
+        server: HappyCloudOnboardingChatServer,
+        type: "chatCompleted" | "chatLeft" = "chatCompleted",
+    ): void => {
         if (over()) return;
         work?.abort();
         work = undefined;
@@ -313,7 +362,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             input: { kind: "none" },
             textOpen: false,
         });
-        output({ type: "chatCompleted", server });
+        output({ type, server });
     };
 
     /**
@@ -361,6 +410,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         const { problem } = result;
         if (problem.kind === "expired") return "expired";
         if (problem.kind === "refused") return { refused: problem.message };
+        if (problem.kind === "unavailable") return { failed: "server" };
         return { failed: problem.cause };
     };
     const expired = (): Step => {
@@ -370,7 +420,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
 
     /** Whatever the chat needs next, while the screen shows and nothing is under way. */
     const go = (): void => {
-        if (!present || over() || work) return;
+        if (!present || over() || work || snapshot.continuing) return;
         if (snapshot.completing) return run(completeStep);
         // The transcript first: an answer kept from before waits for it.
         if (pending && snapshot.loaded) return run(sendStep);
@@ -386,10 +436,17 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         if (!read.ok) {
             const problem = problemOf(read);
             if (problem === "expired") return expired();
+            // The chat isn't there, or hasn't answered for long enough: the
+            // person may go on without it, while it is still read.
+            readFailingSince ??= now();
+            const unreachable =
+                read.problem.kind === "unavailable" ||
+                now() - readFailingSince >= UNREACHABLE_AFTER_MS;
+            if (unreachable && !snapshot.unreachable) set({ ...snapshot, unreachable });
             if (problem && "failed" in problem) return problem;
             // Final: said, and the chat is not read again until it is reopened.
             readRefused = true;
-            set({ ...snapshot, error: { message: problem?.refused ?? "" } });
+            set({ ...snapshot, unreachable: true, error: { message: problem?.refused ?? "" } });
             return "done";
         }
         set(reconciled(read.value));
@@ -471,6 +528,27 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         return "done";
     };
 
+    /**
+     * Closes the chat so its server's own setup takes over, tried once more
+     * after a short wait; otherwise its server is connected as it is.
+     */
+    const continueManually = async (): Promise<void> => {
+        for (let tries = 1; ; tries += 1) {
+            const left = await happyCloudOnboardingChatContinueManually(host);
+            if (over()) return;
+            if (left.ok) return finish(left.value, "chatLeft");
+            if (left.problem.kind === "expired") {
+                set({ ...snapshot, continuing: false });
+                output({ type: "sessionExpired" });
+                return;
+            }
+            if (left.problem.kind !== "failed" || tries >= CONTINUE_TRIES)
+                return finish(snapshot.server, "chatLeft");
+            await sleep(CONTINUE_RETRY_MS, new AbortController().signal);
+            if (over()) return;
+        }
+    };
+
     /** An answer to the agent item `replyTo`, as the person's own, on its way until it is answered. */
     const answer = (
         replyTo: string,
@@ -545,6 +623,15 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             if (snapshot.status !== "completable" || snapshot.completing || over()) return;
             set({ ...settled(), completing: true });
             if (present) run(completeStep);
+        },
+        continueManuallyTap() {
+            if (snapshot.continuing || over()) return;
+            // Nothing else is sent or read: the chat is being left.
+            work?.abort();
+            work = undefined;
+            pendingSet(undefined);
+            set({ ...settled(), completing: false, continuing: true });
+            void continueManually();
         },
         gateChange() {
             // The first read answers at once, and the one after it starts

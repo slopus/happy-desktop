@@ -796,6 +796,8 @@ export default source({
         label: "Onboarding chat",
         reconnecting: "Reconnecting…",
         trouble: "Happy Cloud is having trouble. Retrying…",
+        somethingWrong: "Something went wrong.",
+        continueManually: "Continue manually",
         typing: "Happy is typing",
         answers: "Answers",
         complete: "Complete",

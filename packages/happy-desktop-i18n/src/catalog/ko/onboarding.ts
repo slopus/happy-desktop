@@ -803,6 +803,8 @@ export default translation<"ko", typeof en>()({
         label: "온보딩 채팅",
         reconnecting: "다시 연결하는 중…",
         trouble: "Happy Cloud에 문제가 있어요. 다시 시도하는 중…",
+        somethingWrong: "문제가 발생했어요.",
+        continueManually: "직접 계속하기",
         typing: "Happy가 입력하는 중",
         answers: "답변",
         complete: "완료",

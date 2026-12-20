@@ -759,7 +759,10 @@ export function desktopCloudConnectStoreCreate(input: {
         const { problem } = answer;
         if (problem.kind === "expired") return { result: EXPIRED };
         if (problem.kind === "failed") return failed(problem.message);
-        return { result: { type: "rejected", problem: "refused" }, code: problem.message };
+        return {
+            result: { type: "rejected", problem: "refused" },
+            code: problem.kind === "refused" ? problem.message : "",
+        };
     };
 
     /**
@@ -824,8 +827,10 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (chat?.store !== store) return;
                 if (output.type === "sessionExpired") return void send({ type: "sessionEnded" });
                 chatServerKnow(output.server, false);
-                // Its server lands in the Chief of Staff's conversation by itself.
-                desktopCloudOnboardingChatCompletedNote(output.server.name, store.get().avatar);
+                // Its server lands in the Chief of Staff's conversation by itself;
+                // a chat left, on its own setup.
+                if (output.type === "chatCompleted")
+                    desktopCloudOnboardingChatCompletedNote(output.server.name, store.get().avatar);
                 send({ type: "chatCompleted", server: output.server.name });
             },
         });
