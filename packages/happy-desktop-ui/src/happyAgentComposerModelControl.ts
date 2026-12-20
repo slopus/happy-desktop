@@ -509,8 +509,10 @@ function cloudAccountUsage(
         credential.coolingUntil > now
             ? credential.coolingUntil
             : undefined;
+    const billedPerUse = credential.kind === "api_key" || credential.kind === "aws_keys";
     const usage: ComposerModelAccountUsage = {
-        ...windows,
+        ...(billedPerUse ? {} : windows),
+        ...(billedPerUse ? { billedPerUse: true } : {}),
         ...(read?.sampledAt == null ? {} : { updatedAt: read.sampledAt }),
         ...(signedOut ? { signedOut: true } : {}),
         ...(paused ? { paused: true } : {}),
@@ -518,7 +520,7 @@ function cloudAccountUsage(
             ? {}
             : { limit: { state: "blocked", resets: localDayTime(cooling, now) } }),
     };
-    // An API key, or an account never read, has nothing to say: its row keeps its name alone.
+    // An account never read has nothing to say: its row keeps its name alone.
     return Object.keys(usage).length === 0 ? undefined : usage;
 }
 

@@ -165,8 +165,8 @@ it("lists every account under its provider, each with its week or why it is not 
     expect(projected.accounts.get("lost")).toMatchObject({ signedOut: true });
     expect(projected.accounts.get("lost")?.paused).toBeUndefined();
     expect(projected.accounts.get("spare")).toMatchObject({ paused: true });
-    // An API key has no reading to show.
-    expect(projected.accounts.has("key")).toBe(false);
+    // An API key is billed per use: no windows, so no gauge.
+    expect(projected.accounts.get("key")).toEqual({ billedPerUse: true });
 });
 
 it("shows the pool as the plain mean, with the next reset among its counted accounts", () => {

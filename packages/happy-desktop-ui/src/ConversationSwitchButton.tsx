@@ -282,11 +282,13 @@ export function ConversationSwitchButton(props: ConversationSwitchButtonProps) {
                                 className="happy-composer-model-control__separator"
                                 role="separator"
                             />
-                            <ComposerModelAccountUsageDetails
-                                now={props.usageNow}
-                                reserve={props.targets.map((target) => target.usage)}
-                                usage={shown.usage}
-                            />
+                            {shown.usage?.billedPerUse === true ? null : (
+                                <ComposerModelAccountUsageDetails
+                                    now={props.usageNow}
+                                    reserve={props.targets.map((target) => target.usage)}
+                                    usage={shown.usage}
+                                />
+                            )}
                         </div>
                     </div>
                 </WindowOverlay>

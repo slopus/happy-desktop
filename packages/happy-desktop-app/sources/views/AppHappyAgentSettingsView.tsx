@@ -3623,9 +3623,15 @@ function cloudSections(
                       : name,
             tile: vendorTile,
             pool: vendors.length === 1 ? (reading?.usage?.pool ?? null) : null,
-            // Its vendor's week, and every other window its accounts' readings report.
+            // Its vendor's week where it holds a subscription, and every other window its
+            // accounts' readings report. A table of API keys alone, billed per use, has none.
             columns: happyAgentCloudColumns([
-                ...(CLOUD_VENDOR_WINDOWS[vendor] ?? []),
+                ...(own.some(
+                    (credential) =>
+                        credential.kind === "oauth" || credential.kind === "oauth_token",
+                )
+                    ? (CLOUD_VENDOR_WINDOWS[vendor] ?? [])
+                    : []),
                 ...(reading?.usage?.accounts
                     .filter((account) => ids.has(account.id))
                     .flatMap((account) => account.windows.map((window) => window.id)) ?? []),

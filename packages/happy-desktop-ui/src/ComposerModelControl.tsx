@@ -87,6 +87,11 @@ export type ComposerModelAccountUsage = {
     signedOut?: boolean;
     /** The account is switched off, so nothing is sent to it until it is switched back on. */
     paused?: boolean;
+    /**
+     * The account is an API key, billed per use: it has no quota, so no usage
+     * gauge or usage details are drawn for it.
+     */
+    billedPerUse?: boolean;
 };
 /** Every account's usage, and the moment its ages are told from. */
 export type ComposerModelUsage = {
@@ -629,7 +634,7 @@ export function ComposerModelAccountGauge(props: { usage: ComposerModelAccountUs
             </span>
         );
     const window = usage?.week ?? usage?.session;
-    if (usage === undefined || window === undefined) return null;
+    if (usage === undefined || usage.billedPerUse || window === undefined) return null;
     // A spent account whose reset has passed is not counted on until a reading says so.
     const unconfirmed = usage.limit?.state === "unconfirmed";
     return (
@@ -1772,7 +1777,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 {shown ? (
                     <div className="happy-composer-model-control__separator" role="separator" />
                 ) : null}
-                {shown ? (
+                {shown && shownUsage?.billedPerUse !== true ? (
                     <ComposerModelAccountUsageDetails
                         now={liveUsage?.now}
                         {...(routedOnly
