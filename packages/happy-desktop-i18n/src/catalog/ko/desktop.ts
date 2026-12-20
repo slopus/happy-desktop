@@ -348,6 +348,7 @@ export default translation<"ko", typeof en>()({
         image: "이미지",
         imageSeries: "이미지 시리즈",
         video: "동영상",
+        model: "3D 모델",
         file: "파일",
         document: "문서",
         todoList: "할 일 목록",

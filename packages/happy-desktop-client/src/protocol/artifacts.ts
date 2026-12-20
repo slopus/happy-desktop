@@ -26,6 +26,11 @@ export const fileArtifactTypeSchema = Type.Union([
     Type.Literal("image"),
     Type.Literal("image_series"),
     Type.Literal("video"),
+    /**
+     * A 3D model: the model's own files and their companions, such as a glTF's `.bin` and
+     * textures or an OBJ's `.mtl`. Its entry is the first file in path order that is a model.
+     */
+    Type.Literal("model"),
     /** An uploaded file such as a PDF; not the co-edited `rich_document`. */
     Type.Literal("document"),
     Type.Literal("gen_ui"),

@@ -16,6 +16,7 @@ export default source({
         image: "Image",
         image_series: "Image series",
         video: "Video",
+        model: "3D model",
         document: "File",
         rich_document: "Document",
         todo: "Todo list",

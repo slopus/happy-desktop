@@ -363,6 +363,7 @@ export default translation<"es", typeof en>()({
         image: "Imagen",
         imageSeries: "Serie de imágenes",
         video: "Vídeo",
+        model: "Modelo 3D",
         file: "Archivo",
         document: "Documento",
         todoList: "Lista de tareas",

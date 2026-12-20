@@ -11,6 +11,7 @@ export default translation<"ja", typeof en>()({
         image: "画像",
         image_series: "画像シリーズ",
         video: "動画",
+        model: "3Dモデル",
         document: "ファイル",
         rich_document: "ドキュメント",
         todo: "ToDoリスト",

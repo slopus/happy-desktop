@@ -55,6 +55,7 @@ export default translation<"it", typeof en>()({
         image: "Immagine",
         images: "Immagini",
         video: "Video",
+        model: "Modello 3D",
         document: "Documento",
         todo: "Elenco di cose da fare",
         calendar: "Calendario",

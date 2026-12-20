@@ -226,6 +226,14 @@ const report = artifact("report", "document", "Q3 report", {
     createdBy: { kind: "user", userId: null },
     updatedBy: { kind: "user", userId: null },
 });
+const bracket = artifact("bracket", "model", "Mounting bracket", {
+    entry: file("bracket.obj", "model/obj", 420),
+    fileCount: 2,
+    size: 520,
+    source: { kind: "agent", agentId: "agent-1" },
+    createdAt: 1_760_002_000_000,
+    updatedAt: 1_760_002_000_000,
+});
 const signups = artifact("signups", "image", "Signups by channel", {
     cover: coverSignups,
     thumbnail: coverThumbnail(coverSignups),
@@ -331,7 +339,7 @@ const catalogBase: HappyAgentArtifactCatalogSnapshot = {
     deletedShown: false,
     scope: "all",
     loading: false,
-    artifacts: [launchPost, landing, signups, shots, report, capture, future],
+    artifacts: [launchPost, landing, signups, shots, report, bracket, capture, future],
     hasMore: true,
     loadingMore: false,
 };
@@ -634,6 +642,68 @@ const reportViewer = viewerOf(
     reportFiles.map((entry) => link("report", 1, entry)),
 );
 
+/** One box of the bracket as OBJ: its eight corners, then its six faces facing out. */
+function bracketBox(low: readonly number[], high: readonly number[], offset: number): string[] {
+    const [x0, y0, z0] = low as [number, number, number];
+    const [x1, y1, z1] = high as [number, number, number];
+    const corners = [
+        [x0, y0, z0],
+        [x1, y0, z0],
+        [x1, y0, z1],
+        [x0, y0, z1],
+        [x0, y1, z0],
+        [x1, y1, z0],
+        [x1, y1, z1],
+        [x0, y1, z1],
+    ];
+    const faces = [
+        [1, 2, 3, 4],
+        [8, 7, 6, 5],
+        [1, 5, 6, 2],
+        [2, 6, 7, 3],
+        [3, 7, 8, 4],
+        [4, 8, 5, 1],
+    ];
+    return [
+        ...corners.map((corner) => `v ${corner.join(" ")}`),
+        ...faces.map((face) => `f ${face.map((index) => String(index + offset)).join(" ")}`),
+    ];
+}
+
+/*
+ * An OBJ and the material library it names, made here so the page needs no
+ * asset: the model reads its colour from its companion `.mtl`.
+ */
+const bracketObj = [
+    "mtllib materials/bracket.mtl",
+    "usemtl anodized",
+    ...bracketBox([-2, 0, -1], [2, 0.4, 1], 0),
+    ...bracketBox([-2, 0.4, -1], [-1.6, 3, 1], 8),
+    "",
+].join("\n");
+const bracketMtl = "newmtl anodized\nKd 0.95 0.45 0.15\nKs 0.3 0.3 0.3\nNs 40\n";
+const bracketFiles = [
+    file("bracket.obj", "model/obj", bracketObj.length),
+    file("materials/bracket.mtl", "model/mtl", bracketMtl.length),
+];
+const bracketUrls = [
+    URL.createObjectURL(new Blob([bracketObj], { type: "model/obj" })),
+    URL.createObjectURL(new Blob([bracketMtl], { type: "model/mtl" })),
+];
+const bracketLinks = bracketFiles.map((entry, index) =>
+    link("bracket", 1, entry, bracketUrls[index]),
+);
+const bracketViewer = viewerOf(
+    bracket,
+    [version(bracket, 1, bracketFiles)],
+    {
+        type: "model",
+        model: bracketLinks[0]!,
+        files: new Map(bracketLinks.map((entry) => [entry.file.path, entry.url])),
+    },
+    bracketLinks,
+);
+
 const futureFiles = [
     file("sheet.xlsx", "application/octet-stream", 31_002),
     file("notes.txt", "text/plain", 9_000),
@@ -922,6 +992,20 @@ export function HappyAgentArtifactsBlueprintPage() {
                     {...viewerHandlers}
                     labels={labels}
                     viewer={reportViewer}
+                />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="A 3D model in the model viewer, its materials read from the file beside it."
+                label="Viewer · 3D model"
+                screen="10b-model-1100x760"
+                window={{ width: 1100, height: 760 }}
+                number="10b"
+            >
+                <HappyAgentArtifactViewer
+                    {...viewerHandlers}
+                    labels={labels}
+                    viewer={bracketViewer}
                 />
             </FullScreenSpecimen>
 

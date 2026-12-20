@@ -1130,6 +1130,8 @@ export function artifactGlyph(type: HappyAgentArtifactType): IconName {
             return "image";
         case "video":
             return "play";
+        case "model":
+            return "model";
         case "document":
             return "files";
         case "rich_document":
@@ -1758,6 +1760,7 @@ const ARTIFACT_TYPES: ReadonlySet<string> = new Set<HappyAgentArtifactType>([
     "image",
     "image_series",
     "video",
+    "model",
     "document",
     "rich_document",
     "todo",

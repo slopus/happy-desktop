@@ -11,6 +11,7 @@ export default translation<"zh-Hant", typeof en>()({
         image: "圖片",
         image_series: "圖片系列",
         video: "影片",
+        model: "3D 模型",
         document: "檔案",
         rich_document: "文件",
         todo: "待辦清單",

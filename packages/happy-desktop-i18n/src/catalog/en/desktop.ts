@@ -346,6 +346,7 @@ export default source({
         image: "Image",
         imageSeries: "Image series",
         video: "Video",
+        model: "3D model",
         file: "File",
         document: "Document",
         todoList: "Todo list",

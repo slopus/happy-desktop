@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { Menu } from "./Menu";
 import { Spinner } from "./Spinner";
 import { Ionicon } from "./vectorIcons/VectorIcon";
-import type { ModelFormat } from "./modelViewer/modelFormat";
+import type { ModelCompanions, ModelFormat } from "./modelViewer/modelFormat";
 import {
     modelBackdrops,
     modelLightings,
@@ -35,6 +35,12 @@ export type ModelViewerProps = {
     format: ModelFormat;
     /** Accessible name of the model — usually the file's name. */
     name: string;
+    /**
+     * The files the model travels with, which it may read: a glTF's buffers
+     * and textures, an OBJ's materials. Absent, it reads only what it carries
+     * inside itself.
+     */
+    companions?: ModelCompanions;
     /** Leading controls in the tool bar, supplied by the host. */
     actions?: ReactNode;
     /** How the model is first shown; the reader changes it from the tool bar. */
@@ -88,11 +94,16 @@ export function ModelViewer(props: ModelViewerProps) {
         "content",
         "format",
         "name",
+        "companions",
         "actions",
         "initialLook",
     ]);
     const url = local.content.type === "url" ? local.content.url : undefined;
     const format = local.format;
+    // Read apart, so a host that builds the pair anew on each render does not
+    // read the model again: its path and its files' map are what identify it.
+    const companionPath = local.companions?.path;
+    const companionFiles = local.companions?.files;
     const [load, setLoad] = useState<ModelLoad>();
     const [look, setLook] = useState<ModelLook>(local.initialLook ?? MODEL_LOOK_DEFAULT);
     const [menu, setMenu] = useState<ModelMenu>();
@@ -102,7 +113,7 @@ export function ModelViewer(props: ModelViewerProps) {
     // The scene is an imperative WebGL integration: it is created against the
     // stage element, and torn down completely — the read stopped, the context
     // lost, the canvas removed — when that element goes. The stage is keyed by
-    // the file, and this callback is memoized on the same two values, because a
+    // the file, and this callback is memoized on it and its companions, because a
     // new callback identity would tear the scene down and read the file again
     // on every render.
     const stageRef = useCallback(
@@ -113,7 +124,16 @@ export function ModelViewer(props: ModelViewerProps) {
             runtime ??= import("./modelViewer/modelScene");
             runtime
                 .then((module) =>
-                    module.modelSceneOpen(stage, url, format, lookRef.current, abort.signal),
+                    module.modelSceneOpen(
+                        stage,
+                        url,
+                        format,
+                        lookRef.current,
+                        abort.signal,
+                        companionPath === undefined || companionFiles === undefined
+                            ? undefined
+                            : { path: companionPath, files: companionFiles },
+                    ),
                 )
                 .then(
                     (opened) => {
@@ -141,7 +161,7 @@ export function ModelViewer(props: ModelViewerProps) {
                 scene?.dispose();
             };
         },
-        [url, format],
+        [url, format, companionPath, companionFiles],
     );
     const current = load?.url === url ? load : undefined;
     const ready = current?.status === "ready" ? current : undefined;

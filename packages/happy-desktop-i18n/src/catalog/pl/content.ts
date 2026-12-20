@@ -11,6 +11,7 @@ export default translation<"pl", typeof en>()({
         image: "Obraz",
         image_series: "Seria obrazów",
         video: "Wideo",
+        model: "Model 3D",
         document: "Plik",
         rich_document: "Dokument",
         todo: "Lista zadań",

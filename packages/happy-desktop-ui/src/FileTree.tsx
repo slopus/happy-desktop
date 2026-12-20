@@ -12,6 +12,7 @@ import { Icon, type IconName } from "./Icon";
 import { fileTreeRowModel, type FileTreeRow } from "./fileTreeRows";
 import { ScrollArea } from "./Scrollbar";
 import { Ionicon, type IoniconName } from "./vectorIcons/VectorIcon";
+import { MODEL_EXTENSIONS } from "./modelViewer/modelFormat";
 /** Git working-tree state of a file, mirrored from the workspace API. */
 export type FileTreeGitStatus =
     | "added"
@@ -200,6 +201,7 @@ export type FileTreeFamily =
     | "image"
     | "video"
     | "audio"
+    | "model"
     | "shell"
     | "secret"
     | "archive"
@@ -222,6 +224,7 @@ const FAMILY_GLYPH: Record<Exclude<FileTreeFamily, "directory">, IoniconName> = 
     config: "cog-outline",
     data: "list-outline",
     image: "image-outline",
+    model: "cube-outline",
     other: "document-outline",
     prose: "document-text-outline",
     secret: "key-outline",
@@ -372,6 +375,8 @@ const EXTENSION_FAMILY: Record<string, FileTreeFamily> = {
     rst: "prose",
     adoc: "prose",
     pdf: "prose",
+    // 3D models: every format the model viewer opens
+    ...Object.fromEntries(MODEL_EXTENSIONS.map((extension) => [extension, "model" as const])),
 };
 /** Bare filenames (no useful extension) that still have a conventional family. */
 const FILENAME_FAMILY: Record<string, FileTreeFamily> = {

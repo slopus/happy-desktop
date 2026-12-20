@@ -22,6 +22,7 @@ import {
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
 import { ConversationFileActionsContext, conversationMediaMenu, useFileMenu } from "./FileMenu";
 import { Icon } from "./Icon";
+import { modelFormatOf } from "./modelViewer/modelFormat";
 import { ResultCard } from "./ResultCard";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 import { t } from "happy-desktop-i18n";
@@ -233,6 +234,7 @@ function mediaTypeLabel(item: ConversationMediaItem): string {
     const words = t().conversation.media;
     if (item.mimeType === "application/pdf") return words.pdf;
     if (item.kind === "document") return words.document;
+    if (modelFormatOf(item) !== undefined) return words.model;
     const [family, subtype] = item.mimeType.split("/");
     if (family === "image") return words.image;
     if (family === "video") return words.video;
@@ -326,7 +328,11 @@ export function ConversationMedia(props: ConversationMediaProps) {
     };
     const card = (index: number) => {
         const item = items[index]!;
-        const family = fileTreeFamily({ kind: "file", name: item.name });
+        // A model is one by its declared type even where its name says nothing.
+        const family =
+            modelFormatOf(item) === undefined
+                ? fileTreeFamily({ kind: "file", name: item.name })
+                : "model";
         return (
             <ResultCard
                 detail={`${mediaTypeLabel(item)} · ${artifactSizeText(item.size)}`}

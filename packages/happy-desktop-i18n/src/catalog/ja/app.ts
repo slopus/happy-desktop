@@ -55,6 +55,7 @@ export default translation<"ja", typeof en>()({
         image: "画像",
         images: "画像",
         video: "ビデオ",
+        model: "3Dモデル",
         document: "ドキュメント",
         todo: "ToDo リスト",
         calendar: "カレンダー",

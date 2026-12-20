@@ -333,6 +333,7 @@ export default translation<"zh-Hant", typeof en>()({
         image: "圖片",
         imageSeries: "圖片系列",
         video: "影片",
+        model: "3D 模型",
         file: "檔案",
         document: "文件",
         todoList: "待辦清單",

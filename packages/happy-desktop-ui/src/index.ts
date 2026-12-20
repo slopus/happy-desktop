@@ -294,7 +294,12 @@ export { InfiniteCanvas, type InfiniteCanvasProps } from "./InfiniteCanvas";
 export { CANVAS_GRID_UNIT } from "./canvasGrid";
 export { VideoViewer, type VideoViewerContent, type VideoViewerProps } from "./VideoViewer";
 export { ModelViewer, type ModelViewerContent, type ModelViewerProps } from "./ModelViewer";
-export { modelFormat, type ModelFormat } from "./modelViewer/modelFormat";
+export {
+    modelFormat,
+    modelFormatOf,
+    type ModelCompanions,
+    type ModelFormat,
+} from "./modelViewer/modelFormat";
 export { FileEditor, type FileEditorProps } from "./FileEditor";
 export {
     CLOSE_SHORTCUT,

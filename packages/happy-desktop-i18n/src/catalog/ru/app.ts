@@ -55,6 +55,7 @@ export default translation<"ru", typeof en>()({
         image: "Изображение",
         images: "Изображения",
         video: "Видео",
+        model: "3D-модель",
         document: "Документ",
         todo: "Список задач",
         calendar: "Календарь",

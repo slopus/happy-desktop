@@ -359,6 +359,7 @@ export default translation<"ja", typeof en>()({
         image: "画像",
         imageSeries: "画像シリーズ",
         video: "ビデオ",
+        model: "3Dモデル",
         file: "ファイル",
         document: "書類",
         todoList: "ToDo リスト",

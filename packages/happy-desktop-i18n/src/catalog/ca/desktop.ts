@@ -367,6 +367,7 @@ export default translation<"ca", typeof en>()({
         image: "Imatge",
         imageSeries: "Sèrie d'imatges",
         video: "Vídeo",
+        model: "Model 3D",
         file: "Fitxer",
         document: "Document",
         todoList: "Llista de tasques",

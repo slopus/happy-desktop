@@ -22,6 +22,11 @@ export type HappyAgentArtifactType =
     | "image"
     | "image_series"
     | "video"
+    /**
+     * A 3D model, with the files it reads beside it: a glTF's buffers and
+     * textures, or an OBJ's materials. Its entry is the model itself.
+     */
+    | "model"
     /** An uploaded file, such as a PDF, shown as itself. */
     | "document"
     /**
@@ -55,6 +60,7 @@ export const HAPPY_AGENT_ARTIFACT_TYPES: readonly Exclude<HappyAgentArtifactType
     "image",
     "image_series",
     "video",
+    "model",
     "document",
     "rich_document",
     "todo",

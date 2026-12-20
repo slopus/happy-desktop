@@ -131,6 +131,13 @@ export type HappyAgentArtifactContent =
     | { readonly type: "image_series"; readonly images: readonly HappyAgentArtifactFileLink[] }
     | { readonly type: "video"; readonly video: HappyAgentArtifactFileLink }
     | {
+          /** A 3D model: its entry is the model, and the rest of its files what the model reads. */
+          readonly type: "model";
+          readonly model: HappyAgentArtifactFileLink;
+          /** Every file of the version by path, so the model's buffers, materials, and textures resolve to them. */
+          readonly files: ReadonlyMap<string, string>;
+      }
+    | {
           readonly type: "document";
           readonly document: HappyAgentArtifactFileLink;
           /** An object URL of the bytes, when this host shows the document inline. */
@@ -691,6 +698,17 @@ export function happyAgentArtifactViewerStoreCreate(
                 };
             case "video":
                 return { type: "video", video: entry };
+            case "model":
+                return {
+                    type: "model",
+                    model: entry,
+                    files: new Map(
+                        version.files.map((file) => [
+                            file.path,
+                            deps.client.artifactFileUrl(id, number, file.path),
+                        ]),
+                    ),
+                };
             case "document": {
                 if (
                     deps.documentInline?.(version.entry.mimeType) !== true ||

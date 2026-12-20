@@ -51,6 +51,7 @@ import { GCodeLoader } from "three/addons/loaders/GCodeLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KMZLoader } from "three/addons/loaders/KMZLoader.js";
 import { LWOLoader } from "three/addons/loaders/LWOLoader.js";
+import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { PCDLoader } from "three/addons/loaders/PCDLoader.js";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
@@ -64,7 +65,7 @@ import { VTKLoader } from "three/addons/loaders/VTKLoader.js";
 import { XYZLoader } from "three/addons/loaders/XYZLoader.js";
 import { Sky } from "three/addons/objects/Sky.js";
 import type { CadFormat, CadMesh, CadReply, CadRequest } from "./cadTypes";
-import type { ModelFormat } from "./modelFormat";
+import { modelCompanionUrl, type ModelCompanions, type ModelFormat } from "./modelFormat";
 import type { ModelBackdrop, ModelLighting, ModelLook, ModelSurface } from "./modelLook";
 
 /** What the model holds, for the viewer to state beside it. */
@@ -101,9 +102,10 @@ const LIGHT_DRAG_RADIANS = 0.01;
  * Loads a model from an address and draws it into `host`.
  *
  * The bytes are fetched here rather than by each loader, so one signal stops
- * the read, and every reference a model makes to another file is refused: a
- * model is a document, and opening one must not make it fetch whatever it
- * names. Formats that pack their textures inside them still show them.
+ * the read, and every reference a model makes to another file is refused
+ * unless it names one of the `companions` it travels with: a model is a
+ * document, and opening one must not make it fetch whatever it names.
+ * Formats that pack their textures inside them still show them.
  */
 export async function modelSceneOpen(
     host: HTMLElement,
@@ -111,6 +113,7 @@ export async function modelSceneOpen(
     format: ModelFormat,
     look: ModelLook,
     signal: AbortSignal,
+    companions?: ModelCompanions,
 ): Promise<ModelScene> {
     const response = await fetch(url, { signal });
     if (!response.ok)
@@ -119,7 +122,7 @@ export async function modelSceneOpen(
         );
     const bytes = await response.arrayBuffer();
     signal.throwIfAborted();
-    const parsed = await modelParse(bytes, format, signal);
+    const parsed = await modelParse(bytes, format, signal, companions);
     if (signal.aborted) {
         objectDispose(parsed.object);
         signal.throwIfAborted();
@@ -137,21 +140,47 @@ interface ParsedModel {
     readonly animations: readonly AnimationClip[];
 }
 
-/** A loading manager that lets a model read only what it carries inside itself. */
-function selfContained(): LoadingManager {
+/**
+ * A loading manager that lets a model read only what it carries inside itself
+ * and the files it travels with.
+ */
+function selfContained(companions: ModelCompanions | undefined): LoadingManager {
     const manager = new LoadingManager();
     manager.setURLModifier((reference) =>
-        reference.startsWith("data:") || reference.startsWith("blob:") ? reference : "data:,",
+        reference.startsWith("data:") || reference.startsWith("blob:")
+            ? reference
+            : ((companions && modelCompanionUrl(companions, reference)) ?? "data:,"),
     );
     return manager;
+}
+
+/**
+ * The materials an OBJ names in its `mtllib`, when that file travels with it:
+ * an OBJ alone is drawn in the viewer's own clay.
+ */
+async function objMaterials(
+    text: string,
+    manager: LoadingManager,
+    companions: ModelCompanions | undefined,
+    signal: AbortSignal,
+): Promise<MTLLoader.MaterialCreator | undefined> {
+    const library = /^\s*mtllib\s+(.+?)\s*$/m.exec(text)?.[1];
+    const url = library && companions ? modelCompanionUrl(companions, library) : undefined;
+    if (url === undefined) return undefined;
+    const response = await fetch(url, { signal });
+    if (!response.ok) return undefined;
+    const materials = new MTLLoader(manager).parse(await response.text(), "");
+    materials.preload();
+    return materials;
 }
 
 async function modelParse(
     bytes: ArrayBuffer,
     format: ModelFormat,
     signal: AbortSignal,
+    companions: ModelCompanions | undefined,
 ): Promise<ParsedModel> {
-    const manager = selfContained();
+    const manager = selfContained(companions);
     const text = () => new TextDecoder().decode(bytes);
     switch (format) {
         case "glb":
@@ -185,8 +214,13 @@ async function modelParse(
             );
         case "pcd":
             return still(new PCDLoader(manager).parse(bytes));
-        case "obj":
-            return still(new OBJLoader(manager).parse(text()));
+        case "obj": {
+            const source = text();
+            const loader = new OBJLoader(manager);
+            const materials = await objMaterials(source, manager, companions, signal);
+            if (materials !== undefined) loader.setMaterials(materials);
+            return still(loader.parse(source));
+        }
         case "fbx": {
             const group = new FBXLoader(manager).parse(bytes, "");
             return { object: group, animations: group.animations };

@@ -78,6 +78,10 @@
     color: var(--file-image);
 }
 
+.happy-file-family-glyph[data-family="model"] {
+    color: var(--file-model);
+}
+
 .happy-file-family-glyph[data-family="prose"] {
     color: var(--file-prose);
 }

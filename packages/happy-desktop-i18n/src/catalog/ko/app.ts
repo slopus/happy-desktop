@@ -51,6 +51,7 @@ export default translation<"ko", typeof en>()({
         image: "이미지",
         images: "이미지",
         video: "동영상",
+        model: "3D 모델",
         document: "문서",
         todo: "할 일 목록",
         calendar: "캘린더",

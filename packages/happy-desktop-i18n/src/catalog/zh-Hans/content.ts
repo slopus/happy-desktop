@@ -11,6 +11,7 @@ export default translation<"zh-Hans", typeof en>()({
         image: "图片",
         image_series: "图片系列",
         video: "视频",
+        model: "3D 模型",
         document: "文件",
         rich_document: "文档",
         todo: "待办清单",

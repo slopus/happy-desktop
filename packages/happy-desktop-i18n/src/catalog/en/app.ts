@@ -51,6 +51,7 @@ export default source({
         image: "Image",
         images: "Images",
         video: "Video",
+        model: "3D model",
         document: "Document",
         todo: "Todo list",
         calendar: "Calendar",

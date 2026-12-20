@@ -56,6 +56,8 @@ export function ArtifactTypeGlyph(props: { type: HappyAgentArtifactType; size: 1
             return <Ionicon name="images-outline" size={props.size} />;
         case "video":
             return <Ionicon name="film-outline" size={props.size} />;
+        case "model":
+            return <Icon name="model" size={props.size} />;
         case "document":
             return <Ionicon name="document-outline" size={props.size} />;
         case "rich_document":

@@ -332,6 +332,7 @@ export default translation<"zh-Hans", typeof en>()({
         image: "图片",
         imageSeries: "图片系列",
         video: "视频",
+        model: "3D 模型",
         file: "文件",
         document: "文档",
         todoList: "待办列表",

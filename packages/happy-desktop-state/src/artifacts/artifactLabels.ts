@@ -87,6 +87,8 @@ export function happyAgentArtifactTypeLabel(type: HappyAgentArtifactType): strin
             return t().desktop.artifactLabels.imageSeries;
         case "video":
             return t().desktop.artifactLabels.video;
+        case "model":
+            return t().desktop.artifactLabels.model;
         case "document":
             return t().desktop.artifactLabels.file;
         case "rich_document":

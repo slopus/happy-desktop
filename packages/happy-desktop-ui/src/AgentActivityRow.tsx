@@ -38,6 +38,7 @@ import { agentIdSegments, agentIdsNamed } from "./agentIdNames";
 import { TypedText } from "./TypedText";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
 import { usePeekLink } from "./peekLinks";
+import { modelFormatOf } from "./modelViewer/modelFormat";
 import { formatList, formatNumber, t } from "happy-desktop-i18n";
 
 /**
@@ -384,7 +385,9 @@ function toolGlyph(
             ? { set: "house", name: "image" }
             : presentation.items.some((item) => item.kind === "video")
               ? { set: "ionicons", name: "film-outline" }
-              : { set: "ionicons", name: "document-outline" };
+              : presentation.items.some((item) => mediaItemKind(item) === "model")
+                ? { set: "house", name: "model" }
+                : { set: "ionicons", name: "document-outline" };
     const lower = name.toLowerCase();
     // Typing into a running terminal gets the terminal itself, so it is not
     // mistaken for the command that started one or for a file edit.
@@ -516,11 +519,13 @@ function contextTokenCount(tokens: number): string {
 function mediaNoun(
     items: Extract<ConversationActivityPresentation, { type: "media" }>["items"],
 ): string {
-    const kinds = new Set(items.map((item) => item.kind));
+    const kinds = new Set(items.map(mediaItemKind));
     const plural = items.length > 1;
     const words = t().conversation.activityRow.noun;
     if (kinds.size !== 1) return words.files;
-    switch (items[0]?.kind) {
+    switch (kinds.values().next().value) {
+        case "model":
+            return plural ? words.models : words.model;
         case "image":
             return plural ? words.images : words.image;
         case "video":
@@ -530,6 +535,13 @@ function mediaNoun(
         default:
             return plural ? words.files : words.file;
     }
+}
+
+/** What one presented item is: its declared kind, or a 3D model, which arrives as a file. */
+function mediaItemKind(
+    item: Extract<ConversationActivityPresentation, { type: "media" }>["items"][number],
+): Extract<ConversationActivityPresentation, { type: "media" }>["items"][number]["kind"] | "model" {
+    return item.kind === "file" && modelFormatOf(item) !== undefined ? "model" : item.kind;
 }
 
 /** Status → semantic dot tone: warning while active/awaiting, error on stop/fail. */
@@ -623,11 +635,14 @@ const FILE_WRITE_VERBS: Readonly<Record<string, VerbPair>> = {
 };
 
 /** What an artifact type is called in a sentence about it; nothing for one with no common name. */
-const ARTIFACT_NOUN: Readonly<Record<string, "preview" | "document" | "image" | "video">> = {
+const ARTIFACT_NOUN: Readonly<
+    Record<string, "preview" | "document" | "image" | "video" | "model">
+> = {
     html: "preview",
     markdown: "document",
     image: "image",
     video: "video",
+    model: "model",
 };
 
 /**
@@ -678,6 +693,11 @@ function toolAction(
     if (presentation === undefined && /^(read|read_file|view)$/.test(lower)) {
         const file = argumentFilePath(tool.arguments);
         return said("read", "reading", file === undefined ? words.subject.aFile : fileName(file));
+    }
+    // A file being shown, before what it presented arrives, is named by its path.
+    if (presentation === undefined && lower === "show_file") {
+        const file = argumentFilePath(tool.arguments);
+        return said("showed", "showing", file === undefined ? words.subject.aFile : fileName(file));
     }
     if (presentation === undefined && lower === "create_artifact") {
         const title = argumentString(tool.arguments, "title");

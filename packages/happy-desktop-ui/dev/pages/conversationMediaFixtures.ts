@@ -324,6 +324,16 @@ export const presentedFilesTool = presentedTool("tool-present-files", "present_f
     mediaFile,
 ]);
 
+/** A 3D model `show_file` presented: a file, typed as the model it is. */
+export const mediaModel: ConversationMediaItem = {
+    kind: "file",
+    name: "bracket.glb",
+    mimeType: "model/gltf-binary",
+    size: 184_320,
+    url: "data:model/gltf-binary;base64,",
+};
+export const shownModelTool = presentedTool("tool-show-model", "show_file", [mediaModel]);
+
 export const artifactId = "a7k2m9q4r8t1v5w3x6y0z2b4" as HappyAgentArtifactId;
 
 export const createdArtifactTool: ConversationToolCall = {

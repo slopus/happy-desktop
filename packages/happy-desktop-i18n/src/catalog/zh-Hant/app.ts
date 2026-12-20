@@ -51,6 +51,7 @@ export default translation<"zh-Hant", typeof en>()({
         image: "圖片",
         images: "圖片",
         video: "影片",
+        model: "3D 模型",
         document: "文件",
         todo: "待辦清單",
         calendar: "行事曆",

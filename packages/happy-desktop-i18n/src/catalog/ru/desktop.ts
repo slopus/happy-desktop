@@ -359,6 +359,7 @@ export default translation<"ru", typeof en>()({
         image: "Изображение",
         imageSeries: "Серия изображений",
         video: "Видео",
+        model: "3D-модель",
         file: "Файл",
         document: "Документ",
         todoList: "Список дел",

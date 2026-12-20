@@ -215,6 +215,10 @@
     color: var(--file-image);
 }
 
+.happy-file-tree__row[data-family="model"] .happy-file-tree__icon {
+    color: var(--file-model);
+}
+
 .happy-file-tree__row[data-family="prose"] .happy-file-tree__icon {
     color: var(--file-prose);
 }

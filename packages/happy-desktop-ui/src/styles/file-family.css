@@ -44,6 +44,10 @@
     color: var(--file-image);
 }
 
+.happy-file-family[data-family="model"] {
+    color: var(--file-model);
+}
+
 .happy-file-family[data-family="prose"] {
     color: var(--file-prose);
 }

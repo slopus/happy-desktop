@@ -51,6 +51,7 @@ export default translation<"zh-Hans", typeof en>()({
         image: "图片",
         images: "图片",
         video: "视频",
+        model: "3D 模型",
         document: "文档",
         todo: "待办列表",
         calendar: "日历",

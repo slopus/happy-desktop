@@ -42,6 +42,7 @@ export function happyAgentArtifactTypeProject(type: string): HappyAgentArtifactT
         case "image":
         case "image_series":
         case "video":
+        case "model":
         case "document":
         case "rich_document":
         case "todo":

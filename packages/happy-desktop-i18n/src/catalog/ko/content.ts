@@ -11,6 +11,7 @@ export default translation<"ko", typeof en>()({
         image: "이미지",
         image_series: "이미지 시리즈",
         video: "동영상",
+        model: "3D 모델",
         document: "파일",
         rich_document: "문서",
         todo: "할 일 목록",

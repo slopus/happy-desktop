@@ -1,7 +1,12 @@
 import { formatNumber, t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type { ConversationMediaItem, HappyAgentToolMediaDocumentStore } from "happy-desktop-state";
-import { FilePreview, filePreviewKind, type FilePreviewContent } from "happy-desktop-ui";
+import {
+    FilePreview,
+    filePreviewKind,
+    modelFormatOf,
+    type FilePreviewContent,
+} from "happy-desktop-ui";
 import { fileDownload } from "../fileDownload";
 import { imageCopy } from "../imageCopy";
 import { useDisposableLease } from "../useDisposableLease";
@@ -31,8 +36,11 @@ export function HappyAgentToolMediaPreview(props: {
     // octet-stream, so a source file arrives as `file` like any archive. Its
     // name is what says it can be read; its bytes confirm it once they arrive.
     const nameKind = item.kind === "file" ? filePreviewKind(item.name) : undefined;
+    // A model is one by the media type the daemon declared, else by its name.
+    const modelFormat = item.kind === "file" ? modelFormatOf(item) : undefined;
     const textKind =
-        nameKind === "markdown" || nameKind === "text" || nameKind === "html"
+        modelFormat === undefined &&
+        (nameKind === "markdown" || nameKind === "text" || nameKind === "html")
             ? nameKind
             : undefined;
     const view =
@@ -67,7 +75,7 @@ export function HappyAgentToolMediaPreview(props: {
             ? "image"
             : item.kind === "video"
               ? "video"
-              : nameKind === "model"
+              : modelFormat !== undefined
                 ? "model"
                 : document?.type === "external"
                   ? "binary"
@@ -75,7 +83,7 @@ export function HappyAgentToolMediaPreview(props: {
                     ? "pdf"
                     : (textKind ?? "binary");
     const content: FilePreviewContent =
-        item.kind === "image" || item.kind === "video" || nameKind === "model"
+        item.kind === "image" || item.kind === "video" || modelFormat !== undefined
             ? { type: "url", url: item.url }
             : view === undefined
               ? { type: "unavailable" }
@@ -97,6 +105,7 @@ export function HappyAgentToolMediaPreview(props: {
                 ? { dimensions: `${String(item.width)} × ${String(item.height)}` }
                 : {})}
             kind={kind}
+            {...(modelFormat === undefined ? {} : { modelFormat })}
             onClose={props.onClose}
             onDownload={() => fileDownload(item.name, { type: "url", url: item.url })}
             onImageCopy={() => imageCopy(item.url)}

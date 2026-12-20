@@ -18,7 +18,7 @@ import { Icon, type IconName } from "./Icon";
 import { ImageViewer } from "./ImageViewer";
 import { MarkdownDocument } from "./MarkdownDocument";
 import { ModelViewer } from "./ModelViewer";
-import { MODEL_EXTENSIONS, modelFormat } from "./modelViewer/modelFormat";
+import { MODEL_EXTENSIONS, modelFormat, type ModelFormat } from "./modelViewer/modelFormat";
 import { ScrollArea } from "./Scrollbar";
 import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
@@ -65,6 +65,8 @@ export type FilePreviewProps = {
     kind?: FilePreviewKind;
     /** What the file is when its name does not say, worn in the header as a file tree row wears it. */
     type?: FileTreeNode["type"];
+    /** Which parser reads a model, when its declared media type says what its name may not. */
+    modelFormat?: ModelFormat;
     content: FilePreviewContent;
     /**
      * Stable identity for the authoritative text behind this preview. It is
@@ -268,6 +270,7 @@ export function FilePreview(props: FilePreviewProps) {
         "pathHidden",
         "kind",
         "type",
+        "modelFormat",
         "content",
         "cacheKey",
         "size",
@@ -404,6 +407,7 @@ export function FilePreview(props: FilePreviewProps) {
                     cacheKey={local.cacheKey}
                     face={face}
                     kind={kind}
+                    {...(local.modelFormat ? { modelFormat: local.modelFormat } : {})}
                     name={name}
                     onFileOpen={local.onFileOpen}
                     onFileLinkOpen={local.onFileLinkOpen}
@@ -432,6 +436,7 @@ function FilePreviewBody(props: {
     cacheKey?: string;
     face: MarkdownFace;
     kind: FilePreviewKind;
+    modelFormat?: ModelFormat;
     name: string;
     onFileOpen?: FileOpenHandler;
     onFileLinkOpen?: FileLinkOpenHandler;
@@ -496,7 +501,7 @@ function FilePreviewBody(props: {
         return (
             <ModelViewer
                 content={props.content}
-                format={modelFormat(props.name) ?? "glb"}
+                format={props.modelFormat ?? modelFormat(props.name) ?? "glb"}
                 name={props.name}
             />
         );

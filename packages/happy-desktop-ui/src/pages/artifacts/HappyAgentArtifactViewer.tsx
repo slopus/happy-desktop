@@ -59,6 +59,8 @@ import { SegmentedControl } from "../../SegmentedControl";
 import { TextField } from "../../TextField";
 import { Tooltip } from "../../Tooltip";
 import { VideoViewer } from "../../VideoViewer";
+import { ModelViewer } from "../../ModelViewer";
+import { modelFormatOf } from "../../modelViewer/modelFormat";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import {
     ArtifactTypeGlyph,
@@ -1215,6 +1217,23 @@ function ArtifactContent(props: {
                     tone="immersive"
                 />
             );
+        case "model": {
+            const file = content.model.file;
+            const format = modelFormatOf({ mimeType: file.mimeType, name: file.path });
+            return (
+                <ModelViewer
+                    companions={{ path: file.path, files: content.files }}
+                    content={
+                        format === undefined
+                            ? { type: "unavailable" }
+                            : { type: "url", url: content.model.url }
+                    }
+                    data-testid="happy-agent-artifact-model"
+                    format={format ?? "glb"}
+                    name={artifactFileName(file.path)}
+                />
+            );
+        }
         case "document":
             return content.inlineUrl !== undefined ? (
                 <iframe
@@ -1502,6 +1521,8 @@ function artifactFileActions(
         }
         case "video":
             return saving(content.video);
+        case "model":
+            return saving(content.model);
         case "document":
             return saving(content.document);
         case "markdown": {

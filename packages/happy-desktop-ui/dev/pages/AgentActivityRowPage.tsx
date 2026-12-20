@@ -9,6 +9,7 @@ import {
     generatedImageTool,
     generatedImagesTool,
     presentedFilesTool,
+    shownModelTool,
     presentedVideoTool,
     updatedArtifactTool,
 } from "./conversationMediaFixtures";
@@ -117,6 +118,7 @@ export function AgentActivityRowPage() {
                         generatedImagesTool,
                         presentedVideoTool,
                         presentedFilesTool,
+                        shownModelTool,
                         createdArtifactTool,
                         updatedArtifactTool,
                     ].map((tool) => (

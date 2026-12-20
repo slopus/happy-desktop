@@ -360,6 +360,7 @@ export default translation<"pl", typeof en>()({
         image: "Obraz",
         imageSeries: "Seria obrazów",
         video: "Wideo",
+        model: "Model 3D",
         file: "Plik",
         document: "Dokument",
         todoList: "Lista zadań",

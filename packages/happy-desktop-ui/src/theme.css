@@ -410,6 +410,7 @@
     --file-style: #7c3aed;
     --file-image: #0d9488;
     --file-video: #db2777;
+    --file-model: #4f46e5;
     --file-audio: #c026d3;
     --file-shell: #475569;
     --file-secret: #b91c1c;
@@ -730,6 +731,7 @@
         --file-style: #b794f6;
         --file-image: #4dd4c0;
         --file-video: #f472b6;
+        --file-model: #a5b4fc;
         --file-audio: #e879f9;
         --file-shell: #a3b3c7;
         --file-secret: #ff7b72;
@@ -1006,6 +1008,7 @@
     --file-style: #b794f6;
     --file-image: #4dd4c0;
     --file-video: #f472b6;
+    --file-model: #a5b4fc;
     --file-audio: #e879f9;
     --file-shell: #a3b3c7;
     --file-secret: #ff7b72;
