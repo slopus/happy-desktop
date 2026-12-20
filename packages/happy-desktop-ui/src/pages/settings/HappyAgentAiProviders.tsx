@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -91,12 +92,13 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
     const none = props.groups.every(
         (group) => group.sections.length === 0 && group.persistent !== true,
     );
+    const words = t().settingsGeneral.aiProviders;
     return (
         <>
             <HappyAgentSettingsSection
-                description="Who each account serves: the whole team, or only you."
+                description={words.accountsDescription}
                 rows="cards"
-                title="Accounts"
+                title={words.accounts}
             >
                 <Box
                     className="happy-agent-ai-providers"
@@ -105,34 +107,34 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                     {add && !none ? (
                         <Box className="happy-agent-ai-providers__actions">
                             <Button icon="plus" onClick={add} size="small" variant="secondary">
-                                Add account
+                                {words.addAccount}
                             </Button>
                         </Box>
                     ) : null}
                     {props.saveError ? (
-                        <Banner tone="danger" title="Not changed">
+                        <Banner tone="danger" title={words.notChanged}>
                             {props.saveError}
                         </Banner>
                     ) : null}
                     {props.error ? (
-                        <Banner tone="danger" title="Providers unavailable">
+                        <Banner tone="danger" title={words.unavailable}>
                             {props.error}
                         </Banner>
                     ) : props.loading ? (
                         <Box className="happy-agent-settings__pending">
                             <Spinner size={16} />
-                            <span>Reading the providers…</span>
+                            <span>{words.reading}</span>
                         </Box>
                     ) : none ? (
                         <EmptyState
-                            description="Add a plan you already pay for, or an API key, for agents to run on."
+                            description={words.emptyDescription}
                             icon="spark"
                             size="inline"
-                            title="No accounts yet"
+                            title={words.empty}
                             {...(add
                                 ? {
                                       action: {
-                                          label: "Add account",
+                                          label: words.addAccount,
                                           icon: "plus",
                                           onClick: add,
                                       },

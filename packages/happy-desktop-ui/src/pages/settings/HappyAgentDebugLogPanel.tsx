@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { CopyButton } from "../../CopyButton";
 import { FormRow } from "../../FormRow";
@@ -38,6 +39,7 @@ function logText(props: HappyAgentDebugLogPanelProps): string {
     const entries = props.entries.map(entryText);
     if (props.discardedEntries > 0) {
         entries.unshift(
+            // eslint-disable-next-line happy-i18n/no-fixed-locale -- the copied log is English for bug reports.
             `… ${props.discardedEntries.toLocaleString("en-US")} earlier ${props.discardedEntries === 1 ? "entry" : "entries"} discarded from the retained buffer`,
         );
     }
@@ -51,8 +53,9 @@ function logText(props: HappyAgentDebugLogPanelProps): string {
  */
 export function HappyAgentDebugLogPanel(props: HappyAgentDebugLogPanelProps) {
     const count = props.entries.length;
+    const words = t().settingsGeneral.debugLog;
     return (
-        <HappyAgentSettingsSection title="State log">
+        <HappyAgentSettingsSection title={words.title}>
             <div
                 className={props.className}
                 data-happy-desktop-ui="happy-agent-debug-log"
@@ -62,12 +65,10 @@ export function HappyAgentDebugLogPanel(props: HappyAgentDebugLogPanelProps) {
                 <FormRow
                     control={
                         <CopyButton
-                            caption={props.onPathWrite ? "Copy path" : "Copy"}
-                            copiedCaption="Copied"
+                            caption={props.onPathWrite ? words.copyPath : t().common.action.copy}
+                            copiedCaption={t().common.state.copied}
                             data-happy-desktop-ui="happy-agent-debug-log-copy"
-                            label={
-                                props.onPathWrite ? "Copy debug log file path" : "Copy debug log"
-                            }
+                            label={props.onPathWrite ? words.copyFilePath : words.copyLog}
                             text={() =>
                                 props.onPathWrite
                                     ? props.onPathWrite(logText(props))
@@ -75,8 +76,8 @@ export function HappyAgentDebugLogPanel(props: HappyAgentDebugLogPanelProps) {
                             }
                         />
                     }
-                    description={`${count.toLocaleString("en-US")} ${count === 1 ? "entry" : "entries"} retained: connection changes, reconciliation, raw events and failed mutations`}
-                    label="The log"
+                    description={words.retained({ count })}
+                    label={words.theLog}
                 />
             </div>
         </HappyAgentSettingsSection>

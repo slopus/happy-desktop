@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -45,23 +46,20 @@ export function HappyAgentProfilerSettings(props: HappyAgentProfilerSettingsProp
     const pending = props.status === "starting" || props.status === "stopping";
     const unavailable =
         !props.supported || (!props.capabilities.nativeTrace && props.status === "unavailable");
+    const words = t().settingsGeneral.profiler;
     return (
         <>
             {props.error ? (
-                <Banner tone="danger" title="Profiler unavailable">
+                <Banner tone="danger" title={words.unavailable}>
                     {props.error}
                 </Banner>
             ) : null}
             {unavailable ? (
-                <Banner tone="neutral" title="Electron desktop only">
-                    Native tracing and process metrics are available in Happy’s Electron desktop
-                    window.
+                <Banner tone="neutral" title={words.desktopOnly}>
+                    {words.desktopOnlyDescription}
                 </Banner>
             ) : null}
-            <HappyAgentSettingsSection
-                description="A bounded renderer trace with React commits, hook changes and process metrics"
-                title="React renderer profile"
-            >
+            <HappyAgentSettingsSection description={words.description} title={words.title}>
                 <FormRow
                     control={
                         <Box style={{ alignItems: "center", display: "flex", gap: 8 }}>
@@ -72,7 +70,7 @@ export function HappyAgentProfilerSettings(props: HappyAgentProfilerSettingsProp
                                 size="small"
                                 variant="secondary"
                             >
-                                Start profile
+                                {words.start}
                             </Button>
                             <Button
                                 disabled={unavailable || pending || !running}
@@ -81,65 +79,62 @@ export function HappyAgentProfilerSettings(props: HappyAgentProfilerSettingsProp
                                 size="small"
                                 variant="secondary"
                             >
-                                Stop and save
+                                {words.stopAndSave}
                             </Button>
                         </Box>
                     }
                     description={statusDescription(props.status, props.partialReason)}
-                    label="Capture"
+                    label={words.capture}
                 />
                 <FormRow
                     control={
                         <HappyAgentSettingsStatus
                             label={
-                                props.capabilities.reactAttribution ? "Available" : "Unavailable"
+                                props.capabilities.reactAttribution
+                                    ? words.available
+                                    : words.notAvailable
                             }
                             variant={props.capabilities.reactAttribution ? "success" : "neutral"}
                         />
                     }
-                    description="Needs a profile build; standard builds capture native data only"
-                    label="React attribution"
+                    description={words.reactAttributionDescription}
+                    label={words.reactAttribution}
                 />
                 <FormRow
                     control={
                         <HappyAgentSettingsStatus
                             label={
                                 props.capabilities.liveDebuggerAttach
-                                    ? "Available during capture"
-                                    : "Unavailable"
+                                    ? words.availableDuringCapture
+                                    : words.notAvailable
                             }
                             variant={props.capabilities.liveDebuggerAttach ? "success" : "neutral"}
                         />
                     }
-                    description="An attached renderer debugger stays attached while capturing"
-                    label="Live debugger"
+                    description={words.liveDebuggerDescription}
+                    label={words.liveDebugger}
                 />
                 <FormRow
                     control={
                         <HappyAgentSettingsStatus
                             label={
                                 props.capabilities.reactDevtoolsProfiling
-                                    ? "Available"
-                                    : "Unavailable"
+                                    ? words.available
+                                    : words.notAvailable
                             }
                             variant={
                                 props.capabilities.reactDevtoolsProfiling ? "success" : "neutral"
                             }
                         />
                     }
-                    description="The React DevTools backend loaded before React started"
-                    label="React DevTools profiling"
+                    description={words.devtoolsDescription}
+                    label={words.devtools}
                 />
                 {props.artifactPath ? (
                     <FormRow
-                        control={
-                            <CopyButton
-                                label="Copy profiler artifact path"
-                                text={props.artifactPath}
-                            />
-                        }
+                        control={<CopyButton label={words.copyPath} text={props.artifactPath} />}
                         description={props.artifactPath}
-                        label="Last artifact"
+                        label={words.lastArtifact}
                     />
                 ) : null}
             </HappyAgentSettingsSection>
@@ -148,13 +143,12 @@ export function HappyAgentProfilerSettings(props: HappyAgentProfilerSettingsProp
 }
 
 function statusDescription(status: HappyAgentProfilerStatus, partialReason?: string): string {
-    if (status === "starting") return "Starting the native trace…";
-    if (status === "running") return "Capturing until Stop or the one-minute safety limit.";
-    if (status === "stopping") return "Stopping React and writing the artifact…";
+    const words = t().settingsGeneral.profiler;
+    if (status === "starting") return words.starting;
+    if (status === "running") return words.running;
+    if (status === "stopping") return words.stopping;
     if (status === "partial")
-        return partialReason
-            ? `Saved a partial artifact: ${partialReason}`
-            : "Saved a partial artifact.";
-    if (status === "error") return "The last capture failed.";
-    return "No profile is currently running.";
+        return partialReason ? words.partialWithReason({ reason: partialReason }) : words.partial;
+    if (status === "error") return words.failed;
+    return words.idle;
 }

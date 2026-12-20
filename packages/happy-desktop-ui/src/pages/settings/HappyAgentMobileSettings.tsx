@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import type { BadgeVariant } from "../../Badge";
 import { Banner } from "../../Banner";
@@ -103,12 +104,13 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
     const mobile = mobileState(props);
     const blocked = props.unavailable !== undefined;
     const paired = props.configured === true;
-    const pairingTitle = props.pairingDirectOnly ? "Connect a phone directly" : "Connect a phone";
+    const words = t().settingsGeneral.mobile;
+    const pairingTitle = props.pairingDirectOnly ? words.connectDirectly : words.connect;
     return (
         <>
             <HappyAgentSettingsSection rows="cards">
                 {props.unavailable ? (
-                    <Banner tone="warning" title="Happy Agent unavailable">
+                    <Banner tone="warning" title={words.agentUnavailable}>
                         {props.unavailable}
                     </Banner>
                 ) : null}
@@ -117,11 +119,11 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                         className="happy-agent-mobile-settings__off"
                         data-testid="happy-mobile-settings-pairing-off"
                     >
-                        Phone pairing is turned off on this Happy Agent.
+                        {words.pairingOff}
                     </p>
                 ) : null}
                 {props.error ? (
-                    <Banner tone="danger" title="Happy Mobile status unavailable">
+                    <Banner tone="danger" title={words.statusUnavailable}>
                         {props.error}
                     </Banner>
                 ) : null}
@@ -130,7 +132,7 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                         className="happy-agent-mobile-settings__removal"
                         data-testid="happy-mobile-settings-removal-incomplete"
                     >
-                        <Banner tone="danger" title="Couldn't remove this computer from your phone">
+                        <Banner tone="danger" title={words.removeFailed}>
                             {props.message ?? props.disconnectError}
                         </Banner>
                         <Box className="happy-agent-mobile-settings__removal-actions">
@@ -140,7 +142,7 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                                 size="small"
                                 variant="ghost"
                             >
-                                Keep linked
+                                {words.keepLinked}
                             </Button>
                             <Button
                                 disabled={blocked || props.pairingStarting === true}
@@ -149,12 +151,12 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                                 size="small"
                                 variant="primary"
                             >
-                                Try again
+                                {t().common.action.tryAgain}
                             </Button>
                         </Box>
                     </Box>
                 ) : props.disconnectError ? (
-                    <Banner tone="danger" title="Pairing could not be removed">
+                    <Banner tone="danger" title={words.pairingNotRemoved}>
                         {props.disconnectError}
                     </Banner>
                 ) : null}
@@ -171,13 +173,15 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                                         size="small"
                                         variant="primary"
                                     >
-                                        {props.pairingDirectOnly ? "Show QR code" : "Connect phone"}
+                                        {props.pairingDirectOnly
+                                            ? words.showQr
+                                            : words.connectPhone}
                                     </Button>
                                 }
                                 description={
                                     props.pairingDirectOnly
-                                        ? "For the latest Happy phone app. Your Happy server link stays."
-                                        : "Scan a code with Happy on your phone"
+                                        ? words.directDescription
+                                        : words.scanDescription
                                 }
                                 icon={<IconTile ionicon="qr-code-outline" tone="green" />}
                                 label={pairingTitle}
@@ -193,11 +197,11 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                                 }
                                 description={
                                     props.status === "connected"
-                                        ? "Phones on your Happy account reach this computer from anywhere"
+                                        ? words.relayConnected
                                         : statusDetail(mobile.description, props)
                                 }
                                 icon={<IconTile ionicon="cloud-outline" tone="blue" />}
-                                label="Happy server"
+                                label={words.happyServer}
                             />
                         ) : null}
                         {props.direct}
@@ -217,16 +221,16 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                                 size="small"
                                 variant="danger"
                             >
-                                Disconnect
+                                {words.disconnect}
                             </Button>
                         }
                         description={
                             props.removesComputer
-                                ? "Removes this computer and its chats from the Happy server. History on this computer stays."
-                                : "Forgets this computer's pairing. Your account, phones and history stay."
+                                ? words.disconnectRemoves
+                                : words.disconnectForgets
                         }
                         icon={<IconTile icon="unlink" tone="red" />}
-                        label="Disconnect this computer"
+                        label={words.disconnectComputer}
                     />
                 </HappyAgentSettingsSection>
             ) : null}
@@ -257,81 +261,79 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
 }
 
 function mobileState(props: HappyAgentMobileSettingsProps): MobileState {
+    const words = t().settingsGeneral.mobile;
     switch (props.status) {
         case "loading":
             return {
-                label: "Checking…",
+                label: words.checking,
                 variant: "neutral",
-                description: "Reading the Happy Mobile connection from Happy Agent.",
+                description: words.checkingDescription,
             };
         case "unavailable":
             return {
-                label: "Unavailable",
+                label: words.unavailable,
                 variant: "neutral",
-                description: "This Happy Agent does not report Happy Mobile integration state.",
+                description: words.unavailableDescription,
             };
         case "disabled":
             return {
-                label: "Disabled",
+                label: words.disabled,
                 variant: "neutral",
-                description:
-                    "Happy Mobile integration is disabled in this Happy Agent installation.",
+                description: words.disabledDescription,
             };
         case "pairing":
             return {
-                label: "Waiting for phone",
+                label: words.waiting,
                 variant: "info",
-                description: "Waiting for a phone to scan the code.",
+                description: words.waitingDescription,
             };
         case "connected":
             return {
-                label: "Connected",
+                label: words.connected,
                 variant: "success",
-                description: "Live with Happy Mobile.",
+                description: words.connectedDescription,
             };
         case "connecting":
             return {
-                label: "Reconnecting",
+                label: words.reconnecting,
                 variant: "info",
-                description: "Connecting the saved pairing.",
+                description: words.reconnectingDescription,
             };
         case "disconnected":
             return props.configured === true
                 ? {
-                      label: "Offline — pairing saved",
+                      label: words.offline,
                       variant: "warning",
-                      description: "Paired, but not connected right now.",
+                      description: words.offlineDescription,
                   }
                 : props.configured === false
                   ? {
-                        label: "Not set up",
+                        label: words.notSetUp,
                         variant: "neutral",
-                        description: "No phone is paired yet.",
+                        description: words.notSetUpDescription,
                     }
                   : {
-                        label: "Checking…",
+                        label: words.checking,
                         variant: "neutral",
-                        description: "Reading whether this Happy Agent has a saved pairing.",
+                        description: words.checkingPairingDescription,
                     };
         case "failed":
             if (props.configured === true && props.removalIncomplete)
                 return {
-                    label: "Removal incomplete",
+                    label: words.removalIncomplete,
                     variant: "warning",
-                    description:
-                        "This computer is still linked but not connected while the removal is unfinished.",
+                    description: words.removalIncompleteDescription,
                 };
             return props.configured === true
                 ? {
-                      label: "Can't connect",
+                      label: words.cantConnect,
                       variant: "danger",
-                      description:
-                          "The pairing is saved, but Happy Agent could not connect to Happy Mobile.",
+                      description: words.cantConnectDescription,
                   }
                 : {
-                      label: "Not set up",
+                      label: words.notSetUp,
                       variant: "neutral",
-                      description: "The last pairing attempt did not finish.",
+                      description: words.lastAttemptDescription,
                   };
     }
 }
@@ -360,10 +362,9 @@ function statusDetail(description: string, props: HappyAgentMobileSettingsProps)
         parts.push(props.message);
     if (props.updatedAt !== undefined)
         parts.push(
-            `Last changed ${new Intl.DateTimeFormat(undefined, {
-                dateStyle: "medium",
-                timeStyle: "short",
-            }).format(props.updatedAt)}.`,
+            t().settingsGeneral.mobile.lastChanged({
+                date: formatDate(props.updatedAt, { dateStyle: "medium", timeStyle: "short" }),
+            }),
         );
     return parts.join(" ");
 }

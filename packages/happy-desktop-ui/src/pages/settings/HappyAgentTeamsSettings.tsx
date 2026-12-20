@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useRef, type ReactNode } from "react";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
@@ -45,18 +46,22 @@ export const HAPPY_AGENT_TEAM_PALETTE: readonly HappyAgentTeamColorName[] = [
     "pink",
 ];
 
-export const HAPPY_AGENT_TEAM_COLOR_LABEL: Readonly<Record<HappyAgentTeamColorName, string>> = {
-    gray: "Gray",
-    red: "Red",
-    orange: "Orange",
-    amber: "Amber",
-    green: "Green",
-    teal: "Teal",
-    blue: "Blue",
-    indigo: "Indigo",
-    purple: "Purple",
-    pink: "Pink",
-};
+export function happyAgentTeamColorLabel(color: HappyAgentTeamColorName): string {
+    const words = t().settingsGeneral.teams;
+    const labels: Readonly<Record<HappyAgentTeamColorName, string>> = {
+        gray: words.colorGray,
+        red: words.colorRed,
+        orange: words.colorOrange,
+        amber: words.colorAmber,
+        green: words.colorGreen,
+        teal: words.colorTeal,
+        blue: words.colorBlue,
+        indigo: words.colorIndigo,
+        purple: words.colorPurple,
+        pink: words.colorPink,
+    };
+    return labels[color];
+}
 
 /** A team's picture, or a tile in its colour under a group of people where it has none. */
 export function HappyAgentTeamMark(props: {
@@ -125,43 +130,45 @@ export interface HappyAgentTeamRow {
     readonly insideOf: readonly string[];
 }
 
-function peopleText(count: number): string {
-    return `${String(count)} ${count === 1 ? "person" : "people"}`;
-}
-
 function permissionsText(count: HappyAgentTeamRow["permissionCount"]): string {
-    if (count === "all") return "Every permission";
-    if (count === 0) return "No permissions";
-    return `${String(count)} ${count === 1 ? "permission" : "permissions"}`;
+    const words = t().settingsGeneral.teams;
+    if (count === "all") return words.everyPermission;
+    if (count === 0) return words.noPermissions;
+    return words.permissions({ count });
 }
 
 function countOf(team: HappyAgentTeamRow): string {
     const count = team.memberCount;
+    const words = t().settingsGeneral.teams;
     switch (team.kind) {
         case "members":
-            return "Everyone on the server";
+            return words.everyoneOnServer;
         case "shared_bots":
-            return `${String(count)} ${count === 1 ? "bot" : "bots"}`;
+            return words.bots({ count });
         case "external_users":
-            return `${String(count)} ${count === 1 ? "external user" : "external users"}`;
+            return words.externalUsers({ count });
         default:
-            return peopleText(count);
+            return words.people({ count });
     }
 }
 
 function teamMeta(team: HappyAgentTeamRow): string {
+    const words = t().settingsGeneral.teams;
+    const separator = t().settingsGeneral.list.separator;
     return [
         countOf(team),
-        policyOnly(team.kind) ? "Set by policies" : permissionsText(team.permissionCount),
-        ...(team.holds.length > 0 ? [`Holds ${team.holds.join(", ")}`] : []),
-        ...(team.insideOf.length > 0 ? [`Inside ${team.insideOf.join(", ")}`] : []),
+        policyOnly(team.kind) ? words.setByPolicies : permissionsText(team.permissionCount),
+        ...(team.holds.length > 0 ? [words.holds({ teams: team.holds.join(separator) })] : []),
+        ...(team.insideOf.length > 0
+            ? [words.inside({ teams: team.insideOf.join(separator) })]
+            : []),
     ].join(" · ");
 }
 
 /** The word beside a team's name that says it follows the server's people. */
 function HappyAgentTeamTag(props: { readonly kind: HappyAgentTeamKindView }) {
     if (props.kind === "custom") return null;
-    return <span className="happy-agent-teams__tag">Built in</span>;
+    return <span className="happy-agent-teams__tag">{t().settingsGeneral.teams.builtIn}</span>;
 }
 
 function HappyAgentTeamItem(props: {
@@ -216,9 +223,10 @@ export interface HappyAgentTeamsSettingsProps {
  * reads the same list with nothing to change.
  */
 export function HappyAgentTeamsSettings(props: HappyAgentTeamsSettingsProps) {
+    const words = t().settingsGeneral.teams;
     if (props.error)
         return (
-            <Banner tone="danger" title="Teams unavailable">
+            <Banner tone="danger" title={words.unavailable}>
                 {props.error}
             </Banner>
         );
@@ -226,20 +234,13 @@ export function HappyAgentTeamsSettings(props: HappyAgentTeamsSettingsProps) {
         return (
             <Box className="happy-agent-settings__pending">
                 <Spinner size={16} />
-                <span>Reading the teams…</span>
+                <span>{words.reading}</span>
             </Box>
         );
     return (
         <>
-            {props.manage ? null : (
-                <Banner tone="info">
-                    Only people whose teams may manage teams can change them.
-                </Banner>
-            )}
-            <HappyAgentSettingsSection
-                description="A person holds every permission of each team they are in. Owners hold everything, and everyone is in Members. A team can hold other teams, whose people are then in it too. Shared Bots and External Users follow the server's shared bots and mirrored people; policies say what they may do."
-                title="Teams"
-            >
+            {props.manage ? null : <Banner tone="info">{words.manageOnly}</Banner>}
+            <HappyAgentSettingsSection description={words.description} title={words.title}>
                 <Box className="happy-agent-teams__list" data-happy-desktop-ui="teams">
                     {props.teams.map((team) => (
                         <HappyAgentTeamItem key={team.id} onOpen={props.onTeamOpen} team={team} />
@@ -254,7 +255,7 @@ export function HappyAgentTeamsSettings(props: HappyAgentTeamsSettingsProps) {
                         size="small"
                         variant="secondary"
                     >
-                        Add team
+                        {words.addTeam}
                     </Button>
                 </Box>
             ) : null}
@@ -322,30 +323,38 @@ export interface HappyAgentTeamPageProps {
     onProfileOpen?: (personId: string) => void;
 }
 
-const PERMISSIONS_NOTE: Readonly<Record<HappyAgentTeamKindView, string>> = {
-    owners: "Owners hold every permission, always, those added later too.",
-    members: "Everyone on the server holds these.",
-    shared_bots: "What shared bots may do is set by policies.",
-    external_users: "What external users may do is set by policies.",
-    custom: "Everyone in this team holds these, the people in the teams inside it too.",
-};
+function permissionsNote(): Readonly<Record<HappyAgentTeamKindView, string>> {
+    const words = t().settingsGeneral.teams;
+    return {
+        owners: words.permissionsOwners,
+        members: words.permissionsMembers,
+        shared_bots: words.permissionsBots,
+        external_users: words.permissionsExternal,
+        custom: words.permissionsCustom,
+    };
+}
 
-const PEOPLE_TITLE: Readonly<Record<HappyAgentTeamKindView, string>> = {
-    owners: "People",
-    members: "People",
-    shared_bots: "Bots",
-    external_users: "External users",
-    custom: "People",
-};
+function peopleTitle(): Readonly<Record<HappyAgentTeamKindView, string>> {
+    const words = t().settingsGeneral.teams;
+    return {
+        owners: words.peopleTitle,
+        members: words.peopleTitle,
+        shared_bots: words.botsTitle,
+        external_users: words.externalTitle,
+        custom: words.peopleTitle,
+    };
+}
 
-const PEOPLE_NOTE: Readonly<Record<HappyAgentTeamKindView, string>> = {
-    owners: "Everyone whose owner flag is set. An owner gives the flag on Members.",
-    members: "Everyone on the server. Nobody adds or takes anyone out.",
-    shared_bots: "Every shared bot on the server. Sharing a bot puts it here.",
-    external_users:
-        "Everyone a plugin mirrors in from elsewhere, such as Slack or another Happy server, while enabled.",
-    custom: "The people in this team, directly or through a team inside it.",
-};
+function peopleNote(): Readonly<Record<HappyAgentTeamKindView, string>> {
+    const words = t().settingsGeneral.teams;
+    return {
+        owners: words.peopleOwners,
+        members: words.peopleMembers,
+        shared_bots: words.peopleBots,
+        external_users: words.peopleExternal,
+        custom: words.peopleCustom,
+    };
+}
 
 /** A row's Remove, held while another removal is on its way. */
 function HappyAgentTeamRemove(props: {
@@ -363,7 +372,7 @@ function HappyAgentTeamRemove(props: {
             size="small"
             variant="ghost"
         >
-            Remove
+            {t().common.action.remove}
         </Button>
     );
 }
@@ -381,6 +390,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
     const custom = team.kind === "custom";
     const busy = props.removing !== undefined;
     const peopleChange = props.manage && custom && props.peopleLocked === undefined;
+    const words = t().settingsGeneral.teams;
     return (
         <>
             <Box className="happy-agent-teams__header" data-happy-desktop-ui="team-header">
@@ -409,20 +419,20 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                     size="small"
                     variant="secondary"
                 >
-                    {props.manage ? "Edit details" : "Details"}
+                    {props.manage ? words.editDetails : words.details}
                 </Button>
             </Box>
             {props.error ? (
-                <Banner tone="danger" title="Not saved">
+                <Banner tone="danger" title={t().common.state.notSaved}>
                     {props.error}
                 </Banner>
             ) : null}
             <HappyAgentSettingsSection
-                description={PERMISSIONS_NOTE[team.kind]}
-                title="Permissions"
+                description={permissionsNote()[team.kind]}
+                title={words.permissionsHeading}
             >
                 {policyOnly(team.kind) ? (
-                    <Box className="happy-agent-teams__none">This team holds no permissions.</Box>
+                    <Box className="happy-agent-teams__none">{words.noPermissionsHeld}</Box>
                 ) : null}
                 {(policyOnly(team.kind) ? [] : props.permissions).map((permission) => (
                     <Box
@@ -434,7 +444,10 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                             <span className="happy-agent-teams__tool-name">{permission.id}</span>
                             <span className="happy-agent-teams__meta" data-wrap="">
                                 {permission.locked
-                                    ? `${permission.description} ${permission.locked}`
+                                    ? words.lockedDetail({
+                                          description: permission.description,
+                                          reason: permission.locked,
+                                      })
                                     : permission.description}
                             </span>
                         </span>
@@ -453,15 +466,15 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                                 className="happy-agent-teams__count"
                                 data-none={permission.held ? undefined : ""}
                             >
-                                {permission.held ? "Held" : "Not held"}
+                                {permission.held ? words.held : words.notHeld}
                             </span>
                         )}
                     </Box>
                 ))}
             </HappyAgentSettingsSection>
             <HappyAgentSettingsSection
-                description={PEOPLE_NOTE[team.kind]}
-                title={PEOPLE_TITLE[team.kind]}
+                description={peopleNote()[team.kind]}
+                title={peopleTitle()[team.kind]}
             >
                 {props.manage && custom && props.peopleLocked ? (
                     <Box className="happy-agent-teams__none">{props.peopleLocked}</Box>
@@ -469,10 +482,10 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                 {props.people === undefined ? (
                     <Box className="happy-agent-settings__pending">
                         <Spinner size={16} />
-                        <span>Reading who is in it…</span>
+                        <span>{words.readingPeople}</span>
                     </Box>
                 ) : props.people.length === 0 ? (
-                    <Box className="happy-agent-teams__none">Nobody is in this team yet.</Box>
+                    <Box className="happy-agent-teams__none">{words.nobody}</Box>
                 ) : (
                     props.people.map((person) => (
                         <Box
@@ -503,7 +516,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                             {peopleChange && person.direct ? (
                                 <HappyAgentTeamRemove
                                     busy={busy}
-                                    label={`Take ${person.name} out of ${team.name}`}
+                                    label={words.takeOut({ name: person.name, team: team.name })}
                                     loading={
                                         props.removing?.kind === "person" &&
                                         props.removing.id === person.id
@@ -523,18 +536,18 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                         size="small"
                         variant="secondary"
                     >
-                        Add people
+                        {words.addPeople}
                     </Button>
                 </Box>
             ) : null}
             {custom ? (
                 <>
                     <HappyAgentSettingsSection
-                        description="Everyone in these teams is in this team too, as their people change."
-                        title="Teams inside"
+                        description={words.teamsInsideDescription}
+                        title={words.teamsInside}
                     >
                         {props.nested.length === 0 ? (
-                            <Box className="happy-agent-teams__none">No teams inside it.</Box>
+                            <Box className="happy-agent-teams__none">{words.noTeamsInside}</Box>
                         ) : (
                             props.nested.map((nested) => (
                                 <Box
@@ -557,7 +570,10 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                                     {peopleChange ? (
                                         <HappyAgentTeamRemove
                                             busy={busy}
-                                            label={`Take ${nested.name} out of ${team.name}`}
+                                            label={words.takeOut({
+                                                name: nested.name,
+                                                team: team.name,
+                                            })}
                                             loading={
                                                 props.removing?.kind === "team" &&
                                                 props.removing.id === nested.id
@@ -577,7 +593,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                                 size="small"
                                 variant="secondary"
                             >
-                                Add teams
+                                {words.addTeams}
                             </Button>
                         </Box>
                     ) : null}
@@ -650,16 +666,18 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
     const close = (): void => {
         if (!busy) props.onClose();
     };
+    const words = t().settingsGeneral.teams;
+    const common = t().common;
     return (
         <ModalOverlay onDismiss={close}>
             <Modal
                 footer={
                     readOnly ? (
-                        <Button onClick={close}>Done</Button>
+                        <Button onClick={close}>{common.action.done}</Button>
                     ) : (
                         <>
                             <Button disabled={busy} onClick={close} variant="ghost">
-                                Cancel
+                                {common.action.cancel}
                             </Button>
                             <Button
                                 disabled={
@@ -671,29 +689,27 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                 loading={props.saving}
                                 onClick={props.onSave}
                             >
-                                {props.team ? "Save" : "Create team"}
+                                {props.team ? common.action.save : words.createTeam}
                             </Button>
                         </>
                     )
                 }
                 onClose={busy ? undefined : close}
                 size="large"
-                title={props.team ? (readOnly ? draft.name : "Edit details") : "New team"}
+                title={props.team ? (readOnly ? draft.name : words.editDetails) : words.newTeam}
             >
                 <Box className="happy-agent-teams__form" data-happy-desktop-ui="team-details">
                     {props.error ? (
-                        <Banner tone="danger" title="Not saved">
+                        <Banner tone="danger" title={common.state.notSaved}>
                             {props.error}
                         </Banner>
                     ) : null}
                     <HappyAgentTeamField
-                        label="Picture"
+                        label={words.picture}
                         {...(readOnly
                             ? {}
                             : {
-                                  hint: props.team
-                                      ? "PNG, JPEG, WebP or GIF, up to 8 MB. Without one it shows its colour."
-                                      : "Add a picture once the team is created. Until then it shows its colour.",
+                                  hint: props.team ? words.pictureHint : words.pictureLaterHint,
                               })}
                     >
                         <Box className="happy-agent-teams__picture">
@@ -714,7 +730,7 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                         size="small"
                                         variant="secondary"
                                     >
-                                        {props.team.imageUrl ? "Replace" : "Upload"}
+                                        {props.team.imageUrl ? words.replace : words.upload}
                                     </Button>
                                     {props.team.imageUrl ? (
                                         <Button
@@ -723,7 +739,7 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                             size="small"
                                             variant="ghost"
                                         >
-                                            Remove
+                                            {common.action.remove}
                                         </Button>
                                     ) : null}
                                     <input
@@ -744,15 +760,15 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                     </HappyAgentTeamField>
                     {readOnly ? (
                         <>
-                            <HappyAgentTeamField label="Description">
+                            <HappyAgentTeamField label={common.word.description}>
                                 <span className="happy-agent-teams__value" data-wrap="">
-                                    {draft.description || "No description"}
+                                    {draft.description || words.noDescription}
                                 </span>
                             </HappyAgentTeamField>
-                            <HappyAgentTeamField label="Colour">
+                            <HappyAgentTeamField label={words.colour}>
                                 <span className="happy-agent-teams__color" data-color={draft.color}>
                                     <span className="happy-agent-teams__swatch-dot" />
-                                    {HAPPY_AGENT_TEAM_COLOR_LABEL[draft.color]}
+                                    {happyAgentTeamColorLabel(draft.color)}
                                 </span>
                             </HappyAgentTeamField>
                         </>
@@ -760,8 +776,8 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                         <>
                             {fixedName ? (
                                 <HappyAgentTeamField
-                                    hint="Owners and Members keep their names."
-                                    label="Name"
+                                    hint={words.fixedNameHint}
+                                    label={common.word.name}
                                 >
                                     <span className="happy-agent-teams__value">{draft.name}</span>
                                 </HappyAgentTeamField>
@@ -769,10 +785,10 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                 <TextField
                                     disabled={props.saving}
                                     fullWidth
-                                    label="Name"
+                                    label={common.word.name}
                                     onSubmit={props.onSave}
                                     onValueChange={props.onNameChange}
-                                    placeholder="Design"
+                                    placeholder={words.namePlaceholder}
                                     value={draft.name}
                                 />
                             )}
@@ -781,33 +797,36 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                 fullWidth
                                 {...(tooLong
                                     ? {
-                                          error: `${String(draft.description.length)} of ${String(HAPPY_AGENT_TEAM_DESCRIPTION_LIMIT)} characters. Shorten it to save.`,
+                                          error: words.tooLong({
+                                              length: String(draft.description.length),
+                                              limit: String(HAPPY_AGENT_TEAM_DESCRIPTION_LIMIT),
+                                          }),
                                       }
                                     : {})}
-                                label="Description"
+                                label={common.word.description}
                                 multiline
                                 onValueChange={props.onDescriptionChange}
-                                placeholder="Who is in it, and what they work on"
+                                placeholder={words.descriptionPlaceholder}
                                 rows={3}
                                 value={draft.description}
                             />
-                            <HappyAgentTeamField label="Colour">
+                            <HappyAgentTeamField label={words.colour}>
                                 <Box
-                                    aria-label="Colour"
+                                    aria-label={words.colour}
                                     className="happy-agent-teams__swatches"
                                     role="radiogroup"
                                 >
                                     {HAPPY_AGENT_TEAM_PALETTE.map((color) => (
                                         <button
                                             aria-checked={draft.color === color}
-                                            aria-label={HAPPY_AGENT_TEAM_COLOR_LABEL[color]}
+                                            aria-label={happyAgentTeamColorLabel(color)}
                                             className="happy-agent-teams__swatch"
                                             data-color={color}
                                             disabled={props.saving}
                                             key={color}
                                             onClick={() => props.onColorChange(color)}
                                             role="radio"
-                                            title={HAPPY_AGENT_TEAM_COLOR_LABEL[color]}
+                                            title={happyAgentTeamColorLabel(color)}
                                             type="button"
                                         >
                                             <span className="happy-agent-teams__swatch-dot" />
@@ -821,11 +840,10 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                         <Box className="happy-agent-teams__danger">
                             <span className="happy-agent-teams__text">
                                 <span className="happy-agent-teams__field-label">
-                                    Delete this team
+                                    {words.deleteTeam}
                                 </span>
                                 <span className="happy-agent-teams__note">
-                                    {props.team.deleteLocked ??
-                                        "Its people lose what it gave them, and it leaves every team, vault and secret that lists it."}
+                                    {props.team.deleteLocked ?? words.deleteNote}
                                 </span>
                             </span>
                             <Button
@@ -834,7 +852,7 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                 size="small"
                                 variant="danger"
                             >
-                                Delete…
+                                {words.deleteEllipsis}
                             </Button>
                         </Box>
                     )}
@@ -869,18 +887,16 @@ export interface HappyAgentTeamPickDialogProps {
     onClose: () => void;
 }
 
-const TEAM_PICK_TEXT = {
-    people: {
-        title: "Add people",
-        search: "Search people",
-        none: "Everyone on the server is in this team already.",
-    },
-    teams: {
-        title: "Add teams",
-        search: "Search teams",
-        none: "Every team is inside this one already.",
-    },
-} as const;
+function teamPickText(kind: HappyAgentTeamPickDialogProps["kind"]): {
+    readonly title: string;
+    readonly search: string;
+    readonly none: string;
+} {
+    const words = t().settingsGeneral.teams;
+    return kind === "people"
+        ? { title: words.addPeople, search: words.searchPeople, none: words.peopleNone }
+        : { title: words.addTeams, search: words.searchTeams, none: words.teamsNone };
+}
 
 /**
  * Puts several people, or several teams, in a team at once: a searchable
@@ -895,7 +911,8 @@ export function HappyAgentTeamPickDialog(props: HappyAgentTeamPickDialogProps) {
             candidate.name.toLowerCase().includes(query) ||
             candidate.detail?.toLowerCase().includes(query) === true,
     );
-    const text = TEAM_PICK_TEXT[props.kind];
+    const text = teamPickText(props.kind);
+    const words = t().settingsGeneral.teams;
     const close = (): void => {
         if (!props.saving) props.onClose();
     };
@@ -906,10 +923,10 @@ export function HappyAgentTeamPickDialog(props: HappyAgentTeamPickDialogProps) {
                 footer={
                     <>
                         <Button disabled={props.saving} onClick={close} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button disabled={count === 0} loading={props.saving} onClick={props.onAdd}>
-                            {count === 0 ? "Add" : `Add ${String(count)}`}
+                            {count === 0 ? t().common.action.add : words.addCount({ count })}
                         </Button>
                     </>
                 }
@@ -929,7 +946,7 @@ export function HappyAgentTeamPickDialog(props: HappyAgentTeamPickDialogProps) {
             >
                 <Box className="happy-agent-teams__form" data-happy-desktop-ui="team-pick">
                     {props.error ? (
-                        <Banner tone="danger" title="Not added">
+                        <Banner tone="danger" title={words.notAdded}>
                             {props.error}
                         </Banner>
                     ) : null}
@@ -937,7 +954,7 @@ export function HappyAgentTeamPickDialog(props: HappyAgentTeamPickDialogProps) {
                         <Box className="happy-agent-teams__none">
                             {props.candidates.length === 0
                                 ? text.none
-                                : `Nothing matches “${props.query.trim()}”.`}
+                                : words.noMatch({ query: props.query.trim() })}
                         </Box>
                     ) : (
                         <Box className="happy-agent-teams__picks">
@@ -1017,35 +1034,33 @@ export interface HappyAgentTeamDeleteDialogProps {
 /** Confirms deleting a custom team. */
 export function HappyAgentTeamDeleteDialog(props: HappyAgentTeamDeleteDialogProps) {
     const close = props.deleting ? undefined : props.onClose;
+    const words = t().settingsGeneral.teams;
     return (
         <ModalOverlay onDismiss={close}>
             <Modal
                 footer={
                     <>
                         <Button disabled={props.deleting} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button loading={props.deleting} onClick={props.onDelete} variant="danger">
-                            Delete team
+                            {words.deleteConfirm}
                         </Button>
                     </>
                 }
                 icon="trash"
                 onClose={close}
                 size="small"
-                title={`Delete ${props.name}?`}
+                title={words.deleteTitle({ name: props.name })}
                 tone="danger"
             >
                 <Box className="happy-agent-teams__form" data-happy-desktop-ui="team-delete">
                     {props.error ? (
-                        <Banner tone="danger" title="Not deleted">
+                        <Banner tone="danger" title={words.notDeleted}>
                             {props.error}
                         </Banner>
                     ) : (
-                        <p className="happy-agent-teams__note">
-                            Its people lose what it gave them. It leaves every team, vault and
-                            secret that lists it.
-                        </p>
+                        <p className="happy-agent-teams__note">{words.deleteDialogNote}</p>
                     )}
                 </Box>
             </Modal>
@@ -1090,31 +1105,26 @@ export function HappyAgentTeamsChoiceFields(props: HappyAgentTeamsChoiceFieldsPr
                 ? props.chosen.filter((entry) => entry !== id)
                 : [...props.chosen, id],
         );
+    const words = t().settingsGeneral.teams;
     return (
         <Box className="happy-agent-teams__form" data-happy-desktop-ui="teams-choice">
             <Box className="happy-agent-teams__toggle">
                 <span className="happy-agent-teams__text">
-                    <span className="happy-agent-teams__field-label">Owner</span>
+                    <span className="happy-agent-teams__field-label">{words.owner}</span>
                     <span className="happy-agent-teams__note">
-                        {props.ownerLocked ??
-                            "Owners hold every permission and manage the server itself."}
+                        {props.ownerLocked ?? words.ownerNote}
                     </span>
                 </span>
                 <Switch
-                    aria-label="Owner"
+                    aria-label={words.owner}
                     checked={props.owner}
                     disabled={props.disabled === true || props.ownerLocked !== undefined}
                     onChange={props.onOwnerChange}
                 />
             </Box>
-            <HappyAgentTeamField
-                hint="Everyone is in Members, which needs no choosing."
-                label="Teams"
-            >
+            <HappyAgentTeamField hint={words.teamsHint} label={words.title}>
                 {props.teams.length === 0 ? (
-                    <Box className="happy-agent-teams__none">
-                        This server has no teams of its own yet.
-                    </Box>
+                    <Box className="happy-agent-teams__none">{words.noTeams}</Box>
                 ) : (
                     <Box className="happy-agent-teams__picks">
                         {props.teams.map((team) => {

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -21,15 +22,16 @@ export interface HappyAgentDangerSettingsProps {
  */
 export function HappyAgentDangerSettings(props: HappyAgentDangerSettingsProps) {
     const [confirming, setConfirming] = useState(false);
+    const words = t().settingsGeneral.danger;
     return (
         <>
             <HappyAgentSettingsSection
-                description="Everyone loses access, and its agents, tasks and files are deleted after a short grace period."
-                title="Delete this server"
+                description={words.deleteServerDescription}
+                title={words.deleteServer}
             >
                 <Box className="happy-agent-members__actions">
                     <Button onClick={() => setConfirming(true)} size="small" variant="danger">
-                        Delete this server
+                        {words.deleteServer}
                     </Button>
                 </Box>
             </HappyAgentSettingsSection>
@@ -65,6 +67,7 @@ function HappyAgentDeleteServerDialog(props: {
             },
         );
     };
+    const words = t().settingsGeneral.danger;
     return (
         <ModalOverlay
             onDismiss={() => {
@@ -75,35 +78,32 @@ function HappyAgentDeleteServerDialog(props: {
                 footer={
                     <>
                         <Button disabled={busy} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button disabled={!ready} loading={busy} onClick={submit} variant="danger">
-                            Delete server
+                            {words.deleteConfirm}
                         </Button>
                     </>
                 }
                 onClose={busy ? undefined : props.onClose}
                 size="small"
-                title={`Delete @${props.serverName}?`}
+                title={words.deleteTitle({ name: props.serverName })}
                 tone="danger"
             >
                 <Box className="happy-agent-members__confirm">
-                    <p>
-                        Everyone loses access, and its agents, tasks and files are deleted after a
-                        short grace period.
-                    </p>
+                    <p>{words.deleteServerDescription}</p>
                     <TextField
                         autoFocus
                         disabled={busy}
                         fullWidth
-                        label="Type the server's name to confirm"
+                        label={words.typeName}
                         onSubmit={submit}
                         onValueChange={setTyped}
                         placeholder={props.serverName}
                         value={typed}
                     />
                     {error ? (
-                        <Banner tone="danger" title="Not deleted">
+                        <Banner tone="danger" title={words.notDeleted}>
                             {error}
                         </Banner>
                     ) : null}

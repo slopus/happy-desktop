@@ -158,14 +158,17 @@ export type HappyAgentGeneralSettingsProps = {
     onPermissionModeChange: (mode: HappyAgentPermissionMode) => void;
 };
 
-const keepAwakeOptions = SIDEBAR_KEEP_AWAKE_OPTIONS.map(({ mode, label }) => ({
-    value: mode,
-    label,
-}));
+function keepAwakeOptions() {
+    return SIDEBAR_KEEP_AWAKE_OPTIONS.map(({ mode, label }) => ({
+        value: mode,
+        label,
+    }));
+}
 
 function statusBarRow(
     id: string,
     label: string,
+    ariaLabel: string,
     shown: boolean,
     onChange: (shown: boolean) => void,
 ) {
@@ -173,7 +176,7 @@ function statusBarRow(
         <FormRow
             control={
                 <Switch
-                    aria-label={`Show ${id} in status bar`}
+                    aria-label={ariaLabel}
                     checked={shown}
                     id={`happy-agent-settings-status-bar-${id}`}
                     onChange={onChange}
@@ -186,32 +189,47 @@ function statusBarRow(
     );
 }
 
-const scrollbarSegments = [
-    { value: "automatic", label: "Automatic" },
-    { value: "always", label: "Always visible" },
-];
+function scrollbarSegments() {
+    const words = t().settingsGeneral.general;
+    return [
+        { value: "automatic", label: words.scrollbarAutomatic },
+        { value: "always", label: words.scrollbarAlways },
+    ];
+}
 
-const completionSoundSegments = [
-    { value: "always", label: "Always" },
-    { value: "focused", label: "When focused" },
-    { value: "never", label: "Never" },
-];
+function completionSoundSegments() {
+    const words = t().settingsGeneral.general;
+    return [
+        { value: "always", label: words.soundAlways },
+        { value: "focused", label: words.soundWhenFocused },
+        { value: "never", label: words.soundNever },
+    ];
+}
 
-const messageSoundSegments = [
-    { value: "always", label: "Always" },
-    { value: "unfocused", label: "When not focused" },
-    { value: "never", label: "Never" },
-];
+function messageSoundSegments() {
+    const words = t().settingsGeneral.general;
+    return [
+        { value: "always", label: words.soundAlways },
+        { value: "unfocused", label: words.soundWhenNotFocused },
+        { value: "never", label: words.soundNever },
+    ];
+}
 
-const newSessionStartSegments = [
-    { value: "lastStarted", label: "Last session" },
-    { value: "default", label: "Default model" },
-];
+function newSessionStartSegments() {
+    const words = t().settingsGeneral.general;
+    return [
+        { value: "lastStarted", label: words.startLastSession },
+        { value: "default", label: words.startDefaultModel },
+    ];
+}
 
-const linkOpenSegments = [
-    { value: "panel", label: "Side panel" },
-    { value: "browser", label: "Browser" },
-];
+function linkOpenSegments() {
+    const words = t().settingsGeneral.general;
+    return [
+        { value: "panel", label: words.linkSidePanel },
+        { value: "browser", label: words.linkBrowser },
+    ];
+}
 
 /** The language picker: the platform's language first, then each language by its own name. */
 function languageRow(language: NonNullable<HappyAgentGeneralSettingsProps["language"]>) {
@@ -252,26 +270,27 @@ function languageRow(language: NonNullable<HappyAgentGeneralSettingsProps["langu
  */
 export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps) {
     const appearanceOptions = sidebarThemeOptions(props.appearanceModes, props.appearanceThemes);
+    const words = t().settingsGeneral.general;
     return (
         <>
             {props.error ? (
-                <Banner tone="danger" title="Models unavailable">
+                <Banner tone="danger" title={words.modelsUnavailable}>
                     {props.error}
                 </Banner>
             ) : null}
             {props.unavailable ? (
-                <Banner tone="neutral" title="Happy Agent reconnecting">
+                <Banner tone="neutral" title={words.reconnecting}>
                     {props.unavailable}
                 </Banner>
             ) : null}
-            <HappyAgentSettingsSection title="Appearance">
+            <HappyAgentSettingsSection title={words.appearance}>
                 {props.language ? languageRow(props.language) : null}
                 <FormRow
                     control={
                         props.appearanceThemes !== undefined &&
                         props.appearanceThemes.length > 0 ? (
                             <Select
-                                aria-label="Theme"
+                                aria-label={words.theme}
                                 onValueChange={(value) =>
                                     props.onAppearanceChange(value as HappyAgentAppearanceChoice)
                                 }
@@ -297,29 +316,30 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         )
                     }
                     {...(props.appearanceSource ? { description: props.appearanceSource } : {})}
-                    label="Theme"
+                    label={words.theme}
                 />
                 {props.appearanceDeviceOnly !== undefined &&
                 props.onAppearanceDeviceOnlyChange !== undefined ? (
                     <FormRow
                         control={
                             <Switch
-                                aria-label="Only on this device"
+                                aria-label={words.deviceOnly}
                                 checked={props.appearanceDeviceOnly}
                                 id="happy-agent-settings-theme-device-only"
                                 onChange={props.onAppearanceDeviceOnlyChange}
                                 size="small"
                             />
                         }
-                        description="Your other devices keep their own theme"
+                        description={words.deviceOnlyDescription}
                         htmlFor="happy-agent-settings-theme-device-only"
-                        label="Only on this device"
+                        label={words.deviceOnly}
                     />
                 ) : null}
                 {props.statusBar
                     ? statusBarRow(
                           "theme",
-                          "Theme switch in status bar",
+                          words.themeInStatusBar,
+                          words.showThemeInStatusBar,
                           props.statusBar.themeShown,
                           props.statusBar.onThemeShownChange,
                       )
@@ -332,137 +352,138 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                                     value as HappyAgentScrollbarVisibilityChoice,
                                 )
                             }
-                            segments={scrollbarSegments}
+                            segments={scrollbarSegments()}
                             size="small"
                             value={props.scrollbarVisibility}
                         />
                     }
-                    description="Automatic hides them two seconds after scrolling stops"
-                    label="Scrollbars"
+                    description={words.scrollbarsDescription}
+                    label={words.scrollbars}
                 />
                 <FormRow
                     control={
                         <Switch
-                            aria-label="Shimmer active titles"
+                            aria-label={words.shimmer}
                             checked={props.titleShimmerEnabled}
                             id="happy-agent-settings-title-shimmer"
                             onChange={props.onTitleShimmerChange}
                             size="small"
                         />
                     }
-                    description="Animate running session, project, and workspace names"
+                    description={words.shimmerDescription}
                     htmlFor="happy-agent-settings-title-shimmer"
-                    label="Shimmer active titles"
+                    label={words.shimmer}
                 />
                 {props.onAvatarsAnimatedChange ? (
                     <FormRow
                         control={
                             <Switch
-                                aria-label="Animated avatars"
+                                aria-label={words.avatarsAnimated}
                                 checked={props.avatarsAnimated === true}
                                 id="happy-agent-settings-avatars-animated"
                                 onChange={props.onAvatarsAnimatedChange}
                                 size="small"
                             />
                         }
-                        description="Avatars without a picture move. Uses more CPU, GPU, and battery."
+                        description={words.avatarsAnimatedDescription}
                         htmlFor="happy-agent-settings-avatars-animated"
-                        label="Animated avatars"
+                        label={words.avatarsAnimated}
                     />
                 ) : null}
                 {props.onToolCallsGroupedChange ? (
                     <FormRow
                         control={
                             <Switch
-                                aria-label="Group tool calls"
+                                aria-label={words.toolCallsGrouped}
                                 checked={props.toolCallsGrouped === true}
                                 id="happy-agent-settings-tool-calls-grouped"
                                 onChange={props.onToolCallsGroupedChange}
                                 size="small"
                             />
                         }
-                        description="A run of tool calls is one line in the chat, and so is an answered question."
+                        description={words.toolCallsGroupedDescription}
                         htmlFor="happy-agent-settings-tool-calls-grouped"
-                        label="Group tool calls"
+                        label={words.toolCallsGrouped}
                     />
                 ) : null}
                 {props.onProjectsHiddenChange ? (
                     <FormRow
                         control={
                             <Switch
-                                aria-label="Hide projects"
+                                aria-label={words.projectsHidden}
                                 checked={props.projectsHidden === true}
                                 id="happy-agent-settings-projects-hidden"
                                 onChange={props.onProjectsHiddenChange}
                                 size="small"
                             />
                         }
-                        description="Leave Projects out of the sidebar on every connection. Bots and tasks stay."
+                        description={words.projectsHiddenDescription}
                         htmlFor="happy-agent-settings-projects-hidden"
-                        label="Hide projects"
+                        label={words.projectsHidden}
                     />
                 ) : null}
                 {props.onSubtasksHiddenChange ? (
                     <FormRow
                         control={
                             <Switch
-                                aria-label="Hide subtasks"
+                                aria-label={words.subtasksHidden}
                                 checked={props.subtasksHidden === true}
                                 id="happy-agent-settings-subtasks-hidden"
                                 onChange={props.onSubtasksHiddenChange}
                                 size="small"
                             />
                         }
-                        description="Leave subtasks out of the sidebar, its folders and Recent. They stay in their task's list, in search and in links. Saved to your account."
+                        description={words.subtasksHiddenDescription}
                         htmlFor="happy-agent-settings-subtasks-hidden"
-                        label="Hide subtasks"
+                        label={words.subtasksHidden}
                     />
                 ) : null}
             </HappyAgentSettingsSection>
             {props.onSendReceiptsChange ? (
-                <HappyAgentSettingsSection title="Privacy">
+                <HappyAgentSettingsSection title={words.privacy}>
                     <FormRow
                         control={
                             <Switch
-                                aria-label="Send read receipts"
+                                aria-label={words.sendReceipts}
                                 checked={props.sendReceipts === true}
                                 id="happy-agent-settings-send-receipts"
                                 onChange={props.onSendReceiptsChange}
                                 size="small"
                             />
                         }
-                        description="Let others see when you have read their messages. Turned off, nobody sees what you read; you still see who read yours. Saved to your account."
+                        description={words.sendReceiptsDescription}
                         htmlFor="happy-agent-settings-send-receipts"
-                        label="Send read receipts"
+                        label={words.sendReceipts}
                     />
                 </HappyAgentSettingsSection>
             ) : null}
             {props.keepAwake && props.onKeepAwakeChange ? (
-                <HappyAgentSettingsSection title="Keep awake">
+                <HappyAgentSettingsSection title={words.keepAwake}>
                     <FormRow
                         control={
                             <Box width={280}>
                                 <Select
-                                    aria-label="Keep computer awake"
+                                    aria-label={words.keepComputerAwake}
                                     fullWidth
                                     id="happy-agent-settings-keep-awake"
                                     onValueChange={(value) =>
                                         props.onKeepAwakeChange?.(value as SidebarKeepAwakeMode)
                                     }
-                                    options={keepAwakeOptions}
+                                    options={keepAwakeOptions()}
                                     size="small"
                                     value={props.keepAwake}
                                 />
                             </Box>
                         }
-                        description="Only agents on this computer count. The display can still sleep."
+                        description={words.keepComputerAwakeDescription}
                         htmlFor="happy-agent-settings-keep-awake"
-                        label="Keep computer awake"
+                        label={words.keepComputerAwake}
                     />
                     {props.statusBar
                         ? statusBarRow(
                               "keep-awake",
-                              "Keep-awake switch in status bar",
+                              words.keepAwakeInStatusBar,
+                              words.showKeepAwakeInStatusBar,
                               props.statusBar.keepAwakeShown,
                               props.statusBar.onKeepAwakeShownChange,
                           )
@@ -473,108 +494,108 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
             (props.messageSound && props.onMessageSoundChange) ||
             props.onDockBadgeShownChange ||
             props.onSubtaskUnreadShownChange ? (
-                <HappyAgentSettingsSection title="Notifications">
+                <HappyAgentSettingsSection title={words.notifications}>
                     {props.completionSound && props.onCompletionSoundChange ? (
                         <FormRow
                             control={
                                 <SegmentedControl
-                                    aria-label="Completion sound"
+                                    aria-label={words.completionSound}
                                     onChange={(value) =>
                                         props.onCompletionSoundChange?.(
                                             value as HappyAgentCompletionSound,
                                         )
                                     }
-                                    segments={completionSoundSegments}
+                                    segments={completionSoundSegments()}
                                     size="small"
                                     value={props.completionSound}
                                 />
                             }
-                            description="Plays when a conversation finishes. Saved per connection."
-                            label="Completion sound"
+                            description={words.completionSoundDescription}
+                            label={words.completionSound}
                         />
                     ) : null}
                     {props.messageSound && props.onMessageSoundChange ? (
                         <FormRow
                             control={
                                 <SegmentedControl
-                                    aria-label="Message sound"
+                                    aria-label={words.messageSound}
                                     onChange={(value) =>
                                         props.onMessageSoundChange?.(
                                             value as HappyAgentMessageSound,
                                         )
                                     }
-                                    segments={messageSoundSegments}
+                                    segments={messageSoundSegments()}
                                     size="small"
                                     value={props.messageSound}
                                 />
                             }
-                            description="Plays when someone writes in a channel or direct message that notifies you. Never for the conversation you are reading. Saved per connection."
-                            label="Message sound"
+                            description={words.messageSoundDescription}
+                            label={words.messageSound}
                         />
                     ) : null}
                     {props.onDockBadgeShownChange ? (
                         <FormRow
                             control={
                                 <Switch
-                                    aria-label="Unread badge"
+                                    aria-label={words.unreadBadge}
                                     checked={props.dockBadgeShown === true}
                                     id="happy-agent-settings-dock-badge"
                                     onChange={props.onDockBadgeShownChange}
                                     size="small"
                                 />
                             }
-                            description="Count your bots and joined tasks with unread replies on the app icon. Subtasks count only while their dots are on."
+                            description={words.unreadBadgeDescription}
                             htmlFor="happy-agent-settings-dock-badge"
-                            label="Unread badge"
+                            label={words.unreadBadge}
                         />
                     ) : null}
                     {props.onSubtaskUnreadShownChange ? (
                         <FormRow
                             control={
                                 <Switch
-                                    aria-label="Unread dots on subtasks"
+                                    aria-label={words.subtaskUnread}
                                     checked={props.subtaskUnreadShown === true}
                                     id="happy-agent-settings-subtask-unread"
                                     onChange={props.onSubtaskUnreadShownChange}
                                     size="small"
                                 />
                             }
-                            description="Mark subtasks with unread replies in the sidebar and count them toward the badge."
+                            description={words.subtaskUnreadDescription}
                             htmlFor="happy-agent-settings-subtask-unread"
-                            label="Unread dots on subtasks"
+                            label={words.subtaskUnread}
                         />
                     ) : null}
                 </HappyAgentSettingsSection>
             ) : null}
-            <HappyAgentSettingsSection title="Links">
+            <HappyAgentSettingsSection title={words.links}>
                 <FormRow
                     control={
                         <SegmentedControl
-                            aria-label="Open links in"
+                            aria-label={words.openLinksIn}
                             onChange={(value) =>
                                 props.onLinkOpenPlacementChange(
                                     value as HappyAgentLinkOpenPlacementChoice,
                                 )
                             }
-                            segments={linkOpenSegments}
+                            segments={linkOpenSegments()}
                             size="small"
                             value={props.linkOpenPlacement}
                         />
                     }
-                    description="A link's own menu can always open it the other way"
-                    label="Open links in"
+                    description={words.openLinksInDescription}
+                    label={words.openLinksIn}
                 />
             </HappyAgentSettingsSection>
             <HappyAgentSettingsSection
-                description="Saved to your account, so they follow you across devices."
-                title="New sessions"
+                description={words.newSessionsDescription}
+                title={words.newSessions}
             >
                 {props.onNewSessionStartChange ? (
                     <>
                         <FormRow
                             control={
                                 <SegmentedControl
-                                    aria-label="New sessions start on"
+                                    aria-label={words.newSessionsStartOn}
                                     data-testid="happy-agent-settings-new-session-start"
                                     disabled={props.unavailable !== undefined}
                                     onChange={(value) =>
@@ -582,24 +603,24 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                                             value as HappyAgentNewSessionStart,
                                         )
                                     }
-                                    segments={newSessionStartSegments}
+                                    segments={newSessionStartSegments()}
                                     size="small"
                                     value={props.newSessionStart}
                                 />
                             }
                             description={
                                 props.newSessionStart === "lastStarted"
-                                    ? "The model and effort of the last session you started"
-                                    : "The model and effort chosen below"
+                                    ? words.startLastSessionDescription
+                                    : words.startDefaultModelDescription
                             }
-                            label="New sessions start on"
+                            label={words.newSessionsStartOn}
                         />
                         <FormRow
                             control={
                                 props.loading ? (
                                     <Box className="happy-agent-settings__pending">
                                         <Spinner size={16} />
-                                        <span>Reading the model catalog…</span>
+                                        <span>{words.readingCatalog}</span>
                                     </Box>
                                 ) : props.defaultModel ? (
                                     <ComposerModelControl
@@ -614,10 +635,10 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                             }
                             description={
                                 props.newSessionStart === "lastStarted"
-                                    ? "Follows the last session you started, on the account you last picked"
-                                    : "Runs on the account you last picked in a chat"
+                                    ? words.defaultModelFollowsDescription
+                                    : words.defaultModelDescription
                             }
-                            label="Default model"
+                            label={words.defaultModel}
                         />
                     </>
                 ) : null}
@@ -639,8 +660,8 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                             variant="ghost"
                         />
                     }
-                    description="What a new session may do without asking"
-                    label="Default access mode"
+                    description={words.defaultAccessDescription}
+                    label={words.defaultAccess}
                 />
             </HappyAgentSettingsSection>
             {props.versions ? <HappyAgentVersionsSettings {...props.versions} /> : null}

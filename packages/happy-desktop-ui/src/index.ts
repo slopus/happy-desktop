@@ -1619,12 +1619,12 @@ export {
     type HappyAgentMembersSettingsProps,
 } from "./pages/settings/HappyAgentMembersSettings";
 export {
-    HAPPY_AGENT_TEAM_COLOR_LABEL,
     HAPPY_AGENT_TEAM_DESCRIPTION_LIMIT,
     HAPPY_AGENT_TEAM_PALETTE,
     HappyAgentTeamDeleteDialog,
     HappyAgentTeamDetailsDialog,
     HappyAgentTeamMark,
+    happyAgentTeamColorLabel,
     HappyAgentTeamPage,
     HappyAgentTeamPickDialog,
     HappyAgentTeamsChoiceFields,

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { APP_SHELL_SIDEBAR_DEFAULT_WIDTH, AppShell } from "../../AppShell";
 import { Box } from "../../Box";
@@ -107,7 +108,10 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
     const [categoriesShown, setCategoriesShown] = useState(props.defaultCategoriesShown ?? false);
     // A single pane leads back to the categories from a category's own page.
     const back = props.onBack ?? (single ? (): void => setCategoriesShown(true) : undefined);
-    const backLabel = props.onBack ? `Back to ${categoryLabel(props)}` : "Back to settings";
+    const words = t().settingsGeneral.shell;
+    const backLabel = props.onBack
+        ? words.backTo({ name: categoryLabel(props) })
+        : words.backToSettings;
     const tile = (
         <IconTile
             className="happy-agent-settings__heading-tile"
@@ -127,7 +131,7 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                 props.onCategorySelect(id);
             }}
             sections={categorySections(props.categories)}
-            title="Settings"
+            title={t().common.word.settings}
             titleChevron={false}
         />
     );
@@ -140,7 +144,7 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                 title={
                     props.titleInBody ? undefined : props.parent ? (
                         <nav
-                            aria-label="Breadcrumb"
+                            aria-label={words.breadcrumb}
                             className="happy-agent-settings__heading"
                             data-crumb=""
                         >
@@ -339,7 +343,7 @@ function activeCategory(
 }
 
 function categoryLabel(props: HappyAgentSettingsShellProps): string {
-    return activeCategory(props)?.label ?? "Settings";
+    return activeCategory(props)?.label ?? t().common.word.settings;
 }
 
 export interface HappyAgentSettingsSectionProps {

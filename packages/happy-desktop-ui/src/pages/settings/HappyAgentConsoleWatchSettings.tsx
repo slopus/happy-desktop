@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { FormRow } from "../../FormRow";
 import { Switch } from "../../Switch";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
@@ -14,24 +15,22 @@ const CONTROL_ID = "happy-agent-settings-console-watch";
  * the window is observed; on, console errors and warnings are counted there.
  */
 export function HappyAgentConsoleWatchSettings(props: HappyAgentConsoleWatchSettingsProps) {
+    const words = t().settingsGeneral.consoleWatch;
     return (
-        <HappyAgentSettingsSection
-            description="Preview builds only. Off, nothing is observed."
-            title="Console"
-        >
+        <HappyAgentSettingsSection description={words.description} title={words.title}>
             <FormRow
                 control={
                     <Switch
-                        aria-label="Show console errors in the status bar"
+                        aria-label={words.show}
                         checked={props.enabled}
                         id={CONTROL_ID}
                         onChange={props.onEnabledChange}
                         size="small"
                     />
                 }
-                description="Counts console errors, warnings, uncaught errors and failed requests in this window"
+                description={words.showDescription}
                 htmlFor={CONTROL_ID}
-                label="Show console errors in the status bar"
+                label={words.show}
             />
         </HappyAgentSettingsSection>
     );

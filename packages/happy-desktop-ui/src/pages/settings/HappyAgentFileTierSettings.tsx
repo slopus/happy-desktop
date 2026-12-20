@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -49,10 +50,11 @@ export function HappyAgentFileTierSettings<TierId extends string>(
     props: HappyAgentFileTierSettingsProps<TierId>,
 ) {
     const canAdd = props.canAdd !== false;
+    const words = t().settingsGeneral.fileTiers;
     return (
         <>
             {props.unavailable ? (
-                <Banner tone="neutral" title="Happy Agent reconnecting">
+                <Banner tone="neutral" title={words.reconnecting}>
                     {props.unavailable}
                 </Banner>
             ) : null}
@@ -65,32 +67,30 @@ export function HappyAgentFileTierSettings<TierId extends string>(
                             onClick={props.onTierAdd}
                             size="small"
                             variant="secondary"
-                            {...(canAdd || props.unavailable
-                                ? {}
-                                : { title: "Remove a tier to add another." })}
+                            {...(canAdd || props.unavailable ? {} : { title: words.addLimit })}
                         >
-                            Add tier
+                            {words.add}
                         </Button>
                     }
-                    description="Matching changed files get their own section below the rest. One glob per line; ! excludes."
-                    label="Tiers"
+                    description={words.tiersDescription}
+                    label={words.tiers}
                 />
             </HappyAgentSettingsSection>
             {props.tiers.length === 0 ? (
                 <EmptyState
-                    description="Every changed file is listed together."
+                    description={words.emptyDescription}
                     icon="files"
                     size="inline"
-                    title="No tiers yet"
+                    title={words.empty}
                 />
             ) : (
                 <HappyAgentSettingsSection
-                    description="A changed file goes to the first tier it matches."
-                    title="In match order"
+                    description={words.inOrderDescription}
+                    title={words.inOrder}
                 >
                     {props.tiers.map((tier, index) => (
                         <article
-                            aria-label={`Tier ${String(index + 1)}`}
+                            aria-label={words.tier({ number: String(index + 1) })}
                             className="happy-agent-file-tier"
                             data-happy-desktop-ui="happy-agent-file-tier"
                             key={tier.id}
@@ -104,56 +104,57 @@ export function HappyAgentFileTierSettings<TierId extends string>(
                                     {index + 1}
                                 </span>
                                 <TextField
-                                    aria-label={`Tier ${String(index + 1)} name`}
+                                    aria-label={words.tierName({ number: String(index + 1) })}
                                     // A tier is added blank, and naming it
                                     // is the next thing anyone does.
                                     autoFocus={tier.name === "" && tier.patterns.length === 0}
                                     className="happy-agent-file-tier__name"
                                     fullWidth
                                     onValueChange={(name) => props.onTierNameChange(tier.id, name)}
-                                    placeholder="Name, e.g. Tests"
+                                    placeholder={words.namePlaceholder}
                                     value={tier.name}
                                 />
                                 <Box className="happy-agent-file-tier__actions">
                                     <Button
-                                        aria-label="Move earlier"
+                                        aria-label={words.moveEarlier}
                                         disabled={index === 0}
                                         icon="chevron-up"
                                         iconOnly
                                         onClick={() => props.onTierMove(tier.id, "earlier")}
                                         size="small"
-                                        title="Move earlier"
+                                        title={words.moveEarlier}
                                         variant="ghost"
                                     />
                                     <Button
-                                        aria-label="Move later"
+                                        aria-label={words.moveLater}
                                         disabled={index === props.tiers.length - 1}
                                         icon="chevron-down"
                                         iconOnly
                                         onClick={() => props.onTierMove(tier.id, "later")}
                                         size="small"
-                                        title="Move later"
+                                        title={words.moveLater}
                                         variant="ghost"
                                     />
                                     <Button
-                                        aria-label="Remove tier"
+                                        aria-label={words.remove}
                                         icon="trash"
                                         iconOnly
                                         onClick={() => props.onTierRemove(tier.id)}
                                         size="small"
-                                        title="Remove tier"
+                                        title={words.remove}
                                         variant="ghost"
                                     />
                                 </Box>
                             </header>
                             <Box className="happy-agent-file-tier__patterns">
                                 <TextField
-                                    aria-label={`Tier ${String(index + 1)} patterns`}
+                                    aria-label={words.tierPatterns({ number: String(index + 1) })}
                                     fullWidth
                                     multiline
                                     onValueChange={(value) =>
                                         props.onTierPatternsChange(tier.id, value.split("\n"))
                                     }
+                                    // eslint-disable-next-line happy-i18n/no-raw-text -- example glob patterns, the same in every language.
                                     placeholder={"*.test.ts\n__snapshots__/"}
                                     rows={3}
                                     value={tier.patterns.join("\n")}

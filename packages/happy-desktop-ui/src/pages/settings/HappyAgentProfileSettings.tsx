@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useRef } from "react";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
@@ -108,18 +109,19 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
         props.photo === undefined
             ? undefined
             : (props.photo.imageUrl ?? thumbhashDataUrl(props.photo.thumbhash));
+    const words = t().settingsGeneral.profile;
     return (
         <HappyAgentSettingsSection rows="cards">
             {props.unavailable ? <Banner tone="warning">{props.unavailable}</Banner> : null}
             {props.error ? (
-                <Banner tone="danger" title="Profile unavailable">
+                <Banner tone="danger" title={words.unavailable}>
                     {props.error}
                 </Banner>
             ) : null}
             {props.loading ? (
                 <Box className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>Reading the profile…</span>
+                    <span>{words.reading}</span>
                 </Box>
             ) : (
                 <form
@@ -131,12 +133,12 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                     }}
                 >
                     {props.photoError ? (
-                        <Banner tone="danger" title="Photo not changed">
+                        <Banner tone="danger" title={words.photoNotChanged}>
                             {props.photoError}
                         </Banner>
                     ) : null}
                     {props.saveError ? (
-                        <Banner tone="danger" title="Not saved">
+                        <Banner tone="danger" title={t().common.state.notSaved}>
                             {props.saveError}
                         </Banner>
                     ) : null}
@@ -159,7 +161,7 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                                             size="small"
                                             variant="ghost"
                                         >
-                                            Remove
+                                            {t().common.action.remove}
                                         </Button>
                                     ) : null}
                                     <Button
@@ -178,7 +180,7 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                                         size="small"
                                         variant="secondary"
                                     >
-                                        {props.photo ? "Replace photo" : "Upload photo"}
+                                        {props.photo ? words.replacePhoto : words.uploadPhoto}
                                     </Button>
                                     <input
                                         accept={PHOTO_ACCEPT}
@@ -195,10 +197,8 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                                     />
                                 </Box>
                             }
-                            description={
-                                props.photoUnavailable ?? "PNG, JPEG, or WebP, up to 8 MiB"
-                            }
-                            label="Photo"
+                            description={props.photoUnavailable ?? words.photoFormats}
+                            label={words.photo}
                         />
                         <FormRow
                             control={
@@ -206,13 +206,13 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                                     className="happy-agent-profile__field"
                                     disabled={blocked}
                                     onValueChange={props.onNameChange}
-                                    placeholder="Your name"
+                                    placeholder={words.namePlaceholder}
                                     size="medium"
                                     value={props.name}
                                 />
                             }
-                            description="Shown on work this machine authors"
-                            label="Name"
+                            description={words.nameDescription}
+                            label={t().common.word.name}
                         />
                         <FormRow
                             control={
@@ -220,14 +220,14 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                                     className="happy-agent-profile__field"
                                     disabled={blocked}
                                     onValueChange={props.onEmailChange}
-                                    placeholder="you@example.com"
+                                    placeholder={words.emailPlaceholder}
                                     size="medium"
                                     type="email"
                                     value={props.email}
                                 />
                             }
-                            description="The Git author address on every commit made here"
-                            label="Git email"
+                            description={words.emailDescription}
+                            label={words.email}
                         />
                     </HappyAgentSettingsGroup>
                     {/* No saved-state line: both controls are disabled until
@@ -241,7 +241,7 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                             size="small"
                             variant="ghost"
                         >
-                            Revert
+                            {words.revert}
                         </Button>
                         <Button
                             disabled={blocked || !props.dirty}
@@ -250,7 +250,7 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                             type="submit"
                             variant="primary"
                         >
-                            Save
+                            {t().common.action.save}
                         </Button>
                     </Box>
                 </form>

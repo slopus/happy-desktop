@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     HappyAgentAutoJoinSettings,
     type HappyAgentAutoJoinSettingsProps,
@@ -7,12 +8,13 @@ export type HappyAgentTaskSettingsProps = HappyAgentAutoJoinSettingsProps;
 
 /** One connection's per-user preference; the server owns all membership changes. */
 export function HappyAgentTaskSettings(props: HappyAgentTaskSettingsProps) {
+    const words = t().settingsGeneral.autoJoin;
     return (
         <HappyAgentAutoJoinSettings
             {...props}
             entity="task"
-            label="Join other people’s tasks"
-            description="Except ones you left. Turning this off keeps the ones you joined."
+            label={words.tasks}
+            description={words.description}
         />
     );
 }

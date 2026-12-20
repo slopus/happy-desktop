@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { CopyButton } from "../../CopyButton";
 import { FormRow } from "../../FormRow";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
@@ -28,15 +29,17 @@ export interface HappyAgentStateSettingsProps {
  * store's own serialization, verbatim, under its name.
  */
 export function HappyAgentStateSettings(props: HappyAgentStateSettingsProps) {
+    const words = t().settingsGeneral.state;
+    const count = props.documents.length;
     return (
-        <HappyAgentSettingsSection title="Raw state">
+        <HappyAgentSettingsSection title={words.title}>
             <FormRow
                 control={
                     <CopyButton
-                        caption={props.onPathWrite ? "Copy path" : "Copy"}
-                        copiedCaption="Copied"
+                        caption={props.onPathWrite ? words.copyPath : t().common.action.copy}
+                        copiedCaption={t().common.state.copied}
                         data-happy-desktop-ui="happy-agent-raw-state-copy"
-                        label={props.onPathWrite ? "Copy raw state file path" : "Copy raw state"}
+                        label={props.onPathWrite ? words.copyFilePath : words.copyState}
                         text={() => {
                             const text = stateText(props.documents);
                             return props.onPathWrite ? props.onPathWrite(text) : text;
@@ -44,11 +47,9 @@ export function HappyAgentStateSettings(props: HappyAgentStateSettingsProps) {
                     />
                 }
                 description={
-                    props.onPathWrite
-                        ? `${String(props.documents.length)} store snapshots, saved to a new file on each copy`
-                        : `${String(props.documents.length)} store snapshots, held in this window's memory`
+                    props.onPathWrite ? words.savedToFile({ count }) : words.heldInMemory({ count })
                 }
-                label="Every snapshot"
+                label={words.everySnapshot}
             />
         </HappyAgentSettingsSection>
     );

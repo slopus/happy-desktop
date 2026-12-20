@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -37,25 +38,19 @@ export function HappyAgentBrowserSettings(props: HappyAgentBrowserSettingsProps)
             },
         );
     };
+    const words = t().settingsGeneral.browser;
     return (
-        <HappyAgentSettingsSection
-            description="Links you open from Happy use your own profile. Each agent's browser gets a separate one, so agents never see your sign-ins."
-            rows="cards"
-        >
+        <HappyAgentSettingsSection description={words.description} rows="cards">
             {error ? (
-                <Banner tone="danger" title="Not cleared">
+                <Banner tone="danger" title={words.notCleared}>
                     {error}
                 </Banner>
             ) : null}
             <HappyAgentSettingsGroup>
                 <FormRow
                     icon={<IconTile ionicon="globe-outline" tone="teal" />}
-                    label="Cookies and site data"
-                    description={
-                        cleared
-                            ? "Cleared. Every site is signed out."
-                            : "Kept on this computer, so sites stay signed in between visits"
-                    }
+                    label={words.cookies}
+                    description={cleared ? words.cleared : words.kept}
                     control={
                         <Button
                             icon="trash"
@@ -64,7 +59,7 @@ export function HappyAgentBrowserSettings(props: HappyAgentBrowserSettingsProps)
                             size="small"
                             variant="secondary"
                         >
-                            Clear
+                            {words.clear}
                         </Button>
                     }
                 />
