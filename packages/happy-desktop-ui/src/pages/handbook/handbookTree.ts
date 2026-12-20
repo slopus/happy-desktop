@@ -1,3 +1,4 @@
+import { compareText, formatLocale } from "happy-desktop-i18n";
 import type { IoniconName } from "../../vectorIcons/VectorIcon";
 import { ioniconsGlyphs } from "../../vectorIcons/ioniconsGlyphs";
 import type { HappyAgentHandbookPerson } from "./handbookPresentation";
@@ -187,18 +188,21 @@ export function handbookSearch(
     query: string,
     agentDrafts = false,
 ): HandbookSearchResult[] {
-    const words = query.toLocaleLowerCase().split(/\s+/u).filter(Boolean);
+    const locale = formatLocale();
+    const words = query.toLocaleLowerCase(locale).split(/\s+/u).filter(Boolean);
     if (words.length === 0 && !agentDrafts) return [];
     const results: HandbookSearchResult[] = [];
     for (const [folderId, items] of tree.items) {
         const path = handbookPath(tree, folderId);
         for (const item of items) {
             if (agentDrafts && !handbookAgentDraft(item)) continue;
-            const text = [item.title, item.description, ...path].join("\n").toLocaleLowerCase();
+            const text = [item.title, item.description, ...path]
+                .join("\n")
+                .toLocaleLowerCase(locale);
             if (words.every((word) => text.includes(word))) results.push({ item, path });
         }
     }
     return results.sort((left, right) =>
-        left.item.title.localeCompare(right.item.title, undefined, { sensitivity: "base" }),
+        compareText(left.item.title, right.item.title, { sensitivity: "base" }),
     );
 }

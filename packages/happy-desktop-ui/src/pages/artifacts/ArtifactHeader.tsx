@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { t } from "happy-desktop-i18n";
 import { SegmentedControl, type SegmentedControlSegment } from "../../SegmentedControl";
 import { PanelHeader } from "../../PanelHeader";
 import { paneHeaderScrollWatch } from "../../PaneControls";
@@ -46,6 +47,7 @@ export interface ArtifactHeaderProps {
  * is at its top, and a hairline under it once the artifact is scrolled.
  */
 export function ArtifactHeader(props: ArtifactHeaderProps) {
+    const words = t().content.artifactHeader;
     const heading = (
         <div className="happy-agent-artifact-header__heading">
             {props.mark ? (
@@ -76,11 +78,11 @@ export function ArtifactHeader(props: ArtifactHeaderProps) {
         <PanelHeader className={props.className} title={heading} trailing={trailing}>
             {props.collection && (
                 <SegmentedControl
-                    aria-label="Artifact collection"
+                    aria-label={words.collection}
                     size="small"
                     segments={[
-                        { value: "library", label: "Library" },
-                        { value: "spaces", label: "Spaces" },
+                        { value: "library", label: words.library },
+                        { value: "spaces", label: words.spaces },
                     ]}
                     value={props.collection.value}
                     onChange={(value) => {

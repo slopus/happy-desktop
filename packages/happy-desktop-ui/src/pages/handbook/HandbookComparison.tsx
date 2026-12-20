@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
@@ -11,19 +12,20 @@ export function HandbookComparison({
 }: {
     readonly comparison: HappyAgentHandbookComparisonView;
 }) {
+    const words = t().content.handbook;
     return (
         <div className="happy-handbook-review__diff">
             {comparison.kind === "loading" ? (
                 <div className="happy-handbook-review__pending">
                     <Spinner size={16} />
-                    <span>Reading the change…</span>
+                    <span>{words.readingChange}</span>
                 </div>
             ) : comparison.kind === "error" ? (
-                <Banner tone="danger" title="The change couldn’t be read">
+                <Banner tone="danger" title={words.changeUnreadable}>
                     {comparison.message}
                 </Banner>
             ) : comparison.before === comparison.after ? (
-                <p className="happy-handbook-review__same">The text is unchanged.</p>
+                <p className="happy-handbook-review__same">{words.textUnchanged}</p>
             ) : (
                 <ComparisonDiff after={comparison.after} before={comparison.before} />
             )}

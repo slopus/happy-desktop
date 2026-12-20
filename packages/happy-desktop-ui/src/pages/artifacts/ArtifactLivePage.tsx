@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { t } from "happy-desktop-i18n";
 import type { HappyAgentArtifactId, HappyAgentArtifactLive } from "happy-desktop-state";
 import {
     browserFailureDescribe,
@@ -82,10 +83,10 @@ export function ArtifactLivePage(props: ArtifactLivePageProps) {
             ) : (
                 <>
                     <EmptyState
-                        description="It runs on the network of the agent that made it, which only the Happy desktop app can reach. Open it there to see it."
+                        description={t().content.artifactLive.unavailableDescription}
                         icon="globe"
                         size="inline"
-                        title="This live page can’t be shown here"
+                        title={t().content.artifactLive.unavailableTitle}
                     />
                     <p
                         className="happy-agent-artifact-live__address"
@@ -143,7 +144,7 @@ function ArtifactLiveGuest(props: {
                         {...(controller
                             ? {
                                   action: {
-                                      label: "Try again",
+                                      label: t().common.action.tryAgain,
                                       onClick: () =>
                                           controller.browserLoad(failure?.url ?? props.live.url),
                                   },

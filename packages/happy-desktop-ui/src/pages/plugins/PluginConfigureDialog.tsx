@@ -6,6 +6,7 @@ import type {
     HappyAgentPluginInstallation,
     HappyAgentPluginToolGroup,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { MarkdownDocument } from "../../MarkdownDocument";
 import { Modal } from "../../Modal";
@@ -113,10 +114,11 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
             setNextStep(new Map());
             if (!outcome) setValues(new Map());
         });
+    const words = t().content.plugins;
     let step = 0;
-    const heading = (words: string) => (
+    const heading = (title: string) => (
         <h3 className="happy-plugin-configure__step-title">
-            {String(++step)} · {words}
+            {words.step({ number: ++step, title })}
         </h3>
     );
     const groupsOn = installation.defaultToolGroups.filter((group) => group.state !== "off");
@@ -124,9 +126,9 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
         <div className="happy-plugin-configure__form">
             {pickable.length > 1 && continues === undefined ? (
                 <section className="happy-plugin-configure__step">
-                    {heading("How it signs in")}
+                    {heading(words.howItSignsIn)}
                     <div
-                        aria-label="How it signs in"
+                        aria-label={words.howItSignsIn}
                         className="happy-plugin-configure__methods"
                         data-stacked={guide ? "" : undefined}
                         role="radiogroup"
@@ -156,7 +158,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                             {entry.label}
                                             {about?.recommended ? (
                                                 <span className="happy-plugin-configure__tag">
-                                                    Recommended
+                                                    {words.recommended}
                                                 </span>
                                             ) : null}
                                         </span>
@@ -176,14 +178,16 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                 <section className="happy-plugin-configure__step">
                     {heading(
                         signedIn
-                            ? "Connected"
+                            ? words.connected
                             : continues !== undefined
-                              ? "Sign in"
+                              ? t().common.action.signIn
                               : method.type === "oauth"
-                                ? "Connect"
+                                ? t().common.action.connect
                                 : method.fields.length === 1
-                                  ? `Paste your ${method.fields[0]!.label.toLowerCase()}`
-                                  : "Fill in",
+                                  ? words.pasteYour({
+                                        field: method.fields[0]!.label.toLowerCase(),
+                                    })
+                                  : words.fillIn,
                     )}
                     {signedIn ? (
                         <ConnectBox
@@ -198,12 +202,12 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                     size="small"
                                     variant="secondary"
                                 >
-                                    Sign out
+                                    {t().common.action.signOut}
                                 </Button>
                             }
-                            detail="Agents use this connection. Sign out to connect another."
+                            detail={words.connectedDetail}
                             plugin={plugin}
-                            title={`Signed in with ${method.label}`}
+                            title={words.signedInWith({ method: method.label })}
                         />
                     ) : continues !== undefined ? (
                         <ConnectBox
@@ -218,7 +222,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                         size="small"
                                         variant="ghost"
                                     >
-                                        Back
+                                        {t().common.action.back}
                                     </Button>
                                     <Button
                                         loading={act.pending}
@@ -231,11 +235,11 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                         trailingIcon="open-external"
                                         variant="primary"
                                     >
-                                        Sign in
+                                        {t().common.action.signIn}
                                     </Button>
                                 </span>
                             }
-                            detail="Saved. It asks you to sign in: its sign-in opens in your browser. Come back here when you're done."
+                            detail={words.savedSignIn}
                             plugin={plugin}
                             title={method.label}
                         />
@@ -253,12 +257,12 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                     trailingIcon="open-external"
                                     variant="primary"
                                 >
-                                    Connect
+                                    {t().common.action.connect}
                                 </Button>
                             }
-                            detail={`Opens ${method.label} in your browser. Come back here when you're done.`}
+                            detail={words.opensInBrowserDone({ method: method.label })}
                             plugin={plugin}
-                            title={`Connect with ${method.label}`}
+                            title={words.connectWith({ method: method.label })}
                         />
                     ) : (
                         <MethodFields
@@ -274,11 +278,13 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                             values={values}
                             hint={[
                                 missing
-                                    ? `Save turns on once you paste your ${method.fields.length === 1 ? method.fields[0]!.label.toLowerCase() : "details"}.`
+                                    ? method.fields.length === 1
+                                        ? words.saveOnceOne({
+                                              field: method.fields[0]!.label.toLowerCase(),
+                                          })
+                                        : words.saveOnceDetails
                                     : undefined,
-                                guide
-                                    ? "Don't have one? Follow the guide beside this form."
-                                    : undefined,
+                                guide ? words.followGuide : undefined,
                             ]
                                 .filter(Boolean)
                                 .join(" ")}
@@ -293,7 +299,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
             ) : null}
             {groupsShown ? (
                 <section className="happy-plugin-configure__step">
-                    {heading("What agents may do")}
+                    {heading(words.whatAgentsMayDo)}
                     <ToolGroupSwitches
                         groups={groups}
                         installation={installation}
@@ -321,7 +327,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                     <>
                         {groupsShown ? (
                             <span className="happy-plugin-configure__summary">
-                                {`${String(groupsOn.length)} of ${String(groups.length)} groups on`}
+                                {words.groupsOn({ on: groupsOn.length, count: groups.length })}
                             </span>
                         ) : null}
                         {saves ? (
@@ -331,18 +337,20 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                 onClick={save}
                                 {...(missing && method.fields.length === 1
                                     ? {
-                                          title: `Paste your ${method.fields[0]!.label.toLowerCase()} to save`,
+                                          title: words.pasteToSave({
+                                              field: method.fields[0]!.label.toLowerCase(),
+                                          }),
                                       }
                                     : missing
-                                      ? { title: "Fill in the required fields to save" }
+                                      ? { title: words.fillRequired }
                                       : {})}
                                 variant="primary"
                             >
-                                Save
+                                {t().common.action.save}
                             </Button>
                         ) : (
                             <Button onClick={props.onClose} variant="primary">
-                                Done
+                                {t().common.action.done}
                             </Button>
                         )}
                     </>
@@ -353,12 +361,12 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                 size="large"
                 description={
                     installation.kind === "feature"
-                        ? "Just for you. You can change this any time."
+                        ? words.configureFeature
                         : installation.owner === "me"
-                          ? "Just for you: only your agents use it. You can change this any time."
-                          : "For the whole team. You can change this any time."
+                          ? words.configureMine
+                          : words.configureTeam
                 }
-                title={`Set up ${plugin.name}`}
+                title={words.setUpTitle({ name: plugin.name })}
             >
                 {guide ? (
                     <div className="happy-plugin-configure__split">
@@ -458,7 +466,7 @@ function ToolGroupSwitches(props: {
                             </span>
                             <span className="happy-plugin-configure__group-detail">
                                 {state === "partial"
-                                    ? "Some of its actions, set by tool"
+                                    ? t().content.plugins.someActions
                                     : group.description}
                             </span>
                         </span>
@@ -495,7 +503,9 @@ function SetupGuide(props: {
     return (
         <aside className="happy-plugin-configure__guide" data-happy-desktop-ui="plugin-setup-guide">
             <div className="happy-plugin-configure__guide-head">
-                <span className="happy-plugin-configure__step-title">Guide</span>
+                <span className="happy-plugin-configure__step-title">
+                    {t().content.plugins.guide}
+                </span>
                 {link && props.onLinkOpen ? (
                     <Button
                         onClick={() => props.onLinkOpen?.(link.url)}

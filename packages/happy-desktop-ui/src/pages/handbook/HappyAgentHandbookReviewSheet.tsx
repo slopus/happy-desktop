@@ -1,3 +1,4 @@
+import { formatList, t } from "happy-desktop-i18n";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -59,22 +60,23 @@ export interface HappyAgentHandbookReviewSheetProps {
 
 /** "“Security policy” is a security document…", for those Apply all left out. */
 function withheldText(titles: readonly string[]): string {
-    const names = titles.map((title) => `“${title.length === 0 ? "Untitled" : title}”`);
-    const list =
-        names.length <= 1
-            ? (names[0] ?? "")
-            : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`;
-    return names.length === 1
-        ? `${list} is a security document, so it is left out: only an owner applies it.`
-        : `${list} are security documents, so they are left out: only an owner applies them.`;
+    const content = t().content;
+    const names = titles.map((title) =>
+        content.quoted({ text: title.length === 0 ? content.untitled : title }),
+    );
+    return content.handbook.withheld({ count: names.length, names: formatList(names) });
 }
 
 /** "Kirill is still editing", "Kirill and Steve are still editing". */
 function editingText(entry: HappyAgentHandbookReviewEntry): string | undefined {
+    const words = t().content.handbook;
     if (entry.editing.length > 0)
-        return `${handbookNames(entry.editing)} ${entry.editing.length === 1 ? "is" : "are"} still editing “${entry.title}”; changes after you opened this stay unapplied.`;
-    if (entry.changedSinceOpened)
-        return `“${entry.title}” changed after you opened this; those changes stay unapplied.`;
+        return words.stillEditing({
+            count: entry.editing.length,
+            names: handbookNames(entry.editing),
+            title: entry.title,
+        });
+    if (entry.changedSinceOpened) return words.changedSinceOpened({ title: entry.title });
     return undefined;
 }
 
@@ -89,6 +91,7 @@ function editingText(entry: HappyAgentHandbookReviewEntry): string | undefined {
  * their later changes stay unapplied.
  */
 export function HappyAgentHandbookReviewSheet(props: HappyAgentHandbookReviewSheetProps) {
+    const words = t().content.handbook;
     const warnings = props.entries.flatMap((entry) => {
         const text = editingText(entry);
         return text === undefined ? [] : [{ id: entry.id, text }];
@@ -106,7 +109,7 @@ export function HappyAgentHandbookReviewSheet(props: HappyAgentHandbookReviewShe
                     onClick={props.onApply}
                     variant="primary"
                 >
-                    Apply
+                    {words.apply}
                 </Button>
             }
             frame="anchored"
@@ -115,15 +118,12 @@ export function HappyAgentHandbookReviewSheet(props: HappyAgentHandbookReviewShe
             size="large"
             title={
                 single === undefined
-                    ? `Apply ${String(props.entries.length)} items`
-                    : `Apply “${single.title}”`
+                    ? words.applyItems({ count: props.entries.length })
+                    : words.applyTitle({ title: single.title })
             }
         >
             <div className="happy-handbook-review" data-happy-desktop-ui="handbook-review">
-                <p className="happy-handbook-review__lead">
-                    Agents follow the applied handbook. Applying gives every agent on the team what
-                    you see here, from their next message.
-                </p>
+                <p className="happy-handbook-review__lead">{words.reviewLead}</p>
                 {props.withheld === undefined || props.withheld.length === 0 ? null : (
                     <Banner icon="shield" tone="neutral">
                         {withheldText(props.withheld)}
@@ -141,15 +141,15 @@ export function HappyAgentHandbookReviewSheet(props: HappyAgentHandbookReviewShe
                     data-testid="happy-handbook-review-note"
                     fullWidth
                     disabled={props.applying}
-                    label="Note"
+                    label={words.note}
                     multiline
                     onValueChange={props.onNoteChange}
-                    placeholder="Why this changed, for the history and the agents' notice"
+                    placeholder={words.notePlaceholder}
                     rows={2}
                     value={props.note}
                 />
                 {props.error === undefined ? null : (
-                    <Banner tone="danger" title="Not applied">
+                    <Banner tone="danger" title={words.notApplied}>
                         {props.error}
                     </Banner>
                 )}
@@ -159,6 +159,8 @@ export function HappyAgentHandbookReviewSheet(props: HappyAgentHandbookReviewShe
 }
 
 function ReviewItem(props: { readonly entry: HappyAgentHandbookReviewEntry }) {
+    const words = t().content.handbook;
+    const none = t().common.state.none;
     const entry = props.entry;
     const comparison = entry.comparison;
     return (
@@ -166,17 +168,20 @@ function ReviewItem(props: { readonly entry: HappyAgentHandbookReviewEntry }) {
             <header className="happy-handbook-review__item-header">
                 <span className="happy-handbook-review__item-title">{entry.title}</span>
                 {entry.security === true ? (
-                    <Badge icon="shield" label="Security document" variant="info" />
+                    <Badge icon="shield" label={words.securityDocument} variant="info" />
                 ) : null}
                 <span className="happy-handbook-review__item-revision">
                     {entry.revision === null
-                        ? "New"
-                        : `Revision ${String(entry.revision)} → ${String(entry.revision + 1)}`}
+                        ? words.new
+                        : words.revisionStep({
+                              from: String(entry.revision),
+                              to: String(entry.revision + 1),
+                          })}
                 </span>
                 <span className="happy-handbook-review__item-people">
                     {entry.contributors.length === 0
                         ? null
-                        : `Edits by ${handbookNames(entry.contributors)}`}
+                        : words.editsBy({ names: handbookNames(entry.contributors) })}
                     <HandbookFaces people={entry.contributors} />
                 </span>
             </header>
@@ -187,9 +192,9 @@ function ReviewItem(props: { readonly entry: HappyAgentHandbookReviewEntry }) {
                             <span className="happy-handbook-review__metadata-label">
                                 {change.label}
                             </span>
-                            <del>{change.from.length === 0 ? "None" : change.from}</del>
+                            <del>{change.from.length === 0 ? none : change.from}</del>
                             <span aria-hidden>→</span>
-                            <ins>{change.to.length === 0 ? "None" : change.to}</ins>
+                            <ins>{change.to.length === 0 ? none : change.to}</ins>
                         </li>
                     ))}
                 </ul>

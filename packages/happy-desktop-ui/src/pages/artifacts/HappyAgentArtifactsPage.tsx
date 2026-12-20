@@ -1,13 +1,13 @@
 import type { CSSProperties } from "react";
 import {
     HAPPY_AGENT_ARTIFACT_TYPES,
-    happyAgentArtifactTypeLabel,
     type HappyAgentArtifactCatalogSnapshot,
     type HappyAgentArtifactId,
     type HappyAgentArtifactSourceKind,
     type HappyAgentArtifactType,
     type HappyAgentCollaborativeArtifactType,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import type { IconName } from "../../Icon";
 import { MenuButton } from "../../MenuButton";
 import { Banner } from "../../Banner";
@@ -69,19 +69,16 @@ export interface HappyAgentArtifactsCreate {
 
 const ANY = "";
 
-const CREATE_OFFERS: Record<
-    HappyAgentCollaborativeArtifactType,
-    { readonly label: string; readonly icon: IconName }
-> = {
-    rich_document: { label: "New document", icon: "doc" },
-    todo: { label: "New todo list", icon: "tasks" },
-    calendar: { label: "New calendar", icon: "calendar" },
+const CREATE_ICONS: Record<HappyAgentCollaborativeArtifactType, IconName> = {
+    rich_document: "doc",
+    todo: "tasks",
+    calendar: "calendar",
 };
 
 function typeOptions(types: readonly KnownType[]): SelectOption[] {
     return [
-        { value: ANY, label: "Any type" },
-        ...types.map((type) => ({ value: type, label: happyAgentArtifactTypeLabel(type) })),
+        { value: ANY, label: t().content.artifacts.anyType },
+        ...types.map((type) => ({ value: type, label: t().content.artifactType({ type }) })),
     ];
 }
 
@@ -104,8 +101,9 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                   (choice) =>
                       choice.kind === catalog.source?.kind && choice.id === catalog.source.id,
               );
+    const words = t().content.artifacts;
     const sourceOptions: SelectOption[] = [
-        { value: ANY, label: "Anywhere" },
+        { value: ANY, label: words.anywhere },
         ...props.sources.map((choice, index) => ({ value: String(index), label: choice.label })),
     ];
     const filtered = catalog.type !== undefined || catalog.source !== undefined;
@@ -121,10 +119,12 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                 className="happy-agent-artifacts__header"
                 subtitle={
                     catalog.loading
-                        ? "Loading…"
-                        : `${String(count)}${catalog.hasMore ? "+" : ""} ${count === 1 && !catalog.hasMore ? "artifact" : "artifacts"}`
+                        ? t().common.state.loading
+                        : catalog.hasMore
+                          ? words.countMore({ count })
+                          : words.count({ count })
                 }
-                title="Artifacts"
+                title={words.title}
                 collection={
                     props.onSpacesOpen
                         ? { value: "library", onSwitch: props.onSpacesOpen }
@@ -140,10 +140,10 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                                   items={props.create.types.map((type) => ({
                                       kind: "item" as const,
                                       id: type,
-                                      label: CREATE_OFFERS[type].label,
-                                      icon: CREATE_OFFERS[type].icon,
+                                      label: words.newOffer({ type }),
+                                      icon: CREATE_ICONS[type],
                                   }))}
-                                  label={props.create.disabledReason ?? "New"}
+                                  label={props.create.disabledReason ?? words.new}
                                   onSelect={(id) => {
                                       const type = props.create?.types.find(
                                           (entry) => entry === id,
@@ -152,7 +152,7 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                                   }}
                                   align="end"
                                   size="small"
-                                  text="New"
+                                  text={words.new}
                                   variant="ghost"
                               />
                           ),
@@ -164,7 +164,7 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                 data-happy-desktop-ui="happy-agent-artifacts-filters"
             >
                 <Select
-                    aria-label="Type"
+                    aria-label={words.type}
                     data-testid="happy-agent-artifacts-type"
                     onValueChange={(value) =>
                         props.onTypeChange(value === ANY ? undefined : (value as KnownType))
@@ -174,7 +174,7 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                     value={catalog.type ?? ANY}
                 />
                 <Select
-                    aria-label="Made in"
+                    aria-label={words.madeIn}
                     data-testid="happy-agent-artifacts-source"
                     onValueChange={(value) => {
                         const choice = value === ANY ? undefined : props.sources[Number(value)];
@@ -193,7 +193,7 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                 />
                 <Switch
                     checked={catalog.deletedShown}
-                    label="Show deleted"
+                    label={words.showDeleted}
                     onChange={props.onDeletedShownChange}
                     size="small"
                 />
@@ -208,13 +208,13 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                         <Banner
                             onDismiss={props.create.refused.onDismiss}
                             tone="danger"
-                            title={`“${props.create.refused.title}” was not made`}
+                            title={words.notMade({ title: props.create.refused.title })}
                         >
                             {props.create.refused.message}
                         </Banner>
                     ) : null}
                     {catalog.error ? (
-                        <Banner tone="danger" title="Artifacts may be out of date">
+                        <Banner tone="danger" title={words.outOfDate}>
                             {catalog.error.message}
                         </Banner>
                     ) : null}
@@ -227,19 +227,19 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                             animation={catalog.loading || filtered ? undefined : "tickets"}
                             description={
                                 catalog.loading
-                                    ? "Reading what this Happy Agent has published."
+                                    ? words.loadingDescription
                                     : filtered
-                                      ? "Nothing published matches these filters."
-                                      : "When an agent publishes finished work, it is kept here with every version."
+                                      ? words.noMatchDescription
+                                      : words.emptyDescription
                             }
                             icon={catalog.loading ? "clock" : "package"}
                             size="panel"
                             title={
                                 catalog.loading
-                                    ? "Loading artifacts…"
+                                    ? words.loadingTitle
                                     : filtered
-                                      ? "No matching artifacts"
-                                      : "No artifacts yet"
+                                      ? words.noMatchTitle
+                                      : words.emptyTitle
                             }
                         />
                     ) : (
@@ -272,7 +272,7 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                                 size="small"
                                 variant="secondary"
                             >
-                                Show older artifacts
+                                {words.showOlder}
                             </Button>
                         </div>
                     ) : null}

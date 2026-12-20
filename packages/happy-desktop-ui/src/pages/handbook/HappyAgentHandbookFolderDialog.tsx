@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { Modal } from "../../Modal";
 import { TextField } from "../../TextField";
@@ -28,15 +29,16 @@ export interface HappyAgentHandbookFolderDialogProps {
  * the change takes effect at once, with nothing to apply.
  */
 export function HappyAgentHandbookFolderDialog(props: HappyAgentHandbookFolderDialogProps) {
+    const words = t().content.handbook;
     const icon = handbookFolderIcon(props.icon);
     const title =
         props.mode === "edit"
             ? props.topLevel
-                ? "Edit category"
-                : "Rename folder"
+                ? words.editCategory
+                : words.renameFolder
             : props.topLevel
-              ? "New category"
-              : "New folder";
+              ? words.newCategory
+              : words.newFolder;
     return (
         <Modal
             busy={props.saving}
@@ -44,7 +46,7 @@ export function HappyAgentHandbookFolderDialog(props: HappyAgentHandbookFolderDi
             footer={
                 <>
                     <Button disabled={props.saving} onClick={props.onClose} variant="secondary">
-                        Cancel
+                        {t().common.action.cancel}
                     </Button>
                     <Button
                         data-testid="happy-handbook-folder-save"
@@ -53,7 +55,7 @@ export function HappyAgentHandbookFolderDialog(props: HappyAgentHandbookFolderDi
                         onClick={props.onSubmit}
                         variant="primary"
                     >
-                        {props.mode === "edit" ? "Save" : "Create"}
+                        {props.mode === "edit" ? t().common.action.save : t().common.action.create}
                     </Button>
                 </>
             }
@@ -67,28 +69,34 @@ export function HappyAgentHandbookFolderDialog(props: HappyAgentHandbookFolderDi
                 data-happy-desktop-ui="handbook-folder-dialog"
             >
                 {props.parentPath === undefined ? null : (
-                    <p className="happy-handbook-folder-dialog__lead">In {props.parentPath}</p>
+                    <p className="happy-handbook-folder-dialog__lead">
+                        {words.inPath({ path: props.parentPath })}
+                    </p>
                 )}
                 <TextField
                     autoFocus
                     data-testid="happy-handbook-folder-name"
                     disabled={props.saving}
                     fullWidth
-                    label="Name"
+                    label={t().common.word.name}
                     onSubmit={props.onSubmit}
                     onValueChange={props.onNameChange}
-                    placeholder={props.topLevel ? "Engineering" : "Reliability"}
+                    placeholder={
+                        props.topLevel ? words.categoryPlaceholder : words.folderPlaceholder
+                    }
                     value={props.name}
                     {...(props.error === undefined ? {} : { error: props.error })}
                 />
                 {props.topLevel ? (
                     <fieldset className="happy-handbook-folder-dialog__icons">
-                        <legend className="happy-handbook-folder-dialog__legend">Icon</legend>
+                        <legend className="happy-handbook-folder-dialog__legend">
+                            {words.icon}
+                        </legend>
                         <div className="happy-handbook-icon-grid" role="radiogroup">
                             {HANDBOOK_FOLDER_ICONS.map((name) => (
                                 <button
                                     aria-checked={name === icon}
-                                    aria-label={name.replace(/-outline$/u, "").replaceAll("-", " ")}
+                                    aria-label={words.folderIcon({ icon: name })}
                                     className="happy-handbook-icon-grid__option"
                                     data-happy-desktop-ui="handbook-icon-option"
                                     disabled={props.saving}

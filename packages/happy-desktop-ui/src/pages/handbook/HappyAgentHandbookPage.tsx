@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { ModalOverlay } from "../../ModalOverlay";
@@ -111,7 +112,7 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
             {props.error === undefined && props.failure === undefined ? null : (
                 <div className="happy-handbook__banner">
                     {props.error === undefined ? null : (
-                        <Banner tone="danger" title="The handbook may be out of date">
+                        <Banner tone="danger" title={t().content.handbook.outOfDate}>
                             {props.error}
                         </Banner>
                     )}
@@ -207,7 +208,7 @@ export function HappyAgentHandbookHeaderActions(props: HappyAgentHandbookHeaderA
                 size="small"
                 variant="secondary"
             >
-                New folder
+                {t().content.handbook.newFolder}
             </Button>
             <Button
                 data-testid="happy-handbook-create"
@@ -216,7 +217,7 @@ export function HappyAgentHandbookHeaderActions(props: HappyAgentHandbookHeaderA
                 size="small"
                 variant="primary"
             >
-                New page
+                {t().content.handbook.newPage}
             </Button>
         </>
     );

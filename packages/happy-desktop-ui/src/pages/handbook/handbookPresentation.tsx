@@ -1,3 +1,4 @@
+import { formatList, t } from "happy-desktop-i18n";
 import { Avatar } from "../../Avatar";
 import { PersonOpenButton, usePersonOpen } from "../../PersonOpen";
 import { initialsOf } from "../surfaces/surfacePresentation";
@@ -97,12 +98,21 @@ export function handbookActorName(
     forPerson: HappyAgentHandbookPerson | undefined,
 ): string {
     if (forPerson === undefined) return author.name;
-    return `${author.name} for ${forPerson.name === "You" ? "you" : forPerson.name}`;
+    const words = t().content.handbook;
+    return handbookReader(forPerson)
+        ? words.actorForYou({ author: author.name })
+        : words.actorFor({ author: author.name, person: forPerson.name });
 }
 
-/** "Kirill", "Kirill and Steve", "Kirill, Steve and Ana". */
+/**
+ * Whether a credited person is the reader, whom the owner names "You" (or, once
+ * it reads that word from the catalog, the window's word for it).
+ */
+export function handbookReader(person: HappyAgentHandbookPerson): boolean {
+    return person.name === "You" || person.name === t().content.handbook.you;
+}
+
+/** "Kirill", "Kirill and Steve", "Kirill, Steve, and Ana", as the window's language lists names. */
 export function handbookNames(people: readonly HappyAgentHandbookPerson[]): string {
-    const names = people.map((person) => person.name);
-    if (names.length <= 1) return names[0] ?? "";
-    return `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`;
+    return formatList(people.map((person) => person.name));
 }

@@ -8,6 +8,7 @@ import type {
     HappyAgentPluginOwner,
     HappyAgentPluginSharing,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { Icon } from "../../Icon";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
@@ -87,13 +88,21 @@ export function PluginMark(props: {
     );
 }
 
-const STATUS_LABEL: Record<HappyAgentPluginInstallationStatus, string> = {
-    active: "Ready",
-    installing: "Installing…",
-    failed: "Failed",
-    notConfigured: "Needs setup",
-    methodUnavailable: "Needs setup again",
-};
+function statusLabel(status: HappyAgentPluginInstallationStatus): string {
+    const words = t().content.plugins;
+    switch (status) {
+        case "active":
+            return words.statusActive;
+        case "installing":
+            return words.statusInstalling;
+        case "failed":
+            return words.statusFailed;
+        case "notConfigured":
+            return words.statusNotConfigured;
+        case "methodUnavailable":
+            return words.statusMethodUnavailable;
+    }
+}
 
 /** An installation's state as a dot and a word. */
 export function PluginInstallationStatus(props: {
@@ -112,7 +121,9 @@ export function PluginInstallationStatus(props: {
     return (
         <span className="happy-agent-plugin-status" data-tone={tone}>
             <span aria-hidden="true" className="happy-agent-plugin-status__dot" />
-            {props.installation.available ? STATUS_LABEL[props.installation.status] : "Unavailable"}
+            {props.installation.available
+                ? statusLabel(props.installation.status)
+                : t().content.plugins.unavailable}
         </span>
     );
 }
@@ -121,8 +132,9 @@ export function PluginInstallationStatus(props: {
  * What a feature plugin is, said wherever one is installed or uninstalled: the
  * person's own, and uninstalling it keeps everything.
  */
-export const FEATURE_PLUGIN_NOTE =
-    "Just for you, in every team you belong to. Uninstalling hides it for you and deletes nothing: what your team made with it stays, other members keep using it, and installing it again brings everything back.";
+export function featurePluginNote(): string {
+    return t().content.plugins.featureNote;
+}
 
 /** How one installation is named: the plugin name, with its label when the person gave one. */
 /**
@@ -183,27 +195,13 @@ export function pluginInstallOwner(
 }
 
 /** Who a plugin's installations are for, as the plugin's page says before it is installed. */
-const SHARING_NOTE: Record<HappyAgentPluginSharing, string> = {
-    teamOnly: "For the whole team.",
-    team: "For the whole team, or just for you.",
-    private: "Just for you, or for the whole team.",
-    privateOnly: "Just for you. Only your agents use it.",
-};
-
 export function pluginSharingNote(sharing: HappyAgentPluginSharing): string {
-    return SHARING_NOTE[sharing];
+    return t().content.plugins.sharingNote({ sharing });
 }
 
 /** Who a plugin's installations are for, in two or three words for a list of facts. */
-const SHARING_LABEL: Record<HappyAgentPluginSharing, string> = {
-    teamOnly: "Team only",
-    team: "Team, or just you",
-    private: "Private by default",
-    privateOnly: "Personal only",
-};
-
 export function pluginSharingLabel(sharing: HappyAgentPluginSharing): string {
-    return SHARING_LABEL[sharing];
+    return t().content.plugins.sharingLabel({ sharing });
 }
 
 /**
@@ -231,20 +229,11 @@ export function PluginPrivateTag(props: {
 /** A plugin's tag on a store shelf, for one that is private by default; null for the team's. */
 export function PluginSharingTag(props: { readonly plugin: HappyAgentPlugin }) {
     const sharing = props.plugin.sharing;
+    const words = t().content.plugins;
     if (sharing === "privateOnly")
-        return (
-            <PluginPrivateTag
-                label="Personal"
-                title="Always just for you: only your agents use it."
-            />
-        );
+        return <PluginPrivateTag label={words.personal} title={words.personalTitle} />;
     if (sharing === "private")
-        return (
-            <PluginPrivateTag
-                label="Private"
-                title="Just for you by default: only your agents use it. You may install it for the team instead."
-            />
-        );
+        return <PluginPrivateTag label={words.private} title={words.privateTitle} />;
     return null;
 }
 
@@ -254,8 +243,8 @@ export function PluginInstallationOwnerTag(props: {
 }) {
     return props.installation.owner === "me" && props.installation.kind !== "feature" ? (
         <PluginPrivateTag
-            label="Yours · private"
-            title="Your own: only your agents use it, and only you see it."
+            label={t().content.plugins.yoursPrivate}
+            title={t().content.plugins.yoursPrivateTitle}
         />
     ) : null;
 }
@@ -325,11 +314,11 @@ export function pluginStoreAction(plugin: HappyAgentPlugin): PluginStoreAction {
           : "install";
 }
 
-const ACTION_LABEL: Record<PluginStoreAction, string> = {
-    install: "Install",
-    open: "Open",
-    configure: "Configure",
-};
+function actionLabel(action: PluginStoreAction): string {
+    if (action === "install") return t().content.plugins.install;
+    if (action === "open") return t().common.action.open;
+    return t().content.plugins.configure;
+}
 
 /**
  * The store's one button for a plugin, a pill like an app store's: Install,
@@ -367,18 +356,12 @@ export function PluginStorePill(props: {
             {...(props.title === undefined ? {} : { title: props.title })}
             variant={size === "large" && props.action === "install" ? "primary" : "secondary"}
         >
-            {ACTION_LABEL[props.action]}
+            {actionLabel(props.action)}
         </Button>
     );
 }
 
-const PRICING_LABEL: Record<HappyAgentPluginPricingKind, string> = {
-    free: "Free",
-    payPerUse: "Pay per use",
-    ownAccount: "Your own plan",
-};
-
 /** How a plugin is paid, in one or two words; never a price. */
 export function pluginPricingLabel(kind: HappyAgentPluginPricingKind): string {
-    return PRICING_LABEL[kind];
+    return t().content.plugins.pricing({ kind });
 }

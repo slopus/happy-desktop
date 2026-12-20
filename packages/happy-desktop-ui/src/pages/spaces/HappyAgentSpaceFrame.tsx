@@ -1,5 +1,6 @@
 import lexer from "es-module-lexer/js?raw";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { t } from "happy-desktop-i18n";
 import { artifactPageHostObserve, artifactPageHostStyle } from "../../artifactPageHost";
 import { EmptyState } from "../../EmptyState";
 import { artifactViewerConnect, artifactViewerSandbox } from "../artifacts/artifactViewerConnect";
@@ -74,8 +75,8 @@ export function HappyAgentSpaceFrame({
             <div className="happy-space-viewer__loading">
                 <EmptyState
                     icon="space"
-                    title="Couldn’t open this Space"
-                    description="The artifact viewer is unavailable on this server."
+                    title={t().content.spaces.couldNotOpen}
+                    description={t().content.spaces.viewerUnavailable}
                 />
             </div>
         );

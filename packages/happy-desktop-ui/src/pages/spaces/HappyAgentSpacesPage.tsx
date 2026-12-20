@@ -6,6 +6,7 @@ import type {
     SpaceCatalogSnapshot,
     SpaceFilter,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Avatar } from "../../Avatar";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
@@ -42,10 +43,11 @@ const ROW_HEIGHT = 60;
 function visibility(space: HappyAgentSpace): string | undefined {
     const audience = space.sharing;
     if (!audience) return undefined;
-    if (audience.kind === "server") return "Everyone";
+    const words = t().content.spaces;
+    if (audience.kind === "server") return words.everyone;
     const count = audience.userIds.filter((id) => id !== space.ownerUserId).length;
-    if (!count) return "Private";
-    return `${count} ${count === 1 ? "person" : "people"}`;
+    if (!count) return words.private;
+    return words.people({ count });
 }
 
 /** Published apps and private drafts use the same column and row rhythm as the Artifacts list. */
@@ -68,21 +70,24 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
     const count = catalog.spaces.length;
     const found = catalog.query.trim() !== "";
     const error = catalog.actionError ?? catalog.error;
+    const words = t().content.spaces;
     return (
         <div className="happy-agent-artifacts happy-spaces" data-happy-desktop-ui="spaces-page">
             <ArtifactHeader
                 className="happy-agent-artifacts__header"
-                title="Artifacts"
+                title={t().content.artifacts.title}
                 collection={{ value: "spaces", onSwitch: props.onLibraryOpen }}
                 subtitle={
                     catalog.loading
-                        ? "Loading…"
-                        : `${count}${catalog.hasMore ? "+" : ""} ${count === 1 && !catalog.hasMore ? "space" : "spaces"}`
+                        ? t().common.state.loading
+                        : catalog.hasMore
+                          ? words.countMore({ count })
+                          : words.count({ count })
                 }
                 trailing={
                     props.onCreate && (
                         <Button size="small" icon="plus" variant="ghost" onClick={props.onCreate}>
-                            New Space
+                            {words.newSpace}
                         </Button>
                     )
                 }
@@ -90,12 +95,12 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
             <div className="happy-agent-artifacts__filters happy-spaces__filters">
                 <SegmentedControl
                     size="small"
-                    aria-label="Spaces to show"
+                    aria-label={words.filter}
                     value={catalog.filter}
                     segments={[
-                        { value: "all", label: "All" },
-                        { value: "joined", label: "Joined" },
-                        { value: "available", label: "Discover" },
+                        { value: "all", label: words.all },
+                        { value: "joined", label: words.joined },
+                        { value: "available", label: words.discover },
                     ]}
                     onChange={(value) => {
                         if (value === "all" || value === "joined" || value === "available")
@@ -106,7 +111,7 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                     <SearchField
                         value={catalog.query}
                         onChange={props.onQueryChange}
-                        placeholder="Search Spaces"
+                        placeholder={words.search}
                         shortcutHint={false}
                     />
                 </div>
@@ -114,13 +119,11 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
             {!props.online || error ? (
                 <div className="happy-agent-artifacts__filters">
                     <Banner
-                        title={!props.online ? "You’re offline" : "Couldn’t update Spaces"}
+                        title={!props.online ? words.offline : words.updateFailed}
                         tone={props.online ? "danger" : "warning"}
                         onDismiss={catalog.actionError ? props.onErrorDismiss : undefined}
                     >
-                        {props.online
-                            ? error?.message
-                            : "You can join or leave a Space when you reconnect."}
+                        {props.online ? error?.message : words.reconnect}
                     </Banner>
                 </div>
             ) : null}
@@ -143,7 +146,7 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                     const space = catalog.spaces[row.index]!;
                                     const owner =
                                         space.ownerUserId === team.viewerId
-                                            ? "You"
+                                            ? words.you
                                             : members.get(space.ownerUserId);
                                     const preview = space.publishedVersion === null;
                                     const facts = [
@@ -164,7 +167,11 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                 className="happy-agent-artifact-row"
                                                 type="button"
                                                 onClick={() => props.onOpen(space.id, preview)}
-                                                aria-label={`${preview ? "Preview" : "Open"} ${space.title}`}
+                                                aria-label={
+                                                    preview
+                                                        ? words.previewNamed({ title: space.title })
+                                                        : words.openNamed({ title: space.title })
+                                                }
                                             >
                                                 <Avatar
                                                     initials=""
@@ -187,8 +194,8 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                                     variant="neutral"
                                                                     label={
                                                                         preview
-                                                                            ? "Draft"
-                                                                            : "Draft available"
+                                                                            ? words.draft
+                                                                            : words.draftAvailable
                                                                     }
                                                                 />
                                                             )}
@@ -203,7 +210,13 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                     </span>
                                                 </span>
                                                 <span className="happy-agent-artifact-row__version">
-                                                    v{space.publishedVersion ?? space.draftVersion}
+                                                    {words.versionShort({
+                                                        version: String(
+                                                            space.publishedVersion ??
+                                                                space.draftVersion ??
+                                                                "",
+                                                        ),
+                                                    })}
                                                 </span>
                                             </button>
                                             {space.joined !== undefined && (
@@ -213,9 +226,19 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                     icon={space.joined ? "check" : "plus"}
                                                     variant={space.joined ? "ghost" : "secondary"}
                                                     disabled={!props.online}
-                                                    aria-label={`${space.joined ? "Leave" : "Join"} ${space.title}`}
+                                                    aria-label={
+                                                        space.joined
+                                                            ? words.leaveNamed({
+                                                                  title: space.title,
+                                                              })
+                                                            : words.joinNamed({
+                                                                  title: space.title,
+                                                              })
+                                                    }
                                                     title={
-                                                        space.joined ? "Leave Space" : "Join Space"
+                                                        space.joined
+                                                            ? words.leaveSpace
+                                                            : words.joinSpace
                                                     }
                                                     loading={catalog.changing.has(space.id)}
                                                     onClick={() =>
@@ -225,7 +248,7 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                         )
                                                     }
                                                 >
-                                                    {space.joined ? "Joined" : "Join"}
+                                                    {space.joined ? words.joined : words.join}
                                                 </Button>
                                             )}
                                             {props.onShare && space.canShare === true && (
@@ -234,8 +257,10 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                     variant="ghost"
                                                     icon="users"
                                                     iconOnly
-                                                    aria-label={`Share ${space.title}`}
-                                                    title="Share…"
+                                                    aria-label={words.shareNamed({
+                                                        title: space.title,
+                                                    })}
+                                                    title={words.shareEllipsis}
                                                     disabled={!props.online}
                                                     onClick={() =>
                                                         props.onShare?.(space.id, space.title)
@@ -247,8 +272,10 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                 variant="ghost"
                                                 icon="more"
                                                 iconOnly
-                                                aria-label={`Manage ${space.title}`}
-                                                title="Space options"
+                                                aria-label={words.manageNamed({
+                                                    title: space.title,
+                                                })}
+                                                title={words.spaceOptions}
                                                 onClick={() => props.onManage(space.id, preview)}
                                             />
                                         </div>
@@ -261,33 +288,33 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                             icon={error ? "alert" : "space"}
                             title={
                                 error
-                                    ? "Spaces unavailable"
+                                    ? words.unavailable
                                     : found
-                                      ? "No matching Spaces"
+                                      ? words.noMatching
                                       : catalog.filter === "joined"
-                                        ? "No joined Spaces"
+                                        ? words.noJoined
                                         : catalog.filter === "available"
-                                          ? "You’ve joined all available Spaces"
-                                          : "No Spaces yet"
+                                          ? words.allJoined
+                                          : words.noneYet
                             }
                             description={
                                 error
                                     ? undefined
                                     : found
-                                      ? "Try another title or filter."
+                                      ? words.tryAnother
                                       : catalog.filter === "all"
-                                        ? "Ask an agent to build a shared app, game or dashboard."
+                                        ? words.askAgent
                                         : undefined
                             }
                             action={
                                 error
                                     ? props.onHelp && {
-                                          label: "Ask Chief of Staff",
+                                          label: words.askChiefOfStaff,
                                           onClick: props.onHelp,
                                       }
                                     : catalog.filter !== "all"
                                       ? {
-                                            label: "Show all Spaces",
+                                            label: words.showAll,
                                             onClick: () => props.onFilterChange("all"),
                                         }
                                       : undefined
@@ -302,7 +329,7 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                             loading={catalog.loadingMore}
                             disabled={!props.online}
                         >
-                            Show more
+                            {t().common.action.showMore}
                         </Button>
                     )}
                 </div>

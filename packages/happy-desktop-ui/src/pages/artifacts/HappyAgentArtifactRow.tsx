@@ -1,6 +1,6 @@
 import { Fragment, useContext, useState } from "react";
 import type { HappyAgentArtifact, HappyAgentArtifactId } from "happy-desktop-state";
-import { happyAgentArtifactTypeLabel } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Badge } from "../../Badge";
 import { ContextMenu } from "../../ContextMenu";
 import { MediaImageTile } from "../../ConversationMedia";
@@ -54,9 +54,10 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
         picture === null || picture.thumbhash === null
             ? undefined
             : thumbhashDataUrl(picture.thumbhash);
+    const words = t().content.artifacts;
     const changed =
         deleted && artifact.deletedAt !== null
-            ? `Deleted ${props.labels.time(artifact.deletedAt)}`
+            ? words.deletedAt({ time: props.labels.time(artifact.deletedAt) })
             : props.labels.time(artifact.updatedAt);
     // The catalog row has the width to say everything; the row beside a chat
     // keeps where and when, since the chat already says most of the rest.
@@ -65,7 +66,7 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
     const meta =
         props.density === "page"
             ? [
-                  happyAgentArtifactTypeLabel(artifact.type),
+                  t().content.artifactType({ type: artifact.type }),
                   place,
                   ...(author === place ? [] : [author]),
               ]
@@ -137,14 +138,14 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
                 <span className="happy-agent-artifact-row__text">
                     <span className="happy-agent-artifact-row__headline">
                         <span className="happy-agent-artifact-row__title">
-                            {artifact.title || "Untitled"}
+                            {artifact.title || t().content.untitled}
                         </span>
-                        {deleted ? <Badge label="Deleted" variant="danger" /> : null}
+                        {deleted ? <Badge label={words.deleted} variant="danger" /> : null}
                         <span
                             className="happy-agent-artifact-row__version"
-                            title={`Version ${String(artifact.latestVersion)}`}
+                            title={words.version({ number: String(artifact.latestVersion) })}
                         >
-                            v{artifact.latestVersion}
+                            {words.versionShort({ number: String(artifact.latestVersion) })}
                         </span>
                     </span>
                     <span className="happy-agent-artifact-row__meta">
@@ -179,7 +180,7 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
                         {
                             kind: "item",
                             id: ARTIFACT_LINK_COPY,
-                            label: "Copy link to artifact",
+                            label: words.copyLinkToArtifact,
                             icon: "link",
                         },
                     ]}

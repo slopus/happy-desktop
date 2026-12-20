@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -10,6 +11,7 @@ import { Spinner } from "../../Spinner";
 import {
     HandbookFaces,
     handbookNames,
+    handbookReader,
     type HappyAgentHandbookComparisonView,
     type HappyAgentHandbookPerson,
 } from "./handbookPresentation";
@@ -91,17 +93,18 @@ function changeCounts(diff: MarkdownDiffModel): { added: number; removed: number
  * draft, which changes nothing for agents until it is applied.
  */
 export function HappyAgentHandbookHistoryPanel(props: HappyAgentHandbookHistoryPanelProps) {
+    const words = t().content.handbook;
     return (
         <aside
-            aria-label="History"
+            aria-label={words.history}
             className="happy-handbook-history"
             data-happy-desktop-ui="handbook-history"
             data-testid="happy-handbook-history"
         >
             <PanelHeader className="happy-handbook-history__header" edgeControl>
-                <span className="happy-handbook-history__title">History</span>
+                <span className="happy-handbook-history__title">{words.history}</span>
                 <Button
-                    aria-label="Close history"
+                    aria-label={words.closeHistory}
                     icon="close"
                     iconOnly
                     onClick={props.onClose}
@@ -115,22 +118,22 @@ export function HappyAgentHandbookHistoryPanel(props: HappyAgentHandbookHistoryP
             >
                 <div className="happy-handbook-history__list">
                     {props.error === undefined ? null : (
-                        <Banner tone="danger" title="History may be out of date">
+                        <Banner tone="danger" title={words.historyOutOfDate}>
                             {props.error}
                         </Banner>
                     )}
                     {props.restoreError === undefined ? null : (
-                        <Banner tone="danger" title="Not restored">
+                        <Banner tone="danger" title={words.notRestored}>
                             {props.restoreError}
                         </Banner>
                     )}
                     {props.status === "loading" ? (
                         <div className="happy-handbook-history__pending">
                             <Spinner size={16} />
-                            <span>Reading the history…</span>
+                            <span>{words.readingHistory}</span>
                         </div>
                     ) : props.rows.length === 0 ? (
-                        <p className="happy-handbook-history__empty">Nothing written yet.</p>
+                        <p className="happy-handbook-history__empty">{words.nothingWritten}</p>
                     ) : (
                         props.rows.map((row) => (
                             <HistoryRow
@@ -151,7 +154,7 @@ export function HappyAgentHandbookHistoryPanel(props: HappyAgentHandbookHistoryP
                             size="small"
                             variant="ghost"
                         >
-                            Show older
+                            {words.showOlder}
                         </Button>
                     ) : null}
                 </div>
@@ -168,6 +171,7 @@ function HistoryRow(props: {
     readonly onToggle: (key: string) => void;
     readonly onRestore: (key: string) => void;
 }) {
+    const words = t().content.handbook;
     const row = props.row;
     const open = props.comparison !== undefined;
     const comparison = props.comparison;
@@ -195,12 +199,19 @@ function HistoryRow(props: {
                     <span className="happy-handbook-history__text">
                         <span className="happy-handbook-history__headline">
                             {row.kind === "revision"
-                                ? `Revision ${String(row.revision)}${row.current ? " · agents follow this" : ""}`
+                                ? row.current
+                                    ? words.revisionCurrent({ number: String(row.revision) })
+                                    : words.revision({ number: String(row.revision) })
                                 : row.forPerson === undefined
-                                  ? `${row.author.name} edited`
-                                  : `${row.author.name} edited for ${row.forPerson.name === "You" ? "you" : row.forPerson.name}`}
+                                  ? words.edited({ author: row.author.name })
+                                  : handbookReader(row.forPerson)
+                                    ? words.editedForYou({ author: row.author.name })
+                                    : words.editedFor({
+                                          author: row.author.name,
+                                          person: row.forPerson.name,
+                                      })}
                             {row.kind === "revision" && row.security === true ? (
-                                <Badge icon="shield" label="Security" variant="info" />
+                                <Badge icon="shield" label={words.security} variant="info" />
                             ) : null}
                             {row.kind === "session" ? (
                                 <HandbookFaces
@@ -214,12 +225,19 @@ function HistoryRow(props: {
                         </span>
                         <span className="happy-handbook-history__detail">
                             {row.kind === "revision"
-                                ? `Applied by ${row.appliedBy.name} · ${row.when}`
-                                : `${row.when} · ${String(row.changes)} ${row.changes === 1 ? "change" : "changes"}${
-                                      counts === undefined
-                                          ? ""
-                                          : ` · +${String(counts.added)} −${String(counts.removed)} blocks`
-                                  }`}
+                                ? words.appliedBy({ name: row.appliedBy.name, when: row.when })
+                                : [
+                                      row.when,
+                                      words.changes({ count: row.changes }),
+                                      ...(counts === undefined
+                                          ? []
+                                          : [
+                                                words.blocks({
+                                                    added: counts.added,
+                                                    removed: counts.removed,
+                                                }),
+                                            ]),
+                                  ].join(" · ")}
                         </span>
                     </span>
                     <span aria-hidden className="happy-handbook-history__chevron">
@@ -242,12 +260,14 @@ function HistoryRow(props: {
                 </ul>
             ) : null}
             {row.kind === "revision" && row.note !== undefined ? (
-                <p className="happy-handbook-history__note">“{row.note}”</p>
+                <p className="happy-handbook-history__note">
+                    {t().content.quoted({ text: row.note })}
+                </p>
             ) : null}
             {row.kind === "revision" && row.contributors.length > 0 ? (
                 <div className="happy-handbook-history__people">
                     <HandbookFaces people={row.contributors} />
-                    <span>Edits by {handbookNames(row.contributors)}</span>
+                    <span>{words.editsBy({ names: handbookNames(row.contributors) })}</span>
                 </div>
             ) : null}
             {comparison === undefined ? null : (
@@ -255,12 +275,12 @@ function HistoryRow(props: {
                     {comparison.kind === "loading" ? (
                         <div className="happy-handbook-history__pending">
                             <Spinner size={16} />
-                            <span>Reading the change…</span>
+                            <span>{words.readingChange}</span>
                         </div>
                     ) : comparison.kind === "error" ? (
                         <Banner tone="danger">{comparison.message}</Banner>
                     ) : diff?.identical ? (
-                        <p className="happy-handbook-history__empty">The text did not change.</p>
+                        <p className="happy-handbook-history__empty">{words.textSame}</p>
                     ) : (
                         <MarkdownDiff diff={diff!} flow="inline" unchangedContext={1} />
                     )}
@@ -273,7 +293,7 @@ function HistoryRow(props: {
                             size="small"
                             variant="secondary"
                         >
-                            Restore to draft
+                            {words.restore}
                         </Button>
                     ) : null}
                 </div>

@@ -4,6 +4,7 @@ import type {
     HappyAgentPluginInstallation,
     HappyAgentPluginStore,
 } from "happy-desktop-state";
+import { formatNumber, t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { Icon } from "../../Icon";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
@@ -18,7 +19,7 @@ import { PluginConfigureDialog } from "./PluginConfigureDialog";
 import { usePluginInstall } from "./PluginInstallDialog";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 import {
-    FEATURE_PLUGIN_NOTE,
+    featurePluginNote,
     PluginInstallationOwnerTag,
     PluginInstallationStatus,
     PluginMark,
@@ -80,19 +81,20 @@ export function PluginStoreDetail(props: {
     const installAndConfigure = install.press;
     const groupCount = store.toolGroups.length;
     const actionCount = store.toolGroups.reduce((sum, group) => sum + group.tools.length, 0);
+    const words = t().content.plugins;
     // Who it is for, and what is left to do when something is; how it is paid
     // is the facts row's.
     const note = [
         state !== "notInstalled"
             ? mine
-                ? "Installed just for you. Only your agents use it."
-                : "Installed for the whole team."
+                ? words.installedForYou
+                : words.installedForTeam
             : feature
-              ? "Just for you."
+              ? words.justForYou
               : plugin.sharing
                 ? pluginSharingNote(plugin.sharing)
-                : "For the whole team.",
-        ...(state === "needsSetup" ? ["Connect an account to turn it on."] : []),
+                : words.forTeam,
+        ...(state === "needsSetup" ? [words.connectToTurnOn] : []),
     ];
     const mainPill =
         state === "notInstalled" ? (
@@ -103,7 +105,7 @@ export function PluginStoreDetail(props: {
                 onPress={installAndConfigure}
                 size="large"
                 {...(!installable
-                    ? { title: "Only people who manage plugins can install it." }
+                    ? { title: words.managersInstall }
                     : plugin.installRefusal
                       ? { title: plugin.installRefusal }
                       : {})}
@@ -126,7 +128,7 @@ export function PluginStoreDetail(props: {
                             {
                                 kind: "item" as const,
                                 id: "again",
-                                label: "Install again",
+                                label: words.installAgain,
                                 icon: "plus" as const,
                             },
                         ]
@@ -136,7 +138,7 @@ export function PluginStoreDetail(props: {
                             {
                                 kind: "item" as const,
                                 id: "enabled",
-                                label: mine ? "On for your agents" : "On for this server",
+                                label: mine ? words.onForYourAgents : words.onForServer,
                                 checked: installation.enabled,
                                 toggle: true,
                             },
@@ -147,7 +149,7 @@ export function PluginStoreDetail(props: {
                             {
                                 kind: "item" as const,
                                 id: "remove",
-                                label: feature ? "Uninstall" : "Remove",
+                                label: feature ? words.uninstall : t().common.action.remove,
                                 icon: "trash" as const,
                                 danger: !feature,
                             },
@@ -198,7 +200,7 @@ export function PluginStoreDetail(props: {
                             <MenuButton
                                 icon="more"
                                 items={restItems}
-                                label={`More for ${plugin.name}`}
+                                label={words.moreFor({ name: plugin.name })}
                                 onSelect={menuSelect}
                                 size="medium"
                                 variant="ghost"
@@ -219,19 +221,21 @@ export function PluginStoreDetail(props: {
                 </div>
             </section>
             {state === "needsSetup" ? (
-                <PluginStoreNotice title="One step left." tone="attention">
+                <PluginStoreNotice title={words.oneStepLeft} tone="attention">
                     {manageable
-                        ? `Connect an account so ${mine ? "your agents" : "agents"} can use ${plugin.name}.`
-                        : `Someone who manages plugins needs to connect an account before agents can use ${plugin.name}.`}
+                        ? mine
+                            ? words.connectSoYourAgents({ name: plugin.name })
+                            : words.connectSoAgents({ name: plugin.name })
+                        : words.managerMustConnect({ name: plugin.name })}
                 </PluginStoreNotice>
             ) : null}
             {installation?.enabled === false ? (
-                <PluginStoreNotice title="Off on this server." tone="danger">
-                    No agent gets its tools until it is on again; its settings are kept.
+                <PluginStoreNotice title={words.offTitle} tone="danger">
+                    {words.offText}
                 </PluginStoreNotice>
             ) : null}
             {installation?.status === "failed" && installation.error ? (
-                <PluginStoreNotice title="Install failed." tone="danger">
+                <PluginStoreNotice title={words.installFailed} tone="danger">
                     {installation.error}
                 </PluginStoreNotice>
             ) : null}
@@ -245,36 +249,36 @@ export function PluginStoreDetail(props: {
             {previews.length > 0 ? <PluginPreviewGallery previews={previews} /> : null}
             {groupCount > 0 ? (
                 <section className="happy-plugin-store-page__section">
-                    <h2 className="happy-plugin-store-page__heading">What agents can do</h2>
+                    <h2 className="happy-plugin-store-page__heading">{words.whatAgentsCanDo}</h2>
                     <PluginToolGroups groups={store.toolGroups} />
                 </section>
             ) : null}
             <div className="happy-plugin-store-page__columns">
                 <section className="happy-plugin-store-page__section happy-plugin-store-page__about">
-                    <h2 className="happy-plugin-store-page__heading">About</h2>
+                    <h2 className="happy-plugin-store-page__heading">{words.about}</h2>
                     <MarkdownDocument
                         className="happy-plugin-store-page__about-text"
                         flow="inline"
                         text={store.about || plugin.description}
                     />
                     {feature ? (
-                        <p className="happy-plugin-store-page__note">{FEATURE_PLUGIN_NOTE}</p>
+                        <p className="happy-plugin-store-page__note">{featurePluginNote()}</p>
                     ) : null}
                 </section>
                 <section className="happy-plugin-store-page__section happy-plugin-store-page__info">
-                    <h2 className="happy-plugin-store-page__heading">Information</h2>
+                    <h2 className="happy-plugin-store-page__heading">{words.information}</h2>
                     <dl className="happy-plugin-store-page__facts-list">
                         {[
-                            ["Made by", store.publisher.name || "—"],
-                            ["Category", store.category.title],
-                            ["Pricing", pluginPricingLabel(store.pricing.kind)],
+                            [words.madeBy, store.publisher.name || "—"],
+                            [words.category, store.category.title],
+                            [words.pricingLabel, pluginPricingLabel(store.pricing.kind)],
                             ...(plugin.sharing
-                                ? [["Sharing", pluginSharingLabel(plugin.sharing)]]
+                                ? [[words.sharing, pluginSharingLabel(plugin.sharing)]]
                                 : []),
                             ...(state === "notInstalled"
                                 ? []
-                                : [["Installed for", mine ? "Just you" : "Whole team"]]),
-                            ["Version", plugin.version],
+                                : [[words.installedFor, mine ? words.justYou : words.wholeTeam]]),
+                            [words.versionLabel, plugin.version],
                         ].map(([label, value]) => (
                             <div className="happy-plugin-store-page__info-row" key={label}>
                                 <dt>{label}</dt>
@@ -286,7 +290,7 @@ export function PluginStoreDetail(props: {
             </div>
             {installations.length > 1 ? (
                 <section className="happy-plugin-store-page__section">
-                    <h2 className="happy-plugin-store-page__heading">Installations</h2>
+                    <h2 className="happy-plugin-store-page__heading">{words.installations}</h2>
                     <div className="happy-plugin-store-page__installations">
                         {installations.map((entry) => (
                             <div className="happy-plugin-store-page__installation" key={entry.id}>
@@ -301,7 +305,7 @@ export function PluginStoreDetail(props: {
                                         size="small"
                                         variant="secondary"
                                     >
-                                        Configure
+                                        {words.configure}
                                     </Button>
                                 ) : null}
                             </div>
@@ -331,7 +335,7 @@ export function PluginStoreDetail(props: {
                         footer={
                             <>
                                 <Button onClick={() => setConfirmingRemove(false)} variant="ghost">
-                                    Cancel
+                                    {t().common.action.cancel}
                                 </Button>
                                 <Button
                                     onClick={() => {
@@ -340,19 +344,23 @@ export function PluginStoreDetail(props: {
                                     }}
                                     variant={feature ? "primary" : "danger"}
                                 >
-                                    {feature ? "Uninstall" : "Remove plugin"}
+                                    {feature ? words.uninstall : words.removePlugin}
                                 </Button>
                             </>
                         }
                         onClose={() => setConfirmingRemove(false)}
                         size="small"
-                        title={`${feature ? "Uninstall" : "Remove"} ${pluginInstallationTitle(installation)}?`}
+                        title={
+                            feature
+                                ? words.uninstallTitle({
+                                      name: pluginInstallationTitle(installation),
+                                  })
+                                : words.removeTitle({ name: pluginInstallationTitle(installation) })
+                        }
                         {...(feature ? {} : { tone: "danger" as const })}
                     >
                         <p className="happy-plugin-store-page__note">
-                            {feature
-                                ? FEATURE_PLUGIN_NOTE
-                                : "Its sign-in and everything it stored are deleted, and agents lose the tools and skills it gave them."}
+                            {feature ? featurePluginNote() : words.removeNote}
                         </p>
                     </Modal>
                 </ModalOverlay>
@@ -383,15 +391,23 @@ function PluginStoreNotice(props: {
 }
 
 /** Who a plugin not installed yet is for, as the facts row says it. */
-const SHARING_FACT: Record<
-    NonNullable<HappyAgentPlugin["sharing"]>,
-    { readonly label: string; readonly value: string; readonly detail: string }
-> = {
-    teamOnly: { label: "For", value: "Whole team", detail: "Always the team's" },
-    team: { label: "For", value: "Whole team", detail: "Or just you" },
-    private: { label: "For", value: "Just you", detail: "Or the whole team" },
-    privateOnly: { label: "For", value: "Just you", detail: "Always yours" },
-};
+function sharingFact(sharing: NonNullable<HappyAgentPlugin["sharing"]>): {
+    readonly label: string;
+    readonly value: string;
+    readonly detail: string;
+} {
+    const words = t().content.plugins;
+    switch (sharing) {
+        case "teamOnly":
+            return { label: words.for, value: words.wholeTeam, detail: words.alwaysTeams };
+        case "team":
+            return { label: words.for, value: words.wholeTeam, detail: words.orJustYou };
+        case "private":
+            return { label: words.for, value: words.justYou, detail: words.orWholeTeam };
+        case "privateOnly":
+            return { label: words.for, value: words.justYou, detail: words.alwaysYours };
+    }
+}
 
 /** The row of facts under the hero: built from typed data, then the plugin's own. */
 function PluginFacts(props: {
@@ -403,6 +419,7 @@ function PluginFacts(props: {
     readonly groupCount: number;
 }) {
     const store = props.plugin.store;
+    const words = t().content.plugins;
     const facts: {
         readonly label: string;
         readonly value: string;
@@ -412,44 +429,57 @@ function PluginFacts(props: {
         ...(props.groupCount > 0
             ? [
                   {
-                      label: "Actions",
-                      value: String(props.actionCount),
-                      detail: `in ${String(props.groupCount)} ${props.groupCount === 1 ? "group" : "groups"}`,
+                      label: words.actions,
+                      value: formatNumber(props.actionCount),
+                      detail: words.inGroups({ count: props.groupCount }),
                   },
               ]
             : []),
         {
-            label: "Pricing",
+            label: words.pricingLabel,
             value: pluginPricingLabel(store.pricing.kind),
             detail: store.pricing.note,
         },
         !props.plugin.authRequired
-            ? { label: "Setup", value: "None", detail: "Works right away", tone: "ready" }
+            ? {
+                  label: words.setup,
+                  value: t().common.state.none,
+                  detail: words.worksRightAway,
+                  tone: "ready",
+              }
             : props.state === "ready"
-              ? { label: "Setup", value: "Connected", detail: "Ready for agents", tone: "ready" }
+              ? {
+                    label: words.setup,
+                    value: words.connected,
+                    detail: words.readyForAgents,
+                    tone: "ready",
+                }
               : {
-                    label: "Setup",
-                    value: "Sign-in",
-                    detail: props.state === "needsSetup" ? "Not connected yet" : "After installing",
+                    label: words.setup,
+                    value: words.signIn,
+                    detail:
+                        props.state === "needsSetup"
+                            ? words.notConnectedYet
+                            : words.afterInstalling,
                     ...(props.state === "needsSetup" ? { tone: "attention" as const } : {}),
                 },
         {
-            label: "Made by",
+            label: words.madeBy,
             value: store.publisher.name || "—",
-            detail: store.publisher.builtIn ? "Built in" : null,
+            detail: store.publisher.builtIn ? words.builtIn : null,
         },
         ...(props.mine !== null
             ? [
                   {
-                      label: "For",
-                      value: props.mine ? "Just you" : "Whole team",
-                      detail: "Installed",
+                      label: words.for,
+                      value: props.mine ? words.justYou : words.wholeTeam,
+                      detail: words.installed,
                   },
               ]
             : props.plugin.kind === "feature"
-              ? [{ label: "For", value: "Just you", detail: "In every team" }]
+              ? [{ label: words.for, value: words.justYou, detail: words.inEveryTeam }]
               : props.plugin.sharing
-                ? [SHARING_FACT[props.plugin.sharing]]
+                ? [sharingFact(props.plugin.sharing)]
                 : []),
         ...store.facts,
     ];
@@ -486,13 +516,14 @@ function PluginPreviewGallery(props: { readonly previews: HappyAgentPluginStore[
     const step = (direction: 1 | -1) =>
         viewport?.scrollBy({ left: direction * viewport.clientWidth * 0.8, behavior: "smooth" });
     const shown = open === undefined ? undefined : props.previews[open];
+    const words = t().content.plugins;
     return (
         <section className="happy-plugin-store-page__section">
             <div className="happy-plugin-store-page__heading-row">
-                <h2 className="happy-plugin-store-page__heading">Preview</h2>
+                <h2 className="happy-plugin-store-page__heading">{words.preview}</h2>
                 <span className="happy-plugin-store-gallery__arrows">
                     <Button
-                        aria-label="Previous preview"
+                        aria-label={words.previousPreview}
                         disabled={ends.start}
                         icon="chevron-left"
                         iconOnly
@@ -501,7 +532,7 @@ function PluginPreviewGallery(props: { readonly previews: HappyAgentPluginStore[
                         variant="secondary"
                     />
                     <Button
-                        aria-label="Next preview"
+                        aria-label={words.nextPreview}
                         disabled={ends.end}
                         icon="chevron-right"
                         iconOnly
@@ -523,7 +554,9 @@ function PluginPreviewGallery(props: { readonly previews: HappyAgentPluginStore[
                 <div className="happy-plugin-store-gallery__track">
                     {props.previews.map((preview, index) => (
                         <button
-                            aria-label={preview.caption ?? `Preview ${String(index + 1)}`}
+                            aria-label={
+                                preview.caption ?? words.previewNumber({ number: index + 1 })
+                            }
                             className="happy-plugin-store-gallery__shot"
                             key={preview.image.url}
                             onClick={() => setOpen(index)}
@@ -546,10 +579,10 @@ function PluginPreviewGallery(props: { readonly previews: HappyAgentPluginStore[
             {shown && open !== undefined ? (
                 <ModalOverlay onDismiss={() => setOpen(undefined)} placement="fill">
                     <Lightbox
-                        alt={shown.caption ?? "Preview"}
+                        alt={shown.caption ?? words.preview}
                         {...(shown.caption ? { caption: shown.caption } : {})}
                         imageUrl={shown.image.url}
-                        navigationLabel="preview"
+                        navigationLabel={words.previewNoun}
                         onClose={() => setOpen(undefined)}
                         {...(props.previews.length > 1
                             ? {
@@ -600,7 +633,7 @@ function PluginToolGroups(props: { readonly groups: HappyAgentPluginStore["toolG
                                 </span>
                             </span>
                             <span className="happy-plugin-groups__count">
-                                {`${String(count)} ${count === 1 ? "action" : "actions"}`}
+                                {t().content.plugins.actionCount({ count })}
                                 <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />
                             </span>
                         </button>

@@ -1,4 +1,5 @@
 import type * as Y from "yjs";
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import {
@@ -108,11 +109,12 @@ export interface HappyAgentHandbookEditorProps {
 
 export type HappyAgentHandbookEditorView = "diff" | "plain";
 
-const SECURITY_DESCRIPTIONS = {
-    open: "The Auto reviewer follows it when it decides whether an agent's action is allowed.",
-    private: "Private pages can't be security documents.",
-    owner: "The Auto reviewer follows it when it decides whether an agent's action is allowed. Only an owner can change this.",
-} as const;
+function securityDescription(locked: "private" | "owner" | undefined): string {
+    const words = t().content.handbook;
+    if (locked === "private") return words.securityPrivate;
+    if (locked === "owner") return words.securityOwner;
+    return words.securityOpen;
+}
 
 /**
  * HappyAgentHandbookEditor — one handbook item: its title and description,
@@ -131,6 +133,7 @@ const SECURITY_DESCRIPTIONS = {
  * applies it.
  */
 export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
+    const words = t().content.handbook;
     const content = props.content;
     // The draft's diff stands in for the editor while it is asked for.
     const diff =
@@ -153,23 +156,22 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                         {props.canEdit && props.ownerApplies === true ? (
                             <Banner tone="neutral" icon="shield">
                                 {props.security?.value === false
-                                    ? "The Auto reviewer follows this page until an owner applies it as an ordinary page. You can edit its draft; an owner applies or removes it."
-                                    : "This is a security document. You can edit its draft; an owner applies or removes it."}
+                                    ? words.ownerAppliesOrdinary
+                                    : words.ownerAppliesSecurity}
                             </Banner>
                         ) : null}
                         {props.canEdit ? null : (
                             <Banner tone="neutral" icon="lock">
-                                You can read the handbook. Editing it needs the handbook editing
-                                permission.
+                                {words.readOnly}
                             </Banner>
                         )}
                         {props.metadataError === undefined ? null : (
-                            <Banner tone="danger" title="Not saved">
+                            <Banner tone="danger" title={t().common.state.notSaved}>
                                 {props.metadataError}
                             </Banner>
                         )}
                         {content.kind === "live" && content.failure !== undefined ? (
-                            <Banner tone="danger" title="That change was undone">
+                            <Banner tone="danger" title={words.changeUndone}>
                                 {content.failure}
                             </Banner>
                         ) : null}
@@ -180,7 +182,7 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                                 className="happy-handbook-editor__field-label"
                                 htmlFor={`description-${props.itemId}`}
                             >
-                                Description
+                                {t().common.word.description}
                             </label>
                             <input
                                 className="happy-handbook-editor__description"
@@ -191,8 +193,8 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                                 }
                                 placeholder={
                                     props.canEdit
-                                        ? "What this covers, so agents know when to read it"
-                                        : "No description"
+                                        ? words.descriptionPlaceholder
+                                        : words.noDescription
                                 }
                                 readOnly={!props.canEdit}
                                 value={props.description}
@@ -200,9 +202,9 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                             <Switch
                                 checked={props.alwaysInContext}
                                 data-testid="happy-handbook-always"
-                                description="Given to every agent in full. Other items are listed by their description, and agents read them when the work calls for it."
+                                description={words.alwaysDescription}
                                 disabled={!props.canEdit}
-                                label="Always in context"
+                                label={words.alwaysInContext}
                                 onChange={props.onAlwaysInContextChange}
                                 size="small"
                             />
@@ -210,11 +212,9 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                                 <Switch
                                     checked={props.security.value}
                                     data-testid="happy-handbook-security"
-                                    description={
-                                        SECURITY_DESCRIPTIONS[props.security.locked ?? "open"]
-                                    }
+                                    description={securityDescription(props.security.locked)}
                                     disabled={!props.canEdit || props.security.locked !== undefined}
-                                    label="Security document"
+                                    label={words.securityDocument}
                                     onChange={props.security.onChange}
                                     size="small"
                                 />
@@ -223,10 +223,10 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                     )}
                     {content.kind === "missing" ? (
                         <EmptyState
-                            description="It may have been removed from the handbook."
+                            description={words.missingDescription}
                             icon="doc"
                             size="panel"
-                            title="This page isn’t here"
+                            title={words.missingTitle}
                         />
                     ) : content.kind === "loading" ? (
                         <div className="happy-handbook-editor__reading" />
@@ -268,23 +268,31 @@ const REMOVE = "remove";
  * and Delete.
  */
 export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorProps) {
+    const words = t().content.handbook;
     const menuItems = [
         {
             kind: "item" as const,
             id: HISTORY,
-            label: "History",
+            label: words.history,
             icon: "history" as const,
             checked: props.historyOpen,
         },
         ...(props.canEdit && props.onMove !== undefined
-            ? [{ kind: "item" as const, id: MOVE, label: "Move to…", icon: "folder-open" as const }]
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: MOVE,
+                      label: words.moveTo,
+                      icon: "folder-open" as const,
+                  },
+              ]
             : []),
         ...(props.canEdit && props.pending && props.revision !== null
             ? [
                   {
                       kind: "item" as const,
                       id: DISCARD,
-                      label: "Discard pending changes",
+                      label: words.discardPending,
                       icon: "repeat" as const,
                   },
               ]
@@ -294,7 +302,7 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                   {
                       kind: "item" as const,
                       id: REMOVE,
-                      label: "Delete",
+                      label: t().common.action.delete,
                       icon: "trash" as const,
                       danger: true,
                   },
@@ -311,24 +319,24 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                             data-testid="happy-handbook-apply"
                             disabled={props.ownerApplies === true}
                             {...(props.ownerApplies === true
-                                ? { title: "Only an owner can apply a security document" }
+                                ? { title: words.ownerOnlyApply }
                                 : {})}
                             onClick={props.onApply}
                             size="small"
                             variant="primary"
                         >
-                            Apply
+                            {words.apply}
                         </Button>
                     ) : null}
                 </span>
             ) : null}
             {props.pending && props.comparison !== undefined ? (
                 <SegmentedControl
-                    aria-label="How the draft is shown"
+                    aria-label={words.draftView}
                     onChange={(value) => props.onViewChange?.(value === "plain" ? "plain" : "diff")}
                     segments={[
-                        { value: "diff", label: "Diff" },
-                        { value: "plain", label: "Plain" },
+                        { value: "diff", label: words.diff },
+                        { value: "plain", label: words.plain },
                     ]}
                     size="small"
                     value={props.view ?? "plain"}
@@ -340,7 +348,7 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                     data-testid="happy-handbook-sync"
                     role="status"
                 >
-                    Offline · kept here until the connection is back
+                    {words.offline}
                 </span>
             ) : props.content.kind === "live" && props.editedLabel !== undefined ? (
                 <span className="happy-handbook-editor__edited" data-testid="happy-handbook-sync">
@@ -352,7 +360,7 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                 className="happy-handbook-editor__more"
                 icon="more"
                 items={menuItems}
-                label="More actions"
+                label={words.moreActions}
                 selected={props.historyOpen}
                 onSelect={(id) => {
                     if (id === HISTORY) props.onHistoryToggle();
