@@ -13,6 +13,8 @@ export interface ComputerAccessSheetProps {
     readonly privateOnly: boolean;
     readonly persistent: boolean;
     readonly deadline: string;
+    /** The task that asks, when the computer can approve one task alone. */
+    readonly task?: { readonly name: string };
 }
 
 /** The host cancels this navigation. No form data goes to a server. */
@@ -22,10 +24,54 @@ function text(value: string): string {
     return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
+/** Per task: this one, or every task. Without a task: private tasks, or anywhere. */
+function scopeOptions(props: ComputerAccessSheetProps): string {
+    const badge = props.teamServer ? "<span class='badge'>Recommended</span>" : "";
+    const option = (value: string, checked: boolean, title: string, detail: string, extra = "") =>
+        `<label><input type="radio" name="scope" value="${value}" ${checked ? "checked" : ""}>
+          <span><strong>${title}</strong><small>${detail}</small></span>${extra}
+        </label>`;
+    if (props.task) {
+        return (
+            option("task", true, "This task only", "Other tasks ask you again.", badge) +
+            option("anywhere", false, "All tasks on this server", "Includes shared tasks and bots.")
+        );
+    }
+    return (
+        option(
+            "private",
+            props.privateOnly,
+            "Private tasks only",
+            "Only in private tasks you own.",
+            badge,
+        ) +
+        option(
+            "anywhere",
+            !props.privateOnly,
+            "Anywhere on this server",
+            "Includes shared tasks and bots.",
+        )
+    );
+}
+
 export function computerAccessDocument(props: ComputerAccessSheetProps): string {
-    const context = props.privateTask
-        ? "This request comes from a private task."
-        : "This request is outside a private task.";
+    const kind = props.privateTask ? "a private task" : "a shared task";
+    const context = props.task
+        ? props.privateTask
+            ? "It is a private task: only you use its agents."
+            : "It is a shared task: other members can use its agents too."
+        : props.privateTask
+          ? "This request comes from a private task."
+          : "This request is outside a private task.";
+    const warning =
+        !props.task && !props.privateTask
+            ? '<span class="warning"> Private-only access will keep it blocked.</span>'
+            : "";
+    // The supervisor keeps a task's approval, so Forever needs no secure storage then.
+    const forever = props.persistent || props.task !== undefined;
+    const who = props.task
+        ? `The task <strong>${text(props.task.name)}</strong>, ${kind} on <strong>${text(props.server)}</strong>, wants to run commands as you, read and change your files, and open network ports.`
+        : `Agents on <strong>${text(props.server)}</strong> can run commands as you, read and change your files, and open network ports.`;
     return `<!doctype html>
 <html lang="en" class="${props.dark ? "happy-theme-dark" : "happy-theme-light"}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action ${computerAccessAction}">
@@ -40,27 +86,21 @@ ${sheet}
   <header><span class="brand" aria-hidden="true"></span>Computer access<small>Respond by ${text(props.deadline)}</small></header>
   <main><div class="content">
     <h1 id="title">Allow access to this computer?</h1>
-    <p id="description">Agents on <strong>${text(props.server)}</strong> can run commands as you, read and change your files, and open network ports.</p>
+    <p id="description">${who}</p>
     <fieldset class="scope"><legend>Where can agents use it?</legend>
       <div class="options">
-        <label><input type="radio" name="scope" value="private" ${props.privateOnly ? "checked" : ""}>
-          <span><strong>Private tasks only</strong><small>Only in private tasks you own.</small></span>
-          ${props.teamServer ? "<span class='badge'>Recommended</span>" : ""}
-        </label>
-        <label><input type="radio" name="scope" value="anywhere" ${props.privateOnly ? "" : "checked"}>
-          <span><strong>Anywhere on this server</strong><small>Includes shared tasks and bots.</small></span>
-        </label>
+        ${scopeOptions(props)}
       </div>
-      <p class="context">${text(context)}${props.privateTask ? "" : '<span class="warning"> Private-only access will keep it blocked.</span>'}</p>
+      <p class="context">${text(context)}${warning}</p>
     </fieldset>
     <fieldset class="duration"><legend>How long?</legend>
       <div class="segments">
         <label><input type="radio" name="duration" value="1">1 hour</label>
         <label><input type="radio" name="duration" value="8" checked>8 hours</label>
         <label><input type="radio" name="duration" value="24">24 hours</label>
-        <label><input type="radio" name="duration" value="always" aria-describedby="duration-note" ${props.persistent ? "" : "disabled"}>Forever</label>
+        <label><input type="radio" name="duration" value="always" aria-describedby="duration-note" ${forever ? "" : "disabled"}>Forever</label>
       </div>
-      <p class="context" id="duration-note">${props.persistent ? "You can revoke access in Happy → Computer access." : "Forever requires secure storage, which is unavailable on this computer."}</p>
+      <p class="context" id="duration-note">${forever ? "You can revoke access in Happy → Computer access." : "Forever requires secure storage, which is unavailable on this computer."}</p>
     </fieldset>
   </div></main>
   <footer>

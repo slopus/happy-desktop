@@ -26,7 +26,7 @@ function sheetSession(): Session {
 }
 
 /** Only accept the closed set of values the host offered, once, from this form. */
-function decisionFor(address: string, persistent: boolean): SupervisorDecision {
+function decisionFor(address: string, persistent: boolean, hasTask: boolean): SupervisorDecision {
     const url = URL.parse(address);
     if (!url || url.href.split("?")[0] !== computerAccessAction || url.hash) return LATER;
     const fields = url.searchParams;
@@ -34,10 +34,14 @@ function decisionFor(address: string, persistent: boolean): SupervisorDecision {
     const action = fields.get("action");
     const scope = fields.get("scope");
     const duration = fields.get("duration");
-    if (scope !== "private" && scope !== "anywhere") return LATER;
+    // The form offers `task` only for a request that named one, and `private` only otherwise.
+    const offered = hasTask ? scope === "task" || scope === "anywhere" : scope !== "task";
+    if ((scope !== "private" && scope !== "anywhere" && scope !== "task") || !offered) return LATER;
     if (action === "deny") return { kind: "deny" };
     if (action !== "allow") return LATER;
-    if (persistent && duration === "always") return { kind: "allow", scope, expiresAt: null };
+    // The supervisor keeps a task request's approval, so it may last without secure storage.
+    if ((persistent || hasTask) && duration === "always")
+        return { kind: "allow", scope, expiresAt: null };
     if (duration !== "1" && duration !== "8" && duration !== "24") return LATER;
     return { kind: "allow", scope, expiresAt: Date.now() + Number(duration) * HOUR };
 }
@@ -131,7 +135,7 @@ export function supervisorAccessSheet(
                 performance.now() - activated > INPUT_WINDOW_MS
             )
                 return;
-            finish(decisionFor(event.url, props.persistent));
+            finish(decisionFor(event.url, props.persistent, props.task !== undefined));
         });
         void page
             .loadURL(document)
