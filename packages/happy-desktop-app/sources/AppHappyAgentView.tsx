@@ -646,6 +646,7 @@ import {
     SPACE_MENU_ICONS_ADD,
     SPACE_MENU_LIST_ADD,
     SPACE_MENU_REMOVE,
+    sidebarLayoutActiveOf,
     sidebarLayoutBlocksOf,
     sidebarLayoutMenuItems,
     sidebarLayoutMenuSelect,
@@ -6469,7 +6470,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 active?.id,
                 addressedProject?.id,
             )}
-            activeItemId={
+            activeItemId={sidebarLayoutActiveOf(
+                sidebarLayoutShown,
                 props.messagingChannelId !== undefined
                     ? messagingRowId(props.messagingChannelId)
                     : experimental.inbox && props.inboxOpen
@@ -6502,8 +6504,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                 props.chatId,
                                             ),
                                         )
-                                      : ""
-            }
+                                      : "",
+            )}
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
             brand={false}

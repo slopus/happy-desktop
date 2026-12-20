@@ -37,6 +37,16 @@ export interface SidebarLayoutView {
     readonly recentsShown: readonly HappyAgentSidebarItemKey[];
     /** The entry a row belongs to: its own, or the one it is nested under. */
     readonly keyOfRow: ReadonlyMap<string, HappyAgentSidebarItemKey>;
+    /**
+     * The tile or face that stands for each row of an entry pinned as an icon
+     * or avatar: its own, or the one it is nested under, which it alone draws.
+     */
+    readonly tileOfRow: ReadonlyMap<string, string>;
+}
+
+/** The row the sidebar marks open: a tile for a row only its icon draws. */
+export function sidebarLayoutActiveOf(view: SidebarLayoutView | undefined, rowId: string): string {
+    return view?.tileOfRow.get(rowId) ?? rowId;
 }
 
 /**
@@ -137,6 +147,7 @@ export function sidebarLayoutView(
     ]);
     const navUnplaced = (entries.navShown ?? []).filter((key) => !placedAnywhere.has(key));
     const firstList = layout.space.widgets.find((widget) => widget.kind === "list");
+    const tileOfRow = new Map<string, string>();
     const sections: SidebarSection[] = layout.space.widgets.map((widget): SidebarSection => {
         const keys = widget === firstList ? [...widget.items, ...navUnplaced] : widget.items;
         const blocks = keys.flatMap((key) => {
@@ -144,6 +155,9 @@ export function sidebarLayoutView(
             return block ? [block] : [];
         });
         const id = `${WIDGET_SECTION_PREFIX}${widget.id}`;
+        if (widget.kind !== "list")
+            for (const block of blocks)
+                for (const row of block) tileOfRow.set(row.id, block[0]!.id);
         // Large faces, three at most: a full one takes no more.
         if (widget.kind === "avatars")
             return {
@@ -182,7 +196,7 @@ export function sidebarLayoutView(
         acceptsDrops: true,
         items: recentsShown.flatMap((key) => (entries.blocks.get(key) ?? []).map(rowArranged)),
     });
-    return { sections, recentsShown, keyOfRow };
+    return { sections, recentsShown, keyOfRow, tileOfRow };
 }
 
 const MENU_PIN = "layout:pin";

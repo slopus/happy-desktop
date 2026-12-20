@@ -160,8 +160,11 @@
     background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
+/* The resting tiles are already tinted about as deep as a selected row, so the
+   open one is marked by a ring as well, which no other tile wears. */
 .happy-sidebar-icon-grid__tile[data-active] {
     background: var(--surface-selected);
+    box-shadow: inset 0 0 0 1.5px var(--text);
     color: var(--text);
 }
 
