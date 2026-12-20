@@ -66,7 +66,7 @@ export default translation<"ja", typeof en>()({
     },
     cloudSignInNotice: {
         noChiefOfStaff:
-            "このコンピューターの Happy Agent では Chief of Staff が実行されていません。",
+            "このコンピュータの Happy Agent では Chief of Staff が実行されていません。",
         cantListTeams: "この Happy Agent はチームを一覧表示できません。",
         draftRefused: "{name} は下書きを受け取れませんでした。",
     },
@@ -91,7 +91,7 @@ export default translation<"ja", typeof en>()({
         fileFallbackName: "ファイル",
     },
     thisComputer: {
-        linkBroke: "このコンピューターとサーバーの接続が切れました。",
+        linkBroke: "このコンピュータとサーバーの接続が切れました。",
     },
     connection: {
         closed: "この Happy Agent 接続は閉じています。",
@@ -126,7 +126,7 @@ export default translation<"ja", typeof en>()({
     },
     directory: {
         notOnCloud: "そのサーバーは Happy Cloud 上にありません。",
-        signInNotKept: "このサーバーのサインインをこのコンピューターに保存できませんでした。",
+        signInNotKept: "このサーバーのサインインをこのコンピュータに保存できませんでした。",
         pictureFailed: "サーバーの画像を設定できませんでした。あとで設定から変更できます。",
         connecting: "この Happy Agent に接続しています。",
         disconnected: "この Happy Agent は切断されています。",
@@ -142,11 +142,11 @@ export default translation<"ja", typeof en>()({
         signInUnfinished: "このサーバーへのサインインを完了できませんでした。",
         notMember: "このサーバーのメンバーではありません。",
         agentStarting: "Happy Agent を起動しています。",
-        notSetUp: "このコンピューターには Happy Agent が設定されていません。",
+        notSetUp: "このコンピュータには Happy Agent が設定されていません。",
         localDisconnected: "ローカルの Happy Agent は切断されています。",
         localConnecting: "ローカルの Happy Agent に接続しています。",
         cantStoreSignIn:
-            "このコンピューターでは Happy Cloud のサインインを安全に保存できないため、Happy を閉じるとウェイトリストの順番を保持できません。",
+            "このコンピュータでは Happy Cloud のサインインを安全に保存できないため、Happy を閉じるとウェイトリストの順番を保持できません。",
         openFailed: "このサーバーを開き終えることができませんでした。",
     },
     localSetup: {
@@ -195,7 +195,7 @@ export default translation<"ja", typeof en>()({
     },
     window: {
         updateCheckFailed: "アップデートを確認できませんでした。",
-        startingHere: "このコンピューターで Happy を起動しています…",
+        startingHere: "このコンピュータで Happy を起動しています…",
         addHappy: "Happy を追加",
         happyStoppedWorking: "Happy が動作を停止しました",
         readingSettings: "デスクトップ設定を読み込んでいます…",
@@ -215,8 +215,8 @@ export default translation<"ja", typeof en>()({
         title: "Happy Agent が古くなっています",
     },
     localOff: {
-        setUp: "このコンピューターを設定",
-        copy: "Happy Agent を設定すると、このコンピューターのファイルやツールを使ってエージェントを実行できます。Happy Cloud はこれがなくても動作します。",
+        setUp: "このコンピュータを設定",
+        copy: "Happy Agent を設定すると、このコンピュータのファイルやツールを使ってエージェントを実行できます。Happy Cloud はこれがなくても動作します。",
         connectCloud: "Happy Cloud に接続",
         title: "Happy Agent はここで実行されていません",
     },
@@ -388,7 +388,7 @@ export default translation<"ja", typeof en>()({
     mobileSetup: {
         readFailed: "Happy Mobile のセットアップを読み取れませんでした。",
         pairingSaved:
-            "ペアリングは保存されました。このコンピューターがオンラインになるとリモート操作が再開されます。",
+            "ペアリングは保存されました。このコンピュータがオンラインになるとリモート操作が再開されます。",
         localAgentUnreachable:
             "ローカルの Happy Agent に接続できません。再接続して、もう一度お試しください。",
     },
@@ -782,12 +782,12 @@ export default translation<"ja", typeof en>()({
         checkFailed: "チェックに合格しませんでした。",
         cloudCantUse: "Happy Cloud ではまだ使用できません。",
         runForbidden:
-            "Happy が検索できるのは自分のコンピューターのみで、AI 接続を追加できるロールが必要です。",
-        runUnavailable: "このコンピューターが接続されていないか、Happy がまだ検索できません。",
+            "Happy が検索できるのは自分のコンピュータのみで、AI 接続を追加できるロールが必要です。",
+        runUnavailable: "このコンピュータが接続されていないか、Happy がまだ検索できません。",
         runInterrupted: "検索が中断されました。",
-        runOffline: "このコンピューターが時間内に接続しませんでした。",
+        runOffline: "このコンピュータが時間内に接続しませんでした。",
         runRateLimited:
-            "このコンピューターでの検索回数が多すぎます。1 分後にもう一度お試しください。",
+            "このコンピュータでの検索回数が多すぎます。1 分後にもう一度お試しください。",
         origin: select("origin", {
             shell_env: "ターミナルの設定から",
             happy_agent: "Happy Agent から",
@@ -1056,13 +1056,13 @@ export default translation<"ja", typeof en>()({
     },
     compute: {
         ceilingNeedsLimit:
-            "このコンピューターの管理者が同時実行エージェント数の上限を {max} に設定しているため、制限を指定する必要があります。",
+            "このコンピュータの管理者が同時実行エージェント数の上限を {max} に設定しているため、制限を指定する必要があります。",
         limitWhole: "制限はエージェント数を表す 1 以上の整数です。",
         limitRange: "制限はエージェント数を表す 1〜{max} の整数です。",
         noInstallCommand: "Happy Cloud からインストールコマンドが送信されませんでした。",
-        nameEmpty: "コンピューターに名前を付けてください。",
+        nameEmpty: "コンピュータに名前を付けてください。",
         alreadyDeleted: "{name} はすでに削除されています。",
-        cantDelete: "このコンピューターを削除する権限がありません。",
+        cantDelete: "このコンピュータを削除する権限がありません。",
     },
     panel: {
         terminalNumbered: "ターミナル {number}",
@@ -1082,7 +1082,7 @@ export default translation<"ja", typeof en>()({
             "{name} には、このサーバーでのブラウザーによるサインインがありません。",
     },
     genUiResult: {
-        yourComputer: "お使いのコンピューター",
+        yourComputer: "お使いのコンピュータ",
         approvedJoining: "{computer} への参加を承認しました。",
         deniedJoining: "{computer} への参加を拒否しました。",
         decidingFailed: "{computer} についての決定に失敗しました。",
@@ -1102,8 +1102,8 @@ export default translation<"ja", typeof en>()({
     },
     bridges: {
         portInvalid: select("port", {
-            local: "このコンピューターのポートは 1〜65535 の数値である必要があります。",
-            localZero: "このコンピューターのポートは 0〜65535 の数値である必要があります。",
+            local: "このコンピュータのポートは 1〜65535 の数値である必要があります。",
+            localZero: "このコンピュータのポートは 0〜65535 の数値である必要があります。",
             workspace: "ワークスペースのポートは 1〜65535 の数値である必要があります。",
             workspaceZero: "ワークスペースのポートは 0〜65535 の数値である必要があります。",
         }),
@@ -1119,7 +1119,7 @@ export default translation<"ja", typeof en>()({
         capInvalid: "上限には金額を指定するか、上限なしの場合は空欄にしてください。",
     },
     files: {
-        noComputer: "この会話にはコンピューターが接続されていません。",
+        noComputer: "この会話にはコンピュータが接続されていません。",
         isFolder: "{name} はフォルダーです。",
         noLongerThere: "{name} はもうありません。",
         cloudCantSave: "Happy Cloud ではまだここにファイルを保存できません。",
@@ -1171,7 +1171,7 @@ export default translation<"ja", typeof en>()({
     computerSetup: {
         noCommand: "Happy Cloud からセットアップコマンドが送信されませんでした。",
         commandExpired: "コマンドの有効期限が切れました。",
-        cantAdd: "このサーバーではコンピューターを追加できません。",
+        cantAdd: "このサーバーではコンピュータを追加できません。",
     },
     devices: {
         unsupported: "このサーバーではまだデバイスを一覧表示できません。",
@@ -1195,7 +1195,7 @@ export default translation<"ja", typeof en>()({
         checkoutFailed: "リポジトリをチェックアウトできませんでした。",
     },
     computerMonitor: {
-        unreachable: "コンピューターに接続できませんでした。自動的に再接続を試みます。",
+        unreachable: "コンピュータに接続できませんでした。自動的に再接続を試みます。",
         sampleUnreadable:
             "Happy Cloud から、このバージョンの Happy では読み取れないサンプルが送信されました。自動的に再試行します。",
     },
