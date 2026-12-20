@@ -58,6 +58,7 @@ import type {
     HappyAgentSurfaceCatalogSnapshot,
     HappyAgentSurfaceId,
     HappyAgentSurfaces,
+    HappyAgentVaultItemId,
     TitleShimmerStore,
     HappyAgentWindowStore,
     HappyAgentWorkspaceStore,
@@ -743,10 +744,34 @@ const filesRoute = createRoute({
     path: "/files/$happyAgentId",
 });
 
-/** The Files page with one vault open. */
+/**
+ * The Files page with one vault open at its root. Arriving shows the root in
+ * the vault's store, so Back from a folder or a file comes out here.
+ */
 const filesVaultRoute = createRoute({
     getParentRoute: () => workspaceRoute,
+    loader: ({ context, params }) => {
+        happyAgentSurfaces(context, params.happyAgentId)
+            ?.vault(params.surfaceId as HappyAgentSurfaceId)
+            .folderOpen(null);
+    },
     path: "/files/$happyAgentId/$surfaceId",
+});
+
+/**
+ * The Files page with one vault open on a folder or a file in it. Arriving
+ * opens it in the vault's store, waiting for the vault's tree if it has not
+ * been read; so going into folders and opening files are steps Back and
+ * Forward walk.
+ */
+const filesItemRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    loader: ({ context, params }) => {
+        happyAgentSurfaces(context, params.happyAgentId)
+            ?.vault(params.surfaceId as HappyAgentSurfaceId)
+            .itemOpen(params.itemId as HappyAgentVaultItemId);
+    },
+    path: "/files/$happyAgentId/$surfaceId/$itemId",
 });
 
 /** Where the server on screen shows its handbook, or one page of it. */
@@ -991,6 +1016,7 @@ const routeTree = rootRoute.addChildren([
         memoryEntityRoute,
         filesRoute,
         filesVaultRoute,
+        filesItemRoute,
         feedRoute,
         userProfileRoute,
         messagingChannelRoute,
@@ -1119,7 +1145,10 @@ function HappyAgentWorkspaceLayout() {
         widgets: matched.has(widgetsRoute.id) || matched.has(widgetRoute.id),
         handbook: matched.has(handbookRoute.id) || matched.has(handbookItemRoute.id),
         memory: matched.has(memoryRoute.id) || matched.has(memoryEntityRoute.id),
-        files: matched.has(filesRoute.id) || matched.has(filesVaultRoute.id),
+        files:
+            matched.has(filesRoute.id) ||
+            matched.has(filesVaultRoute.id) ||
+            matched.has(filesItemRoute.id),
         messagingChannel: matched.has(messagingChannelRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
@@ -1217,13 +1246,18 @@ function HappyAgentWorkspaceLayout() {
             {...(shows.files && params.surfaceId !== undefined
                 ? { filesVaultId: params.surfaceId }
                 : {})}
-            onFilesOpen={(happyAgentId, surfaceId) =>
+            onFilesOpen={(happyAgentId, surfaceId, itemId) =>
                 void (surfaceId === undefined
                     ? navigate({ params: { happyAgentId }, to: "/files/$happyAgentId" })
-                    : navigate({
-                          params: { happyAgentId, surfaceId },
-                          to: "/files/$happyAgentId/$surfaceId",
-                      }))
+                    : itemId === undefined
+                      ? navigate({
+                            params: { happyAgentId, surfaceId },
+                            to: "/files/$happyAgentId/$surfaceId",
+                        })
+                      : navigate({
+                            params: { happyAgentId, surfaceId, itemId },
+                            to: "/files/$happyAgentId/$surfaceId/$itemId",
+                        }))
             }
             onComputerMonitorOpen={(computerId) =>
                 void navigate(settingsComputerMonitorTo(computerId))

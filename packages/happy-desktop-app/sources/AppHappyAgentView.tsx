@@ -1676,8 +1676,8 @@ export interface AppHappyAgentViewProps {
     filesOpen?: boolean;
     /** The vault the URL opens on that page. */
     filesVaultId?: string;
-    /** Addresses one server's Files page, with one vault open. */
-    onFilesOpen?(happyAgentId: string, surfaceId?: string): void;
+    /** Addresses one server's Files page, with one vault open, on one of its folders or files. */
+    onFilesOpen?(happyAgentId: string, surfaceId?: string, itemId?: string): void;
     /** Whether the URL addresses the addressed Happy Cloud server's pipelines. */
     pipelinesOpen?: boolean;
     /** The pipeline the URL opens, within those pipelines. */
@@ -7608,15 +7608,29 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         }
 
         // Every vault on the server the reader can see, in one page.
-        if (props.filesOpen && active?.session)
+        if (props.filesOpen && active?.session) {
+            const surfaces = active.session.surfaces;
+            if (!surfaces)
+                return (
+                    <EmptyState
+                        description={t().surfaces.files.unsupportedDescription}
+                        icon="vault"
+                        size="panel"
+                        title={t().surfaces.files.unsupportedTitle}
+                    />
+                );
             return (
-                <EmptyState
-                    description={t().app.newTabFlow.filesDetail}
-                    icon="vault"
-                    size="panel"
-                    title={t().app.rows.files}
+                <HappyAgentFilesSurface
+                    {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                    clock={active.session.clock}
+                    onPlaceOpen={(surfaceId, itemId) =>
+                        props.onFilesOpen?.(active.id, surfaceId, itemId)
+                    }
+                    surfaces={surfaces}
+                    {...(props.filesVaultId === undefined ? {} : { vaultId: props.filesVaultId })}
                 />
             );
+        }
 
         // Every widget on the addressed Happy Cloud server. Agents make them:
         // asking for one writes the request into the Chief of Staff's draft,
@@ -10506,7 +10520,15 @@ function HappyAgentVaultSurface(props: {
                 return textCopy(download.url);
             }}
             onItemMove={store.itemMove}
-            onItemOpen={place && !inTrash ? (itemId) => place(itemId) : store.itemOpen}
+            onItemOpen={
+                place && !inTrash
+                    ? (itemId) => {
+                          // Shown at once; the address then makes it a step Back walks.
+                          store.itemOpen(itemId);
+                          place(itemId);
+                      }
+                    : store.itemOpen
+            }
             onItemRename={store.itemRename}
             onItemSelect={store.itemSelect}
             onFailureDismiss={store.failureDismiss}
@@ -10515,8 +10537,7 @@ function HappyAgentVaultSurface(props: {
             onFolderOpen={
                 place
                     ? (folderId) => {
-                          // Leaving the Trash for the folder it was opened over is the store's.
-                          if (inTrash) store.folderOpen(folderId);
+                          store.folderOpen(folderId);
                           place(folderId ?? undefined);
                       }
                     : store.folderOpen
@@ -10525,7 +10546,11 @@ function HappyAgentVaultSurface(props: {
             onHistoryMoreLoad={store.historyMoreLoad}
             onPreviewClose={
                 place && vault.preview !== undefined && !vault.preview.inTrash
-                    ? () => place(vault.preview?.file?.parentId ?? undefined)
+                    ? () => {
+                          const parentId = vault.preview?.file?.parentId ?? undefined;
+                          store.previewClose();
+                          place(parentId);
+                      }
                     : store.previewClose
             }
             onPreviewPanelChange={store.previewPanelUpdate}
