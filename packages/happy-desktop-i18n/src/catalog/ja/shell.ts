@@ -597,6 +597,7 @@ export default translation<"ja", typeof en>()({
     },
     activity: {
         beingCreated: "{name}を作成中",
+        lifecycleUnavailable: "{name}：利用できません",
         working: "{name}は作業中",
         waiting: "{name}は待機中",
         awaitingAnswer: "{name}はあなたの回答を待っています",

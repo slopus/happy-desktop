@@ -582,6 +582,7 @@ export default translation<"zh-Hans", typeof en>()({
     },
     activity: {
         beingCreated: "正在创建 {name}",
+        lifecycleUnavailable: "{name}：不可用",
         working: "{name} 正在工作",
         waiting: "{name} 正在等待",
         awaitingAnswer: "{name} 正在等待你的回答",

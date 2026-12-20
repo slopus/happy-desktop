@@ -610,6 +610,7 @@ export default source({
     },
     activity: {
         beingCreated: "{name} is being created",
+        lifecycleUnavailable: "{name}: unavailable",
         working: "{name} is working",
         waiting: "{name} is waiting",
         awaitingAnswer: "{name} is waiting for your answer",

@@ -582,6 +582,7 @@ export default translation<"zh-Hant", typeof en>()({
     },
     activity: {
         beingCreated: "正在建立 {name}",
+        lifecycleUnavailable: "{name}：無法使用",
         working: "{name} 正在運作",
         waiting: "{name} 正在等待",
         awaitingAnswer: "{name} 正在等待你的回覆",

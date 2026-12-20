@@ -655,6 +655,7 @@ export default translation<"ru", typeof en>()({
     },
     activity: {
         beingCreated: "{name} создаётся",
+        lifecycleUnavailable: "{name}: недоступно",
         working: "{name} работает",
         waiting: "{name} ожидает",
         awaitingAnswer: "{name} ждёт вашего ответа",

@@ -98,7 +98,7 @@ import {
     type ConversationFileActions,
     type FileMenuActions,
 } from "./FileMenu";
-import { SYSTEM_NOTIFICATION_LABEL } from "./systemNotification";
+import { systemNotificationLabel } from "./systemNotification";
 import { happyAgentCloudAccountNoticeText } from "./happyAgentCloudAccountNotice";
 import { formatBytes, formatList, formatTime, t } from "happy-desktop-i18n";
 
@@ -659,7 +659,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                                 entry.variant === "membership" ||
                                 entry.variant === "cloudAccount"
                               ? entry.text
-                              : SYSTEM_NOTIFICATION_LABEL
+                              : systemNotificationLabel()
                     }
                     {...(entry.variant === "ownerRequest" ? { variant: entry.variant } : {})}
                 />
