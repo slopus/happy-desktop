@@ -3112,6 +3112,7 @@ void app
         ipcMain.handle(desktopIpc.topologySelect, (_event, topologyId: unknown) =>
             runtime.topologySelect(desktopTopologyIdValidate(topologyId)),
         );
+        ipcMain.handle(desktopIpc.updateCheck, () => updater.check());
         ipcMain.handle(desktopIpc.updateInstall, () => {
             updater.install();
         });

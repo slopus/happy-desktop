@@ -420,6 +420,7 @@ const bridge: HappyDesktopBridge = {
     runtimeStart: (request: DesktopStartRequest) =>
         ipcRenderer.invoke(desktopIpc.runtimeStart, request),
     topologySelect: (topologyId) => ipcRenderer.invoke(desktopIpc.topologySelect, topologyId),
+    updateCheck: () => ipcRenderer.invoke(desktopIpc.updateCheck),
     updateInstall: () => ipcRenderer.invoke(desktopIpc.updateInstall),
     windowStateGet: () => ipcRenderer.invoke(desktopIpc.windowStateGet),
     windowStateSubscribe(listener: (state: DesktopWindowState) => void) {
