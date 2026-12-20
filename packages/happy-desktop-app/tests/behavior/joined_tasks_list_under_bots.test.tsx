@@ -147,6 +147,27 @@ interface Listing {
     readonly browseOpen?: boolean;
 }
 
+/** No agents read by id: every task here is in the list. */
+const AGENT_TITLES_EMPTY = new Map();
+const AGENT_TITLES = {
+    get: () => AGENT_TITLES_EMPTY,
+    subscribe: () => () => undefined,
+    request: () => undefined,
+    [Symbol.dispose]: () => undefined,
+};
+
+/** No conversation kept beside the open one. */
+const CONVERSATIONS_RETAINED_NONE = {
+    conversationIds: [],
+    mainTabIds: [],
+    panelTabIds: [],
+    panelArtifactGroupIds: [],
+};
+const CONVERSATIONS_RETAINED = {
+    get: () => CONVERSATIONS_RETAINED_NONE,
+    subscribe: () => () => undefined,
+};
+
 function workspace(actions: TaskActions, listing: Listing): HappyAgentWorkspaceStore {
     const snapshot = {
         ...(listing.browseOpen ? { taskBrowseOpen: true as const } : {}),
@@ -185,6 +206,8 @@ function workspace(actions: TaskActions, listing: Listing): HappyAgentWorkspaceS
             subscribe: () => () => undefined,
             [Symbol.dispose]: () => undefined,
         } as unknown as HappyAgentPanelStore,
+        agentTitles: () => AGENT_TITLES,
+        conversationsRetained: CONVERSATIONS_RETAINED,
         subscribe: () => () => undefined,
         ...actions,
         [Symbol.dispose]: () => undefined,
@@ -508,10 +531,10 @@ it("leaves the Recent section out entirely on a Happy Agent from before tasks", 
 /** A Happy Agent that makes and renames tasks, not only lists them. */
 const CREATES = "0.4.87-preview.6";
 
-/** The New thread row directly under Search, the sidebar's one way to make a task. */
+/** The New Tab row directly under Search, the sidebar's one way to make a task. */
 const NEW_TASK_ROW = '[data-happy-desktop-ui="sidebar-item"][data-item-id="new-chat"]';
 
-it("makes a task from the New thread row under Search", () => {
+it("makes a task from the New Tab row under Search", () => {
     const onTaskCreateOpen = vi.fn();
     const { container, actions } = view({
         onTaskCreateOpen,
@@ -519,7 +542,7 @@ it("makes a task from the New thread row under Search", () => {
     });
     const create = container.querySelector<HTMLButtonElement>(NEW_TASK_ROW)!;
     expect(create).not.toBeNull();
-    expect(create.textContent).toContain("New thread");
+    expect(create.textContent).toContain("New Tab");
     expect(container.querySelector('[aria-label="Browse tasks"]')).toBeNull();
 
     fireEvent.click(create);
@@ -534,7 +557,7 @@ it("makes a task from the hover-revealed + on the Recent heading", () => {
         entries: (actions) => [entry("local", actions, { version: CREATES })],
     });
     const plus = container.querySelector<HTMLButtonElement>(
-        '[aria-label="New thread"][data-happy-desktop-ui="sidebar-section-action"]',
+        '[aria-label="New Tab"][data-happy-desktop-ui="sidebar-section-action"]',
     )!;
     expect(plus).not.toBeNull();
     expect(plus.getAttribute("data-reveal")).toBe("hover");
@@ -574,7 +597,7 @@ const commandHeld =
 const commandN = (target: Element | Window = window) =>
     fireEvent.keyDown(target, { key: "n", code: "KeyN", ...commandHeld });
 
-it("opens New thread on the machine on screen with Command-N, and shows the chord on its row", () => {
+it("opens New Tab on the machine on screen with Command-N, and shows the chord on its row", () => {
     const onTaskCreateOpen = vi.fn();
     const { container } = view({
         onTaskCreateOpen,
@@ -612,7 +635,7 @@ it("leaves Command-N alone on a Happy Agent that cannot make tasks", () => {
     ).toBeNull();
 });
 
-it("offers New thread in the command palette with its chord, only where a task can be made", () => {
+it("offers New Tab in the command palette with its chord, only where a task can be made", () => {
     const context = {
         archivedSessions: [],
         bots: [],
@@ -634,7 +657,7 @@ it("offers New thread in the command palette with its chord, only where a task c
     }).flatMap((section) => section.rows);
     const task = rows.find((candidate) => candidate.id === "action:task-create");
     expect(task).toMatchObject({
-        title: "New thread",
+        title: "New Tab",
         shortcut: { caps: APP_SHORTCUTS.taskCreate.caps },
         command: { kind: "taskCreate" },
     });
