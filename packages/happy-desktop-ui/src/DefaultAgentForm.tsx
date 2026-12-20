@@ -1,12 +1,14 @@
+import { t } from "happy-desktop-i18n";
 import { type CSSProperties } from "react";
 import { Button } from "./Button";
 import { partitionComponentProps } from "./componentProps";
 import { TextField } from "./TextField";
 
 /**
- * The exact label of the preset ("feeling lucky") button. The button asks the
- * host to fill the fields from a predefined client-side identity list; the
- * component itself owns neither the list nor the randomness.
+ * The exact English label of the preset ("feeling lucky") button, which shows
+ * `t().onboarding.defaultAgent.lucky`. The button asks the host to fill the
+ * fields from a predefined client-side identity list; the component itself
+ * owns neither the list nor the randomness.
  */
 export const DEFAULT_AGENT_LUCKY_LABEL = "Happy, I’m feeling lucky";
 
@@ -99,8 +101,7 @@ export function DefaultAgentForm(props: DefaultAgentFormProps) {
                 className="happy-default-agent-form__description"
                 data-happy-desktop-ui="default-agent-description"
             >
-                {local.description ??
-                    "This agent is the built-in identity that runs your workspace and posts every automated update. Pick a name and handle you’ll recognize."}
+                {local.description ?? t().onboarding.defaultAgent.description}
             </p>
             <TextField
                 autoComplete="name"
@@ -108,7 +109,7 @@ export function DefaultAgentForm(props: DefaultAgentFormProps) {
                 disabled={controlsDisabled()}
                 error={local.nameError}
                 fullWidth
-                label={local.nameLabel ?? "Display name"}
+                label={local.nameLabel ?? t().onboarding.defaultAgent.nameLabel}
                 name="default-agent-name"
                 onValueChange={local.onNameChange}
                 placeholder={local.namePlaceholder ?? "Happy"}
@@ -121,14 +122,12 @@ export function DefaultAgentForm(props: DefaultAgentFormProps) {
                 disabled={controlsDisabled()}
                 error={local.usernameError}
                 fullWidth
-                hint={
-                    local.usernameHint ??
-                    "3–32 characters: lowercase letters, digits, underscores, or hyphens."
-                }
-                label={local.usernameLabel ?? "Username"}
+                hint={local.usernameHint ?? t().onboarding.defaultAgent.usernameHint}
+                label={local.usernameLabel ?? t().onboarding.defaultAgent.usernameLabel}
                 leadingIcon="at"
                 name="default-agent-username"
                 onValueChange={local.onUsernameChange}
+                // eslint-disable-next-line happy-i18n/no-raw-text -- an example username, a lowercase identifier in every language.
                 placeholder={local.usernamePlaceholder ?? "happy"}
                 required
                 value={local.username}
@@ -145,7 +144,7 @@ export function DefaultAgentForm(props: DefaultAgentFormProps) {
                     type="button"
                     variant="secondary"
                 >
-                    {DEFAULT_AGENT_LUCKY_LABEL}
+                    {t().onboarding.defaultAgent.lucky}
                 </Button>
             </div>
             {local.formError ? (

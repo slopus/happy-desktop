@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { CopyButton } from "./CopyButton";
 
 export interface SetupPromptProps {
@@ -38,10 +39,10 @@ export function SetupPrompt(props: SetupPromptProps) {
             </p>
             <div className="happy-setup-prompt__actions">
                 <CopyButton
-                    caption="Copy"
-                    copiedCaption="Copied"
+                    caption={t().common.action.copy}
+                    copiedCaption={t().common.state.copied}
                     data-happy-desktop-ui="setup-prompt-copy"
-                    label={`Copy ${props.label}`}
+                    label={t().onboarding.setup.copyNamed({ label: props.label })}
                     {...(props.onCopy ? { onCopy: props.onCopy } : {})}
                     text={props.prompt}
                 />

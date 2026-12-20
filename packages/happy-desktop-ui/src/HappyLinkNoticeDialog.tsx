@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
@@ -29,7 +30,7 @@ export function HappyLinkNoticeDialog(props: HappyLinkNoticeDialogProps) {
                 data-testid="happy-link-notice"
                 footer={
                     <Button onClick={props.onClose} variant="primary">
-                        OK
+                        {t().onboarding.happyLinkNotice.ok}
                     </Button>
                 }
                 icon="link"
@@ -47,21 +48,22 @@ function present(props: HappyLinkNoticeDialogProps): {
     readonly title: string;
     readonly body: string;
 } {
+    const words = t().onboarding.happyLinkNotice;
     switch (props.view.kind) {
         case "unknownServer":
             return {
-                title: "Server not connected",
-                body: "This link belongs to a Happy server you’re not connected to.",
+                title: words.unknownServerTitle,
+                body: words.unknownServerBody,
             };
         case "unreachable":
             return {
-                title: "Couldn’t open the link",
-                body: `Happy couldn’t connect to ${props.view.label}. Check your internet connection and try again.`,
+                title: words.failedTitle,
+                body: words.unreachableBody({ server: props.view.label }),
             };
         case "unsupported":
             return {
-                title: "Couldn’t open the link",
-                body: "This link can’t be opened in Happy for desktop.",
+                title: words.failedTitle,
+                body: words.unsupportedBody,
             };
     }
 }

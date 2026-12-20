@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { OnboardingMore } from "./OnboardingHelp";
 import { SetupPage } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
@@ -26,6 +27,7 @@ export interface CloudServerAccessScreenProps {
  */
 export function CloudServerAccessScreen(props: CloudServerAccessScreenProps) {
     const waitlisted = props.access === "waitlisted";
+    const words = t().onboarding.cloudServerAccess;
     return (
         <div
             className="happy-cloud-server-access"
@@ -38,16 +40,16 @@ export function CloudServerAccessScreen(props: CloudServerAccessScreenProps) {
             {waitlisted ? (
                 <SetupPage
                     backdrop={{ appearance: props.appearance, kind: "sky" }}
-                    copy="We’ll let you in as soon as there’s room. Check back soon."
+                    copy={words.waitlistedCopy}
                     scene="tickets"
-                    title="You’re on the waitlist"
+                    title={words.waitlistedTitle}
                 />
             ) : (
                 <SetupPage
                     backdrop={{ appearance: props.appearance, kind: "sky" }}
-                    copy="This Happy Cloud server has been suspended. Contact support if you think this is a mistake."
+                    copy={words.bannedCopy}
                     scene="closed-lock"
-                    title="This server is unavailable"
+                    title={words.bannedTitle}
                 />
             )}
             <div className="happy-cloud-server-access__corner">

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type {
     HappyAgentCloudAccountNotice,
     HappyAgentCloudAccountWindow,
@@ -5,13 +6,6 @@ import type {
 } from "happy-desktop-state";
 import { happyAgentCloudAccountName } from "./happyAgentCloudAccountName";
 import { localDayTime } from "./localTime";
-
-const WINDOW_NAMES: Record<HappyAgentCloudAccountWindow, string> = {
-    session: "session",
-    weekly: "weekly",
-    fableWeekly: "Fable weekly",
-    monthly: "monthly",
-};
 
 /**
  * An account by its own name. A private account's label never reaches a chat,
@@ -23,28 +17,37 @@ function accountName(account: HappyAgentCloudChatAccount, start = false) {
         const name = happyAgentCloudAccountName(account.label, account.vendor);
         if (name !== undefined) return name;
     }
-    const said = account.label === null ? "a private account" : "an unlabeled account";
-    return start ? `${said[0]!.toUpperCase()}${said.slice(1)}` : said;
+    const words = t().onboarding.cloudAccount;
+    if (account.label === null) return start ? words.privateAccountStart : words.privateAccount;
+    return start ? words.unlabeledAccountStart : words.unlabeledAccount;
 }
 
-/** What kept the account from serving, its reset told from when it happened. */
-function reasonText(notice: HappyAgentCloudAccountNotice) {
+/**
+ * What kept the account from serving, said of `account`, its reset told from
+ * when it happened.
+ */
+function reasonText(notice: HappyAgentCloudAccountNotice, account: string) {
+    const words = t().onboarding.cloudAccount;
     const until = notice.until === null ? undefined : localDayTime(notice.until, notice.at);
     switch (notice.reason) {
         case "usage_limit": {
-            const limit = `hit its ${notice.window ? WINDOW_NAMES[notice.window] : "usage"} limit`;
-            return until === undefined ? limit : `${limit} (resets ${until})`;
+            const window: HappyAgentCloudAccountWindow | "usage" = notice.window ?? "usage";
+            return until === undefined
+                ? words.usageLimit({ window, account })
+                : words.usageLimitUntil({ window, account, time: until });
         }
         case "rate_limited":
-            return until === undefined ? "was rate limited" : `was rate limited (until ${until})`;
+            return until === undefined
+                ? words.rateLimited({ account })
+                : words.rateLimitedUntil({ account, time: until });
         case "signed_out":
-            return "is signed out";
+            return words.signedOut({ account });
         case "disabled":
-            return "is turned off";
+            return words.disabled({ account });
         case "removed":
-            return "was removed";
+            return words.removed({ account });
         case "not_allowed":
-            return "isn't allowed here";
+            return words.notAllowed({ account });
         case "requested":
             return undefined;
     }
@@ -57,12 +60,13 @@ function reasonText(notice: HappyAgentCloudAccountNotice) {
  * signed out". A switch the reader asked for says where it went alone.
  */
 export function happyAgentCloudAccountNoticeText(notice: HappyAgentCloudAccountNotice): string {
+    const words = t().onboarding.cloudAccount;
     const [lead, subject] =
         notice.kind === "account_switched"
-            ? [`Switched to ${accountName(notice.to)}`, notice.from]
-            : [`Stayed on ${accountName(notice.current)}`, notice.account];
-    const reason = reasonText(notice);
-    if (reason === undefined) return lead;
+            ? [words.switchedTo({ account: accountName(notice.to) }), notice.from]
+            : [words.stayedOn({ account: accountName(notice.current) }), notice.account];
     // The account that refused starts its clause, so "a private account" does too, capitalized.
-    return `${lead} · ${accountName(subject, true)} ${reason}`;
+    const reason = reasonText(notice, accountName(subject, true));
+    if (reason === undefined) return lead;
+    return words.notice({ lead, reason });
 }

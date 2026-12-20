@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useId, useLayoutEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { happyLogoBlackUrl } from "./assets";
 import { Badge } from "./Badge";
@@ -312,7 +313,7 @@ function welcomeArt(slide: WelcomeSlide) {
         <LottieScene
             key={slide.id}
             name={slide.art.name}
-            replayLabel={`Play the ${slide.title} animation again`}
+            replayLabel={t().onboarding.welcome.replay({ title: slide.title })}
             size={ART_SIZE}
         />
     );

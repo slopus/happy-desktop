@@ -1,3 +1,4 @@
+import { formatNumber, t } from "happy-desktop-i18n";
 import { CopyButton } from "./CopyButton";
 import { oneTimeCodeGroups, oneTimeCodeSecondsLeft } from "./oneTimeCodeFormat";
 import { WaitRing } from "./WaitRing";
@@ -48,12 +49,18 @@ export function OneTimeCode(props: OneTimeCodeProps) {
                     size={14}
                     startedAt={props.startedAt}
                 />
-                <span aria-live="off">{`${String(seconds)}s`}</span>
+                <span aria-live="off">
+                    {formatNumber(seconds, {
+                        style: "unit",
+                        unit: "second",
+                        unitDisplay: "narrow",
+                    })}
+                </span>
             </span>
             <CopyButton
-                caption="Copy"
+                caption={t().common.action.copy}
                 className="happy-one-time-code__copy"
-                copiedCaption="Copied"
+                copiedCaption={t().common.state.copied}
                 label={props.copyLabel}
                 text={props.code}
             />

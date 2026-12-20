@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { CLOUD_ONBOARDING_PICTURE_SIDE, CloudOnboardingHint } from "./CloudOnboardingScreen";
 import { ChiefOfStaffScene } from "./emptyState/ChiefOfStaffScene";
 import { Icon, type IconName } from "./Icon";
@@ -18,11 +19,14 @@ export interface ChiefOfStaffIntroScreenProps {
 }
 
 /** What the Chief of Staff does, one short line each, the same on every app. */
-const POINTS: readonly { readonly icon: IconName; readonly text: string }[] = [
-    { icon: "spark", text: "Gets to know you and how you work" },
-    { icon: "settings", text: "Sets up repos, computers and tools" },
-    { icon: "agents", text: "Hands bigger jobs to other agents" },
-];
+function points(): readonly { readonly icon: IconName; readonly text: string }[] {
+    const words = t().onboarding.chiefIntro;
+    return [
+        { icon: "spark", text: words.pointKnowYou },
+        { icon: "settings", text: words.pointSetUp },
+        { icon: "agents", text: words.pointHandOff },
+    ];
+}
 
 /**
  * C-403 ChiefOfStaffIntroScreen — the last page of onboarding: who the
@@ -36,12 +40,13 @@ const POINTS: readonly { readonly icon: IconName; readonly text: string }[] = [
  * for it, so pressing again changes nothing else on screen.
  */
 export function ChiefOfStaffIntroScreen(props: ChiefOfStaffIntroScreenProps) {
+    const words = t().onboarding.chiefIntro;
     return (
         <SetupPage
             action={{
                 autoFocus: true,
                 busy: props.starting,
-                label: "Start",
+                label: t().common.action.start,
                 onSelect: () => {
                     if (!props.starting) props.onStart();
                 },
@@ -60,15 +65,15 @@ export function ChiefOfStaffIntroScreen(props: ChiefOfStaffIntroScreenProps) {
             }
             backdrop={{ appearance: props.appearance, kind: "sky" }}
             className="happy-cloud-onboarding happy-chief-intro"
-            copy="Your personal agent."
+            copy={words.copy}
             data-testid="chief-intro-screen"
             help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
             placement="top"
-            title="Meet your Chief of Staff"
+            title={words.title}
             transitionKey="chief-intro"
         >
             <ul className="happy-chief-intro__points" data-happy-desktop-ui="chief-intro-points">
-                {POINTS.map((point) => (
+                {points().map((point) => (
                     <li className="happy-chief-intro__point" key={point.icon}>
                         <span className="happy-chief-intro__point-icon">
                             <Icon name={point.icon} size={16} />

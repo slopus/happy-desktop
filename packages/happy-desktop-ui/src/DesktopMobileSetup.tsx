@@ -1,9 +1,11 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import {
     OnboardingSteps,
     type MobileOnboardingStage,
     type OnboardingStage,
 } from "./OnboardingSteps";
+import { messageParts } from "./messageParts";
 import { MobileLegacyLinkCodes } from "./MobileLegacyLinkCodes";
 import { MobileLinkCodes } from "./MobileLinkCodes";
 import { PairingResult } from "./MobilePairingParts";
@@ -36,12 +38,11 @@ export interface DesktopMobilePairingOptions {
 
 /** The subtitle over the code, or over the emoji step once a phone connects. */
 export function desktopMobilePairingOptionsCopy(options: DesktopMobilePairingOptions): string {
-    if (options.completed) return "Your phone can now reach this computer directly.";
+    const words = t().onboarding.desktopMobile;
+    if (options.completed) return words.linked;
     if (options.verifying)
-        return options.phoneConfirmsAlone === true
-            ? "Confirm on your phone that the emoji match."
-            : "Check the emoji on this computer and on your phone.";
-    return "Scan with Happy on your phone to connect straight to this computer.";
+        return options.phoneConfirmsAlone === true ? words.confirmEmoji : words.checkEmoji;
+    return words.scanToConnect;
 }
 
 export interface DesktopMobileSetupProps {
@@ -92,8 +93,9 @@ const DOWNLOAD_DRIFT = [
 export function MobileAppCopy(props: { onExternalOpen?(url: string): void }) {
     return (
         <>
-            Download the end-to-end encrypted mobile app.{" "}
-            <EncryptionLink onExternalOpen={props.onExternalOpen} />
+            {messageParts(t().onboarding.desktopMobile.appCopy, {
+                link: <EncryptionLink onExternalOpen={props.onExternalOpen} />,
+            })}
         </>
     );
 }
@@ -102,7 +104,9 @@ export function MobileAppCopy(props: { onExternalOpen?(url: string): void }) {
 export function MobileEncryptionCopy(props: { onExternalOpen?(url: string): void }) {
     return (
         <>
-            End-to-end encrypted. <EncryptionLink onExternalOpen={props.onExternalOpen} />
+            {messageParts(t().onboarding.desktopMobile.encryptionCopy, {
+                link: <EncryptionLink onExternalOpen={props.onExternalOpen} />,
+            })}
         </>
     );
 }
@@ -120,22 +124,28 @@ function EncryptionLink(props: { onExternalOpen?(url: string): void }) {
             rel="noopener noreferrer"
             target="_blank"
         >
-            How it works
+            {t().onboarding.desktopMobile.howItWorks}
         </a>
     );
 }
 
 /** Linking with Happy itself, in the code's heading once the person said Happy is installed. */
-const PAIRING_STEPS = [
-    "Open Happy on your phone.",
-    <>
-        Press <strong className="happy-mobile-link-codes__emphasis">Scan QR code</strong>.
-    </>,
-    <>
-        <strong className="happy-mobile-link-codes__emphasis">From Happy</strong>, scan the code
-        below.
-    </>,
-] as const;
+function pairingSteps() {
+    const words = t().onboarding.desktopMobile;
+    return [
+        words.stepOpen,
+        messageParts(words.stepPress, {
+            button: (
+                <strong className="happy-mobile-link-codes__emphasis">{words.scanQrCode}</strong>
+            ),
+        }),
+        messageParts(words.stepScan, {
+            fromHappy: (
+                <strong className="happy-mobile-link-codes__emphasis">{words.fromHappy}</strong>
+            ),
+        }),
+    ] as const;
+}
 
 /**
  * Optional desktop-to-phone setup, as the props of the one retained `SetupPage`
@@ -168,7 +178,8 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
         // Approval replaces only the QR body, not the retained linking page or its sticker.
         transitionKey: `desktop-mobile-${step.kind}`,
     } as const;
-    const skip = { label: "Skip mobile setup", onSelect: props.onSkip };
+    const words = t().onboarding.desktopMobile;
+    const skip = { label: words.skip, onSelect: props.onSkip };
 
     // One screen gets the app and links it: one code, straight on the
     // backdrop, with the same scenes drifting round it. Pairing replaces only
@@ -185,41 +196,41 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 ...frame,
                 secondary: skip,
                 children: <PhoneAppChoices onChoose={phoneApp.onChoose} />,
-                copy: "Do you already have the Happy app on your phone?",
+                copy: words.haveAppCopy,
                 decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
                 placement: "centered",
-                title: "Get Happy on your phone",
+                title: words.getHappyTitle,
                 transitionKey: "desktop-mobile-choose",
             };
         if (phoneApp?.choice === "download")
             return {
                 ...frame,
                 action: {
-                    label: "Show Pairing QR",
+                    label: words.showQr,
                     onSelect: () => phoneApp.onChoose("installed"),
                 },
                 secondary: skip,
-                children: <PhoneAppDownload note="After downloading, hit Show Pairing QR below." />,
-                copy: "Scan with your phone's camera to get the app.",
+                children: <PhoneAppDownload note={words.afterDownload} />,
+                copy: words.downloadCopy,
                 decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
                 placement: "centered",
-                title: "Download Happy",
+                title: words.downloadTitle,
                 transitionKey: "desktop-mobile-download",
             };
         // Once a phone has scanned, the emoji check is Link This Computer's.
         const legacy = props.pairingOptions.verifying && !completed;
         const result = completed ? (
             <PairingResult
-                detail="Your phone can now reach this computer directly."
+                detail={words.linked}
                 icon="checkmark-circle"
-                title="Mobile App Linked"
+                title={words.linkedTitle}
                 tone="success"
             />
         ) : undefined;
         return {
             ...frame,
             ...(completed
-                ? { action: { label: "Continue", onSelect: props.onContinue } }
+                ? { action: { label: t().common.action.continue, onSelect: props.onContinue } }
                 : { secondary: skip }),
             children: legacy ? (
                 <MobileLegacyLinkCodes
@@ -231,7 +242,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 <MobileLinkCodes
                     code={props.pairingOptions.view}
                     scanned={props.pairingOptions.verifying}
-                    {...(phoneApp ? { steps: PAIRING_STEPS } : {})}
+                    {...(phoneApp ? { steps: pairingSteps() } : {})}
                     {...(result ? { result } : {})}
                 />
             ),
@@ -244,26 +255,26 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
             decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
             placement: "centered",
             title: completed
-                ? "Mobile App Linked"
+                ? words.linkedTitle
                 : legacy
-                  ? "Link This Computer"
+                  ? words.linkComputerTitle
                   : phoneApp
-                    ? "Link your phone"
-                    : "Get Mobile App",
+                    ? words.linkPhoneTitle
+                    : words.getAppTitle,
         };
     }
 
     return {
         ...frame,
-        action: { label: "Continue", onSelect: props.onContinue },
+        action: { label: t().common.action.continue, onSelect: props.onContinue },
         scene: "confetti-ball",
         ...(step.online
             ? {}
             : {
                   status: {
-                      label: step.message ?? "Remote control resumes when your computer is online.",
+                      label: step.message ?? words.offline,
                   },
               }),
-        title: "Mobile App Linked",
+        title: words.linkedTitle,
     };
 }

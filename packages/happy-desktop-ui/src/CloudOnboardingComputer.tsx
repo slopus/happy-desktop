@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -19,13 +20,6 @@ import { Ionicon, type IoniconName } from "./vectorIcons/VectorIcon";
 
 /** The system the app runs on. A Windows computer joins but runs no work yet. */
 export type CloudOnboardingComputerOs = "mac" | "linux" | "windows";
-
-/** This computer, as a sentence names it. */
-const HERE: Readonly<Record<CloudOnboardingComputerOs, string>> = {
-    mac: "this Mac",
-    linux: "this computer",
-    windows: "this PC",
-};
 
 /** Who is setting up: an owner has nobody to ask; a member's server card says the team reads along. */
 export type CloudOnboardingComputerReader = "owner" | "member";
@@ -115,19 +109,14 @@ export function cloudOnboardingComputerCopy(props: {
     readonly setup: CloudOnboardingComputerSetup;
     readonly hostOs: CloudOnboardingComputerOs;
 }): { readonly title: string; readonly copy: string } {
+    const words = t().onboarding.computer;
     if (props.setup === "app")
-        return {
-            title: `Use ${HERE[props.hostOs]} for your agents?`,
-            copy: "Only you and your agents use it. It isn’t shared with teammates.",
-        };
-    const title = "Connect a machine";
+        return { title: words.useTitle({ os: props.hostOs }), copy: words.useCopy };
+    const title = words.connectTitle;
     if (props.shared && !props.required)
-        return {
-            title,
-            copy: `Your agents can already use ${props.serverName}’s shared computer.`,
-        };
+        return { title, copy: words.sharedCopy({ server: props.serverName }) };
     if (props.reader === "member" && props.required)
-        return { title, copy: `${props.serverName} asks everyone to connect one.` };
+        return { title, copy: words.requiredCopy({ server: props.serverName }) };
     return { title, copy: "" };
 }
 
@@ -152,6 +141,7 @@ function ComputerRow(props: { readonly row: CloudOnboardingComputerRow }) {
     const { row } = props;
     const { state } = row;
     const text = state.kind === "failed" ? state.reason : row.name;
+    const words = t().onboarding.computer;
     return (
         <li
             className="happy-computer-step__computer"
@@ -159,7 +149,13 @@ function ComputerRow(props: { readonly row: CloudOnboardingComputerRow }) {
             data-state={state.kind}
             title={
                 state.kind === "failed"
-                    ? `${row.name}: ${state.reason}${row.note ? `. ${row.note}` : ""}`
+                    ? row.note
+                        ? words.failedTitleNote({
+                              name: row.name,
+                              reason: state.reason,
+                              note: row.note,
+                          })
+                        : words.failedTitle({ name: row.name, reason: state.reason })
                     : undefined
             }
         >
@@ -174,19 +170,27 @@ function ComputerRow(props: { readonly row: CloudOnboardingComputerRow }) {
             </span>
             <span className="happy-computer-step__computer-state">
                 {state.kind === "online" ? (
-                    <span aria-label="Online" className="happy-computer-step__check" role="img">
+                    <span
+                        aria-label={words.online}
+                        className="happy-computer-step__check"
+                        role="img"
+                    >
                         <Icon name="check" size={14} />
                     </span>
                 ) : state.kind === "failed" ? (
-                    <span aria-label="Failed" className="happy-computer-step__failed" role="img">
+                    <span
+                        aria-label={words.failed}
+                        className="happy-computer-step__failed"
+                        role="img"
+                    >
                         <Icon name="alert" size={14} />
                     </span>
                 ) : state.kind === "joining" ? (
-                    <Spinner label="Joining" size={14} tone="muted" />
+                    <Spinner label={words.joining} size={14} tone="muted" />
                 ) : state.kind === "offline" ? (
-                    "Offline"
+                    words.offline
                 ) : (
-                    "Not yet"
+                    words.notYet
                 )}
             </span>
         </li>
@@ -196,16 +200,18 @@ function ComputerRow(props: { readonly row: CloudOnboardingComputerRow }) {
 /** Which machine the command is for. */
 type CommandSystem = "unix" | "windows";
 
-const SYSTEMS = [
-    { value: "unix", label: "macOS / Linux" },
-    { value: "windows", label: "Windows" },
-] as const;
+function systems() {
+    return [
+        { value: "unix", label: t().onboarding.computer.unix },
+        { value: "windows", label: "Windows" },
+    ] as const;
+}
 
 /** What to know about each command, one quiet line under it. */
-const SYSTEM_NOTES: Readonly<Record<CommandSystem, string>> = {
-    unix: "Works once, for an hour.",
-    windows: "Run in PowerShell as administrator. Works once, for an hour.",
-};
+function systemNote(system: CommandSystem): string {
+    const words = t().onboarding.computer;
+    return system === "windows" ? words.windowsNote : words.unixNote;
+}
 
 /** The command in its field, or what stands in its place while it is made or if it was refused. */
 function Command(props: {
@@ -213,11 +219,12 @@ function Command(props: {
     readonly system: CommandSystem;
 }) {
     const { command } = props;
+    const words = t().onboarding.computer;
     if (command?.kind === "ready")
         return (
             <SetupCommand
                 command={props.system === "windows" ? command.windows : command.unix}
-                label={props.system === "windows" ? "Windows install command" : "install command"}
+                label={props.system === "windows" ? words.windowsCommand : words.unixCommand}
             />
         );
     return (
@@ -228,7 +235,7 @@ function Command(props: {
             {command?.kind === "failed" ? (
                 command.error
             ) : (
-                <Spinner label="Making the command" size={14} tone="muted" />
+                <Spinner label={words.makingCommand} size={14} tone="muted" />
             )}
         </div>
     );
@@ -254,6 +261,7 @@ function ConnectMachine(props: CloudOnboardingComputerBodyProps) {
         props.hostOs === "windows" ? "windows" : "unix",
     );
     const setup = props.setup ?? "command";
+    const words = t().onboarding.computer;
     return (
         <div
             className="happy-computer-step"
@@ -262,45 +270,38 @@ function ConnectMachine(props: CloudOnboardingComputerBodyProps) {
         >
             {props.access === "shared" ? (
                 <p className="happy-computer-step__intro">
-                    Connect a machine for the whole team on {props.serverName}: a Linux box, a VM, a
-                    container or another Mac. Run this command on it; it installs a small agent that
-                    dials out to Happy Cloud, with no inbound ports. Everyone’s agents can then run
-                    commands there.
+                    {words.introShared({ server: props.serverName })}
                 </p>
             ) : (
                 <p className="happy-computer-step__intro">
-                    Connect any machine to {props.serverName}: a Linux box, a VM, a container or
-                    another Mac. Run this command on it; it installs a small agent that dials out to
-                    Happy Cloud, with no inbound ports. Your agents can then run commands there.
+                    {words.introPrivate({ server: props.serverName })}
                 </p>
             )}
             <div className="happy-computer-step__command">
                 <SegmentedControl
-                    aria-label="The machine's system"
+                    aria-label={words.systemLabel}
                     className="happy-computer-step__system"
                     onChange={(value) => systemSet(value as CommandSystem)}
-                    segments={[...SYSTEMS]}
+                    segments={[...systems()]}
                     size="compact"
                     value={system}
                 />
                 <Command command={props.command} system={system} />
-                <span className="happy-computer-step__command-note">{SYSTEM_NOTES[system]}</span>
+                <span className="happy-computer-step__command-note">{systemNote(system)}</span>
             </div>
             <ul className="happy-computer-step__choices">
                 <li className="happy-computer-step__choice" data-off="">
                     <span aria-hidden className="happy-computer-step__choice-mark">
                         <Ionicon name="cube-outline" size={14} />
                     </span>
-                    <span className="happy-computer-step__choice-text">
-                        Happy Sandbox, a machine Happy runs for you
-                    </span>
-                    <Tag label="Coming soon" />
+                    <span className="happy-computer-step__choice-text">{words.sandbox}</span>
+                    <Tag label={words.comingSoon} />
                 </li>
             </ul>
             {props.onLocal ? (
                 <span className="happy-computer-step__aside">
                     <Button onClick={props.onLocal} size="small" variant="ghost">
-                        Use {HERE[props.hostOs]} instead
+                        {words.useInstead({ os: props.hostOs })}
                     </Button>
                 </span>
             ) : null}
@@ -317,13 +318,6 @@ function ConnectMachine(props: CloudOnboardingComputerBodyProps) {
     );
 }
 
-/** The button's words, by the system the app runs on. */
-const USE_THIS: Readonly<Record<CloudOnboardingComputerOs, string>> = {
-    mac: "Use this Mac",
-    linux: "Use this computer",
-    windows: "Use this PC",
-};
-
 /**
  * The app runs this computer itself: "Use this Mac" right under the title,
  * its spinner the only sign of setting up, and "Advanced" under it. Why it
@@ -336,6 +330,7 @@ function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
     const [failureClosed, failureClosedSet] = useState(false);
     if (failureClosed && progress.kind !== "failed") failureClosedSet(false);
     const failureClose = () => failureClosedSet(true);
+    const words = t().onboarding.computer;
     return (
         <div
             className="happy-computer-step"
@@ -350,13 +345,13 @@ function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
                 width={232}
             >
                 {progress.kind === "failed"
-                    ? "Try again"
+                    ? t().common.action.tryAgain
                     : progress.kind === "connected"
-                      ? "Connected"
-                      : USE_THIS[props.hostOs]}
+                      ? words.connected
+                      : words.use({ os: props.hostOs })}
             </Button>
             <Button onClick={props.onRemote} size="small" variant="ghost">
-                Advanced
+                {words.advanced}
             </Button>
             {progress.kind === "failed" && !failureClosed ? (
                 <ModalOverlay onEscape={failureClose}>
@@ -364,17 +359,17 @@ function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
                         footer={
                             <>
                                 <Button onClick={failureClose} variant="ghost">
-                                    Close
+                                    {t().common.action.close}
                                 </Button>
                                 <Button onClick={props.onUse} variant="primary">
-                                    Try again
+                                    {t().common.action.tryAgain}
                                 </Button>
                             </>
                         }
                         icon="alert"
                         onClose={failureClose}
                         size="small"
-                        title={`Couldn’t set up ${HERE[props.hostOs]}`}
+                        title={words.setupFailed({ os: props.hostOs })}
                         tone="danger"
                     >
                         <p className="happy-computer-step__failure" role="alert">

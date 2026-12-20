@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Box } from "./Box";
 import { CopyButton } from "./CopyButton";
@@ -31,6 +32,7 @@ export function PairingCode(props: {
     /** Drawn last beside the code, under the copy link and countdown. */
     readonly aside?: ReactNode;
 }) {
+    const words = t().onboarding.mobilePairing;
     return (
         <Box className="happy-mobile-pairing__code" data-happy-desktop-ui="mobile-pairing-code">
             <QRCode
@@ -42,10 +44,10 @@ export function PairingCode(props: {
             />
             <Box className="happy-mobile-pairing__code-side">
                 <CopyButton
-                    caption="Copy auth link"
-                    copiedCaption="Link copied"
+                    caption={words.copyLink}
+                    copiedCaption={words.linkCopied}
                     data-testid={`${props.testId}-copy`}
-                    label="Copy auth link"
+                    label={words.copyLink}
                     text={props.data}
                 />
                 {props.countdown === false ? null : (
@@ -63,7 +65,9 @@ export function PairingExpiry(props: { readonly expiresAt: number; readonly now:
             className="happy-mobile-pairing__expiry"
             data-happy-desktop-ui="mobile-pairing-expiry"
         >
-            Expires in {pairingCountdown(props.expiresAt, props.now)}
+            {t().onboarding.mobilePairing.expiresIn({
+                time: pairingCountdown(props.expiresAt, props.now),
+            })}
         </span>
     );
 }
@@ -88,7 +92,9 @@ export function PairingCodePlaceholder(props: {
             </span>
             {props.countdown === false ? null : (
                 <Box className="happy-mobile-pairing__code-footer">
-                    <span className="happy-mobile-pairing__expiry">Getting a code…</span>
+                    <span className="happy-mobile-pairing__expiry">
+                        {t().onboarding.mobilePairing.gettingCode}
+                    </span>
                 </Box>
             )}
         </Box>

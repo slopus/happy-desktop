@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Box } from "./Box";
 import { Button } from "./Button";
 import {
@@ -48,48 +49,45 @@ export function CloudWebSignInScreen(props: CloudWebSignInScreenProps) {
         props.waiting === undefined
             ? undefined
             : `${props.waiting.slice(0, 1).toUpperCase()}${props.waiting.slice(1)}`;
+    const words = t().onboarding.cloudWeb;
     return (
         <CloudWebServerPage
             appearance={props.appearance}
             copy={
                 props.server === undefined
                     ? waiting === undefined
-                        ? "Sign in with your Happy account."
-                        : "Sign in to see it."
+                        ? words.signInCopy
+                        : words.signInToSee
                     : waiting === undefined
-                      ? `Sign in to ${props.server.name} with your Happy account.`
-                      : `Sign in to ${props.server.name} to see it.`
+                      ? words.signInToServer({ server: props.server.name })
+                      : words.signInToServerToSee({ server: props.server.name })
             }
             device={props.device}
             onScreenPress={props.onScreenPress}
             onSignIn={props.onSignIn}
             {...(props.server === undefined ? {} : { server: props.server })}
-            title={
-                waiting === undefined
-                    ? "Sign in to see your team’s work"
-                    : `${waiting} is waiting for you`
-            }
+            title={waiting === undefined ? words.signInTitle : words.waitingTitle({ waiting })}
         >
             {test ? (
                 <Box className="happy-cloud-web-sign-in__test">
                     <TextField
-                        aria-label="Login"
+                        aria-label={words.login}
                         autoFocus
                         disabled={test.busy}
                         fullWidth
                         onSubmit={props.onTestSignIn}
                         onValueChange={props.onTestLoginChange}
-                        placeholder="Login"
+                        placeholder={words.login}
                         value={test.login}
                     />
                     <TextField
-                        aria-label="Password"
+                        aria-label={words.password}
                         autoComplete="off"
                         disabled={test.busy}
                         fullWidth
                         onSubmit={props.onTestSignIn}
                         onValueChange={props.onTestPasswordChange}
-                        placeholder="Password"
+                        placeholder={words.password}
                         type="password"
                         value={test.password}
                     />
@@ -107,7 +105,7 @@ export function CloudWebSignInScreen(props: CloudWebSignInScreenProps) {
                         onClick={props.onTestSignIn}
                         variant="secondary"
                     >
-                        Sign in with a test account
+                        {words.testAccount}
                     </Button>
                 </Box>
             ) : null}

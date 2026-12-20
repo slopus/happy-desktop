@@ -1,8 +1,10 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
+import { messageParts } from "./messageParts";
 import { SetupCommand } from "./SetupCommand";
 import { TextField } from "./TextField";
 
@@ -61,7 +63,7 @@ export function ClaudeSetupTokenDialog(props: ClaudeSetupTokenDialogProps) {
                 footer={
                     <>
                         <Button disabled={saving} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             disabled={!normalized || saving}
@@ -69,13 +71,13 @@ export function ClaudeSetupTokenDialog(props: ClaudeSetupTokenDialogProps) {
                             onClick={submit}
                             variant="primary"
                         >
-                            {props.submitLabel ?? "Connect Claude"}
+                            {props.submitLabel ?? t().onboarding.claudeToken.connect}
                         </Button>
                     </>
                 }
                 onClose={props.onClose}
                 size="medium"
-                title={props.title ?? "Connect Claude"}
+                title={props.title ?? t().onboarding.claudeToken.connect}
             >
                 <ClaudeSetupTokenSteps
                     {...props}
@@ -108,7 +110,8 @@ export type ClaudeSetupTokenStepsProps = Pick<
  */
 export function ClaudeSetupTokenSteps(props: ClaudeSetupTokenStepsProps) {
     const saving = props.phase === "saving";
-    const terminal = props.shell === "powershell" ? "PowerShell" : "Terminal";
+    const words = t().onboarding.claudeToken;
+    const shell = props.shell === "powershell" ? "powershell" : "terminal";
     const submit = props.onSubmit;
     const token = props.token;
     const tokenSet = props.tokenSet;
@@ -116,19 +119,16 @@ export function ClaudeSetupTokenSteps(props: ClaudeSetupTokenStepsProps) {
     const first = props.installCommand === undefined ? 1 : 2;
     return (
         <div className="happy-claude-setup-token__body">
-            <p className="happy-claude-setup-token__lead">
-                {props.lead ??
-                    "Happy connects to Claude with a setup token: a key Claude Code makes for your own Claude account. It takes about a minute."}
-            </p>
+            <p className="happy-claude-setup-token__lead">{props.lead ?? words.lead}</p>
             <ol className="happy-claude-setup-token__steps">
                 {props.installCommand === undefined ? null : (
                     <li className="happy-claude-setup-token__step">
                         <span className="happy-claude-setup-token__number">1</span>
                         <span className="happy-claude-setup-token__words">
-                            <span>Install Claude Code. In {terminal}, run:</span>
+                            <span>{words.install({ shell })}</span>
                             <SetupCommand
                                 command={props.installCommand}
-                                label="Claude Code install command"
+                                label={words.installLabel}
                                 {...(props.onCommandCopy
                                     ? { onCopy: () => props.onCommandCopy?.("install") }
                                     : {})}
@@ -139,10 +139,10 @@ export function ClaudeSetupTokenSteps(props: ClaudeSetupTokenStepsProps) {
                 <li className="happy-claude-setup-token__step">
                     <span className="happy-claude-setup-token__number">{first}</span>
                     <span className="happy-claude-setup-token__words">
-                        <span>In {terminal}, run:</span>
+                        <span>{words.run({ shell })}</span>
                         <SetupCommand
                             command={SETUP_TOKEN_COMMAND}
-                            label="Claude setup token command"
+                            label={words.runLabel}
                             {...(props.onCommandCopy
                                 ? { onCopy: () => props.onCommandCopy?.("setup-token") }
                                 : {})}
@@ -151,24 +151,25 @@ export function ClaudeSetupTokenSteps(props: ClaudeSetupTokenStepsProps) {
                 </li>
                 <li className="happy-claude-setup-token__step">
                     <span className="happy-claude-setup-token__number">{first + 1}</span>
-                    <span className="happy-claude-setup-token__words">
-                        Your browser opens Claude. Sign in with the account Happy should use, and
-                        allow access.
-                    </span>
+                    <span className="happy-claude-setup-token__words">{words.browser}</span>
                 </li>
                 <li className="happy-claude-setup-token__step">
                     <span className="happy-claude-setup-token__number">{first + 2}</span>
                     <span className="happy-claude-setup-token__words">
                         <span>
-                            Back in {terminal}, copy the token it prints. It starts with{" "}
-                            <code>sk-ant-oat01-</code>. Paste it here:
+                            {messageParts(words.paste, {
+                                shell,
+                                // eslint-disable-next-line happy-i18n/no-raw-text -- the prefix of an Anthropic token, the same in every language.
+                                prefix: <code>sk-ant-oat01-</code>,
+                            })}
                         </span>
                         <TextField
-                            aria-label="Claude setup token"
+                            aria-label={words.tokenLabel}
                             autoComplete="off"
                             disabled={saving}
                             onSubmit={submit}
                             onValueChange={tokenSet}
+                            // eslint-disable-next-line happy-i18n/no-raw-text -- the prefix of an Anthropic token, the same in every language.
                             placeholder="sk-ant-oat01-…"
                             type="password"
                             value={token}

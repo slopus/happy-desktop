@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Banner } from "./Banner";
 import { Box } from "./Box";
@@ -36,6 +37,7 @@ export function MobileAccessConfirmation(props: MobileAccessConfirmationProps) {
     const { confirmation } = props;
     const cancel = confirmation.pending ? undefined : props.onCancel;
     const removes = props.removesComputer === true;
+    const words = t().onboarding.mobileAccess;
     return (
         <ModalOverlay onDismiss={cancel}>
             <Modal
@@ -48,7 +50,7 @@ export function MobileAccessConfirmation(props: MobileAccessConfirmationProps) {
                             onClick={props.onCancel}
                             variant="ghost"
                         >
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             data-testid="mobile-access-confirm"
@@ -58,25 +60,23 @@ export function MobileAccessConfirmation(props: MobileAccessConfirmationProps) {
                         >
                             {confirmation.pending
                                 ? removes
-                                    ? "Removing…"
-                                    : "Disconnecting…"
-                                : "Disconnect"}
+                                    ? words.removing
+                                    : words.disconnecting
+                                : t().common.action.disconnect}
                         </Button>
                     </Box>
                 }
                 icon="unlink"
                 onClose={cancel}
                 size="medium"
-                title="Disconnect this computer?"
+                title={words.title}
                 tone="danger"
             >
                 <Box className="happy-mobile-access-confirmation__body">
                     {confirmation.error ? (
                         <Banner
                             tone="danger"
-                            title={
-                                removes ? "Couldn't remove this computer" : "Could not disconnect"
-                            }
+                            title={removes ? words.removeFailed : words.disconnectFailed}
                         >
                             {confirmation.error}
                         </Banner>
@@ -89,52 +89,41 @@ export function MobileAccessConfirmation(props: MobileAccessConfirmationProps) {
 }
 
 function DisconnectBody() {
+    const words = t().onboarding.mobileAccess;
     return (
         <>
-            <p className="happy-mobile-access-confirmation__lead">
-                This removes this Happy Agent&apos;s saved pairing with Happy Mobile. Phones can no
-                longer start or steer its sessions until you connect again.
-            </p>
-            <Group title="Stays as it is">
+            <p className="happy-mobile-access-confirmation__lead">{words.disconnectLead}</p>
+            <Group title={words.stays}>
                 <ul className="happy-mobile-access-confirmation__list">
-                    <li>Your Happy account and every phone signed in to it</li>
-                    <li>Session history already on your phones</li>
-                    <li>Sessions running on this computer</li>
+                    <li>{words.accountAndPhones}</li>
+                    <li>{words.historyOnPhones}</li>
+                    <li>{words.sessionsRunning}</li>
                 </ul>
             </Group>
-            <p className="happy-mobile-access-confirmation__note">
-                This does not sign out or remove any phone. To remove one phone, log out of Happy on
-                that phone.
-            </p>
+            <p className="happy-mobile-access-confirmation__note">{words.disconnectNote}</p>
         </>
     );
 }
 
 function RemoveComputerBody() {
+    const words = t().onboarding.mobileAccess;
     return (
         <>
-            <p className="happy-mobile-access-confirmation__lead">
-                This removes this computer from your Happy account. Your phones stop showing it and
-                the chats it published, and they can no longer start or steer its sessions. To use
-                it from your phone again, connect this computer again.
-            </p>
-            <Group title="Removed">
+            <p className="happy-mobile-access-confirmation__lead">{words.removeLead}</p>
+            <Group title={words.removed}>
                 <ul className="happy-mobile-access-confirmation__list">
-                    <li>This computer, on every phone signed in to your Happy account</li>
-                    <li>Chats this computer published to Happy</li>
+                    <li>{words.computerOnPhones}</li>
+                    <li>{words.publishedChats}</li>
                 </ul>
             </Group>
-            <Group title="Stays as it is">
+            <Group title={words.stays}>
                 <ul className="happy-mobile-access-confirmation__list">
-                    <li>Your Happy account and every phone signed in to it</li>
-                    <li>Sessions and history on this computer</li>
-                    <li>Other computers on your account</li>
+                    <li>{words.accountAndPhones}</li>
+                    <li>{words.sessionsAndHistory}</li>
+                    <li>{words.otherComputers}</li>
                 </ul>
             </Group>
-            <p className="happy-mobile-access-confirmation__note">
-                This does not sign out or remove any phone. If this computer can&apos;t reach Happy,
-                it stays linked and you can try again.
-            </p>
+            <p className="happy-mobile-access-confirmation__note">{words.removeNote}</p>
         </>
     );
 }

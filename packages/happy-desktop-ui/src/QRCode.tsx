@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { create } from "qrcode";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
@@ -137,7 +138,7 @@ export function QRCode(props: QRCodeProps) {
     const quietZone = `var(--happy-qr-code-quiet-zone, calc(100cqw * ${String(QUIET_ZONE)} / ${String(geometry.cells)}))`;
     return (
         <div
-            aria-label={props.label ?? "QR code"}
+            aria-label={props.label ?? t().onboarding.qrCode.label}
             className={["happy-qr-code", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="qr-code"
             data-testid={props["data-testid"]}
@@ -183,9 +184,10 @@ function QRCodeMarkView(props: { readonly mark: QRCodeMark }) {
                 style={{ fontSize: "var(--happy-qr-code-mark-glyph)", height: "1em", width: "1em" }}
             />
             <span className="happy-qr-code__mark-name">
+                {/* eslint-disable-next-line happy-i18n/no-raw-text -- store names, the same in every language. */}
                 {props.mark === "app-store" ? "App Store" : "Google Play"}
             </span>
-            <span className="happy-qr-code__mark-action">Download</span>
+            <span className="happy-qr-code__mark-action">{t().onboarding.qrCode.download}</span>
         </span>
     );
 }

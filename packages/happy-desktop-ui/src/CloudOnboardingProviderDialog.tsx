@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import {
@@ -97,65 +98,68 @@ interface Vendor {
     readonly tallest: number;
 }
 
-const VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, Vendor>> = {
-    chatgpt: {
-        name: "ChatGPT",
-        site: "OpenAI",
-        keyVendor: "OpenAI",
-        keyLabel: "OpenAI API key",
-        keyPlaceholder: "sk-…",
-        keysUrl: "https://platform.openai.com/api-keys",
-        planLabel: "ChatGPT plan",
-        tallest: 476,
-    },
-    claude: {
-        name: "Claude",
-        site: "Claude",
-        keyVendor: "Anthropic",
-        keyLabel: "Anthropic API key",
-        keyPlaceholder: "sk-ant-…",
-        keysUrl: "https://console.anthropic.com/settings/keys",
-        planLabel: "Claude plan",
-        tallest: 476,
-    },
-    xai: {
-        name: "xAI",
-        site: "xAI",
-        keyVendor: "xAI",
-        keyLabel: "xAI API key",
-        keyPlaceholder: "xai-…",
-        keysUrl: "https://console.x.ai",
-        planLabel: "Grok plan",
-        tallest: 362,
-    },
-    bedrock: {
-        name: "Amazon Bedrock",
-        site: "AWS",
-        keyVendor: "AWS",
-        keyLabel: "Bedrock API key",
-        keyPlaceholder: "ABSK…",
-        keysUrl: "https://console.aws.amazon.com/bedrock",
-        tallest: 434,
-    },
-};
+function vendors(): Readonly<Record<CloudOnboardingProviderDialogProvider, Vendor>> {
+    const words = t().onboarding.providerDialog;
+    return {
+        chatgpt: {
+            name: "ChatGPT",
+            site: "OpenAI",
+            keyVendor: "OpenAI",
+            keyLabel: words.openAiKey,
+            keyPlaceholder: "sk-…",
+            keysUrl: "https://platform.openai.com/api-keys",
+            planLabel: words.chatGptPlan,
+            tallest: 476,
+        },
+        claude: {
+            name: "Claude",
+            site: "Claude",
+            keyVendor: "Anthropic",
+            keyLabel: words.anthropicKey,
+            keyPlaceholder: "sk-ant-…",
+            keysUrl: "https://console.anthropic.com/settings/keys",
+            planLabel: words.claudePlan,
+            tallest: 476,
+        },
+        xai: {
+            name: "xAI",
+            site: "xAI",
+            keyVendor: "xAI",
+            keyLabel: words.xaiKey,
+            keyPlaceholder: "xai-…",
+            keysUrl: "https://console.x.ai",
+            planLabel: words.grokPlan,
+            tallest: 362,
+        },
+        bedrock: {
+            name: "Amazon Bedrock",
+            site: "AWS",
+            keyVendor: "AWS",
+            keyLabel: words.bedrockKey,
+            keyPlaceholder: "ABSK…",
+            keysUrl: "https://console.aws.amazon.com/bedrock",
+            tallest: 434,
+        },
+    };
+}
 
 function wayLabel(
     provider: CloudOnboardingProviderDialogProvider,
     way: CloudOnboardingProviderWay,
 ) {
-    const vendor = VENDORS[provider];
+    const vendor = vendors()[provider];
+    const words = t().onboarding.providerDialog;
     if (way === "plan") return vendor.planLabel ?? vendor.name;
-    if (way === "token") return "Setup token";
-    return provider === "bedrock" ? "AWS keys" : vendor.keyLabel;
+    if (way === "token") return words.setupToken;
+    return provider === "bedrock" ? words.awsKeys : vendor.keyLabel;
 }
 
 function wayNote(provider: CloudOnboardingProviderDialogProvider, way: CloudOnboardingProviderWay) {
-    const vendor = VENDORS[provider];
-    if (way === "plan")
-        return `Uses the ${vendor.planLabel ?? vendor.name} you already pay for. No key needed.`;
-    if (way === "token")
-        return "Claude Code creates a token for your plan. You decide when to paste it here.";
-    return `Billed to your ${vendor.keyVendor} account for what agents use.`;
+    const vendor = vendors()[provider];
+    const words = t().onboarding.providerDialog;
+    if (way === "plan") return words.planNote({ plan: vendor.planLabel ?? vendor.name });
+    if (way === "token") return words.tokenNote;
+    return words.keyNote({ vendor: vendor.keyVendor });
 }
 
 /** A visible label over a control that has none of its own. */
@@ -209,6 +213,7 @@ export function CloudOnboardingProviderSaveLine(props: {
     onChange(to: "team" | "private"): void;
 }) {
     const team = props.saveTo === "team" || props.teamOnly;
+    const words = t().onboarding.providerDialog;
     if (props.saveTo === "computer")
         return (
             <div
@@ -218,9 +223,7 @@ export function CloudOnboardingProviderSaveLine(props: {
                 <span className="happy-cloud-provider-save__icon">
                     <Ionicon name="laptop-outline" size={14} />
                 </span>
-                <span className="happy-cloud-provider-save__text">
-                    Saved on this computer, for Happy to use.
-                </span>
+                <span className="happy-cloud-provider-save__text">{words.savedOnComputer}</span>
             </div>
         );
     return (
@@ -237,10 +240,10 @@ export function CloudOnboardingProviderSaveLine(props: {
             </span>
             <span className="happy-cloud-provider-save__text">
                 {props.teamOnly
-                    ? "Saved for the team. Bedrock is team only."
+                    ? words.savedTeamOnly
                     : team
-                      ? `Saved in ${props.team} for everyone to use.`
-                      : "Private. Only you can use it."}
+                      ? words.savedInTeam({ team: props.team })
+                      : words.private}
             </span>
             {props.switchable && !props.teamOnly ? (
                 // Held at the line's right edge both ways, so it does not move when it flips.
@@ -250,12 +253,15 @@ export function CloudOnboardingProviderSaveLine(props: {
                     size="small"
                     variant="ghost"
                 >
-                    {team ? "Keep private instead" : "Share with the team"}
+                    {team ? words.keepPrivate : words.shareWithTeam}
                 </Button>
             ) : null}
         </div>
     );
 }
+
+/** The command that makes a Claude setup token, typed as is in every language. */
+const CLAUDE_SETUP_TOKEN_COMMAND = "claude setup-token";
 
 /** AWS access keys while they are typed. */
 interface AwsDraft {
@@ -310,7 +316,7 @@ export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDial
                         teamOnly={props.provider === "bedrock"}
                     />
                 }
-                title={VENDORS[props.provider].name}
+                title={vendors()[props.provider].name}
             >
                 {form.body}
             </Modal>
@@ -363,7 +369,8 @@ function providerForm(
     draft: Draft,
 ): CloudOnboardingProviderForm {
     const { text, setText, region, setRegion, aws, setAws } = draft;
-    const vendor = VENDORS[props.provider];
+    const vendor = vendors()[props.provider];
+    const words = t().onboarding.providerDialog;
     const done = props.phase === "done";
     const busy = props.phase === "busy";
     const way = props.way;
@@ -411,16 +418,18 @@ function providerForm(
             >
                 <span className="happy-cloud-provider-success__title">
                     <Icon name="check" size={18} />
-                    {`${vendor.name} connected`}
+                    {words.connected({ name: vendor.name })}
                 </span>
                 <span className="happy-cloud-provider-success__detail">
-                    {`${wayLabel(props.provider, way)}. ${
-                        props.saveTo === "computer"
-                            ? "Happy can use it on this computer now."
-                            : props.saveTo === "team" || props.provider === "bedrock"
-                              ? `Everyone on ${props.team} can use it now.`
-                              : "Only you can use it."
-                    }`}
+                    {words.doneDetail({
+                        way: wayLabel(props.provider, way),
+                        status:
+                            props.saveTo === "computer"
+                                ? words.usableHere
+                                : props.saveTo === "team" || props.provider === "bedrock"
+                                  ? words.usableByTeam({ team: props.team })
+                                  : words.usableByYou,
+                    })}
                 </span>
             </div>
         );
@@ -429,7 +438,7 @@ function providerForm(
         const signIn = props.signIn;
         body = (
             <Steps>
-                <Step n={1} title={`Sign in at ${vendor.site}`}>
+                <Step n={1} title={words.signInAt({ site: vendor.site })}>
                     <div className="happy-cloud-provider-line">
                         <Button
                             loading={busy && !signIn}
@@ -440,19 +449,19 @@ function providerForm(
                             size="small"
                             trailingIcon="open-external"
                         >
-                            {`Open ${vendor.site}`}
+                            {words.openSite({ site: vendor.site })}
                         </Button>
                         {signIn ? (
                             <CopyButton
-                                caption="Copy link"
-                                copiedCaption="Copied"
-                                label="Copy sign-in link"
+                                caption={t().common.action.copyLink}
+                                copiedCaption={t().common.state.copied}
+                                label={words.copySignInLink}
                                 text={signIn.url}
                             />
                         ) : null}
                     </div>
                 </Step>
-                <Step n={2} title="Come back here">
+                <Step n={2} title={words.comeBack}>
                     <div
                         className="happy-cloud-provider-wait"
                         data-tone={error ? "attention" : undefined}
@@ -466,12 +475,12 @@ function providerForm(
                         <span>
                             {error ??
                                 (signIn
-                                    ? `Waiting for ${vendor.site}${
-                                          code ? `: enter ${code} there` : ""
-                                      }. This finishes by itself.`
+                                    ? code
+                                        ? words.waitingCode({ site: vendor.site, code })
+                                        : words.waiting({ site: vendor.site })
                                     : busy
-                                      ? (props.waiting ?? `Opening ${vendor.site}…`)
-                                      : "This finishes by itself once you’ve signed in.")}
+                                      ? (props.waiting ?? words.opening({ site: vendor.site }))
+                                      : words.finishesOnSignIn)}
                         </span>
                     </div>
                 </Step>
@@ -482,7 +491,7 @@ function providerForm(
         const addressSubmit = props.onSignInAddressSubmit;
         body = (
             <Steps>
-                <Step n={1} title="Sign in at ChatGPT">
+                <Step n={1} title={words.signInAt({ site: "ChatGPT" })}>
                     <div className="happy-cloud-provider-line">
                         <Button
                             disabled={!signIn}
@@ -493,13 +502,13 @@ function providerForm(
                             size="small"
                             trailingIcon="open-external"
                         >
-                            Open ChatGPT
+                            {words.openSite({ site: "ChatGPT" })}
                         </Button>
                         {signIn ? (
                             <CopyButton
-                                caption="Copy link"
-                                copiedCaption="Copied"
-                                label="Copy sign-in link"
+                                caption={t().common.action.copyLink}
+                                copiedCaption={t().common.state.copied}
+                                label={words.copySignInLink}
                                 text={signIn.url}
                             />
                         ) : null}
@@ -510,12 +519,12 @@ function providerForm(
                                 size="small"
                                 variant="ghost"
                             >
-                                Use a code instead
+                                {words.useCode}
                             </Button>
                         ) : null}
                     </div>
                 </Step>
-                <Step n={2} title="Come back here">
+                <Step n={2} title={words.comeBack}>
                     <div
                         className="happy-cloud-provider-wait"
                         data-tone={error ? "attention" : undefined}
@@ -525,25 +534,26 @@ function providerForm(
                         <span>
                             {error ??
                                 (signIn
-                                    ? "Waiting for ChatGPT. This finishes by itself."
-                                    : "Opening ChatGPT…")}
+                                    ? words.waiting({ site: "ChatGPT" })
+                                    : words.opening({ site: "ChatGPT" }))}
                         </span>
                     </div>
                     {props.phase === "idle" ? (
                         <div className="happy-cloud-provider-line">
                             <Button onClick={props.onSignInStart} size="small" variant="secondary">
-                                Try again
+                                {t().common.action.tryAgain}
                             </Button>
                         </div>
                     ) : signIn && addressSubmit ? (
                         <TextField
-                            aria-label="Address from your browser"
+                            aria-label={words.addressLabel}
                             autoComplete="off"
                             disabled={locked}
                             fullWidth
-                            hint="Didn’t come back? Paste the address from your browser."
+                            hint={words.addressHint}
                             onSubmit={() => addressSubmit(text)}
                             onValueChange={setText}
+                            // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of a loopback address, the same in every language.
                             placeholder="http://127.0.0.1:…"
                             size="small"
                             value={text}
@@ -556,7 +566,7 @@ function providerForm(
         const code = props.signIn?.userCode;
         body = (
             <Steps>
-                <Step n={1} title="Copy this code">
+                <Step n={1} title={words.copyThisCode}>
                     <div
                         className="happy-cloud-provider-code"
                         data-happy-desktop-ui="cloud-onboarding-provider-code"
@@ -566,15 +576,15 @@ function providerForm(
                         </span>
                         {code ? (
                             <CopyButton
-                                caption="Copy"
-                                copiedCaption="Copied"
-                                label="Copy code"
+                                caption={t().common.action.copy}
+                                copiedCaption={t().common.state.copied}
+                                label={words.copyCode}
                                 text={code}
                             />
                         ) : null}
                     </div>
                 </Step>
-                <Step n={2} title="Enter it at OpenAI">
+                <Step n={2} title={words.enterAtOpenAi}>
                     <div className="happy-cloud-provider-line">
                         <Button
                             disabled={!code}
@@ -587,33 +597,33 @@ function providerForm(
                             size="small"
                             trailingIcon="open-external"
                         >
-                            Copy code and open OpenAI
+                            {words.copyAndOpen}
                         </Button>
                         {props.signIn ? (
                             <CopyButton
-                                caption="Copy link"
-                                copiedCaption="Copied"
-                                label="Copy sign-in link"
+                                caption={t().common.action.copyLink}
+                                copiedCaption={t().common.state.copied}
+                                label={words.copySignInLink}
                                 text={props.signIn.url}
                             />
                         ) : null}
                     </div>
                 </Step>
-                <Step n={3} title="Come back here">
+                <Step n={3} title={words.comeBack}>
                     <div
                         className="happy-cloud-provider-wait"
                         data-tone={error ? "attention" : undefined}
                         role="status"
                     >
                         {error ? <Icon name="alert" size={14} /> : <Spinner size={14} />}
-                        <span>{error ?? "Waiting for OpenAI. This finishes by itself."}</span>
+                        <span>{error ?? words.waiting({ site: "OpenAI" })}</span>
                     </div>
                     {/* A sign-in that stopped is started again here, so the card
                         keeps the one height every plan view has: no button row. */}
                     {props.phase === "idle" ? (
                         <div className="happy-cloud-provider-line">
                             <Button onClick={props.onSignInStart} size="small" variant="secondary">
-                                Try again
+                                {t().common.action.tryAgain}
                             </Button>
                         </div>
                     ) : null}
@@ -623,7 +633,7 @@ function providerForm(
     } else if (way === "plan") {
         body = (
             <Steps>
-                <Step n={1} title="Sign in at Claude">
+                <Step n={1} title={words.signInAt({ site: "Claude" })}>
                     <div className="happy-cloud-provider-line">
                         <Button
                             disabled={!props.signIn}
@@ -634,53 +644,44 @@ function providerForm(
                             size="small"
                             trailingIcon="open-external"
                         >
-                            Open Claude
+                            {words.openSite({ site: "Claude" })}
                         </Button>
                         {props.signIn ? (
                             <CopyButton
-                                caption="Copy link"
-                                copiedCaption="Copied"
-                                label="Copy sign-in link"
+                                caption={t().common.action.copyLink}
+                                copiedCaption={t().common.state.copied}
+                                label={words.copySignInLink}
                                 text={props.signIn.url}
                             />
                         ) : null}
                     </div>
                 </Step>
-                <Step n={2} title="Paste the code Claude shows">
+                <Step n={2} title={words.pasteClaudeCode}>
                     <TextField
-                        aria-label="Code from Claude"
+                        aria-label={words.claudeCode}
                         autoComplete="off"
                         disabled={locked}
                         fullWidth
                         onSubmit={() => props.onSignInCodeSubmit(text)}
                         onValueChange={setText}
-                        placeholder="Code from Claude"
+                        placeholder={words.claudeCode}
                         value={text}
-                        {...(error
-                            ? { error }
-                            : { hint: "Claude shows it after you approve Happy." })}
+                        {...(error ? { error } : { hint: words.claudeCodeHint })}
                     />
                 </Step>
             </Steps>
         );
         primary =
             props.phase === "idle" && !props.signIn
-                ? { label: "Try again", onClick: props.onSignInStart }
+                ? { label: t().common.action.tryAgain, onClick: props.onSignInStart }
                 : {
-                      label: "Connect",
+                      label: t().common.action.connect,
                       onClick: () => props.onSignInCodeSubmit(text),
                   };
     } else if (way === "token") {
         body = (
             <Steps>
-                <Step
-                    n={1}
-                    title={
-                        props.claudeInstall
-                            ? "Get Claude Code first"
-                            : "Run this in Terminal or PowerShell"
-                    }
-                >
+                <Step n={1} title={props.claudeInstall ? words.getClaudeCode : words.runInTerminal}>
                     {props.claudeInstall ? (
                         <>
                             <div className="happy-cloud-provider-line">
@@ -690,12 +691,10 @@ function providerForm(
                                     onClick={props.claudeInstall.onStart}
                                     disabled={locked}
                                 >
-                                    Install Claude Code
+                                    {words.installClaudeCode}
                                 </Button>
                                 <span className="happy-cloud-provider-note">
-                                    {props.claudeInstall.busy
-                                        ? "Installing on this computer…"
-                                        : "Already have a token? Paste it below."}
+                                    {props.claudeInstall.busy ? words.installing : words.haveToken}
                                 </span>
                             </div>
                             {props.claudeInstall.error ? (
@@ -712,55 +711,52 @@ function providerForm(
                         <>
                             <div className="happy-cloud-provider-command">
                                 <code className="happy-cloud-provider-command__text">
-                                    claude setup-token
+                                    {CLAUDE_SETUP_TOKEN_COMMAND}
                                 </code>
                                 <CopyButton
-                                    caption="Copy"
-                                    copiedCaption="Copied"
-                                    label="Copy command"
-                                    text="claude setup-token"
+                                    caption={t().common.action.copy}
+                                    copiedCaption={t().common.state.copied}
+                                    label={words.copyCommand}
+                                    text={CLAUDE_SETUP_TOKEN_COMMAND}
                                 />
                             </div>
                             <span className="happy-cloud-provider-note">
-                                Approve in your browser, then copy the setup token from the
-                                terminal.
+                                {words.approveInBrowser}
                             </span>
                         </>
                     )}
                 </Step>
-                <Step n={2} title="Paste your setup token">
+                <Step n={2} title={words.pasteToken}>
                     <TextField
-                        aria-label="Setup token"
+                        aria-label={words.setupToken}
                         autoComplete="off"
                         disabled={locked}
                         fullWidth
                         onSubmit={() => props.onSetupTokenSubmit(text)}
                         onValueChange={setText}
+                        // eslint-disable-next-line happy-i18n/no-raw-text -- the prefix of an Anthropic token, the same in every language.
                         placeholder="sk-ant-oat01-…"
                         type="password"
                         value={text}
                         {...(error
                             ? { error }
                             : {
-                                  hint:
-                                      busy && props.waiting
-                                          ? props.waiting
-                                          : "This gives ongoing access. Keep it private.",
+                                  hint: busy && props.waiting ? props.waiting : words.tokenHint,
                               })}
                     />
                 </Step>
             </Steps>
         );
         primary = {
-            label: "Connect",
+            label: t().common.action.connect,
             onClick: () => props.onSetupTokenSubmit(text),
         };
     } else if (props.provider === "bedrock") {
         body = (
             <div className="happy-cloud-provider-stack">
-                <Field label="Sign with">
+                <Field label={words.signWith}>
                     <SegmentedControl
-                        aria-label="Sign with"
+                        aria-label={words.signWith}
                         disabled={locked}
                         fullWidth
                         onChange={(kind) => {
@@ -769,8 +765,8 @@ function providerForm(
                             setAws(kind === "aws" ? AWS_EMPTY : undefined);
                         }}
                         segments={[
-                            { value: "apiKey", label: "Bedrock API key" },
-                            { value: "aws", label: "AWS access keys" },
+                            { value: "apiKey", label: words.bedrockKey },
+                            { value: "aws", label: words.awsAccessKeys },
                         ]}
                         size="small"
                         value={aws ? "aws" : "apiKey"}
@@ -784,9 +780,10 @@ function providerForm(
                                 className="happy-cloud-provider-pair__wide"
                                 disabled={locked}
                                 fullWidth
-                                label="Access key ID"
+                                label={words.accessKeyId}
                                 onSubmit={keySubmit}
                                 onValueChange={(accessKeyId) => setAws({ ...aws, accessKeyId })}
+                                // eslint-disable-next-line happy-i18n/no-raw-text -- the prefix of an AWS access key ID, the same in every language.
                                 placeholder="AKIA…"
                                 value={aws.accessKeyId}
                             />
@@ -795,9 +792,10 @@ function providerForm(
                                 className="happy-cloud-provider-pair__narrow"
                                 disabled={locked}
                                 fullWidth
-                                label="Region"
+                                label={words.region}
                                 onSubmit={keySubmit}
                                 onValueChange={(value) => setAws({ ...aws, region: value })}
+                                // eslint-disable-next-line happy-i18n/no-raw-text -- an AWS region identifier, the same in every language.
                                 placeholder="us-east-1"
                                 value={aws.region}
                             />
@@ -806,14 +804,12 @@ function providerForm(
                             autoComplete="off"
                             disabled={locked}
                             fullWidth
-                            label="Secret access key"
+                            label={words.secretAccessKey}
                             onSubmit={keySubmit}
                             onValueChange={(secretAccessKey) => setAws({ ...aws, secretAccessKey })}
                             type="password"
                             value={aws.secretAccessKey}
-                            {...(error
-                                ? { error }
-                                : { hint: "These keys call Bedrock in the region above." })}
+                            {...(error ? { error } : { hint: words.awsHint })}
                         />
                     </>
                 ) : (
@@ -823,7 +819,7 @@ function providerForm(
                             className="happy-cloud-provider-pair__wide"
                             disabled={locked}
                             fullWidth
-                            label="Bedrock API key"
+                            label={words.bedrockKey}
                             onSubmit={keySubmit}
                             onValueChange={setText}
                             placeholder={vendor.keyPlaceholder}
@@ -833,7 +829,7 @@ function providerForm(
                                 ? { error }
                                 : props.regionEditable
                                   ? {
-                                        hint: "Every team Bedrock key routes to the region beside it.",
+                                        hint: words.regionHint,
                                     }
                                   : {})}
                         />
@@ -843,9 +839,10 @@ function providerForm(
                                 className="happy-cloud-provider-pair__narrow"
                                 disabled={locked}
                                 fullWidth
-                                label="Region"
+                                label={words.region}
                                 onSubmit={keySubmit}
                                 onValueChange={setRegion}
+                                // eslint-disable-next-line happy-i18n/no-raw-text -- an AWS region identifier, the same in every language.
                                 placeholder="us-east-1"
                                 value={region}
                             />
@@ -855,7 +852,7 @@ function providerForm(
             </div>
         );
         primary = {
-            label: "Add keys",
+            label: words.addKeys,
             onClick: keySubmit,
         };
     } else {
@@ -874,7 +871,7 @@ function providerForm(
                     {...(error
                         ? { error }
                         : {
-                              hint: `Happy checks the key with ${vendor.keyVendor} before saving it.`,
+                              hint: words.keyHint({ vendor: vendor.keyVendor }),
                           })}
                 />
                 <div
@@ -882,9 +879,9 @@ function providerForm(
                     data-happy-desktop-ui="cloud-onboarding-provider-help"
                 >
                     <div className="happy-cloud-provider-help__text">
-                        <span className="happy-cloud-provider-help__title">No key yet?</span>
+                        <span className="happy-cloud-provider-help__title">{words.noKey}</span>
                         <span className="happy-cloud-provider-note">
-                            {`Create one on ${vendor.keyVendor}’s API keys page, then paste it above.`}
+                            {words.createKey({ vendor: vendor.keyVendor })}
                         </span>
                     </div>
                     <Button
@@ -893,20 +890,20 @@ function providerForm(
                         trailingIcon="open-external"
                         variant="secondary"
                     >
-                        {`Open ${vendor.keyVendor}`}
+                        {words.openSite({ site: vendor.keyVendor })}
                     </Button>
                 </div>
             </>
         );
-        primary = { label: "Add key", onClick: keySubmit };
+        primary = { label: words.addKey, onClick: keySubmit };
     }
     return {
         body: (
             <>
                 {props.ways.length > 1 && !done ? (
-                    <Field label="Connect with" note={wayNote(props.provider, way)}>
+                    <Field label={words.connectWith} note={wayNote(props.provider, way)}>
                         <SegmentedControl
-                            aria-label="Connect with"
+                            aria-label={words.connectWith}
                             disabled={locked}
                             fullWidth
                             onChange={waySelect}
@@ -933,11 +930,11 @@ function providerForm(
                         variant="secondary"
                         width={128}
                     >
-                        Add another
+                        {words.addAnother}
                     </Button>
                 ) : null}
                 <Button onClick={props.onClose} width={128}>
-                    Done
+                    {t().common.action.done}
                 </Button>
             </>
         ) : primary ? (

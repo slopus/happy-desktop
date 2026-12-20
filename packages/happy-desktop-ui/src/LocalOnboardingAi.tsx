@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
 import { CopyButton } from "./CopyButton";
 import {
@@ -97,18 +98,21 @@ const WAYS: Readonly<
 };
 
 /** What a row offers here where it differs from Happy Cloud's: Grok signs in with its plan too. */
-const OFFER: Readonly<Partial<Record<CloudOnboardingProviderDialogProvider, string>>> = {
-    chatgpt: "OpenAI API key",
-    xai: "Your Grok plan, or an xAI API key",
-};
+function offers(): Readonly<Partial<Record<CloudOnboardingProviderDialogProvider, string>>> {
+    const words = t().onboarding.localAi;
+    return { chatgpt: words.openAiKey, xai: words.grokOffer };
+}
 
 /** What a row offers where Happy Agent cannot add accounts of its own: no API keys. */
-const OFFER_PROGRAM: Readonly<Record<CloudOnboardingProviderDialogProvider, string>> = {
-    chatgpt: "Connect a ChatGPT plan in Happy Cloud",
-    claude: "Your Claude plan",
-    xai: "Your Grok plan",
-    bedrock: "AWS keys, set up by your coding agent",
-};
+function offersProgram(): Readonly<Record<CloudOnboardingProviderDialogProvider, string>> {
+    const words = t().onboarding.localAi;
+    return {
+        chatgpt: words.chatGptProgram,
+        claude: words.claudeProgram,
+        xai: words.grokProgram,
+        bedrock: words.bedrockProgram,
+    };
+}
 
 const ROWS: readonly CloudOnboardingProviderDialogProvider[] = [
     "chatgpt",
@@ -209,7 +213,8 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
 
     const rows: CloudOnboardingProviderRow[] = [
         ...ROWS.map((provider): CloudOnboardingProviderRow => {
-            if (!assistants) return { id: provider, accounts: [], offer: "Checking…" };
+            if (!assistants)
+                return { id: provider, accounts: [], offer: t().onboarding.localAi.checking };
             const own = program(provider);
             const added = accounts.filter((account) => providerOf(account) === provider);
             const connected = added
@@ -219,7 +224,7 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                 connected.unshift({
                     id: `program/${own.id}`,
                     label: PROGRAM[provider]!.name,
-                    detail: "This computer",
+                    detail: t().onboarding.localAi.thisComputer,
                 });
             const offer =
                 connected.length > 0
@@ -227,8 +232,9 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                     : ((own
                           ? programOffer(own, PROGRAM[provider]!.name)
                           : added.some((account) => account.authentication === "error")
-                            ? "Couldn't verify. Open to add it again."
-                            : undefined) ?? (addable ? OFFER[provider] : OFFER_PROGRAM[provider]));
+                            ? t().onboarding.localAi.verifyFailedAdd
+                            : undefined) ??
+                      (addable ? offers()[provider] : offersProgram()[provider]));
             // Another account needs Happy Agent's own accounts; without them
             // a row opens only while its program's sign-in is still to do,
             // or, for Bedrock, the coding agent's setup.
@@ -277,9 +283,9 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                 if (made?.authentication === "error")
                     return {
                         phase: "idle",
-                        error: made.message ?? "Anthropic didn't accept that token.",
+                        error: made.message ?? t().onboarding.localAi.tokenRefused,
                     };
-                return { phase: "busy", waiting: "Checking the token with Anthropic…" };
+                return { phase: "busy", waiting: t().onboarding.localAi.checkingToken };
             }
             return { phase: add.phase, ...(add.signIn ? { signIn: add.signIn } : {}) };
         };
@@ -299,7 +305,10 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                 attemptSet("program");
                 if (own.connect.installed) props.onSignIn?.(type);
                 else if (own.connect.installable) props.onInstall?.(type);
-                else refusalSet(`Happy can't install ${PROGRAM[provider]!.name} on this computer.`);
+                else
+                    refusalSet(
+                        t().onboarding.localAi.cantInstall({ name: PROGRAM[provider]!.name }),
+                    );
                 return;
             }
             attemptSet("account");
@@ -332,7 +341,7 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                 if (key === "") return;
                 if (type === "bedrock") {
                     if (!region) {
-                        refusalSet("Enter the AWS region, such as us-east-1.");
+                        refusalSet(t().onboarding.localAi.region);
                         return;
                     }
                     attemptSet("account");
@@ -349,7 +358,7 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                 if (accessKeyId === "" || secretAccessKey === "") return;
                 const region = input.region?.trim();
                 if (!region) {
-                    refusalSet("Enter the AWS region, such as us-east-1.");
+                    refusalSet(t().onboarding.localAi.region);
                     return;
                 }
                 attemptSet("account");
@@ -446,11 +455,11 @@ function programState(own: LocalOnboardingAssistant, name: string): DialogState 
         };
     if (operation?.status === "running")
         return operation.kind === "install"
-            ? { phase: "busy", waiting: `Installing ${name} on this computer…` }
+            ? { phase: "busy", waiting: t().onboarding.localAi.installingHere({ name }) }
             : { phase: "busy" };
     if (operation?.status === "failed") return { phase: "idle", error: operation.message };
     if (own.authentication === "checking")
-        return { phase: "busy", waiting: "Checking your sign-in…" };
+        return { phase: "busy", waiting: t().onboarding.localAi.checkingSignIn };
     return { phase: "busy" };
 }
 
@@ -466,8 +475,8 @@ function claudeTokenState(
     if (own.authentication === "valid") return { phase: "done" };
     if (token?.phase === "saved")
         return own.authentication === "error"
-            ? { phase: "idle", error: own.message ?? "Anthropic didn't accept that token." }
-            : { phase: "busy", waiting: "Checking the token with Anthropic…" };
+            ? { phase: "idle", error: own.message ?? t().onboarding.localAi.tokenRefused }
+            : { phase: "busy", waiting: t().onboarding.localAi.checkingToken };
     if (token?.phase === "failed")
         return { phase: "idle", ...(token.error ? { error: token.error } : {}) };
     return { phase: "busy" };
@@ -476,12 +485,13 @@ function claudeTokenState(
 /** A provider row's line while nothing of it is connected, from its program's state. */
 function programOffer(own: LocalOnboardingAssistant, name: string): string | undefined {
     const operation = own.connect.operation;
+    const words = t().onboarding.localAi;
     if (operation?.status === "running")
-        return operation.kind === "install" ? `Installing ${name}…` : "Opening…";
-    if (operation?.status === "waiting") return "Waiting for your browser…";
+        return operation.kind === "install" ? words.installing({ name }) : words.opening;
+    if (operation?.status === "waiting") return words.waitingBrowser;
     if (operation?.status === "failed") return operation.message;
-    if (own.authentication === "checking") return "Checking…";
-    if (own.authentication === "error") return own.message ?? "Couldn't verify. Sign in again.";
+    if (own.authentication === "checking") return words.checking;
+    if (own.authentication === "error") return own.message ?? words.verifyFailedSignIn;
     return undefined;
 }
 
@@ -504,10 +514,10 @@ function customRow(
             : {
                   offer:
                       custom === undefined || custom.authentication === "checking"
-                          ? "Checking…"
+                          ? t().onboarding.localAi.checking
                           : broken
-                            ? "Couldn't verify. Open to fix it."
-                            : "A gateway or proxy, set up by your coding agent",
+                            ? t().onboarding.localAi.verifyFailedFix
+                            : t().onboarding.localAi.customOffer,
               }),
     };
 }
@@ -525,6 +535,7 @@ function LocalOnboardingCustomDialog(props: {
     onClose(): void;
     onCommandCopy?(copy: LocalOnboardingCommandCopy): void;
 }) {
+    const words = t().onboarding.localAi;
     return (
         <ModalOverlay onDismiss={props.onClose}>
             <Modal
@@ -538,14 +549,14 @@ function LocalOnboardingCustomDialog(props: {
                 }
                 onClose={props.onClose}
                 size="medium"
-                title="Custom endpoint"
+                title={t().onboarding.providerRows.custom}
             >
                 <ol className="happy-cloud-provider-steps">
                     <li className="happy-cloud-provider-step">
                         <span className="happy-cloud-provider-step__n">1.</span>
                         <div className="happy-cloud-provider-step__body">
                             <span className="happy-cloud-provider-step__title">
-                                Copy this prompt
+                                {words.copyThisPrompt}
                             </span>
                             <div
                                 className="happy-local-ai__prompt"
@@ -554,9 +565,9 @@ function LocalOnboardingCustomDialog(props: {
                                 <p className="happy-local-ai__prompt-text">{props.prompt}</p>
                                 <div className="happy-local-ai__prompt-copy">
                                     <CopyButton
-                                        caption="Copy prompt"
-                                        copiedCaption="Copied"
-                                        label="Copy prompt"
+                                        caption={words.copyPrompt}
+                                        copiedCaption={t().common.state.copied}
+                                        label={words.copyPrompt}
                                         onCopy={() =>
                                             props.onCommandCopy?.({
                                                 assistant: "custom",
@@ -573,18 +584,17 @@ function LocalOnboardingCustomDialog(props: {
                         <span className="happy-cloud-provider-step__n">2.</span>
                         <div className="happy-cloud-provider-step__body">
                             <span className="happy-cloud-provider-step__title">
-                                Paste it into your coding agent
+                                {words.pasteIntoAgent}
                             </span>
-                            <span className="happy-cloud-provider-note">
-                                Claude Code, Codex or any other. It asks about your setup and
-                                configures Happy for you.
-                            </span>
+                            <span className="happy-cloud-provider-note">{words.pasteNote}</span>
                         </div>
                     </li>
                     <li className="happy-cloud-provider-step">
                         <span className="happy-cloud-provider-step__n">3.</span>
                         <div className="happy-cloud-provider-step__body">
-                            <span className="happy-cloud-provider-step__title">Come back here</span>
+                            <span className="happy-cloud-provider-step__title">
+                                {words.comeBack}
+                            </span>
                             {props.accounts.length > 0 ? (
                                 <div className="happy-local-ai__providers">
                                     {props.accounts.map((account) => (
@@ -606,10 +616,10 @@ function LocalOnboardingCustomDialog(props: {
                                                     }
                                                 >
                                                     {account.authentication === "valid"
-                                                        ? "Ready"
+                                                        ? words.ready
                                                         : account.authentication === "checking"
-                                                          ? "Checking…"
-                                                          : "Not working"}
+                                                          ? words.checking
+                                                          : words.notWorking}
                                                 </span>
                                             </div>
                                             {account.authentication === "error" ? (
@@ -618,7 +628,7 @@ function LocalOnboardingCustomDialog(props: {
                                                     data-happy-desktop-ui="local-onboarding-ai-provider-detail"
                                                 >
                                                     <SetupAssistantsReason
-                                                        text={account.message ?? "Couldn't verify"}
+                                                        text={account.message ?? words.verifyFailed}
                                                     />
                                                 </span>
                                             ) : null}
@@ -636,7 +646,7 @@ function LocalOnboardingCustomDialog(props: {
                             ) : (
                                 <div className="happy-cloud-provider-wait" role="status">
                                     <Spinner size={14} />
-                                    <span>Happy picks up the new setup by itself.</span>
+                                    <span>{words.picksUp}</span>
                                 </div>
                             )}
                         </div>

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import {
@@ -106,30 +107,36 @@ export interface CloudOnboardingChatStepProps {
 type Kind = CloudOnboardingChatStepKind;
 
 /** Each card's title, whatever state it is in. */
-const TITLES: Readonly<Record<Kind, string>> = {
-    profile: "Create your profile",
-    computer: "Pair your computer",
-    mobileApp: "Get Happy on your phone",
-    inference: "Connect your AI",
-    plugins: "Connect your code",
-    teammates: "Invite your team",
-    paymentMethod: "Add a card",
-    payment: "Add credit",
-    unknown: "Setup step",
-};
+function titles(): Readonly<Record<Kind, string>> {
+    const words = t().onboarding.chatStep;
+    return {
+        profile: words.titleProfile,
+        computer: words.titleComputer,
+        mobileApp: words.titleMobileApp,
+        inference: words.titleInference,
+        plugins: words.titlePlugins,
+        teammates: words.titleTeammates,
+        paymentMethod: words.titlePaymentMethod,
+        payment: words.titlePayment,
+        unknown: words.titleUnknown,
+    };
+}
 
 /** Each card's one line of why, the same in every state, so nothing in it moves. */
-const WHYS: Readonly<Record<Kind, string>> = {
-    profile: "So your team knows who they are working with.",
-    computer: "Agents work in your real projects and keep going while you’re away.",
-    mobileApp: "Approve, answer and review from anywhere.",
-    inference: "Use a plan you already pay for, so Happy isn’t another subscription.",
-    plugins: "So agents can read your code, open merge requests and follow CI.",
-    teammates: "Everyone sees and steers the same agents’ work.",
-    paymentMethod: "With a card on file, adding credit later takes one step.",
-    payment: "Credit pays for Happy Inference, the AI your agents run on.",
-    unknown: "Your server asks for a step this version of Happy can’t show.",
-};
+function whys(): Readonly<Record<Kind, string>> {
+    const words = t().onboarding.chatStep;
+    return {
+        profile: words.whyProfile,
+        computer: words.whyComputer,
+        mobileApp: words.whyMobileApp,
+        inference: words.whyInference,
+        plugins: words.whyPlugins,
+        teammates: words.whyTeammates,
+        paymentMethod: words.whyPaymentMethod,
+        payment: words.whyPayment,
+        unknown: words.whyUnknown,
+    };
+}
 
 /** Each card's mark, in its header's tile. */
 const MARKS: Readonly<Record<Kind, IoniconName>> = {
@@ -155,33 +162,19 @@ interface Settled {
     readonly note: string;
 }
 
-const OPTIONAL_NOTE = "Optional. You can do this later in Settings.";
-const REQUIRED_NOTE = "Your server needs this step to finish setup.";
-const BROWSER_NOTE = "Finish in your browser. This moves on by itself.";
-/** Said once a step has what it needs: its result comes from the server, and the chat goes on. */
-const MOVING_NOTE = "The chat continues by itself.";
-const MOVING_LABEL = "Moving on…";
-
 /** Where a card that is not live stands: finished, asked again, or waiting for its server. */
 function settledOf(props: CloudOnboardingChatStepProps): Settled | undefined {
+    const words = t().onboarding.chatStep;
     if (props.result)
         return props.result.outcome === "done"
-            ? {
-                  state: "done",
-                  label: props.result.label || "Done",
-                  note: "You can change this any time in Settings.",
-              }
+            ? { state: "done", label: props.result.label || words.done, note: words.doneNote }
             : {
                   state: "skipped",
-                  label: props.result.label || "Skipped",
-                  note: "Left for later. You can do it any time in Settings.",
+                  label: props.result.label || words.skipped,
+                  note: words.skippedNote,
               };
     if (props.superseded)
-        return {
-            state: "superseded",
-            label: "Continued below",
-            note: "This step is offered again further down.",
-        };
+        return { state: "superseded", label: words.superseded, note: words.supersededNote };
     if (props.view) return undefined;
     return { state: "waiting", label: "", note: "" };
 }
@@ -291,7 +284,12 @@ function Card(props: {
         ((props.settled?.state === "unavailable" || waiting) && props.had === true);
     // Its server is connecting in this window: open, looking, nothing to press yet.
     const settled = moving
-        ? { state: "unavailable" as const, label: MOVING_LABEL, note: MOVING_NOTE }
+        ? {
+              // Said once a step has what it needs: its result comes from the server.
+              state: "unavailable" as const,
+              label: t().onboarding.chatStep.movingLabel,
+              note: t().onboarding.chatStep.moving,
+          }
         : settledShown(props.settled);
     return (
         <OnboardingStepCard
@@ -307,8 +305,8 @@ function Card(props: {
             state={moving ? "working" : settled ? settled.state : waiting ? "loading" : props.state}
             status={settled ? <StepCardStatus>{settled.note}</StepCardStatus> : props.status}
             step={props.kind}
-            title={TITLES[props.kind]}
-            why={WHYS[props.kind]}
+            title={titles()[props.kind]}
+            why={whys()[props.kind]}
         >
             {props.children}
         </OnboardingStepCard>
@@ -335,7 +333,9 @@ function laterOf(
     step: CloudOnboardingChatStepProps,
     disabled?: boolean,
 ): StepCardAction | undefined {
-    const way = step.alternative ?? (step.later ? { ...step.later, label: "Later" } : undefined);
+    const way =
+        step.alternative ??
+        (step.later ? { ...step.later, label: t().onboarding.chatStep.later } : undefined);
     if (!way) return undefined;
     return {
         label: way.label,
@@ -352,25 +352,13 @@ function stepComplete(step: CloudOnboardingChatStepProps): boolean {
 /** A card's standing note: what the step still needs, or that it may wait. */
 function standingNote(step: CloudOnboardingChatStepProps): string {
     if (step.footnote && step.action?.disabled) return step.footnote;
-    return step.later || step.alternative ? OPTIONAL_NOTE : REQUIRED_NOTE;
+    const words = t().onboarding.chatStep;
+    return step.later || step.alternative ? words.optional : words.required;
 }
 
 /* ---- Pair your computer ---------------------------------------------------- */
 
 type ComputerView = Extract<CloudOnboardingView, { readonly kind: "computer" }>;
-
-/** This computer, opening a sentence. */
-const HERE_FIRST: Readonly<Record<CloudOnboardingComputerOs, string>> = {
-    mac: "This Mac",
-    linux: "This computer",
-    windows: "This PC",
-};
-
-const USE_THIS: Readonly<Record<CloudOnboardingComputerOs, string>> = {
-    mac: "Use this Mac",
-    linux: "Use this computer",
-    windows: "Use this PC",
-};
 
 const OS_GLYPH: Readonly<Record<CloudOnboardingComputerRow["os"], IoniconName>> = {
     mac: "logo-apple",
@@ -379,25 +367,31 @@ const OS_GLYPH: Readonly<Record<CloudOnboardingComputerRow["os"], IoniconName>> 
     other: "desktop-outline",
 };
 
-const PRIVATE_NOTE = "Only you and your agents use it, not your teammates.";
+/** This computer, then that only the reader's agents use it. */
+function hereNote(os: CloudOnboardingComputerOs): string {
+    const words = t().onboarding.chatStep;
+    return words.hereNote({ os, note: words.privateNote });
+}
 
 /** A machine joined by the command, as the card's one row. */
 function machineRow(row: CloudOnboardingComputerRow): Row {
+    const words = t().onboarding.chatStep;
     const end: StepCardRowEnd =
         row.state.kind === "online"
-            ? { kind: "done", label: "Online" }
+            ? { kind: "done", label: words.online }
             : row.state.kind === "joining"
-              ? { kind: "working", label: "Joining" }
+              ? { kind: "working", label: words.joining }
               : row.state.kind === "failed"
-                ? { kind: "failed", label: "Failed" }
-                : { kind: "note", label: row.state.kind === "offline" ? "Offline" : "Not yet" };
+                ? { kind: "failed", label: words.failed }
+                : {
+                      kind: "note",
+                      label: row.state.kind === "offline" ? words.offline : words.notYet,
+                  };
     return {
         mark: <Ionicon name={OS_GLYPH[row.os]} size={20} />,
         label: row.name,
         detail:
-            row.state.kind === "failed"
-                ? row.state.reason
-                : (row.note ?? "Connected with the setup command."),
+            row.state.kind === "failed" ? row.state.reason : (row.note ?? words.connectedByCommand),
         ...(row.state.kind === "failed" ? { tone: "problem" as const } : {}),
         end,
     };
@@ -425,10 +419,11 @@ function ComputerCard(props: {
     const working = progress.kind === "working";
     const paired = progress.kind === "connected";
     const newest = view && !app ? view.computers.at(-1) : undefined;
+    const words = t().onboarding.chatStep;
     const opening: Row = {
         mark: <Ionicon name={os ? OS_GLYPH[os] : "desktop-outline"} size={20} />,
-        label: "Your computer",
-        detail: os ? `${HERE_FIRST[os]}. ${PRIVATE_NOTE}` : PRIVATE_NOTE,
+        label: words.yourComputer,
+        detail: os ? hereNote(os) : words.privateNote,
         quiet: true,
     };
     const live: Row | undefined = !view
@@ -436,22 +431,22 @@ function ComputerCard(props: {
         : app
           ? {
                 mark: <Ionicon name={OS_GLYPH[view.hostOs]} size={20} />,
-                label: "Your computer",
-                detail: `${HERE_FIRST[view.hostOs]}. ${PRIVATE_NOTE}`,
+                label: words.yourComputer,
+                detail: hereNote(view.hostOs),
                 ...(working
-                    ? { end: { kind: "working" as const, label: "Pairing" } }
+                    ? { end: { kind: "working" as const, label: words.pairing } }
                     : paired
-                      ? { end: { kind: "done" as const, label: "Paired" } }
+                      ? { end: { kind: "done" as const, label: words.paired } }
                       : progress.kind === "failed"
-                        ? { end: { kind: "failed" as const, label: "Stopped" } }
+                        ? { end: { kind: "failed" as const, label: words.stopped } }
                         : {}),
             }
           : newest
             ? machineRow(newest)
             : {
                   mark: <Ionicon name="terminal-outline" size={20} />,
-                  label: "Another machine",
-                  detail: "A Linux box, a VM, a container or another Mac.",
+                  label: words.anotherMachine,
+                  detail: words.anotherMachineDetail,
               };
     const { rows, had, remember } = useRows(step, settled, live ? [live] : undefined, [opening]);
     const commandFailed = view?.command?.kind === "failed" ? view.command.error : undefined;
@@ -474,25 +469,26 @@ function ComputerCard(props: {
     ) : commandFailed ? (
         <StepCardStatus tone="problem">{commandFailed}</StepCardStatus>
     ) : joining ? (
-        <StepCardStatus tone="working">Waiting for it to join…</StepCardStatus>
+        <StepCardStatus tone="working">{words.waitingJoin}</StepCardStatus>
     ) : (
-        <StepCardStatus>
-            {newest ? standingNote(step) : "Run one command on it. It works once, for an hour."}
-        </StepCardStatus>
+        <StepCardStatus>{newest ? standingNote(step) : words.runOnce}</StepCardStatus>
     );
-    const commandShow = { label: "Show command", onSelect: () => commandOpenSet(true) };
+    const commandShow = { label: words.showCommand, onSelect: () => commandOpenSet(true) };
     const actions = !view ? null : app ? (
         <StepCardActions
             later={laterOf(step, working)}
             primary={{
-                label: progress.kind === "failed" ? "Try again" : USE_THIS[view.hostOs],
+                label:
+                    progress.kind === "failed"
+                        ? t().common.action.tryAgain
+                        : t().onboarding.computer.use({ os: view.hostOs }),
                 busy: working,
                 ...(view.onUse ? { onSelect: view.onUse } : {}),
             }}
             {...(view.onRemote
                 ? {
                       secondary: {
-                          label: "Advanced",
+                          label: words.advanced,
                           disabled: working,
                           onSelect: () => {
                               commandOpenSet(true);
@@ -518,13 +514,17 @@ function ComputerCard(props: {
                 state={state}
                 status={status}
             >
-                <StepCardRows label="Computer" reserve={1}>
+                <StepCardRows label={words.computer} reserve={1}>
                     {rows.map((row) => rowDraw(row, "computer"))}
                 </StepCardRows>
             </Card>
             {view && !app && !settled && commandOpen ? (
                 <ModalOverlay onDismiss={commandClose} onEscape={commandClose}>
-                    <Modal onClose={commandClose} size="large" title="Connect a machine">
+                    <Modal
+                        onClose={commandClose}
+                        size="large"
+                        title={t().onboarding.computer.connectTitle}
+                    >
                         {(() => {
                             const {
                                 kind: _kind,
@@ -535,7 +535,10 @@ function ComputerCard(props: {
                             return (
                                 <CloudOnboardingComputerBody
                                     {...body}
-                                    serverName={step.serverLabel ?? "your server"}
+                                    serverName={
+                                        step.serverLabel ??
+                                        t().onboarding.cloudOnboarding.yourServer
+                                    }
                                 />
                             );
                         })()}
@@ -558,10 +561,10 @@ const AI_NAMES: Readonly<Record<(typeof AI_ROWS)[number], string>> = {
     claude: "Claude",
 };
 
-const AI_OFFERS: Readonly<Record<(typeof AI_ROWS)[number], string>> = {
-    chatgpt: "Sign in with your ChatGPT plan.",
-    claude: "Sign in with your Claude plan.",
-};
+function aiOffers(): Readonly<Record<(typeof AI_ROWS)[number], string>> {
+    const words = t().onboarding.chatStepMore;
+    return { chatgpt: words.chatGptOffer, claude: words.claudeOffer };
+}
 
 /** ChatGPT's own sign-in, in the browser: open while it runs, done once it added the account. */
 function chatGptSigningIn(dialog: CloudOnboardingProviderDialogProps | undefined): boolean {
@@ -594,6 +597,8 @@ function AiCard(props: {
     const [others, othersSet] = useState(false);
     const open = view !== undefined && !settled;
     const viewRows = view?.rows ?? [];
+    const words = t().onboarding.chatStepMore;
+    const offers = aiOffers();
     const accounts = viewRows.flatMap((row) =>
         row.accounts.filter((account) => account.removal?.kind !== "suggestion"),
     );
@@ -627,13 +632,13 @@ function AiCard(props: {
     const openingOf = (id: (typeof AI_ROWS)[number]): Row => ({
         mark: <CloudOnboardingProviderMark provider={id} size={24} />,
         label: AI_NAMES[id],
-        detail: AI_OFFERS[id],
+        detail: offers[id],
         quiet: true,
     });
     const rowOf = (id: (typeof AI_ROWS)[number]): Row => {
         const { mark, label } = openingOf(id);
         const row = viewRows.find((entry) => entry.id === id);
-        if (!row) return { mark, label, detail: "Not offered on this server.", quiet: true };
+        if (!row) return { mark, label, detail: words.notOffered, quiet: true };
         const own = row.accounts.filter((account) => account.removal?.kind !== "suggestion");
         if (id === "chatgpt" && signingIn)
             return signInFailed
@@ -644,20 +649,18 @@ function AiCard(props: {
                       tone: "problem",
                       end: {
                           kind: "action",
-                          label: "Try again",
+                          label: t().common.action.tryAgain,
                           ...(signingIn.onSignInStart ? { onSelect: signingIn.onSignInStart } : {}),
                       },
                   }
                 : {
                       mark,
                       label,
-                      detail: signingIn.signIn
-                          ? "Finish signing in in your browser…"
-                          : "Opening ChatGPT in your browser…",
+                      detail: signingIn.signIn ? words.finishSignIn : words.openingChatGpt,
                       passing: true,
                       end: {
                           kind: "action",
-                          label: "Open again",
+                          label: words.openAgain,
                           disabled: !signingIn.signIn,
                           onSelect: () => signingIn.signIn && browse(signingIn.signIn.url),
                       },
@@ -669,11 +672,11 @@ function AiCard(props: {
                 label,
                 detail:
                     own.length > 1
-                        ? `${String(own.length)} accounts`
+                        ? t().onboarding.providerRows.accounts({ count: own.length })
                         : first.detail
-                          ? `${first.label} · ${first.detail}`
+                          ? words.accountDetail({ label: first.label, detail: first.detail })
                           : first.label,
-                end: { kind: "done", label: "Connected" },
+                end: { kind: "done", label: words.connected },
             };
         const found = row.found?.[0];
         // Once the step is done nothing else is offered in the card: the rest is in Settings.
@@ -681,8 +684,8 @@ function AiCard(props: {
             ? undefined
             : {
                   kind: "action",
-                  label: "Connect",
-                  ariaLabel: `Connect ${label}`,
+                  label: t().common.action.connect,
+                  ariaLabel: words.connectNamed({ name: label }),
                   // With nothing to import, the AI they said they use is the one to connect.
                   ...(!connected && suggested === undefined && step.focus === id
                       ? { emphasis: "primary" as const }
@@ -692,7 +695,7 @@ function AiCard(props: {
               };
         const ended = (end: StepCardRowEnd | undefined) => (end ? { end } : {});
         if (found) {
-            const detail = `${found.label} · ${found.detail}`;
+            const detail = words.accountDetail({ label: found.label, detail: found.detail });
             switch (found.state.kind) {
                 case "ready":
                     return {
@@ -704,8 +707,8 @@ function AiCard(props: {
                                 ? undefined
                                 : {
                                       kind: "action",
-                                      label: "Import",
-                                      ariaLabel: `Import ${found.label}`,
+                                      label: words.import,
+                                      ariaLabel: words.importNamed({ label: found.label }),
                                       ...(suggested === id ? { emphasis: "primary" as const } : {}),
                                       disabled: found.state.busy || signingIn !== undefined,
                                       onSelect: found.state.onImport,
@@ -717,16 +720,21 @@ function AiCard(props: {
                         mark,
                         label,
                         detail,
-                        end: { kind: "action", label: "Import", busy: true },
+                        end: { kind: "action", label: words.import, busy: true },
                     };
                 case "checking":
-                    return { mark, label, detail, end: { kind: "working", label: "Checking" } };
+                    return { mark, label, detail, end: { kind: "working", label: words.checking } };
                 case "imported":
-                    return { mark, label, detail, end: { kind: "done", label: "Imported" } };
+                    return { mark, label, detail, end: { kind: "done", label: words.imported } };
                 case "duplicate":
-                    return { mark, label, detail, end: { kind: "note", label: "Already added" } };
+                    return {
+                        mark,
+                        label,
+                        detail,
+                        end: { kind: "note", label: words.alreadyAdded },
+                    };
                 case "connected":
-                    return { mark, label, detail, end: { kind: "done", label: "Connected" } };
+                    return { mark, label, detail, end: { kind: "done", label: words.connected } };
                 case "failed":
                     // Its own sign-in is the way on from an import that could not be made.
                     return {
@@ -742,11 +750,11 @@ function AiCard(props: {
             return {
                 mark,
                 label,
-                detail: "Looking for a sign-in on this computer…",
+                detail: words.lookingDetail,
                 passing: true,
-                end: { kind: "working", label: "Looking" },
+                end: { kind: "working", label: words.looking },
             };
-        return { mark, label, detail: row.offer ?? AI_OFFERS[id], ...ended(connect) };
+        return { mark, label, detail: row.offer ?? offers[id], ...ended(connect) };
     };
     const { rows, had, remember } = useRows(
         step,
@@ -768,13 +776,13 @@ function AiCard(props: {
     const status = view?.error ? (
         <StepCardStatus tone="problem">{view.error}</StepCardStatus>
     ) : signInFailed ? (
-        <StepCardStatus tone="problem">ChatGPT’s sign-in didn’t finish.</StepCardStatus>
+        <StepCardStatus tone="problem">{words.signInFailed}</StepCardStatus>
     ) : signingIn ? (
-        <StepCardStatus tone="working">{BROWSER_NOTE}</StepCardStatus>
+        <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
     ) : importing ? (
-        <StepCardStatus tone="working">Importing…</StepCardStatus>
+        <StepCardStatus tone="working">{words.importing}</StepCardStatus>
     ) : looking ? (
-        <StepCardStatus tone="working">Looking on this computer…</StepCardStatus>
+        <StepCardStatus tone="working">{words.lookingHere}</StepCardStatus>
     ) : (
         <StepCardStatus>{standingNote(step)}</StepCardStatus>
     );
@@ -799,9 +807,9 @@ function AiCard(props: {
                         later={signingIn ? undefined : laterOf(step)}
                         secondary={
                             signingIn
-                                ? { label: "Cancel", onSelect: signingIn.onClose }
+                                ? { label: t().common.action.cancel, onSelect: signingIn.onClose }
                                 : {
-                                      label: connected ? "Add another" : "Use something else",
+                                      label: connected ? words.addAnother : words.useSomethingElse,
                                       disabled: viewRows.length === 0,
                                       onSelect: () => othersSet(true),
                                   }
@@ -816,14 +824,18 @@ function AiCard(props: {
                 state={state}
                 status={status}
             >
-                <StepCardRows label="AI accounts" reserve={AI_ROWS.length}>
+                <StepCardRows label={words.aiAccounts} reserve={AI_ROWS.length}>
                     {rows.map((row, index) => rowDraw(row, order[index]))}
                 </StepCardRows>
                 {open ? <span hidden ref={lookRef} /> : null}
             </Card>
             {others && open && !signingIn && !complete ? (
                 <ModalOverlay onDismiss={othersClose} onEscape={othersClose}>
-                    <Modal onClose={othersClose} size="medium" title="Connect your AI">
+                    <Modal
+                        onClose={othersClose}
+                        size="medium"
+                        title={t().onboarding.chatStep.titleInference}
+                    >
                         <div className="happy-step-card-sheet">
                             <CloudOnboardingProviderRows rows={otherRows} />
                         </div>
@@ -845,21 +857,16 @@ function AiCard(props: {
 
 type PluginsView = Extract<CloudOnboardingView, { readonly kind: "plugins" }>;
 
-const CODE_HOSTS = {
-    github: {
-        name: "GitHub",
-        glyph: "logo-github",
-        detail: "Repositories, pull requests and Actions.",
-    },
-    gitlab: {
-        name: "GitLab",
-        glyph: "logo-gitlab",
-        detail: "Projects, merge requests and CI.",
-    },
-} as const satisfies Record<
-    "github" | "gitlab",
-    { readonly name: string; readonly glyph: IoniconName; readonly detail: string }
->;
+function codeHosts() {
+    const words = t().onboarding.chatStepMore;
+    return {
+        github: { name: "GitHub", glyph: "logo-github", detail: words.githubDetail },
+        gitlab: { name: "GitLab", glyph: "logo-gitlab", detail: words.gitlabDetail },
+    } as const satisfies Record<
+        "github" | "gitlab",
+        { readonly name: string; readonly glyph: IoniconName; readonly detail: string }
+    >;
+}
 
 /**
  * Connecting the code: GitHub and GitLab, one row each, in every state, the
@@ -880,10 +887,12 @@ function CodeCard(props: {
         step.focus === "gitlab" ? (["gitlab", "github"] as const) : (["github", "gitlab"] as const);
     const complete = stepComplete(step);
     const busy = open && (view.github?.busy === true || view.gitlab?.busy === true);
+    const words = t().onboarding.chatStepMore;
+    const hosts = codeHosts();
     const openingOf = (id: "github" | "gitlab"): Row => ({
-        mark: <Ionicon name={CODE_HOSTS[id].glyph} size={24} />,
-        label: CODE_HOSTS[id].name,
-        detail: CODE_HOSTS[id].detail,
+        mark: <Ionicon name={hosts[id].glyph} size={24} />,
+        label: hosts[id].name,
+        detail: hosts[id].detail,
         quiet: true,
     });
     const rowOf = (id: "github" | "gitlab"): Row => {
@@ -891,17 +900,17 @@ function CodeCard(props: {
         const live = view?.[id];
         if (!live)
             return view?.loading
-                ? { ...base, passing: true, end: { kind: "working", label: "Loading" } }
-                : { ...base, detail: "Not offered on this server.", quiet: true };
-        if (live.connected) return { ...base, end: { kind: "done", label: "Connected" } };
+                ? { ...base, passing: true, end: { kind: "working", label: words.loading } }
+                : { ...base, detail: words.notOffered, quiet: true };
+        if (live.connected) return { ...base, end: { kind: "done", label: words.connected } };
         // Once the step is done nothing else is offered in the card: the rest is in Settings.
         if (complete) return base;
         return {
             ...base,
             end: {
                 kind: "action",
-                label: "Connect",
-                ariaLabel: `Connect ${base.label}`,
+                label: t().common.action.connect,
+                ariaLabel: words.connectNamed({ name: base.label }),
                 ...(step.focus === id ? { emphasis: "primary" as const } : {}),
                 ...(live.busy ? { busy: true } : {}),
                 ...(live.onConnect ? { onSelect: live.onConnect } : {}),
@@ -924,7 +933,7 @@ function CodeCard(props: {
     const status = view?.error ? (
         <StepCardStatus tone="problem">{view.error}</StepCardStatus>
     ) : busy ? (
-        <StepCardStatus tone="working">{BROWSER_NOTE}</StepCardStatus>
+        <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
     ) : (
         <StepCardStatus>{standingNote(step)}</StepCardStatus>
     );
@@ -936,7 +945,7 @@ function CodeCard(props: {
                     <StepCardActions
                         later={laterOf(step)}
                         secondary={{
-                            label: "Other tools",
+                            label: words.otherTools,
                             disabled: !view || view.jobs.length === 0,
                             onSelect: () => othersSet(true),
                         }}
@@ -950,13 +959,13 @@ function CodeCard(props: {
                 state={state}
                 status={status}
             >
-                <StepCardRows label="Code hosts" reserve={order.length}>
+                <StepCardRows label={words.codeHosts} reserve={order.length}>
                     {rows.map((row, index) => rowDraw(row, order[index]))}
                 </StepCardRows>
             </Card>
             {others && open && !complete ? (
                 <ModalOverlay onDismiss={othersClose} onEscape={othersClose}>
-                    <Modal onClose={othersClose} size="medium" title="Other tools">
+                    <Modal onClose={othersClose} size="medium" title={words.otherTools}>
                         <CloudOnboardingToolsBody {...view} />
                     </Modal>
                 </ModalOverlay>
@@ -1002,18 +1011,19 @@ function PhoneCard(props: {
     );
     return (
         <Card
-            actions={<StepCardActions later={laterOf(step)} waiting="Waiting for your phone…" />}
+            actions={
+                <StepCardActions
+                    later={laterOf(step)}
+                    waiting={t().onboarding.chatStepMore.waitingPhone}
+                />
+            }
             had={shown !== undefined}
             kind="mobileApp"
             moving={moving}
             {...(remember ? { remember } : {})}
             settled={settled}
             state={moving ? "working" : "idle"}
-            status={
-                <StepCardStatus>
-                    Scan the code with your phone’s camera. This moves on once you sign in.
-                </StepCardStatus>
-            }
+            status={<StepCardStatus>{t().onboarding.chatStepMore.scanPhone}</StepCardStatus>}
         >
             <StepCardBody height={PHONE_BODY_HEIGHT} quiet={!view || moving}>
                 {page.body}
@@ -1027,7 +1037,7 @@ function PhoneCard(props: {
 type OtherKind = Exclude<Kind, "computer" | "inference" | "plugins" | "mobileApp">;
 
 /** The one row of a step whose own form opens over the chat. */
-const OTHER_ROWS: Readonly<
+function otherRows(): Readonly<
     Record<
         OtherKind,
         {
@@ -1037,38 +1047,41 @@ const OTHER_ROWS: Readonly<
             readonly open: string;
         }
     >
-> = {
-    profile: {
-        glyph: "camera-outline",
-        label: "Your name and photo",
-        detail: "You can change them later.",
-        open: "Add your name",
-    },
-    teammates: {
-        glyph: "mail-outline",
-        label: "Invite by email or link",
-        detail: "Everyone you invite joins as a member.",
-        open: "Invite people",
-    },
-    paymentMethod: {
-        glyph: "lock-closed-outline",
-        label: "Card or Link",
-        detail: "Stripe keeps the details. You won’t be charged now.",
-        open: "Add a card",
-    },
-    payment: {
-        glyph: "flash-outline",
-        label: "Credit for Happy Inference",
-        detail: "Owners can cap monthly spend in Settings.",
-        open: "Add credit",
-    },
-    unknown: {
-        glyph: "time-outline",
-        label: "A step from a newer Happy",
-        detail: "Update Happy to see it here.",
-        open: "Open",
-    },
-};
+> {
+    const words = t().onboarding.chatStepMore;
+    return {
+        profile: {
+            glyph: "camera-outline",
+            label: words.profileLabel,
+            detail: words.profileDetail,
+            open: words.profileOpen,
+        },
+        teammates: {
+            glyph: "mail-outline",
+            label: words.teamLabel,
+            detail: words.teamDetail,
+            open: words.teamOpen,
+        },
+        paymentMethod: {
+            glyph: "lock-closed-outline",
+            label: words.cardLabel,
+            detail: words.cardDetail,
+            open: words.cardOpen,
+        },
+        payment: {
+            glyph: "flash-outline",
+            label: words.creditLabel,
+            detail: words.creditDetail,
+            open: words.creditOpen,
+        },
+        unknown: {
+            glyph: "time-outline",
+            label: words.newerLabel,
+            detail: words.newerDetail,
+            open: t().common.action.open,
+        },
+    };
+}
 
 /** What the step's one row says of where it stands, from its live view. */
 function otherDetail(view: CloudOnboardingView, fallback: string): string {
@@ -1078,14 +1091,12 @@ function otherDetail(view: CloudOnboardingView, fallback: string): string {
         case "teammates":
             return view.invites.length === 0
                 ? fallback
-                : view.invites.length === 1
-                  ? "1 invite sent."
-                  : `${String(view.invites.length)} invites sent.`;
+                : t().onboarding.chatStepMore.invitesSent({ count: view.invites.length });
         case "payment":
             return view.ask === "method"
                 ? (view.method ?? fallback)
                 : view.balance
-                  ? `Balance ${view.balance}.`
+                  ? t().onboarding.chatStepMore.balance({ balance: view.balance })
                   : fallback;
         default:
             return fallback;
@@ -1108,7 +1119,7 @@ function OtherCard(props: {
     const { step, kind, view } = props;
     const [sheet, sheetSet] = useState(false);
     const open = view !== undefined && !props.settled;
-    const row = OTHER_ROWS[kind];
+    const row = otherRows()[kind];
     const mark = <Ionicon name={row.glyph} size={20} />;
     const page = open
         ? cloudOnboardingStepPage(
@@ -1167,7 +1178,9 @@ function OtherCard(props: {
                     error ? (
                         <StepCardStatus tone="problem">{error}</StepCardStatus>
                     ) : waiting ? (
-                        <StepCardStatus tone="working">{BROWSER_NOTE}</StepCardStatus>
+                        <StepCardStatus tone="working">
+                            {t().onboarding.chatStep.browser}
+                        </StepCardStatus>
                     ) : (
                         <StepCardStatus>{standingNote(step)}</StepCardStatus>
                     )
@@ -1267,15 +1280,15 @@ function OtherCardFor(props: {
         : undefined;
     const settled: Settled = props.settled ?? {
         state: "unavailable",
-        label: page?.title ?? "Almost ready",
+        label: page?.title ?? t().onboarding.cloudOnboarding.almostTitle,
         note: typeof page?.copy === "string" ? page.copy : "",
     };
     return (
         <Card actions={null} kind={props.kind} settled={settled} state="unavailable" status={null}>
             <StepCardRows reserve={props.kind === "inference" || props.kind === "plugins" ? 2 : 1}>
                 <StepCardRow
-                    detail="This page moves on by itself once it can."
-                    label="Nothing to do here yet"
+                    detail={t().onboarding.chatStepMore.movesOn}
+                    label={t().onboarding.chatStepMore.nothingYet}
                     mark={<Ionicon name="time-outline" size={20} />}
                     quiet
                 />

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { AssistantMark, type AssistantMarkName } from "./AssistantMark";
 import { Button } from "./Button";
@@ -253,7 +254,7 @@ export function SetupAssistants(props: SetupAssistantsProps) {
                                               style={{ width: ASSISTANT_BUTTON_WIDTH }}
                                           >
                                               <Spinner size={14} tone="muted" />
-                                              Checking
+                                              {t().onboarding.setupAssistants.checking}
                                           </span>
                                       ) : action.kind === "command" ? (
                                           <>
@@ -314,7 +315,7 @@ export function SetupAssistants(props: SetupAssistantsProps) {
                                                       onClick={action.onOpen}
                                                       type="button"
                                                   >
-                                                      Open again
+                                                      {t().onboarding.setupAssistants.openAgain}
                                                   </button>
                                                   <button
                                                       className="happy-setup-assistants__link"
@@ -322,7 +323,7 @@ export function SetupAssistants(props: SetupAssistantsProps) {
                                                       onClick={action.onCancel}
                                                       type="button"
                                                   >
-                                                      Cancel
+                                                      {t().common.action.cancel}
                                                   </button>
                                               </span>
                                           </>
@@ -370,7 +371,7 @@ export function SetupAssistants(props: SetupAssistantsProps) {
             </div>
             {props.providers && props.providers.length > 0 ? (
                 <ul
-                    aria-label="Other providers"
+                    aria-label={t().onboarding.setupAssistants.otherProviders}
                     className="happy-setup-assistants__providers"
                     data-happy-desktop-ui="setup-assistants-providers"
                 >
@@ -389,7 +390,11 @@ export function SetupAssistants(props: SetupAssistantsProps) {
                                 key={provider.status}
                             >
                                 {provider.status === "checking" ? (
-                                    <Spinner label="Checking" size={14} tone="muted" />
+                                    <Spinner
+                                        label={t().onboarding.setupAssistants.checking}
+                                        size={14}
+                                        tone="muted"
+                                    />
                                 ) : provider.status === "found" ? (
                                     <Ionicon name="checkmark-circle" size={16} />
                                 ) : (
@@ -487,7 +492,7 @@ function SetupAssistantPrompts(props: {
             {open ? (
                 <>
                     <button
-                        aria-label="Close"
+                        aria-label={t().common.action.close}
                         className="happy-setup-assistants__prompts-backdrop"
                         onClick={() => setOpen(false)}
                         tabIndex={-1}
@@ -512,7 +517,9 @@ function SetupAssistantPrompts(props: {
                                     </span>
                                 </span>
                                 <CopyButton
-                                    label={`Copy "${prompt.label}"`}
+                                    label={t().onboarding.setupAssistants.copyPrompt({
+                                        label: prompt.label,
+                                    })}
                                     {...(action.onCopy ? { onCopy: action.onCopy } : {})}
                                     text={prompt.text}
                                 />

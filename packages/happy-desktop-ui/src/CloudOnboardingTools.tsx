@@ -1,7 +1,9 @@
+import { formatList, t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
 import type { HappyAgentPluginAuthField, HappyAgentPluginImage } from "happy-desktop-state";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
+import { messageParts } from "./messageParts";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
 import { PluginMark } from "./pages/plugins/pluginPresentation";
@@ -70,30 +72,47 @@ export interface CloudOnboardingToolsBodyProps {
 }
 
 /** What agents can do once GitHub is connected, from the GitHub plugin's own tools. */
-const GITHUB_POINTS: readonly { readonly icon: IoniconName; readonly text: string }[] = [
-    { icon: "code-slash-outline", text: "Read and push code" },
-    { icon: "git-pull-request-outline", text: "Open and merge pull requests" },
-    { icon: "play-circle-outline", text: "Follow CI and re-run checks" },
-];
+function githubPoints(): readonly { readonly icon: IoniconName; readonly text: string }[] {
+    const words = t().onboarding.tools;
+    return [
+        { icon: "code-slash-outline", text: words.pointCode },
+        { icon: "git-pull-request-outline", text: words.pointPulls },
+        { icon: "play-circle-outline", text: words.pointCi },
+    ];
+}
 
 /**
  * The same three in the dialog, where there is room to say all of each, with
  * how agents reach GitHub among them.
  */
-const GITHUB_POINTS_DIALOG: readonly { readonly icon: IoniconName; readonly text: string }[] = [
-    { icon: "code-slash-outline", text: "Read and push code" },
-    { icon: "git-pull-request-outline", text: "Open and merge pull requests, and work on issues" },
-    { icon: "lock-closed-outline", text: "Use a short-lived, scoped token for each command" },
-    { icon: "play-circle-outline", text: "Follow CI and re-run failed checks" },
-];
+function githubPointsDialog(): readonly {
+    readonly icon: IoniconName;
+    readonly text: string;
+}[] {
+    const words = t().onboarding.tools;
+    return [
+        { icon: "code-slash-outline", text: words.pointCode },
+        { icon: "git-pull-request-outline", text: words.pointPullsIssues },
+        { icon: "lock-closed-outline", text: words.pointToken },
+        { icon: "play-circle-outline", text: words.pointCiFailed },
+    ];
+}
 
-const GITHUB_STEPS = [
-    "Pick your organization or account",
-    "Choose all of its repositories, or only some",
-    "Come back here, connected",
-];
+function githubSteps(): readonly string[] {
+    const words = t().onboarding.tools;
+    return [words.stepPick, words.stepChoose, words.stepBack];
+}
 
-const TEAM_NOTE = "One connection for your whole team.";
+/** The names GitHub's own pages give their settings, which GitHub shows in English. */
+const GITHUB_UI = {
+    tokens: "Fine-grained tokens",
+    access: "Repository access",
+    permissions: "Permissions",
+    contents: "Contents",
+    pulls: "Pull requests",
+    issues: "Issues",
+    actions: "Actions",
+} as const;
 
 /** Where GitHub makes a new fine-grained token. */
 const GITHUB_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
@@ -143,7 +162,9 @@ function Done(props: { readonly label: string }) {
 
 /** "And 2 more", or the job's own name. */
 function jobTitle(job: CloudOnboardingToolsJob): string {
-    return job.kind === "rest" ? `And ${String(job.tools.length)} more` : job.title;
+    return job.kind === "rest"
+        ? t().onboarding.tools.andMore({ count: job.tools.length })
+        : job.title;
 }
 
 /**
@@ -155,6 +176,7 @@ function jobTitle(job: CloudOnboardingToolsJob): string {
 export function CloudOnboardingToolsBody(props: CloudOnboardingToolsBodyProps) {
     const github = props.github;
     const pending = props.loading === true && props.jobs.length === 0;
+    const words = t().onboarding.tools;
     return (
         <div
             className="happy-cloud-tools"
@@ -168,16 +190,18 @@ export function CloudOnboardingToolsBody(props: CloudOnboardingToolsBodyProps) {
                 >
                     {github ? (
                         <>
-                            <p className="happy-cloud-tools__label">Code</p>
+                            <p className="happy-cloud-tools__label">{words.code}</p>
                             <header className="happy-cloud-tools__head">
                                 <Mark image={github.image} size={40} />
                                 <span className="happy-cloud-tools__text">
                                     <span className="happy-cloud-tools__name">GitHub</span>
-                                    <span className="happy-cloud-tools__detail">{TEAM_NOTE}</span>
+                                    <span className="happy-cloud-tools__detail">
+                                        {words.teamNote}
+                                    </span>
                                 </span>
                             </header>
                             <ul className="happy-cloud-tools__points">
-                                {GITHUB_POINTS.map((point) => (
+                                {githubPoints().map((point) => (
                                     <li key={point.icon}>
                                         <Ionicon name={point.icon} size={14} />
                                         {point.text}
@@ -187,7 +211,7 @@ export function CloudOnboardingToolsBody(props: CloudOnboardingToolsBodyProps) {
                             <div className="happy-cloud-tools__foot">
                                 {github.connected ? (
                                     <>
-                                        <Done label="Connected" />
+                                        <Done label={words.connected} />
                                         <Button
                                             disabled={!github.onChange}
                                             onClick={github.onChange}
@@ -198,7 +222,7 @@ export function CloudOnboardingToolsBody(props: CloudOnboardingToolsBodyProps) {
                                                 ? { trailingIcon: "open-external" as const }
                                                 : {})}
                                         >
-                                            {github.app ? "Change on GitHub" : "Change token"}
+                                            {github.app ? words.changeOnGithub : words.changeToken}
                                         </Button>
                                     </>
                                 ) : (
@@ -207,7 +231,7 @@ export function CloudOnboardingToolsBody(props: CloudOnboardingToolsBodyProps) {
                                         fullWidth
                                         onClick={github.onConnect}
                                     >
-                                        Connect GitHub
+                                        {words.connectGithub}
                                     </Button>
                                 )}
                             </div>
@@ -241,7 +265,10 @@ export function CloudOnboardingToolsBody(props: CloudOnboardingToolsBodyProps) {
                                       {jobTitle(job)}
                                   </span>
                                   <span className="happy-cloud-tools__job-tools">
-                                      {job.tools.map((tool) => tool.name).join(", ")}
+                                      {formatList(
+                                          job.tools.map((tool) => tool.name),
+                                          { type: "unit", style: "short" },
+                                      )}
                                   </span>
                               </span>
                               <Marks tools={job.tools} />
@@ -349,12 +376,7 @@ function FramedNote(props: { readonly icon: IconName; readonly children: ReactNo
 }
 
 function Kept(props: { readonly where: string }) {
-    return (
-        <FramedNote icon="lock">
-            Kept on your Happy server for your whole team. Delete the token on {props.where} to take
-            the access away.
-        </FramedNote>
-    );
+    return <FramedNote icon="lock">{t().onboarding.tools.kept({ where: props.where })}</FramedNote>;
 }
 
 /**
@@ -386,7 +408,7 @@ function SecretField(props: {
             {field.multiline ? null : (
                 <span className="happy-cloud-tools-dialog__eye">
                     <Button
-                        aria-label={shown ? "Hide value" : "Show value"}
+                        aria-label={shown ? t().onboarding.tools.hide : t().onboarding.tools.show}
                         aria-pressed={shown}
                         icon={shown ? "eye-off" : "eye"}
                         iconOnly
@@ -411,7 +433,7 @@ function FormFields(props: { readonly form: CloudOnboardingToolForm; readonly hi
         <>
             {form.methods.length > 1 && form.onMethodSelect ? (
                 <SegmentedControl
-                    aria-label="How to sign in"
+                    aria-label={t().onboarding.tools.howToSignIn}
                     onChange={form.onMethodSelect}
                     segments={form.methods.map((method) => ({
                         value: method.id,
@@ -465,7 +487,7 @@ function ConnectButton(props: { readonly form: CloudOnboardingToolForm }) {
     );
     return (
         <Button disabled={missing} loading={form.busy} onClick={form.onSubmit} width={112}>
-            Connect
+            {t().common.action.connect}
         </Button>
     );
 }
@@ -502,6 +524,8 @@ export interface CloudOnboardingGitHubDialogProps {
  */
 export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogProps) {
     const token = props.token;
+    const words = t().onboarding.tools;
+    const bold = (text: string) => <b>{text}</b>;
     return (
         <ToolsDialog
             anchorHeight={props.app ? ANCHOR_GITHUB : ANCHOR_KEY_FORM}
@@ -516,7 +540,7 @@ export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogPr
                             onClick={props.onTokenOpen}
                             variant="secondary"
                         >
-                            Use a token
+                            {words.useToken}
                         </Button>
                         <Button
                             onClick={props.onContinue}
@@ -524,7 +548,7 @@ export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogPr
                             width={184}
                             working={props.waiting || props.busy}
                         >
-                            Continue on GitHub
+                            {words.continueOnGithub}
                         </Button>
                     </>
                 )
@@ -532,54 +556,55 @@ export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogPr
             leading={<HeaderMark image={props.image} />}
             onClose={props.onClose}
             testId="cloud-onboarding-github-dialog"
-            title="Connect GitHub"
+            title={words.connectGithub}
             {...(token && props.app ? { onBack: props.onBack } : {})}
         >
             {token ? (
                 <>
                     <div className="happy-cloud-tools-dialog__section">
-                        <p className="happy-cloud-tools-dialog__lead">
-                            Create a fine-grained token
-                        </p>
+                        <p className="happy-cloud-tools-dialog__lead">{words.createToken}</p>
                         <ol className="happy-cloud-tools-dialog__rows">
                             <Step n={1}>
-                                On GitHub, open{" "}
-                                {props.onLinkOpen ? (
-                                    <button
-                                        className="happy-cloud-tools-dialog__link"
-                                        onClick={() => props.onLinkOpen?.(GITHUB_TOKEN_URL)}
-                                        type="button"
-                                    >
-                                        Fine-grained tokens
-                                    </button>
-                                ) : (
-                                    <b>Fine-grained tokens</b>
-                                )}{" "}
-                                and generate a new one
+                                {messageParts(words.tokenStepOpen, {
+                                    page: props.onLinkOpen ? (
+                                        <button
+                                            className="happy-cloud-tools-dialog__link"
+                                            onClick={() => props.onLinkOpen?.(GITHUB_TOKEN_URL)}
+                                            type="button"
+                                        >
+                                            {GITHUB_UI.tokens}
+                                        </button>
+                                    ) : (
+                                        bold(GITHUB_UI.tokens)
+                                    ),
+                                })}
                             </Step>
                             <Step n={2}>
-                                Under <b>Repository access</b>, pick the repositories
+                                {messageParts(words.tokenStepAccess, {
+                                    access: bold(GITHUB_UI.access),
+                                })}
                             </Step>
                             <Step n={3}>
-                                Under <b>Permissions</b>, give <b>Contents</b>, <b>Pull requests</b>
-                                , <b>Issues</b> and <b>Actions</b> read and write
+                                {messageParts(words.tokenStepPermissions, {
+                                    permissions: bold(GITHUB_UI.permissions),
+                                    contents: bold(GITHUB_UI.contents),
+                                    pulls: bold(GITHUB_UI.pulls),
+                                    issues: bold(GITHUB_UI.issues),
+                                    actions: bold(GITHUB_UI.actions),
+                                })}
                             </Step>
-                            <Step n={4}>Paste it here</Step>
+                            <Step n={4}>{words.tokenStepPaste}</Step>
                         </ol>
                     </div>
                     <FormFields form={token} hints={false} />
-                    <p className="happy-cloud-tools-dialog__fine">
-                        A classic token works too, with repo, workflow and read:org.
-                    </p>
+                    <p className="happy-cloud-tools-dialog__fine">{words.classicToken}</p>
                 </>
             ) : (
                 <>
                     <div className="happy-cloud-tools-dialog__section">
-                        <p className="happy-cloud-tools-dialog__lead">
-                            In the repositories you choose, agents can
-                        </p>
+                        <p className="happy-cloud-tools-dialog__lead">{words.agentsCan}</p>
                         <ul className="happy-cloud-tools-dialog__rows">
-                            {GITHUB_POINTS_DIALOG.map((point) => (
+                            {githubPointsDialog().map((point) => (
                                 <Row
                                     icon={<Ionicon name={point.icon} size={14} />}
                                     key={point.icon}
@@ -590,9 +615,9 @@ export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogPr
                         </ul>
                     </div>
                     <div className="happy-cloud-tools-dialog__section">
-                        <p className="happy-cloud-tools-dialog__lead">On GitHub, you will</p>
+                        <p className="happy-cloud-tools-dialog__lead">{words.onGithub}</p>
                         <ol className="happy-cloud-tools-dialog__rows">
-                            {GITHUB_STEPS.map((text, index) => (
+                            {githubSteps().map((text, index) => (
                                 <Step key={text} n={index + 1}>
                                     {text}
                                 </Step>
@@ -638,6 +663,7 @@ export interface CloudOnboardingToolDialogProps {
  */
 export function CloudOnboardingToolDialog(props: CloudOnboardingToolDialogProps) {
     const { form, job } = props;
+    const words = t().onboarding.tools;
     return (
         <ToolsDialog
             anchorHeight={ANCHOR_KEY_FORM}
@@ -650,7 +676,11 @@ export function CloudOnboardingToolDialog(props: CloudOnboardingToolDialogProps)
             onClose={props.onClose}
             testId="cloud-onboarding-tool-dialog"
             title={
-                form ? `Connect ${form.tool.name}` : job.kind === "rest" ? "More tools" : job.title
+                form
+                    ? words.connectNamed({ name: form.tool.name })
+                    : job.kind === "rest"
+                      ? words.moreTools
+                      : job.title
             }
             {...(form ? { footer: <ConnectButton form={form} />, onBack: props.onBack } : {})}
         >
@@ -703,7 +733,7 @@ export function CloudOnboardingToolDialog(props: CloudOnboardingToolDialogProps)
                                 ) : tool.connected ? (
                                     <>
                                         <Icon name="check" size={14} />
-                                        Connected
+                                        {words.connected}
                                     </>
                                 ) : (
                                     tool.needs
@@ -717,7 +747,7 @@ export function CloudOnboardingToolDialog(props: CloudOnboardingToolDialogProps)
                             {props.error}
                         </p>
                     ) : null}
-                    <p className="happy-cloud-tools-dialog__fine">{TEAM_NOTE}</p>
+                    <p className="happy-cloud-tools-dialog__fine">{words.teamNote}</p>
                 </div>
             )}
         </ToolsDialog>

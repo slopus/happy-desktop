@@ -1,5 +1,7 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Box } from "./Box";
+import { messageParts } from "./messageParts";
 
 export interface MobileLinkCodesProps {
     /**
@@ -26,9 +28,6 @@ export interface MobileLinkCodesProps {
     readonly result?: ReactNode;
 }
 
-const TITLE = "Scan with your phone’s camera";
-const SCANNED_TITLE = "Check they match";
-
 /**
  * Linking a phone with one code, flat on whatever surface holds it: what to
  * scan it with, then the code, with how far it got in the code's own place.
@@ -38,7 +37,8 @@ const SCANNED_TITLE = "Check they match";
  */
 export function MobileLinkCodes(props: MobileLinkCodesProps) {
     const scanned = props.scanned === true;
-    const title = scanned ? SCANNED_TITLE : (props.title ?? TITLE);
+    const words = t().onboarding.mobileLinkCodes;
+    const title = scanned ? words.checkMatch : (props.title ?? words.scanWithCameraLabel);
     return (
         <Box
             className="happy-mobile-link-codes"
@@ -61,16 +61,15 @@ export function MobileLinkCodes(props: MobileLinkCodesProps) {
                             </ol>
                         ) : (
                             <h3 className="happy-mobile-link-codes__step-title">
-                                {title === TITLE ? (
-                                    <>
-                                        Scan with your{" "}
-                                        <strong className="happy-mobile-link-codes__emphasis">
-                                            phone’s camera
-                                        </strong>
-                                    </>
-                                ) : (
-                                    title
-                                )}
+                                {title === words.scanWithCameraLabel
+                                    ? messageParts(words.scanWithCamera, {
+                                          camera: (
+                                              <strong className="happy-mobile-link-codes__emphasis">
+                                                  {words.phoneCamera}
+                                              </strong>
+                                          ),
+                                      })
+                                    : title}
                             </h3>
                         )}
                         {props.detail === undefined ? null : (

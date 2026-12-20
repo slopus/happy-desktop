@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useRef, type ReactNode } from "react";
 import { Button } from "./Button";
 import type { ImageCropRegion } from "./imageCrop";
@@ -88,9 +89,10 @@ export function PicturePicker(props: PicturePickerProps) {
     });
     // A badge as large as a profile photo's would cover a small picture.
     const small = props.side < 96;
+    const words = t().onboarding.picturePicker;
     const action = props.pictureUrl
-        ? (props.actionLabels?.change ?? `Change ${props.noun}`)
-        : (props.actionLabels?.add ?? `Add ${props.noun}`);
+        ? (props.actionLabels?.change ?? words.change({ noun: props.noun }))
+        : (props.actionLabels?.add ?? words.add({ noun: props.noun }));
     return (
         <>
             <div
@@ -114,7 +116,7 @@ export function PicturePicker(props: PicturePickerProps) {
                     style={{ width: props.side, height: props.side }}
                     title={
                         props.layout === "compact"
-                            ? `Click or drag a ${props.noun} here`
+                            ? words.clickOrDrag({ noun: props.noun })
                             : undefined
                     }
                     type="button"
@@ -162,13 +164,13 @@ export function PicturePicker(props: PicturePickerProps) {
                                 onClick={props.onRemove}
                                 type="button"
                             >
-                                {`Remove ${props.noun}`}
+                                {words.remove({ noun: props.noun })}
                             </button>
                         ) : props.dropHintHidden ? null : (
                             <p className="happy-picture-picker__hint" aria-hidden="true">
                                 {drop.dropping
-                                    ? `Drop to use this ${props.noun}`
-                                    : `or drag a ${props.noun} here`}
+                                    ? words.dropToUse({ noun: props.noun })
+                                    : words.orDrag({ noun: props.noun })}
                             </p>
                         )}
                     </>

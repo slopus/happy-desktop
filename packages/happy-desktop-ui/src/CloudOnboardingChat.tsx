@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
@@ -698,17 +699,18 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
         !latest.step.result &&
         !latest.step.superseded &&
         (latest.step.view !== undefined || latest.step.live !== undefined);
+    const words = t().onboarding.chat;
     const placeholder =
         composer?.placeholder ??
         (slot === "options"
-            ? "Or type your own answer"
+            ? words.placeholderOptions
             : slot === "theme"
-              ? "Or tell Happy what you'd like"
+              ? words.placeholderTheme
               : stepOpen
-                ? "Ask a question, or use the step above"
+                ? words.placeholderStep
                 : slot === "complete"
-                  ? "Anything else before you finish?"
-                  : "Type your answer");
+                  ? words.placeholderComplete
+                  : words.placeholder);
     const lines = Math.min(
         FIELD_LINES_MAX,
         Math.max(1, (composer?.value ?? "").split("\n").length),
@@ -737,7 +739,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                         <div
                             className="happy-cloud-chat__column"
                             role="log"
-                            aria-label="Onboarding chat"
+                            aria-label={words.label}
                         >
                             {shown.map(({ entry, leaving: going }, index) => {
                                 const from =
@@ -771,7 +773,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                         size="small"
                                                         variant="secondary"
                                                     >
-                                                        Try again
+                                                        {t().common.action.tryAgain}
                                                     </Button>
                                                 ) : null}
                                             </div>
@@ -789,8 +791,8 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                 role="status"
                                             >
                                                 {entry.trouble === "network"
-                                                    ? "Reconnecting…"
-                                                    : "Happy Cloud is having trouble. Retrying…"}
+                                                    ? words.reconnecting
+                                                    : words.trouble}
                                             </p>
                                         </Glide>
                                     );
@@ -892,7 +894,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                 <AgentFace avatar={props.avatar} />
                                             )}
                                             <div
-                                                aria-label="Happy is typing"
+                                                aria-label={words.typing}
                                                 className="happy-cloud-chat__typing"
                                                 role="status"
                                             >
@@ -906,7 +908,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                         <div
                                             className="happy-cloud-chat__options"
                                             role="group"
-                                            aria-label="Answers"
+                                            aria-label={words.answers}
                                         >
                                             {input.options.map((option) => (
                                                 <Button
@@ -939,7 +941,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                             variant="primary"
                                             width={240}
                                         >
-                                            Complete
+                                            {words.complete}
                                         </Button>
                                     ) : null}
                                 </div>
@@ -966,7 +968,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                 }}
                             >
                                 <TextField
-                                    aria-label="Your answer"
+                                    aria-label={words.answerLabel}
                                     // The field comes when the agent asks for words: the caret is in it.
                                     autoFocus
                                     className="happy-cloud-chat__field"
@@ -981,7 +983,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     value={composer.value}
                                 />
                                 <Button
-                                    aria-label="Send"
+                                    aria-label={t().common.action.send}
                                     className="happy-cloud-chat__send"
                                     disabled={composer.value.trim() === ""}
                                     icon="arrow-up"
@@ -1002,7 +1004,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                             size="medium"
                             variant="ghost"
                         >
-                            Back
+                            {t().common.action.back}
                         </Button>
                     </div>
                 ) : null}

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { OnboardingSteps } from "./OnboardingSteps";
 import type { SetupPageProps } from "./SetupPage";
@@ -28,16 +29,17 @@ export interface WindowsSandboxSetupProps {
  * `SetupPage` a flow draws every step with. Rendering never starts setup.
  */
 export function windowsSandboxSetupPage(props: WindowsSandboxSetupProps): SetupPageProps {
+    const words = t().onboarding.windowsSandbox;
     const waiting = props.state === "waiting";
     const status = waiting
-        ? "Waiting for Windows…"
+        ? words.waiting
         : props.state === "unfinished"
-          ? "Sandbox setup didn’t finish."
-          : "Windows needs administrator permission to set up the sandbox.";
+          ? words.unfinished
+          : words.needsAdmin;
     return {
         action: {
             busy: waiting,
-            label: props.state === "unfinished" ? "Try again" : "Set up sandbox",
+            label: props.state === "unfinished" ? t().common.action.tryAgain : words.setUp,
             onSelect: props.onContinue,
         },
         backdrop: { appearance: props.appearance, kind: "sky" },
@@ -45,20 +47,20 @@ export function windowsSandboxSetupPage(props: WindowsSandboxSetupProps): SetupP
             ? {
                   secondary: {
                       disabled: waiting,
-                      label: "Skip and use Full access only",
+                      label: words.skip,
                       onSelect: props.onSkip,
                   },
               }
             : {}),
         className: "happy-windows-sandbox",
-        copy: "Happy’s sandbox lets agents work with fewer interruptions. Auto review helps catch unintended actions when they request access beyond it.",
+        copy: words.copy,
         "data-testid": "windows-sandbox-setup",
         ...(props.help ? { help: props.help } : {}),
         ...(props.identity ? { identity: props.identity } : {}),
         scene: "spider-catching-bug",
         status: { label: status },
         steps: props.steps ?? <OnboardingSteps scope="desktop" stage="sandbox" />,
-        title: "Set up a safety net for agents",
+        title: words.title,
         transitionKey: "windows-sandbox",
     };
 }

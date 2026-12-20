@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { type CSSProperties, type KeyboardEvent } from "react";
 
 /** One half of the toggle: its words, and a tag such as "Beta" astride the track's top edge. */
@@ -72,7 +73,14 @@ export function WelcomeWayToggle(props: WelcomeWayToggleProps) {
                     <button
                         key={way.id}
                         aria-checked={chosen}
-                        aria-label={way.tag ? `${way.label}, ${way.tag}` : way.label}
+                        aria-label={
+                            way.tag
+                                ? t().onboarding.welcome.wayLabel({
+                                      label: way.label,
+                                      tag: way.tag,
+                                  })
+                                : way.label
+                        }
                         className="happy-welcome-way-toggle__way"
                         data-chosen={chosen ? "" : undefined}
                         data-happy-desktop-ui="welcome-way-toggle-way"

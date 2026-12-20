@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Checkbox } from "./Checkbox";
 import { Icon } from "./Icon";
 import { IconTile, type IconTileProps } from "./IconTile";
@@ -85,40 +86,44 @@ export interface InferenceDiscoveryListProps {
     onScopeChange?(id: string, value: InferenceDiscoveryScope): void;
 }
 
-const SCOPES = [
-    { value: "team", label: "Team" },
-    { value: "personal", label: "Just me" },
-] as const;
+function scopes() {
+    const words = t().onboarding.inferenceDiscovery;
+    return [
+        { value: "team", label: words.team },
+        { value: "personal", label: words.justMe },
+    ] as const;
+}
 
 /** A row's end, in one fixed box, so the words never move as a spinner becomes a check. */
 function RowEnd(props: { readonly state: InferenceDiscoveryRowState }) {
+    const words = t().onboarding.inferenceDiscovery;
     switch (props.state.kind) {
         case "checking":
-            return <Spinner label="Checking" size={14} tone="muted" />;
+            return <Spinner label={words.checking} size={14} tone="muted" />;
         case "found":
             return null;
         case "works":
             return (
                 <span className="happy-inference-discovery__done">
                     <Icon name="check" size={14} />
-                    Works
+                    {words.works}
                 </span>
             );
         case "token":
-            return <span>Token</span>;
+            return <span>{words.token}</span>;
         case "duplicate":
-            return <span>Had it</span>;
+            return <span>{words.hadIt}</span>;
         case "imported":
             return (
                 <span className="happy-inference-discovery__done">
                     <Icon name="check" size={14} />
-                    Imported
+                    {words.imported}
                 </span>
             );
         case "failed":
             return (
                 <span
-                    aria-label="Didn’t work"
+                    aria-label={words.didntWork}
                     className="happy-inference-discovery__failed"
                     role="img"
                 >
@@ -126,7 +131,7 @@ function RowEnd(props: { readonly state: InferenceDiscoveryRowState }) {
                 </span>
             );
         case "unsupported":
-            return <span>Not yet</span>;
+            return <span>{words.notYet}</span>;
     }
 }
 
@@ -144,18 +149,21 @@ function Row(props: {
               ? row.state.reason
               : row.detail;
     const pick = row.pick;
+    const words = t().onboarding.inferenceDiscovery;
     return (
         <li
             className="happy-inference-discovery__row"
             data-happy-desktop-ui="inference-discovery-row"
             data-noted={row.note ? "true" : undefined}
             data-state={row.state.kind}
-            title={row.source ? `${row.label}: ${row.source}` : row.label}
+            title={
+                row.source ? words.rowTitle({ label: row.label, source: row.source }) : row.label
+            }
         >
             <span className="happy-inference-discovery__check">
                 {pick ? (
                     <Checkbox
-                        aria-label={`Import ${row.label}`}
+                        aria-label={words.importNamed({ label: row.label })}
                         checked={pick.selected}
                         disabled={props.locked}
                         onChange={(value) => props.onSelectedChange?.(row.id, value)}
@@ -173,12 +181,12 @@ function Row(props: {
             <span className="happy-inference-discovery__scope">
                 {pick ? (
                     <SegmentedControl
-                        aria-label={`Who ${row.label} is for`}
+                        aria-label={words.whoFor({ label: row.label })}
                         disabled={props.locked || !pick.selected}
                         onChange={(value) =>
                             props.onScopeChange?.(row.id, value as InferenceDiscoveryScope)
                         }
-                        segments={SCOPES.map((scope) => {
+                        segments={scopes().map((scope) => {
                             const refusal =
                                 scope.value === "team" ? pick.teamRefusal : pick.personalRefusal;
                             return {
@@ -199,7 +207,8 @@ function Row(props: {
 }
 
 export function InferenceDiscoveryList(props: InferenceDiscoveryListProps) {
-    const here = props.here ?? "this computer";
+    const here = props.here;
+    const words = t().onboarding.inferenceDiscovery;
     const resting = props.status === "searching" || props.status === "waiting";
     return (
         <div
@@ -211,8 +220,12 @@ export function InferenceDiscoveryList(props: InferenceDiscoveryListProps) {
                 <p className="happy-inference-discovery__resting" role="status">
                     <Spinner size={16} tone="muted" />
                     {props.status === "waiting"
-                        ? `Waiting for ${here} to connect…`
-                        : `Looking on ${here} for AI sign-ins and keys…`}
+                        ? here === undefined
+                            ? words.waiting
+                            : words.waitingNamed({ computer: here })
+                        : here === undefined
+                          ? words.looking
+                          : words.lookingNamed({ computer: here })}
                 </p>
             ) : props.status === "failed" ? (
                 <p
@@ -221,7 +234,8 @@ export function InferenceDiscoveryList(props: InferenceDiscoveryListProps) {
                     role="status"
                 >
                     <Icon name="alert" size={16} />
-                    {props.error ?? `Looking on ${here} didn’t work.`}
+                    {props.error ??
+                        (here === undefined ? words.failed : words.failedNamed({ computer: here }))}
                 </p>
             ) : (
                 <ul className="happy-inference-discovery__rows">

@@ -1,6 +1,8 @@
+import { t } from "happy-desktop-i18n";
 import { useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Box } from "./Box";
+import { messageParts } from "./messageParts";
 import { OnboardingSky } from "./OnboardingSky";
 import type { ThemeMode } from "./ThemeScope";
 
@@ -8,18 +10,21 @@ const appStoreBadgeUrl = new URL("./assets/stores/app-store.svg", import.meta.ur
 const googlePlayBadgeUrl = new URL("./assets/stores/google-play.svg", import.meta.url).href;
 
 /** Where a phone gets Happy: fixed addresses, which learn nothing from the link. */
-const STORES = {
-    ios: {
-        href: "https://apps.apple.com/us/app/happy-claude-code-client/id6748571505",
-        badge: appStoreBadgeUrl,
-        label: "Download on the App Store",
-    },
-    android: {
-        href: "https://play.google.com/store/apps/details?id=com.ex3ndr.happy",
-        badge: googlePlayBadgeUrl,
-        label: "Get it on Google Play",
-    },
-} as const;
+function stores() {
+    const words = t().onboarding.cloudWeb;
+    return {
+        ios: {
+            href: "https://apps.apple.com/us/app/happy-claude-code-client/id6748571505",
+            badge: appStoreBadgeUrl,
+            label: words.appStore,
+        },
+        android: {
+            href: "https://play.google.com/store/apps/details?id=com.ex3ndr.happy",
+            badge: googlePlayBadgeUrl,
+            label: words.googlePlay,
+        },
+    } as const;
+}
 
 /** Where a computer gets Happy. */
 const GET_HAPPY_HREF = "https://link.happy.engineering/download";
@@ -92,7 +97,8 @@ export function CloudWebServerPage(props: CloudWebServerPageProps) {
     const waiting = useRef<number | undefined>(undefined);
     const server = props.server;
     const phone = props.device !== "computer";
-    const store = props.device === "computer" ? undefined : STORES[props.device];
+    const store = props.device === "computer" ? undefined : stores()[props.device];
+    const words = t().onboarding.cloudWeb;
     // On a phone a shared link opens in the app, which has its own sign-in.
     const signIn = phone && props.openHref !== undefined ? undefined : props.onSignIn;
     const watchForApp = () => {
@@ -113,6 +119,11 @@ export function CloudWebServerPage(props: CloudWebServerPageProps) {
     };
     // Join or Sign in leads when it is what the page is for; Open in Happy follows.
     const join = phone ? undefined : props.onJoin;
+    // The name keeps its own span, which a long name ellipsizes; the words around it are the sentence's.
+    const [invitedBefore = "", invitedAfter = ""] = t()
+        .onboarding.cloudInvite.invitedYou({ name: "\u0000" })
+        .split("\u0000")
+        .map((piece) => piece.trim());
     const appSecond = join !== undefined || (signIn !== undefined && props.signInFirst === true);
     const open =
         props.openHref === undefined ? null : (
@@ -123,7 +134,7 @@ export function CloudWebServerPage(props: CloudWebServerPageProps) {
                 onClick={watchForApp}
                 rel="noreferrer"
             >
-                Open in Happy
+                {words.openInHappy}
             </a>
         );
     return (
@@ -169,10 +180,11 @@ export function CloudWebServerPage(props: CloudWebServerPageProps) {
                                     ? {}
                                     : { imageUrl: props.inviter.imageUrl })}
                             />
+                            {invitedBefore ? <span>{invitedBefore}</span> : null}
                             <span className="happy-cloud-web-page__inviter-name">
                                 {props.inviter.name}
                             </span>
-                            <span>invited you</span>
+                            <span>{invitedAfter}</span>
                         </p>
                     )}
                     <h1 className="happy-cloud-web-page__title">{props.title}</h1>
@@ -189,7 +201,7 @@ export function CloudWebServerPage(props: CloudWebServerPageProps) {
                                 onClick={join}
                                 type="button"
                             >
-                                {props.joining ? "Joining…" : "Join"}
+                                {props.joining ? words.joining : words.join}
                             </button>
                         ) : null}
                         {appSecond ? null : open}
@@ -200,14 +212,14 @@ export function CloudWebServerPage(props: CloudWebServerPageProps) {
                                 onClick={signIn}
                                 type="button"
                             >
-                                Sign in
+                                {t().common.action.signIn}
                             </button>
                         ) : null}
                         {appSecond ? open : null}
                     </div>
                     {store && props.openHref !== undefined ? (
                         <div className="happy-cloud-web-page__store">
-                            <p className="happy-cloud-web-page__note">Don’t have Happy yet?</p>
+                            <p className="happy-cloud-web-page__note">{words.noHappyYet}</p>
                             <a
                                 className="happy-cloud-web-page__badge"
                                 href={store.href}
@@ -228,10 +240,13 @@ export function CloudWebServerPage(props: CloudWebServerPageProps) {
                     )}
                     {hint && !phone ? (
                         <p className="happy-cloud-web-page__note">
-                            Nothing happened? Happy may not be installed.{" "}
-                            <a href={GET_HAPPY_HREF} rel="noreferrer">
-                                Get Happy
-                            </a>
+                            {messageParts(words.nothingHappened, {
+                                link: (
+                                    <a href={GET_HAPPY_HREF} rel="noreferrer">
+                                        {words.getHappy}
+                                    </a>
+                                ),
+                            })}
                         </p>
                     ) : null}
                     {props.children}

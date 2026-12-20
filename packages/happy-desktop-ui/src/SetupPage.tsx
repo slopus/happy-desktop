@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
@@ -25,7 +26,11 @@ export function SetupHandoff(props: {
             {props.error ? (
                 <Banner
                     tone="neutral"
-                    action={props.busy ? undefined : { label: "Try again", onClick: props.onRetry }}
+                    action={
+                        props.busy
+                            ? undefined
+                            : { label: t().common.action.tryAgain, onClick: props.onRetry }
+                    }
                 >
                     {props.error}
                 </Banner>
@@ -287,7 +292,7 @@ export function SetupPage(props: SetupPageProps) {
             </p>
             {top ? null : local.statusReserved ? (
                 <div
-                    aria-label="Status"
+                    aria-label={t().onboarding.setup.status}
                     className="happy-setup-page__status-slot"
                     data-happy-desktop-ui="setup-page-status-slot"
                     role="region"
@@ -407,7 +412,10 @@ export function SetupPage(props: SetupPageProps) {
                                     />
                                 ) : null}
                                 {local.command === undefined ? null : (
-                                    <SetupCommand command={local.command} label="command" />
+                                    <SetupCommand
+                                        command={local.command}
+                                        label={t().onboarding.setup.command}
+                                    />
                                 )}
                                 <SetupPageSwap
                                     block
@@ -426,7 +434,10 @@ export function SetupPage(props: SetupPageProps) {
                         >
                             {centered ? null : lead}
                             {local.command === undefined ? null : (
-                                <SetupCommand command={local.command} label="command" />
+                                <SetupCommand
+                                    command={local.command}
+                                    label={t().onboarding.setup.command}
+                                />
                             )}
                             {local.children === undefined ? null : (
                                 <div
