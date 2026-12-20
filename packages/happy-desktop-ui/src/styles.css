@@ -235,6 +235,7 @@
 @import "./styles/happy-messaging.css";
 @import "./styles/happy-agent-calendar.css";
 @import "./styles/happy-agent-vault.css";
+@import "./styles/happy-agent-files.css";
 @import "./styles/workspace-lifecycle-notice.css";
 @import "./styles/connections.css";
 @import "./styles/window-chrome.css";

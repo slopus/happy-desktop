@@ -1014,6 +1014,35 @@ export default translation<"pl", typeof en>()({
             showOlder: "Pokaż starsze",
         },
     },
+    files: {
+        title: "Pliki",
+        vaults: "Skarbce",
+        vaultCount: plural({
+            one: "{count} skarbiec",
+            few: "{count} skarbce",
+            many: "{count} skarbców",
+            other: "{count} skarbca",
+        }),
+        fileCount: plural({
+            one: "{count} plik",
+            few: "{count} pliki",
+            many: "{count} plików",
+            other: "{count} pliku",
+        }),
+        contents: "{files} · {size}",
+        empty: "Pusty",
+        reading: "Odczytywanie…",
+        gone: "Niedostępny",
+        loadingTitle: "Otwieranie plików…",
+        noneTitle: "Nie ma jeszcze skarbców",
+        noneDescription:
+            "Skarbiec to wspólny folder, który przechowuje każdą wersję plików. Poproś agenta, aby go utworzył.",
+        unsupportedTitle: "Brak skarbców",
+        unsupportedDescription: "Ten Happy Agent nie prowadzi skarbców.",
+        stale: "Lista skarbców może być nieaktualna.",
+        missingTitle: "Ten skarbiec jest niedostępny",
+        missingDescription: "Mógł zostać usunięty albo nie masz już do niego dostępu.",
+    },
     widgets: {
         title: "Widżety",
         count: plural({
