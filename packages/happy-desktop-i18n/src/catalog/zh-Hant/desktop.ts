@@ -26,7 +26,7 @@ export default translation<"zh-Hant", typeof en>()({
         pageCrashed: "此頁面已停止回應並已關閉。",
         noWorkspace: "此瀏覽器沒有 Happy Agent 工作區。",
         updateForWorkspaceBrowser: "請更新 Happy 以使用工作區瀏覽器。",
-        proxyFailed: "無法開啟 Happy Agent 瀏覽器代理伺服器。",
+        proxyFailed: "無法開啟 Happy Agent 瀏覽器代理程式伺服器。",
         updateForOwnProfile: "請更新 Happy 以在你自己的瀏覽器設定檔中開啟連結。",
         updateForPreviews: "請更新 Happy 以開啟預覽。",
         onlyLiveArtifactInline: "只有即時工件可以內嵌顯示。",
@@ -257,7 +257,7 @@ export default translation<"zh-Hant", typeof en>()({
             "你的網路未連上網際網路。如果你的 Wi‑Fi 需要登入，請登入，Happy 會重新連線。",
         noInternetOnce: "你的網路未連上網際網路。如果你的 Wi‑Fi 需要登入，請登入後再試一次。",
         blockedTitle: "你的網路正在封鎖 Happy",
-        blocked: "你的網路正在封鎖 {target}。請嘗試其他網路，或關閉 VPN 或代理伺服器。",
+        blocked: "你的網路正在封鎖 {target}。請嘗試其他網路，或關閉 VPN 或代理程式伺服器。",
         cantConnectTitle: "無法連線到 {target}",
         cantConnectRetrying:
             "Happy 無法連線到 {target}。請檢查你的網際網路連線。Happy 會持續嘗試。",

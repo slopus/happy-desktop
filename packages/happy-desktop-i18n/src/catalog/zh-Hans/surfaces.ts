@@ -10,8 +10,8 @@ export default translation<"zh-Hans", typeof en>()({
         loadingDescription: "正在读取此服务器的自动化。",
         emptyTitle: "还没有自动化",
         emptyDescription:
-            "自动化是一个持续朝目标推进的智能体。请幕僚长设置一个，它就会出现在这里。",
-        askChiefOfStaff: "询问幕僚长",
+            "自动化是一个持续朝目标推进的智能体。请 Chief of Staff 设置一个，它就会出现在这里。",
+        askChiefOfStaff: "询问 Chief of Staff",
         audienceTitle: "{label}。{detail}",
     },
     automaton: {

@@ -15,8 +15,8 @@ export default translation<"ru", typeof en>()({
         loadingDescription: "Чтение автоматизаций этого сервера.",
         emptyTitle: "Автоматизаций пока нет",
         emptyDescription:
-            "Автоматизация — это агент, который постоянно работает над целью. Попросите руководителя аппарата настроить её, и она появится здесь.",
-        askChiefOfStaff: "Спросить руководителя аппарата",
+            "Автоматизация — это агент, который постоянно работает над целью. Попросите Chief of Staff настроить её, и она появится здесь.",
+        askChiefOfStaff: "Спросить Chief of Staff",
         audienceTitle: "{label}. {detail}",
     },
     automaton: {
