@@ -829,7 +829,7 @@ export default translation<"ko", typeof en>()({
         pinAvatar: "큰 아바타로 고정",
         addList: "고정 목록 추가",
         addIcons: "고정 아이콘 추가",
-        addAvatars: "큰 봇 아바타 추가",
+        addAvatars: "큰 아바타 추가",
         deleteSpace: "스페이스 삭제",
     },
     size: {

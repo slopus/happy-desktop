@@ -144,7 +144,7 @@ export function sidebarLayoutView(
             return block ? [block] : [];
         });
         const id = `${WIDGET_SECTION_PREFIX}${widget.id}`;
-        // Large faces of bots alone, three at most: a full one takes no more.
+        // Large faces, three at most: a full one takes no more.
         if (widget.kind === "avatars")
             return {
                 id,
@@ -238,10 +238,9 @@ export function sidebarLayoutMenuItems(
 ): MenuItem[] {
     const widget = happyAgentSidebarWidgetOf(layout.space, key);
     const listed = entries.listed.includes(key) || (entries.navShown ?? []).includes(key);
-    // A bot can be pinned large while the space's avatars have room, or it has none yet.
+    // Anything can be pinned large while the space's avatars have room, or it has none yet.
     const avatars = layout.space.widgets.find((entry) => entry.kind === "avatars");
-    const avatarPinnable =
-        key.startsWith("bot:") && (!avatars || happyAgentSidebarWidgetAccepts(avatars, key));
+    const avatarPinnable = !avatars || happyAgentSidebarWidgetAccepts(avatars, key);
     return [
         ...(shareable
             ? ([

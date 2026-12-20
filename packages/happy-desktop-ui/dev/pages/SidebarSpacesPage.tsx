@@ -307,6 +307,42 @@ export function SidebarSpacesPage() {
                     </div>
                 </div>
             </Specimen>
+            <Specimen
+                label="Renaming a tile"
+                detail="Rename… edits a large tile's name in place under its face, and a small tile's in a field over the tiles below; Enter keeps it, Escape leaves it."
+                number="03"
+                stage="chrome"
+            >
+                <div style={{ display: "flex", gap: 24 }}>
+                    <div style={{ width: 276, paddingBottom: 40 }}>
+                        <SidebarIconGrid
+                            activeItemId="release"
+                            items={icons}
+                            onSelect={noop}
+                            rename={{
+                                id: icons[1]!.id,
+                                initialValue: icons[1]!.label,
+                                onCancel: noop,
+                                onSubmit: noop,
+                            }}
+                        />
+                    </div>
+                    <div style={{ width: 276 }}>
+                        <SidebarIconGrid
+                            activeItemId="support-large"
+                            items={avatars}
+                            large
+                            onSelect={noop}
+                            rename={{
+                                id: avatars[0]!.id,
+                                initialValue: avatars[0]!.label,
+                                onCancel: noop,
+                                onSubmit: noop,
+                            }}
+                        />
+                    </div>
+                </div>
+            </Specimen>
         </ComponentPage>
     );
 }

@@ -831,7 +831,7 @@ export default source({
         pinAvatar: "Pin as large avatar",
         addList: "Add pinned list",
         addIcons: "Add pinned icons",
-        addAvatars: "Add large bot avatars",
+        addAvatars: "Add large avatars",
         deleteSpace: "Delete space",
     },
     size: {

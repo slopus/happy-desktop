@@ -820,7 +820,7 @@ export default translation<"zh-Hant", typeof en>()({
         pinAvatar: "釘選為大頭貼",
         addList: "加入釘選清單",
         addIcons: "加入釘選圖示",
-        addAvatars: "加入機器人大頭貼",
+        addAvatars: "加入大頭貼",
         deleteSpace: "刪除 Space",
     },
     size: {

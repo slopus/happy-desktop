@@ -899,7 +899,7 @@ export default translation<"es", typeof en>()({
         pinAvatar: "Fijar como avatar grande",
         addList: "Añadir lista fijada",
         addIcons: "Añadir iconos fijados",
-        addAvatars: "Añadir avatares grandes de bots",
+        addAvatars: "Añadir avatares grandes",
         deleteSpace: "Eliminar espacio",
     },
     size: {
