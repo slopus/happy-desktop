@@ -9,8 +9,8 @@ export default translation<"zh-Hant", typeof en>()({
         loadingTitle: "正在載入自動化…",
         loadingDescription: "正在讀取此伺服器的自動化。",
         emptyTitle: "尚無自動化",
-        emptyDescription: "自動化是持續朝目標推進的代理。請幕僚長設定一個，它就會出現在這裡。",
-        askChiefOfStaff: "詢問幕僚長",
+        emptyDescription: "自動化是持續朝目標推進的代理程式。請 Chief of Staff 設定一個，它就會出現在這裡。",
+        askChiefOfStaff: "詢問 Chief of Staff",
         audienceTitle: "{label}。{detail}",
     },
     automaton: {
@@ -57,7 +57,7 @@ export default translation<"zh-Hant", typeof en>()({
         loadingTitle: "正在載入動態…",
         emptyTitle: "尚無任何動態",
         emptyDescription:
-            "新的任務、機器人、文件、待辦清單和成品會出現在這裡，並附上它們的每一次變更。",
+            "新的任務、機器人、文件、待辦清單和產物會出現在這裡，並附上它們的每一次變更。",
         readingOlder: "正在讀取較早的項目",
         untitled: "未命名",
         open: "打開 {title}",
@@ -66,7 +66,7 @@ export default translation<"zh-Hant", typeof en>()({
         subject: {
             task: "任務",
             bot: "機器人",
-            artifact: "成品",
+            artifact: "產物",
             surface: "共享區",
             activity: "活動",
             unknown: "更新",
@@ -187,10 +187,10 @@ export default translation<"zh-Hant", typeof en>()({
     pipelines: {
         kind: {
             code: "程式碼",
-            agent: "代理",
+            agent: "代理程式",
             pipeline: "管線",
         },
-        agentModel: "代理 · {model}",
+        agentModel: "代理程式 · {model}",
         runsPipeline: "執行 {pipeline}",
         runState: {
             queued: "排隊中",
@@ -226,7 +226,7 @@ export default translation<"zh-Hant", typeof en>()({
             nodesOf: plural({ other: "{ended}/{count} 個節點" }),
         },
         trigger: {
-            anAgent: "一個代理",
+            anAgent: "一個代理程式",
             parentNode: "父執行的節點 {node}",
         },
         duration: {
@@ -245,7 +245,7 @@ export default translation<"zh-Hant", typeof en>()({
             unsupported: "此叢集不支援",
             internal_error: "叢集發生錯誤",
             no_output: "結束時沒有輸出",
-            agent_error: "代理的回合失敗",
+            agent_error: "代理程式的回合失敗",
             model_unavailable: "模型無法使用",
             child_failed: "其子執行失敗",
             child_aborted: "其子執行已中止",
@@ -270,7 +270,7 @@ export default translation<"zh-Hant", typeof en>()({
         loadingTitle: "正在載入管線…",
         loadingDescription: "正在讀取此伺服器的管線。",
         emptyTitle: "尚無管線",
-        emptyDescription: "代理會建立並執行管線。請代理設定一條，它就會出現在這裡。",
+        emptyDescription: "代理程式會建立並執行管線。請代理程式設定一條，它就會出現在這裡。",
         neverRun: "從未執行",
     },
     pipeline: {
@@ -310,8 +310,8 @@ export default translation<"zh-Hant", typeof en>()({
         noMessage: "無訊息",
         runsOutOfDate: "執行可能不是最新狀態",
         runsLoading: "正在讀取執行…",
-        runsEmpty: "尚未執行。獲准啟動它的代理可以透過 run_pipeline 執行它。",
-        runsAcrossEmpty: "尚無執行。獲准啟動管線的代理可以透過 run_pipeline 執行。",
+        runsEmpty: "尚未執行。獲准啟動它的代理程式可以透過 run_pipeline 執行它。",
+        runsAcrossEmpty: "尚無執行。獲准啟動管線的代理程式可以透過 run_pipeline 執行。",
         runsUnlisted: "此伺服器在每條管線各自的頁面上列出執行。打開一條管線即可查看其執行。",
         olderRuns: "較早的執行",
         parentRun: "一次父執行",
@@ -365,7 +365,7 @@ export default translation<"zh-Hant", typeof en>()({
         vaults: "保管庫",
         secrets: "密鑰",
         repositories: "儲存庫",
-        messagesAgents: "可傳訊息的代理",
+        messagesAgents: "可傳訊息的代理程式",
         runsPipelines: "可執行的管線",
         reachesHosts: "可連線的主機",
         computePools: "運算資源池",
@@ -450,7 +450,7 @@ export default translation<"zh-Hant", typeof en>()({
             vault: "保管庫",
             systemMonitor: "系統監視器",
             chat: "聊天",
-            artifact: "成品",
+            artifact: "產物",
             bot: "機器人",
             task: "任務",
             unsupported: "不支援的類型「{type}」",
@@ -463,9 +463,9 @@ export default translation<"zh-Hant", typeof en>()({
             centerPage: "頁面置中",
             fullWidth: "使用全寬",
             closeChat: "關閉聊天",
-            openAgentChat: "打開這裡所有人共用的代理聊天",
+            openAgentChat: "打開這裡所有人共用的代理程式聊天",
             openChat: "打開這裡所有人共用的聊天",
-            agent: "代理",
+            agent: "代理程式",
             chat: "聊天",
         },
         chat: {
@@ -477,7 +477,7 @@ export default translation<"zh-Hant", typeof en>()({
             scope: "與 {name} 中的所有人共享",
         },
         reference: {
-            openArtifact: "打開成品",
+            openArtifact: "打開產物",
             openChat: "打開聊天",
             deleted: "它已被刪除，或你沒有權限查看。它會保留在這裡，以防它回來。",
             archived: "它已被封存，或你沒有權限查看。它會保留在這裡，以防它回來。",
@@ -698,7 +698,7 @@ export default translation<"zh-Hant", typeof en>()({
     },
     vault: {
         actor: {
-            agent: "一個代理",
+            agent: "一個代理程式",
             you: "你",
             someone: "某人",
         },
@@ -707,7 +707,7 @@ export default translation<"zh-Hant", typeof en>()({
             yesterday: "昨天 {time}",
             date: "{date} {time}",
         },
-        skillsNote: "代理會從此檔案夾學習：其中每個含有 SKILL.md 的檔案夾都會教它們一項任務。",
+        skillsNote: "代理程式會從此檔案夾學習：其中每個含有 SKILL.md 的檔案夾都會教它們一項任務。",
         page: {
             downloadFailed: "無法開始下載。",
             restore: "回復",

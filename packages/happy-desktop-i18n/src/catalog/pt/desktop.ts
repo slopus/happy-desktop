@@ -112,7 +112,7 @@ export default translation<"pt", typeof en>()({
             "O Happy Agent salvou um perfil vazio. Adicione um nome e um e-mail e tente novamente.",
         nameSaveFailed:
             "Não foi possível salvar seu nome. Verifique sua conexão e tente novamente.",
-        photoUploadFailed: "Sua foto não foi enviada. Você pode adicioná-la depois em Ajustes.",
+        photoUploadFailed: "Sua foto não foi enviada. Você pode adicioná-la depois em Configurações.",
         enterAuthorName: "Digite o nome com o qual assinar o trabalho.",
         enterGitEmail: "Digite o e-mail usado nos commits do Git.",
         nameBeforePhoto: "Salve seu nome primeiro e depois adicione uma foto.",
@@ -125,7 +125,7 @@ export default translation<"pt", typeof en>()({
         notOnCloud: "Esse servidor não está no Happy Cloud.",
         signInNotKept: "O Happy não conseguiu salvar o login deste servidor neste computador.",
         pictureFailed:
-            "Não foi possível definir a imagem do servidor. Você pode alterá-la depois em Ajustes.",
+            "Não foi possível definir a imagem do servidor. Você pode alterá-la depois em Configurações.",
         connecting: "Conectando a este Happy Agent.",
         disconnected: "Este Happy Agent está desconectado.",
         starting: "Este Happy Agent está iniciando.",
@@ -430,11 +430,11 @@ export default translation<"pt", typeof en>()({
         apiKeyRejected:
             "A OpenAI não aceitou a chave de API desta conta. Atualize a chave no Happy Agent e inicie uma nova chamada.",
         forbidden:
-            "Esta conta não tem permissão para usar voz. Escolha outra conta em Ajustes › Voz.",
+            "Esta conta não tem permissão para usar voz. Escolha outra conta em Configurações › Voz.",
         planUnsupported:
-            "O plano desta conta não inclui voz. Escolha outra conta em Ajustes › Voz.",
+            "O plano desta conta não inclui voz. Escolha outra conta em Configurações › Voz.",
         usageExhausted:
-            "Esta conta esgotou sua cota de voz. Tente novamente mais tarde ou escolha outra conta em Ajustes › Voz.",
+            "Esta conta esgotou sua cota de voz. Tente novamente mais tarde ou escolha outra conta em Configurações › Voz.",
         setupTimeout:
             "A voz demorou demais para ser configurada. Inicie uma nova chamada para tentar novamente.",
         readinessTimeout:
@@ -1184,7 +1184,7 @@ export default translation<"pt", typeof en>()({
     },
     repositories: {
         credentialForbidden:
-            "Sua função não pode usar esta credencial. Escolha outra ou peça a quem a gerencia em Ajustes › Segredos para liberá-la para sua função.",
+            "Sua função não pode usar esta credencial. Escolha outra ou peça a quem a gerencia em Configurações › Segredos para liberá-la para sua função.",
         changedMeanwhile:
             "Alguém acabou de alterar este repositório. Confira de novo e tente novamente.",
         checkoutFailed: "Não foi possível fazer o checkout do repositório.",

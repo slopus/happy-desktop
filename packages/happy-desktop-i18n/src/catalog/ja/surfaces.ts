@@ -10,8 +10,8 @@ export default translation<"ja", typeof en>()({
         loadingDescription: "このサーバーのオートメーションを読み込んでいます。",
         emptyTitle: "オートメーションはまだありません",
         emptyDescription:
-            "オートメーションは、目標に向けて働き続けるエージェントです。チーフ・オブ・スタッフに設定を頼むと、ここに表示されます。",
-        askChiefOfStaff: "チーフ・オブ・スタッフに頼む",
+            "オートメーションは、目標に向けて働き続けるエージェントです。Chief of Staff に設定を頼むと、ここに表示されます。",
+        askChiefOfStaff: "Chief of Staff に頼む",
         audienceTitle: "{label}。{detail}",
     },
     automaton: {
