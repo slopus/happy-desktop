@@ -112,7 +112,8 @@ export default translation<"pt", typeof en>()({
             "O Happy Agent salvou um perfil vazio. Adicione um nome e um e-mail e tente novamente.",
         nameSaveFailed:
             "Não foi possível salvar seu nome. Verifique sua conexão e tente novamente.",
-        photoUploadFailed: "Sua foto não foi enviada. Você pode adicioná-la depois em Configurações.",
+        photoUploadFailed:
+            "Sua foto não foi enviada. Você pode adicioná-la depois em Configurações.",
         enterAuthorName: "Digite o nome com o qual assinar o trabalho.",
         enterGitEmail: "Digite o e-mail usado nos commits do Git.",
         nameBeforePhoto: "Salve seu nome primeiro e depois adicione uma foto.",

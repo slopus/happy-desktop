@@ -796,7 +796,8 @@ export default translation<"zh-Hant", typeof en>()({
         localUnavailable: "無法使用本機 Happy Agent。",
         noVoiceSettings: "此 Happy Agent 尚無語音設定。請更新後選擇語音控制器和提示詞。",
         photoUnavailable: "請先儲存名稱，再加入照片",
-        instructionsDescription: "除了專案本身的 AGENTS.md 之外，也會提供給此機器啟動的每個代理程式。",
+        instructionsDescription:
+            "除了專案本身的 AGENTS.md 之外，也會提供給此機器啟動的每個代理程式。",
         instructionsPlaceholder: "此機器上每個代理程式都應知道的事…",
         securityDescription: "此機器審查代理程式動作是否允許時套用。",
         securityPlaceholder: "用來判斷哪些代理程式動作可被允許的規則…",

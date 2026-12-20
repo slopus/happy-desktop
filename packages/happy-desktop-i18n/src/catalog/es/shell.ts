@@ -645,6 +645,7 @@ export default translation<"es", typeof en>()({
     },
     activity: {
         beingCreated: "Creando {name}",
+        lifecycleUnavailable: "{name}: no disponible",
         working: "{name} está trabajando",
         waiting: "{name} está esperando",
         awaitingAnswer: "{name} espera tu respuesta",

@@ -2042,7 +2042,10 @@ function SidebarRow({
             return {
                 kind: "glyph",
                 icon: lifecycle() === "failed" ? "alert" : "unlink",
-                label: `${item().label}: ${item().lifecycleLabel ?? "unavailable"}`,
+                label:
+                    item().lifecycleLabel !== undefined
+                        ? `${item().label}: ${item().lifecycleLabel}`
+                        : t().shell.activity.lifecycleUnavailable({ name: item().label }),
                 lifecycle: lifecycle()!,
             };
         if (
