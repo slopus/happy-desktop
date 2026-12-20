@@ -925,7 +925,7 @@ export default translation<"pl", typeof en>()({
         pinAvatar: "Przypnij jako duży awatar",
         addList: "Dodaj przypiętą listę",
         addIcons: "Dodaj przypięte ikony",
-        addAvatars: "Dodaj duże awatary botów",
+        addAvatars: "Dodaj duże awatary",
         deleteSpace: "Usuń Space",
     },
     size: {

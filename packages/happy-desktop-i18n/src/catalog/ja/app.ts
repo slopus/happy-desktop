@@ -840,7 +840,7 @@ export default translation<"ja", typeof en>()({
         pinAvatar: "大きいアバターとしてピン留め",
         addList: "ピン留めリストを追加",
         addIcons: "ピン留めアイコンを追加",
-        addAvatars: "ボットの大きいアバターを追加",
+        addAvatars: "大きいアバターを追加",
         deleteSpace: "スペースを削除",
     },
     size: {

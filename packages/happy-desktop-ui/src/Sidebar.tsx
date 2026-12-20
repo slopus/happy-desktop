@@ -5880,6 +5880,27 @@ export function Sidebar(props: SidebarProps) {
                                                   }
                                                 : {})}
                                             onSelect={local.onItemSelect}
+                                            {...(renaming &&
+                                            section.items.some((item) => item.id === renaming.id)
+                                                ? {
+                                                      rename: {
+                                                          ...renaming,
+                                                          onCancel: () => setRenaming(undefined),
+                                                          onSubmit: (name: string) => {
+                                                              const item = section.items.find(
+                                                                  (entry) =>
+                                                                      entry.id === renaming.id,
+                                                              );
+                                                              setRenaming(undefined);
+                                                              if (item)
+                                                                  local.itemRename?.onSubmit(
+                                                                      item,
+                                                                      name,
+                                                                  );
+                                                          },
+                                                      },
+                                                  }
+                                                : {})}
                                         />
                                     ) : null}
                                     {!section.headingOnly &&

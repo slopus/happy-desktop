@@ -817,7 +817,7 @@ export default translation<"zh-Hans", typeof en>()({
         pinAvatar: "固定为大头像",
         addList: "添加固定列表",
         addIcons: "添加固定图标",
-        addAvatars: "添加机器人大头像",
+        addAvatars: "添加大头像",
         deleteSpace: "删除 Space",
     },
     size: {

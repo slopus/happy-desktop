@@ -268,6 +268,39 @@
     line-height: 16px;
 }
 
+/* A tile's name being edited: one line that scrolls rather than wraps. */
+.happy-sidebar-icon-grid__rename {
+    max-width: 100%;
+    overflow: hidden;
+    outline: none;
+    cursor: text;
+    white-space: nowrap;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.happy-sidebar-icon-grid__rename::selection {
+    background: var(--code-selection);
+    color: inherit;
+}
+
+/* A small tile's name is edited in a field over the tiles below, so nothing moves. */
+.happy-sidebar-icon-grid__rename-float {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 2;
+    display: flex;
+    width: max-content;
+    min-width: 120px;
+    max-width: 200px;
+    padding: 4px 8px;
+    border: 1px solid var(--modal-border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 4px 12px var(--shadow-subtle);
+}
+
 .happy-sidebar-icon-grid__empty {
     padding: 6px calc(var(--happy-panel-inset) + var(--happy-panel-row-padding));
     color: var(--text-secondary);

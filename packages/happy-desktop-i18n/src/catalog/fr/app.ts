@@ -909,7 +909,7 @@ export default translation<"fr", typeof en>()({
         pinAvatar: "Épingler en grand avatar",
         addList: "Ajouter une liste épinglée",
         addIcons: "Ajouter des icônes épinglées",
-        addAvatars: "Ajouter de grands avatars de bots",
+        addAvatars: "Ajouter de grands avatars",
         deleteSpace: "Supprimer l’espace",
     },
     size: {

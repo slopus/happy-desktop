@@ -34,6 +34,13 @@ export interface SidebarIconGridProps {
     readonly onCarryEnd?: (id: string, commit: boolean) => void;
     /** A row carried in from elsewhere, shown lifted where it would land. */
     readonly carriedId?: string;
+    /** The tile whose name is being edited in place, under it; Enter keeps it, Escape leaves it. */
+    readonly rename?: {
+        readonly id: string;
+        readonly initialValue: string;
+        readonly onSubmit: (name: string) => void;
+        readonly onCancel: () => void;
+    };
 }
 
 /** How far the pointer travels before a press becomes a drag. */
@@ -74,6 +81,72 @@ function slotOf(index: number, from: number, to: number): number {
     if (from < to && index > from && index <= to) return index - 1;
     if (from > to && index >= to && index < from) return index + 1;
     return index;
+}
+
+/** A tile's name, edited in place: Enter keeps it, Escape or an unchanged name leaves it. */
+function SidebarIconGridRename(props: {
+    readonly initialValue: string;
+    readonly onSubmit: (name: string) => void;
+    readonly onCancel: () => void;
+}) {
+    const finished = useRef(false);
+    // Stable ref identity keeps store renders from selecting the draft again.
+    const [labelRef] = useState(() => (node: HTMLSpanElement | null) => {
+        if (!node) return;
+        finished.current = false;
+        node.focus({ preventScroll: true });
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        node.scrollLeft = 0;
+    });
+    const finish = (name: string | undefined) => {
+        if (finished.current) return;
+        finished.current = true;
+        if (name === undefined || name.trim() === "" || name.trim() === props.initialValue)
+            props.onCancel();
+        else props.onSubmit(name.trim());
+    };
+    return (
+        <span
+            aria-label={t().shell.sidebar.renameNamed({ name: props.initialValue })}
+            aria-multiline={false}
+            className="happy-sidebar-icon-grid__label happy-sidebar-icon-grid__rename"
+            contentEditable="plaintext-only"
+            // Escape cancels the rename here, before anything behind it.
+            data-escape-own=""
+            data-happy-desktop-ui="sidebar-icon-grid-rename"
+            onBlur={(event) => finish(event.currentTarget.textContent ?? "")}
+            onClick={(event) => event.stopPropagation()}
+            onContextMenu={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.nativeEvent.isComposing) return;
+                if (event.key !== "Enter" && event.key !== "Escape") return;
+                event.preventDefault();
+                if (event.repeat) return;
+                finish(event.key === "Enter" ? (event.currentTarget.textContent ?? "") : undefined);
+            }}
+            onPaste={(event) => {
+                event.preventDefault();
+                // insertText preserves the browser's undo history for single-line paste.
+                document.execCommand(
+                    "insertText",
+                    false,
+                    event.clipboardData.getData("text/plain").replace(/[\r\n]+/g, " "),
+                );
+            }}
+            onPointerDown={(event) => event.stopPropagation()}
+            ref={labelRef}
+            role="textbox"
+            suppressContentEditableWarning
+            tabIndex={0}
+        >
+            {props.initialValue}
+        </span>
+    );
 }
 
 /**
@@ -130,7 +203,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
         }
         lastBoxes.current = next;
     });
-    const pointerDown = (event: ReactPointerEvent<HTMLButtonElement>, index: number) => {
+    const pointerDown = (event: ReactPointerEvent<HTMLElement>, index: number) => {
         if (!props.onReorder || event.button !== 0) return;
         const slots = props.items.map(
             (item) => tileNodes.current.get(item.id)?.getBoundingClientRect() ?? new DOMRect(),
@@ -150,7 +223,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             dy: 0,
         });
     };
-    const pointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const pointerMove = (event: ReactPointerEvent<HTMLElement>) => {
         if (!drag || drag.pointerId !== event.pointerId) return;
         const dx = event.clientX - drag.startX;
         const dy = event.clientY - drag.startY;
@@ -167,7 +240,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
               );
         setDrag({ ...drag, moved: true, out, dx, dy, to });
     };
-    const finish = (event: ReactPointerEvent<HTMLButtonElement>, commit: boolean) => {
+    const finish = (event: ReactPointerEvent<HTMLElement>, commit: boolean) => {
         if (!drag || drag.pointerId !== event.pointerId) return;
         if (event.currentTarget.hasPointerCapture(event.pointerId))
             event.currentTarget.releasePointerCapture(event.pointerId);
@@ -218,9 +291,12 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                     }
                 }
                 const unread = item.unread === true || (item.badge ?? 0) > 0;
+                const renaming = props.rename?.id === item.id ? props.rename : undefined;
+                // An editing tile hosts an editable name, so it must not be a native button.
+                const Tile = renaming ? "div" : "button";
                 return (
                     <div className="happy-sidebar-icon-grid__cell" key={item.id} role="listitem">
-                        <button
+                        <Tile
                             aria-current={item.id === props.activeItemId ? "page" : undefined}
                             aria-busy={item.status === "working" ? true : undefined}
                             aria-label={
@@ -234,7 +310,9 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                             data-happy-desktop-ui="sidebar-icon-grid-tile"
                             data-item-id={item.id}
                             data-kind={item.kind}
+                            data-renaming={renaming ? "" : undefined}
                             onClick={() => {
+                                if (renaming) return;
                                 if (suppressClick.current) {
                                     suppressClick.current = false;
                                     return;
@@ -243,16 +321,18 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                             }}
                             onContextMenu={(event) => props.onContextMenu?.(item, event)}
                             onPointerCancel={(event) => finish(event, false)}
-                            onPointerDown={(event) => pointerDown(event, index)}
+                            onPointerDown={(event) => {
+                                if (!renaming) pointerDown(event, index);
+                            }}
                             onPointerMove={pointerMove}
                             onPointerUp={(event) => finish(event, true)}
-                            ref={(node) => {
+                            ref={(node: HTMLElement | null) => {
                                 if (node) tileNodes.current.set(item.id, node);
                                 else tileNodes.current.delete(item.id);
                             }}
                             style={transform ? { transform } : undefined}
-                            title={props.large ? undefined : item.label}
-                            type="button"
+                            title={props.large || renaming ? undefined : item.label}
+                            type={renaming ? undefined : "button"}
                         >
                             <Avatar
                                 grayscale={item.grayscale}
@@ -271,11 +351,29 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                         : "human"
                                 }
                             />
+                            {renaming && !props.large ? (
+                                /* A small tile has no room for its name: it is edited under the tile. */
+                                <span className="happy-sidebar-icon-grid__rename-float">
+                                    <SidebarIconGridRename
+                                        initialValue={renaming.initialValue}
+                                        onCancel={renaming.onCancel}
+                                        onSubmit={renaming.onSubmit}
+                                    />
+                                </span>
+                            ) : null}
                             {props.large ? (
                                 <span className="happy-sidebar-icon-grid__caption">
-                                    <span className="happy-sidebar-icon-grid__label">
-                                        {item.label}
-                                    </span>
+                                    {renaming ? (
+                                        <SidebarIconGridRename
+                                            initialValue={renaming.initialValue}
+                                            onCancel={renaming.onCancel}
+                                            onSubmit={renaming.onSubmit}
+                                        />
+                                    ) : (
+                                        <span className="happy-sidebar-icon-grid__label">
+                                            {item.label}
+                                        </span>
+                                    )}
                                 </span>
                             ) : item.kind === "widget" ? (
                                 /* Widgets share one glyph, so their name tells them apart. */
@@ -299,7 +397,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                     }
                                 />
                             ) : null}
-                        </button>
+                        </Tile>
                     </div>
                 );
             })}

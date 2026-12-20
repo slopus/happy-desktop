@@ -931,7 +931,7 @@ export default translation<"ru", typeof en>()({
         pinAvatar: "Закрепить как большой аватар",
         addList: "Добавить закреплённый список",
         addIcons: "Добавить закреплённые значки",
-        addAvatars: "Добавить большие аватары ботов",
+        addAvatars: "Добавить большие аватары",
         deleteSpace: "Удалить Space",
     },
     size: {

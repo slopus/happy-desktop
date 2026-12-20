@@ -55,7 +55,7 @@ export function happyAgentSidebarItemKeyRead(value: unknown): HappyAgentSidebarI
 /**
  * A widget is one block of pinned items: `list` draws them as rows, `icons`
  * as a grid of tiles, the way Arc pins its favourites, and `avatars` as up to
- * three bots' large faces, each with its name under it.
+ * three large faces, each with its name under it.
  */
 export type HappyAgentSidebarWidgetKind = "list" | "icons" | "avatars";
 
@@ -316,15 +316,14 @@ export const HAPPY_AGENT_SIDEBAR_LIMITS = {
 
 /**
  * Whether a widget can take one more item it does not hold yet, as the server
- * decides: an `avatars` widget holds bots alone, three at most.
+ * decides: an `avatars` widget holds three at most.
  */
 export function happyAgentSidebarWidgetAccepts(
     widget: HappyAgentSidebarWidget,
     item: HappyAgentSidebarItemKey,
 ): boolean {
     if (widget.items.includes(item)) return true;
-    if (widget.kind === "avatars")
-        return item.startsWith("bot:") && widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.avatars;
+    if (widget.kind === "avatars") return widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.avatars;
     return widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.pinned;
 }
 

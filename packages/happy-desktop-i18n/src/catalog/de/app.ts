@@ -862,7 +862,7 @@ export default translation<"de", typeof en>()({
         pinAvatar: "Als großen Avatar anheften",
         addList: "Angeheftete Liste hinzufügen",
         addIcons: "Angeheftete Symbole hinzufügen",
-        addAvatars: "Große Bot-Avatare hinzufügen",
+        addAvatars: "Große Avatare hinzufügen",
         deleteSpace: "Space löschen",
     },
     size: {
