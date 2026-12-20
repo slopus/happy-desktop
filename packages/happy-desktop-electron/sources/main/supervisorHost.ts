@@ -10,7 +10,7 @@ import type {
 import { happyCloudServerNameOf, happyCloudServerUrl } from "../shared/happyCloud";
 import { spawnHidden } from "./childProcess";
 import type { ServerSessions } from "./serverSessions";
-import type { supervisorAccessCreate, SupervisorOwner } from "./supervisorAccess";
+import type { supervisorAccessCreate, SupervisorOwner, SupervisorTask } from "./supervisorAccess";
 
 /** How long the supervisor may take to load its links and say it is ready. */
 const READY_TIMEOUT_MS = 30_000;
@@ -155,6 +155,22 @@ interface Running {
     exited: boolean;
 }
 
+/** An `accessNeeded` event's `task`, from a supervisor that approves tasks. */
+function taskOf(value: unknown): SupervisorTask | undefined {
+    const task = recordOf(value);
+    if (
+        !task ||
+        typeof task.id !== "string" ||
+        typeof task.name !== "string" ||
+        !task.id ||
+        task.id.length > 256
+    )
+        return undefined;
+    // A name is the server's own label: shown as text, kept short.
+    const name = task.name.trim() || "Untitled task";
+    return { id: task.id, name: name.length > 120 ? `${name.slice(0, 119)}…` : name };
+}
+
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
@@ -277,6 +293,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
     ): Promise<void> => {
         const owner = target.owner;
         const { requestId, privateTask, expiresAt, link } = message;
+        const task = message.task === undefined ? undefined : taskOf(message.task);
         if (
             !owner ||
             link !== worker.connectionId ||
@@ -286,6 +303,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             typeof requestId !== "string" ||
             !requestId ||
             typeof privateTask !== "boolean" ||
+            (message.task !== undefined && !task) ||
             typeof expiresAt !== "number" ||
             !Number.isSafeInteger(expiresAt) ||
             expiresAt <= Date.now()
@@ -308,7 +326,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             deps.sessions.credential(worker.connectionId) !== undefined;
         try {
             const decision = await deps.access
-                .decide(owner, privateTask, deadline, signal)
+                .decide(owner, privateTask, task, deadline, signal)
                 .catch(() => ({ kind: "later" }) as const);
             if (!current()) return;
             // A refusal stands even if the process disappears before it acknowledges it.
@@ -891,6 +909,10 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             if (!(await deps.access.review(owner, target.lifetime.signal))) return;
             if (closed || worker.removed || worker.running !== target || target.owner !== owner)
                 return;
+            // The supervisor keeps approvals, each task's included: forget them before restarting.
+            await request(target, "link.revoke", { link: worker.connectionId }).catch(
+                () => undefined,
+            );
             // A fresh process closes existing ports and commands and starts with a locked link.
             await workerStop(worker);
             processSet(worker, { kind: "stopped" });

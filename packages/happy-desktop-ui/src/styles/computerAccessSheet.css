@@ -221,8 +221,13 @@ button:focus-visible,
     background: var(--button-primary-background);
     color: var(--button-primary-tint);
 }
+/* Mixed toward its own tint, so the label keeps its contrast in both themes. */
 .allow:hover {
-    background: var(--fab-background-pressed);
+    background: color-mix(
+        in srgb,
+        var(--button-primary-background) 82%,
+        var(--button-primary-tint)
+    );
 }
 .allow span {
     display: none;

@@ -19,7 +19,19 @@ type Grant = {
     readonly expiresAt: number | null;
 };
 type Saved = Grant | { readonly kind: "deny" };
-export type SupervisorDecision = Saved | { readonly kind: "later" };
+/** `task` approves only the task that asked. The supervisor keeps it, never this app. */
+type TaskGrant = {
+    readonly kind: "allow";
+    readonly scope: "task";
+    readonly expiresAt: number | null;
+};
+export type SupervisorDecision = Saved | TaskGrant | { readonly kind: "later" };
+
+/** The task that asks, as the server named it to the supervisor. */
+export interface SupervisorTask {
+    readonly id: string;
+    readonly name: string;
+}
 
 const LATER = { kind: "later" } as const;
 
@@ -84,13 +96,22 @@ export function supervisorAccessCreate(
         decide(
             owner: SupervisorOwner,
             privateTask: boolean,
+            task: SupervisorTask | undefined,
             deadline: number,
             signal: AbortSignal,
         ): Promise<SupervisorDecision> {
             if (signal.aborted) return Promise.resolve(LATER);
-            // Saved decisions must not wait behind another server's dialog.
+            // Saved decisions must not wait behind another server's dialog. A task the saved
+            // scope leaves out asks, rather than being answered with a grant that refuses it.
             const saved = read(owner);
-            if (saved) return Promise.resolve(saved);
+            if (
+                saved &&
+                (!task ||
+                    saved.kind === "deny" ||
+                    saved.scope === "anywhere" ||
+                    (saved.scope === "private" && privateTask))
+            )
+                return Promise.resolve(saved);
             return serial(async () => {
                 if (signal.aborted) return LATER;
                 const window = mainWindow();
@@ -102,6 +123,7 @@ export function supervisorAccessCreate(
                         dark: nativeTheme.shouldUseDarkColors,
                         server: serverName(owner.connectionId),
                         privateTask,
+                        ...(task ? { task: { name: task.name } } : {}),
                         teamServer: owner.teamServer,
                         privateOnly: owner.teamServer || privateTask,
                         persistent: canKeepGrant(),
@@ -117,6 +139,7 @@ export function supervisorAccessCreate(
         /** Never turn a canceled prompt or a late approval into a saved grant. */
         remember(owner: SupervisorOwner, decision: SupervisorDecision): void {
             if (decision.kind === "later") return;
+            if (decision.kind === "allow" && decision.scope === "task") return;
             const id = key(owner);
             if (memory.get(id)?.decision === decision) return;
             memory.set(id, { nodeId: owner.nodeId, decision });
@@ -175,7 +198,7 @@ export function supervisorAccessCreate(
                     type: "question",
                     title: "Computer access",
                     message: `Computer access for ${serverName(owner.connectionId)}`,
-                    detail: `${status}\n\nResetting stops this server’s running commands and ports. Happy will ask again the next time the server needs access.`,
+                    detail: `${status}\n\nResetting forgets this and every task you allowed on its own, and stops this server’s running commands and ports. Happy will ask again the next time the server needs access.`,
                     buttons: ["Cancel", "Reset access"],
                     defaultId: 0,
                     cancelId: 0,

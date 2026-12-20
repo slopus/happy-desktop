@@ -14,7 +14,7 @@ export function ComputerAccessSheetPage() {
             {[true, false].map((privateTask) => {
                 const title = privateTask
                     ? "Private task on a team server"
-                    : "Outside a private task, no secure storage";
+                    : "A shared task, no secure storage";
                 return (
                     <Specimen
                         key={title}
@@ -36,6 +36,7 @@ export function ComputerAccessSheetPage() {
                                 privateOnly: true,
                                 persistent: privateTask,
                                 deadline: "10:42 AM",
+                                task: { name: privateTask ? "Fix the login" : "Release notes" },
                             })}
                         />
                     </Specimen>
