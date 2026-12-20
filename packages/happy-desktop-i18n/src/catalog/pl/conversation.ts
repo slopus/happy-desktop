@@ -586,6 +586,8 @@ export default translation<"pl", typeof en>()({
         row: "Wiersz",
     },
     composer: {
+        thisComputer: "Ten komputer",
+        thisComputerDescription: "Ten agent wykonuje polecenia na tym komputerze",
         removeNamed: "Usuń „{name}”",
         mentions: "Wzmianki",
         noMentions: "Brak wzmianek pasujących do „{query}”",

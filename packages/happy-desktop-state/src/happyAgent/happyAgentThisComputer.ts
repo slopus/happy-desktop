@@ -73,7 +73,12 @@ export interface HappyAgentThisComputerOwner extends HappyAgentThisComputerStore
     [Symbol.dispose](): void;
 }
 
-function computerIdOf(state: HappyAgentThisComputerState): string | undefined {
+/**
+ * The ID this computer has on the server while it is one of the reader's
+ * computers there, joined and connected or reconnecting; undefined otherwise.
+ * An agent whose compute names this ID runs its commands here.
+ */
+export function happyAgentThisComputerIdOf(state: HappyAgentThisComputerState): string | undefined {
     return state.kind === "connecting" || state.kind === "connected" ? state.computerId : undefined;
 }
 
@@ -105,7 +110,7 @@ export function happyAgentThisComputerCreate(deps: {
 
     const publish = (): void => {
         const next = derive();
-        discovery.computerUpdate(computerIdOf(next.state));
+        discovery.computerUpdate(happyAgentThisComputerIdOf(next.state));
         if (
             next.state === snapshot.state &&
             next.user === snapshot.user &&

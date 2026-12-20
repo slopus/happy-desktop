@@ -498,6 +498,8 @@ export default source({
         row: "Row",
     },
     composer: {
+        thisComputer: "This computer",
+        thisComputerDescription: "This agent runs commands on this computer",
         removeNamed: "Remove {name}",
         mentions: "Mentions",
         noMentions: "No mentions match “{query}”",

@@ -387,6 +387,23 @@
     min-width: 0;
 }
 
+/* The agent works on the reader's own computer: a quiet mark, the same size as
+ * the note, that keeps its words whole and gives way last. */
+.happy-composer-this-computer {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: default;
+}
+
 /* The quiet size, one line, giving way before the controls beside it do. */
 .happy-composer-footer-bar__note {
     flex: 0 1 auto;

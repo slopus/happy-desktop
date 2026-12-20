@@ -586,6 +586,8 @@ export default translation<"ru", typeof en>()({
         row: "Строка",
     },
     composer: {
+        thisComputer: "Этот компьютер",
+        thisComputerDescription: "Этот агент выполняет команды на этом компьютере",
         removeNamed: "Удалить «{name}»",
         mentions: "Упоминания",
         noMentions: "Нет упоминаний по запросу «{query}»",

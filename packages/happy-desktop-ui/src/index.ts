@@ -567,6 +567,7 @@ export {
     type FileMenuActions,
 } from "./FileMenu";
 export { ContextMeter, type ContextMeterProps } from "./ContextMeter";
+export { ComposerThisComputer, type ComposerThisComputerProps } from "./ComposerThisComputer";
 export {
     fileTreeBuild,
     fileTreeExpanded,

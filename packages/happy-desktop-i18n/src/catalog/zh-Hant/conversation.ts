@@ -495,6 +495,8 @@ export default translation<"zh-Hant", typeof en>()({
         row: "列",
     },
     composer: {
+        thisComputer: "這台電腦",
+        thisComputerDescription: "此代理程式在這台電腦上執行命令",
         removeNamed: "移除 {name}",
         mentions: "提及",
         noMentions: "沒有符合「{query}」的提及",
