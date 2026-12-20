@@ -1,7 +1,8 @@
 # happy-desktop-i18n
 
-Every word Happy Desktop shows, in its ten languages (the same as the Happy
-phone apps): `en`, `ru`, `pl`, `es`, `it`, `pt`, `ca`, `zh-Hans`, `zh-Hant`, `ja`.
+Every word Happy Desktop shows, in thirteen languages: the ten of the Happy
+phone apps (`en`, `ru`, `pl`, `es`, `it`, `pt`, `ca`, `zh-Hans`, `zh-Hant`,
+`ja`) and `de`, `fr`, `ko`.
 English is the source; every other language is checked against it by `tsc`.
 
 ## Reading words
@@ -74,8 +75,9 @@ export default translation<"ru", typeof en>()({
 
 - lacks a key English has, or has one English lacks;
 - gives a plural other than exactly its language's CLDR categories —
-  `ru`/`pl`: `one few many other`; `es`/`it`/`pt`/`ca`: `one many other`;
-  `zh-Hans`/`zh-Hant`/`ja`: `other`; `en`: `one other`;
+  `ru`/`pl`: `one few many other`; `es`/`it`/`pt`/`ca`/`fr`: `one many other`
+  (French `one` covers 0 and 1); `zh-Hans`/`zh-Hant`/`ja`/`ko`: `other`;
+  `en`/`de`: `one other`;
 - gives a select other cases than English's, or names another parameter;
 - uses other `{placeholders}` than English. In a plural, every form of a
   translation has exactly the placeholders of English's `other` form
@@ -115,7 +117,7 @@ when their system prefers one (English on an `en-GB` system formats dates as
 ## The language
 
 `LocaleStore` in `happy-desktop-state` holds the choice (`system` or one of
-the ten); `system` follows `navigator.languages`, matched to the nearest of the
-ten, else English. The renderer keeps the choice in window storage, loads its
+the thirteen); `system` follows `navigator.languages`, matched to the nearest
+of them, else English. The renderer keeps the choice in window storage, loads its
 catalog before the first frame, and Settings → General → Appearance offers it.
 Non-English catalogs are loaded on demand, one chunk per language.

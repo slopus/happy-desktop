@@ -18,6 +18,9 @@ export type CatalogTranslation<L extends Locale> = {
  */
 export const catalogLoaders: { readonly [L in Locale]: () => Promise<unknown> } = {
     en: async () => en,
+    de: async () => (await import("./de/index.js")).default,
+    fr: async () => (await import("./fr/index.js")).default,
+    ko: async () => (await import("./ko/index.js")).default,
     ru: async () => (await import("./ru/index.js")).default,
     pl: async () => (await import("./pl/index.js")).default,
     es: async () => (await import("./es/index.js")).default,
