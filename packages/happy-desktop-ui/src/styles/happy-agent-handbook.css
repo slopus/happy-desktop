@@ -1,9 +1,9 @@
 /*
- * P-050 Happy Agent handbook: its home of category tiles, each with a small
- * tree of folders and pages; one page with its history beside it; and the
- * review an apply goes through.
+ * P-050 Happy Agent handbook: its home of sections, each a hairline list of
+ * its folders and pages; one page with its history beside it; and the review
+ * an apply goes through.
  *
- * The home is a grid of hairline tiles on a column of its own. A page takes
+ * The home reads down the content column, one section after another. A page takes
  * the lane with its history panel meeting it on a hairline, and the editor's
  * header stands on the document's own column, so the title sits over the
  * first letter of the text. Colors, radii, and type come only from theme
@@ -49,9 +49,8 @@
 }
 
 /*
- * The categories are a grid on the same column as an open page: three tiles
- * across at the design window, two or one as the lane narrows. The search
- * spans the same column.
+ * The home reads down the same column as an open page: the search, then one
+ * section after another, each a hairline list of its folders and pages.
  */
 .happy-handbook-home {
     display: flex;
@@ -81,48 +80,41 @@
     align-self: center;
 }
 
-.happy-handbook-home__grid {
-    /* eslint-disable-next-line happy-layout/use-flex-layout -- Tile columns align across rows, including a partially filled last row. */
-    display: grid;
-    /* At most three across: a column is never narrower than a third of the grid. */
-    grid-template-columns: repeat(auto-fill, minmax(max(256px, calc((100% - 24px) / 3)), 1fr));
-    align-items: start;
-    gap: 12px;
-}
-
-/* A hairline tile, not a raised card: the grid reads as one surface. */
-.happy-handbook-tile {
+.happy-handbook-home__sections {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    box-sizing: border-box;
-    min-width: 0;
-    padding: 8px;
-    border: 1px solid var(--divider);
-    border-radius: 12px;
-    background: var(--surface);
+    gap: 24px;
 }
 
-.happy-handbook-tile__header {
+.happy-handbook-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* The section's name on the column's own ground, over its list. */
+.happy-handbook-section__header {
     display: flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    height: 32px;
-    padding-inline-start: 8px;
-}
-
-.happy-handbook-tile__icon {
-    flex: none;
+    height: 28px;
+    padding-inline: 4px 0;
     color: var(--text-secondary);
 }
 
-.happy-handbook-tile__name {
-    flex: 1 1 auto;
+.happy-handbook-section__icon {
+    flex: none;
+}
+
+.happy-handbook-section__name {
+    flex: 0 1 auto;
     min-width: 0;
     margin: 0;
     overflow: hidden;
-    font-size: 14px;
+    color: var(--text);
+    font-size: 13px;
     font-weight: 600;
     line-height: 20px;
     text-overflow: ellipsis;
@@ -130,51 +122,49 @@
 }
 
 /* The private folder says who reads it, in the muted voice beside its name. */
-.happy-handbook-tile__caption {
-    margin-inline-start: 8px;
-    color: var(--text-secondary);
+.happy-handbook-section__caption {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
     font-size: 12px;
-    font-weight: 400;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-/* A category's count wears the header's weight; it hides for the menu as a row's does. */
-.happy-handbook-tile__header .happy-handbook-tile__count {
-    opacity: 1;
+.happy-handbook-section__count {
+    flex: none;
+    margin-inline-start: auto;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
 }
 
-.happy-handbook-tile__header:hover .happy-handbook-tree__menu,
-.happy-handbook-tile__header:focus-within .happy-handbook-tree__menu {
-    visibility: visible;
-}
-
-.happy-handbook-tile__header:hover .happy-handbook-tree__count,
-.happy-handbook-tile__header:focus-within .happy-handbook-tree__count {
+/* The menu holds its place at rest, so showing it moves nothing. */
+.happy-handbook-section__header .happy-handbook-tree__menu {
+    flex: none;
     visibility: hidden;
 }
 
-.happy-handbook-tile__empty {
-    margin: 0;
-    padding: 4px 8px 8px 28px;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
+.happy-handbook-section__header:hover .happy-handbook-tree__menu,
+.happy-handbook-section__header:focus-within .happy-handbook-tree__menu {
+    visibility: visible;
 }
 
-.happy-handbook-tile__more {
-    align-self: flex-start;
-    margin: 0;
-    padding: 4px 8px 4px 28px;
-    border: 0;
-    background: none;
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: 12px;
-    line-height: 16px;
-    cursor: pointer;
+.happy-handbook-section__list,
+.happy-handbook-section__empty {
+    box-sizing: border-box;
+    padding: 4px;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    background: var(--surface);
 }
 
-.happy-handbook-tile__more:hover {
-    color: var(--text);
+.happy-handbook-section__empty {
+    margin: 0;
+    padding: 12px 16px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
 }
 
 /* ---- Tree -------------------------------------------------------------- */
@@ -198,8 +188,13 @@
     align-items: center;
     box-sizing: border-box;
     min-width: 0;
-    height: 28px;
-    border-radius: 6px;
+    min-height: 32px;
+    border-radius: 8px;
+}
+
+/* A page's row is one title line, or two with its description. */
+.happy-handbook-tree__row[data-kind="item"] {
+    min-height: 40px;
 }
 
 .happy-handbook-tree__row:hover {
@@ -209,14 +204,14 @@
 .happy-handbook-tree__button {
     display: flex;
     flex: 1 1 auto;
-    align-items: center;
-    gap: 6px;
+    align-items: flex-start;
+    align-self: stretch;
+    gap: 8px;
     min-width: 0;
-    height: 100%;
     margin: 0;
-    padding: 0 0 0 4px;
+    padding: 6px 0 6px 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     background: none;
     color: inherit;
     font: inherit;
@@ -227,7 +222,6 @@
 }
 
 .happy-handbook-tree__button:focus-visible,
-.happy-handbook-tile__more:focus-visible,
 .happy-handbook-result:focus-visible,
 .happy-handbook-move__row:focus-visible,
 .happy-handbook-breadcrumb__home:focus-visible,
@@ -236,11 +230,17 @@
     outline-offset: -2px;
 }
 
+/* Glyphs stand on the title's 20px line, however many lines follow it. */
 .happy-handbook-tree__chevron,
 .happy-handbook-tree__chevron-lane {
     flex: none;
     width: 12px;
+    height: 20px;
     color: var(--text-secondary);
+}
+
+.happy-handbook-tree__row[data-kind="folder"] .happy-handbook-tree__button {
+    align-items: center;
 }
 
 .happy-handbook-tree__chevron {
@@ -253,18 +253,42 @@
 
 .happy-handbook-tree__glyph {
     flex: none;
+    margin-block: 3px;
     color: var(--text-secondary);
+}
+
+.happy-handbook-tree__row[data-kind="folder"] .happy-handbook-tree__glyph {
+    margin-block: 0;
+}
+
+.happy-handbook-tree__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-handbook-tree__description {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .happy-handbook-tree__label {
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .happy-handbook-tree__row[data-kind="folder"] .happy-handbook-tree__label {
+    font-size: 13px;
     color: var(--text-secondary);
 }
 
@@ -280,8 +304,8 @@
     justify-content: flex-end;
     gap: 6px;
     min-width: 28px;
-    height: 28px;
-    padding-inline-end: 8px;
+    min-height: 28px;
+    padding-inline: 8px;
     box-sizing: border-box;
 }
 
@@ -314,15 +338,30 @@
     color: var(--text-secondary);
 }
 
-.happy-handbook-tree__star,
 .happy-handbook-tree__security {
     color: var(--text-secondary);
+}
+
+/* What agents are given about a page, said in words beside it. */
+.happy-handbook-tree__badge {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding-inline: 6px;
+    border-radius: 999px;
+    background: var(--surface-pressed);
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
 }
 
 .happy-handbook-tree__empty {
     display: flex;
     align-items: center;
-    height: 28px;
+    height: 32px;
     color: var(--text-secondary);
     font-size: 12px;
 }

@@ -20,9 +20,6 @@ import {
     type HappyAgentHandbookListRow,
 } from "./handbookTree";
 
-/** A tile lists at most this many of its own rows before "N more". */
-const TILE_ROWS = 6;
-
 const PAGE_HERE = "page";
 const FOLDER_HERE = "folder";
 const FOLDER_EDIT = "edit";
@@ -53,10 +50,11 @@ export interface HappyAgentHandbookHomeProps extends HappyAgentHandbookHomeActio
 
 /**
  * The handbook's home: a search over every page's title, description and
- * folder path, then each category as a tile holding a small tree of its
- * folders and pages, and the pages filed nowhere in a last, unnamed tile.
- * A folder opens in place; a tile lists its first rows and keeps the rest
- * behind "N more", so no tile becomes a long list.
+ * folder path, then the handbook read down the column as sections. The pages
+ * filed in no folder come first, each category after them as its own
+ * section, and the reader's private folder last. A section is a hairline
+ * list whose rows name a page with its description under it, so the home
+ * reads like the handbook agents are given; a folder opens in place.
  */
 export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
     const [expanded, setExpanded] = useState<ReadonlySet<string>>(
@@ -73,6 +71,9 @@ export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
     const searching = props.search.trim().length > 0 || props.agentDraftsOnly;
     const agentDrafts = [...props.tree.items.values()].flat().filter(handbookAgentDraft).length;
     const empty = categories.length === 0 && unfiled.length === 0;
+    // The team's handbook leads; the reader's own folder closes it.
+    const team = categories.filter((category) => !handbookPrivateRoot(category));
+    const privateRoots = categories.filter(handbookPrivateRoot);
     const words = t().content.handbook;
     return (
         <div className="happy-handbook-home" data-happy-desktop-ui="handbook-home">
@@ -126,26 +127,28 @@ export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
             ) : searching ? (
                 <SearchResults {...props} />
             ) : (
-                <div className="happy-handbook-home__grid" data-testid="happy-handbook-grid">
-                    {categories.map((category) => (
-                        <Tile
+                <div className="happy-handbook-home__sections" data-testid="happy-handbook-grid">
+                    {unfiled.length === 0 ? null : (
+                        <Section
+                            actions={props}
+                            expanded={expanded}
+                            folder={null}
+                            onToggle={toggle}
+                            titled={team.length > 0 || privateRoots.length > 0}
+                            tree={props.tree}
+                        />
+                    )}
+                    {[...team, ...privateRoots].map((category) => (
+                        <Section
                             actions={props}
                             expanded={expanded}
                             folder={category}
                             key={category.id}
                             onToggle={toggle}
+                            titled
                             tree={props.tree}
                         />
                     ))}
-                    {unfiled.length === 0 ? null : (
-                        <Tile
-                            actions={props}
-                            expanded={expanded}
-                            folder={null}
-                            onToggle={toggle}
-                            tree={props.tree}
-                        />
-                    )}
                 </div>
             )}
         </div>
@@ -225,64 +228,63 @@ function FolderMenu(props: {
     );
 }
 
-/** One category's tile, or the unnamed tile of pages filed nowhere when `folder` is null. */
-function Tile(props: {
+/**
+ * One category's section, or the pages filed nowhere when `folder` is null:
+ * its name over a hairline list of its folders and pages. The pages filed
+ * nowhere go unnamed while nothing else is on the home.
+ */
+function Section(props: {
     readonly tree: HandbookTree;
     readonly folder: HappyAgentHandbookFolderView | null;
+    readonly titled: boolean;
     readonly expanded: ReadonlySet<string>;
     readonly onToggle: (folderId: string) => void;
     readonly actions: HappyAgentHandbookHomeActions;
 }) {
-    const [all, setAll] = useState(false);
     const folder = props.folder;
     const folderId = folder?.id ?? null;
     const subfolders = folderId === null ? [] : (props.tree.children.get(folderId) ?? []);
     const items = props.tree.items.get(folderId) ?? [];
-    const rows = subfolders.length + items.length;
-    const shown = all ? rows : Math.min(rows, TILE_ROWS);
     const count = folder === null ? items.length : (props.tree.counts.get(folder.id) ?? 0);
     const privateRoot = folder !== null && handbookPrivateRoot(folder);
     const words = t().content.handbook;
     return (
         <section
             aria-label={folder?.name ?? words.unfiled}
-            className="happy-handbook-tile"
+            className="happy-handbook-section"
             data-happy-desktop-ui="handbook-tile"
             data-private={privateRoot ? "true" : undefined}
             data-testid="happy-handbook-tile"
         >
-            {folder === null ? null : (
-                <header className="happy-handbook-tile__header">
+            {props.titled ? (
+                <header className="happy-handbook-section__header">
                     <Ionicon
-                        className="happy-handbook-tile__icon"
-                        name={handbookCategoryIcon(folder)}
-                        size={16}
+                        className="happy-handbook-section__icon"
+                        name={folder === null ? "document-text-outline" : handbookCategoryIcon(folder)}
+                        size={14}
                     />
-                    <h2 className="happy-handbook-tile__name">
-                        {folder.name}
-                        {privateRoot ? (
-                            <span className="happy-handbook-tile__caption">{words.onlyYou}</span>
-                        ) : null}
+                    <h2 className="happy-handbook-section__name">
+                        {folder?.name ?? words.unfiled}
                     </h2>
-                    {/* The same slot as its rows' counts, so every count stands in one column. */}
-                    <span className="happy-handbook-tree__trailing">
-                        <span
-                            aria-label={words.pages({ count })}
-                            className="happy-handbook-tree__count happy-handbook-tile__count"
-                        >
-                            {count}
-                        </span>
-                        {organizable(props.actions, folder) ? (
-                            <FolderMenu actions={props.actions} folder={folder} tree={props.tree} />
-                        ) : null}
+                    {privateRoot ? (
+                        <span className="happy-handbook-section__caption">{words.onlyYou}</span>
+                    ) : null}
+                    <span
+                        aria-label={words.pages({ count })}
+                        className="happy-handbook-section__count"
+                    >
+                        {count}
                     </span>
+                    {folder !== null && organizable(props.actions, folder) ? (
+                        <FolderMenu actions={props.actions} folder={folder} tree={props.tree} />
+                    ) : null}
                 </header>
-            )}
-            {rows === 0 ? (
-                <p className="happy-handbook-tile__empty">{words.nothingHere}</p>
+            ) : null}
+            {subfolders.length + items.length === 0 ? (
+                <p className="happy-handbook-section__empty">{words.nothingHere}</p>
             ) : (
-                <ul className="happy-handbook-tree">
-                    {subfolders.slice(0, shown).map((child) => (
+                <ul className="happy-handbook-tree happy-handbook-section__list">
+                    {subfolders.map((child) => (
                         <FolderRow
                             actions={props.actions}
                             depth={0}
@@ -293,7 +295,7 @@ function Tile(props: {
                             tree={props.tree}
                         />
                     ))}
-                    {items.slice(0, Math.max(0, shown - subfolders.length)).map((item) => (
+                    {items.map((item) => (
                         <ItemRow
                             depth={0}
                             item={item}
@@ -303,15 +305,6 @@ function Tile(props: {
                     ))}
                 </ul>
             )}
-            {rows > TILE_ROWS ? (
-                <button
-                    className="happy-handbook-tile__more"
-                    onClick={() => setAll(!all)}
-                    type="button"
-                >
-                    {all ? words.showFewer : words.more({ count: rows - TILE_ROWS })}
-                </button>
-            ) : null}
         </section>
     );
 }
@@ -426,26 +419,30 @@ function ItemRow(props: {
                         name="document-text-outline"
                         size={14}
                     />
-                    <span className="happy-handbook-tree__label">
-                        {item.title.length === 0 ? t().content.untitled : item.title}
+                    <span className="happy-handbook-tree__text">
+                        <span className="happy-handbook-tree__label">
+                            {item.title.length === 0 ? t().content.untitled : item.title}
+                        </span>
+                        {item.description.length === 0 ? null : (
+                            <span className="happy-handbook-tree__description">
+                                {item.description}
+                            </span>
+                        )}
                     </span>
                 </button>
                 <span className="happy-handbook-tree__trailing">
+                    {/* Said in words: a bare glyph here read as a control. */}
                     {item.security === true ? (
-                        <Icon
-                            aria-label={words.securityDocument}
-                            className="happy-handbook-tree__security"
-                            name="shield"
-                            size={12}
-                        />
+                        <span className="happy-handbook-tree__badge">
+                            <Icon name="shield" size={12} />
+                            {words.securityDocument}
+                        </span>
                     ) : null}
                     {item.alwaysInContext ? (
-                        <Icon
-                            aria-label={words.alwaysInContext}
-                            className="happy-handbook-tree__star"
-                            name="star"
-                            size={12}
-                        />
+                        <span className="happy-handbook-tree__badge">
+                            <Icon name="star" size={12} />
+                            {words.alwaysInContext}
+                        </span>
                     ) : null}
                     {item.pending ? <HandbookFaces people={item.pendingPeople} /> : null}
                     {item.pending ? (
