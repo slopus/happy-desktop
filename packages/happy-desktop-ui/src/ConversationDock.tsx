@@ -186,6 +186,7 @@ function attachmentSizeFormat(bytes: number): string {
 function mentionSubjectOf(subject: ComposerMentionSubject): {
     icon?: IconName;
     description?: string;
+    brand?: true;
 } {
     switch (subject.kind) {
         case "file":
@@ -206,6 +207,9 @@ function mentionSubjectOf(subject: ComposerMentionSubject): {
                     return { icon: "tasks", description: "Task" };
                 case "conversation":
                     return { icon: "chat" };
+                case "channel":
+                    // The reader's own Happy wears the Happy mark, as its messages do.
+                    return { brand: true };
             }
     }
 }
@@ -219,6 +223,7 @@ function mentionsOf(composer: ComposerSnapshot): Mentionable[] {
             name: candidate.label,
             initials: candidate.label.slice(0, 1).toUpperCase(),
             ...(subject.icon ? { icon: subject.icon } : {}),
+            ...(subject.brand ? { brand: true } : {}),
             ...(candidate.subject.kind === "person"
                 ? {
                       person: true,

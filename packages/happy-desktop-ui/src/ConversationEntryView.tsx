@@ -197,6 +197,8 @@ export type ConversationEntryViewProps = {
     /** Opens or downloads one linked attachment through the owning product surface. */
     onAttachmentOpen?: (attachment: ConversationLinkedAttachment) => void;
     onMessageAction?: (id: string, action: ConversationMessageAction) => void;
+    /** Takes the reader to the message a message answers, from the line naming it. */
+    onReplyToOpen?: (messageId: string) => void;
     /** Copies the link to one message the server holds, offered on its menu. */
     onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
     /**
@@ -925,7 +927,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             textCache,
             props.people,
         );
-    const people = author?.kind === "human" ? props.people : undefined;
+    /* Among people an agent answers in a person's bubble, as the row model
+       places it (`conversationPeopleRun`). */
+    const people = props.people;
+    const agent = author?.kind === "agent" && people === undefined;
     const barWidth =
         people === undefined || rowWidth === undefined
             ? undefined
@@ -986,11 +991,11 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                                   : {}),
                           },
                       })}
-                agent={author?.kind === "agent"}
+                agent={agent}
                 {...(props.quoteSources
                     ? { quoteSource: { sources: props.quoteSources, messageId: receiptMessageId } }
                     : {})}
-                agentBubble={author?.kind === "agent" && props.agentMessages === "bubbles"}
+                agentBubble={agent && props.agentMessages === "bubbles"}
                 author={author?.displayName ?? "Unknown"}
                 {...(author ? authorAvatar(author) : {})}
                 {...((userId) =>
@@ -1018,6 +1023,20 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     : {})}
                 className={props.className}
                 {...(props.contextNote === undefined ? {} : { contextNote: props.contextNote })}
+                {...((replyTo) =>
+                    replyTo === undefined || message.deleted
+                        ? {}
+                        : {
+                              replyTo: {
+                                  author: replyTo.authorName,
+                                  excerpt: replyTo.excerpt,
+                                  ...(props.onReplyToOpen
+                                      ? {
+                                            onOpen: () => props.onReplyToOpen?.(replyTo.messageId),
+                                        }
+                                      : {}),
+                              },
+                          })(entry.replyTo)}
                 data-testid={props["data-testid"]}
                 deliveryState={entry.delivery}
                 data-greeting-starter={entry.greetingStarter ? "true" : undefined}
@@ -1244,6 +1263,7 @@ const MESSAGE_ACTIONS = {
     markUnread: { kind: "item", id: "markUnread", icon: "unread", label: "Mark unread from here" },
     edit: { kind: "item", id: "edit", icon: "edit", label: "Edit message" },
     delete: { kind: "item", id: "delete", icon: "trash", label: "Delete message", danger: true },
+    agentOpen: { kind: "item", id: "agentOpen", icon: "chat", label: "Open my Happy conversation" },
 } as const satisfies Record<ConversationMessageAction, MenuItem>;
 
 /**

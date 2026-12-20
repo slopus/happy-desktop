@@ -67,7 +67,9 @@ export function conversationInlinePage(
         const meta =
             "joined" in space
                 ? [space.joined === null ? "Membership" : space.joined ? "Joined" : "Left"]
-                : ["Space", `${space.preview ? "Draft" : "Published"} v${String(space.version)}`];
+                : space.version === null
+                  ? ["Space"]
+                  : ["Space", `${space.preview ? "Draft" : "Published"} v${String(space.version)}`];
         const glyph = <Ionicon name="layers-outline" size={20} />;
         const geometry: InlinePageGeometry = {
             placement: "card",

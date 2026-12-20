@@ -237,6 +237,7 @@ const channel = {
     lastMessageAt: time,
     memberCount: 3,
     isDefault: false,
+    agentsWorking: [],
     version: "1",
 } satisfies HappyMessagingChannel;
 const texts: readonly (readonly [string, string])[] = [
@@ -273,6 +274,10 @@ function channelSnapshotOf(list: readonly (readonly [string, string])[]) {
                 seq: index + 1,
                 authorUserId,
                 service: null,
+                agent: null,
+                replyToId: null,
+                embeds: [],
+                summonsHappy: false,
                 text,
                 mentions: [],
                 status: "active",

@@ -54,7 +54,10 @@ import {
 } from "./messagingStore.js";
 import {
     happyMessagingChannelNameFinish,
+    HAPPY_MESSAGING_AGENT_MENTION,
+    HAPPY_MESSAGING_AGENT_NAME,
     HAPPY_MESSAGING_MENTIONS_LIMIT,
+    type HappyMessagingAgentWorking,
     type HappyMessagingChannel,
     type HappyMessagingChannelId,
     type HappyMessagingMember,
@@ -76,6 +79,17 @@ const PAGE_LIMIT_MAX = 200;
 const CONFLICT_RETRIES = 3;
 /** How many people one `@` token offers. */
 const MENTION_CANDIDATES_LIMIT = 8;
+/**
+ * The candidate that summons the reader's own @happy agent, offered first: it
+ * writes the words `@happy`, and names nobody in `mentions`.
+ */
+export const HAPPY_MESSAGING_AGENT_CANDIDATE: ComposerMention = {
+    id: "happy-messaging-agent",
+    label: HAPPY_MESSAGING_AGENT_NAME,
+    detail: "Your agent",
+    subject: { kind: "agent", owner: "channel" },
+    insertion: HAPPY_MESSAGING_AGENT_MENTION,
+};
 /**
  * The control characters a message never carries: everything below a space
  * except tab and line feed, and DEL. They become spaces before it is sent.
@@ -181,6 +195,11 @@ export interface HappyMessagingChannelSnapshot {
     };
     /** The reactions of the held messages that have any, with the reader's own not yet answered. */
     readonly reactions?: ReadonlyMap<HappyMessagingMessageId, readonly HappyReactionShown[]>;
+    /**
+     * The reader's own @happy agent here, whose conversation they may open:
+     * `null` until they first summon it, and absent until the server says.
+     */
+    readonly ownAgentId?: string | null;
 }
 
 /**
@@ -340,6 +359,25 @@ function waitFor(milliseconds: number, signal: AbortSignal): Promise<void> {
         const timer = setTimeout(done, milliseconds);
         signal.addEventListener("abort", done, { once: true });
     });
+}
+
+/** Whether two lists of agents at work say the same, so the channel keeps its identity. */
+function agentsWorkingSame(
+    left: readonly HappyMessagingAgentWorking[],
+    right: readonly HappyMessagingAgentWorking[],
+): boolean {
+    return (
+        left.length === right.length &&
+        left.every((working, index) => {
+            const other = right[index]!;
+            return (
+                working.agentId === other.agentId &&
+                working.ownerUserId === other.ownerUserId &&
+                working.since === other.since &&
+                working.replyToId === other.replyToId
+            );
+        })
+    );
 }
 
 /** The active `@` token at the end of a draft, as the composer reads it. */
@@ -636,6 +674,8 @@ export function happyMessagingChannelStoreCreate(
         if (query === undefined) return NO_MENTIONS;
         const needle = query.toLowerCase();
         const next: ComposerMention[] = [];
+        if (HAPPY_MESSAGING_AGENT_CANDIDATE.label.toLowerCase().includes(needle))
+            next.push(HAPPY_MESSAGING_AGENT_CANDIDATE);
         for (const member of snapshot.members) {
             if (member.userId === snapshot.viewerId) continue;
             const person = snapshot.people.get(member.userId);
@@ -759,6 +799,7 @@ export function happyMessagingChannelStoreCreate(
         let next: Map<HappyMessagingMessageId, HappyMessagingMessage> | undefined;
         for (const message of messages) {
             if (message.channelId !== channelId) continue;
+            if (message.agent !== null) ownAgentLearn(message.agent);
             const current = (next ?? authoritative).get(message.id);
             if (current?.version === message.version) continue;
             next ??= new Map(authoritative);
@@ -891,6 +932,46 @@ export function happyMessagingChannelStoreCreate(
     };
 
     /** Reads the channel, the reader's place in it, and how far they read. */
+    /**
+     * Takes the reader's own agent from a message it posted or its work here,
+     * which name it as the server's answer does.
+     */
+    const ownAgentLearn = (agent: { readonly agentId: string; readonly ownerUserId: string }) => {
+        if (agent.ownerUserId !== snapshot.viewerId || snapshot.ownAgentId === agent.agentId)
+            return;
+        snapshot = { ...snapshot, ownAgentId: agent.agentId };
+    };
+
+    /** Asks the server which agent here is the reader's own, once a visit. */
+    const ownAgentRead = (): void => {
+        const signal = reads.signal;
+        void happyAgentSyncRead(
+            signal,
+            async () => {
+                try {
+                    return messagingRecordOf(await deps.request("GET", `${path}/agent`));
+                } catch (error) {
+                    // A server without channel agents has no such route, and a
+                    // refusal says the same: there is none to open.
+                    if (error instanceof HappyCloudRequestRefusal) return { agentId: null };
+                    throw error;
+                }
+            },
+            () => undefined,
+        )
+            .then((answer) => {
+                if (signal.aborted || disposed || answer === undefined) return;
+                const agentId =
+                    typeof answer.agentId === "string" && answer.agentId !== ""
+                        ? answer.agentId
+                        : null;
+                // One learned from what the agent did meanwhile is newer than a null.
+                if (agentId === null && typeof snapshot.ownAgentId === "string") return;
+                if (snapshot.ownAgentId !== agentId) publish({ ownAgentId: agentId });
+            })
+            .catch(() => undefined);
+    };
+
     const channelRead = (): void => {
         if (following === undefined) return;
         if (channelReading) {
@@ -926,10 +1007,14 @@ export function happyMessagingChannelStoreCreate(
                 const membership = messagingMembershipRead(read.answer?.membership) ?? null;
                 const readState = messagingReadStateRead(read.answer?.read) ?? null;
                 const before = snapshot.channel;
+                for (const working of channel.agentsWorking) ownAgentLearn(working);
                 snapshot = {
                     ...snapshot,
+                    // Who is at work changes without the channel's version.
                     channel:
-                        before !== undefined && before.version === channel.version
+                        before !== undefined &&
+                        before.version === channel.version &&
+                        agentsWorkingSame(before.agentsWorking, channel.agentsWorking)
                             ? before
                             : channel,
                     membership,
@@ -1036,11 +1121,18 @@ export function happyMessagingChannelStoreCreate(
         });
         channelRead();
         forwardRead(ordered.length > 0);
+        ownAgentRead();
         void (async () => {
             let greeted = false;
             for await (const input of deps.sync.follow({
                 signal: active.signal,
-                events: [...HAPPY_MESSAGING_EVENT_TYPES, "messaging.reactions.updated"],
+                // `messaging.agent_working` says an agent here started or
+                // stopped; the channel read after it says who is at work.
+                events: [
+                    ...HAPPY_MESSAGING_EVENT_TYPES,
+                    "messaging.reactions.updated",
+                    "messaging.agent_working",
+                ],
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -1587,6 +1679,7 @@ export function happyMessagingChannelStoreCreate(
                 message === undefined ||
                 message.status === "deleted" ||
                 message.service !== null ||
+                message.agent !== null ||
                 message.authorUserId !== snapshot.viewerId
             )
                 return;
@@ -1645,7 +1738,7 @@ export function happyMessagingChannelStoreCreate(
                     entry.seq >= message.seq &&
                     entry.status === "active" &&
                     entry.service === null &&
-                    entry.authorUserId !== viewerId,
+                    (entry.agent !== null || entry.authorUserId !== viewerId),
             );
             readTake({
                 ...read,

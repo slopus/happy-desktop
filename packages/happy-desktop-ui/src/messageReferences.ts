@@ -151,6 +151,11 @@ export interface MessageReferences {
      * has been read and while the reader may open it. Absent, no card is drawn.
      */
     artifactPreview?(reference: HappyReference): MessageArtifactPreview | undefined;
+    /**
+     * Draws `@happy`, the words that summon a channel member's own agent, as a
+     * tag wherever a message says it. Only a channel's messages set it.
+     */
+    readonly agentMention?: true;
 }
 
 /** What a link to one message reads as when its writer gave it no words. */

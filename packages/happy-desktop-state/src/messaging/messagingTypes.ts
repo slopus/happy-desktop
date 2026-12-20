@@ -1,6 +1,11 @@
+import type { HappyAgentArtifactId, HappyAgentArtifactType } from "../artifacts/artifactTypes.js";
+import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+
 /**
  * Happy Messaging: channels, private channels, and direct messages among the
- * people on a Happy Cloud server. Agents take no part in them.
+ * people on a Happy Cloud server. Each member also has their own @happy agent
+ * in every one of them, which writes only when its member summons it with
+ * `@happy` (happy-cluster `docs/channel-agents.md`).
  *
  * These are the client's own shapes for the server's `/v0/messaging` routes.
  * The wire is read once, at the boundary in `messagingRead.ts`; everything
@@ -55,8 +60,53 @@ export interface HappyMessagingChannel {
     readonly memberCount: number;
     /** The server's default channel, which everyone joins on arrival. */
     readonly isDefault: boolean;
+    /** The members' @happy agents answering someone here right now; empty on a server without them. */
+    readonly agentsWorking: readonly HappyMessagingAgentWorking[];
     readonly version: string;
 }
+
+/** A member's own @happy agent in one channel: who it is and whom it acts for. */
+export interface HappyMessagingAgent {
+    readonly agentId: string;
+    /** The member it acts for, and the only one who may open its conversation. */
+    readonly ownerUserId: string;
+}
+
+/** A member's @happy agent at work on what someone asked it here. */
+export interface HappyMessagingAgentWorking extends HappyMessagingAgent {
+    /** When it started, in epoch milliseconds. */
+    readonly since: number;
+    /** The message it is answering, when the server says. */
+    readonly replyToId: HappyMessagingMessageId | null;
+}
+
+/** A picture a Gen UI card in a message shows, by the `media/<n>` its document names it with. */
+export interface HappyMessagingGenUiMedia {
+    readonly index: number;
+    /** Its bytes, from the channel's file route, as an attachment's are. */
+    readonly digest: HappyMessagingFileDigest;
+    readonly width: number;
+    readonly height: number;
+}
+
+/** Something an @happy agent's message shows beside its words. */
+export type HappyMessagingEmbed =
+    | {
+          readonly type: "artifact";
+          readonly artifactId: HappyAgentArtifactId;
+          /** The version it posted; `null` for the latest, followed as it changes. */
+          readonly version: number | null;
+          /** Its title when posted. */
+          readonly title: string;
+          readonly artifactType: HappyAgentArtifactType;
+      }
+    | { readonly type: "space"; readonly spaceId: string; readonly title: string }
+    /** A card drawn from its compiled document, display only: its actions and forms do nothing here. */
+    | {
+          readonly type: "genui";
+          readonly document: ConversationGenUiDocument;
+          readonly media: readonly HappyMessagingGenUiMedia[];
+      };
 
 export interface HappyMessagingMember {
     readonly userId: string;
@@ -175,10 +225,21 @@ export interface HappyMessagingMessage {
     readonly id: HappyMessagingMessageId;
     readonly channelId: HappyMessagingChannelId;
     readonly seq: number;
-    /** For a service message, the person it is about, or `system` when it is about nobody. */
+    /**
+     * For a service message, the person it is about, or `system` when it is
+     * about nobody; for an agent's, the member it acts for.
+     */
     readonly authorUserId: string;
     /** What the server posted it about; `null` for a message somebody wrote. */
     readonly service: HappyMessagingService | null;
+    /** The member's @happy agent that posted it; `null` for anything else. */
+    readonly agent: HappyMessagingAgent | null;
+    /** The message it answers, when it answers one. */
+    readonly replyToId: HappyMessagingMessageId | null;
+    /** What it shows beside its words, in order: an agent's artifacts, Spaces, and cards. */
+    readonly embeds: readonly HappyMessagingEmbed[];
+    /** Its text summoned its writer's @happy agent; never on an agent's or a service message. */
+    readonly summonsHappy: boolean;
     /**
      * Markdown; mentions are `happy://users/…` links. Empty once deleted. A
      * service message's is the plain sentence any client can show for it.
@@ -208,6 +269,45 @@ export interface HappyMessagingChannelDraft {
     readonly visibility: HappyMessagingVisibility;
     /** People put in it at once, besides the reader. */
     readonly userIds: readonly string[];
+}
+
+/**
+ * What an @happy agent's message is called wherever its author is named: its
+ * member's agent is "Happy", whoever it acts for.
+ */
+export const HAPPY_MESSAGING_AGENT_NAME = "Happy";
+
+/**
+ * The words that summon the writer's @happy agent, as the server reads them:
+ * `@happy` standing alone, in any case. A message names it as text; nothing
+ * else marks it.
+ */
+export const HAPPY_MESSAGING_AGENT_MENTION = "@happy";
+
+/**
+ * Where text says `@happy` the way the server reads a summons
+ * (`(?i)(^|[^\w@.])@happy\b`), as the offset and length of each, in order.
+ */
+export function happyMessagingAgentMentions(
+    text: string,
+): readonly { readonly index: number; readonly length: number }[] {
+    if (!/@happy/iu.test(text)) return [];
+    return [...text.matchAll(/(?<![\p{L}\p{N}_@.])@happy(?![\p{L}\p{N}_])/giu)].map((match) => ({
+        index: match.index,
+        length: match[0].length,
+    }));
+}
+
+/**
+ * Who a message's author line names: "Happy" for an agent's, the person
+ * otherwise, or "Someone" when they are not known.
+ */
+export function happyMessagingAuthorName(
+    message: Pick<HappyMessagingMessage, "agent" | "authorUserId">,
+    people: ReadonlyMap<string, HappyMessagingPerson>,
+): string {
+    if (message.agent !== null) return HAPPY_MESSAGING_AGENT_NAME;
+    return people.get(message.authorUserId)?.name ?? "Someone";
 }
 
 /** Whether a channel is unread: a count says how much, a mark only that it is. */

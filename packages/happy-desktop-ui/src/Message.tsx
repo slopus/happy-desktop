@@ -186,6 +186,13 @@ export function MessageMediaItem(props: {
     );
 }
 export type MessageDeliveryState = "failed" | "pending_steering" | "sending" | "sent";
+/** The message a message answers, as `Message` names it over its words. */
+export type MessageReplyTo = {
+    readonly author: string;
+    /** Its words on one line, or what stands for them. */
+    readonly excerpt: string;
+    onOpen?(): void;
+};
 /**
  * How a person's message stands among other people's, as a messenger draws a
  * group. The row pads toward its run: close to a neighbour of the same
@@ -288,6 +295,12 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      * carries one.
      */
     contextNote?: string;
+    /**
+     * The message this one answers, as a quiet line over its words: who wrote
+     * it and how it begins, on one line. With `onOpen` the line takes the
+     * reader to it. It is the same height as `contextNote`'s line.
+     */
+    replyTo?: MessageReplyTo;
     /** Compact optional action placed in the author metadata before the time. */
     metaAccessory?: ReactNode;
     /**
@@ -562,6 +575,7 @@ export function Message(props: MessageProps) {
         "linkPreview",
         "compact",
         "contextNote",
+        "replyTo",
         "deliveryState",
         "emptyText",
         "generationStatus",
@@ -617,6 +631,13 @@ export function Message(props: MessageProps) {
        their hover metadata inline after the body instead of repeating identity. */
     const showIncomingMeta = () => !local.own && !grouped() && !peerIncoming;
     const authorActionLabel = () => `View ${local.author}’s profile`;
+    /* Among people the standing fact rides the name's own line, after it. */
+    const peerNote =
+        peerIncoming && local.contextNote ? (
+            <span className="happy-message__peer-note" data-happy-desktop-ui="message-peer-note">
+                {local.contextNote}
+            </span>
+        ) : null;
     const peerName =
         peerIncoming && local.peer?.name !== undefined ? (
             local.onAuthorSelect ? (
@@ -629,6 +650,7 @@ export function Message(props: MessageProps) {
                     type="button"
                 >
                     {local.author}
+                    {peerNote}
                 </button>
             ) : (
                 <span
@@ -637,13 +659,16 @@ export function Message(props: MessageProps) {
                     data-tone={local.peer.name}
                 >
                     {local.author}
+                    {peerNote}
                 </span>
             )
         ) : null;
     /* The conversation's own agent wears the Happy logo; a bot keeps the picture
        its Happy Agent gives it. */
     const happyAgent = () =>
-        local.agent && local.brandAvatar === true && local.imageUrl === undefined;
+        (local.agent || local.peer !== undefined) &&
+        local.brandAvatar === true &&
+        local.imageUrl === undefined;
     const renderAvatar = (size: AvatarSize) =>
         local.imageMark ? (
             <img
@@ -660,7 +685,7 @@ export function Message(props: MessageProps) {
                 placeholderSeed={happyAgent() ? undefined : local.placeholderSeed}
                 size={size}
                 tone={local.tone}
-                type={local.agent ? "agent" : "human"}
+                type={local.agent || happyAgent() ? "agent" : "human"}
             />
         );
     const renderDanglingAvatar = () =>
@@ -1076,7 +1101,8 @@ export function Message(props: MessageProps) {
                     is a fact about, not inside the hover metadata: it is read
                     before the body, once, and it does not appear and disappear
                     with the pointer. */}
-                {(showIncomingIdentity() || (peerIncoming && local.peer?.opens)) &&
+                {(showIncomingIdentity() ||
+                    (peerIncoming && local.peer?.opens && local.peer.name === undefined)) &&
                 local.contextNote ? (
                     <span
                         className="happy-message__context-note"
@@ -1085,6 +1111,7 @@ export function Message(props: MessageProps) {
                         {local.contextNote}
                     </span>
                 ) : null}
+                {local.replyTo ? <MessageReplyLine replyTo={local.replyTo} /> : null}
                 {ownBubbleLine ? (
                     <div
                         className="happy-message__bubble-line"
@@ -1227,6 +1254,38 @@ export function Message(props: MessageProps) {
                 ) : null}
             </div>
         </div>
+    );
+}
+/**
+ * The line over a message that answers another: a reply glyph, the other
+ * message's author, and how it begins, cut to one line. It opens that message
+ * where `onOpen` is given, and is quiet text otherwise.
+ */
+function MessageReplyLine(props: { readonly replyTo: MessageReplyTo }) {
+    const { replyTo } = props;
+    const content = (
+        <>
+            <span aria-hidden="true" className="happy-message__reply-to-glyph">
+                <Icon name="reply" size={12} />
+            </span>
+            <span className="happy-message__reply-to-author">{replyTo.author}</span>
+            <span className="happy-message__reply-to-excerpt">{replyTo.excerpt}</span>
+        </>
+    );
+    return replyTo.onOpen ? (
+        <button
+            aria-label={`Replying to ${replyTo.author}: ${replyTo.excerpt}. Show that message`}
+            className="happy-message__reply-to"
+            data-happy-desktop-ui="message-reply-to"
+            onClick={() => replyTo.onOpen?.()}
+            type="button"
+        >
+            {content}
+        </button>
+    ) : (
+        <span className="happy-message__reply-to" data-happy-desktop-ui="message-reply-to">
+            {content}
+        </span>
     );
 }
 export type MessageListProps = {

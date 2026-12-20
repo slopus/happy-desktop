@@ -1,6 +1,13 @@
+import { happyAgentArtifactTypeProject } from "../artifacts/artifactProject.js";
+import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
+import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
 import type {
+    HappyMessagingAgent,
+    HappyMessagingAgentWorking,
     HappyMessagingChannel,
     HappyMessagingChannelId,
+    HappyMessagingEmbed,
+    HappyMessagingGenUiMedia,
     HappyMessagingJoinedChannel,
     HappyMessagingMember,
     HappyMessagingMembership,
@@ -96,7 +103,38 @@ export function messagingChannelRead(value: unknown): HappyMessagingChannel | un
         lastMessageAt: timeOrNullOf(channel.lastMessageAt) ?? null,
         memberCount: countOf(channel.memberCount),
         isDefault: channel.isDefault === true,
+        // A server without channel agents says nothing, and has none at work.
+        agentsWorking: messagingListOf(channel.agentsWorking).flatMap((entry) => {
+            const working = agentWorkingRead(entry);
+            return working ? [working] : [];
+        }),
         version,
+    };
+}
+
+function agentRead(value: unknown): HappyMessagingAgent | undefined {
+    const agent = messagingRecordOf(value);
+    return agent &&
+        typeof agent.agentId === "string" &&
+        agent.agentId !== "" &&
+        typeof agent.ownerUserId === "string" &&
+        agent.ownerUserId !== ""
+        ? { agentId: agent.agentId, ownerUserId: agent.ownerUserId }
+        : undefined;
+}
+
+/** One of a channel's `agentsWorking`, or of a `messaging.agent_working` event. */
+export function agentWorkingRead(value: unknown): HappyMessagingAgentWorking | undefined {
+    const agent = agentRead(value);
+    if (agent === undefined) return undefined;
+    const fields = messagingRecordOf(value)!;
+    return {
+        ...agent,
+        since: timeOf(fields.since) ?? 0,
+        replyToId:
+            typeof fields.replyToId === "string" && fields.replyToId !== ""
+                ? (fields.replyToId as HappyMessagingMessageId)
+                : null,
     };
 }
 
@@ -244,6 +282,56 @@ export function messagingFileRead(
     return undefined;
 }
 
+function genUiMediaRead(value: unknown): HappyMessagingGenUiMedia | undefined {
+    const media = messagingRecordOf(value);
+    const shape = media && dimensions(media);
+    return media && shape && whole(media.index) && messagingDigestValid(media.digest)
+        ? { index: media.index, digest: media.digest, ...shape }
+        : undefined;
+}
+
+/** One of an agent's message's `embeds`; one this client does not know, or a malformed one, is left out. */
+function embedRead(value: unknown): HappyMessagingEmbed | undefined {
+    const embed = messagingRecordOf(value);
+    switch (embed?.type) {
+        case "artifact": {
+            const { artifactId, version, title, artifactKind } = embed;
+            if (typeof artifactId !== "string" || artifactId === "") return undefined;
+            return {
+                type: "artifact",
+                artifactId: artifactId as HappyAgentArtifactId,
+                version: whole(version) && version > 0 ? version : null,
+                title: typeof title === "string" ? title : "",
+                artifactType: happyAgentArtifactTypeProject(
+                    typeof artifactKind === "string" ? artifactKind : "",
+                ),
+            };
+        }
+        case "space":
+            return typeof embed.spaceId === "string" && embed.spaceId !== ""
+                ? {
+                      type: "space",
+                      spaceId: embed.spaceId,
+                      title: typeof embed.title === "string" ? embed.title : "",
+                  }
+                : undefined;
+        case "genui": {
+            // The compiled document is drawn by the Gen UI renderer, which checks it there.
+            const document = messagingRecordOf(embed.document);
+            if (document === undefined) return undefined;
+            return {
+                type: "genui",
+                document: document as unknown as ConversationGenUiDocument,
+                media: messagingListOf(embed.media).flatMap((entry) => {
+                    const media = genUiMediaRead(entry);
+                    return media ? [media] : [];
+                }),
+            };
+        }
+    }
+    return undefined;
+}
+
 /** A message's `service`, for one the server marks `kind: "service"`. */
 function serviceRead(value: unknown): HappyMessagingService {
     const service = messagingRecordOf(value);
@@ -267,6 +355,9 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
     const version = versionOf(message.version);
     if (version === undefined) return undefined;
     const deleted = message.status === "deleted";
+    // A server older than channel agents sends none of their fields.
+    const agent = message.kind === "agent" ? agentRead(message.agent) : undefined;
+    if (message.kind === "agent" && agent === undefined) return undefined;
     return {
         id: message.id as HappyMessagingMessageId,
         channelId: message.channelId as HappyMessagingChannelId,
@@ -274,6 +365,18 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
         authorUserId: message.authorUserId,
         // A server older than service messages sends no `kind`; all of its are written.
         service: message.kind === "service" ? serviceRead(message.service) : null,
+        agent: agent ?? null,
+        replyToId:
+            typeof message.replyToId === "string" && message.replyToId !== ""
+                ? (message.replyToId as HappyMessagingMessageId)
+                : null,
+        embeds: deleted
+            ? []
+            : messagingListOf(message.embeds).flatMap((entry) => {
+                  const embed = embedRead(entry);
+                  return embed ? [embed] : [];
+              }),
+        summonsHappy: message.kind !== "agent" && message.summonsHappy === true,
         text: deleted || typeof message.text !== "string" ? "" : message.text,
         mentions: stringsOf(message.mentions),
         attachments: deleted

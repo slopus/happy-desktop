@@ -127,9 +127,15 @@ function peopleRunContinues(entries: readonly ConversationEntry[], index: number
 export function conversationPeopleRun(
     entries: readonly ConversationEntry[],
     index: number,
+    /**
+     * Agents' messages stand in runs too: in a conversation among people, a
+     * member's own @happy agent answers there as one of them, in a bubble.
+     */
+    agents = false,
 ): ConversationPeopleRun | undefined {
     const entry = entries[index];
-    if (entry?.kind !== "message" || entry.message.sender?.kind !== "human") return undefined;
+    const sender = entry?.kind === "message" ? entry.message.sender : undefined;
+    if (sender?.kind !== "human" && !(agents && sender?.kind === "agent")) return undefined;
     return {
         opens: !peopleRunContinues(entries, index),
         closes: !peopleRunContinues(entries, index + 1),

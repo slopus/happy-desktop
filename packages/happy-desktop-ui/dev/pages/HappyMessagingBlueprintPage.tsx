@@ -1,11 +1,16 @@
 import { useState, type ReactNode } from "react";
 import {
+    HAPPY_MESSAGING_AGENT_CANDIDATE,
+    type ConversationGenUiDocument,
+    type HappyAgentArtifactId,
     type HappyCall,
     type HappyCallId,
     type HappyCallParticipantId,
     type HappyCallRecordingState,
+    type HappyMessagingAgent,
     type HappyMessagingChannel,
     type HappyMessagingChannelId,
+    type HappyMessagingEmbed,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
     type HappyMessagingFileDigest,
@@ -46,6 +51,8 @@ import {
     type HappyAgentUserProfileView,
 } from "../../src/pages/people/HappyAgentUserProfilePage";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { MentionPicker } from "../../src/Composer";
+import type { ConversationInlinePages } from "../../src/conversationInlinePages";
 
 export const componentNumber = "P-066";
 
@@ -81,12 +88,17 @@ const channel = {
     lastMessageAt: time,
     memberCount: 4,
     isDefault: false,
+    agentsWorking: [],
     version: "1",
 } satisfies HappyMessagingChannel;
 
 type FixtureMessage = {
     readonly authorUserId: string;
     readonly service?: HappyMessagingService;
+    readonly agent?: HappyMessagingAgent;
+    readonly replyToId?: HappyMessagingMessageId;
+    readonly embeds?: readonly HappyMessagingEmbed[];
+    readonly summonsHappy?: boolean;
     readonly text: string;
     readonly mentions?: readonly string[];
     readonly attachments?: readonly HappyMessagingFile[];
@@ -103,6 +115,10 @@ function messagesOf(list: readonly FixtureMessage[]): HappyMessagingChannelSnaps
             seq: index + 1,
             authorUserId: message.authorUserId,
             service: message.service ?? null,
+            agent: message.agent ?? null,
+            replyToId: message.replyToId ?? null,
+            embeds: message.deleted ? [] : [...(message.embeds ?? [])],
+            summonsHappy: message.summonsHappy ?? false,
             text: message.deleted ? "" : message.text,
             mentions: [...(message.mentions ?? [])],
             status: message.deleted ? "deleted" : "active",
@@ -610,12 +626,139 @@ function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: 
     );
 }
 
+/* ---- @happy agents --------------------------------------------------- */
+/* Each member has their own Happy here: Ada's and Remy's answer them in the
+   channel, under the name Happy and the member they act for. */
+const adaAgent = { agentId: "agent-ada-design", ownerUserId: "u-ada" } as const;
+const remyAgent = { agentId: "agent-remy-design", ownerUserId: "u-remy" } as const;
+const agentArtifactId = "art-design-review" as HappyAgentArtifactId;
+const agentGenUiDocument = {
+    genuiRender: 1,
+    compiler: "1.0.0",
+    root: "root",
+    fallback: "Sidebar review: 3 open, 5 done.",
+    elements: {
+        root: { type: "box", props: { gap: "blocks" }, children: ["title", "pic", "actions"] },
+        title: {
+            type: "text",
+            props: { role: "heading", spans: [{ text: "Sidebar review: 3 open, 5 done" }] },
+        },
+        pic: {
+            type: "image",
+            props: {
+                file: "media/0",
+                width: 1280,
+                height: 800,
+                thumbhash: fixtureThumb,
+                alt: "The new sidebar",
+                shape: "landscape",
+                role: "figure",
+            },
+        },
+        actions: { type: "box", props: { role: "actions", direction: "row" }, children: ["open"] },
+        open: {
+            type: "button",
+            props: { label: "Open board", action: { type: "message", text: "Open the board" } },
+        },
+    },
+} as unknown as ConversationGenUiDocument;
+const agentMessages = messagesOf([
+    { authorUserId: "u-jamie", text: "The sidebar rows are in. Notes are on the board." },
+    {
+        authorUserId: "u-ada",
+        text: "@happy can you sum up what is still open on the sidebar review?",
+        summonsHappy: true,
+    },
+    {
+        authorUserId: "u-ada",
+        agent: adaAgent,
+        replyToId: "design-message-1" as HappyMessagingMessageId,
+        text: "Three things are still open:\n\n1. **Badges** read heavy next to the date.\n2. The unread pill needs a quieter tint.\n3. Hidden direct messages have no way back yet.\n\nI put the details in the review.",
+        embeds: [
+            {
+                type: "artifact",
+                artifactId: agentArtifactId,
+                version: null,
+                title: "Sidebar review",
+                artifactType: "markdown",
+            },
+        ],
+    },
+    {
+        authorUserId: "u-remy",
+        text: "Nice. @Happy, how does it look as a board?",
+        summonsHappy: true,
+    },
+    {
+        authorUserId: "u-remy",
+        agent: remyAgent,
+        replyToId: "design-message-3" as HappyMessagingMessageId,
+        text: "Here it is, and the Space the team tracks it in.",
+        embeds: [
+            {
+                type: "genui",
+                document: agentGenUiDocument,
+                media: [{ index: 0, digest: fixturePhoto.digest, width: 1280, height: 800 }],
+            },
+            { type: "space", spaceId: "spcdesignboard0000000001", title: "Design board" },
+        ],
+    },
+    { authorUserId: "u-jamie", text: "@happy what changed in the badges since Tuesday?" },
+]);
+const agentChannel: HappyMessagingChannelSnapshot = {
+    ...read,
+    channel: {
+        ...channel,
+        lastSeq: agentMessages.length,
+        agentsWorking: [
+            {
+                agentId: "agent-jamie-design",
+                ownerUserId: "u-jamie",
+                since: time,
+                replyToId: "design-message-5" as HappyMessagingMessageId,
+            },
+        ],
+    },
+    messages: agentMessages,
+    ownAgentId: adaAgent.agentId,
+    mentionCandidates: [
+        HAPPY_MESSAGING_AGENT_CANDIDATE,
+        ...people.slice(1, 4).map((person) => ({
+            id: person.id,
+            label: person.name,
+            subject: { kind: "person" as const },
+            insertion: `[${person.name}](happy://users/${person.id})`,
+        })),
+    ],
+};
+const agentInlinePages: ConversationInlinePages = {
+    artifacts: new Map([
+        [
+            agentArtifactId,
+            {
+                type: "ready",
+                title: "Sidebar review",
+                status: "active",
+                artifactType: "markdown",
+                latestVersion: 2,
+                thumbnail: null,
+            },
+        ],
+    ]),
+    artifactsRequest: noop,
+    artifactOpen: noop,
+    spaceOpen: noop,
+    pageOpen: noop,
+};
+
 /** A channel in its pane; it posts what is typed, so sending can be tried. */
 function Channel(props: {
     channel: HappyMessagingChannelSnapshot;
     source?: (digest: HappyMessagingFileDigest) => string | undefined;
     onPersonOpen?: (userId: string) => void;
     calls?: HappyMessagingChannelCalls;
+    inlinePages?: ConversationInlinePages;
+    typing?: string;
 }) {
     const [draft, setDraft] = useState("");
     const [sent, setSent] = useState<HappyMessagingChannelSnapshot["sending"]>([]);
@@ -629,6 +772,10 @@ function Channel(props: {
                 onDraftChange={setDraft}
                 {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
                 {...(props.calls ? { calls: props.calls } : {})}
+                {...(props.inlinePages
+                    ? { inlinePages: props.inlinePages, onAgentOpen: noop, onMessageReveal: noop }
+                    : {})}
+                {...(props.typing === undefined ? {} : { typing: props.typing })}
                 onImageCopy={async () => undefined}
                 onDraftSubmit={() => {
                     if (!draft.trim()) return;
@@ -1396,6 +1543,47 @@ export function HappyMessagingBlueprintPage() {
             width={1368}
             summary="Channels and direct messages, unread messages, and the dialogs that find and manage conversations."
         >
+            <FullScreenSpecimen
+                detail="Each member's own @happy agent answers them as Happy, for that member, in a bubble under the line naming what it answers. What it posts follows its words: an artifact's card, a Gen UI card drawn display-only, a Space. Another member's agent at work says so over the composer, and `@happy` reads as a tag."
+                label="@happy agents"
+                number="01b"
+                screen="channel-agents"
+                window={{ width: 1080, height: 1200 }}
+            >
+                <Channel
+                    channel={agentChannel}
+                    inlinePages={agentInlinePages}
+                    source={(digest) => fixturePictures.get(digest)}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Typing `@` offers Happy first, as the reader's own agent; choosing it writes `@happy`."
+                label="Summoning Happy"
+                number="01c"
+                screen="channel-agent-mention"
+                window={{ width: 480, height: 280 }}
+            >
+                <MentionPicker
+                    mentions={[
+                        {
+                            id: HAPPY_MESSAGING_AGENT_CANDIDATE.id,
+                            name: HAPPY_MESSAGING_AGENT_CANDIDATE.label,
+                            initials: "H",
+                            brand: true,
+                            description: "Your agent",
+                        },
+                        ...people.slice(1, 4).map((person) => ({
+                            id: person.id,
+                            name: person.name,
+                            initials: person.name.slice(0, 1),
+                            person: true,
+                            description: "Teammate",
+                        })),
+                    ]}
+                    onSelect={noop}
+                    query=""
+                />
+            </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The page has no header: the tab and the sidebar row name the channel, and the strip's trailing lane carries its topic and people. A run of someone's messages opens on their name and closes beside their face."
                 label="Channel"

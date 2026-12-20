@@ -375,6 +375,8 @@ export type ConversationViewProps = {
     /** Opens or downloads one linked transcript attachment. */
     onAttachmentOpen?: ConversationEntryViewProps["onAttachmentOpen"];
     onMessageAction?: ConversationEntryViewProps["onMessageAction"];
+    /** Takes the reader to the message a message answers; see `ConversationEntryViewProps.onReplyToOpen`. */
+    onReplyToOpen?: ConversationEntryViewProps["onReplyToOpen"];
     onMessageLinkCopy?: ConversationEntryViewProps["onMessageLinkCopy"];
     /** Lets the reader react to messages; see `ConversationEntryViewProps.onReactionSet`. */
     onReactionSet?: ConversationEntryViewProps["onReactionSet"];
@@ -1578,6 +1580,9 @@ export function ConversationView(props: ConversationViewProps) {
                                             : {})(linkPreviewOf(entry))}
                                     onAttachmentOpen={props.onAttachmentOpen}
                                     onMessageAction={props.onMessageAction}
+                                    {...(props.onReplyToOpen
+                                        ? { onReplyToOpen: props.onReplyToOpen }
+                                        : {})}
                                     {...(props.onReactionSet
                                         ? { onReactionSet: props.onReactionSet }
                                         : {})}
