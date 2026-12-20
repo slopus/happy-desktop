@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { MenuButton } from "./MenuButton";
 import type { MenuItem } from "./Menu";
 
@@ -17,11 +18,29 @@ interface KeepAwakeOption {
     readonly label: string;
 }
 
-/** Shared with the Keep awake row in Settings. */
+/**
+ * Shared with the Keep awake row in Settings. Each label is a getter, so it is
+ * read in the window's language when it is shown rather than when this loads.
+ */
 export const SIDEBAR_KEEP_AWAKE_OPTIONS: readonly KeepAwakeOption[] = [
-    { mode: "on", label: "Always" },
-    { mode: "agent", label: "While an agent is working" },
-    { mode: "off", label: "Never" },
+    {
+        mode: "on",
+        get label() {
+            return t().shell.keepAwake.always;
+        },
+    },
+    {
+        mode: "agent",
+        get label() {
+            return t().shell.keepAwake.whileAgentWorks;
+        },
+    },
+    {
+        mode: "off",
+        get label() {
+            return t().shell.keepAwake.never;
+        },
+    },
 ];
 
 function isMode(value: string): value is SidebarKeepAwakeMode {
@@ -34,13 +53,17 @@ function isMode(value: string): value is SidebarKeepAwakeMode {
  * right now, which for `agent` is the whole question.
  */
 export function sidebarKeepAwakeState(mode: SidebarKeepAwakeMode, active: boolean): string {
-    if (mode === "off") return "Off";
-    return `${mode === "on" ? "On" : "Agent"} · ${active ? "Active" : "Idle"}`;
+    const words = t().shell.keepAwake;
+    if (mode === "off") return t().common.state.off;
+    return `${mode === "on" ? t().common.state.on : words.agent} · ${active ? words.active : words.idle}`;
 }
 
 /** The menu's heading: short enough to fit, since the checked row already names the mode. */
 export function sidebarKeepAwakeLabel(mode: SidebarKeepAwakeMode, active: boolean): string {
-    return `Keep awake · ${active ? "Active" : mode === "off" ? "Off" : "Idle"}`;
+    const words = t().shell.keepAwake;
+    return words.heading({
+        state: active ? words.active : mode === "off" ? t().common.state.off : words.idle,
+    });
 }
 
 /**
@@ -87,7 +110,7 @@ export function SidebarKeepAwakeMenu(props: SidebarKeepAwakeMenuProps) {
                 data-testid="sidebar-keep-awake-menu"
                 icon="coffee"
                 items={sidebarKeepAwakeItems(props.mode)}
-                label={`Keep computer awake: ${state}`}
+                label={t().shell.keepAwake.label({ state })}
                 menuLabel={sidebarKeepAwakeLabel(props.mode, props.active)}
                 menuWidth={240}
                 onSelect={(id) => {

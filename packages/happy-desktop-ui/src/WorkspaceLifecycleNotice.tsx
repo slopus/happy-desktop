@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties } from "react";
 import { Icon, type IconName } from "./Icon";
@@ -52,38 +53,41 @@ type PhasePresentation = {
     title: (name: string) => string;
     body: string;
 };
-const presentations: Record<WorkspaceLifecyclePhase, PhasePresentation> = {
-    creating: {
-        tone: "progress",
-        title: (name) => `Creating “${name}”`,
-        body: "Happy Agent is preparing this workspace's checkout. Chats can be started and written into now; Happy Agent runs their work as soon as the checkout is there.",
-    },
-    failed: {
-        icon: "alert",
-        tone: "danger",
-        title: (name) => `“${name}” could not be created`,
-        body: "Happy Agent started preparing this workspace's checkout and stopped. Nothing further will happen to it.",
-    },
-    refused: {
-        icon: "alert",
-        tone: "danger",
-        title: (name) => `“${name}” was not created`,
-        body: "Happy Agent declined the request, so no checkout was started and there is nothing left of this workspace on the machine.",
-    },
-    missing: {
-        icon: "unlink",
-        tone: "warning",
-        title: (name) => `“${name}” is no longer on disk`,
-        body: "Happy Agent prepared this workspace's checkout and its directory is not there any more. It was removed outside Happy.",
-    },
-};
+function presentations(): Record<WorkspaceLifecyclePhase, PhasePresentation> {
+    const words = t().shell.workspaceLifecycle;
+    return {
+        creating: {
+            tone: "progress",
+            title: (name) => words.creatingTitle({ name }),
+            body: words.creatingBody,
+        },
+        failed: {
+            icon: "alert",
+            tone: "danger",
+            title: (name) => words.failedTitle({ name }),
+            body: words.failedBody,
+        },
+        refused: {
+            icon: "alert",
+            tone: "danger",
+            title: (name) => words.refusedTitle({ name }),
+            body: words.refusedBody,
+        },
+        missing: {
+            icon: "unlink",
+            tone: "warning",
+            title: (name) => words.missingTitle({ name }),
+            body: words.missingBody,
+        },
+    };
+}
 
 /** The same phase in the composer's service-line voice, retaining the host's details. */
 export function workspaceLifecycleNoticeLines(
     props: Pick<WorkspaceLifecycleNoticeProps, "name" | "phase" | "detail" | "path">,
 ): readonly string[] {
     return [
-        presentations[props.phase].title(props.name),
+        presentations()[props.phase].title(props.name),
         ...(props.detail === undefined ? [] : [props.detail]),
         ...(props.path === undefined ? [] : [props.path]),
     ];
@@ -116,7 +120,7 @@ export function WorkspaceLifecycleNotice(props: WorkspaceLifecycleNoticeProps) {
         "style",
     ]);
     const size = () => local.size ?? "panel";
-    const presentation = () => presentations[local.phase];
+    const presentation = () => presentations()[local.phase];
     // Danger interrupts assistive tech; a checkout being prepared and a
     // directory that has gone away are both announced politely.
     const role = () => (presentation().tone === "danger" ? "alert" : "status");

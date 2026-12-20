@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 
 /**
@@ -114,7 +115,12 @@ export function SegmentedProgress(props: SegmentedProgressProps) {
                         }
                         aria-label={
                             props.mode === "steps"
-                                ? `${segment.label}: ${segment.state === "done" ? "complete" : segment.state === "pending" ? "upcoming" : segment.state === "failed" ? "needs attention" : "current step"}${segment.onSelect ? ", go back to this step" : ""}`
+                                ? (segment.onSelect
+                                      ? t().shell.segmentedProgress.stepBack
+                                      : t().shell.segmentedProgress.step)({
+                                      label: segment.label,
+                                      state: segment.state,
+                                  })
                                 : undefined
                         }
                         key={segment.id}

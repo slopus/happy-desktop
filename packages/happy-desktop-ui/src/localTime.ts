@@ -1,9 +1,11 @@
+import { formatLocale, t } from "happy-desktop-i18n";
 import { calendarDateDiff, calendarDateOf, calendarTimeZoneLocal } from "happy-desktop-state";
 
 /**
  * Whose clock a moment is told on. Both default to the viewer's own: the
- * locale and time zone this Desktop runs in, never the agent host's. Tests
- * and blueprints pin them so a rendering does not depend on the machine.
+ * window's language (`formatLocale()`) and the time zone this Desktop runs in,
+ * never the agent host's. Tests and blueprints pin them so a rendering does
+ * not depend on the machine.
  */
 export interface LocalTimeZone {
     readonly locale?: string;
@@ -13,10 +15,11 @@ export interface LocalTimeZone {
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 function format(zone: LocalTimeZone, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-    const key = JSON.stringify([zone.locale ?? null, zone.timeZone ?? null, options]);
+    const locale = zone.locale ?? formatLocale();
+    const key = JSON.stringify([locale, zone.timeZone ?? null, options]);
     let value = formats.get(key);
     if (value === undefined) {
-        value = new Intl.DateTimeFormat(zone.locale, {
+        value = new Intl.DateTimeFormat(locale, {
             ...options,
             ...(zone.timeZone === undefined ? {} : { timeZone: zone.timeZone }),
         });
@@ -80,9 +83,10 @@ export function localShortDate(at: number, now: number, zone: LocalTimeZone = {}
  */
 export function localAgoTime(at: number, now: number, zone: LocalTimeZone = {}): string {
     const minutes = Math.floor(Math.max(0, now - at) / 60_000);
-    if (minutes < 1) return "now";
-    if (minutes < 60) return `${minutes}m`;
-    if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+    const words = t().shell.duration;
+    if (minutes < 1) return t().shell.localTime.now;
+    if (minutes < 60) return words.minutes({ count: minutes });
+    if (minutes < 24 * 60) return words.hours({ count: Math.floor(minutes / 60) });
     const days = localDaysFrom(now, at, zone);
     if (days > -7) return localWeekdayShort(at, zone);
     return format(zone, { day: "numeric", month: "numeric" }).format(at);
@@ -114,9 +118,10 @@ export function localMoment(at: number, now: number | undefined, zone: LocalTime
     const time = localClockTime(at, zone);
     const days = now === undefined ? undefined : localDaysFrom(now, at, zone);
     if (days === 0) return time;
-    if (days === 1) return `tomorrow at ${time}`;
+    const words = t().shell.localTime;
+    if (days === 1) return words.tomorrowAt({ time });
     if (days !== undefined && days > 1 && days < 7)
-        return `${format(zone, { weekday: "long" }).format(at)} at ${time}`;
+        return words.dayAt({ day: format(zone, { weekday: "long" }).format(at), time });
     const sameYear =
         now !== undefined &&
         format(zone, { year: "numeric" }).format(at) ===
@@ -127,7 +132,7 @@ export function localMoment(at: number, now: number | undefined, zone: LocalTime
             ? { month: "short", day: "numeric" }
             : { month: "short", day: "numeric", year: "numeric" },
     ).format(at);
-    return `${date} at ${time}`;
+    return words.dayAt({ day: date, time });
 }
 
 const HOUR_MS = 3_600_000;
@@ -158,7 +163,11 @@ export function localDayStart(at: number, zone: LocalTimeZone = {}): number {
 export function localWeekStart(at: number, zone: LocalTimeZone = {}): number {
     const day = localDayStart(at, zone);
     const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(
-        format({ ...zone, locale: "en-US" }, { weekday: "short" }).format(day + 12 * HOUR_MS),
+        format(
+            // eslint-disable-next-line happy-i18n/no-fixed-locale -- a machine comparison: the weekday name is matched against the English list above, never shown
+            { ...zone, locale: "en-US" },
+            { weekday: "short" },
+        ).format(day + 12 * HOUR_MS),
     );
     // Whole days back, then midday's midnight, so a clock change in between cannot shift it.
     return localDayStart(day - weekday * DAY_MS + 12 * HOUR_MS, zone);

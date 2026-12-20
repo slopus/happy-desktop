@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
@@ -53,7 +54,7 @@ export function HappyAgentProjectCloneDialog(props: HappyAgentProjectCloneDialog
                 footer={
                     <>
                         <Button disabled={submitting} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             disabled={!submittable}
@@ -61,7 +62,9 @@ export function HappyAgentProjectCloneDialog(props: HappyAgentProjectCloneDialog
                             title={props.submitDisabledReason}
                             variant="primary"
                         >
-                            {submitting ? "Cloning…" : "Clone project"}
+                            {submitting
+                                ? t().shell.projectClone.cloning
+                                : t().shell.projectClone.clone}
                         </Button>
                     </>
                 }
@@ -69,19 +72,19 @@ export function HappyAgentProjectCloneDialog(props: HappyAgentProjectCloneDialog
                 onClose={submitting ? undefined : props.onClose}
                 size="medium"
                 style={props.style}
-                title="Clone GitHub project"
+                title={t().shell.projectClone.title}
             >
                 <div
                     className="happy-agent-project-clone-dialog"
                     data-happy-desktop-ui="happy-agent-project-clone-dialog"
                 >
                     {props.submitDisabledReason ? (
-                        <Banner tone="neutral" title="Happy Agent unavailable">
+                        <Banner tone="neutral" title={t().shell.happyAgentUnavailable}>
                             {props.submitDisabledReason}
                         </Banner>
                     ) : null}
                     {props.error ? (
-                        <Banner tone="danger" title="Couldn’t clone project">
+                        <Banner tone="danger" title={t().shell.projectClone.failed}>
                             {props.error}
                         </Banner>
                     ) : null}
@@ -89,19 +92,19 @@ export function HappyAgentProjectCloneDialog(props: HappyAgentProjectCloneDialog
                         autoFocus
                         disabled={submitting}
                         fullWidth
-                        label="GitHub repository"
+                        label={t().shell.projectClone.repository}
                         onSubmit={() => {
                             if (submittable) props.onSubmit();
                         }}
                         onValueChange={props.onRepositoryChange}
-                        placeholder="owner/repository or https://github.com/owner/repository"
+                        placeholder={t().shell.projectClone.placeholder}
                         value={props.repository}
                     />
                     <p
                         className="happy-agent-project-clone-dialog__hint"
                         data-happy-desktop-ui="happy-agent-project-clone-dialog-hint"
                     >
-                        Clone a repository this HappyAgent can access.
+                        {t().shell.projectClone.hint}
                     </p>
                 </div>
             </Modal>

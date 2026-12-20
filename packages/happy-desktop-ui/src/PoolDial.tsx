@@ -1,3 +1,4 @@
+import { formatPercent, t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { USAGE_CRITICAL_PERCENT, USAGE_WARNING_PERCENT, usageWindowTone } from "./usageTone";
 
@@ -75,11 +76,11 @@ export function PoolDial(props: PoolDialProps) {
         // SVG measures from three o'clock; the sweep starts 135° before twelve.
         transform: `rotate(${String(START - 90)} ${String(center)} ${String(center)})`,
     });
-    const reading = value === undefined ? "—" : `${String(Math.round(value))}%`;
+    const reading = value === undefined ? "—" : formatPercent(Math.round(value) / 100);
     const label =
         props.label ??
         (value === undefined
-            ? "Not read yet"
+            ? t().shell.poolDial.notRead
             : [props.caption, reading].filter(Boolean).join(": "));
     return (
         <div

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     useLayoutEffect,
     useRef,
@@ -223,7 +224,9 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                             aria-current={item.id === props.activeItemId ? "page" : undefined}
                             aria-busy={item.status === "working" ? true : undefined}
                             aria-label={
-                                item.status === "working" ? `${item.label} is working` : item.label
+                                item.status === "working"
+                                    ? t().shell.activity.working({ name: item.label })
+                                    : item.label
                             }
                             className="happy-sidebar-icon-grid__tile"
                             data-active={item.id === props.activeItemId ? "" : undefined}

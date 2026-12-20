@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
@@ -65,7 +66,9 @@ export function ResultCard(props: ResultCardProps) {
     );
     return props.onOpen ? (
         <button
-            aria-label={props["aria-label"] ?? `Open ${props.title}`}
+            aria-label={
+                props["aria-label"] ?? t().shell.linkPreview.openNamed({ name: props.title })
+            }
             className={className}
             data-happy-desktop-ui="result-card"
             data-testid={props["data-testid"]}

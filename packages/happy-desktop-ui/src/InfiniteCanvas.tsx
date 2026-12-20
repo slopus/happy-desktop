@@ -1,3 +1,4 @@
+import { formatPercent, t } from "happy-desktop-i18n";
 import {
     useImperativeHandle,
     useLayoutEffect,
@@ -450,7 +451,7 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
                 data-happy-desktop-ui="infinite-canvas-tools"
             >
                 <Button
-                    aria-label="Zoom out"
+                    aria-label={t().shell.zoom.zoomOut}
                     disabled={scale <= ZOOM_MIN + SCALE_EPSILON}
                     iconOnly
                     onClick={() => zoomBy(-1)}
@@ -463,10 +464,10 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
                     className="happy-infinite-canvas__zoom"
                     data-happy-desktop-ui="infinite-canvas-zoom"
                 >
-                    {`${String(Math.round(scale * 100))}%`}
+                    {formatPercent(Math.round(scale * 100) / 100)}
                 </span>
                 <Button
-                    aria-label="Zoom in"
+                    aria-label={t().shell.zoom.zoomIn}
                     disabled={scale >= ZOOM_MAX - SCALE_EPSILON}
                     iconOnly
                     onClick={() => zoomBy(1)}
@@ -477,21 +478,21 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
                 </Button>
                 <span className="happy-infinite-canvas__divider" />
                 <Button
-                    aria-label="Show everything"
+                    aria-label={t().shell.canvas.showEverything}
                     iconOnly
                     onClick={showEverything}
                     size="small"
-                    title="Show everything"
+                    title={t().shell.canvas.showEverything}
                     variant="ghost"
                 >
                     <Ionicon name="scan-outline" size={14} />
                 </Button>
                 <Button
-                    aria-label="Focus on base"
+                    aria-label={t().shell.canvas.focusOnBase}
                     iconOnly
                     onClick={() => driver.show(baseView(insetTop))}
                     size="small"
-                    title="Focus on base"
+                    title={t().shell.canvas.focusOnBase}
                     variant="ghost"
                 >
                     <Icon name="locate" size={14} />

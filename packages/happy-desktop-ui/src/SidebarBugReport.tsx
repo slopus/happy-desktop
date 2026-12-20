@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { LottieScene } from "./LottieScene";
@@ -82,7 +83,7 @@ export function SidebarBugReport(props: SidebarBugReportProps) {
             <Button
                 aria-expanded={open}
                 aria-haspopup="dialog"
-                aria-label="Report a bug"
+                aria-label={t().shell.bugReport.title}
                 icon="bug"
                 iconOnly
                 onClick={() => {
@@ -94,7 +95,7 @@ export function SidebarBugReport(props: SidebarBugReportProps) {
             />
             {open ? (
                 <div
-                    aria-label="Report a bug"
+                    aria-label={t().shell.bugReport.title}
                     className="happy-sidebar-bug-report__panel"
                     data-happy-desktop-ui="sidebar-bug-report-panel"
                     role="dialog"
@@ -103,17 +104,17 @@ export function SidebarBugReport(props: SidebarBugReportProps) {
                         <span aria-hidden="true" className="happy-sidebar-bug-report__scene">
                             <LottieScene
                                 name="crow-eating-worm"
-                                replayLabel="Play the crow again"
+                                replayLabel={t().shell.createTask.bugReplay}
                                 size={56}
                             />
                         </span>
                         <span className="happy-sidebar-bug-report__copy">
                             <span className="happy-sidebar-bug-report__title">
-                                <span>Report a bug</span>
-                                <span>And eat it too!</span>
+                                <span>{t().shell.bugReport.title}</span>
+                                <span>{t().shell.bugReport.tagline}</span>
                             </span>
                             <span className="happy-sidebar-bug-report__line">
-                                Thank you for your time (and optionally tokens)
+                                {t().shell.bugReport.thanks}
                             </span>
                         </span>
                     </div>
@@ -134,7 +135,7 @@ export function SidebarBugReport(props: SidebarBugReportProps) {
                                     setError(
                                         reason instanceof Error
                                             ? reason.message
-                                            : "The draft could not be written.",
+                                            : t().shell.bugReport.draftFailed,
                                     );
                                 },
                             );
@@ -142,7 +143,7 @@ export function SidebarBugReport(props: SidebarBugReportProps) {
                         size="small"
                         variant="secondary"
                     >
-                        Help troubleshoot
+                        {t().shell.bugReport.helpTroubleshoot}
                     </Button>
                     {note === undefined ? null : (
                         <span className="happy-sidebar-bug-report__note">{note}</span>

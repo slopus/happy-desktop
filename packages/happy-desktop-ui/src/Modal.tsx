@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
@@ -147,7 +148,7 @@ export function Modal(props: ModalProps) {
                             data-happy-desktop-ui="modal-leading"
                         >
                             <Button
-                                aria-label={local.backLabel ?? "Back"}
+                                aria-label={local.backLabel ?? t().common.action.back}
                                 className="happy-modal__back"
                                 disabled={local.busy === true}
                                 icon="chevron-left"
@@ -190,7 +191,7 @@ export function Modal(props: ModalProps) {
                     )}
                     {local.onClose ? (
                         <Button
-                            aria-label={local.closeLabel ?? "Close"}
+                            aria-label={local.closeLabel ?? t().common.action.close}
                             className="happy-modal__close"
                             disabled={local.busy === true}
                             icon="close"

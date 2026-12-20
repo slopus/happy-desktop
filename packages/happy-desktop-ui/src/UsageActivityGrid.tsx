@@ -1,3 +1,4 @@
+import { formatCompactNumber, formatDate, t } from "happy-desktop-i18n";
 import { useState } from "react";
 
 /** One local day of token use, as the grid draws it. */
@@ -24,17 +25,27 @@ export interface UsageActivityGridProps {
 const CELL = 10;
 const GAP = 2;
 const STEP = CELL + GAP;
-const WEEKDAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", ""] as const;
+/** Monday, Wednesday and Friday by name, the rows between them unlabelled. */
+function weekdayLabels(): readonly string[] {
+    // 2024-01-01 was a Monday.
+    const name = (offset: number) =>
+        formatDate(Date.UTC(2024, 0, 1 + offset), { weekday: "short", timeZone: "UTC" });
+    return [name(0), "", name(2), "", name(4), "", ""];
+}
 
-const TOKENS = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const DAY_TEXT = new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-});
-const MONTH_TEXT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+function dayText(date: Date): string {
+    return formatDate(date, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+    });
+}
+
+function monthText(date: Date): string {
+    return formatDate(date, { month: "short", timeZone: "UTC" });
+}
 
 /** A `YYYY-MM-DD` as the UTC midnight that names it, so no time zone moves it a day. */
 function dayOf(date: string): Date {
@@ -76,7 +87,7 @@ function scrollToToday(element: HTMLDivElement | null): void {
 }
 
 function tokensText(tokens: number): string {
-    return `${TOKENS.format(tokens)} ${tokens === 1 ? "token" : "tokens"}`;
+    return t().shell.usageGrid.tokens({ count: tokens, amount: formatCompactNumber(tokens, 1) });
 }
 
 /**
@@ -113,7 +124,7 @@ export function UsageActivityGrid(props: UsageActivityGridProps) {
             ? days.flatMap((day, index) => {
                   const { column } = position(index);
                   const starts = index === 0 || day.date.endsWith("-01");
-                  return starts ? [{ column, label: MONTH_TEXT.format(dayOf(day.date)) }] : [];
+                  return starts ? [{ column, label: monthText(dayOf(day.date)) }] : [];
               })
             : [];
     // A month label needs three columns of room; the earlier one gives way.
@@ -132,7 +143,7 @@ export function UsageActivityGrid(props: UsageActivityGridProps) {
             <div className="happy-usage-activity__body">
                 {variant === "year" ? (
                     <div aria-hidden="true" className="happy-usage-activity__weekdays">
-                        {WEEKDAY_LABELS.map((label, row) => (
+                        {weekdayLabels().map((label, row) => (
                             <span key={row}>{label}</span>
                         ))}
                     </div>
@@ -202,9 +213,11 @@ export function UsageActivityGrid(props: UsageActivityGridProps) {
                                     top: `${String(hovered.y)}px`,
                                 }}
                             >
-                                <strong>{DAY_TEXT.format(dayOf(shown.date))}</strong>
+                                <strong>{dayText(dayOf(shown.date))}</strong>
                                 <span>
-                                    {shown.tokens > 0 ? tokensText(shown.tokens) : "No usage"}
+                                    {shown.tokens > 0
+                                        ? tokensText(shown.tokens)
+                                        : t().shell.usageGrid.noUsage}
                                 </span>
                                 {shown.models.slice(0, 3).map((model) => (
                                     <span
@@ -212,7 +225,7 @@ export function UsageActivityGrid(props: UsageActivityGridProps) {
                                         key={model.modelId}
                                     >
                                         <span>{model.modelId}</span>
-                                        <span>{TOKENS.format(model.tokens)}</span>
+                                        <span>{formatCompactNumber(model.tokens, 1)}</span>
                                     </span>
                                 ))}
                             </div>

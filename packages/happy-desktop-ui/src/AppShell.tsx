@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
     useLayoutEffect,
@@ -430,7 +431,7 @@ export function AppShell(props: AppShellProps) {
               : FIXED_SIDEBAR_MIN_WIDTH;
     const revealButton = sidebarHidden ? (
         <button
-            aria-label={local.sidebarExpandLabel ?? "Show sidebar"}
+            aria-label={local.sidebarExpandLabel ?? t().shell.appShell.showSidebar}
             aria-keyshortcuts={sidebarShortcut ? SIDEBAR_SHORTCUT.aria : undefined}
             className="happy-desktop-app-shell__reveal-button"
             data-floating={revealFloating ? "" : undefined}
@@ -494,8 +495,8 @@ export function AppShell(props: AppShellProps) {
         </div>
     ) : null;
     const sidebarToggleLabel = sidebarHidden
-        ? (local.sidebarExpandLabel ?? "Show sidebar")
-        : (local.sidebarCollapseLabel ?? "Hide sidebar");
+        ? (local.sidebarExpandLabel ?? t().shell.appShell.showSidebar)
+        : (local.sidebarCollapseLabel ?? t().shell.appShell.hideSidebar);
     // How many controls the band's cluster draws: the toggle, the folded
     // sidebar's new-work action, back and forward. What follows the cluster
     // in the band starts from where the last of them ends.
@@ -567,7 +568,7 @@ export function AppShell(props: AppShellProps) {
                     data-happy-desktop-ui="app-shell-history"
                 >
                     <button
-                        aria-label="Back"
+                        aria-label={t().common.action.back}
                         disabled={!local.navigationHistory.canGoBack}
                         onClick={local.navigationHistory.onBack}
                         type="button"
@@ -575,7 +576,7 @@ export function AppShell(props: AppShellProps) {
                         <Icon name="arrow-left" size={16} />
                     </button>
                     <button
-                        aria-label="Forward"
+                        aria-label={t().shell.navigation.forward}
                         disabled={!local.navigationHistory.canGoForward}
                         onClick={local.navigationHistory.onForward}
                         type="button"
@@ -705,7 +706,8 @@ export function AppShell(props: AppShellProps) {
                                     {sidebarInteractive && !sidebarTravel ? (
                                         <button
                                             aria-label={
-                                                local.sidebarCollapseLabel ?? "Hide sidebar"
+                                                local.sidebarCollapseLabel ??
+                                                t().shell.appShell.hideSidebar
                                             }
                                             aria-keyshortcuts={
                                                 sidebarShortcut ? SIDEBAR_SHORTCUT.aria : undefined
@@ -731,7 +733,10 @@ export function AppShell(props: AppShellProps) {
                                     {showSidebarHandle ? (
                                         <ResizeHandle
                                             edge="right"
-                                            label={local.sidebarResizeLabel ?? "Resize sidebar"}
+                                            label={
+                                                local.sidebarResizeLabel ??
+                                                t().shell.appShell.resizeSidebar
+                                            }
                                             max={sidebarMax}
                                             min={sidebarMin}
                                             onResize={(width) => {

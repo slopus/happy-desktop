@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
@@ -158,16 +159,15 @@ const GIT_STATUS: Record<
     FileTreeGitStatus,
     {
         letter: string;
-        label: string;
         tone: "new" | "modified" | "renamed" | "deleted" | "ignored";
     }
 > = {
-    added: { letter: "N", label: "New", tone: "new" },
-    deleted: { letter: "D", label: "Deleted", tone: "deleted" },
-    ignored: { letter: "I", label: "Ignored", tone: "ignored" },
-    modified: { letter: "M", label: "Modified", tone: "modified" },
-    renamed: { letter: "R", label: "Renamed", tone: "renamed" },
-    untracked: { letter: "N", label: "New", tone: "new" },
+    added: { letter: "N", tone: "new" },
+    deleted: { letter: "D", tone: "deleted" },
+    ignored: { letter: "I", tone: "ignored" },
+    modified: { letter: "M", tone: "modified" },
+    renamed: { letter: "R", tone: "renamed" },
+    untracked: { letter: "N", tone: "new" },
 };
 const BASE_PADDING = 8;
 const DEFAULT_INDENT = 16;
@@ -557,7 +557,9 @@ function FileTreeRowView(props: FileTreeRowViewProps) {
     } = props;
     const node = row.node;
     const directory = node.kind === "directory";
-    const status = node.gitStatus ? GIT_STATUS[node.gitStatus] : undefined;
+    const status = node.gitStatus
+        ? { ...GIT_STATUS[node.gitStatus], label: t().shell.fileTree.gitStatus[node.gitStatus] }
+        : undefined;
     const family = node.type?.family ?? fileTreeFamily(node);
     const paddingLeft = `${String(BASE_PADDING + row.indent * props.indent)}px`;
     const activate = (modifiers: FileTreeSelectModifiers) => {
@@ -670,7 +672,7 @@ function FileTreeRowView(props: FileTreeRowViewProps) {
                 ref={onElement}
                 style={{ paddingLeft }}
             >
-                Loading…
+                {t().common.state.loading}
             </div>
         );
     return (
@@ -850,7 +852,7 @@ export function FileTree(props: FileTreeProps) {
     ]);
     const indent = local.indent ?? DEFAULT_INDENT;
     const virtualized = local.virtualize === true;
-    const moreLabel = local.moreLabel ?? "Show more…";
+    const moreLabel = local.moreLabel ?? t().shell.fileTree.showMore;
     const model = fileTreeRowModel(local.nodes);
     const scrollElement = useRef<HTMLDivElement>(null);
     /**
@@ -874,7 +876,7 @@ export function FileTree(props: FileTreeProps) {
                   {
                       kind: "item",
                       id: "reveal",
-                      label: "Show in Finder",
+                      label: t().shell.fileView.showInFinder,
                       icon: "folder-open",
                   } as const,
               ]),
@@ -1082,7 +1084,7 @@ export function FileTree(props: FileTreeProps) {
             style={local.style}
             viewportClassName="happy-file-tree__viewport"
             viewportProps={{
-                "aria-label": local.label ?? "Files",
+                "aria-label": local.label ?? t().shell.fileTree.files,
                 "aria-multiselectable": local.selectedIds ? true : undefined,
                 role: "tree",
                 // The rows carry the tab stop between them; the tree itself is
@@ -1096,14 +1098,14 @@ export function FileTree(props: FileTreeProps) {
                     className="happy-file-tree__status-line"
                     data-happy-desktop-ui="file-tree-status-line"
                 >
-                    {local.loadingLabel ?? "Loading files…"}
+                    {local.loadingLabel ?? t().shell.fileTree.loadingFiles}
                 </div>
             ) : model.rows.length === 0 ? (
                 <div
                     className="happy-file-tree__status-line"
                     data-happy-desktop-ui="file-tree-empty"
                 >
-                    {local.emptyLabel ?? "No files to show."}
+                    {local.emptyLabel ?? t().shell.fileTree.noFiles}
                 </div>
             ) : virtualized ? (
                 <div className="happy-file-tree__virtual" data-happy-desktop-ui="file-tree-virtual">

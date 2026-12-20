@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { Avatar, type ToneName } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
@@ -34,12 +35,9 @@ export type SearchResultsProps = {
      */
     variant?: SearchResultsVariant;
 };
-const groupLabels: Record<SearchResultType, string> = {
-    channel: "Channels",
-    file: "Files",
-    user: "People",
-    message: "Messages",
-};
+function groupLabel(type: SearchResultType): string {
+    return t().shell.searchResults.group[type];
+}
 const defaultIcons: Record<SearchResultType, IconName> = {
     channel: "hash",
     file: "doc",
@@ -210,7 +208,7 @@ export function SearchResults(props: SearchResultsProps) {
                                     className="happy-search-results__group-label"
                                     data-happy-desktop-ui="search-results-group-label"
                                 >
-                                    {groupLabels[group.type]}
+                                    {groupLabel(group.type)}
                                 </span>
                                 <span
                                     className="happy-search-results__group-count"
@@ -247,7 +245,7 @@ export function SearchResults(props: SearchResultsProps) {
                         className="happy-search-results__empty-label"
                         data-happy-desktop-ui="search-results-empty-label"
                     >
-                        {props.emptyLabel ?? "No results"}
+                        {props.emptyLabel ?? t().shell.commandPalette.noResults}
                     </span>
                 </div>
             )}

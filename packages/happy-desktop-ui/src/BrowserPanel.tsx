@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
@@ -427,7 +428,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
             ) : null}
 
             <Button
-                aria-label="Back"
+                aria-label={t().common.action.back}
                 disabled={paused || !canGoBack}
                 iconOnly
                 onClick={() => (framed ? frameStep(-1) : controller?.browserBack())}
@@ -437,7 +438,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 <Ionicon name="arrow-back-outline" size={14} />
             </Button>
             <Button
-                aria-label="Forward"
+                aria-label={t().shell.navigation.forward}
                 disabled={paused || !canGoForward}
                 iconOnly
                 onClick={() => (framed ? frameStep(1) : controller?.browserForward())}
@@ -447,7 +448,9 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 <Ionicon name="arrow-forward-outline" size={14} />
             </Button>
             <Button
-                aria-label={loading ? "Stop loading" : "Reload"}
+                aria-label={
+                    loading ? t().shell.navigation.stopLoading : t().shell.navigation.reload
+                }
                 disabled={paused || view.fresh}
                 iconOnly
                 onClick={() => {
@@ -472,7 +475,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 <Ionicon name={loading ? "close-outline" : "reload-outline"} size={14} />
             </Button>
             <TextField
-                aria-label="Address and search"
+                aria-label={t().shell.browser.addressAndSearch}
                 // A tab opened on nothing has only its address to offer, which
                 // takes the caret as the bar appears, the way a browser's new
                 // tab hands its omnibox to the reader.
@@ -485,7 +488,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 onValueChange={(address) =>
                     viewSet((current) => ({ ...current, address, editing: true }))
                 }
-                placeholder="Search or enter a URL"
+                placeholder={t().shell.browser.searchOrUrl}
                 size="small"
                 value={view.address}
             />
@@ -504,9 +507,9 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 />
             ) : null}
             {props.inspectable ? (
-                <Tooltip label="Developer tools" placement="bottom">
+                <Tooltip label={t().shell.browser.developerTools} placement="bottom">
                     <Button
-                        aria-label="Open developer tools"
+                        aria-label={t().shell.browser.openDeveloperTools}
                         disabled={paused || !controller?.browserDevToolsOpen}
                         iconOnly
                         onClick={() => controller?.browserDevToolsOpen?.()}
@@ -518,9 +521,9 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 </Tooltip>
             ) : null}
             {props.onExternalOpen ? (
-                <Tooltip align="end" label="Open in your browser" placement="bottom">
+                <Tooltip align="end" label={t().shell.browser.openInYourBrowser} placement="bottom">
                     <Button
-                        aria-label="Open in your browser"
+                        aria-label={t().shell.browser.openInYourBrowser}
                         disabled={location === ""}
                         iconOnly
                         onClick={() => props.onExternalOpen?.(location)}
@@ -532,9 +535,9 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 </Tooltip>
             ) : null}
             {props.onSettingsOpen ? (
-                <Tooltip align="end" label="Browser settings" placement="bottom">
+                <Tooltip align="end" label={t().shell.browser.settings} placement="bottom">
                     <Button
-                        aria-label="Browser settings"
+                        aria-label={t().shell.browser.settings}
                         iconOnly
                         onClick={() => props.onSettingsOpen?.()}
                         size="small"
@@ -560,7 +563,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 <PaneHeader
                     chrome={BROWSER_BAR_CHROME}
                     className="happy-browser-panel__bar"
-                    label="Browser"
+                    label={t().shell.browser.title}
                     lead={navigation}
                     tools={tools}
                 />
@@ -685,7 +688,12 @@ export function BrowserPanel(props: BrowserPanelProps) {
                           >
                               <EmptyState
                                   {...(props.unavailable === undefined
-                                      ? { action: { label: "Try again", onClick: retry } }
+                                      ? {
+                                            action: {
+                                                label: t().common.action.tryAgain,
+                                                onClick: retry,
+                                            },
+                                        }
                                       : {})}
                                   description={page.description}
                                   icon={page.icon}
@@ -725,14 +733,14 @@ function BrowserStart(props: {
 }) {
     const [query, querySet] = useState("");
     const tiles: readonly BrowserStartTool[] = [
-        { id: "page", icon: "globe", label: "Web page", onSelect: props.onWebPick },
+        { id: "page", icon: "globe", label: t().shell.browser.webPage, onSelect: props.onWebPick },
         ...props.tools,
     ];
     return (
         <nav className="happy-browser-panel__start" data-happy-desktop-ui="browser-start">
             <div className="happy-browser-panel__start-column">
                 <TextField
-                    aria-label="Search or enter a URL"
+                    aria-label={t().shell.browser.searchOrUrl}
                     autoFocus
                     className="happy-browser-panel__start-search"
                     fullWidth
@@ -741,12 +749,12 @@ function BrowserStart(props: {
                         if (query.trim() !== "") props.onSubmit(query);
                     }}
                     onValueChange={querySet}
-                    placeholder="Search or enter a URL"
+                    placeholder={t().shell.browser.searchOrUrl}
                     size="large"
                     value={query}
                 />
                 <section className="happy-browser-panel__start-section">
-                    <h3 className="happy-browser-panel__start-heading">Open</h3>
+                    <h3 className="happy-browser-panel__start-heading">{t().common.action.open}</h3>
                     <div className="happy-browser-panel__start-tiles">
                         {tiles.map((tool) => (
                             <button
@@ -766,7 +774,9 @@ function BrowserStart(props: {
                 </section>
                 {props.recent.length > 0 ? (
                     <section className="happy-browser-panel__start-section">
-                        <h3 className="happy-browser-panel__start-heading">Recent</h3>
+                        <h3 className="happy-browser-panel__start-heading">
+                            {t().shell.browser.recent}
+                        </h3>
                         <div className="happy-browser-panel__start-list">
                             {props.recent.map((page) => (
                                 <button
@@ -826,53 +836,49 @@ export function browserFailureDescribe(failure: BrowserFailure): BrowserFailureP
         icon,
         title,
     });
-    if (failure.message) return page("This page could not be loaded", failure.message);
+    const words = t().shell.browserError;
+    if (failure.message) return page(words.notLoaded, failure.message);
     if (failure.status !== undefined)
         return page(
-            "This page isn’t working",
-            `${host} could not handle this request${failure.description ? ` (${failure.description})` : ""}.`,
+            words.notWorking,
+            failure.description
+                ? words.requestFailedWith({ host, detail: failure.description })
+                : words.requestFailed({ host }),
         );
     switch (failure.code) {
         case -105: // ERR_NAME_NOT_RESOLVED
-            return page(
-                "This site can’t be reached",
-                `${host}’s server address could not be found.`,
-            );
+            return page(words.unreachable, words.nameNotResolved({ host }));
         case -102: // ERR_CONNECTION_REFUSED
-            return page("This site can’t be reached", `${host} refused to connect.`);
+            return page(words.unreachable, words.refused({ host }));
         case -104: // ERR_CONNECTION_FAILED
         case -109: // ERR_ADDRESS_UNREACHABLE
-            return page("This site can’t be reached", `${host} is unreachable.`);
+            return page(words.unreachable, words.addressUnreachable({ host }));
         case -7: // ERR_TIMED_OUT
         case -118: // ERR_CONNECTION_TIMED_OUT
-            return page("This site can’t be reached", `${host} took too long to respond.`);
+            return page(words.unreachable, words.timedOut({ host }));
         case -101: // ERR_CONNECTION_RESET
         case -100: // ERR_CONNECTION_CLOSED
-            return page("This site can’t be reached", `The connection to ${host} was interrupted.`);
+            return page(words.unreachable, words.interrupted({ host }));
         case -106: // ERR_INTERNET_DISCONNECTED
-            return page("No internet connection", "This computer is offline.");
+            return page(words.offlineTitle, words.offline);
         case -324: // ERR_EMPTY_RESPONSE
-            return page("This page isn’t working", `${host} did not send any data.`);
+            return page(words.notWorking, words.emptyResponse({ host }));
         case -6: // ERR_FILE_NOT_FOUND
-            return page("This page could not be found", `Nothing is served at this address.`);
+            return page(words.notFound, words.nothingServed);
         case -300: // ERR_INVALID_URL
-            return page("That address isn’t valid", "Check the address and try again.");
+            return page(words.invalidAddress, words.checkAddress);
         default:
             break;
     }
     // The certificate range Chromium reserves for a rejected secure connection.
     if (failure.code !== undefined && failure.code <= -200 && failure.code > -220)
-        return page(
-            "Your connection isn’t private",
-            `The security certificate for ${host} could not be verified.`,
-            "lock",
-        );
-    return page("This page could not be loaded", `${host} did not return a page.`);
+        return page(words.notPrivate, words.certificate({ host }), "lock");
+    return page(words.notLoaded, words.noPage({ host }));
 }
 
 /** Host label for failure copy; a malformed address is described as typed. */
 function browserFailureHost(url: string | undefined): string {
-    if (!url) return "This site";
+    if (!url) return t().shell.browserError.thisSite;
     try {
         return new URL(url).host || url;
     } catch {

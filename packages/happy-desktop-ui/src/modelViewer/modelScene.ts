@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     AnimationMixer,
     BackSide,
@@ -112,7 +113,10 @@ export async function modelSceneOpen(
     signal: AbortSignal,
 ): Promise<ModelScene> {
     const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error(`The file could not be read (${String(response.status)}).`);
+    if (!response.ok)
+        throw new Error(
+            t().shell.modelViewer.error.fetchFailed({ status: String(response.status) }),
+        );
     const bytes = await response.arrayBuffer();
     signal.throwIfAborted();
     const parsed = await modelParse(bytes, format, signal);
@@ -195,7 +199,7 @@ async function modelParse(
             return still(zUp(new TDSLoader(manager).parse(bytes, "")));
         case "dae": {
             const collada = new ColladaLoader(manager).parse(text(), "");
-            if (collada === null) throw new Error("This is not a COLLADA document.");
+            if (collada === null) throw new Error(t().shell.modelViewer.error.notCollada);
             return { object: collada.scene, animations: collada.scene.animations };
         }
         case "kmz":
@@ -235,9 +239,17 @@ function cadRead(
         worker.onmessage = (event: MessageEvent<CadReply>) => {
             const reply = event.data;
             if (reply.type === "meshes") resolve(reply.meshes);
-            else reject(new Error(reply.message));
+            else
+                reject(
+                    new Error(
+                        reply.message ??
+                            (reply.reason === "unreadable"
+                                ? t().shell.modelViewer.error.cadUnreadable
+                                : t().shell.modelViewer.error.cadFailed),
+                    ),
+                );
         };
-        worker.onerror = () => reject(new Error("The CAD reader stopped unexpectedly."));
+        worker.onerror = () => reject(new Error(t().shell.modelViewer.error.cadStopped));
         worker.postMessage({ format, bytes } satisfies CadRequest, [bytes]);
     }).finally(() => worker.terminate());
 }
@@ -540,7 +552,7 @@ function sceneCreate(
     turntable.add(pivot);
     turntable.updateMatrixWorld(true);
     const box = new Box3().setFromObject(turntable);
-    if (box.isEmpty()) throw new Error("This model has nothing in it to show.");
+    if (box.isEmpty()) throw new Error(t().shell.modelViewer.error.empty);
     const center = box.getCenter(new Vector3());
     pivot.position.sub(center);
     const floor = box.min.y - center.y;
@@ -550,7 +562,7 @@ function sceneCreate(
     try {
         renderer = new WebGLRenderer({ alpha: true, antialias: true });
     } catch {
-        throw new Error("This computer could not start drawing in 3D.");
+        throw new Error(t().shell.modelViewer.error.noWebgl);
     }
     renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);

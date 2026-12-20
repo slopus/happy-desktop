@@ -1,3 +1,5 @@
+import { compareText } from "happy-desktop-i18n";
+
 /*
  * The order files are listed in, shared by every shape the listing takes.
  *
@@ -14,7 +16,6 @@
  * digits read as numbers rather than characters, and case ignored, so `README`
  * sits with `readme` instead of in a separate block of capitals.
  */
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 /**
  * Two names in one directory, in reading order.
@@ -26,7 +27,7 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
  * together and always in the same order.
  */
 export function fileNameCompare(left: string, right: string): number {
-    const natural = collator.compare(left, right);
+    const natural = compareText(left, right, { numeric: true, sensitivity: "base" });
     if (natural !== 0) return natural;
     return left < right ? -1 : left > right ? 1 : 0;
 }

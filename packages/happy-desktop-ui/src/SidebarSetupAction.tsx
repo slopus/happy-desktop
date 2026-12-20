@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -32,7 +33,7 @@ export function SidebarSetupAction(props: SidebarSetupActionProps) {
         props.onClose?.();
     };
     const dismiss = useEffectEvent(close);
-    const left = `${String(props.stepsLeft)} ${props.stepsLeft === 1 ? "step" : "steps"} left`;
+    const left = t().shell.setupAction.stepsLeft({ count: props.stepsLeft });
     // eslint-disable-next-line happy-react/no-layout-effect -- the open popover owns a document-level outside-pointer listener and an Escape layer, with complete cleanup
     useLayoutEffect(() => {
         if (!open) return;
@@ -58,7 +59,7 @@ export function SidebarSetupAction(props: SidebarSetupActionProps) {
             <button
                 aria-expanded={open}
                 aria-haspopup="dialog"
-                aria-label={`Finish setting up ${props.location}, ${left}`}
+                aria-label={t().shell.setupAction.finishNamed({ location: props.location, left })}
                 aria-pressed={open}
                 className="happy-sidebar-update__trigger"
                 onClick={() => (open ? close() : setOpen(true))}
@@ -68,21 +69,21 @@ export function SidebarSetupAction(props: SidebarSetupActionProps) {
             </button>
             {open ? (
                 <div
-                    aria-label={`${props.location} setup`}
+                    aria-label={t().shell.setupAction.panelLabel({ location: props.location })}
                     className="happy-sidebar-update__panel happy-sidebar-setup-action__panel"
                     role="dialog"
                 >
                     <div className="happy-sidebar-update__main">
                         <span className="happy-sidebar-update__eyebrow" title={props.location}>
-                            Setup for {props.location}
+                            {t().shell.setupAction.setupFor({ location: props.location })}
                         </span>
                         <span className="happy-sidebar-update__assurance">
-                            What you finished is saved. Pick up the rest whenever you like.
+                            {t().shell.setupAction.saved}
                         </span>
                         <div className="happy-sidebar-setup-action__bottom">
                             <span className="happy-sidebar-update__state">{left}</span>
                             <Button onClick={props.onResume} size="small" variant="primary">
-                                Finish setup
+                                {t().shell.setupAction.finish}
                             </Button>
                         </div>
                     </div>

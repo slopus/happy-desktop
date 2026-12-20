@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { Avatar } from "./Avatar";
 import { Banner } from "./Banner";
@@ -74,26 +75,26 @@ export function HappyAgentTaskBrowseDialog(props: HappyAgentTaskBrowseDialogProp
                 data-testid={props["data-testid"]}
                 footer={
                     <Button onClick={props.onClose} variant="ghost">
-                        Done
+                        {t().common.action.done}
                     </Button>
                 }
                 icon="tasks"
                 onClose={props.onClose}
                 size="medium"
                 style={props.style}
-                title="Browse tasks"
+                title={t().shell.taskBrowse.title}
             >
                 <div
                     className="happy-agent-task-browse-dialog"
                     data-happy-desktop-ui="happy-agent-task-browse-dialog"
                 >
                     {props.joinDisabledReason ? (
-                        <Banner tone="neutral" title="Happy Agent unavailable">
+                        <Banner tone="neutral" title={t().shell.happyAgentUnavailable}>
                             {props.joinDisabledReason}
                         </Banner>
                     ) : null}
                     {props.error ? (
-                        <Banner tone="danger" title="Couldn’t join task">
+                        <Banner tone="danger" title={t().shell.taskBrowse.joinFailed}>
                             {props.error}
                         </Banner>
                     ) : null}
@@ -102,11 +103,11 @@ export function HappyAgentTaskBrowseDialog(props: HappyAgentTaskBrowseDialogProp
                             className="happy-agent-task-browse-dialog__empty"
                             data-happy-desktop-ui="happy-agent-task-browse-dialog-empty"
                         >
-                            No active tasks on this Happy Agent yet.
+                            {t().shell.taskBrowse.empty}
                         </p>
                     ) : (
                         <ul
-                            aria-label="Tasks"
+                            aria-label={t().shell.taskBrowse.tasks}
                             className="happy-agent-task-browse-dialog__list"
                             data-happy-desktop-ui="happy-agent-task-browse-dialog-list"
                         >
@@ -137,16 +138,20 @@ export function HappyAgentTaskBrowseDialog(props: HappyAgentTaskBrowseDialogProp
                                     </span>
                                     {task.joined ? (
                                         <Button
-                                            aria-label={`Open ${task.name}`}
+                                            aria-label={t().shell.taskBrowse.openNamed({
+                                                name: task.name,
+                                            })}
                                             onClick={() => props.onOpen(task.id)}
                                             size="small"
                                             variant="secondary"
                                         >
-                                            Open
+                                            {t().common.action.open}
                                         </Button>
                                     ) : (
                                         <Button
-                                            aria-label={`Join ${task.name}`}
+                                            aria-label={t().shell.taskBrowse.joinNamed({
+                                                name: task.name,
+                                            })}
                                             disabled={props.joinDisabledReason !== undefined}
                                             loading={task.joining === true}
                                             onClick={() => props.onJoin(task.id)}
@@ -154,7 +159,7 @@ export function HappyAgentTaskBrowseDialog(props: HappyAgentTaskBrowseDialogProp
                                             title={props.joinDisabledReason}
                                             variant="primary"
                                         >
-                                            Join
+                                            {t().shell.taskBrowse.join}
                                         </Button>
                                     )}
                                 </li>

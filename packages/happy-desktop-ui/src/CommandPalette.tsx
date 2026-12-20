@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
     useLayoutEffect,
@@ -89,7 +90,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     const inputRef = useRef<HTMLInputElement>(null);
     const invokerRef = useRef<HTMLElement | null>(null);
     const composingRef = useRef(false);
-    const label = () => local.placeholder ?? "Search";
+    const label = () => local.placeholder ?? t().common.action.search;
     // eslint-disable-next-line happy-react/no-layout-effect -- opening the palette must capture the live invoking element and move browser focus into the committed input before paint
     useLayoutEffect(() => {
         // Capture the invoking control before autofocus moves focus into the
@@ -274,7 +275,9 @@ export function CommandPalette(props: CommandPaletteProps) {
                                 <Icon name="arrow-down" size={12} />
                             </kbd>
                         </span>
-                        <span className="happy-command-palette__hint-label">Navigate</span>
+                        <span className="happy-command-palette__hint-label">
+                            {t().shell.commandPalette.navigate}
+                        </span>
                     </span>
                 ) : null}
                 {local.onSelectionCommit ? (
@@ -287,7 +290,9 @@ export function CommandPalette(props: CommandPaletteProps) {
                                 <Ionicon name="return-down-back" size={12} />
                             </kbd>
                         </span>
-                        <span className="happy-command-palette__hint-label">Open</span>
+                        <span className="happy-command-palette__hint-label">
+                            {t().common.action.open}
+                        </span>
                     </span>
                 ) : null}
                 <span
@@ -297,7 +302,9 @@ export function CommandPalette(props: CommandPaletteProps) {
                     <span className="happy-command-palette__hint-keys">
                         <KeyCap decorative keys="ESC" />
                     </span>
-                    <span className="happy-command-palette__hint-label">Close</span>
+                    <span className="happy-command-palette__hint-label">
+                        {t().common.action.close}
+                    </span>
                 </span>
             </div>
         </div>

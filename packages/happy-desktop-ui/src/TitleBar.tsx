@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type HTMLAttributes } from "react";
 import { KeyCap } from "./Badge";
@@ -85,7 +86,7 @@ export function SearchField(props: SearchFieldProps) {
                 <Icon name="search" size={14} />
             </span>
             <input
-                aria-label={props.placeholder ?? "Search"}
+                aria-label={props.placeholder ?? t().common.action.search}
                 autoFocus={props.autoFocus}
                 className="happy-search-field__input"
                 data-happy-desktop-ui="search-field-input"
@@ -103,14 +104,14 @@ export function SearchField(props: SearchFieldProps) {
                     }
                     if (event.key === "Enter") props.onSubmit?.(event.currentTarget.value);
                 }}
-                placeholder={props.placeholder ?? "Search"}
+                placeholder={props.placeholder ?? t().common.action.search}
                 readOnly={props.onOpen !== undefined}
                 type="text"
                 value={props.value}
             />
             {props.onClose ? (
                 <Button
-                    aria-label="Close search"
+                    aria-label={t().shell.titleBar.closeSearch}
                     className="happy-search-field__close"
                     data-happy-desktop-ui="search-field-close"
                     icon="close"

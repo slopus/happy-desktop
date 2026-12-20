@@ -1,3 +1,5 @@
+import { t } from "happy-desktop-i18n";
+
 /**
  * How a model is shown: what it is drawn in, how it is lit, what it stands in
  * front of, and what is turning. A property of looking at the model, so it
@@ -31,28 +33,44 @@ export const MODEL_LOOK_DEFAULT: ModelLook = {
     lightSpin: false,
 };
 
-export const MODEL_SURFACES: readonly { readonly value: ModelSurface; readonly label: string }[] = [
-    { value: "original", label: "Original" },
-    { value: "clay", label: "Clay" },
-    { value: "wireframe", label: "Wireframe" },
-    { value: "normals", label: "Normals" },
-];
-
-export const MODEL_LIGHTINGS: readonly { readonly value: ModelLighting; readonly label: string }[] =
-    [
-        { value: "studio", label: "Studio" },
-        { value: "soft", label: "Soft" },
-        { value: "dramatic", label: "Dramatic" },
-        { value: "rim", label: "Rim" },
-        { value: "headlight", label: "Headlight" },
+export function modelSurfaces(): readonly {
+    readonly value: ModelSurface;
+    readonly label: string;
+}[] {
+    const words = t().shell.modelViewer.surface;
+    return [
+        { value: "original", label: words.original },
+        { value: "clay", label: words.clay },
+        { value: "wireframe", label: words.wireframe },
+        { value: "normals", label: words.normals },
     ];
+}
 
-export const MODEL_BACKDROPS: readonly { readonly value: ModelBackdrop; readonly label: string }[] =
-    [
-        { value: "theme", label: "None" },
-        { value: "studio", label: "Studio" },
-        { value: "sky", label: "Sky" },
-        { value: "sunset", label: "Sunset" },
-        { value: "dusk", label: "Dusk" },
-        { value: "paper", label: "Paper" },
+export function modelLightings(): readonly {
+    readonly value: ModelLighting;
+    readonly label: string;
+}[] {
+    const words = t().shell.modelViewer.lighting;
+    return [
+        { value: "studio", label: words.studio },
+        { value: "soft", label: words.soft },
+        { value: "dramatic", label: words.dramatic },
+        { value: "rim", label: words.rim },
+        { value: "headlight", label: words.headlight },
     ];
+}
+
+export function modelBackdrops(): readonly {
+    readonly value: ModelBackdrop;
+    readonly label: string;
+}[] {
+    const words = t().shell.modelViewer.backdrop;
+    return [
+        { value: "theme", label: t().common.state.none },
+        { value: "studio", label: words.studio },
+        { value: "sky", label: words.sky },
+        { value: "sunset", label: words.sunset },
+        { value: "dusk", label: words.dusk },
+        { value: "paper", label: words.paper },
+    ];
+}

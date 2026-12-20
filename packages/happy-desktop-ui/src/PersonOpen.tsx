@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 /**
@@ -40,7 +41,7 @@ export function PersonOpenButton(props: PersonOpenButtonProps) {
     if (userId === undefined || open === undefined) return <>{children}</>;
     return (
         <button
-            aria-label={`View ${name}’s profile`}
+            aria-label={t().shell.personOpen({ name })}
             {...rest}
             className={["happy-person-open", className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="person-open"

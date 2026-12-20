@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
     useState,
@@ -158,7 +159,7 @@ export function FileEditor(props: FileEditorProps) {
         <>
             {local.created ? (
                 <span className="happy-file-editor__tag" data-happy-desktop-ui="file-editor-tag">
-                    New
+                    {t().shell.fileEditor.new}
                 </span>
             ) : null}
             {local.stats && (local.stats.added || local.stats.removed) ? (
@@ -183,12 +184,12 @@ export function FileEditor(props: FileEditorProps) {
             coming and going never moves that control. */}
             {local.onWrapChange !== undefined && !reading ? (
                 <SegmentedControl
-                    aria-label="Whether long lines wrap"
+                    aria-label={t().shell.fileEditor.wrapLabel}
                     data-testid="file-editor-wrap"
                     onChange={(value) => local.onWrapChange?.(value === "wrap")}
                     segments={[
-                        { value: "wrap", label: "Wrap" },
-                        { value: "scroll", label: "No wrap" },
+                        { value: "wrap", label: t().shell.fileEditor.wrap },
+                        { value: "scroll", label: t().shell.fileEditor.noWrap },
                     ]}
                     size="compact"
                     value={local.wrap === true ? "wrap" : "scroll"}
@@ -198,8 +199,8 @@ export function FileEditor(props: FileEditorProps) {
                 <SegmentedControl
                     onChange={(value) => setFace(value as "rendered" | "source")}
                     segments={[
-                        { value: "rendered", label: "Rendered" },
-                        { value: "source", label: "Source" },
+                        { value: "rendered", label: t().shell.fileView.rendered },
+                        { value: "source", label: t().shell.fileView.source },
                     ]}
                     size="compact"
                     value={face}
@@ -212,17 +213,17 @@ export function FileEditor(props: FileEditorProps) {
                     size="small"
                     variant="ghost"
                 >
-                    {local.revertLabel ?? "Revert"}
+                    {local.revertLabel ?? t().shell.fileEditor.revert}
                 </Button>
             ) : null}
             {local.onDownload ? (
                 <Button
-                    aria-label="Download"
+                    aria-label={t().common.action.download}
                     data-testid="file-editor-download"
                     iconOnly
                     onClick={() => local.onDownload?.()}
                     size="small"
-                    title="Download"
+                    title={t().common.action.download}
                     variant="ghost"
                 >
                     <Ionicon name="download-outline" size={14} />
@@ -283,7 +284,7 @@ export function FileEditor(props: FileEditorProps) {
                         {tools}
                         {local.onClose ? (
                             <Button
-                                aria-label={local.closeLabel ?? "Close file"}
+                                aria-label={local.closeLabel ?? t().shell.fileEditor.closeFile}
                                 icon="close"
                                 iconOnly
                                 onClick={() => local.onClose?.()}

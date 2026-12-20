@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     useCallback,
     useContext,
@@ -51,8 +52,12 @@ const LIST_GAP = 6;
 const LIST_ROOM = 240;
 
 function labelOf(repositories: readonly RepositoryStackEntry[]): string {
-    if (repositories.length === 1) return `Repository: ${repositories[0]!.name}`;
-    return `${String(repositories.length)} repositories: ${repositories.map((entry) => entry.name).join(", ")}`;
+    if (repositories.length === 1)
+        return t().shell.repositoryStack.one({ name: repositories[0]!.name });
+    return t().shell.repositoryStack.many({
+        count: repositories.length,
+        names: repositories.map((entry) => entry.name).join(", "),
+    });
 }
 
 function checkoutText(checkout: RepositoryStackCheckout): string {

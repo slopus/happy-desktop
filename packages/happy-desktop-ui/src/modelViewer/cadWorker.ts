@@ -27,10 +27,8 @@ self.onmessage = (event: MessageEvent<CadRequest>) => {
         (error: unknown) =>
             self.postMessage({
                 type: "error",
-                message:
-                    error instanceof Error && error.message
-                        ? error.message
-                        : "The CAD file could not be read.",
+                reason: "failed",
+                ...(error instanceof Error && error.message ? { message: error.message } : {}),
             } satisfies CadReply),
     );
 };
@@ -39,7 +37,7 @@ async function cadRead(request: CadRequest): Promise<CadReply> {
     occt ??= occtImport({ locateFile: () => new URL(wasmUrl, self.location.href).href });
     const module = await occt;
     const result = module.ReadFile(request.format, new Uint8Array(request.bytes), null);
-    if (!result.success) return { type: "error", message: "This CAD file could not be read." };
+    if (!result.success) return { type: "error", reason: "unreadable" };
     const meshes: CadMesh[] = result.meshes.map((mesh) => ({
         position: Float32Array.from(mesh.attributes.position.array),
         ...(mesh.attributes.normal

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
     createContext,
@@ -975,6 +976,9 @@ const REVEAL_EASING = cubicBezier(0.25, 0.1, 0.25, 1);
 const REVEAL_FRAME_MS = 1000 / 60;
 /** How many rows of the list a revealed row keeps between itself and the edge it came in at. */
 const REVEAL_MARGIN_ROWS = 5;
+
+/** The wordmark's name: the company's own, the same in every language. */
+const BRAND_NAME = "Happy Engineering";
 /** The active row, the one the arrows over the body point at. */
 const SIDEBAR_ACTIVE_ROW = '[data-happy-desktop-ui="sidebar-item"][data-active]';
 
@@ -1926,7 +1930,11 @@ function SidebarRow({
         ((mark) =>
             mark === undefined ? null : (
                 <span
-                    aria-label={mark === "mentioned" ? "Unread, you were mentioned" : "Unread"}
+                    aria-label={
+                        mark === "mentioned"
+                            ? t().shell.sidebar.unreadMentioned
+                            : t().shell.sidebar.unread
+                    }
                     className="happy-sidebar__item-unread"
                     data-happy-desktop-ui="sidebar-item-unread"
                     data-mentioned={mark === "mentioned" ? "" : undefined}
@@ -2028,7 +2036,7 @@ function SidebarRow({
             return {
                 kind: "spinner",
                 tone: "accent",
-                label: `${item().label} is being created`,
+                label: t().shell.activity.beingCreated({ name: item().label }),
             };
         if (lifecycle() !== undefined)
             return {
@@ -2046,19 +2054,23 @@ function SidebarRow({
         if (item().status === "working")
             return item().workingIndicator === "none"
                 ? undefined
-                : { kind: "spinner", tone: "muted", label: `${item().label} is working` };
+                : {
+                      kind: "spinner",
+                      tone: "muted",
+                      label: t().shell.activity.working({ name: item().label }),
+                  };
         if (item().status === "waiting")
             return {
                 kind: "glyph",
                 icon: "clock",
-                label: `${item().label} is waiting`,
+                label: t().shell.activity.waiting({ name: item().label }),
                 lifecycle: "waiting",
             };
         if (item().status === "awaitingInput")
             return {
                 kind: "glyph",
                 icon: "question",
-                label: `${item().label} is waiting for your answer`,
+                label: t().shell.activity.awaitingAnswer({ name: item().label }),
                 lifecycle: "awaitingInput",
             };
         return undefined;
@@ -2233,8 +2245,8 @@ function SidebarRow({
                is a control that announces itself as a separator. */
             <button
                 aria-keyshortcuts={props.reorderable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-                aria-label="Separator"
-                aria-roledescription="separator"
+                aria-label={t().shell.sidebar.separator}
+                aria-roledescription={t().shell.sidebar.separatorRole}
                 className="happy-sidebar__item happy-sidebar__separator"
                 data-dragging={props.dragging ? "" : undefined}
                 data-grabbed={props.grabbed ? "" : undefined}
@@ -2269,7 +2281,7 @@ function SidebarRow({
                 ref={(node) => nodeRef?.(node)}
             >
                 <span
-                    aria-label={`Rename ${props.rename.initialValue}`}
+                    aria-label={t().shell.sidebar.renameNamed({ name: props.rename.initialValue })}
                     aria-multiline={false}
                     className="happy-sidebar__section-item-label happy-sidebar__item-rename"
                     contentEditable="plaintext-only"
@@ -2633,7 +2645,9 @@ function SidebarRow({
                                 <span
                                     aria-label={
                                         props.rename
-                                            ? `Rename ${props.rename.initialValue}`
+                                            ? t().shell.sidebar.renameNamed({
+                                                  name: props.rename.initialValue,
+                                              })
                                             : undefined
                                     }
                                     aria-multiline={props.rename ? false : undefined}
@@ -2776,7 +2790,7 @@ function SidebarRow({
                                 ) : null}
                                 {item().voiceFocus ? (
                                     <span
-                                        aria-label="Voice focus"
+                                        aria-label={t().shell.sidebar.voiceFocus}
                                         className="happy-sidebar__item-voice"
                                         data-happy-desktop-ui="sidebar-item-voice"
                                         role="img"
@@ -2819,7 +2833,7 @@ function SidebarRow({
                                         className="happy-sidebar__item-working"
                                         data-happy-desktop-ui="sidebar-item-working"
                                     >
-                                        working
+                                        {t().shell.sidebar.working}
                                     </span>
                                 ) : null}
                                 <span
@@ -4580,7 +4594,11 @@ export function Sidebar(props: SidebarProps) {
             ...(parentId !== undefined ? { parentId } : {}),
         });
         moveAnnounce(
-            `${items[rowIndex]!.label} moved to position ${String(to + 1)} of ${String(units.length)}`,
+            t().shell.sidebar.moved({
+                name: items[rowIndex]!.label,
+                position: to + 1,
+                total: units.length,
+            }),
         );
     };
 
@@ -4835,7 +4853,7 @@ export function Sidebar(props: SidebarProps) {
                 icon: "plus",
                 id: "new-chat",
                 kind: "action",
-                label: local.composeLabel ?? "Create",
+                label: local.composeLabel ?? t().common.action.create,
             }}
             onSelect={local.onCompose}
             shortcut={local.composeShortcut}
@@ -5038,7 +5056,7 @@ export function Sidebar(props: SidebarProps) {
                 {local.onBack ? (
                     <div className="happy-sidebar__heading" data-happy-desktop-ui="sidebar-heading">
                         <button
-                            aria-label="Back"
+                            aria-label={t().common.action.back}
                             className="happy-sidebar__back"
                             data-happy-desktop-ui="sidebar-back"
                             onClick={local.onBack}
@@ -5057,8 +5075,8 @@ export function Sidebar(props: SidebarProps) {
                     <div className="happy-sidebar__heading" data-happy-desktop-ui="sidebar-heading">
                         {local.brand ? (
                             <img
-                                alt="Happy Engineering"
-                                aria-label="Happy Engineering"
+                                alt={BRAND_NAME}
+                                aria-label={BRAND_NAME}
                                 className="happy-wordmark happy-sidebar__brand-logo"
                                 data-happy-desktop-ui="sidebar-brand-logo"
                                 draggable={false}
@@ -5149,7 +5167,7 @@ export function Sidebar(props: SidebarProps) {
                             ref={activeArrowUpMount}
                         >
                             <Button
-                                aria-label="Scroll to current"
+                                aria-label={t().shell.sidebar.scrollToCurrent}
                                 iconOnly
                                 onClick={activeReveal}
                                 size="small"
@@ -5165,7 +5183,7 @@ export function Sidebar(props: SidebarProps) {
                             ref={activeArrowDownMount}
                         >
                             <Button
-                                aria-label="Scroll to current"
+                                aria-label={t().shell.sidebar.scrollToCurrent}
                                 iconOnly
                                 onClick={activeReveal}
                                 size="small"
@@ -5319,7 +5337,7 @@ export function Sidebar(props: SidebarProps) {
                     ) : null}
                     {searching ? (
                         <div
-                            aria-label="Search results"
+                            aria-label={t().shell.sidebar.searchResults}
                             className="happy-sidebar__search-results"
                             data-happy-desktop-ui="sidebar-search-results"
                             id={searchResultsId}
@@ -5364,7 +5382,9 @@ export function Sidebar(props: SidebarProps) {
                                             icon: "search",
                                             id: "search-everywhere",
                                             kind: "action",
-                                            label: `Search everywhere for “${searchQuery.trim()}”`,
+                                            label: t().shell.sidebar.searchEverywhere({
+                                                query: searchQuery.trim(),
+                                            }),
                                         }}
                                         onSelect={() => searchChoose(searchResults.length)}
                                     />
@@ -5375,7 +5395,7 @@ export function Sidebar(props: SidebarProps) {
                                     className="happy-sidebar__search-empty"
                                     data-happy-desktop-ui="sidebar-search-empty"
                                 >
-                                    No matches
+                                    {t().shell.sidebar.noMatches}
                                 </div>
                             ) : null}
                         </div>
@@ -5584,7 +5604,11 @@ export function Sidebar(props: SidebarProps) {
                                                 aria-label={
                                                     section.collapsed === undefined
                                                         ? undefined
-                                                        : `${section.collapsed ? "Expand" : "Collapse"} ${section.label}`
+                                                        : (section.collapsed
+                                                              ? t().shell.sidebar.expand
+                                                              : t().shell.sidebar.collapse)({
+                                                              name: section.label,
+                                                          })
                                                 }
                                                 disabled={section.collapsed === undefined}
                                                 onClick={() =>
@@ -5601,7 +5625,9 @@ export function Sidebar(props: SidebarProps) {
                                                 {section.attentionCount ? (
                                                     <span
                                                         className="happy-sidebar__section-attention"
-                                                        aria-label={`${section.attentionCount} waiting on you`}
+                                                        aria-label={t().shell.sidebar.waitingOnYou({
+                                                            count: section.attentionCount,
+                                                        })}
                                                         data-happy-desktop-ui="sidebar-section-attention"
                                                         role="status"
                                                     >
@@ -5669,7 +5695,11 @@ export function Sidebar(props: SidebarProps) {
                                                     className="happy-sidebar__section-disclosure"
                                                     data-happy-desktop-ui="sidebar-section-disclosure"
                                                     aria-expanded={!section.collapsed}
-                                                    aria-label={`${section.collapsed ? "Expand" : "Collapse"} ${section.label}`}
+                                                    aria-label={(section.collapsed
+                                                        ? t().shell.sidebar.expand
+                                                        : t().shell.sidebar.collapse)({
+                                                        name: section.label,
+                                                    })}
                                                     onClick={() =>
                                                         local.onSectionCollapseToggle?.(section.id)
                                                     }
@@ -5705,7 +5735,7 @@ export function Sidebar(props: SidebarProps) {
                                             )}
                                             {section.voiceFocus ? (
                                                 <span
-                                                    aria-label="Voice focus inside"
+                                                    aria-label={t().shell.sidebar.voiceFocusInside}
                                                     className="happy-sidebar__section-voice"
                                                     data-happy-desktop-ui="sidebar-section-voice"
                                                     role="img"
@@ -5720,7 +5750,11 @@ export function Sidebar(props: SidebarProps) {
                                                             className="happy-sidebar__section-attention"
                                                             aria-label={
                                                                 section.attentionCount
-                                                                    ? `${section.attentionCount} waiting on you`
+                                                                    ? t().shell.sidebar.waitingOnYou(
+                                                                          {
+                                                                              count: section.attentionCount,
+                                                                          },
+                                                                      )
                                                                     : undefined
                                                             }
                                                             aria-hidden={!section.attentionCount}
@@ -5745,7 +5779,11 @@ export function Sidebar(props: SidebarProps) {
                                             section.collapsed !== undefined ? (
                                                 <button
                                                     aria-expanded={!section.collapsed}
-                                                    aria-label={`${section.collapsed ? "Expand" : "Collapse"} ${section.label}`}
+                                                    aria-label={(section.collapsed
+                                                        ? t().shell.sidebar.expand
+                                                        : t().shell.sidebar.collapse)({
+                                                        name: section.label,
+                                                    })}
                                                     className="happy-sidebar__section-fold"
                                                     onClick={() =>
                                                         local.onSectionCollapseToggle?.(section.id)

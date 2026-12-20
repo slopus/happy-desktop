@@ -1,3 +1,4 @@
+import { formatNumber, t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
@@ -77,9 +78,16 @@ export interface ScreenPreviewPanelProps {
     readonly onStage?: (stage: ScreenPreviewStage | null) => void;
 }
 
-const number = (value: number, digits = 0): string => value.toFixed(digits);
+const number = (value: number, digits = 0): string =>
+    formatNumber(value, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+        useGrouping: false,
+    });
 const millis = (value: number | null): string =>
-    value === null ? "–" : `${value.toFixed(value < 10 ? 1 : 0)} ms`;
+    value === null
+        ? "–"
+        : t().shell.screenPreview.milliseconds({ ms: number(value, value < 10 ? 1 : 0) });
 
 /**
  * ScreenPreviewPanel — a desktop app streamed from an agent's computer: the
@@ -94,12 +102,13 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
     const live = props.phase === "live" || props.phase === "reconnecting";
     const shown = props.phase !== "closed" && props.phase !== "failed";
     const onStage = props.onStage;
+    const words = t().shell.screenPreview;
     const tools = (
         <>
             {props.pointerCaptured && props.controlAllowed ? (
-                <Tooltip label="Lock the pointer to the stream" placement="bottom">
+                <Tooltip label={words.lockPointerHint} placement="bottom">
                     <Button
-                        aria-label="Lock pointer"
+                        aria-label={words.lockPointer}
                         aria-pressed={props.pointerLocked}
                         disabled={!live || !props.controlEnabled}
                         iconOnly
@@ -113,11 +122,11 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
             ) : null}
             {props.controlAllowed ? (
                 <Tooltip
-                    label={props.controlEnabled ? "Stop controlling" : "Control"}
+                    label={props.controlEnabled ? words.stopControlling : words.control}
                     placement="bottom"
                 >
                     <Button
-                        aria-label="Control"
+                        aria-label={words.control}
                         aria-pressed={props.controlEnabled}
                         disabled={!shown}
                         iconOnly
@@ -129,9 +138,9 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
                     </Button>
                 </Tooltip>
             ) : null}
-            <Tooltip label={props.audioMuted ? "Unmute" : "Mute"} placement="bottom">
+            <Tooltip label={props.audioMuted ? words.unmute : words.mute} placement="bottom">
                 <Button
-                    aria-label={props.audioMuted ? "Unmute" : "Mute"}
+                    aria-label={props.audioMuted ? words.unmute : words.mute}
                     disabled={!shown}
                     iconOnly
                     onClick={() => props.onAudioMutedToggle?.()}
@@ -144,9 +153,9 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
                     />
                 </Button>
             </Tooltip>
-            <Tooltip label="Latency" placement="bottom">
+            <Tooltip label={words.latency} placement="bottom">
                 <Button
-                    aria-label="Latency"
+                    aria-label={words.latency}
                     aria-pressed={props.statsShown}
                     disabled={!shown}
                     iconOnly
@@ -157,9 +166,9 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
                     <Ionicon name="speedometer-outline" size={14} />
                 </Button>
             </Tooltip>
-            <Tooltip align="end" label="Full screen" placement="bottom">
+            <Tooltip align="end" label={words.fullScreen} placement="bottom">
                 <Button
-                    aria-label="Full screen"
+                    aria-label={words.fullScreen}
                     disabled={!shown}
                     iconOnly
                     onClick={(event) => {
@@ -185,35 +194,38 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
             <PaneHeader
                 chrome={props.chrome}
                 className="screen-preview-panel__bar"
-                label="Screen preview"
+                label={words.title}
                 title={props.title}
                 tools={tools}
             >
                 <div className="screen-preview-panel__content">
                     {props.phase === "closed" ? (
                         <EmptyState
-                            description={
-                                props.closedDescription ?? "Its agent closed this preview."
-                            }
+                            description={props.closedDescription ?? words.closedByAgent}
                             icon="unlink"
                             size="panel"
-                            title="This preview is closed"
+                            title={words.closed}
                         />
                     ) : props.phase === "failed" ? (
                         <EmptyState
                             {...(props.onRetry
-                                ? { action: { label: "Try again", onClick: props.onRetry } }
+                                ? {
+                                      action: {
+                                          label: t().common.action.tryAgain,
+                                          onClick: props.onRetry,
+                                      },
+                                  }
                                 : {})}
-                            description={props.message ?? "The stream could not be opened."}
+                            description={props.message ?? words.openFailed}
                             icon="alert"
                             size="panel"
-                            title="Couldn't show this screen"
+                            title={words.failed}
                         />
                     ) : (
                         <div
                             aria-label={
                                 props.controlEnabled
-                                    ? `${props.title}. Click to control it.`
+                                    ? words.stageControl({ title: props.title })
                                     : props.title
                             }
                             className="screen-preview-panel__stage"
@@ -255,8 +267,8 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
                                     <Spinner size={16} />
                                     <span>
                                         {props.phase === "reconnecting"
-                                            ? "Reconnecting…"
-                                            : "Connecting to the stream…"}
+                                            ? words.reconnecting
+                                            : words.connecting}
                                     </span>
                                 </div>
                             ) : null}
@@ -265,7 +277,7 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
                             props.controlEnabled &&
                             !focused ? (
                                 <div className="screen-preview-panel__hint" aria-hidden="true">
-                                    Click to control
+                                    {words.clickToControl}
                                 </div>
                             ) : null}
                             {props.statsShown ? (
@@ -275,59 +287,67 @@ export function ScreenPreviewPanel(props: ScreenPreviewPanelProps) {
                                 >
                                     {props.stats === null ? (
                                         <div>
-                                            <dt>Measuring</dt>
+                                            <dt>{words.stats.measuring}</dt>
                                             <dd>…</dd>
                                         </div>
                                     ) : (
                                         <>
                                             <div>
-                                                <dt>Layer</dt>
+                                                <dt>{words.stats.layer}</dt>
                                                 <dd>{`${String(props.stats.layer)} · ${String(props.stats.width)}×${String(props.stats.height)}`}</dd>
                                             </div>
                                             <div>
-                                                <dt>Frames</dt>
-                                                <dd>{`${number(props.stats.fps, 1)} fps`}</dd>
+                                                <dt>{words.stats.frames}</dt>
+                                                <dd>
+                                                    {words.stats.fps({
+                                                        fps: number(props.stats.fps, 1),
+                                                    })}
+                                                </dd>
                                             </div>
                                             <div>
-                                                <dt>Bitrate</dt>
-                                                <dd>{`${number(props.stats.kbps / 1000, 1)} Mbit/s`}</dd>
+                                                <dt>{words.stats.bitrate}</dt>
+                                                <dd>
+                                                    {words.stats.megabits({
+                                                        rate: number(props.stats.kbps / 1000, 1),
+                                                    })}
+                                                </dd>
                                             </div>
                                             <div>
-                                                <dt>Decode</dt>
+                                                <dt>{words.stats.decode}</dt>
                                                 <dd>{millis(props.stats.decodeMs)}</dd>
                                             </div>
                                             <div>
-                                                <dt>Round trip</dt>
+                                                <dt>{words.stats.roundTrip}</dt>
                                                 <dd>{millis(props.stats.rttMs)}</dd>
                                             </div>
                                             <div>
-                                                <dt>Glass to glass</dt>
+                                                <dt>{words.stats.glassToGlass}</dt>
                                                 <dd>{millis(props.stats.g2gMs)}</dd>
                                             </div>
                                             <div>
-                                                <dt>Skipped</dt>
+                                                <dt>{words.stats.skipped}</dt>
                                                 <dd>{String(props.stats.skippedGroups)}</dd>
                                             </div>
                                             {props.stats.host ? (
                                                 <>
                                                     <div>
-                                                        <dt>Capture</dt>
+                                                        <dt>{words.stats.capture}</dt>
                                                         <dd>
                                                             {millis(props.stats.host.captureMs)}
                                                         </dd>
                                                     </div>
                                                     <div>
-                                                        <dt>Encode</dt>
+                                                        <dt>{words.stats.encode}</dt>
                                                         <dd>{millis(props.stats.host.encodeMs)}</dd>
                                                     </div>
                                                     <div>
-                                                        <dt>Publish</dt>
+                                                        <dt>{words.stats.publish}</dt>
                                                         <dd>
                                                             {millis(props.stats.host.publishMs)}
                                                         </dd>
                                                     </div>
                                                     <div>
-                                                        <dt>Viewers</dt>
+                                                        <dt>{words.stats.viewers}</dt>
                                                         <dd>
                                                             {props.stats.host.viewers === null
                                                                 ? "–"

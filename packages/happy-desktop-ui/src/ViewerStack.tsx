@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { Avatar } from "./Avatar";
 import { PersonOpenButton } from "./PersonOpen";
@@ -56,23 +57,24 @@ const PARKED = 2;
 const SLOTS = FACES + 1;
 
 function whenText(person: ViewerStackPerson, now: number, zone: LocalTimeZone | undefined): string {
-    if (person.tier === "here") return "here now";
+    const words = t().shell.viewers;
+    if (person.tier === "here") return words.hereNow;
     const minutes = Math.floor(Math.max(0, now - person.lastSeenAt) / 60_000);
-    if (minutes < 1) return "just now";
-    if (minutes < 60) return `${String(minutes)} min ago`;
+    if (minutes < 1) return words.justNow;
+    if (minutes < 60) return words.minutesAgo({ count: minutes });
     if (localDaysFrom(now, person.lastSeenAt, zone) === 0)
-        return `today at ${localClockTime(person.lastSeenAt, zone)}`;
+        return words.todayAt({ time: localClockTime(person.lastSeenAt, zone) });
     return localShortDate(person.lastSeenAt, now, zone);
 }
 
 function summaryText(viewers: readonly ViewerStackPerson[]): string {
     const here = viewers.filter((person) => person.tier === "here").length;
     const recent = viewers.filter((person) => person.tier === "recent").length;
-    if (here === 0 && recent === 0)
-        return viewers.length === 0 ? "Nobody else has been here" : "Seen by others before";
+    const words = t().shell.viewers;
+    if (here === 0 && recent === 0) return viewers.length === 0 ? words.nobody : words.seenBefore;
     const parts = [
-        ...(here > 0 ? [`${String(here)} here now`] : []),
-        ...(recent > 0 ? [`${String(recent)} here recently`] : []),
+        ...(here > 0 ? [words.hereCount({ count: here })] : []),
+        ...(recent > 0 ? [words.recentCount({ count: recent })] : []),
     ];
     return parts.join(", ");
 }

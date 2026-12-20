@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { HappyAgentArtifactType } from "happy-desktop-state";
 import type { CSSProperties, MouseEvent } from "react";
 import { Icon } from "./Icon";
@@ -284,7 +285,12 @@ export function LinkPreviewCard(props: LinkPreviewCardProps) {
     const onOpen = props.onOpen;
     if (onOpen)
         return (
-            <button {...shared} aria-label={`Open ${label}`} onClick={() => onOpen()} type="button">
+            <button
+                {...shared}
+                aria-label={t().shell.linkPreview.openNamed({ name: label })}
+                onClick={() => onOpen()}
+                type="button"
+            >
                 {content}
             </button>
         );
@@ -293,7 +299,7 @@ export function LinkPreviewCard(props: LinkPreviewCardProps) {
         return (
             <button
                 {...shared}
-                aria-label={`Open ${label}`}
+                aria-label={t().shell.linkPreview.openNamed({ name: label })}
                 onClick={() => onImageOpen()}
                 type="button"
             >

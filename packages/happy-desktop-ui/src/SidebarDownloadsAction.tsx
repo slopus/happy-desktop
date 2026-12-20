@@ -1,3 +1,4 @@
+import { formatNumber, formatPercent, t } from "happy-desktop-i18n";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { FileDownloadId, FileDownloadSnapshot } from "happy-desktop-state";
 import { Button } from "./Button";
@@ -18,10 +19,14 @@ export interface SidebarDownloadsActionProps {
 
 /** A byte count as a person reads it. */
 function sizeFormat(bytes: number): string {
-    if (bytes < 1024) return `${String(bytes)} B`;
-    if (bytes < 1024 * 1024) return `${String(Math.round(bytes / 102.4) / 10)} KB`;
-    if (bytes < 1024 * 1024 * 1024) return `${String(Math.round(bytes / (102.4 * 1024)) / 10)} MB`;
-    return `${String(Math.round(bytes / (102.4 * 1024 * 1024)) / 10)} GB`;
+    const words = t().shell.units;
+    const size = (value: number) =>
+        formatNumber(value, { maximumFractionDigits: 1, useGrouping: false });
+    if (bytes < 1024) return words.bytes({ size: size(bytes) });
+    if (bytes < 1024 * 1024) return words.kilobytes({ size: size(Math.round(bytes / 102.4) / 10) });
+    if (bytes < 1024 * 1024 * 1024)
+        return words.megabytes({ size: size(Math.round(bytes / (102.4 * 1024)) / 10) });
+    return words.gigabytes({ size: size(Math.round(bytes / (102.4 * 1024 * 1024)) / 10) });
 }
 
 /** The share arrived, 0 to 1, where the whole size is known. */
@@ -34,11 +39,17 @@ function fraction(download: FileDownloadSnapshot): number | undefined {
 function detail(download: FileDownloadSnapshot): string {
     if (download.status === "failed") return download.message;
     if (download.status === "saved")
-        return `Downloaded · ${sizeFormat(download.total ?? download.received)}`;
+        return t().shell.downloads.downloaded({
+            size: sizeFormat(download.total ?? download.received),
+        });
     const share = fraction(download);
     return download.total === undefined || share === undefined
         ? `${sizeFormat(download.received)}`
-        : `${sizeFormat(download.received)} of ${sizeFormat(download.total)} · ${String(Math.floor(share * 100))}%`;
+        : t().shell.downloads.progress({
+              received: sizeFormat(download.received),
+              total: sizeFormat(download.total),
+              percent: formatPercent(Math.floor(share * 100) / 100),
+          });
 }
 
 /**
@@ -84,10 +95,15 @@ export function SidebarDownloadsAction(props: SidebarDownloadsActionProps) {
     const state = running.length > 0 ? "downloading" : failed ? "failed" : ("saved" as const);
     const label =
         running.length > 0
-            ? `Downloading ${String(running.length)} ${running.length === 1 ? "file" : "files"}${share === undefined ? "" : `, ${String(share)}%`}`
+            ? share === undefined
+                ? t().shell.downloads.downloading({ count: running.length })
+                : t().shell.downloads.downloadingShare({
+                      count: running.length,
+                      percent: formatPercent(share / 100),
+                  })
             : failed
-              ? "A download failed"
-              : "Downloads finished";
+              ? t().shell.downloads.failed
+              : t().shell.downloads.finished;
     return (
         <div
             className="happy-sidebar-update happy-sidebar-downloads-action"
@@ -112,21 +128,23 @@ export function SidebarDownloadsAction(props: SidebarDownloadsActionProps) {
                 />
                 {running.length > 0 ? (
                     <span className="happy-sidebar-downloads-action__count">
-                        {share === undefined ? running.length : `${String(share)}%`}
+                        {share === undefined ? running.length : formatPercent(share / 100)}
                     </span>
                 ) : null}
             </button>
             {open ? (
                 <div
-                    aria-label="Downloads"
+                    aria-label={t().shell.downloads.title}
                     className="happy-sidebar-update__panel happy-sidebar-downloads-action__panel"
                     role="dialog"
                 >
                     <div className="happy-sidebar-downloads-action__head">
-                        <span className="happy-sidebar-update__state">Downloads</span>
+                        <span className="happy-sidebar-update__state">
+                            {t().shell.downloads.title}
+                        </span>
                         {finished ? (
                             <Button onClick={props.onFinishedClear} size="small" variant="ghost">
-                                Clear
+                                {t().shell.clear}
                             </Button>
                         ) : null}
                     </div>
@@ -151,7 +169,9 @@ export function SidebarDownloadsAction(props: SidebarDownloadsActionProps) {
                                         </span>
                                         {download.status === "downloading" ? (
                                             <span
-                                                aria-label={`${download.name} progress`}
+                                                aria-label={t().shell.downloads.progressLabel({
+                                                    name: download.name,
+                                                })}
                                                 aria-valuemax={100}
                                                 aria-valuemin={0}
                                                 {...(share === undefined
@@ -178,20 +198,26 @@ export function SidebarDownloadsAction(props: SidebarDownloadsActionProps) {
                                     </div>
                                     {download.status === "failed" ? (
                                         <Button
-                                            aria-label={`Try downloading ${download.name} again`}
+                                            aria-label={t().shell.downloads.retryNamed({
+                                                name: download.name,
+                                            })}
                                             icon="repeat"
                                             iconOnly
                                             onClick={() => props.onRetry(download.id)}
                                             size="small"
-                                            title="Try again"
+                                            title={t().common.action.tryAgain}
                                             variant="ghost"
                                         />
                                     ) : null}
                                     <Button
                                         aria-label={
                                             download.status === "downloading"
-                                                ? `Cancel downloading ${download.name}`
-                                                : `Remove ${download.name} from the list`
+                                                ? t().shell.downloads.cancelNamed({
+                                                      name: download.name,
+                                                  })
+                                                : t().shell.downloads.removeNamed({
+                                                      name: download.name,
+                                                  })
                                         }
                                         icon="close"
                                         iconOnly
@@ -202,7 +228,9 @@ export function SidebarDownloadsAction(props: SidebarDownloadsActionProps) {
                                         }
                                         size="small"
                                         title={
-                                            download.status === "downloading" ? "Cancel" : "Remove"
+                                            download.status === "downloading"
+                                                ? t().common.action.cancel
+                                                : t().common.action.remove
                                         }
                                         variant="ghost"
                                     />

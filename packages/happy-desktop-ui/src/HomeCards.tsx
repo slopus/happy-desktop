@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type CSSProperties } from "react";
 import { Button } from "./Button";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
@@ -96,7 +97,7 @@ export function HomeCards(props: HomeCardsProps) {
     const peeks = Math.min(PEEK_MAX, props.cards.length - 1);
     return (
         <section
-            aria-label="Suggestions"
+            aria-label={t().shell.homeCards.suggestions}
             className={["happy-home-cards", props.className].filter(Boolean).join(" ")}
             data-expanded={expanded ? "" : undefined}
             data-happy-desktop-ui="home-cards"
@@ -106,9 +107,11 @@ export function HomeCards(props: HomeCardsProps) {
             {expanded ? (
                 <>
                     <div className="happy-home-cards__bar" data-happy-desktop-ui="home-cards-bar">
-                        <span className="happy-home-cards__heading">Suggestions</span>
+                        <span className="happy-home-cards__heading">
+                            {t().shell.homeCards.suggestions}
+                        </span>
                         <Button
-                            aria-label="Close suggestions"
+                            aria-label={t().shell.homeCards.close}
                             icon="close"
                             iconOnly
                             onClick={() => setExpanded(false)}
@@ -149,7 +152,10 @@ export function HomeCards(props: HomeCardsProps) {
                     aria-expanded={false}
                     aria-label={
                         props.cards.length > 1
-                            ? `${first.title}, and ${props.cards.length - 1} more suggestions`
+                            ? t().shell.homeCards.stack({
+                                  title: first.title,
+                                  count: props.cards.length - 1,
+                              })
                             : first.title
                     }
                     className="happy-home-cards__stack"

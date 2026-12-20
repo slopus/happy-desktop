@@ -1,3 +1,4 @@
+import { formatNumber, t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 
 /** The small, renderer-local diagnostic sample shown in an explicit debug window. */
@@ -16,35 +17,35 @@ export interface LivePerformanceStore {
     subscribe(listener: () => void): () => void;
 }
 
-const bytesNumberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-
 function bytesShort(value: number | undefined): string {
     if (value === undefined || !Number.isFinite(value) || value < 0) return "—";
-    if (value >= 1024 * 1024 * 1024)
-        return `${bytesNumberFormat.format(value / (1024 * 1024 * 1024))}G`;
-    if (value >= 1024 * 1024) return `${bytesNumberFormat.format(value / (1024 * 1024))}M`;
-    if (value >= 1024) return `${bytesNumberFormat.format(value / 1024)}K`;
-    return `${bytesNumberFormat.format(value)}B`;
+    const short = (amount: number) => formatNumber(amount, { maximumFractionDigits: 1 });
+    if (value >= 1024 * 1024 * 1024) return `${short(value / (1024 * 1024 * 1024))}G`;
+    if (value >= 1024 * 1024) return `${short(value / (1024 * 1024))}M`;
+    if (value >= 1024) return `${short(value / 1024)}K`;
+    return `${short(value)}B`;
 }
 
 function performanceLabel(snapshot: LivePerformanceSnapshot): string {
-    if (snapshot.paused) return "Performance paused while the window is hidden.";
+    const words = t().shell.performance;
+    if (snapshot.paused) return words.pausedLabel;
     const fps =
-        snapshot.fps === undefined ? "waiting for a sample" : `${snapshot.fps} frames per second`;
+        snapshot.fps === undefined
+            ? words.waitingForSample
+            : words.framesPerSecond({ count: snapshot.fps });
     const heap =
         snapshot.jsHeapUsedBytes === undefined
-            ? "JavaScript heap unavailable"
-            : `JavaScript heap ${bytesShort(snapshot.jsHeapUsedBytes)}${
-                  snapshot.jsHeapLimitBytes === undefined
-                      ? ""
-                      : ` of ${bytesShort(snapshot.jsHeapLimitBytes)}`
-              }`;
-    const dropped = `${snapshot.droppedFrames} dropped frames in the last sample window`;
-    const longest =
-        snapshot.longestFrameMs === undefined
-            ? ""
-            : `; longest frame ${snapshot.longestFrameMs} milliseconds`;
-    return `Renderer performance: ${fps}; ${heap}; ${dropped}${longest}.`;
+            ? words.heapUnavailableLabel
+            : snapshot.jsHeapLimitBytes === undefined
+              ? words.heapLabel({ used: bytesShort(snapshot.jsHeapUsedBytes) })
+              : words.heapOfLabel({
+                    used: bytesShort(snapshot.jsHeapUsedBytes),
+                    limit: bytesShort(snapshot.jsHeapLimitBytes),
+                });
+    const dropped = words.droppedFrames({ count: snapshot.droppedFrames });
+    return snapshot.longestFrameMs === undefined
+        ? words.summary({ fps, heap, dropped })
+        : words.summaryLongest({ fps, heap, dropped, longest: snapshot.longestFrameMs });
 }
 
 /**
@@ -55,16 +56,22 @@ function performanceLabel(snapshot: LivePerformanceSnapshot): string {
 export function LivePerformanceIndicator(props: { store: LivePerformanceStore }) {
     const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
     const label = performanceLabel(snapshot);
-    const fps = snapshot.paused ? "paused" : `${snapshot.fps ?? "—"} fps`;
+    const words = t().shell.performance;
+    const fps = snapshot.paused
+        ? words.paused
+        : words.fps({ fps: snapshot.fps === undefined ? "—" : formatNumber(snapshot.fps) });
     const heap =
         snapshot.jsHeapUsedBytes === undefined
-            ? "unavailable"
+            ? words.unavailable
             : `${bytesShort(snapshot.jsHeapUsedBytes)}${
                   snapshot.jsHeapLimitBytes === undefined
                       ? ""
                       : ` / ${bytesShort(snapshot.jsHeapLimitBytes)}`
               }`;
-    const longest = snapshot.longestFrameMs === undefined ? "—" : `${snapshot.longestFrameMs} ms`;
+    const longest =
+        snapshot.longestFrameMs === undefined
+            ? "—"
+            : words.milliseconds({ ms: snapshot.longestFrameMs });
     return (
         <div
             aria-label={label}
@@ -77,7 +84,7 @@ export function LivePerformanceIndicator(props: { store: LivePerformanceStore })
                 className="happy-live-performance__metric"
                 data-happy-desktop-ui="live-performance-fps-label"
             >
-                FPS
+                {words.fpsLabel}
             </span>
             <span
                 className="happy-live-performance__value"
@@ -89,7 +96,7 @@ export function LivePerformanceIndicator(props: { store: LivePerformanceStore })
                 className="happy-live-performance__metric"
                 data-happy-desktop-ui="live-performance-heap-label"
             >
-                JS heap
+                {words.heap}
             </span>
             <span
                 className="happy-live-performance__value"
@@ -101,7 +108,7 @@ export function LivePerformanceIndicator(props: { store: LivePerformanceStore })
                 className="happy-live-performance__metric"
                 data-happy-desktop-ui="live-performance-longest-label"
             >
-                Longest frame
+                {words.longestFrame}
             </span>
             <span
                 className="happy-live-performance__value"
@@ -113,7 +120,7 @@ export function LivePerformanceIndicator(props: { store: LivePerformanceStore })
                 className="happy-live-performance__metric"
                 data-happy-desktop-ui="live-performance-dropped-label"
             >
-                Dropped
+                {words.dropped}
             </span>
             <span
                 className="happy-live-performance__value"

@@ -1,3 +1,4 @@
+import { formatNumber, formatPercent, t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
     useLayoutEffect,
@@ -171,19 +172,20 @@ function timeFormat(seconds: number): string {
  * reads 2:45 has been given two different answers to one question.
  */
 function timeSpoken(seconds: number): string {
-    if (!Number.isFinite(seconds) || seconds < 0) return "0 seconds";
+    const words = t().shell.video;
+    if (!Number.isFinite(seconds) || seconds < 0) return words.seconds({ count: 0 });
     const whole = Math.floor(seconds);
     const minutes = Math.floor(whole / 60);
     const rest = whole % 60;
     const parts: string[] = [];
-    if (minutes > 0) parts.push(`${String(minutes)} minute${minutes === 1 ? "" : "s"}`);
-    if (rest > 0 || minutes === 0) parts.push(`${String(rest)} second${rest === 1 ? "" : "s"}`);
+    if (minutes > 0) parts.push(words.minutes({ count: minutes }));
+    if (rest > 0 || minutes === 0) parts.push(words.seconds({ count: rest }));
     return parts.join(" ");
 }
 
 /** A speed, written as the multiplier it is: `1×`, `1.25×`, `2×`. */
 function rateFormat(rate: number): string {
-    return `${String(Number(rate.toFixed(2)))}×`;
+    return `${formatNumber(Number(rate.toFixed(2)), { maximumFractionDigits: 2 })}×`;
 }
 
 /**
@@ -199,17 +201,18 @@ function rateFormat(rate: number): string {
  * drawn over a failure at all.
  */
 function failureMessage(error: MediaError | null): string {
+    const words = t().shell.video.failure;
     switch (error?.code) {
         case 1:
-            return "Playback was stopped before the video could be read.";
+            return words.aborted;
         case 2:
-            return "The video could not be loaded from the workspace.";
+            return words.network;
         case 3:
-            return "The video is damaged, or its data could not be decoded.";
+            return words.decode;
         case 4:
-            return "Happy cannot play this video: its format is one this build cannot decode, or the file did not arrive.";
+            return words.unsupported;
         default:
-            return "The video could not be played.";
+            return words.other;
     }
 }
 
@@ -579,15 +582,23 @@ export function VideoViewer(props: VideoViewerProps) {
         else if (key === "End") seekEdge(true);
         else if (key === "ArrowUp")
             setSpoken(
-                `Volume ${String(Math.round(volumeSet(settings.volume + VOLUME_STEP) * 100))}%`,
+                t().shell.video.volumeAt({
+                    level: formatPercent(
+                        Math.round(volumeSet(settings.volume + VOLUME_STEP) * 100) / 100,
+                    ),
+                }),
             );
         else if (key === "ArrowDown")
             setSpoken(
-                `Volume ${String(Math.round(volumeSet(settings.volume - VOLUME_STEP) * 100))}%`,
+                t().shell.video.volumeAt({
+                    level: formatPercent(
+                        Math.round(volumeSet(settings.volume - VOLUME_STEP) * 100) / 100,
+                    ),
+                }),
             );
         else if (key === "m") {
             muteToggle();
-            setSpoken(settings.muted ? "Sound on" : "Muted");
+            setSpoken(settings.muted ? t().shell.video.soundOn : t().shell.video.muted);
         } else if (key === "f") fullscreenToggle();
         else if (key === "p") pictureInPictureToggle();
         else if (key === "," || key === "<") rateStep(-1);
@@ -647,7 +658,7 @@ export function VideoViewer(props: VideoViewerProps) {
             style={local.style}
         >
             <div
-                aria-label={`${local.name}, video`}
+                aria-label={t().shell.video.frameLabel({ name: local.name })}
                 className="happy-video-viewer__frame"
                 data-happy-desktop-ui="video-viewer-frame"
                 onKeyDown={keyDown}
@@ -698,7 +709,11 @@ export function VideoViewer(props: VideoViewerProps) {
                         <div className="happy-video-viewer__group">
                             <Button
                                 aria-label={
-                                    live.playing ? "Pause" : live.ended ? "Play again" : "Play"
+                                    live.playing
+                                        ? t().shell.video.pause
+                                        : live.ended
+                                          ? t().shell.video.playAgain
+                                          : t().shell.video.play
                                 }
                                 disabled={!showing}
                                 iconOnly
@@ -739,8 +754,8 @@ export function VideoViewer(props: VideoViewerProps) {
                                 <Button
                                     aria-label={
                                         live.pictureInPicture
-                                            ? "Bring the video back"
-                                            : "Play in a floating window"
+                                            ? t().shell.video.bringBack
+                                            : t().shell.video.floatingWindow
                                     }
                                     aria-pressed={live.pictureInPicture}
                                     disabled={!showing}
@@ -754,7 +769,11 @@ export function VideoViewer(props: VideoViewerProps) {
                             ) : null}
                             {document.fullscreenEnabled ? (
                                 <Button
-                                    aria-label={fullscreen ? "Leave full screen" : "Full screen"}
+                                    aria-label={
+                                        fullscreen
+                                            ? t().shell.video.leaveFullScreen
+                                            : t().shell.screenPreview.fullScreen
+                                    }
                                     aria-pressed={fullscreen}
                                     iconOnly
                                     onClick={fullscreenToggle}
@@ -831,9 +850,9 @@ function VideoViewerStage(props: {
     if (content.type === "unavailable")
         return (
             <VideoViewerNotice
-                detail="This file is not a video Happy can play."
+                detail={t().shell.video.unsupported}
                 name={name}
-                title={`${name} has no preview`}
+                title={t().shell.fileView.noPreview({ name })}
             />
         );
     if (content.type === "loading") return <VideoViewerOpening name={name} />;
@@ -941,7 +960,11 @@ function VideoViewerStage(props: {
                 out of the tab order — the frame around it is the focusable
                 surface, and it answers the same Space with far more besides. */}
             <button
-                aria-label={state.playing ? `Pause ${name}` : `Play ${name}`}
+                aria-label={
+                    state.playing
+                        ? t().shell.video.pauseNamed({ name })
+                        : t().shell.video.playNamed({ name })
+                }
                 className="happy-video-viewer__surface"
                 data-happy-desktop-ui="video-viewer-surface"
                 onClick={onActivate}
@@ -966,10 +989,10 @@ function VideoViewerStage(props: {
                 >
                     <Icon name="play" size={20} />
                     <span className="happy-video-viewer__notice-title">
-                        {name} is ready to play
+                        {t().shell.video.readyToPlay({ name })}
                     </span>
                     <span className="happy-video-viewer__notice-detail">
-                        The browser would not start it on its own. Press play to watch it.
+                        {t().shell.video.blocked}
                     </span>
                 </div>
             ) : null}
@@ -980,16 +1003,16 @@ function VideoViewerStage(props: {
                 >
                     <Ionicon name="tv-outline" size={20} />
                     <span className="happy-video-viewer__notice-title">
-                        Playing in a floating window
+                        {t().shell.video.playingFloating}
                     </span>
                     <span className="happy-video-viewer__notice-detail">
-                        The controls here still run it.
+                        {t().shell.video.controlsHere}
                     </span>
                 </div>
             ) : null}
             {state.waiting && state.status === "ready" ? (
                 <div
-                    aria-label="Buffering"
+                    aria-label={t().shell.video.buffering}
                     className="happy-video-viewer__buffering"
                     data-happy-desktop-ui="video-viewer-buffering"
                     role="status"
@@ -1088,14 +1111,17 @@ function VideoViewerTimeline(props: {
     return (
         <div
             aria-disabled={inert || undefined}
-            aria-label={`Seek through ${props.name}`}
+            aria-label={t().shell.video.seek({ name: props.name })}
             aria-valuemax={known ? Math.round(props.duration) : undefined}
             aria-valuemin={known ? 0 : undefined}
             aria-valuenow={known ? Math.floor(props.time) : undefined}
             aria-valuetext={
                 known
-                    ? `${timeSpoken(props.time)} of ${timeSpoken(props.duration)}`
-                    : "Length unknown"
+                    ? t().shell.video.position({
+                          time: timeSpoken(props.time),
+                          duration: timeSpoken(props.duration),
+                      })
+                    : t().shell.video.lengthUnknown
             }
             className="happy-video-viewer__timeline"
             data-happy-desktop-ui="video-viewer-timeline"
@@ -1161,8 +1187,8 @@ function VideoViewerClock(props: {
                 <button
                     aria-label={
                         props.remaining
-                            ? "Show the whole length instead of what is left"
-                            : "Show what is left instead of the whole length"
+                            ? t().shell.video.showWholeLength
+                            : t().shell.video.showRemaining
                     }
                     className="happy-video-viewer__total"
                     data-happy-desktop-ui="video-viewer-total"
@@ -1176,7 +1202,7 @@ function VideoViewerClock(props: {
                     className="happy-video-viewer__total"
                     data-happy-desktop-ui="video-viewer-total"
                 >
-                    live
+                    {t().shell.video.live}
                 </span>
             )}
         </span>
@@ -1207,7 +1233,9 @@ function VideoViewerVolume(props: {
     return (
         <span className="happy-video-viewer__volume" data-happy-desktop-ui="video-viewer-volume">
             <Button
-                aria-label={props.muted ? "Unmute" : "Mute"}
+                aria-label={
+                    props.muted ? t().shell.screenPreview.unmute : t().shell.screenPreview.mute
+                }
                 aria-pressed={props.muted}
                 disabled={props.disabled}
                 iconOnly
@@ -1218,7 +1246,7 @@ function VideoViewerVolume(props: {
                 <Ionicon name={glyph} size={14} />
             </Button>
             <input
-                aria-label="Volume"
+                aria-label={t().shell.video.volume}
                 className="happy-video-viewer__level"
                 data-happy-desktop-ui="video-viewer-level"
                 disabled={props.disabled}
@@ -1259,7 +1287,7 @@ function VideoViewerRate(props: {
             <Button
                 aria-expanded={props.open}
                 aria-haspopup="menu"
-                aria-label={`Playback speed, ${rateFormat(props.rate)}`}
+                aria-label={t().shell.video.speed({ rate: rateFormat(props.rate) })}
                 disabled={props.disabled}
                 onClick={() => props.onOpen(!props.open)}
                 size="small"
@@ -1295,7 +1323,9 @@ function VideoViewerOpening(props: { name: string }) {
     return (
         <div className="happy-video-viewer__notice" data-happy-desktop-ui="video-viewer-loading">
             <Spinner size={16} />
-            <span className="happy-video-viewer__notice-title">Opening {props.name}…</span>
+            <span className="happy-video-viewer__notice-title">
+                {t().shell.fileView.opening({ name: props.name })}
+            </span>
         </div>
     );
 }
@@ -1321,7 +1351,7 @@ function VideoViewerNotice(props: {
         >
             <Icon name={props.tone === "danger" ? "close" : "play"} size={20} />
             <span className="happy-video-viewer__notice-title">
-                {props.title ?? `${props.name} could not be played`}
+                {props.title ?? t().shell.video.couldNotPlay({ name: props.name })}
             </span>
             <span className="happy-video-viewer__notice-detail">{props.detail}</span>
         </div>

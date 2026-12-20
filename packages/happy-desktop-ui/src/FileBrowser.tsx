@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { useState, type CSSProperties } from "react";
 import { FileTree, type FileTreeNode, type FileTreeProps } from "./FileTree";
@@ -70,10 +71,12 @@ export type FileBrowserProps = {
     /** Why file rows cannot open or select remote content; directory disclosure stays local. */
     fileActionsUnavailable?: string;
 };
-const SCOPES: { value: FileBrowserScope; label: string }[] = [
-    { value: "all", label: "All Files" },
-    { value: "changed", label: "Changes" },
-];
+function scopes(): { value: FileBrowserScope; label: string }[] {
+    return [
+        { value: "all", label: t().shell.fileBrowser.allFilesScope },
+        { value: "changed", label: t().shell.fileBrowser.changes },
+    ];
+}
 /**
  * C-168 FileBrowser — the file listing of a workspace panel.
  *
@@ -161,7 +164,11 @@ export function FileBrowser(props: FileBrowserProps) {
     const deleted = local.deletedLines !== undefined && local.deletedLines > 0;
     return (
         <section
-            aria-label={local.scope === "all" ? "All files" : "Changed files"}
+            aria-label={
+                local.scope === "all"
+                    ? t().shell.fileBrowser.allFiles
+                    : t().shell.fileBrowser.changedFiles
+            }
             className={["happy-file-browser", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="file-browser"
             data-pane={local.pane ? "" : undefined}
@@ -173,16 +180,20 @@ export function FileBrowser(props: FileBrowserProps) {
                 <PaneHeader
                     chrome={local.pane}
                     className="happy-file-browser__pane-header"
-                    label={local.scope === "all" ? "All files" : "Changed files"}
+                    label={
+                        local.scope === "all"
+                            ? t().shell.fileBrowser.allFiles
+                            : t().shell.fileBrowser.changedFiles
+                    }
                     lead={
                         <>
                             <SegmentedControl
-                                aria-label="Files shown"
+                                aria-label={t().shell.fileBrowser.filesShown}
                                 className="happy-file-browser__scopes"
                                 onChange={(scope) =>
                                     local.onScopeChange?.(scope as FileBrowserScope)
                                 }
-                                segments={SCOPES.map((scope) => ({
+                                segments={scopes().map((scope) => ({
                                     ...scope,
                                     ...(local.scopeUnavailable?.[scope.value] === undefined
                                         ? {}
@@ -236,7 +247,7 @@ export function FileBrowser(props: FileBrowserProps) {
                             <>
                                 <div className="happy-file-browser__layouts" role="group">
                                     <button
-                                        aria-label="List files"
+                                        aria-label={t().shell.fileBrowser.listFiles}
                                         aria-pressed={local.layout === "flat"}
                                         className="happy-file-browser__layout"
                                         data-active={local.layout === "flat" ? "" : undefined}
@@ -247,7 +258,7 @@ export function FileBrowser(props: FileBrowserProps) {
                                         <Icon name="files" size={14} />
                                     </button>
                                     <button
-                                        aria-label="Nest files into directories"
+                                        aria-label={t().shell.fileBrowser.nestFiles}
                                         aria-pressed={local.layout === "tree"}
                                         className="happy-file-browser__layout"
                                         data-active={local.layout === "tree" ? "" : undefined}
@@ -264,7 +275,7 @@ export function FileBrowser(props: FileBrowserProps) {
                             control is not offered. */}
                                 {local.onReviewOpen && (local.count ?? 0) > 0 ? (
                                     <button
-                                        aria-label="Read every change in one scroll"
+                                        aria-label={t().shell.fileBrowser.readEveryChange}
                                         className="happy-file-browser__review"
                                         data-happy-desktop-ui="file-browser-review"
                                         data-testid="file-browser-review"
@@ -284,10 +295,10 @@ export function FileBrowser(props: FileBrowserProps) {
                     data-happy-desktop-ui="file-browser-controls"
                 >
                     <SegmentedControl
-                        aria-label="Files shown"
+                        aria-label={t().shell.fileBrowser.filesShown}
                         className="happy-file-browser__scopes"
                         onChange={(scope) => local.onScopeChange?.(scope as FileBrowserScope)}
-                        segments={SCOPES.map((scope) => ({
+                        segments={scopes().map((scope) => ({
                             ...scope,
                             ...(local.scopeUnavailable?.[scope.value] === undefined
                                 ? {}
@@ -336,7 +347,7 @@ export function FileBrowser(props: FileBrowserProps) {
                             </span>
                             <div className="happy-file-browser__layouts" role="group">
                                 <button
-                                    aria-label="List files"
+                                    aria-label={t().shell.fileBrowser.listFiles}
                                     aria-pressed={local.layout === "flat"}
                                     className="happy-file-browser__layout"
                                     data-active={local.layout === "flat" ? "" : undefined}
@@ -347,7 +358,7 @@ export function FileBrowser(props: FileBrowserProps) {
                                     <Icon name="files" size={14} />
                                 </button>
                                 <button
-                                    aria-label="Nest files into directories"
+                                    aria-label={t().shell.fileBrowser.nestFiles}
                                     aria-pressed={local.layout === "tree"}
                                     className="happy-file-browser__layout"
                                     data-active={local.layout === "tree" ? "" : undefined}
@@ -364,7 +375,7 @@ export function FileBrowser(props: FileBrowserProps) {
                             control is not offered. */}
                             {local.onReviewOpen && (local.count ?? 0) > 0 ? (
                                 <button
-                                    aria-label="Read every change in one scroll"
+                                    aria-label={t().shell.fileBrowser.readEveryChange}
                                     className="happy-file-browser__review"
                                     data-happy-desktop-ui="file-browser-review"
                                     data-testid="file-browser-review"
@@ -395,7 +406,9 @@ export function FileBrowser(props: FileBrowserProps) {
                         onClose={searchClose}
                         placeholder={
                             local.searchPlaceholder ??
-                            (local.scope === "all" ? "Search all files" : "Search changes")
+                            (local.scope === "all"
+                                ? t().shell.fileBrowser.searchAllFiles
+                                : t().shell.fileBrowser.searchChanges)
                         }
                         shortcutHint={false}
                         value={local.searchQuery ?? ""}
@@ -413,7 +426,11 @@ export function FileBrowser(props: FileBrowserProps) {
             <div className="happy-file-browser__body" data-happy-desktop-ui="file-browser-body">
                 <FileTree
                     emptyLabel={local.emptyLabel}
-                    label={local.scope === "all" ? "All files" : "Changed files"}
+                    label={
+                        local.scope === "all"
+                            ? t().shell.fileBrowser.allFiles
+                            : t().shell.fileBrowser.changedFiles
+                    }
                     loading={local.loading}
                     loadingLabel={local.loadingLabel}
                     nodes={local.nodes}

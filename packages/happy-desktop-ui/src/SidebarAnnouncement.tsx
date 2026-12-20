@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 
@@ -59,7 +60,7 @@ export function SidebarAnnouncement(props: SidebarAnnouncementProps) {
                 </span>
             </button>
             <button
-                aria-label="Dismiss"
+                aria-label={t().common.action.dismiss}
                 className="happy-sidebar-announcement__dismiss"
                 data-happy-desktop-ui="sidebar-announcement-dismiss"
                 onClick={props.onDismiss}

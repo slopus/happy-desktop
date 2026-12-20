@@ -1,3 +1,11 @@
+import {
+    formatCompactNumber,
+    formatCurrency,
+    formatDate,
+    formatNumber,
+    formatPercent,
+    t,
+} from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import {
     happyAgentProviderServiceName,
@@ -22,30 +30,24 @@ export type HappyAgentUsagePanelProps = {
     style?: CSSProperties;
 };
 
-const TOKENS = new Intl.NumberFormat("en-US");
-const TOKENS_COMPACT = new Intl.NumberFormat("en-US", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-});
-const COST = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
 function formatTokens(value: number, compact = false): string {
-    return (compact ? TOKENS_COMPACT : TOKENS).format(value);
+    return compact ? formatCompactNumber(value, 1) : formatNumber(value);
 }
 
 function formatCost(value: number): string {
     // Sub-cent costs still read meaningfully at four decimals; larger ones use two.
-    return value > 0 && value < 0.01 ? `$${value.toFixed(4)}` : COST.format(value);
+    return value > 0 && value < 0.01
+        ? formatCurrency(value, "USD", { minimumFractionDigits: 4, maximumFractionDigits: 4 })
+        : formatCurrency(value, "USD");
 }
 
-const QUOTA_LABELS: Record<HappyAgentUsageQuotaWindow["kind"], string> = {
-    fiveHour: "5 hours",
-    weekly: "Week",
-};
+function quotaLabel(kind: HappyAgentUsageQuotaWindow["kind"]): string {
+    return t().shell.usage.quota[kind];
+}
 
 /** Formats an epoch-millis reset time as a short local day/time. */
 function formatReset(resetsAt: number): string {
-    return new Date(resetsAt).toLocaleString(undefined, {
+    return formatDate(resetsAt, {
         month: "short",
         day: "numeric",
         hour: "numeric",
@@ -92,7 +94,7 @@ function QuotaRow(props: { quota: HappyAgentUsageQuota }) {
                 {service ? `${service} · ${name}` : name}
             </span>
             {quota.windows.length === 0 ? (
-                <span className="happy-agent-usage__quota-empty">No limits reported</span>
+                <span className="happy-agent-usage__quota-empty">{t().shell.usage.noLimits}</span>
             ) : (
                 quota.windows.map((window) => {
                     const percent = usagePercentClamp(window.usedPercent);
@@ -104,7 +106,7 @@ function QuotaRow(props: { quota: HappyAgentUsageQuota }) {
                             key={window.kind}
                         >
                             <span className="happy-agent-usage__quota-label">
-                                {QUOTA_LABELS[window.kind]}
+                                {quotaLabel(window.kind)}
                             </span>
                             <span className="happy-agent-usage__quota-bar" aria-hidden="true">
                                 <span
@@ -114,14 +116,17 @@ function QuotaRow(props: { quota: HappyAgentUsageQuota }) {
                                 />
                             </span>
                             <span
-                                aria-label={`${String(Math.round(percent))}% of ${QUOTA_LABELS[window.kind]} used`}
+                                aria-label={t().shell.usage.percentUsed({
+                                    percent: formatPercent(Math.round(percent) / 100),
+                                    window: quotaLabel(window.kind),
+                                })}
                                 className="happy-agent-usage__quota-percent"
                                 role="img"
                             >
-                                {Math.round(percent)}%
+                                {formatPercent(Math.round(percent) / 100)}
                             </span>
                             <span className="happy-agent-usage__quota-reset">
-                                resets {formatReset(window.resetsAt)}
+                                {t().shell.usage.resets({ at: formatReset(window.resetsAt) })}
                             </span>
                         </span>
                     );
@@ -172,7 +177,7 @@ export function HappyAgentUsagePanel(props: HappyAgentUsagePanelProps) {
                     className="happy-agent-usage__empty"
                     data-happy-desktop-ui="happy-agent-usage-empty"
                 >
-                    Loading usage…
+                    {t().shell.usage.loading}
                 </p>
             ) : (
                 <>
@@ -184,13 +189,17 @@ export function HappyAgentUsagePanel(props: HappyAgentUsagePanelProps) {
                             <span className="happy-agent-usage__total-value">
                                 {formatTokens(usage.totalTokens)}
                             </span>
-                            <span className="happy-agent-usage__total-label">tokens</span>
+                            <span className="happy-agent-usage__total-label">
+                                {t().shell.usage.tokens}
+                            </span>
                         </span>
                         <span className="happy-agent-usage__total">
                             <span className="happy-agent-usage__total-value">
                                 {formatCost(usage.totalCost)}
                             </span>
-                            <span className="happy-agent-usage__total-label">cost</span>
+                            <span className="happy-agent-usage__total-label">
+                                {t().shell.usage.cost}
+                            </span>
                         </span>
                     </div>
 
@@ -201,12 +210,12 @@ export function HappyAgentUsagePanel(props: HappyAgentUsagePanelProps) {
                         >
                             <thead>
                                 <tr>
-                                    <th scope="col">Model</th>
-                                    <th scope="col">In</th>
-                                    <th scope="col">Out</th>
-                                    <th scope="col">Cache</th>
-                                    <th scope="col">Total</th>
-                                    <th scope="col">Cost</th>
+                                    <th scope="col">{t().shell.usage.column.model}</th>
+                                    <th scope="col">{t().shell.usage.column.input}</th>
+                                    <th scope="col">{t().shell.usage.column.output}</th>
+                                    <th scope="col">{t().shell.usage.column.cache}</th>
+                                    <th scope="col">{t().shell.usage.column.total}</th>
+                                    <th scope="col">{t().shell.usage.column.cost}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -220,7 +229,7 @@ export function HappyAgentUsagePanel(props: HappyAgentUsagePanelProps) {
                             </tbody>
                         </table>
                     ) : (
-                        <p className="happy-agent-usage__empty">No model usage yet.</p>
+                        <p className="happy-agent-usage__empty">{t().shell.usage.noModelUsage}</p>
                     )}
 
                     {usage.context ? (
@@ -228,9 +237,12 @@ export function HappyAgentUsagePanel(props: HappyAgentUsagePanelProps) {
                             className="happy-agent-usage__context"
                             data-happy-desktop-ui="happy-agent-usage-context"
                         >
-                            Context: {formatTokens(usage.context.totalTokens)} tokens
-                            {usage.context.approximate ? " (approximate)" : ""} on{" "}
-                            {usage.context.modelId}
+                            {(usage.context.approximate
+                                ? t().shell.usage.contextApproximate
+                                : t().shell.usage.context)({
+                                tokens: formatTokens(usage.context.totalTokens),
+                                model: usage.context.modelId ?? "",
+                            })}
                         </p>
                     ) : null}
 

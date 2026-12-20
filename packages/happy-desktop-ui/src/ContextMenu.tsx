@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useCallback, useId } from "react";
 import { escapeLayerRef } from "./escapeLayers";
 import { Menu, type MenuItem } from "./Menu";
@@ -67,7 +68,7 @@ export function ContextMenu(props: ContextMenuProps) {
     return (
         <WindowOverlay>
             <button
-                aria-label="Close menu"
+                aria-label={t().shell.contextMenu.close}
                 className="happy-context-menu__backdrop"
                 data-happy-desktop-ui="context-menu-backdrop"
                 onClick={(event) => {

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
@@ -8,10 +9,10 @@ import { Spinner } from "./Spinner";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import type { ModelFormat } from "./modelViewer/modelFormat";
 import {
-    MODEL_BACKDROPS,
-    MODEL_LIGHTINGS,
+    modelBackdrops,
+    modelLightings,
     MODEL_LOOK_DEFAULT,
-    MODEL_SURFACES,
+    modelSurfaces,
     type ModelLook,
 } from "./modelViewer/modelLook";
 import type { ModelScene, ModelStats } from "./modelViewer/modelScene";
@@ -57,11 +58,11 @@ let runtime: Promise<typeof import("./modelViewer/modelScene")> | undefined;
 function statsLabel(stats: ModelStats): string {
     switch (stats.kind) {
         case "points":
-            return `${stats.points.toLocaleString("en-US")} points`;
+            return t().shell.modelViewer.points({ count: stats.points });
         case "lines":
-            return `${stats.segments.toLocaleString("en-US")} segments`;
+            return t().shell.modelViewer.segments({ count: stats.segments });
         case "mesh":
-            return `${stats.triangles.toLocaleString("en-US")} triangles`;
+            return t().shell.modelViewer.triangles({ count: stats.triangles });
     }
 }
 
@@ -131,7 +132,7 @@ export function ModelViewer(props: ModelViewerProps) {
                             message:
                                 error instanceof Error && error.message
                                     ? error.message
-                                    : "This model could not be read.",
+                                    : t().shell.modelViewer.readFailed,
                         });
                     },
                 );
@@ -160,7 +161,7 @@ export function ModelViewer(props: ModelViewerProps) {
             <div className="happy-model-viewer__frame" data-happy-desktop-ui="model-viewer-frame">
                 {url === undefined ? null : (
                     <div
-                        aria-label={`3D model ${local.name}`}
+                        aria-label={t().shell.modelViewer.stageLabel({ name: local.name })}
                         className="happy-model-viewer__stage"
                         data-happy-desktop-ui="model-viewer-stage"
                         data-ready={ready ? "" : undefined}
@@ -181,50 +182,50 @@ export function ModelViewer(props: ModelViewerProps) {
                     {local.actions}
                     <ModelViewerPicker
                         id="surface"
-                        label="Surface"
+                        label={t().shell.modelViewer.surfaceLabel}
                         menu={menu}
                         onMenu={setMenu}
                         onPick={(surface) => lookChange({ surface })}
-                        options={MODEL_SURFACES}
+                        options={modelSurfaces()}
                         value={look.surface}
                     />
                     <ModelViewerPicker
                         id="lighting"
-                        label="Lighting"
+                        label={t().shell.modelViewer.lightingLabel}
                         menu={menu}
                         onMenu={setMenu}
                         onPick={(lighting) => lookChange({ lighting })}
-                        options={MODEL_LIGHTINGS}
+                        options={modelLightings()}
                         value={look.lighting}
                     />
                     <ModelViewerPicker
                         id="backdrop"
-                        label="Background"
+                        label={t().shell.modelViewer.backdropLabel}
                         menu={menu}
                         onMenu={setMenu}
                         onPick={(backdrop) => lookChange({ backdrop })}
-                        options={MODEL_BACKDROPS}
+                        options={modelBackdrops()}
                         value={look.backdrop}
                     />
                     <span className="happy-model-viewer__divider" />
                     <Button
-                        aria-label="Turn the model"
+                        aria-label={t().shell.modelViewer.turn}
                         aria-pressed={look.turntable}
                         iconOnly
                         onClick={() => lookChange({ turntable: !look.turntable })}
                         size="small"
-                        title="Turn the model"
+                        title={t().shell.modelViewer.turn}
                         variant="ghost"
                     >
                         <Ionicon name="sync-outline" size={14} />
                     </Button>
                     <Button
-                        aria-label="Circle the lights"
+                        aria-label={t().shell.modelViewer.circleLights}
                         aria-pressed={look.lightSpin}
                         iconOnly
                         onClick={() => lookChange({ lightSpin: !look.lightSpin })}
                         size="small"
-                        title="Circle the lights (or Alt-drag)"
+                        title={t().shell.modelViewer.circleLightsHint}
                         variant="ghost"
                     >
                         <Ionicon name="sunny-outline" size={14} />
@@ -237,11 +238,11 @@ export function ModelViewer(props: ModelViewerProps) {
                         {statsLabel(ready.scene.stats)}
                     </span>
                     <Button
-                        aria-label="Reset view"
+                        aria-label={t().shell.modelViewer.resetView}
                         iconOnly
                         onClick={() => ready.scene.viewReset()}
                         size="small"
-                        title="Reset view"
+                        title={t().shell.modelViewer.resetView}
                         variant="ghost"
                     >
                         <Icon name="locate" size={14} />
@@ -332,7 +333,7 @@ function ModelViewerNotice(props: {
             >
                 <Icon name="close" size={20} />
                 <span className="happy-model-viewer__notice-title">
-                    {props.name} could not be opened
+                    {t().shell.fileView.couldNotOpen({ name: props.name })}
                 </span>
                 <span className="happy-model-viewer__notice-detail">
                     {props.content.type === "error"
@@ -351,10 +352,10 @@ function ModelViewerNotice(props: {
             >
                 <Icon name="model" size={20} />
                 <span className="happy-model-viewer__notice-title">
-                    {props.name} has no preview
+                    {t().shell.fileView.noPreview({ name: props.name })}
                 </span>
                 <span className="happy-model-viewer__notice-detail">
-                    This file is not a model Happy can show.
+                    {t().shell.modelViewer.unsupported}
                 </span>
             </div>
         );
@@ -362,7 +363,9 @@ function ModelViewerNotice(props: {
     return (
         <div className="happy-model-viewer__notice" data-happy-desktop-ui="model-viewer-loading">
             <Spinner size={16} />
-            <span className="happy-model-viewer__notice-title">Opening {props.name}…</span>
+            <span className="happy-model-viewer__notice-title">
+                {t().shell.fileView.opening({ name: props.name })}
+            </span>
         </div>
     );
 }

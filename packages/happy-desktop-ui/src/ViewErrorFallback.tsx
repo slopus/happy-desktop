@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { EmptyState } from "./EmptyState";
 import { WindowDragRegion } from "./TitleBar";
 
@@ -26,9 +27,9 @@ export type ViewErrorFallbackProps = {
  */
 export function ViewErrorFallback(props: ViewErrorFallbackProps) {
     const primary = props.onRetry
-        ? { icon: "repeat" as const, label: "Retry", onClick: props.onRetry }
+        ? { icon: "repeat" as const, label: t().common.action.retry, onClick: props.onRetry }
         : props.onReload
-          ? { icon: "repeat" as const, label: "Reload", onClick: props.onReload }
+          ? { icon: "repeat" as const, label: t().shell.navigation.reload, onClick: props.onReload }
           : undefined;
     return (
         <>
@@ -39,10 +40,15 @@ export function ViewErrorFallback(props: ViewErrorFallbackProps) {
                 description={props.error.message}
                 icon="alert"
                 {...(primary && props.onReset
-                    ? { secondaryAction: { label: "Reset & reconnect", onClick: props.onReset } }
+                    ? {
+                          secondaryAction: {
+                              label: t().shell.viewError.reset,
+                              onClick: props.onReset,
+                          },
+                      }
                     : {})}
                 size="panel"
-                title={props.title ?? "This view stopped working"}
+                title={props.title ?? t().shell.viewError.title}
             />
         </>
     );

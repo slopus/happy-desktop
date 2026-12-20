@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
@@ -226,7 +227,7 @@ export function PaneHeader(props: PaneHeaderProps) {
     const rename = local.title === undefined ? undefined : local.rename;
     // One ref for the header's life, so a render never re-attaches it.
     const [scrollWatch] = useState(() => paneHeaderScrollWatch);
-    const closeLabel = chrome.closeLabel ?? "Close tab";
+    const closeLabel = chrome.closeLabel ?? t().shell.tabs.closeTab;
     const header = shown ? (
         <div
             {...(local.children === undefined ? rest : {})}
@@ -281,7 +282,7 @@ export function PaneHeader(props: PaneHeaderProps) {
                         align="end"
                         icon="more"
                         items={rows}
-                        label="More"
+                        label={t().common.word.more}
                         onSelect={(itemId) => {
                             if (viewRow(itemId)) local.onMenuSelect?.(itemId);
                             else chrome.onMenuSelect?.(itemId);

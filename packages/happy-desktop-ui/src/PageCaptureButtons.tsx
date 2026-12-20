@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Button } from "./Button";
 import { Tooltip } from "./Tooltip";
@@ -31,7 +32,8 @@ export function PageCaptureButtons(props: PageCaptureButtonsProps) {
     const [busy, busySet] = useState(false);
     const capture = props.capture;
     const unavailable = props.disabled === true || capture === undefined;
-    const destination = props.destination ? ` ${props.destination}` : "";
+    const words = t().shell.pageCapture;
+    const destination = props.destination;
 
     const deliver = (file: Promise<File>) => {
         busySet(true);
@@ -58,9 +60,12 @@ export function PageCaptureButtons(props: PageCaptureButtonsProps) {
 
     return (
         <>
-            <Tooltip label={`Take a screenshot${destination}`} placement="bottom">
+            <Tooltip
+                label={destination ? words.screenshotTo({ destination }) : words.screenshot}
+                placement="bottom"
+            >
                 <Button
-                    aria-label="Take a screenshot"
+                    aria-label={words.screenshot}
                     disabled={unavailable || busy}
                     iconOnly
                     onClick={screenshot}
@@ -71,11 +76,17 @@ export function PageCaptureButtons(props: PageCaptureButtonsProps) {
                 </Button>
             </Tooltip>
             <Tooltip
-                label={recording ? `Stop recording${destination}` : "Record a video"}
+                label={
+                    recording
+                        ? destination
+                            ? words.stopRecordingTo({ destination })
+                            : words.stopRecording
+                        : words.record
+                }
                 placement="bottom"
             >
                 <Button
-                    aria-label={recording ? "Stop recording" : "Record a video"}
+                    aria-label={recording ? words.stopRecording : words.record}
                     aria-pressed={recording !== undefined}
                     className="happy-page-capture__record"
                     data-recording={recording ? "" : undefined}

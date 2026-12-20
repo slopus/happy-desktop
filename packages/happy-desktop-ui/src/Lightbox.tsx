@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
     type CSSProperties,
@@ -126,12 +127,15 @@ export function Lightbox(props: LightboxProps) {
         "closeLabel",
     ]);
     const stepping = Boolean(local.onPrevious && local.onNext);
-    const navigationLabel = local.navigationLabel ?? "image";
+    const navigationLabel = local.navigationLabel ?? t().shell.lightbox.image;
     const thumbnailUrl =
         (local.imageThumbnail?.thumbhash
             ? thumbhashDataUrl(local.imageThumbnail.thumbhash)
             : undefined) ?? local.imageThumbnail?.url;
-    const mediaName = local.alt ?? local.caption ?? (local.videoUrl ? "Video" : "Image");
+    const mediaName =
+        local.alt ??
+        local.caption ??
+        (local.videoUrl ? t().shell.lightbox.videoName : t().shell.lightbox.imageName);
     const mediaUrl = local.imageUrl ?? local.videoUrl;
     // Stepping to another picture leaves a mark that belongs to the previous one.
     const runner = useFileActionRunner(mediaUrl ?? "");
@@ -216,7 +220,9 @@ export function Lightbox(props: LightboxProps) {
             style={local.style}
         >
             <div
-                aria-label={local.caption ?? local.alt ?? `${mediaName} preview`}
+                aria-label={
+                    local.caption ?? local.alt ?? t().shell.lightbox.preview({ name: mediaName })
+                }
                 aria-modal="true"
                 className="happy-lightbox__dialog"
                 data-happy-desktop-ui="lightbox-dialog"
@@ -256,7 +262,9 @@ export function Lightbox(props: LightboxProps) {
                         >
                             {stepping ? (
                                 <Button
-                                    aria-label={`Previous ${navigationLabel}`}
+                                    aria-label={t().shell.lightbox.previous({
+                                        item: navigationLabel,
+                                    })}
                                     iconOnly
                                     onClick={() => local.onPrevious?.()}
                                     size="small"
@@ -270,12 +278,15 @@ export function Lightbox(props: LightboxProps) {
                                     className="happy-lightbox__position"
                                     data-happy-desktop-ui="lightbox-position"
                                 >
-                                    {`${String(local.position.index + 1)} of ${String(local.position.total)}`}
+                                    {t().shell.lightbox.position({
+                                        index: local.position.index + 1,
+                                        total: local.position.total,
+                                    })}
                                 </span>
                             ) : null}
                             {stepping ? (
                                 <Button
-                                    aria-label={`Next ${navigationLabel}`}
+                                    aria-label={t().shell.lightbox.next({ item: navigationLabel })}
                                     iconOnly
                                     onClick={() => local.onNext?.()}
                                     size="small"
@@ -293,7 +304,7 @@ export function Lightbox(props: LightboxProps) {
                             {local.actions}
                             {local.onClose ? (
                                 <Button
-                                    aria-label={local.closeLabel ?? "Close"}
+                                    aria-label={local.closeLabel ?? t().common.action.close}
                                     icon="close"
                                     iconOnly
                                     onClick={() => local.onClose?.()}

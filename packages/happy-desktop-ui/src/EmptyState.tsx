@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties } from "react";
 import { Button } from "./Button";
@@ -114,7 +115,7 @@ export function EmptyState(props: EmptyStateProps) {
                         className="happy-empty-state__art"
                         name={local.animation}
                         {...(local.animationPlay ? { play: local.animationPlay } : {})}
-                        replayLabel="Play the illustration again"
+                        replayLabel={t().shell.emptyState.replayIllustration}
                         size={sceneSize[size()]}
                     />
                 </span>

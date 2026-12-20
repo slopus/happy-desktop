@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { Avatar } from "./Avatar";
 import {
@@ -121,7 +122,7 @@ function tabLeadingMark(tab: TabItem, iconSize: 14 | 16 | 18) {
     if (mark === null)
         return tab.unread ? (
             <span
-                aria-label={`${tab.label} has unread activity`}
+                aria-label={t().shell.activity.unread({ name: tab.label })}
                 className="happy-tabs__tab-unread happy-tabs__tab-unread--edge"
                 data-happy-desktop-ui="tab-unread"
                 role="img"
@@ -129,7 +130,7 @@ function tabLeadingMark(tab: TabItem, iconSize: 14 | 16 | 18) {
         ) : null;
     return (
         <span
-            aria-label={tab.unread ? `${tab.label} has unread activity` : undefined}
+            aria-label={tab.unread ? t().shell.activity.unread({ name: tab.label }) : undefined}
             className="happy-tabs__tab-icon"
             data-happy-desktop-ui={tab.unread ? "tab-unread" : "tab-icon"}
         >
@@ -150,7 +151,7 @@ function tabActivityMark(tab: TabItem, size: 12 | 14) {
     if (tab.awaitingInput)
         return (
             <span
-                aria-label={`${tab.label} is waiting for your answer`}
+                aria-label={t().shell.activity.awaitingAnswer({ name: tab.label })}
                 className="happy-tabs__tab-question"
                 data-happy-desktop-ui="tab-awaiting-input"
                 role="img"
@@ -158,11 +159,18 @@ function tabActivityMark(tab: TabItem, size: 12 | 14) {
                 <Icon name="question" size={size} />
             </span>
         );
-    if (tab.busy) return <Spinner label={`${tab.label} is working`} size={size} tone="muted" />;
+    if (tab.busy)
+        return (
+            <Spinner
+                label={t().shell.activity.working({ name: tab.label })}
+                size={size}
+                tone="muted"
+            />
+        );
     if (tab.waiting)
         return (
             <span
-                aria-label={`${tab.label} is waiting`}
+                aria-label={t().shell.activity.waiting({ name: tab.label })}
                 className="happy-tabs__tab-waiting"
                 data-happy-desktop-ui="tab-waiting"
                 role="img"
@@ -173,7 +181,7 @@ function tabActivityMark(tab: TabItem, size: 12 | 14) {
     if (tab.dirty)
         return (
             <span
-                aria-label={`${tab.label} has unsaved changes`}
+                aria-label={t().shell.activity.unsaved({ name: tab.label })}
                 className="happy-tabs__tab-dirty"
                 data-happy-desktop-ui="tab-dirty"
                 role="img"
@@ -182,7 +190,7 @@ function tabActivityMark(tab: TabItem, size: 12 | 14) {
     if (tab.pinned)
         return (
             <span
-                aria-label="Pinned"
+                aria-label={t().shell.tabs.pinned}
                 className="happy-tabs__tab-pinned"
                 data-happy-desktop-ui="tab-pinned"
                 role="img"
@@ -506,7 +514,7 @@ export function Tabs(props: TabsProps) {
                           : ("panel-expand" as const),
                   id: `${TRANSFER_MENU_PREFIX}${target.zone}`,
                   kind: "item" as const,
-                  label: `Move to ${target.label}`,
+                  label: t().shell.tabs.moveTo({ place: target.label }),
               }))
             : [];
         const items: MenuItem[] =
@@ -594,7 +602,7 @@ export function Tabs(props: TabsProps) {
         if (handed) transferFocusRequest(tab.id);
         local.onTransfer?.(tab.id, target.zone, index);
         haptic("impact");
-        moveAnnounce(`${tab.label} moved to ${target.label}`);
+        moveAnnounce(t().shell.tabs.moved({ name: tab.label, place: target.label }));
     };
 
     // Whether a drag is in flight, rather than which one: the drag object is
@@ -866,7 +874,7 @@ export function Tabs(props: TabsProps) {
                         </span>
                         {tab.voiceFocus ? (
                             <span
-                                aria-label="Voice focus"
+                                aria-label={t().shell.sidebar.voiceFocus}
                                 className="happy-tabs__tab-voice"
                                 data-happy-desktop-ui="tab-voice"
                                 role="img"
@@ -914,7 +922,7 @@ export function Tabs(props: TabsProps) {
                                             aria-keyshortcuts={
                                                 active() ? local.closeShortcut?.aria : undefined
                                             }
-                                            aria-label={local.closeLabel ?? "Close tab"}
+                                            aria-label={local.closeLabel ?? t().shell.tabs.closeTab}
                                             className="happy-tabs__tab-close"
                                             data-happy-desktop-ui="tab-close"
                                             onClick={(event) => {

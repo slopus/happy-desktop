@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { createContext, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ConversationAttachment, ConversationMediaItem } from "happy-desktop-state";
 import { Button } from "./Button";
@@ -96,29 +97,32 @@ export type FileActionKind = "imageCopy" | "textCopy" | "save";
  * menu: a header button says what it does ("Download"), the menu row says how
  * ("Save as…"), and both draw the same glyph.
  */
-const FILE_ACTIONS = {
-    imageCopy: {
-        label: "Copy image",
-        menuLabel: "Copy image",
-        failed: "Couldn't copy image",
-        done: "Copied",
-        icon: "copy",
-    },
-    textCopy: {
-        label: "Copy text",
-        menuLabel: "Copy text",
-        failed: "Couldn't copy text",
-        done: "Copied",
-        icon: "copy",
-    },
-    save: {
-        label: "Download",
-        menuLabel: "Save as…",
-        failed: "Couldn't download",
-        done: "Download started",
-        icon: "download",
-    },
-} as const;
+function fileActions() {
+    const words = t().shell.fileMenu;
+    return {
+        imageCopy: {
+            label: words.copyImage,
+            menuLabel: words.copyImage,
+            failed: words.copyImageFailed,
+            done: t().common.state.copied,
+            icon: "copy",
+        },
+        textCopy: {
+            label: words.copyText,
+            menuLabel: words.copyText,
+            failed: words.copyTextFailed,
+            done: t().common.state.copied,
+            icon: "copy",
+        },
+        save: {
+            label: t().common.action.download,
+            menuLabel: words.saveAs,
+            failed: words.downloadFailed,
+            done: words.downloadStarted,
+            icon: "download",
+        },
+    } as const;
+}
 
 /**
  * Saving a file as its own menu row, for a menu that lists a file by its name
@@ -127,8 +131,11 @@ const FILE_ACTIONS = {
 export const FILE_SAVE_MENU_ITEM = {
     kind: "item",
     id: "save",
-    label: FILE_ACTIONS.save.menuLabel,
-    icon: FILE_ACTIONS.save.icon,
+    // A getter, so the row reads the window's language each time it is drawn.
+    get label() {
+        return t().shell.fileMenu.saveAs;
+    },
+    icon: "download",
 } as const satisfies MenuItem;
 
 /** Header and menu order: the copy a file offers, then saving it. */
@@ -142,8 +149,8 @@ export function fileMenuItems(
     return FILE_ACTION_ORDER.filter((kind) => actions[kind] !== undefined).map((kind) => ({
         kind: "item" as const,
         id: kind,
-        label: FILE_ACTIONS[kind].menuLabel,
-        icon: FILE_ACTIONS[kind].icon,
+        label: fileActions()[kind].menuLabel,
+        icon: fileActions()[kind].icon,
         ...(copyShortcut && kind !== "save" ? { shortcut: copyShortcut.caps } : {}),
     }));
 }
@@ -230,7 +237,7 @@ export function FileHeaderActions(props: FileHeaderActionsProps) {
           ? "textCopy"
           : undefined;
     const button = (kind: FileActionKind, testId: string, shortcut?: KeyboardShortcut) => {
-        const words = FILE_ACTIONS[kind];
+        const words = fileActions()[kind];
         const status = props.runner.statusOf(kind);
         const label =
             status === "done" ? words.done : status === "failed" ? words.failed : words.label;
@@ -245,7 +252,7 @@ export function FileHeaderActions(props: FileHeaderActionsProps) {
                 onClick={() => props.runner.run(kind, props.actions[kind])}
                 {...(shortcut ? { shortcut } : {})}
                 size="small"
-                title={status === "failed" ? `${label}. Click to try again.` : label}
+                title={status === "failed" ? t().shell.fileMenu.failedRetry({ label }) : label}
                 variant="ghost"
             />
         );
