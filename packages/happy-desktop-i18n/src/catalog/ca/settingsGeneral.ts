@@ -458,6 +458,7 @@ export default translation<"ca", typeof en>()({
         thisComputer: "Aquest ordinador",
         external: "Extern",
         title: "Versions",
+        checkForUpdates: "Cerca actualitzacions",
         channel: "Canal de versions",
         channelDescription:
             "El canal de prova també ofereix versions prèvies de l'app nativa i de Happy Agent. Canviar a Estable mai no torna a una versió anterior: conserves la que tens fins que surti una versió estable més nova.",

@@ -2435,6 +2435,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                   ...(props.appVersions?.onNativeRestart
                                       ? { onNativeRestart: props.appVersions.onNativeRestart }
                                       : {}),
+                                  ...(props.appVersions?.onUpdatesCheck || props.daemon
+                                      ? {
+                                            onUpdatesCheck: () => {
+                                                props.appVersions?.onUpdatesCheck?.();
+                                                if (props.daemon) daemonStore.daemonCheck();
+                                            },
+                                        }
+                                      : {}),
                                   serverLabel: happyCloud
                                       ? (host?.label ?? "Happy Cloud")
                                       : props.daemonElsewhere

@@ -450,6 +450,7 @@ export default translation<"it", typeof en>()({
         thisComputer: "Questo computer",
         external: "Esterno",
         title: "Versioni",
+        checkForUpdates: "Controlla aggiornamenti",
         channel: "Canale di rilascio",
         channelDescription:
             "Anteprima offre anche build pre-release dell’app nativa e di Happy Agent. Passare a Stabile non esegue mai il downgrade: mantieni la versione in uso fino a una release stabile più recente.",

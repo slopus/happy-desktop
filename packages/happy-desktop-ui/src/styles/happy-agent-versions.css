@@ -29,6 +29,14 @@
     min-width: 0;
 }
 
+.happy-agent-versions__channel-controls {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
 .happy-agent-versions__channel-label,
 .happy-agent-versions__name {
     color: var(--text);

@@ -398,6 +398,7 @@ export default translation<"zh-Hant", typeof en>()({
         thisComputer: "此電腦",
         external: "外部",
         title: "版本",
+        checkForUpdates: "檢查更新",
         channel: "發布頻道",
         channelDescription:
             "「預覽版」也會提供原生 App 和 Happy Agent 的發布前版本。切換到「穩定版」絕不會降級：你會繼續使用目前的版本，直到有更新的穩定版發布。",

@@ -452,6 +452,7 @@ export default translation<"fr", typeof en>()({
         thisComputer: "Cet ordinateur",
         external: "Externe",
         title: "Versions",
+        checkForUpdates: "Rechercher des mises à jour",
         channel: "Canal de publication",
         channelDescription:
             "Preview propose aussi des préversions de l’app native et de Happy Agent. Repasser à Stable ne rétrograde jamais\u00a0: vous gardez ce que vous utilisez jusqu’à une version stable plus récente.",

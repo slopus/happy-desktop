@@ -847,6 +847,8 @@ export interface AppHappyAgentAppVersions {
     readonly native?: HappyAgentVersionsComponent;
     readonly onRendererReload?: () => void;
     readonly onNativeRestart?: () => void;
+    /** Checks the renderer and the native app for newer releases now. */
+    readonly onUpdatesCheck?: () => void;
 }
 
 export interface AppHappyAgentUpdate {

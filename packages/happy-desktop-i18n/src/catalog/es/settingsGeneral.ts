@@ -450,6 +450,7 @@ export default translation<"es", typeof en>()({
         thisComputer: "Este ordenador",
         external: "Externo",
         title: "Versiones",
+        checkForUpdates: "Buscar actualizaciones",
         channel: "Canal de versiones",
         channelDescription:
             "Preliminar también ofrece versiones previas de la app nativa y de Happy Agent. Cambiar a Estable nunca baja de versión: conservas la que usas hasta que salga una versión estable más reciente.",

@@ -428,6 +428,7 @@ export default translation<"ja", typeof en>()({
         thisComputer: "このコンピュータ",
         external: "外部",
         title: "バージョン",
+        checkForUpdates: "アップデートを確認",
         channel: "リリースチャンネル",
         channelDescription:
             "「プレビュー版」では、ネイティブアプリと Happy Agent のプレリリースビルドも提供されます。「安定版」に切り替えてもダウングレードはされず、より新しい安定版がリリースされるまで現在のバージョンを使い続けます。",

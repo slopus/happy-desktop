@@ -780,6 +780,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             versions={{
                                 previewUpdatesEnabled: true,
                                 onPreviewUpdatesChange: noop,
+                                onUpdatesCheck: noop,
                                 renderer: {
                                     version: "2026.12.2-preview.3",
                                     status: { type: "current" },

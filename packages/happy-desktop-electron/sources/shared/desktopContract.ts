@@ -1497,6 +1497,11 @@ export interface HappyDesktopBridge {
     runtimeRetry(): Promise<void>;
     runtimeStart(request: DesktopStartRequest): Promise<void>;
     topologySelect(topologyId: string): Promise<void>;
+    /**
+     * Looks for a newer native release now instead of at the next scheduled
+     * check. Absent on hosts that predate it.
+     */
+    updateCheck?(): Promise<void>;
     updateInstall(): Promise<void>;
     windowStateGet(): Promise<DesktopWindowState>;
     windowStateSubscribe(listener: (state: DesktopWindowState) => void): () => void;
@@ -1652,6 +1657,7 @@ export const desktopIpc = {
     runtimeRetry: "happy:runtime:retry",
     runtimeStart: "happy:runtime:start",
     topologySelect: "happy:topology:select",
+    updateCheck: "happy:update:check",
     updateInstall: "happy:update:install",
     windowStateChanged: "happy:window-state:changed",
     windowStateGet: "happy:window-state:get",

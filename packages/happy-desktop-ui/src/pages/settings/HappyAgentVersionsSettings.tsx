@@ -50,6 +50,8 @@ export interface HappyAgentVersionsSettingsProps {
     /** Absent where the host does not manage updates, which offers no channel. */
     previewUpdatesEnabled?: boolean;
     onPreviewUpdatesChange?: (enabled: boolean) => void;
+    /** Asks every part listed below for its latest release at once. */
+    onUpdatesCheck?: () => void;
     renderer?: HappyAgentVersionsComponent;
     onRendererReload?: () => void;
     native?: HappyAgentVersionsComponent;
@@ -143,20 +145,40 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
     ) : null;
     return (
         <HappyAgentSettingsSection title={words.title}>
-            {onPreviewUpdatesChange ? (
+            {onPreviewUpdatesChange || props.onUpdatesCheck ? (
                 <Box className="happy-agent-versions__channel">
                     <Box className="happy-agent-versions__channel-text">
-                        <span className="happy-agent-versions__channel-label">{words.channel}</span>
-                        <span className="happy-agent-versions__channel-description">
-                            {words.channelDescription}
-                        </span>
+                        {onPreviewUpdatesChange ? (
+                            <>
+                                <span className="happy-agent-versions__channel-label">
+                                    {words.channel}
+                                </span>
+                                <span className="happy-agent-versions__channel-description">
+                                    {words.channelDescription}
+                                </span>
+                            </>
+                        ) : null}
                     </Box>
-                    <SegmentedControl
-                        onChange={(value) => onPreviewUpdatesChange(value === "preview")}
-                        segments={channelSegments()}
-                        size="small"
-                        value={props.previewUpdatesEnabled === true ? "preview" : "stable"}
-                    />
+                    <Box className="happy-agent-versions__channel-controls">
+                        {onPreviewUpdatesChange ? (
+                            <SegmentedControl
+                                onChange={(value) => onPreviewUpdatesChange(value === "preview")}
+                                segments={channelSegments()}
+                                size="small"
+                                value={props.previewUpdatesEnabled === true ? "preview" : "stable"}
+                            />
+                        ) : null}
+                        {props.onUpdatesCheck ? (
+                            <Button
+                                disabled={updatesChecking(props)}
+                                onClick={props.onUpdatesCheck}
+                                size="small"
+                                variant="ghost"
+                            >
+                                {words.checkForUpdates}
+                            </Button>
+                        ) : null}
+                    </Box>
                 </Box>
             ) : null}
             {appShown ? (
@@ -208,6 +230,15 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
             ) : null}
             {computerAgent ? agentRow : null}
         </HappyAgentSettingsSection>
+    );
+}
+
+/** A check is already under way somewhere; asking again would only queue behind it. */
+function updatesChecking(props: HappyAgentVersionsSettingsProps): boolean {
+    return (
+        props.renderer?.status.type === "checking" ||
+        props.native?.status.type === "checking" ||
+        (props.agent !== undefined && props.agent.operation !== "idle")
     );
 }
 

@@ -549,8 +549,13 @@ function appVersions(
     bridge: HappyDesktopBridge,
     native: DesktopUpdateSnapshot | undefined,
     hosted: LocalWebUpdateSnapshot,
+    hostedStore: LocalWebUpdateStore,
 ): AppHappyAgentAppVersions {
     return {
+        onUpdatesCheck: () => {
+            hostedStore.check();
+            if (bridge.updateCheck) desktopAction(bridge.updateCheck());
+        },
         renderer: {
             version: localWebBuild?.version ?? __HAPPY_RENDERER_VERSION__,
             status:
@@ -1575,6 +1580,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                                                 props.bridge,
                                                 runtime?.update,
                                                 hostedUpdate,
+                                                props.localWebUpdate,
                                             )}
                                             // The app's own update restarts the window
                                             // whichever server is on screen, so every
@@ -1905,7 +1911,12 @@ function DesktopRuntimeContent(
             settings={props.settings}
             titleShimmer={props.titleShimmer}
             update={snapshot ? workspaceUpdate(snapshot.update, hostedUpdate) : undefined}
-            appVersions={appVersions(props.bridge, snapshot?.update, hostedUpdate)}
+            appVersions={appVersions(
+                props.bridge,
+                snapshot?.update,
+                hostedUpdate,
+                props.localWebUpdate,
+            )}
             windowState={props.windowState}
         />
     );

@@ -458,6 +458,7 @@ export default translation<"pl", typeof en>()({
         thisComputer: "Ten komputer",
         external: "Zewnętrzny",
         title: "Wersje",
+        checkForUpdates: "Sprawdź aktualizacje",
         channel: "Kanał wydań",
         channelDescription:
             "Kanał zapoznawczy oferuje też przedpremierowe kompilacje aplikacji natywnej i Happy Agent. Przejście na kanał stabilny nigdy nie obniża wersji: obecna pozostaje do nowszego wydania stabilnego.",

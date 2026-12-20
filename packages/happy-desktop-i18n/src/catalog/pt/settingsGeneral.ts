@@ -443,6 +443,7 @@ export default translation<"pt", typeof en>()({
         thisComputer: "Este computador",
         external: "Externo",
         title: "Versões",
+        checkForUpdates: "Verificar atualizações",
         channel: "Canal de versões",
         channelDescription:
             "Prévia também oferece versões de pré-lançamento do app nativo e do Happy Agent. Mudar para Estável nunca faz downgrade: você mantém o que usa até sair uma versão estável mais nova.",

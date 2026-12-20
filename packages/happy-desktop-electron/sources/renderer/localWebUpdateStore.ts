@@ -12,6 +12,8 @@ export type LocalWebUpdateSnapshot =
 
 export interface LocalWebUpdateStore {
     get(): LocalWebUpdateSnapshot;
+    /** Reads the manifest now, without waiting for the next visible poll. */
+    check(): void;
     subscribe(listener: () => void): () => void;
 }
 
@@ -89,6 +91,7 @@ export function localWebUpdateStoreCreate(build?: LocalWebBuild): LocalWebUpdate
 
     return {
         get: () => snapshot,
+        check: () => void check(),
         subscribe(listener) {
             listeners.add(listener);
             if (listeners.size === 1 && build) {

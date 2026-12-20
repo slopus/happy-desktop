@@ -113,6 +113,7 @@ function General(props: { pickerOpen?: boolean }) {
             versions={{
                 previewUpdatesEnabled: false,
                 onPreviewUpdatesChange: noop,
+                onUpdatesCheck: noop,
                 serverLabel: "This computer",
                 onAgentCheck: noop,
                 onAgentRestart: noop,

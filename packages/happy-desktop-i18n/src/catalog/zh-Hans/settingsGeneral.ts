@@ -397,6 +397,7 @@ export default translation<"zh-Hans", typeof en>()({
         thisComputer: "此电脑",
         external: "外部",
         title: "版本",
+        checkForUpdates: "检查更新",
         channel: "发布通道",
         channelDescription:
             "“预览版”还会提供原生应用和 Happy Agent 的预发布版本。切换到“稳定版”绝不会降级：你会继续使用当前版本，直到有更新的稳定版发布。",

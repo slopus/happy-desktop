@@ -423,6 +423,7 @@ export default source({
         thisComputer: "This computer",
         external: "External",
         title: "Versions",
+        checkForUpdates: "Check for updates",
         channel: "Release channel",
         channelDescription:
             "Preview also offers pre-release builds of the native app and Happy Agent. Switching to Stable never downgrades: you keep what you run until a newer stable release.",

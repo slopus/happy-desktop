@@ -439,6 +439,7 @@ export default translation<"de", typeof en>()({
         thisComputer: "Dieser Computer",
         external: "Extern",
         title: "Versionen",
+        checkForUpdates: "Nach Updates suchen",
         channel: "Release-Kanal",
         channelDescription:
             "„Vorschau“ bietet zusätzlich Vorabversionen der nativen App und von Happy Agent. Ein Wechsel zu „Stabil“ stuft nie herunter: Du behältst deine Version bis zu einem neueren stabilen Release.",

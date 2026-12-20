@@ -417,6 +417,7 @@ export default translation<"ko", typeof en>()({
         thisComputer: "이 컴퓨터",
         external: "외부",
         title: "버전",
+        checkForUpdates: "업데이트 확인",
         channel: "릴리스 채널",
         channelDescription:
             "미리 보기를 선택하면 네이티브 앱과 Happy Agent의 사전 출시 빌드도 받을 수 있어요. 안정으로 전환해도 다운그레이드되지 않아요. 더 새로운 안정 버전이 나올 때까지 지금 버전을 계속 써요.",
