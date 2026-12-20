@@ -6694,6 +6694,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onMenuSelect={(action) =>
                         messagingMenuSelect(messagingStore, id, action, messagingSettingsOpen)
                     }
+                    {...(props.onHappyLinkOpen
+                        ? {
+                              onAgentOpen: (agentId: string) =>
+                                  props.onHappyLinkOpen?.(`happy://agents/${agentId}`),
+                          }
+                        : {})}
                     snapshot={messaging}
                     store={store}
                     {...(callsStore && callsHistory && store
@@ -6822,6 +6828,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? {
                               artifacts: {
                                   titles: active.session.artifacts.titles(),
+                                  inline: active.session.artifacts.inline(),
                                   open: (artifactId: string) => artifactOpen(active.id, artifactId),
                                   ...(active.instanceId === undefined
                                       ? {}

@@ -8,12 +8,17 @@ import {
 } from "../messageReferences";
 import { useHappyMessagingChannelCalls } from "../calls/AppHappyCalls";
 import {
+    conversationInlinePagesCreate,
+    inlineArtifactsStoreNoop,
+} from "../conversationInlinePages";
+import {
     happyMessagingChannelItems,
     happyMessagingChannelTitle,
     happyMessagingSideStoreCreate,
     happyMessagingUnread,
     type HappyAgentArtifactId,
     type HappyAgentArtifactTitlesStore,
+    type HappyAgentInlineArtifactsStore,
     type HappyCallsHistoryStore,
     type HappyCallsStore,
     type HappyMessagingChannelItem,
@@ -164,8 +169,23 @@ const settingsViews = {
  * name, topic, visibility, archiving, and people are in its settings, which
  * the page itself no longer shows a header for; a direct message has none.
  */
-export function messagingMenuItems(entry: HappyMessagingJoinedChannel): MenuItem[] {
+export function messagingMenuItems(
+    entry: HappyMessagingJoinedChannel,
+    /** The reader's own Happy has a conversation for this channel. */
+    agent = false,
+): MenuItem[] {
     return [
+        ...(agent
+            ? ([
+                  {
+                      kind: "item",
+                      id: "agent-open",
+                      label: "Open my Happy conversation",
+                      icon: "chat",
+                  },
+                  { kind: "separator" },
+              ] satisfies MenuItem[])
+            : []),
         ...(entry.channel.kind === "channel"
             ? ([
                   { kind: "item", id: "settings", label: "Channel settings…", icon: "settings" },
@@ -319,6 +339,8 @@ export function HappyMessagingPane(props: {
     /** Who else is looking at it right now, before its people. */
     viewers?: ReactNode;
     onMenuSelect: (action: string) => void;
+    /** Opens the conversation of the reader's own Happy in this channel. */
+    onAgentOpen?: (agentId: string) => void;
     children: ReactNode;
 }) {
     const channel = props.entry?.channel;
@@ -347,9 +369,21 @@ export function HappyMessagingPane(props: {
             barOverlay
             className="happy-messaging-pane"
             onSelect={() => {}}
-            onTabMenuSelect={(_tab, action) => props.onMenuSelect(action)}
+            onTabMenuSelect={(_tab, action) => {
+                const agentId = props.store?.get().ownAgentId;
+                if (action === "agent-open") {
+                    if (agentId) props.onAgentOpen?.(agentId);
+                } else props.onMenuSelect(action);
+            }}
             size="medium"
-            tabMenuItems={() => (entry ? messagingMenuItems(entry) : [])}
+            tabMenuItems={() =>
+                entry
+                    ? messagingMenuItems(
+                          entry,
+                          props.onAgentOpen !== undefined && !!props.store?.get().ownAgentId,
+                      )
+                    : []
+            }
             tabSizing="content"
             tabs={[tab]}
             trailing={
@@ -399,6 +433,8 @@ export function HappyMessagingView(props: {
      */
     artifacts?: {
         readonly titles: HappyAgentArtifactTitlesStore;
+        /** The artifacts an agent's reply shows as cards, as their titles. */
+        readonly inline?: HappyAgentInlineArtifactsStore;
         readonly open: (artifactId: string) => void;
         readonly instanceId?: string;
         /** The Happy Cloud server's web origin, whose web links name its artifacts too. */
@@ -498,6 +534,24 @@ export function HappyMessagingView(props: {
         artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
         artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
     );
+    const inlineStore = artifacts?.inline ?? inlineArtifactsStoreNoop;
+    const inlineArtifacts = useSyncExternalStore(
+        inlineStore.subscribe,
+        inlineStore.get,
+        inlineStore.get,
+    );
+    // Beside the channel, in its own side pane, where Activity marks it, when
+    // the channel has one.
+    const artifactOpen =
+        artifacts &&
+        ((artifactId: string) => {
+            if (props.side === undefined) {
+                artifacts.open(artifactId);
+                return;
+            }
+            props.side.store.artifactOpen(artifactId as HappyAgentArtifactId);
+            props.side.store.itemSelect(`artifact:${artifactId}`);
+        });
     const references =
         artifacts === undefined && !props.onSpaceOpen && !props.onHappyLinkOpen
             ? undefined
@@ -511,19 +565,24 @@ export function HappyMessagingView(props: {
                   entities: ENTITIES_NONE,
                   onSpaceOpen: props.onSpaceOpen,
                   ...(props.onHappyLinkOpen ? { onMessageLinkOpen: props.onHappyLinkOpen } : {}),
-                  // Beside the channel, in its own side pane, where Activity
-                  // marks it, when the channel has one.
-                  onArtifactOpen:
-                      artifacts &&
-                      ((artifactId) => {
-                          if (props.side === undefined) {
-                              artifacts.open(artifactId);
-                              return;
-                          }
-                          props.side.store.artifactOpen(artifactId as HappyAgentArtifactId);
-                          props.side.store.itemSelect(`artifact:${artifactId}`);
-                      }),
+                  onArtifactOpen: artifactOpen,
               });
+    // What an agent's reply shows under it: its artifacts and Spaces as cards
+    // that open them, as in the agent's own conversation.
+    const inlinePages =
+        artifactOpen === undefined
+            ? undefined
+            : conversationInlinePagesCreate({
+                  artifacts: inlineArtifacts,
+                  store: inlineStore,
+                  artifactOpen,
+                  ...(props.onSpaceOpen ? { spaceOpen: props.onSpaceOpen } : {}),
+                  pageOpen: (url) =>
+                      props.side
+                          ? props.side.store.pageOpen(url)
+                          : props.onLinkOpen?.(url, "browser"),
+              });
+    const happyLinkOpen = props.onHappyLinkOpen;
     const { settings, channel } = snapshot;
     // A message the reader was just taken to lays the transcript out there.
     const scrollPosition = snapshot.reveal?.position ?? store.scrollPosition();
@@ -539,6 +598,16 @@ export function HappyMessagingView(props: {
                 {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
                 {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
                 {...(references ? { references } : {})}
+                {...(inlinePages ? { inlinePages } : {})}
+                {...(happyLinkOpen
+                    ? {
+                          onAgentOpen: (agentId: string) =>
+                              happyLinkOpen(`happy://agents/${agentId}`),
+                      }
+                    : {})}
+                onMessageReveal={(messageId) =>
+                    void store.messageReveal(messageId).catch(() => undefined)
+                }
                 channel={snapshot}
                 focusOnType={!settings}
                 {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
