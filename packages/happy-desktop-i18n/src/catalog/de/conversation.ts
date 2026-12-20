@@ -500,6 +500,8 @@ export default translation<"de", typeof en>()({
         row: "Zeile",
     },
     composer: {
+        thisComputer: "Dieser Computer",
+        thisComputerDescription: "Dieser Agent führt Befehle auf diesem Computer aus",
         removeNamed: "{name} entfernen",
         mentions: "Erwähnungen",
         noMentions: "Keine Erwähnungen passen zu „{query}“",

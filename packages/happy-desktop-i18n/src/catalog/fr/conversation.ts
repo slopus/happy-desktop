@@ -560,6 +560,8 @@ export default translation<"fr", typeof en>()({
         row: "Ligne",
     },
     composer: {
+        thisComputer: "Cet ordinateur",
+        thisComputerDescription: "Cet agent exécute des commandes sur cet ordinateur",
         removeNamed: "Retirer {name}",
         mentions: "Mentions",
         noMentions: "Aucune mention ne correspond à «\u00a0{query}\u00a0»",

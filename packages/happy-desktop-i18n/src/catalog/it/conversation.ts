@@ -555,6 +555,8 @@ export default translation<"it", typeof en>()({
         row: "Riga",
     },
     composer: {
+        thisComputer: "Questo computer",
+        thisComputerDescription: "Questo agente esegue comandi su questo computer",
         removeNamed: "Rimuovi {name}",
         mentions: "Menzioni",
         noMentions: "Nessuna menzione corrisponde a “{query}”",

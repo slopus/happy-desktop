@@ -490,6 +490,8 @@ export default translation<"ko", typeof en>()({
         row: "행",
     },
     composer: {
+        thisComputer: "이 컴퓨터",
+        thisComputerDescription: "이 에이전트는 이 컴퓨터에서 명령을 실행합니다",
         removeNamed: "{name} 제거",
         mentions: "멘션",
         noMentions: "‘{query}’와(과) 일치하는 멘션이 없어요",

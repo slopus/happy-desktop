@@ -85,6 +85,9 @@ import { HappyAgentWidgetsSurface } from "./views/HappyAgentWidgetsSurface";
 import {
     happyAgentComputeStoreNoop,
     happyAgentPluginsStoreNone,
+    happyAgentThisComputerIdOf,
+    type HappyAgentThisComputerSnapshot,
+    type HappyAgentThisComputerStore,
     happyAgentPoliciesStoreNoop,
     happyAgentRepositoriesStoreNoop,
     type HappyAgentComputeStore,
@@ -387,6 +390,7 @@ import {
     CodeEditor,
     ComposerFooterBar,
     ComposerModelControl,
+    ComposerThisComputer,
     type ComposerModelUsageWatch,
     ConversationDock,
     PaneHeader,
@@ -8144,6 +8148,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         active?.happyCloud && onSettingsSectionOpen
             ? () => onSettingsSectionOpen("providers")
             : undefined;
+    const thisComputer = active?.happyCloud ? active.session?.thisComputer?.() : undefined;
     // A `plugin` button and the secret forms are offered only where the
     // machine's health says it serves them, known from when it connected.
     const genUiActions = active?.session?.genUiActions?.();
@@ -8361,8 +8366,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                 props.blueprintOpen,
                                                             ].join("\u0000")}
                                                         >
-                                                            {feedViews(feedRouted)}
-                                                            {feedRouted ? null : routed}
+                                                            <ThisComputerContext
+                                                                value={thisComputer}
+                                                            >
+                                                                {feedViews(feedRouted)}
+                                                                {feedRouted ? null : routed}
+                                                            </ThisComputerContext>
                                                         </RenderErrorBoundary>
                                                     </AppShell>
                                                     {/* Command-K belongs to the window rather than to a workspace: it is
@@ -10346,6 +10355,12 @@ const ArtifactEditorContext = createContext<ArtifactEditorHost | undefined>(unde
  * Happy Cloud server. A local machine's picker asks its Chief of Staff instead.
  */
 const AccountsManageContext = createContext<(() => void) | undefined>(undefined);
+/**
+ * This desktop as one of the reader's computers on the addressed Happy Cloud
+ * server, which a conversation's composer reads to say that its agent works
+ * here. Absent anywhere else, such as on the web or a local Happy Agent.
+ */
+const ThisComputerContext = createContext<HappyAgentThisComputerStore | undefined>(undefined);
 
 /**
  * The live editor a viewer shows as a collaborative artifact's content, and
@@ -15674,6 +15689,8 @@ function sessionFooterBar(
     disabled: boolean,
     online: () => boolean,
     contextGauge: HappyAgentContextGauge | undefined,
+    /** Set when the conversation's agent works on this computer, with its name when known. */
+    thisComputer?: { readonly name?: string },
 ): ReactNode {
     return (
         <ComposerFooterBar
@@ -15699,14 +15716,19 @@ function sessionFooterBar(
                 />
             }
             trailing={
-                contextGauge ? (
-                    <ContextMeter
-                        approximate={contextGauge.approximate}
-                        compactTokens={contextGauge.compactTokens}
-                        measured={contextGauge.measured}
-                        totalTokens={contextGauge.totalTokens}
-                        usedTokens={contextGauge.usedTokens}
-                    />
+                thisComputer || contextGauge ? (
+                    <>
+                        {thisComputer ? <ComposerThisComputer {...thisComputer} /> : null}
+                        {contextGauge ? (
+                            <ContextMeter
+                                approximate={contextGauge.approximate}
+                                compactTokens={contextGauge.compactTokens}
+                                measured={contextGauge.measured}
+                                totalTokens={contextGauge.totalTokens}
+                                usedTokens={contextGauge.usedTokens}
+                            />
+                        ) : null}
+                    </>
                 ) : undefined
             }
         />
@@ -16702,6 +16724,13 @@ const CLOUD_CHAT_ACCOUNT_NONE: HappyAgentCloudChatAccountSnapshot = {
 const cloudChatAccountNoop = () => CLOUD_CHAT_ACCOUNT_NONE;
 const cloudChatAccountSubscribeNoop = () => () => undefined;
 
+const THIS_COMPUTER_NONE: HappyAgentThisComputerSnapshot = {
+    state: { kind: "none" },
+    pending: false,
+};
+const thisComputerNoop = () => THIS_COMPUTER_NONE;
+const thisComputerSubscribeNoop = () => () => undefined;
+
 /**
  * The Happy Cloud account the model picker shows a chat on, and moving it: the
  * account asked for until the chat's next exchange takes it, else the one the
@@ -16897,6 +16926,21 @@ function HappyAgentConversationSurface(props: {
         cloudChatAccountStore?.get ?? cloudChatAccountNoop,
         cloudChatAccountStore?.get ?? cloudChatAccountNoop,
     );
+    // Whether this conversation's agent works on this very computer: the computer
+    // its compute names is the one this desktop joined to the server.
+    const thisComputerStore = use(ThisComputerContext);
+    const thisComputer = useSyncExternalStore(
+        thisComputerStore?.subscribe ?? thisComputerSubscribeNoop,
+        thisComputerStore?.get ?? thisComputerNoop,
+        thisComputerStore?.get ?? thisComputerNoop,
+    );
+    const thisComputerId = happyAgentThisComputerIdOf(thisComputer.state);
+    const computeHere =
+        conversation.compute?.kind === "computer" &&
+        thisComputerId !== undefined &&
+        conversation.compute.computerId === thisComputerId
+            ? conversation.compute
+            : undefined;
     const genUiMachine = useGenUiMachine();
     // The chat's forms as the tray holds them, so a call's record follows its form's events.
     const formRequestsSnapshot = useSyncExternalStore(
@@ -17274,6 +17318,11 @@ function HappyAgentConversationSurface(props: {
                                         !configurable,
                                         props.happyAgentOnline,
                                         conversation.contextGauge,
+                                        computeHere === undefined
+                                            ? undefined
+                                            : computeHere.label === undefined
+                                              ? {}
+                                              : { name: computeHere.label },
                                     ),
                                 })}
                         onAbort={

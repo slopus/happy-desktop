@@ -495,6 +495,8 @@ export default translation<"zh-Hans", typeof en>()({
         row: "行",
     },
     composer: {
+        thisComputer: "这台电脑",
+        thisComputerDescription: "此智能体在这台电脑上运行命令",
         removeNamed: "移除 {name}",
         mentions: "提及",
         noMentions: "没有与“{query}”匹配的提及",

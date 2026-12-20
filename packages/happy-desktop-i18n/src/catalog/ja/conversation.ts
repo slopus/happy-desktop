@@ -496,6 +496,8 @@ export default translation<"ja", typeof en>()({
         row: "行",
     },
     composer: {
+        thisComputer: "このコンピュータ",
+        thisComputerDescription: "このエージェントはこのコンピュータでコマンドを実行します",
         removeNamed: "{name}を削除",
         mentions: "メンション",
         noMentions: "「{query}」に一致するメンションはありません",
