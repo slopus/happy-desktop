@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     UserError,
     happyAgentSpaceLinkParse,
@@ -111,10 +112,7 @@ export function conversationGenUiHostCreate(input: {
             switch (action.type) {
                 case "message":
                     if (!input.writable) return;
-                    if (!input.online())
-                        throw new UserError(
-                            "Happy isn't connected right now. Try again once it reconnects.",
-                        );
+                    if (!input.online()) throw new UserError(t().app.errors.offlineTryAgain);
                     await input.workspace.messageSend(input.conversationId, action.text);
                     return;
                 case "open":

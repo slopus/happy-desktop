@@ -1,3 +1,4 @@
+import { formatDate, numberFormat, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import {
     HAPPY_AGENT_TOP_UP_MAX,
@@ -26,23 +27,20 @@ import {
 /** Top-up presets, in major units of the team's currency. */
 export const PAYMENT_PRESETS = [10, 25, 50, 100];
 
-const ENTRY_TITLES: Readonly<Record<HappyAgentPaymentsEntry["kind"], string>> = {
-    top_up: "Top-up",
-    charge: "Agent work",
-    refund: "Refund",
-    adjustment: "Adjustment",
-    other: "Ledger entry",
-};
-
-const WHEN = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-});
+function entryTitle(kind: HappyAgentPaymentsEntry["kind"]): string {
+    const words = t().app.payments;
+    const titles: Readonly<Record<HappyAgentPaymentsEntry["kind"], string>> = {
+        top_up: words.topUp,
+        charge: words.agentWork,
+        refund: words.refund,
+        adjustment: words.adjustment,
+        other: words.ledgerEntry,
+    };
+    return titles[kind];
+}
 
 function formatter(currency: string, whole = false): Intl.NumberFormat {
-    return new Intl.NumberFormat(undefined, {
+    return numberFormat({
         style: "currency",
         currency: currency.toUpperCase(),
         ...(whole ? { maximumFractionDigits: 0 } : {}),
@@ -70,14 +68,16 @@ function symbolOf(currency: string): string {
 }
 
 export function methodText(method: HappyAgentPaymentMethod): string {
+    const words = t().app.payments;
     if (method.type === "link") return "Link";
-    const brand = method.brand ? method.brand[0]!.toUpperCase() + method.brand.slice(1) : "Card";
-    const ending = method.last4 ? ` ending ${method.last4}` : "";
-    const expires =
-        method.expMonth !== null && method.expYear !== null
-            ? ` · expires ${String(method.expMonth).padStart(2, "0")}/${String(method.expYear % 100).padStart(2, "0")}`
-            : "";
-    return `${brand}${ending}${expires}`;
+    const brand = method.brand
+        ? method.brand[0]!.toUpperCase() + method.brand.slice(1)
+        : words.card;
+    const card = method.last4 ? words.cardEnding({ brand, last4: method.last4 }) : brand;
+    if (method.expMonth === null || method.expYear === null) return card;
+    // A card's expiry is written the one way cards print it.
+    const date = `${String(method.expMonth).padStart(2, "0")}/${String(method.expYear % 100).padStart(2, "0")}`;
+    return words.cardExpires({ card, date });
 }
 
 function actorText(entry: HappyAgentPaymentsEntry, names: ReadonlyMap<string, string | null>) {
@@ -85,11 +85,11 @@ function actorText(entry: HappyAgentPaymentsEntry, names: ReadonlyMap<string, st
         case "stripe":
             return "Stripe";
         case "operator":
-            return "Operator";
+            return t().app.payments.operator;
         case "agent":
-            return "An agent";
+            return t().app.who.anAgent;
         case "user":
-            return (entry.actor.id ? names.get(entry.actor.id) : null) ?? "A member";
+            return (entry.actor.id ? names.get(entry.actor.id) : null) ?? t().app.payments.aMember;
         default:
             return undefined;
     }
@@ -100,80 +100,93 @@ function ledgerRow(
     names: ReadonlyMap<string, string | null>,
 ): HappyAgentPaymentsLedgerRow {
     const who = actorText(entry, names);
-    const when = WHEN.format(new Date(entry.createdAt));
+    const when = formatDate(entry.createdAt, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
     return {
         id: entry.id,
         // A charge says what it paid for; the other kinds say what they are.
-        title: entry.kind === "charge" && entry.memo ? entry.memo : ENTRY_TITLES[entry.kind],
+        title: entry.kind === "charge" && entry.memo ? entry.memo : entryTitle(entry.kind),
         detail: who ? `${who} · ${when}` : when,
         amount: signedText(entry.amount),
         direction: entry.amount.minor < 0 ? "debit" : "credit",
-        balanceAfter: `Balance ${moneyText(entry.balanceAfter)}`,
+        balanceAfter: t().app.payments.balanceAfter({ amount: moneyText(entry.balanceAfter) }),
     };
 }
 
-const SUBSCRIPTION_DATE = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-});
+function subscriptionDate(at: number): string {
+    return formatDate(at, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+    });
+}
 
 function reasonText(reason: string | null): string | undefined {
     switch (reason) {
         case "insufficient_credit":
-            return "Insufficient credit";
+            return t().app.payments.reasonInsufficientCredit;
         case "spending_cap":
-            return "Spending cap reached";
+            return t().app.payments.reasonSpendingCap;
         case "price_changed":
-            return "Price changed";
+            return t().app.payments.reasonPriceChanged;
         case "unavailable":
-            return "Service unavailable";
+            return t().app.payments.reasonUnavailable;
         case "canceled":
-            return "Canceled";
+            return t().app.payments.reasonCanceled;
         case "expired":
-            return "Expired";
+            return t().app.payments.reasonExpired;
         case "released":
-            return "Released";
+            return t().app.payments.reasonReleased;
         case "missing":
-            return "No longer available";
+            return t().app.payments.reasonMissing;
         default:
             return undefined;
     }
 }
 
 function subscriptionStatus(row: HappyAgentSubscription): string {
+    const words = t().app.payments;
     switch (row.status) {
         case "active":
-            return "Auto-renewal on";
+            return words.autoRenewalOn;
         case "non_renewing":
-            return "Auto-renewal off";
+            return words.autoRenewalOff;
         case "needs_consent":
-            return row.reason === "price_changed" ? "Price approval needed" : "Approval needed";
+            return row.reason === "price_changed"
+                ? words.priceApprovalNeeded
+                : words.approvalNeeded;
         case "grace":
-            return reasonText(row.reason) ?? "Payment overdue";
+            return reasonText(row.reason) ?? words.paymentOverdue;
         case "ended":
-            return ["Ended", reasonText(row.reason)].filter(Boolean).join(" · ");
+            return [words.ended, reasonText(row.reason)].filter(Boolean).join(" · ");
     }
 }
 
 function subscriptionDates(row: HappyAgentSubscription): string {
     // Keep each local date and its time zone together when the row wraps.
-    const when = (date: number) => SUBSCRIPTION_DATE.format(date).replaceAll(" ", "\u00a0");
-    const dates = [`Paid through ${when(row.paidThrough)}`];
-    if (row.endedAt !== null) dates.push(`Ended ${when(row.endedAt)}`);
-    else if (row.status === "non_renewing") return `Paid through and ends ${when(row.paidThrough)}`;
+    const words = t().app.payments;
+    const when = (date: number) => subscriptionDate(date).replaceAll(" ", "\u00a0");
+    const dates = [words.paidThrough({ date: when(row.paidThrough) })];
+    if (row.endedAt !== null) dates.push(words.endedOn({ date: when(row.endedAt) }));
+    else if (row.status === "non_renewing")
+        return words.paidThroughEnds({ date: when(row.paidThrough) });
     else {
         if (row.nextAttemptAt !== null) {
             if (row.status === "active" && row.nextAttemptAt === row.paidThrough)
-                return `Paid through and renews ${when(row.paidThrough)}`;
+                return words.paidThroughRenews({ date: when(row.paidThrough) });
+            const date = when(row.nextAttemptAt);
             dates.push(
-                `${row.graceEndsAt !== null ? "Next retry" : "Renews"} ${when(row.nextAttemptAt)}`,
+                row.graceEndsAt !== null ? words.nextRetry({ date }) : words.renews({ date }),
             );
         }
-        if (row.graceEndsAt !== null) dates.push(`Recover by ${when(row.graceEndsAt)}`);
+        if (row.graceEndsAt !== null) dates.push(words.recoverBy({ date: when(row.graceEndsAt) }));
     }
     return dates.join(" · ");
 }
@@ -183,6 +196,7 @@ function subscriptionActions(
     state: HappyAgentSubscriptionsSnapshot,
     store: HappyAgentPaymentsStore,
 ): HappyAgentPaymentSubscriptionRow["actions"] {
+    const words = t().app.payments;
     const actions: HappyAgentPaymentSubscriptionRow["actions"][number][] = [];
     const grace = row.graceEndsAt !== null;
     const change = (action: HappyAgentSubscriptionAction) => ({
@@ -195,30 +209,35 @@ function subscriptionActions(
         const approval = row.status === "needs_consent";
         actions.push({
             ...change("enable"),
-            label: approval ? "Approve renewal" : "Turn on auto-renewal",
-            title: approval ? "Approve monthly renewal?" : "Turn on auto-renewal?",
-            message: `Happy will deduct ${price} per month from this server’s Happy credits for base rent until you cancel in Billing. Usage costs are separate. ${grace ? "You may be charged immediately." : `The next renewal is ${SUBSCRIPTION_DATE.format(row.nextAttemptAt ?? row.paidThrough)}.`}`,
+            label: approval ? words.approveRenewal : words.turnOnAutoRenewal,
+            title: approval ? words.approveRenewalTitle : words.turnOnAutoRenewalTitle,
+            message: grace
+                ? words.enableMessageNow({ price })
+                : words.enableMessageNext({
+                      price,
+                      date: subscriptionDate(row.nextAttemptAt ?? row.paidThrough),
+                  }),
         });
     }
     if (subscriptionChangeAllowed({ row, action: "retry" })) {
-        const amount = row.authorizedPrice ? ` for ${moneyText(row.authorizedPrice)}` : "";
         actions.push({
             ...change("retry"),
-            label: "Retry payment",
-            title: "Retry renewal?",
-            message: `Happy will schedule another renewal attempt${amount} using this server’s Happy credits. Your subscription updates when payment succeeds.`,
+            label: words.retryPayment,
+            title: words.retryTitle,
+            message: row.authorizedPrice
+                ? words.retryMessageFor({ price: moneyText(row.authorizedPrice) })
+                : words.retryMessage,
         });
     }
     if (subscriptionChangeAllowed({ row, action: "cancel" })) {
-        const loss =
-            row.kind === "phone"
-                ? "You may permanently lose this phone number."
-                : "You may permanently lose this inbox and its email.";
+        const loss = row.kind === "phone" ? words.losePhone : words.loseInbox;
         actions.push({
             ...change("cancel"),
-            label: grace ? "Cancel now" : "Cancel renewal",
-            title: grace ? "End service immediately?" : "Cancel automatic renewal?",
-            message: `${grace ? "Your paid period has ended. Canceling stops service immediately." : `Happy won’t renew this subscription. Service ends ${SUBSCRIPTION_DATE.format(row.paidThrough)}.`} ${loss}`,
+            label: grace ? words.cancelNow : words.cancelRenewal,
+            title: grace ? words.cancelNowTitle : words.cancelRenewalTitle,
+            message: grace
+                ? words.cancelNowMessage({ loss })
+                : words.cancelRenewalMessage({ date: subscriptionDate(row.paidThrough), loss }),
         });
     }
     return actions;
@@ -229,15 +248,13 @@ function subscriptionsProject(
     store: HappyAgentPaymentsStore,
     offline: boolean,
 ): HappyAgentPaymentSubscriptionsProps {
+    const words = t().app.payments;
     return {
         loading: state.status === "loading" && !offline,
         disabled: offline || state.status !== "ready" || state.pending !== undefined,
         error: offline
-            ? "You’re offline. Changes will be available when you reconnect."
-            : (state.actionError ??
-              (state.status === "stale"
-                  ? "Happy couldn’t read the latest subscriptions. Changes are paused until it reconnects."
-                  : undefined)),
+            ? words.offline
+            : (state.actionError ?? (state.status === "stale" ? words.stale : undefined)),
         rows: state.rows.map((row) => {
             const ended = row.status === "ended" || row.endedAt !== null;
             const previous = row.authorizedPrice ? moneyText(row.authorizedPrice) : null;
@@ -249,10 +266,12 @@ function subscriptionsProject(
                 label: row.label,
                 price:
                     ended && previous
-                        ? `${previous}/month`
+                        ? words.perMonth({ price: previous })
                         : price
-                          ? `${price}/month${row.status === "needs_consent" && previous && previous !== price ? ` (was ${previous})` : ""}`
-                          : "Price unavailable",
+                          ? row.status === "needs_consent" && previous && previous !== price
+                              ? words.perMonthWas({ price, previous })
+                              : words.perMonth({ price })
+                          : words.priceUnavailable,
                 status: subscriptionStatus(row),
                 detail: subscriptionDates(row),
                 notice: row.notice ?? undefined,
@@ -295,7 +314,11 @@ export function AppPaymentsSettings(props: {
     const unit = 10 ** happyAgentMoneyExponent(currency);
     const target = props.target;
     const amount = happyAgentTopUpAmount(snapshot);
-    const bounds = `From ${moneyText({ minor: HAPPY_AGENT_TOP_UP_MIN, currency }, true)} to ${moneyText({ minor: HAPPY_AGENT_TOP_UP_MAX, currency }, true)}`;
+    const words = t().app.payments;
+    const bounds = words.bounds({
+        min: moneyText({ minor: HAPPY_AGENT_TOP_UP_MIN, currency }, true),
+        max: moneyText({ minor: HAPPY_AGENT_TOP_UP_MAX, currency }, true),
+    });
     const topUpInvalid =
         snapshot.topUp.preset === "custom" &&
         snapshot.topUp.custom.trim() !== "" &&
@@ -309,7 +332,7 @@ export function AppPaymentsSettings(props: {
     const capDraft = snapshot.capDraft ?? capServer;
     const capInvalid =
         capDraft.trim() !== "" && happyAgentMoneyParse(capDraft, currency) === undefined
-            ? "An amount, or empty for no cap"
+            ? words.capInvalid
             : undefined;
     const spent = account ? moneyText(account.spentThisPeriod) : "";
     const pendingTotal = (account?.pendingTopUps ?? []).reduce(
@@ -332,15 +355,18 @@ export function AppPaymentsSettings(props: {
                 !account
                     ? ""
                     : account.balance.minor === 0 && held === 0
-                      ? "No credit yet"
+                      ? words.noCredit
                       : held > 0
-                        ? `${moneyText(account.available)} available · ${moneyText(account.held)} held for work under way`
-                        : `${moneyText(account.available)} available`
+                        ? words.availableHeld({
+                              available: moneyText(account.available),
+                              held: moneyText(account.held),
+                          })
+                        : words.available({ available: moneyText(account.available) })
             }
             cap={{
                 summary: cap
-                    ? `${spent} of ${moneyText(cap.limit)} spent this month`
-                    : `${spent} spent this month`,
+                    ? words.spentOf({ spent, limit: moneyText(cap.limit) })
+                    : words.spent({ spent }),
                 ...(cap
                     ? {
                           used:
@@ -377,7 +403,9 @@ export function AppPaymentsSettings(props: {
             }
             {...(pendingTotal > 0
                 ? {
-                      pending: `${moneyText({ minor: pendingTotal, currency })} on its way from Stripe`,
+                      pending: words.pending({
+                          amount: moneyText({ minor: pendingTotal, currency }),
+                      }),
                   }
                 : {})}
             // Stripe's portal opens for any team, but before a card, a payment or a

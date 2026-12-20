@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type {
     HappyAgentClockStore,
@@ -35,9 +36,11 @@ export function userProfileIdentityOf(
 
 /** "Working · 12m", "Archived · Tue", or the time alone. */
 function taskMeta(task: HappyAgentUserProfileTask, now: number): string {
-    const state = task.archived ? "Archived" : task.working ? "Working" : undefined;
+    const words = t().app.profile;
     const ago = localAgoTime(task.lastActivityAt, now);
-    return state === undefined ? ago : `${state} · ${ago}`;
+    if (task.archived) return words.archivedAgo({ ago });
+    if (task.working) return words.workingAgo({ ago });
+    return ago;
 }
 
 function profileView(profile: HappyAgentUserProfile, now: number): HappyAgentUserProfileView {
@@ -48,11 +51,15 @@ function profileView(profile: HappyAgentUserProfile, now: number): HappyAgentUse
             : {}),
         placeholderSeed: profile.id,
         ...(profile.jobTitle === null ? {} : { jobTitle: profile.jobTitle }),
-        ...(profile.owner === null ? {} : { serverRole: profile.owner ? "Owner" : "Member" }),
+        ...(profile.owner === null
+            ? {}
+            : { serverRole: profile.owner ? t().app.teams.owner : t().app.teams.member }),
         tasks: profile.tasks,
         activeDays: profile.activeDays,
         lastActive:
-            profile.lastActivityAt === null ? "Never" : localAgoTime(profile.lastActivityAt, now),
+            profile.lastActivityAt === null
+                ? t().app.profile.never
+                : localAgoTime(profile.lastActivityAt, now),
         ...(profile.tokens === null ? {} : { tokens: profile.tokens }),
         recentTasks: profile.recentTasks.map((task) => ({
             id: task.id,

@@ -1,3 +1,4 @@
+import { formatList, t } from "happy-desktop-i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
     HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES,
@@ -173,10 +174,6 @@ function automatonFace(automaton: HappyAgentAutomaton) {
     };
 }
 
-/** What its lock's tooltip says under who may see it. */
-const AUDIENCE_CHANGE = "Ask the Chief of Staff to change who can see it.";
-const AUDIENCE_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
-
 /**
  * Who may see an automaton, as its lock says it, named from the team the
  * connection holds; undefined when everyone on the server may. Its owner
@@ -196,21 +193,22 @@ export function automatonAudience(
         return name ? [name] : [];
     });
     const unnamed = others.length - named.length;
+    const words = t().app.automata;
+    const you = viewer !== undefined && ids.includes(viewer);
     const people = [
-        ...(viewer !== undefined && ids.includes(viewer) ? ["you"] : []),
+        ...(you ? [words.you] : []),
         ...named,
-        ...(unnamed === 0
-            ? []
-            : [unnamed === 1 ? "1 other person" : `${String(unnamed)} other people`]),
+        ...(unnamed === 0 ? [] : [words.otherPeople({ count: unnamed })]),
     ];
-    const onlyYou = people.length === 1 && people[0] === "you";
+    const onlyYou = you && people.length === 1;
     return {
         label: onlyYou
-            ? "Only you can see it"
+            ? words.onlyYou
             : people.length === 0
-              ? "Nobody can see it"
-              : `Visible to ${AUDIENCE_LIST.format(people)}`,
-        detail: AUDIENCE_CHANGE,
+              ? words.nobody
+              : words.visibleTo({ people: formatList(people) }),
+        // What its lock's tooltip says under who may see it.
+        detail: words.audienceChange,
     };
 }
 
@@ -244,7 +242,7 @@ export function automataSidebarItems(
 ): SidebarItem[] {
     if (snapshot.availability !== "available") return [];
     return [
-        AUTOMATA_SIDEBAR_ITEM,
+        automataSidebarItem(),
         ...(expanded
             ? automataShown(snapshot).map((automaton): SidebarItem => {
                   const audience = automatonAudience(automaton, team);
@@ -280,14 +278,16 @@ export function automataShown(
     return snapshot.automata.filter((automaton) => automaton.archivedAt === null);
 }
 
-const AUTOMATA_SIDEBAR_ITEM: SidebarItem = {
-    icon: "zap",
-    tint: "orange",
-    id: AUTOMATA_ITEM,
-    kind: "project",
-    label: "Automations",
-    reorderable: false,
-};
+function automataSidebarItem(): SidebarItem {
+    return {
+        icon: "zap",
+        tint: "orange",
+        id: AUTOMATA_ITEM,
+        kind: "project",
+        label: t().app.automata.automations,
+        reorderable: false,
+    };
+}
 
 /**
  * Every automation on one Happy Cloud server, as the sidebar's Automations row
@@ -428,10 +428,10 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     if (id !== undefined && automaton === undefined && snapshot.hidden.has(id))
         return (
             <EmptyState
-                description="Its owner changed who can see it."
+                description={t().app.automata.noAccessDescription}
                 icon="lock"
                 size="panel"
-                title="You no longer have access"
+                title={t().app.automata.noAccess}
             />
         );
     if (id === undefined || automaton === undefined)
@@ -439,12 +439,12 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             <EmptyState
                 description={
                     snapshot.loading
-                        ? "Reading this server's automata."
-                        : "It may have been removed, or it isn't yours to see."
+                        ? t().app.automata.reading
+                        : t().app.automata.missingDescription
                 }
                 icon="spark"
                 size="panel"
-                title={snapshot.loading ? "Opening…" : "This automaton isn't here"}
+                title={snapshot.loading ? t().app.automata.opening : t().app.automata.missing}
             />
         );
     const chatOpen = !snapshot.chatsClosed.has(automaton.id);
@@ -488,10 +488,10 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             agent: own
                 ? {
                       name: automaton.name,
-                      place: "Automaton",
+                      place: t().app.automata.automaton,
                       face: { type: "agent" as const, ...face },
                   }
-                : { ...card.agent, place: `Subtask of ${automaton.name}` },
+                : { ...card.agent, place: t().app.activity.subtaskOf({ name: automaton.name }) },
             author: "hidden" as const,
             ...(own ? {} : { caption: card.agent.name }),
         };
@@ -668,7 +668,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                         size="small"
                         variant="ghost"
                     >
-                        Share…
+                        {t().app.sidebar.share}
                     </Button>
                 ) : null}
             </>

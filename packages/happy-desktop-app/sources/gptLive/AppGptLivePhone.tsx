@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import {
     experimentsStoreNoop,
@@ -52,13 +53,17 @@ export function AppGptLivePhone(props: {
 }
 
 /** The few words the status bar keeps for why a call stopped. */
-const ENDED_REASONS: Record<GptLiveProblem, string> = {
-    connection: "Call dropped",
-    agentOffline: "Agent offline",
-    notSetUp: "Voice isn't set up",
-    unsupportedWindow: "Can't call from here",
-    microphonePermission: "No microphone access",
-};
+function endedReason(problem: GptLiveProblem): string {
+    const words = t().app.voice;
+    const reasons: Record<GptLiveProblem, string> = {
+        connection: words.callDropped,
+        agentOffline: words.agentOffline,
+        notSetUp: words.notSetUp,
+        unsupportedWindow: words.unsupportedWindow,
+        microphonePermission: words.noMicrophoneAccess,
+    };
+    return reasons[problem];
+}
 
 /**
  * What the window's call is doing, at the left of the status bar, whichever
@@ -76,7 +81,7 @@ export function AppGptLiveCallBar(props: { store: GptLiveStore; experiments?: Ex
             <GptLiveCallBar
                 message={call.message}
                 onClose={props.store.callEnd}
-                reason={ENDED_REASONS[call.problem]}
+                reason={endedReason(call.problem)}
                 state="ended"
             />
         );

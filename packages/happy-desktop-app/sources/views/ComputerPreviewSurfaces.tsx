@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type {
     HappyAgentPreview,
@@ -67,13 +68,16 @@ export function ComputerPreviewHeaderButtonSurface(props: {
     );
 }
 
-const CLOSED_DESCRIPTIONS: Record<HappyAgentPreviewClosedReason, string> = {
-    agent: "Its agent closed this preview.",
-    archived: "Its agent was archived.",
-    computer_left: "Its agent left the computer it ran on.",
-    ended: "What it showed stopped on its computer.",
-    failed: "It could not start on its computer.",
-};
+function closedDescriptions(): Record<HappyAgentPreviewClosedReason, string> {
+    const words = t().app.preview;
+    return {
+        agent: words.closedAgent,
+        archived: words.closedArchived,
+        computer_left: words.closedComputerLeft,
+        ended: words.closedEnded,
+        failed: words.closedFailed,
+    };
+}
 
 /**
  * One preview in a tab of its own: a web page on its port, or a screen
@@ -92,25 +96,30 @@ export function ComputerPreviewTabView(props: {
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
     if (snapshot.type !== "ready")
         return (
-            <PaneHeader chrome={props.chrome} label="Preview" title="Preview">
+            <PaneHeader
+                chrome={props.chrome}
+                label={t().app.preview.title}
+                title={t().app.preview.title}
+            >
                 {snapshot.type === "loading" ? null : (
                     <EmptyState
-                        action={{ label: "Close tab", onClick: props.onClose }}
+                        action={{ label: t().app.tabs.close, onClick: props.onClose }}
                         description={
                             snapshot.type === "missing"
-                                ? "This preview is gone, or you can no longer see its agent."
+                                ? t().app.preview.missing
                                 : snapshot.error.message
                         }
                         icon={snapshot.type === "missing" ? "unlink" : "alert"}
                         size="panel"
-                        title="Preview unavailable"
+                        title={t().app.preview.unavailable}
                     />
                 )}
             </PaneHeader>
         );
     const preview = snapshot.value;
+    const closed = closedDescriptions();
     const closedDescription =
-        preview.closedReason === null ? undefined : CLOSED_DESCRIPTIONS[preview.closedReason];
+        preview.closedReason === null ? undefined : closed[preview.closedReason];
     if (preview.web) {
         const browserContent = props.browserContent;
         const connectionId = props.browserConnectionId;
@@ -120,8 +129,8 @@ export function ComputerPreviewTabView(props: {
                 {...(preview.state === "closed"
                     ? {
                           closed: {
-                              title: "This preview is closed",
-                              description: closedDescription ?? CLOSED_DESCRIPTIONS.agent,
+                              title: t().app.preview.closed,
+                              description: closedDescription ?? closed.agent,
                           },
                       }
                     : {})}

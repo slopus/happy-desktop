@@ -1,3 +1,4 @@
+import { formatDate } from "happy-desktop-i18n";
 import type {
     HappyAgentClockStore,
     HappyAgentClusterSecret,
@@ -60,8 +61,6 @@ export function AppClusterSecretSettings(props: {
     );
 }
 
-const UPDATED_AT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
 /**
  * Catalog metadata with its timestamp localized for the list, and its expiry
  * moved from the cluster's clock onto this one by `serverClockOffset`, so a
@@ -86,7 +85,7 @@ export function clusterSecretRow(
     return {
         ...rest,
         ...(policies ? appPolicyNoticeField(policies, "secret", secret.id, policy) : {}),
-        updatedAt: UPDATED_AT.format(new Date(secret.updatedAt)),
+        updatedAt: formatDate(secret.updatedAt, { dateStyle: "medium" }),
         ...(expiresAt === null ? {} : { expiresAt: expiresAt - serverClockOffset }),
         reach: {
             agents: reach.agents.map(({ id, name, via }) => ({

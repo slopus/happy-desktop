@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import {
     happyAgentPoliciesFor,
     type HappyAgentPoliciesSnapshot,
@@ -97,7 +98,7 @@ export function AppTunnelsSettings(props: {
                     onOwnerChange={(value) => store.routeAddOwnerUpdate(value)}
                     onUpstreamChange={(value) => store.routeAddUpstreamUpdate(value)}
                     owners={snapshot.routeOwners}
-                    tunnel={routeTunnel?.name ?? "the tunnel"}
+                    tunnel={routeTunnel?.name ?? t().app.tunnels.theTunnel}
                 />
             ) : null}
             {routeRemoval ? (
@@ -204,20 +205,22 @@ function hostText(host: string): string {
 }
 
 function seenText(at: number | null): string {
-    if (at === null || at <= 0) return "Never connected";
+    const words = t().app.tunnels;
+    if (at === null || at <= 0) return words.neverConnected;
     const minutes = Math.round((Date.now() - at) / 60_000);
-    if (minutes < 1) return "Last seen just now";
-    if (minutes < 60) return `Last seen ${String(minutes)} min ago`;
+    if (minutes < 1) return words.seenJustNow;
+    if (minutes < 60) return words.seenMinutesAgo({ count: minutes });
     const hours = Math.round(minutes / 60);
-    if (hours < 24) return `Last seen ${String(hours)} h ago`;
-    return `Last seen ${new Date(at).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+    if (hours < 24) return words.seenHoursAgo({ count: hours });
+    return words.seenOn({ date: formatDate(at, { month: "short", day: "numeric" }) });
 }
 
 function expiresText(at: number): string {
     const minutes = Math.round((at - Date.now()) / 60_000);
-    if (minutes <= 0) return "Expired";
-    if (minutes < 60) return `Expires in ${String(minutes)} min`;
+    const words = t().app.time;
+    if (minutes <= 0) return words.expired;
+    if (minutes < 60) return words.expiresInMinutes({ count: minutes });
     const hours = Math.round(minutes / 60);
-    if (hours < 48) return `Expires in ${String(hours)} ${hours === 1 ? "hour" : "hours"}`;
-    return `Expires ${new Date(at).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+    if (hours < 48) return words.expiresInHours({ count: hours });
+    return words.expiresOn({ date: formatDate(at, { month: "short", day: "numeric" }) });
 }

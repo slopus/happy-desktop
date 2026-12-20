@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     createRootRouteWithContext,
     createRoute,
@@ -264,12 +265,12 @@ function HappyAgentUnreachable(props: {
                 size="panel"
                 title={explanation.title}
                 {...(props.onRetry
-                    ? { action: { label: "Try again", onClick: props.onRetry } }
+                    ? { action: { label: t().common.action.tryAgain, onClick: props.onRetry } }
                     : {})}
                 {...(explanation.portalSignIn
                     ? {
                           secondaryAction: {
-                              label: "Open Wi‑Fi sign-in",
+                              label: t().app.network.portalSignIn,
                               onClick: happyNetworkPortalSignInOpen,
                           },
                       }
@@ -366,7 +367,10 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             />
         ) : (
             <SplashScreen
-                note={entry?.message ?? `Connecting to ${entry?.label ?? "Happy Agent"}…`}
+                note={
+                    entry?.message ??
+                    t().app.network.connectingTo({ name: entry?.label ?? "Happy Agent" })
+                }
             />
         );
     if (!setup || signInEmpty || access) return content;

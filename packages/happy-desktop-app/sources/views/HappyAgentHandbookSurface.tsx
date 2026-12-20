@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type {
     HappyAgentClockStore,
@@ -80,12 +81,15 @@ const HISTORY_NONE: HappyAgentHandbookHistoryStore = {
     [Symbol.dispose]: () => undefined,
 };
 
-const METADATA_LABELS = {
-    title: "Title",
-    description: "Description",
-    alwaysInContext: "Always in context",
-    security: "Security document",
-} as const satisfies Record<HappyAgentHandbookMetadataChange["field"], string>;
+function metadataLabels(): Record<HappyAgentHandbookMetadataChange["field"], string> {
+    const words = t().app.handbook;
+    return {
+        title: words.title,
+        description: t().common.word.description,
+        alwaysInContext: words.alwaysInContext,
+        security: words.security,
+    };
+}
 
 /** A member by the name the team knows them by, the reader as "You". */
 function personOf(
@@ -97,7 +101,7 @@ function personOf(
         return {
             id: userId,
             userId,
-            name: "You",
+            name: t().app.who.you,
             ...(self?.imageUrl ? { imageUrl: self.imageUrl } : {}),
         };
     }
@@ -105,7 +109,7 @@ function personOf(
     return {
         id: userId,
         userId,
-        name: member?.name ?? "A person",
+        name: member?.name ?? t().app.who.aPerson,
         ...(member?.imageUrl ? { imageUrl: member.imageUrl } : {}),
     };
 }
@@ -136,7 +140,12 @@ function agentOf(
         };
     }
     const title = messageReferenceEntities(list).agents.get(agentId)?.label;
-    return { id: agentId, kind: "agent", name: title ?? "An agent", placeholderSeed: agentId };
+    return {
+        id: agentId,
+        kind: "agent",
+        name: title ?? t().app.who.anAgent,
+        placeholderSeed: agentId,
+    };
 }
 
 function comparisonView(
@@ -149,8 +158,8 @@ function comparisonView(
 }
 
 function metadataValue(value: string | boolean): string {
-    if (typeof value === "boolean") return value ? "On" : "Off";
-    return value === "" ? "Empty" : value;
+    if (typeof value === "boolean") return value ? t().common.state.on : t().common.state.off;
+    return value === "" ? t().app.handbook.empty : value;
 }
 
 /**
@@ -272,7 +281,7 @@ export function HappyAgentHandbookSurface(props: {
             revision: selected.applied?.revision ?? null,
             pending: selected.pending,
             pendingPeople: editors(selected.pendingUserIds, selected.pendingAgentIds),
-            editedLabel: `Edited ${localAgoTime(selected.updatedAt, now)}`,
+            editedLabel: t().app.handbook.edited({ when: localAgoTime(selected.updatedAt, now) }),
             ...(edit?.error === undefined ? {} : { metadataError: edit.error.message }),
             canEdit: pageAccess.edit,
             canApply: pageAccess.apply,
@@ -335,7 +344,7 @@ export function HappyAgentHandbookSurface(props: {
                         : {
                               metadata: [
                                   {
-                                      label: METADATA_LABELS.security,
+                                      label: metadataLabels().security,
                                       from: metadataValue(entry.securityBefore),
                                       to: metadataValue(revision.security),
                                   },
@@ -400,7 +409,7 @@ export function HappyAgentHandbookSurface(props: {
                           kind: "ready",
                           changes: item.metadata.value.map(
                               (change): HappyAgentHandbookMetadataChangeView => ({
-                                  label: METADATA_LABELS[change.field],
+                                  label: metadataLabels()[change.field],
                                   from: metadataValue(change.from),
                                   to: metadataValue(change.to),
                               }),
@@ -506,7 +515,7 @@ export function HappyAgentHandbookSurface(props: {
     // A refusal stands in the page's failure banner.
     const itemCreate = (folderId: string | null) =>
         void handbook
-            .itemCreate("Untitled", folderId === null ? null : asFolder(folderId))
+            .itemCreate(t().app.references.untitled, folderId === null ? null : asFolder(folderId))
             .then(props.onItemOpen, () => undefined);
     return (
         <HappyAgentSettingsShell
@@ -515,7 +524,7 @@ export function HappyAgentHandbookSurface(props: {
             {...(editor && selected
                 ? {
                       parent: {
-                          label: "Handbook",
+                          label: t().app.handbook.handbook,
                           onOpen: () => props.onItemOpen(),
                           // A private page's first step is the reader's private folder.
                           path: (editor.breadcrumb ?? []).map((label, index) => ({
@@ -523,9 +532,9 @@ export function HappyAgentHandbookSurface(props: {
                               ...(selected.private && index === 0 ? { icon: "lock" as const } : {}),
                           })),
                       },
-                      title: editor.title === "" ? "Untitled" : editor.title,
+                      title: editor.title === "" ? t().app.references.untitled : editor.title,
                   }
-                : { description: props.description, title: "Handbook" })}
+                : { description: props.description, title: t().app.handbook.handbook })}
             trailing={
                 <HappyAgentHandbookHeaderActions
                     canEdit={canEdit}

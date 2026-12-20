@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type {
     HappyAgentArtifactPeopleStore,
@@ -10,13 +11,6 @@ import { PinnedMessages, type PinnedMessage } from "happy-desktop-ui";
 const PEOPLE_NONE_MAP: ReadonlyMap<string, string> = new Map();
 const PEOPLE_NONE = () => PEOPLE_NONE_MAP;
 const PEOPLE_SUBSCRIBE_NONE = () => () => undefined;
-
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-});
 
 /** Who wrote a pinned message, by the names the conversation knows. */
 export interface PinnedMessagesNames {
@@ -37,9 +31,14 @@ export function pinnedMessagesOf(
                 ? names.agent(pin.preview.authorId)
                 : ((pin.preview.authorId === null
                       ? undefined
-                      : names.person(pin.preview.authorId)) ?? "Someone"),
+                      : names.person(pin.preview.authorId)) ?? t().app.who.someone),
         text: pin.preview.text,
-        time: timeFormat.format(pin.preview.createdAt),
+        time: formatDate(pin.preview.createdAt, {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+        }),
     }));
 }
 

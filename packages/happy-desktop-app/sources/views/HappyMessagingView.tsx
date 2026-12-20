@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { imageCopy } from "../imageCopy";
 import { useLinkPreviews } from "../linkPreviews";
@@ -91,7 +92,7 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
                                     const person = snapshot.people.get(id);
                                     return {
                                         id,
-                                        label: person?.name ?? "Someone",
+                                        label: person?.name ?? t().app.who.someone,
                                         placeholderSeed: id,
                                         ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
                                     };
@@ -114,33 +115,42 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
     // hidden direct messages from their heading, which offers them while there
     // are any.
     const hiddenDms = snapshot.hidden.filter(({ channel }) => channel.kind === "dm");
+    const words = t().app.messaging;
     return [
         {
             id: "messaging-channels",
-            label: "Channels",
+            label: words.channels,
             items: rows(snapshot.channels),
             ...(snapshot.failure ? { error: snapshot.failure.message } : {}),
-            ...(snapshot.channelCreate ? { action: { icon: "plus", label: "New channel" } } : {}),
+            ...(snapshot.channelCreate
+                ? { action: { icon: "plus", label: words.newChannel } }
+                : {}),
         },
         {
             id: "messaging-dms",
-            label: "Direct messages",
+            label: words.directMessages,
             items: rows(snapshot.dms),
-            action: { icon: "plus", label: "New direct message" },
+            action: { icon: "plus", label: words.newDirectMessage },
             ...(hiddenDms.length === 0
                 ? {}
                 : {
                       secondaryAction: {
                           icon: "eye-off",
-                          label: "Hidden direct messages",
+                          label: words.hiddenDirectMessages,
                           reveal: "hover",
                           menuItems: [
-                              { kind: "label", label: "Hidden direct messages" },
+                              { kind: "label", label: words.hiddenDirectMessages },
                               ...hiddenDms.map(
                                   ({ channel }): MenuItem => ({
                                       kind: "item",
                                       id: `${MESSAGING_MENU_SHOW_PREFIX}${channel.id}`,
-                                      label: `Show ${happyMessagingChannelTitle(channel, snapshot.people, snapshot.viewerId)}`,
+                                      label: words.show({
+                                          name: happyMessagingChannelTitle(
+                                              channel,
+                                              snapshot.people,
+                                              snapshot.viewerId,
+                                          ),
+                                      }),
                                       icon: "eye",
                                   }),
                               ),
@@ -151,11 +161,14 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
     ];
 }
 
-const levels = [
-    { id: "all", label: "All messages" },
-    { id: "mentions", label: "Mentions only" },
-    { id: "none", label: "Nothing" },
-] as const satisfies readonly { id: HappyMessagingNotifyLevel; label: string }[];
+function levels(): readonly { id: HappyMessagingNotifyLevel; label: string }[] {
+    const words = t().app.messaging;
+    return [
+        { id: "all", label: words.levelAll },
+        { id: "mentions", label: words.levelMentions },
+        { id: "none", label: words.levelNone },
+    ];
+}
 
 /** The parts of a channel's settings its menu opens, by the menu action that opens each. */
 const settingsViews = {
@@ -174,13 +187,14 @@ export function messagingMenuItems(
     /** The reader's own Happy has a conversation for this channel. */
     agent = false,
 ): MenuItem[] {
+    const words = t().app.messaging;
     return [
         ...(agent
             ? ([
                   {
                       kind: "item",
                       id: "agent-open",
-                      label: "Open my Happy conversation",
+                      label: words.agentOpen,
                       icon: "chat",
                   },
                   { kind: "separator" },
@@ -188,18 +202,18 @@ export function messagingMenuItems(
             : []),
         ...(entry.channel.kind === "channel"
             ? ([
-                  { kind: "item", id: "settings", label: "Channel settings…", icon: "settings" },
-                  { kind: "item", id: "members", label: "Members…", icon: "users" },
-                  { kind: "item", id: "members-add", label: "Add people…", icon: "plus" },
+                  { kind: "item", id: "settings", label: words.channelSettings, icon: "settings" },
+                  { kind: "item", id: "members", label: words.members, icon: "users" },
+                  { kind: "item", id: "members-add", label: words.addPeople, icon: "plus" },
                   { kind: "separator" },
               ] satisfies MenuItem[])
             : []),
         happyMessagingUnread(entry.read)
-            ? { kind: "item", id: "read", label: "Mark as read" }
-            : { kind: "item", id: "unread", label: "Mark as unread" },
+            ? { kind: "item", id: "read", label: words.markRead }
+            : { kind: "item", id: "unread", label: words.markUnread },
         { kind: "separator" },
-        { kind: "label", label: "Notification level" },
-        ...levels.map(
+        { kind: "label", label: words.notificationLevel },
+        ...levels().map(
             ({ id, label }): MenuItem => ({
                 kind: "item",
                 id,
@@ -209,12 +223,12 @@ export function messagingMenuItems(
         ),
         { kind: "separator" },
         entry.membership.hidden
-            ? { kind: "item", id: "show", label: "Show in sidebar", icon: "eye" }
-            : { kind: "item", id: "hide", label: "Hide from sidebar", icon: "eye-off" },
+            ? { kind: "item", id: "show", label: words.showInSidebar, icon: "eye" }
+            : { kind: "item", id: "hide", label: words.hideFromSidebar, icon: "eye-off" },
         ...(entry.channel.kind === "channel"
             ? ([
                   { kind: "separator" },
-                  { kind: "item", id: "leave", label: "Leave channel", danger: true },
+                  { kind: "item", id: "leave", label: words.leaveChannel, danger: true },
               ] satisfies MenuItem[])
             : []),
     ];
@@ -664,7 +678,7 @@ export function HappyMessagingView(props: {
                               <Banner
                                   data-testid="pin-failure"
                                   onDismiss={pinsStore.failureDismiss}
-                                  title="The pin wasn't changed"
+                                  title={t().app.messaging.pinFailed}
                                   tone="warning"
                               >
                                   {pins.failure.message}

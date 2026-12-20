@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     fileDownloadsStoreOwnedCreate,
     type FileDownloadId,
@@ -226,7 +227,7 @@ async function urlDownload(name: string, address: string | Promise<string>): Pro
             if (id !== undefined)
                 downloads.downloadFailed(
                     id,
-                    error instanceof Error ? error.message : "The file could not be downloaded.",
+                    error instanceof Error ? error.message : t().app.download.failed,
                 );
             throw error;
         }
@@ -269,7 +270,7 @@ function urlSameOrigin(url: string): boolean {
 
 /** What the server said when it refused the file, or the status where it said nothing readable. */
 async function refusalRead(response: Response): Promise<string> {
-    const fallback = `The file could not be downloaded (${String(response.status)}).`;
+    const fallback = t().app.download.failedStatus({ status: String(response.status) });
     try {
         const body: unknown = await response.json();
         return typeof body === "object" &&

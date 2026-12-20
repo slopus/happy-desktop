@@ -1,3 +1,4 @@
+import { formatList, t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import {
     type HappyAgentOnboardingComputerSnapshot,
@@ -39,22 +40,41 @@ import {
 import { methodText, moneyText } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
-const STEP_LABELS: Readonly<Record<HappyAgentOnboardingGate["kind"], string>> = {
-    profile: "Profile",
-    inference: "AI",
-    plugins: "Tools",
-    computer: "Computer",
-    teammates: "Team",
-    mobileApp: "Phone",
-    paymentMethod: "Payment",
-    payment: "Credit",
-    unknown: "More",
-};
+function stepLabel(kind: HappyAgentOnboardingGate["kind"]): string {
+    const words = t().app.cloudOnboarding;
+    const labels: Readonly<Record<HappyAgentOnboardingGate["kind"], string>> = {
+        profile: words.profile,
+        inference: words.ai,
+        plugins: words.tools,
+        computer: words.computer,
+        teammates: words.team,
+        mobileApp: words.phone,
+        paymentMethod: words.payment,
+        payment: words.credit,
+        unknown: t().common.word.more,
+    };
+    return labels[kind];
+}
+
+/*
+ * The bar's groups and steps are shared objects, so their labels are read when
+ * the bar is drawn, in the window's language, rather than when this module loads.
+ */
 
 /** Creating the server and the creator's profile: one segment of the bar. */
-const SERVER_GROUP: CloudOnboardingStepGroup = { id: "server-group", label: "Server" };
+const SERVER_GROUP: CloudOnboardingStepGroup = {
+    id: "server-group",
+    get label() {
+        return t().app.cloudOnboarding.serverGroup;
+    },
+};
 /** What the server's agents can use: one segment of the bar. */
-const SETUP_GROUP: CloudOnboardingStepGroup = { id: "setup-group", label: "AI & tools" };
+const SETUP_GROUP: CloudOnboardingStepGroup = {
+    id: "setup-group",
+    get label() {
+        return t().app.cloudOnboarding.setupGroup;
+    },
+};
 
 /**
  * How a gate stands on the bar: in a group's segment, left off it (the phone,
@@ -74,7 +94,16 @@ const STEP_BAR: Readonly<
 };
 
 /** Creating the server: step 0, before the server has steps of its own. */
-const SERVER_STEP = { id: "server", label: "Create your server", group: SERVER_GROUP } as const;
+function serverStep(done: boolean): CloudOnboardingStep {
+    return {
+        id: "server",
+        get label() {
+            return t().app.cloudOnboarding.createServer;
+        },
+        group: SERVER_GROUP,
+        done,
+    };
+}
 
 /**
  * The steps a server about to be created is drawn with on step 0, before
@@ -91,13 +120,17 @@ const SERVER_STEPS_EXPECTED: readonly HappyAgentOnboardingGate["kind"][] = [
 
 /** Step 0's bar: creating the server, then the steps it is expected to ask. */
 export const appCloudServerCreateSteps: readonly CloudOnboardingStep[] = [
-    { ...SERVER_STEP, done: false },
-    ...SERVER_STEPS_EXPECTED.map((kind) => ({
-        id: kind,
-        label: STEP_LABELS[kind],
-        done: false,
-        ...STEP_BAR[kind],
-    })),
+    serverStep(false),
+    ...SERVER_STEPS_EXPECTED.map(
+        (kind): CloudOnboardingStep => ({
+            id: kind,
+            get label() {
+                return stepLabel(kind);
+            },
+            done: false,
+            ...STEP_BAR[kind],
+        }),
+    ),
 ];
 
 const noopSubscribe = () => () => undefined;
@@ -114,13 +147,10 @@ function pluginsFootnote(
     gate: Extract<HappyAgentOnboardingGate, { readonly kind: "plugins" }>,
 ): string {
     const left = gate.plugins.filter((plugin) => plugin.required && !plugin.active);
-    if (left.length === 0) return "Connect a plugin to continue.";
-    const names = left.map((plugin) => plugin.name);
-    const list =
-        names.length === 1
-            ? names[0]!
-            : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-    return `Connect ${list} to continue.`;
+    if (left.length === 0) return t().app.cloudOnboarding.connectPlugin;
+    return t().app.cloudOnboarding.connectPlugins({
+        plugins: formatList(left.map((plugin) => plugin.name)),
+    });
 }
 
 type ComputerGate = Extract<HappyAgentOnboardingGate, { readonly kind: "computer" }>;
@@ -161,21 +191,21 @@ function thisComputerProgress(
     const { state } = local;
     switch (state.kind) {
         case "none":
-            if (local.pending) return { kind: "working", label: "Preparing" };
+            if (local.pending) return { kind: "working", label: t().app.cloudOnboarding.preparing };
             if (local.error) return { kind: "failed", reason: local.error };
             return { kind: "idle" };
         case "starting":
-            return { kind: "working", label: "Starting" };
+            return { kind: "working", label: t().app.thisComputer.starting };
         case "joining":
-            return { kind: "working", label: "Joining" };
+            return { kind: "working", label: t().app.thisComputer.joining };
         case "connecting":
-            return { kind: "working", label: "Connecting" };
+            return { kind: "working", label: t().app.cloudOnboarding.connecting };
         case "connected":
             return { kind: "connected" };
         case "revoked":
             return {
                 kind: "failed",
-                reason: "This server removed this computer. Try again to add it back.",
+                reason: t().app.cloudOnboarding.computerRevoked,
             };
         case "failed":
             return { kind: "failed", reason: state.error };
@@ -267,8 +297,9 @@ function useAppCloudOnboardingStep(
     const { store, profile, profileSnapshot } = props;
     const pending = flow.pending === gate.id;
     const done = !gate.blocking && (gate.status === "done" || gate.status === "skipped");
+    const words = t().app.cloudOnboarding;
     const proceed = {
-        label: "Continue",
+        label: t().common.action.continue,
         busy: pending,
         disabled: !done,
         onSelect: () => store.gateContinue(gate.id),
@@ -304,7 +335,7 @@ function useAppCloudOnboardingStep(
                 view: {
                     kind: "notice",
                     reason: flow.stance,
-                    step: STEP_LABELS[gate.kind],
+                    step: stepLabel(gate.kind),
                     owners: flow.owners,
                 },
             };
@@ -365,12 +396,12 @@ function useAppCloudOnboardingStep(
                         onPhotoChoose: (file: File) => void profile.photoStageChoose(file),
                     },
                     action: {
-                        label: "Continue",
+                        label: t().common.action.continue,
                         busy: profileSnapshot.saving || pending,
                         disabled: !named || profileSnapshot.loading,
                         onSelect: () => void create(),
                     },
-                    footnote: "Add your name to continue.",
+                    footnote: words.addName,
                 };
             }
             case "inference": {
@@ -379,7 +410,7 @@ function useAppCloudOnboardingStep(
                         ? appCloudProviderDialogProps(
                               providers,
                               providersStore,
-                              props.serverLabel ?? "this server",
+                              props.serverLabel ?? words.thisServer,
                               props.onExternalOpen,
                               true,
                           )
@@ -421,7 +452,7 @@ function useAppCloudOnboardingStep(
                     },
                     ...(skip ? { skip } : {}),
                     ...(!done && gate.requirement === "required"
-                        ? { footnote: "Connect one to continue." }
+                        ? { footnote: words.connectOne }
                         : {}),
                 };
             }
@@ -443,7 +474,7 @@ function useAppCloudOnboardingStep(
                 const local = computer ?? store.computer.get();
                 // A server that does not say who the reader is reads as a member.
                 const reader = gate.owner === true ? "owner" : "member";
-                const owner = flow.owners[0] ?? "an owner";
+                const owner = flow.owners[0] ?? words.anOwner;
                 // Where the app runs this computer itself, the step asks to use
                 // it and moves on by itself once it is connected; "Advanced"
                 // is the remote setup.
@@ -451,7 +482,7 @@ function useAppCloudOnboardingStep(
                     // Connected and moving on: the button keeps its spinner until the next step.
                     const progress =
                         thisComputer.state.kind === "connected" && pending
-                            ? ({ kind: "working", label: "Continuing" } as const)
+                            ? ({ kind: "working", label: words.continuing } as const)
                             : thisComputerProgress(thisComputer);
                     return {
                         view: {
@@ -489,10 +520,7 @@ function useAppCloudOnboardingStep(
                     },
                     action: proceed,
                     ...(skip ? { skip } : {}),
-                    footnote:
-                        reader === "owner"
-                            ? "Run the command on a machine to continue."
-                            : `Can’t connect one? Ask ${owner}.`,
+                    footnote: reader === "owner" ? words.runCommand : words.askOwner({ owner }),
                 };
             }
             case "teammates": {
@@ -514,7 +542,7 @@ function useAppCloudOnboardingStep(
                     },
                     action: proceed,
                     ...(skip ? { skip } : {}),
-                    footnote: "Invite someone to continue.",
+                    footnote: words.invite,
                 };
             }
             case "mobileApp":
@@ -528,7 +556,7 @@ function useAppCloudOnboardingStep(
                     },
                     action: proceed,
                     ...(skip ? { skip } : {}),
-                    footnote: "Sign in on your phone. This page moves on by itself.",
+                    footnote: words.signInPhone,
                 };
             case "paymentMethod":
             case "payment": {
@@ -539,7 +567,7 @@ function useAppCloudOnboardingStep(
                         view: {
                             kind: "notice",
                             reason: "unavailable",
-                            step: STEP_LABELS[gate.kind],
+                            step: stepLabel(gate.kind),
                         },
                         ...(skip ? { skip } : {}),
                     };
@@ -582,7 +610,7 @@ function useAppCloudOnboardingStep(
                         view: {
                             ...common,
                             ask: "method",
-                            detail: "With it on file, adding credit later takes one step.",
+                            detail: words.cardDetail,
                             ...promotion,
                         },
                         // Stripe reports back to the server; the gate's own status
@@ -590,7 +618,7 @@ function useAppCloudOnboardingStep(
                         action: done
                             ? proceed
                             : {
-                                  label: "Add card",
+                                  label: words.addCard,
                                   busy: payments.redirecting === "setup",
                                   disabled: payments.loading,
                                   onSelect: () => paymentsStore.methodSetup(target),
@@ -610,7 +638,7 @@ function useAppCloudOnboardingStep(
                         ...common,
                         ask: "credit",
                         required: gate.requiredForInference,
-                        detail: "Credit pays for Happy Inference: the AI your agents run on. Owners can cap monthly spend in Settings.",
+                        detail: words.creditDetail,
                         amounts: gate.amounts.map((minor) => ({
                             id: String(minor),
                             label: moneyText({ minor, currency }, true),
@@ -623,8 +651,10 @@ function useAppCloudOnboardingStep(
                         : {
                               label:
                                   selected !== undefined
-                                      ? `Add ${moneyText({ minor: selected, currency }, true)}`
-                                      : "Add credit",
+                                      ? words.addAmount({
+                                            amount: moneyText({ minor: selected, currency }, true),
+                                        })
+                                      : words.addCredit,
                               busy: payments.redirecting === "topUp",
                               disabled: payments.loading || selected === undefined,
                               onSelect: () => {
@@ -634,12 +664,12 @@ function useAppCloudOnboardingStep(
                               },
                           },
                     ...(skip ? { skip } : {}),
-                    footnote: "Pick an amount to continue.",
+                    footnote: words.pickAmount,
                 };
             }
             case "unknown":
                 return {
-                    view: { kind: "notice", reason: "unavailable", step: STEP_LABELS[gate.kind] },
+                    view: { kind: "notice", reason: "unavailable", step: stepLabel(gate.kind) },
                 };
         }
     })();
@@ -696,13 +726,13 @@ export function AppCloudOnboarding(
                     // Whoever created the server did so at step 0, so their
                     // bar always leads with that step, done. An owner who
                     // joined walks the server's steps without it.
-                    ...(flow.creator ? [{ ...SERVER_STEP, done: true }] : []),
+                    ...(flow.creator ? [serverStep(true)] : []),
                     ...flow.sequence.map((id) => {
                         const entry = flow.gates.find((entry) => entry.id === id);
                         const kind = entry?.kind ?? "unknown";
                         return {
                             id,
-                            label: STEP_LABELS[kind],
+                            label: stepLabel(kind),
                             ...STEP_BAR[kind],
                             done:
                                 !entry?.blocking &&
@@ -718,7 +748,7 @@ export function AppCloudOnboarding(
                           action: { ...proceed, busy: true },
                           skip: undefined,
                           alternative: undefined,
-                          completionStatus: "Finishing setup…",
+                          completionStatus: t().app.onboarding.finishingSetup,
                       }
                     : {})}
             />

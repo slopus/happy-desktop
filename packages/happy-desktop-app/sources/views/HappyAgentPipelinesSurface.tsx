@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type {
     HappyAgentClockStore,
@@ -21,7 +22,7 @@ import { messageReferenceEntities } from "../messageReferences";
 
 /** A member by the name the team knows them by, the reader as "You". */
 function personName(team: HappyAgentTeamRoster | undefined, userId: string): string | undefined {
-    if (userId === team?.viewerId) return "You";
+    if (userId === team?.viewerId) return t().app.who.you;
     return team?.members.find((member) => member.id === userId)?.name;
 }
 
@@ -62,14 +63,16 @@ export function HappyAgentPipelinesSurface(props: {
     const agents = messageReferenceEntities(workspace.list).agents;
     const agentName = (agentId: string): string | undefined => agents.get(agentId)?.label;
     const authorLabel = (author: PipelineAuthor | null): string => {
-        if (author === null) return "Unknown author";
-        if (author.kind === "user") return personName(props.team, author.userId) ?? "A person";
+        const words = t().app.who;
+        if (author === null) return words.unknownAuthor;
+        if (author.kind === "user") return personName(props.team, author.userId) ?? words.aPerson;
         const agent = agentName(author.agentId);
         if (agent !== undefined) return agent;
         // An agent this window doesn't list is still credited to the member it acted for.
+        if (author.userId !== null && author.userId === props.team?.viewerId)
+            return words.yourAgent;
         const person = author.userId === null ? undefined : personName(props.team, author.userId);
-        if (person === "You") return "Your agent";
-        return person === undefined ? "An agent" : `${person}'s agent`;
+        return person === undefined ? words.anAgent : words.personAgent({ person });
     };
     const labels: PipelineLabels = {
         time: (at) => localAgoTime(at, now),
@@ -77,7 +80,7 @@ export function HappyAgentPipelinesSurface(props: {
         // A pipeline is named as the list names it, once the list has it.
         pipeline: (pipelineId) =>
             list.pipelines.find((entry) => entry.id === pipelineId)?.name ?? pipelineId,
-        agent: (agentId) => agentName(agentId) ?? "An agent",
+        agent: (agentId) => agentName(agentId) ?? t().app.who.anAgent,
     };
     if (props.run !== undefined)
         return (

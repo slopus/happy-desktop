@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import type {
     HappyAgentArtifact,
     HappyAgentArtifactTitlesSnapshot,
@@ -419,28 +420,37 @@ export interface CommandPaletteInput extends CommandPaletteContext {
 const SECTION_LIMIT = 6;
 /** How many places the reader visited last the empty palette lists. */
 const RECENT_LIMIT = 50;
-const THEME_SEGMENTS: readonly { readonly value: ThemeMode; readonly label: string }[] = [
-    { value: "system", label: "System" },
-    { value: "light", label: "Light" },
-    { value: "dark", label: "Dark" },
-    { value: "midnight", label: "Midnight" },
-];
+function themeSegments(): readonly { readonly value: ThemeMode; readonly label: string }[] {
+    const words = t().app.palette;
+    return [
+        { value: "system", label: words.themeSystem },
+        { value: "light", label: words.themeLight },
+        { value: "dark", label: words.themeDark },
+        { value: "midnight", label: words.themeMidnight },
+    ];
+}
 
-const SCROLLBAR_SEGMENTS: readonly {
+function scrollbarSegments(): readonly {
     readonly value: ScrollbarVisibility;
     readonly label: string;
-}[] = [
-    { value: "automatic", label: "Automatic" },
-    { value: "always", label: "Always visible" },
-];
+}[] {
+    const words = t().app.palette;
+    return [
+        { value: "automatic", label: words.scrollbarAutomatic },
+        { value: "always", label: words.scrollbarAlways },
+    ];
+}
 
-const LINK_OPEN_SEGMENTS: readonly {
+function linkOpenSegments(): readonly {
     readonly value: HappyAgentLinkOpenPlacement;
     readonly label: string;
-}[] = [
-    { value: "panel", label: "Side panel" },
-    { value: "browser", label: "Browser" },
-];
+}[] {
+    const words = t().app.palette;
+    return [
+        { value: "panel", label: words.linkPanel },
+        { value: "browser", label: words.linkBrowser },
+    ];
+}
 
 /**
  * The settings destinations the palette can only send the reader to.
@@ -450,7 +460,7 @@ const LINK_OPEN_SEGMENTS: readonly {
  * or a whole page behind it, so the honest offer is the page. Their section ids
  * are the ones `HAPPY_AGENT_SETTINGS_CATEGORIES` addresses.
  */
-const SETTINGS_JUMPS: readonly {
+function settingsJumps(): readonly {
     readonly id: string;
     readonly title: string;
     readonly section: string;
@@ -459,121 +469,124 @@ const SETTINGS_JUMPS: readonly {
     readonly icon: IconName;
     /** Extra words this row answers to, beyond its own title. */
     readonly keywords: string;
-}[] = [
-    {
-        id: "settings:general",
-        title: "Settings › General",
-        section: "general",
-        sectionLabel: "General",
-        icon: "settings",
-        keywords: "appearance theme scrollbars new sessions",
-    },
-    {
-        id: "settings:sharing",
-        title: "Settings › Notifications",
-        section: "sharing",
-        sectionLabel: "Notifications",
-        icon: "bell",
-        keywords: "notifications sharing join tasks shared docs todo lists calendars autojoin",
-    },
-    {
-        id: "settings:account",
-        title: "Settings › Account",
-        section: "account",
-        sectionLabel: "Account",
-        icon: "users",
-        keywords: "profile name email photo happy account connect disconnect workos",
-    },
-    {
-        id: "settings:experimental",
-        title: "Settings › Experimental",
-        section: "experimental",
-        sectionLabel: "Experimental",
-        icon: "zap",
-        keywords: "inbox experimental features",
-    },
-    {
-        id: "settings:file-tiers",
-        title: "Settings › File tiers",
-        section: "file-tiers",
-        sectionLabel: "File tiers",
-        icon: "file-diff",
-        keywords: "changes tiers tests glob patterns secondary files groups",
-    },
-    {
-        id: "settings:instructions",
-        title: "Settings › Instructions",
-        section: "instructions",
-        sectionLabel: "Instructions",
-        icon: "doc",
-        keywords: "agents.md security.md",
-    },
-    {
-        id: "settings:secrets",
-        title: "Settings › Secrets",
-        section: "secrets",
-        sectionLabel: "Secrets",
-        icon: "lock",
-        keywords: "environment variables credentials tokens api keys",
-    },
-    {
-        id: "settings:providers",
-        title: "Settings › Inference",
-        section: "providers",
-        sectionLabel: "Inference",
-        icon: "globe",
-        keywords: "providers ai models accounts keys subscriptions",
-    },
-    {
-        id: "settings:usage",
-        title: "Settings › Usage",
-        section: "usage",
-        sectionLabel: "Usage",
-        icon: "zap",
-        keywords: "spend limits plan",
-    },
-    {
-        id: "settings:mobile-access",
-        title: "Settings › Mobile access",
-        section: "mobile-access",
-        sectionLabel: "Mobile access",
-        icon: "mobile",
-        keywords: "phone pairing happy mobile",
-    },
-    {
-        id: "settings:debug",
-        title: "Settings › Dev tools",
-        section: "debug",
-        sectionLabel: "Dev tools",
-        icon: "code",
-        keywords: "inspector profiler debug log",
-    },
-    {
-        id: "settings:voice",
-        title: "Settings › Voice",
-        section: "voice",
-        sectionLabel: "Voice",
-        icon: "call",
-        keywords: "voice gpt-live call controller model prompt",
-    },
-    {
-        id: "settings:default-model",
-        title: "Default model",
-        section: "general",
-        sectionLabel: "General",
-        icon: "settings",
-        keywords:
-            "chosen from the models the enabled providers offer new sessions reasoning effort thinking",
-    },
-    {
-        id: "settings:permission-mode",
-        title: "Default access mode",
-        section: "general",
-        sectionLabel: "General",
-        icon: "settings",
-        keywords: "how much of the machine a new session may touch without asking permissions",
-    },
-];
+}[] {
+    const words = t().app.palette.settings;
+    const sections = t().app.palette.sections;
+    return [
+        {
+            id: "settings:general",
+            title: words.generalTitle,
+            section: "general",
+            sectionLabel: sections.general,
+            icon: "settings",
+            keywords: words.generalKeywords,
+        },
+        {
+            id: "settings:sharing",
+            title: words.sharingTitle,
+            section: "sharing",
+            sectionLabel: sections.sharing,
+            icon: "bell",
+            keywords: words.sharingKeywords,
+        },
+        {
+            id: "settings:account",
+            title: words.accountTitle,
+            section: "account",
+            sectionLabel: sections.account,
+            icon: "users",
+            keywords: words.accountKeywords,
+        },
+        {
+            id: "settings:experimental",
+            title: words.experimentalTitle,
+            section: "experimental",
+            sectionLabel: sections.experimental,
+            icon: "zap",
+            keywords: words.experimentalKeywords,
+        },
+        {
+            id: "settings:file-tiers",
+            title: words.fileTiersTitle,
+            section: "file-tiers",
+            sectionLabel: sections.fileTiers,
+            icon: "file-diff",
+            keywords: words.fileTiersKeywords,
+        },
+        {
+            id: "settings:instructions",
+            title: words.instructionsTitle,
+            section: "instructions",
+            sectionLabel: sections.instructions,
+            icon: "doc",
+            keywords: words.instructionsKeywords,
+        },
+        {
+            id: "settings:secrets",
+            title: words.secretsTitle,
+            section: "secrets",
+            sectionLabel: sections.secrets,
+            icon: "lock",
+            keywords: words.secretsKeywords,
+        },
+        {
+            id: "settings:providers",
+            title: words.providersTitle,
+            section: "providers",
+            sectionLabel: sections.providers,
+            icon: "globe",
+            keywords: words.providersKeywords,
+        },
+        {
+            id: "settings:usage",
+            title: words.usageTitle,
+            section: "usage",
+            sectionLabel: sections.usage,
+            icon: "zap",
+            keywords: words.usageKeywords,
+        },
+        {
+            id: "settings:mobile-access",
+            title: words.mobileAccessTitle,
+            section: "mobile-access",
+            sectionLabel: sections.mobileAccess,
+            icon: "mobile",
+            keywords: words.mobileAccessKeywords,
+        },
+        {
+            id: "settings:debug",
+            title: words.debugTitle,
+            section: "debug",
+            sectionLabel: sections.debug,
+            icon: "code",
+            keywords: words.debugKeywords,
+        },
+        {
+            id: "settings:voice",
+            title: words.voiceTitle,
+            section: "voice",
+            sectionLabel: sections.voice,
+            icon: "call",
+            keywords: words.voiceKeywords,
+        },
+        {
+            id: "settings:default-model",
+            title: words.defaultModelTitle,
+            section: "general",
+            sectionLabel: sections.general,
+            icon: "settings",
+            keywords: words.defaultModelKeywords,
+        },
+        {
+            id: "settings:permission-mode",
+            title: words.permissionModeTitle,
+            section: "general",
+            sectionLabel: sections.general,
+            icon: "settings",
+            keywords: words.permissionModeKeywords,
+        },
+    ];
+}
 
 /** The second line under a chat: the workspace it belongs to. */
 function groupMeta(project: HappyAgentProjectGroup, worktree?: HappyAgentWorktreeGroup): string {
@@ -852,11 +865,11 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
                 id: `task:${task.id}`,
                 title: task.name,
                 meta: task.archived
-                    ? "Archived task"
+                    ? t().app.palette.archivedTask
                     : !joined.has(task.id)
-                      ? "Task you have not joined"
+                      ? t().app.palette.taskNotJoined
                       : // Whose task it is shows in its picture, not in words.
-                        "Task",
+                        t().app.activity.task,
                 glyph: taskGlyph(task),
                 command: chatOpen(task.workspaceId, task.conversation.id),
             },
@@ -877,7 +890,7 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
                 kind: "command",
                 id: `bot:${bot.id}`,
                 title: bot.name,
-                meta: listed ? "Bot" : "Hidden bot",
+                meta: listed ? t().app.activity.bot : t().app.palette.hiddenBot,
                 glyph: botGlyph(bot),
                 command: listed
                     ? chatOpen(bot.workspaceId, bot.conversation.id)
@@ -975,7 +988,7 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
                 kind: "command",
                 id: `chat:${session.id}`,
                 title: session.title?.trim() || HAPPY_AGENT_UNTITLED_SESSION_TITLE,
-                meta: `Closed · ${groupMeta(owner.project, owner.worktree)}`,
+                meta: t().app.palette.closed({ group: groupMeta(owner.project, owner.worktree) }),
                 // Closed sessions wear the recents glyph, exactly as the
                 // workspace's own history menu marks them.
                 glyph: { kind: "icon", name: "history" },
@@ -1171,7 +1184,7 @@ function surfaceRows(input: CommandPaletteInput): Ranked[] {
                 kind: "command",
                 id: `surface:${surface.id}`,
                 title: surface.name,
-                meta: joined ? type : `${type} · not joined`,
+                meta: joined ? type : t().app.palette.typeNotJoined({ type }),
                 glyph: surfaceGlyph(surface),
                 command: {
                     kind: "surfaceOpen",
@@ -1219,10 +1232,10 @@ function messagingRows(input: CommandPaletteInput): Ranked[] {
         const title = happyMessagingChannelTitle(channel, messaging.people, messaging.viewerId);
         const meta =
             channel.kind === "dm"
-                ? "Direct message"
+                ? t().app.palette.directMessage
                 : channel.visibility === "private"
-                  ? "Private channel"
-                  : "Channel";
+                  ? t().app.palette.privateChannel
+                  : t().app.palette.channel;
         const rank = rowRank(query, title, meta, channel.topic, channel.name ?? "");
         if (rank === undefined) return [];
         const id = `messaging:${channel.id}`;
@@ -1288,7 +1301,9 @@ function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
     const query = input.query.trim().toLowerCase();
     const rows: Ranked[] = [];
     for (const automaton of input.automata ?? []) {
-        const meta = automaton.archived ? "Automaton · Archived" : "Automaton";
+        const meta = automaton.archived
+            ? t().app.palette.automatonArchived
+            : t().app.automata.automaton;
         const rank = rowRank(query, automaton.name, meta);
         if (rank === undefined) continue;
         rows.push({
@@ -1315,7 +1330,7 @@ function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
         });
     }
     for (const space of input.spaces ?? []) {
-        const rank = rowRank(query, space.title, "Space");
+        const rank = rowRank(query, space.title, t().app.spaces.space);
         if (rank === undefined) continue;
         rows.push({
             rank,
@@ -1325,7 +1340,7 @@ function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
                 kind: "command",
                 id: `space:${space.id}`,
                 title: space.title,
-                meta: "Space",
+                meta: t().app.spaces.space,
                 glyph: { kind: "icon", name: "space" },
                 command: {
                     kind: "spaceOpen",
@@ -1341,15 +1356,18 @@ function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
 
 /** The four settings the palette answers in place, as their own settings rows. */
 function settingRows(input: CommandPaletteInput): CommandPaletteSettingRow[] {
-    const themeSegments = [
-        ...THEME_SEGMENTS.filter((segment) => input.themeModes?.includes(segment.value) ?? true),
+    const words = t().app.palette;
+    const scrollbars = scrollbarSegments();
+    const linkOpens = linkOpenSegments();
+    const themes = [
+        ...themeSegments().filter((segment) => input.themeModes?.includes(segment.value) ?? true),
         ...(input.themes ?? []).map((theme) => ({ value: theme.mode, label: theme.label })),
     ];
-    const themeIndex = themeSegments.findIndex((segment) => segment.value === input.themeMode);
-    const scrollbarIndex = SCROLLBAR_SEGMENTS.findIndex(
+    const themeIndex = themes.findIndex((segment) => segment.value === input.themeMode);
+    const scrollbarIndex = scrollbars.findIndex(
         (segment) => segment.value === input.scrollbarVisibility,
     );
-    const linkOpenIndex = LINK_OPEN_SEGMENTS.findIndex(
+    const linkOpenIndex = linkOpens.findIndex(
         (segment) => segment.value === input.linkOpenPlacement,
     );
     return [
@@ -1358,14 +1376,14 @@ function settingRows(input: CommandPaletteInput): CommandPaletteSettingRow[] {
             setting: "themeMode",
             id: "setting:theme",
             icon: "sun",
-            label: "Theme",
-            description: "Applies to this window immediately",
+            label: words.theme,
+            description: words.themeDescription,
             controlId: "happy-agent-palette-theme",
             control: {
                 kind: "segmented",
                 value: input.themeMode,
-                segments: themeSegments,
-                next: themeSegments[(themeIndex + 1) % themeSegments.length].value,
+                segments: themes,
+                next: themes[(themeIndex + 1) % themes.length].value,
             },
         },
         {
@@ -1373,14 +1391,14 @@ function settingRows(input: CommandPaletteInput): CommandPaletteSettingRow[] {
             setting: "scrollbarVisibility",
             id: "setting:scrollbars",
             icon: "settings",
-            label: "Scrollbars",
-            description: "Automatic hides two seconds after user scrolling stops",
+            label: words.scrollbars,
+            description: words.scrollbarsDescription,
             controlId: "happy-agent-palette-scrollbars",
             control: {
                 kind: "segmented",
                 value: input.scrollbarVisibility,
-                segments: SCROLLBAR_SEGMENTS,
-                next: SCROLLBAR_SEGMENTS[(scrollbarIndex + 1) % SCROLLBAR_SEGMENTS.length].value,
+                segments: scrollbars,
+                next: scrollbars[(scrollbarIndex + 1) % scrollbars.length].value,
             },
         },
         {
@@ -1388,15 +1406,14 @@ function settingRows(input: CommandPaletteInput): CommandPaletteSettingRow[] {
             setting: "linkOpenPlacement",
             id: "setting:link-open",
             icon: "globe",
-            label: "Open links in",
-            description:
-                "Side panel keeps the page beside the conversation; Browser hands it to the machine's own",
+            label: words.openLinksIn,
+            description: words.openLinksInDescription,
             controlId: "happy-agent-palette-link-open",
             control: {
                 kind: "segmented",
                 value: input.linkOpenPlacement,
-                segments: LINK_OPEN_SEGMENTS,
-                next: LINK_OPEN_SEGMENTS[(linkOpenIndex + 1) % LINK_OPEN_SEGMENTS.length].value,
+                segments: linkOpens,
+                next: linkOpens[(linkOpenIndex + 1) % linkOpens.length].value,
             },
         },
         {
@@ -1404,8 +1421,8 @@ function settingRows(input: CommandPaletteInput): CommandPaletteSettingRow[] {
             setting: "titleShimmer",
             id: "setting:title-shimmer",
             icon: "zap",
-            label: "Shimmer active titles",
-            description: "Animates running session, project, and workspace names",
+            label: words.titleShimmer,
+            description: words.titleShimmerDescription,
             controlId: "happy-agent-palette-title-shimmer",
             control: {
                 kind: "switch",
@@ -1424,34 +1441,33 @@ function settingRows(input: CommandPaletteInput): CommandPaletteSettingRow[] {
  * section as well — behind its label and description, which is why the words
  * are stated here rather than folded into either.
  */
-const SETTINGS_INLINE_SECTIONS: Record<CommandPaletteSettingRow["setting"], string> = {
-    linkOpenPlacement: "Settings General Links",
-    scrollbarVisibility: "Settings General Appearance",
-    themeMode: "Settings General Appearance",
-    titleShimmer: "Settings General Appearance",
-};
+function settingsInlineSections(): Record<CommandPaletteSettingRow["setting"], string> {
+    const words = t().app.palette;
+    return {
+        linkOpenPlacement: words.sectionLinks,
+        scrollbarVisibility: words.sectionAppearance,
+        themeMode: words.sectionAppearance,
+        titleShimmer: words.sectionAppearance,
+    };
+}
 
 /** Settings the palette can change in place, then the pages it can only open. */
 function settingsSectionRows(input: CommandPaletteInput): Ranked[] {
     const query = input.query.trim().toLowerCase();
     const rows: Ranked[] = [];
+    const inlineSections = settingsInlineSections();
     for (const row of settingRows(input)) {
-        const rank = rowRank(
-            query,
-            row.label,
-            row.description,
-            SETTINGS_INLINE_SECTIONS[row.setting],
-        );
+        const rank = rowRank(query, row.label, row.description, inlineSections[row.setting]);
         if (rank === undefined) continue;
         rows.push({ rank, updatedAt: 0, row });
     }
-    for (const jump of SETTINGS_JUMPS) {
+    for (const jump of settingsJumps()) {
         if (!happyAgentSettingsCategoryAvailable(jump.section, input.happyCloud === true)) continue;
         // The section the row leads to is searchable too: "general" has to
         // reach the rows that live under General, not only the page itself.
         const keywords =
             input.happyCloud && jump.section === "account"
-                ? "profile name email photo happy account"
+                ? t().app.palette.settings.accountCloudKeywords
                 : jump.keywords;
         const rank = rowRank(query, jump.title, jump.sectionLabel, keywords);
         if (rank === undefined) continue;
@@ -1477,12 +1493,12 @@ function updateRow(context: CommandPaletteContext): CommandPaletteCommandRow | u
     return {
         kind: "command",
         id: "action:update",
-        title: "Update Happy",
+        title: t().app.palette.updateHappy,
         meta: update.version
-            ? `Version ${update.version}`
+            ? t().app.palette.version({ version: update.version })
             : update.action === "restart"
-              ? "Restart to finish"
-              : "Reload to finish",
+              ? t().app.palette.restartToFinish
+              : t().app.palette.reloadToFinish,
         // The same mark the sidebar footer gives a waiting update, so the news
         // reads the same wherever this window offers it.
         glyph: { kind: "emphasis", emphasis: "update" },
@@ -1510,40 +1526,41 @@ function actionOffers(
     update?: CommandPaletteCommandRow,
 ): ActionOffer[] {
     const offers: ActionOffer[] = [];
+    const words = t().app.palette;
     if (context.sessionCreateAvailable)
         offers.push({
             row: {
                 kind: "command",
                 id: "action:session-create",
-                title: "New chat",
+                title: words.newChat,
                 glyph: { kind: "icon", name: "plus" },
                 shortcut: APP_SHORTCUTS.sessionCreate,
                 command: { kind: "sessionCreate" },
             },
-            keywords: "session conversation start",
+            keywords: words.newChatKeywords,
         });
     if (context.taskCreateAvailable)
         offers.push({
             row: {
                 kind: "command",
                 id: "action:task-create",
-                title: "New Tab",
+                title: words.newTab,
                 glyph: { kind: "icon", name: "tasks" },
                 shortcut: APP_SHORTCUTS.taskCreate,
                 command: { kind: "taskCreate" },
             },
-            keywords: "create start work task thread tab channel message dm",
+            keywords: words.newTabKeywords,
         });
     if (context.workspaceCreateAvailable)
         offers.push({
             row: {
                 kind: "command",
                 id: "action:workspace-create",
-                title: "New workspace",
+                title: words.newWorkspace,
                 glyph: { kind: "icon", name: "branch" },
                 command: { kind: "workspaceCreate" },
             },
-            keywords: "worktree branch checkout",
+            keywords: words.newWorkspaceKeywords,
         });
     // The shell's own words for its toggles, so the row reads as the button.
     const sidebar = context.sidebar;
@@ -1552,7 +1569,7 @@ function actionOffers(
             row: {
                 kind: "command",
                 id: "action:sidebar-toggle",
-                title: sidebar.hidden ? "Show sidebar" : "Hide sidebar",
+                title: sidebar.hidden ? words.showSidebar : words.hideSidebar,
                 glyph: {
                     kind: "icon",
                     name: sidebar.hidden ? "sidebar-expand" : "sidebar-collapse",
@@ -1560,7 +1577,7 @@ function actionOffers(
                 shortcut: APP_SHORTCUTS.sidebarToggle,
                 command: { kind: "sidebarHiddenUpdate", hidden: !sidebar.hidden },
             },
-            keywords: "fold unfold collapse expand toggle navigation left",
+            keywords: words.sidebarKeywords,
         });
     const panel = context.panel;
     if (panel)
@@ -1568,25 +1585,25 @@ function actionOffers(
             row: {
                 kind: "command",
                 id: "action:panel-toggle",
-                title: panel.open ? "Hide secondary pane" : "Show secondary pane",
+                title: panel.open ? words.hidePanel : words.showPanel,
                 glyph: { kind: "icon", name: panel.open ? "panel-collapse" : "panel-expand" },
                 shortcut: APP_SHORTCUTS.panelToggle,
                 command: { kind: "panelToggle" },
             },
-            keywords: "fold unfold collapse expand toggle side panel right files terminal changes",
+            keywords: words.panelKeywords,
         });
     offers.push({
         row: {
             kind: "command",
             id: "action:settings",
-            title: "Open settings",
+            title: words.openSettings,
             glyph: { kind: "icon", name: "settings" },
             shortcut: APP_SHORTCUTS.settingsOpen,
             command: { kind: "settingsOpen" },
         },
-        keywords: "preferences",
+        keywords: words.settingsKeywords,
     });
-    if (update) offers.push({ row: update, keywords: "upgrade restart reload version" });
+    if (update) offers.push({ row: update, keywords: words.updateKeywords });
     return offers;
 }
 
@@ -1609,10 +1626,10 @@ export function commandPaletteSuggestionSections(
     return [
         ...(update ? [{ id: "update" as const, rows: [update] }] : []),
         recent.length > 0
-            ? { id: "recent" as const, label: "Recent", rows: recent }
+            ? { id: "recent" as const, label: t().app.palette.recent, rows: recent }
             : {
                   id: "actions" as const,
-                  label: "Actions",
+                  label: t().app.palette.actions,
                   rows: actionOffers(context).map((offer) => offer.row),
               },
     ];
@@ -1659,8 +1676,11 @@ function recentRows(context: CommandPaletteContext): CommandPaletteCommandRow[] 
         rows.push({
             kind: "command",
             id: key,
-            title: title?.type === "ready" ? title.title : "Artifact",
-            meta: title?.type === "ready" ? happyAgentArtifactTypeLabel(type) : "Artifact",
+            title: title?.type === "ready" ? title.title : t().app.attachments.artifact,
+            meta:
+                title?.type === "ready"
+                    ? happyAgentArtifactTypeLabel(type)
+                    : t().app.attachments.artifact,
             glyph: { kind: "icon", name: artifactGlyph(type) },
             ...(visit.visitedAt === undefined ? {} : { visitedAt: visit.visitedAt }),
             command: {
@@ -1746,15 +1766,9 @@ function artifactTypeOf(type: string): HappyAgentArtifactType {
 
 /** A calendar event's next day, as a row's second line says it. */
 function eventDayText(start: number, allDay: boolean): string {
-    const date = new Date(start);
     return allDay
-        ? date.toLocaleDateString(undefined, { month: "short", day: "numeric" })
-        : date.toLocaleString(undefined, {
-              month: "short",
-              day: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-          });
+        ? formatDate(start, { month: "short", day: "numeric" })
+        : formatDate(start, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /** A hit about a conversation or a checkout, which is shown as the work this window lists. */
@@ -1782,22 +1796,23 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
         happyAgentId,
         url: agentLink(agentId, messageId),
     });
+    const words = t().app.palette;
     switch (hit.type) {
         case "task":
             return {
                 row: {
                     kind: "command",
                     id: hit.key,
-                    title: hit.title || "Untitled task",
+                    title: hit.title || words.untitledTask,
                     meta: hit.draft
-                        ? "Task · Draft"
+                        ? words.taskDraft
                         : hit.archived
-                          ? "Task · Archived"
+                          ? words.taskArchived
                           : hit.left
-                            ? "Task · Left"
+                            ? words.taskLeft
                             : hit.joined
-                              ? "Task"
-                              : "Task · Not joined",
+                              ? t().app.activity.task
+                              : words.taskNotJoinedShort,
                     glyph: { kind: "icon", name: "tasks" },
                     command: open(hit.agentId),
                 },
@@ -1810,7 +1825,7 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
                               kind: "command",
                               id: hit.key,
                               title: hit.name,
-                              meta: `Bot · @${hit.username}`,
+                              meta: words.botUsername({ username: hit.username }),
                               glyph: {
                                   kind: "avatar",
                                   initials: initialsOf(hit.name),
@@ -1825,7 +1840,9 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
                     kind: "command",
                     id: hit.key,
                     title: hit.name,
-                    meta: hit.archived ? "Bot · Archived" : `Bot · @${hit.username}`,
+                    meta: hit.archived
+                        ? words.botArchived
+                        : words.botUsername({ username: hit.username }),
                     glyph: {
                         kind: "avatar",
                         initials: initialsOf(hit.name),
@@ -1839,8 +1856,13 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
                 row: {
                     kind: "command",
                     id: hit.key,
-                    title: hit.title || "Untitled",
-                    meta: hit.kind === "subtask" ? "Subtask" : hit.kind === "bot" ? "Bot" : "Chat",
+                    title: hit.title || t().app.references.untitled,
+                    meta:
+                        hit.kind === "subtask"
+                            ? t().app.activity.subtask
+                            : hit.kind === "bot"
+                              ? t().app.activity.bot
+                              : words.chat,
                     glyph: { kind: "icon", name: hit.kind === "subtask" ? "branch" : "chat" },
                     command: open(hit.agentId),
                 },
@@ -1851,7 +1873,7 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
                     kind: "command",
                     id: hit.key,
                     title: hit.snippet,
-                    meta: hit.role === "agent" ? "Message from an agent" : "Message",
+                    meta: hit.role === "agent" ? words.messageFromAgent : words.message,
                     glyph: { kind: "icon", name: "chat" },
                     // At the message where the server reads around one; else the chat.
                     command: input.messageReveal
@@ -1886,6 +1908,7 @@ function remoteRow(
         artifactId,
     });
     const snippet = (text: string | null) => (text === null ? {} : { snippet: text });
+    const words = t().app.palette;
     switch (hit.type) {
         case "vault_file":
         case "vault_folder": {
@@ -1926,7 +1949,7 @@ function remoteRow(
                     kind: "command",
                     id: hit.key,
                     title: hit.name,
-                    meta: "Document",
+                    meta: t().app.attachments.document,
                     glyph: { kind: "icon", name: "doc" },
                     command: artifactOpen(hit.artifactId),
                 },
@@ -1939,7 +1962,7 @@ function remoteRow(
                     kind: "command",
                     id: hit.key,
                     title: hit.text,
-                    meta: [hit.status === "completed" ? "Done" : undefined, list]
+                    meta: [hit.status === "completed" ? words.done : undefined, list]
                         .filter((part) => part !== undefined)
                         .join(" · "),
                     glyph: { kind: "icon", name: "check" },
@@ -1970,7 +1993,7 @@ function remoteRow(
                     kind: "command",
                     id: hit.key,
                     title: hit.name,
-                    meta: "Person",
+                    meta: words.person,
                     glyph: {
                         kind: "avatar",
                         initials: initialsOf(hit.name),
@@ -1992,10 +2015,10 @@ function remoteRow(
                     title: hit.title,
                     meta:
                         hit.publishedVersion === null
-                            ? "Space · Draft"
+                            ? words.spaceDraft
                             : hit.joined
-                              ? "Space · Joined"
-                              : "Space",
+                              ? words.spaceJoined
+                              : t().app.spaces.space,
                     glyph: { kind: "icon", name: "space" },
                     command: {
                         kind: "spaceOpen",
@@ -2025,7 +2048,9 @@ function remoteRow(
                     kind: "command",
                     id: hit.key,
                     title: hit.name,
-                    meta: hit.archived ? "Automaton · Archived" : "Automaton",
+                    meta: hit.archived
+                        ? t().app.palette.automatonArchived
+                        : t().app.automata.automaton,
                     glyph: {
                         kind: "avatar",
                         initials: initialsOf(hit.name),
@@ -2041,7 +2066,7 @@ function remoteRow(
                     kind: "command",
                     id: hit.key,
                     title: hit.snippet,
-                    meta: "Message",
+                    meta: words.message,
                     glyph: { kind: "icon", name: "hash" },
                     command: {
                         kind: "messagingChannelOpen",
@@ -2065,8 +2090,8 @@ function remoteRow(
                     id: hit.key,
                     title: hit.kind === "dm" ? hit.name : `#${hit.name}`,
                     meta: [
-                        hit.kind === "dm" ? "Direct message" : "Channel",
-                        hit.joined ? undefined : "Not joined",
+                        hit.kind === "dm" ? words.directMessage : words.channel,
+                        hit.joined ? undefined : words.notJoined,
                     ]
                         .filter((part) => part !== undefined)
                         .join(" · "),
@@ -2088,7 +2113,7 @@ function remoteRow(
                     kind: "command",
                     id: hit.key,
                     title: hit.name,
-                    meta: surface ? surfaceTypeLabel(surface.type) : "Shared",
+                    meta: surface ? surfaceTypeLabel(surface.type) : words.shared,
                     glyph: surface ? surfaceGlyph(surface) : { kind: "icon", name: "list" },
                     command: { kind: "surfaceOpen", happyAgentId, surfaceId: hit.surfaceId },
                 },
@@ -2318,10 +2343,10 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
             readonly rows: readonly CommandPaletteRow[];
             readonly best: number;
         }[] = [
-            { id: "results" as const, label: "Results", rows: local },
+            { id: "results" as const, label: t().app.palette.results, rows: local },
             {
                 id: "actions" as const,
-                label: "Actions",
+                label: t().app.palette.actions,
                 rows: rankedOf(
                     actionOffers(input, updateRow(input)).flatMap((offer) => {
                         const rank = rowRank(
@@ -2337,7 +2362,7 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
             },
             {
                 id: "settings" as const,
-                label: "Settings",
+                label: t().common.word.settings,
                 rows: rankedOf(settingsSectionRows(input), SECTION_LIMIT),
             },
         ].map((section) => ({
@@ -2361,7 +2386,7 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
         if (archived.length > 0)
             sections.push({
                 id: "archived",
-                label: "Archived",
+                label: t().app.palette.archived,
                 rows: archived.map((entry) => entry.row),
             });
         const shown = new Set(
@@ -2371,11 +2396,11 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
         );
         const remote = remoteSections(input, offers, shown);
         if (remote.more.length > 0)
-            sections.push({ id: "more", label: "More results", rows: remote.more });
+            sections.push({ id: "more", label: t().app.palette.moreResults, rows: remote.more });
         if (remote.mentions.length > 0)
             sections.push({
                 id: "mentions",
-                label: "In messages and documents",
+                label: t().app.palette.mentions,
                 rows: remote.mentions,
             });
     }

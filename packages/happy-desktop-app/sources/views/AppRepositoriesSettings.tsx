@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import {
     happyAgentRepositoryUrlTransport,
     type HappyAgentPluginsSnapshot,
@@ -198,12 +199,16 @@ export function branchesOf(
     return repository.defaultBranch ? [repository.defaultBranch] : [];
 }
 
-const PLUGIN_METHOD_LABEL: Record<HappyAgentRepositoryPluginMethod, string> = {
-    github_app: "GitHub App",
-    token: "Personal access token",
-    ssh_key: "SSH key",
-    password: "Password",
-};
+function pluginMethodLabel(method: HappyAgentRepositoryPluginMethod): string {
+    const words = t().app.repositories;
+    const labels: Record<HappyAgentRepositoryPluginMethod, string> = {
+        github_app: "GitHub App",
+        token: words.token,
+        ssh_key: words.sshKey,
+        password: words.password,
+    };
+    return labels[method];
+}
 
 /** The plugin that signs in for a repository, named from the team's plugins; nothing for any other. */
 function pluginOf(
@@ -219,7 +224,7 @@ function pluginOf(
         (candidate) => candidate.id === authentication.plugin.installationId,
     );
     const detail = [
-        authentication.method ? PLUGIN_METHOD_LABEL[authentication.method] : undefined,
+        authentication.method ? pluginMethodLabel(authentication.method) : undefined,
         authentication.account ?? undefined,
     ]
         .filter(Boolean)
@@ -253,25 +258,23 @@ function checkView(
     if (check.ok === false)
         return {
             state: "failed",
-            title: "Can't reach it",
-            message: check.error?.message || "The repository couldn't be reached.",
+            title: t().app.repositories.unreachableTitle,
+            message: check.error?.message || t().app.repositories.unreachable,
         };
     const when = checkedWhen(check.checkedAt);
     if (check.ok === null)
         return {
             state: "partial",
-            summary: `SSH is checked by the first checkout · ${when}`,
+            summary: t().app.repositories.sshChecked({ when }),
         };
     const branch = check.defaultBranch ?? repository?.defaultBranch;
     return {
         state: "ok",
         summary: [
-            branch ? `Default branch ${branch}` : undefined,
+            branch ? t().app.repositories.defaultBranch({ branch }) : undefined,
             check.branches === null
                 ? undefined
-                : check.branches === 1
-                  ? "1 branch"
-                  : `${String(check.branches)} branches`,
+                : t().app.repositories.branches({ count: check.branches }),
             when,
         ]
             .filter(Boolean)
@@ -280,9 +283,10 @@ function checkView(
 }
 
 function checkedWhen(at: number): string {
-    if (at <= 0) return "checked";
+    const words = t().app.repositories;
+    if (at <= 0) return words.checked;
     const minutes = Math.round((Date.now() - at) / 60_000);
-    if (minutes < 1) return "checked just now";
-    if (minutes < 60) return `checked ${String(minutes)} min ago`;
-    return `checked ${new Date(at).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+    if (minutes < 1) return words.checkedJustNow;
+    if (minutes < 60) return words.checkedMinutesAgo({ count: minutes });
+    return words.checkedOn({ date: formatDate(at, { month: "short", day: "numeric" }) });
 }

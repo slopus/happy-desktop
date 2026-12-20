@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     happyAgentBotSubtasks,
     happyAgentSessionGroupIdOf,
@@ -248,7 +249,7 @@ function artifactView(
     if (artifact.status === "deleted")
         return { type: "text", label: title || happyReferencePlaceholder(reference) };
     // Artifacts have no busy state.
-    return { type: "link", label: title || "Untitled artifact", busy: false };
+    return { type: "link", label: title || t().app.references.untitledArtifact, busy: false };
 }
 
 /** Each artifact's card, by the title it was made from, which the store keeps while unchanged. */
@@ -308,11 +309,13 @@ const AGENT_READING: MessageReferenceView = {
  * middle of a sentence. It is never called deleted, since it is there, and
  * opening it says why it does not open.
  */
-const AGENT_NO_ACCESS: MessageReferenceView = {
-    type: "link",
-    label: "an agent you don’t have access to",
-    busy: false,
-};
+function agentNoAccess(): MessageReferenceView {
+    return {
+        type: "link",
+        label: t().app.references.agentNoAccess,
+        busy: false,
+    };
+}
 
 /**
  * An agent the list does not hold, such as an archived subtask, read from the
@@ -333,8 +336,8 @@ function agentFetchedView(
     }
     if (agent.type === "missing") return inert(reference);
     // It is there, and not the reader's to open: said so, never as deleted.
-    if (agent.type === "private") return AGENT_NO_ACCESS;
-    return { type: "link", label: agent.title || "Untitled agent", busy: false };
+    if (agent.type === "private") return agentNoAccess();
+    return { type: "link", label: agent.title || t().app.references.untitledAgent, busy: false };
 }
 
 function entityOf(
@@ -435,7 +438,11 @@ export function messageReferencesCreate(input: {
             if (reference.kind === "surface") {
                 const name = input.surfaces?.names.get(reference.id);
                 if (name === undefined) return inert(reference);
-                return { type: "link", label: name.trim() || "Untitled", busy: false };
+                return {
+                    type: "link",
+                    label: name.trim() || t().app.references.untitled,
+                    busy: false,
+                };
             }
             if (reference.kind === "artifact")
                 return input.onArtifactOpen === undefined
@@ -452,7 +459,9 @@ export function messageReferencesCreate(input: {
             if (entity === undefined || input.onGroupOpen === undefined) return inert(reference);
             return {
                 type: "link",
-                label: entity.label.trim() || `Untitled ${reference.kind}`,
+                label:
+                    entity.label.trim() ||
+                    t().app.references.untitledKind({ kind: reference.kind }),
                 busy: entity.busy,
             };
         },

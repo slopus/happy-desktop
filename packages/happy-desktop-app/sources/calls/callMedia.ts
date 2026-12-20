@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Duration } from "@moq/clock";
 import * as Catalog from "@moq/hang/catalog";
 import * as Container from "@moq/hang/container";
@@ -236,25 +237,18 @@ export const CALL_MICROPHONE_SYSTEM_DENIED = "microphoneSystemDenied";
  */
 async function microphoneOpen(access: CallMicrophoneAccess | undefined): Promise<MediaStream> {
     if (!navigator.mediaDevices?.getUserMedia)
-        throw new UserError("This window can't use a microphone.", "microphonePermission");
+        throw new UserError(t().app.calls.microphoneUnavailableWindow, "microphonePermission");
     if (access) {
         const granted = await access.start().catch((error: unknown) => {
-            throw new UserError(
-                "The microphone couldn't be opened.",
-                "microphonePermission",
-                error,
-            );
+            throw new UserError(t().app.calls.microphoneNotOpened, "microphonePermission", error);
         });
         if (granted === "denied")
             throw new UserError(
-                "Allow Happy in System Settings › Privacy & Security › Microphone.",
+                t().app.calls.microphoneSystemDenied,
                 CALL_MICROPHONE_SYSTEM_DENIED,
             );
         if (granted === "restricted")
-            throw new UserError(
-                "This Mac's settings don't let Happy use the microphone.",
-                "microphonePermission",
-            );
+            throw new UserError(t().app.calls.microphoneRestricted, "microphonePermission");
     }
     return navigator.mediaDevices
         .getUserMedia({
@@ -269,17 +263,13 @@ async function microphoneOpen(access: CallMicrophoneAccess | undefined): Promise
         .catch((error: unknown) => {
             if (error instanceof DOMException && error.name === "NotAllowedError")
                 throw new UserError(
-                    "Check microphone permissions, then try again.",
+                    t().app.calls.microphoneCheckPermissions,
                     "microphonePermission",
                     error,
                 );
             if (error instanceof DOMException && error.name === "NotFoundError")
-                throw new UserError("No microphone is connected.", "microphonePermission", error);
-            throw new UserError(
-                "The microphone couldn't be opened.",
-                "microphonePermission",
-                error,
-            );
+                throw new UserError(t().app.calls.microphoneNone, "microphonePermission", error);
+            throw new UserError(t().app.calls.microphoneNotOpened, "microphonePermission", error);
         });
 }
 
@@ -340,11 +330,10 @@ async function callMediaOpenWith(
 ): Promise<HappyCallMedia> {
     if (signal.aborted) throw aborted();
     if (typeof AudioDecoder === "undefined" || typeof AudioEncoder === "undefined")
-        throw new UserError("Calls need a newer version of the app to send and play audio.");
+        throw new UserError(t().app.calls.needsNewerApp);
     const codec = await callAudioCodecPick(session.codecs);
-    if (!codec) throw new UserError("This device can't encode audio for calls.");
-    if (session.publish === null)
-        throw new UserError("This call gives you nowhere to speak.", "connection");
+    if (!codec) throw new UserError(t().app.calls.cannotEncode);
+    if (session.publish === null) throw new UserError(t().app.calls.nowhereToSpeak, "connection");
     const publishPath = pathOf(session.publish);
     const namespace = pathOf(session.namespace);
     const peerPathOf = callPeerPathOf(session);
@@ -356,7 +345,7 @@ async function callMediaOpenWith(
         callKey = await callFrameKeyImport(encryption.key);
         ownKey = await callFrameSenderKey(callKey, session.participantId, AUDIO_TRACK);
     } catch (error) {
-        throw new UserError("This call's audio couldn't be secured.", "connection", error);
+        throw new UserError(t().app.calls.notSecured, "connection", error);
     }
     const stats = { framesSent: 0, framesReceived: 0, framesDropped: 0 };
 
@@ -446,7 +435,7 @@ async function callMediaOpenWith(
                 if (!error || closed) return;
                 refused = true;
                 handlers.relayRefused(
-                    new UserError("The call's audio connection was refused.", "connection", error),
+                    new UserError(t().app.calls.connectionRefused, "connection", error),
                 );
             }),
         );
@@ -553,7 +542,7 @@ async function callMediaOpenWith(
                 error: (error) =>
                     microphoneLost(
                         new UserError(
-                            "The microphone's audio couldn't be encoded.",
+                            t().app.calls.microphoneNotEncoded,
                             "microphonePermission",
                             error,
                         ),
@@ -646,10 +635,7 @@ async function callMediaOpenWith(
                         track.enabled = !muted;
                         track.onended = () =>
                             microphoneLost(
-                                new UserError(
-                                    "The microphone was disconnected, or its access was turned off.",
-                                    "microphonePermission",
-                                ),
+                                new UserError(t().app.calls.microphoneLost, "microphonePermission"),
                             );
                     }
                     // After a gap the timeline picks up at the call's own clock,
@@ -674,7 +660,7 @@ async function callMediaOpenWith(
                             error instanceof UserError
                                 ? error
                                 : new UserError(
-                                      "The microphone couldn't be opened.",
+                                      t().app.calls.microphoneNotOpened,
                                       "microphonePermission",
                                       error,
                                   ),

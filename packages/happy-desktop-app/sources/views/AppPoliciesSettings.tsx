@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import type {
     HappyAgentPoliciesSnapshot,
     HappyAgentPoliciesStore,
@@ -63,20 +64,23 @@ function policyWrite(
     const targets = happyAgentPolicyDraftTargets(draft);
     const body = happyAgentPolicyDraftBody(draft);
     if (targets === undefined || body === undefined)
-        return Promise.reject(new Error("This policy is not finished yet."));
+        return Promise.reject(new Error(t().app.policies.unfinished));
     return send({ targets, mode: draft.mode, description: draft.description.trim(), body });
 }
-
-const CHANGED_AT = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 /** Who changed a policy last and when, named where the reader knows the name. */
 function changedText(
     policy: HappyAgentPolicy,
     memberNames: ReadonlyMap<string, string> | undefined,
 ): string {
-    const when = policy.updatedAt > 0 ? CHANGED_AT.format(new Date(policy.updatedAt)) : undefined;
+    const when =
+        policy.updatedAt > 0
+            ? formatDate(policy.updatedAt, { month: "short", day: "numeric" })
+            : undefined;
     const who = authorText(policy.updatedBy ?? policy.createdBy, memberNames);
-    return [who === undefined ? undefined : `Changed by ${who}`, when].filter(Boolean).join(" · ");
+    return [who === undefined ? undefined : t().app.policies.changedBy({ who }), when]
+        .filter(Boolean)
+        .join(" · ");
 }
 
 function authorText(
@@ -85,7 +89,8 @@ function authorText(
 ): string | undefined {
     if (!author) return undefined;
     const person = author.userId === null ? undefined : memberNames?.get(author.userId);
-    if (person !== undefined) return author.agentId === null ? person : `${person}’s agent`;
-    if (author.agentId !== null) return "an agent";
-    return author.userId === null ? undefined : "someone on the team";
+    if (person !== undefined)
+        return author.agentId === null ? person : t().app.policies.personAgent({ person });
+    if (author.agentId !== null) return t().app.policies.anAgent;
+    return author.userId === null ? undefined : t().app.policies.someoneOnTeam;
 }

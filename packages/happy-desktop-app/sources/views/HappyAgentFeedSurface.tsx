@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import {
     feedTodoKey,
@@ -90,7 +91,7 @@ function inboxActorOf(
         const person = world.people?.person(actor.id);
         const name = person?.name ?? world.people?.get().get(actor.id);
         if (name === undefined) world.people?.userNameRequest(actor.id);
-        const shown = name ?? "Someone";
+        const shown = name ?? t().app.who.someone;
         return {
             name: shown,
             face: {
@@ -108,7 +109,7 @@ function inboxActorOf(
             face: { type: "agent", initials: ownerInitials(bot.name), ...botFace(bot) },
         };
     return {
-        name: "An agent",
+        name: t().app.who.anAgent,
         face: { type: "agent", initials: "A", placeholderSeed: actor.id },
     };
 }
@@ -124,13 +125,21 @@ function inboxFeedEntryOf(
     if (entry.kind === "folder_shared") return undefined;
     const actor = inboxActorOf(entry, world);
     const place = entry.conversation === null ? undefined : world.place?.(entry.conversation);
-    const where = place === undefined ? "" : ` in ${place}`;
+    const words = t().app.feed;
+    const name = actor.name;
+    const emoji = entry.emoji ?? "";
     const title =
-        entry.kind === "mention"
-            ? `${actor.name} mentioned you${where}`
-            : entry.kind === "reaction"
-              ? `${actor.name} reacted ${entry.emoji ?? ""} to your message${where}`
-              : `${actor.name} pinned your message${where}`;
+        place === undefined
+            ? entry.kind === "mention"
+                ? words.mentioned({ name })
+                : entry.kind === "reaction"
+                  ? words.reacted({ name, emoji })
+                  : words.pinned({ name })
+            : entry.kind === "mention"
+              ? words.mentionedIn({ name, place })
+              : entry.kind === "reaction"
+                ? words.reactedIn({ name, emoji, place })
+                : words.pinnedIn({ name, place });
     return {
         id: entry.id,
         subject: "unknown",
@@ -247,8 +256,8 @@ function feedActorOf(actor: FeedActor, world: FeedWorld): HappyAgentFeedActor | 
     // The reader of a standalone installation, as their own chat names them: by
     // their profile's photo, else the initials of its name, else of "You".
     const profile = world.references.profile;
-    const own = profile?.name?.trim() || "You";
-    return { key: "you", name: "You", face: personFace(profile ?? undefined, own) };
+    const own = profile?.name?.trim() || t().app.who.you;
+    return { key: "you", name: t().app.who.you, face: personFace(profile ?? undefined, own) };
 }
 
 /** What an entry is about, in the words and face the window has for it now. */
@@ -472,10 +481,10 @@ export function HappyAgentFeedSurface(props: {
     if (page.availability === "unsupported")
         return (
             <EmptyState
-                description="This Happy Agent does not track activity yet. Update it to see activity here."
+                description={t().app.feed.unsupported}
                 icon="feed"
                 size="panel"
-                title="No activity here"
+                title={t().app.feed.unsupportedTitle}
             />
         );
     const list = workspace.list;

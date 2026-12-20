@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     HAPPY_AGENT_SKILL_MAIN_FILE,
     type HappyAgentSkill,
@@ -16,35 +17,30 @@ import {
 import { fileSizeFormat } from "./HappyAgentToolMediaPreview";
 
 /** Each scope's section, in the order Settings › Skills lists them. */
-const SECTIONS: readonly {
+function sections(): readonly {
     readonly scope: HappyAgentSkillScope;
     readonly title: string;
     readonly description: string;
     readonly empty?: string;
-}[] = [
-    {
-        scope: "system",
-        title: "System",
-        description: "Built into Happy, for every agent on this server.",
-    },
-    {
-        scope: "team",
-        title: "Team",
-        description: "Written by agents for the whole team; every member's agents use them.",
-        empty: "None yet. Ask an agent to write a skill for your team.",
-    },
-    {
-        scope: "personal",
-        title: "Personal",
-        description: "Yours alone: only agents acting for you use them.",
-        empty: "None yet. Ask an agent to write a skill of your own.",
-    },
-    {
-        scope: "other",
-        title: "Other",
-        description: "Brought by plugins, custom plugins and vaults.",
-    },
-];
+}[] {
+    const words = t().app.skills;
+    return [
+        { scope: "system", title: words.systemTitle, description: words.systemDescription },
+        {
+            scope: "team",
+            title: words.teamTitle,
+            description: words.teamDescription,
+            empty: words.teamEmpty,
+        },
+        {
+            scope: "personal",
+            title: words.personalTitle,
+            description: words.personalDescription,
+            empty: words.personalEmpty,
+        },
+        { scope: "other", title: words.otherTitle, description: words.otherDescription },
+    ];
+}
 
 /** Settings › Skills, composed from its store: the list, or the open skill's page. */
 export function AppSkillsSettings(props: {
@@ -74,7 +70,7 @@ export function AppSkillsSettings(props: {
             {...(snapshot.error === undefined ? {} : { error: snapshot.error })}
             loading={snapshot.support === "reading"}
             onSkillOpen={(skillId) => store.skillOpen(skillId)}
-            sections={SECTIONS.map(
+            sections={sections().map(
                 (section): HappyAgentSkillsSection => ({
                     id: section.scope,
                     title: section.title,
@@ -109,11 +105,11 @@ export function appSkillsHeading(
     const open = snapshot.open;
     const skill = open && skillOf(snapshot, open.skillId);
     if (!skill) return undefined;
-    const section = SECTIONS.find((entry) => entry.scope === skill.scope);
+    const section = sections().find((entry) => entry.scope === skill.scope);
     return {
         title: skill.name,
         parent: {
-            label: "Skills",
+            label: t().app.skills.title,
             onOpen: () => store.skillClose(),
             path: section ? [{ label: section.title }] : [],
         },

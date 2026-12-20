@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     happyAgentInferenceDiscoveryImportable,
     happyAgentInferenceDiscoveryName,
@@ -14,10 +15,6 @@ import type {
 } from "happy-desktop-ui";
 
 import { appVendorTile } from "./appVendorTile";
-
-/** Why the reader can't import for whom, when the server says so. */
-const TEAM_REFUSAL = "Your role can't add AI connections for the team.";
-const PERSONAL_REFUSAL = "Your role can't add AI connections of your own.";
 
 /** The app a subscription's sign-in belongs to, which signs out here once it is imported. */
 function signInApp(item: HappyAgentInferenceDiscoveryItem): string {
@@ -68,13 +65,15 @@ function discoveryRow(
             ),
             size: "small",
         },
-        detail: [token ? "Imported token" : null, name.from || null].filter(Boolean).join(" · "),
+        detail: [token ? t().app.thisComputer.importedToken : null, name.from || null]
+            .filter(Boolean)
+            .join(" · "),
         ...(item.source === "" ? {} : { source: item.source }),
         ...(token
             ? {
                   note: item.signsOut
-                      ? `May stop working, and signs ${signInApp(item)} out on ${here}.`
-                      : "May stop working. Signing in directly lasts.",
+                      ? t().app.thisComputer.tokenSignsOut({ app: signInApp(item), here })
+                      : t().app.thisComputer.tokenMayStop,
               }
             : {}),
         state: rowState(item),
@@ -83,8 +82,12 @@ function discoveryRow(
                   pick: {
                       selected: pick.selected,
                       scope: pick.scope,
-                      ...(discovery.scopes.team ? {} : { teamRefusal: TEAM_REFUSAL }),
-                      ...(discovery.scopes.personal ? {} : { personalRefusal: PERSONAL_REFUSAL }),
+                      ...(discovery.scopes.team
+                          ? {}
+                          : { teamRefusal: t().app.thisComputer.teamRefusal }),
+                      ...(discovery.scopes.personal
+                          ? {}
+                          : { personalRefusal: t().app.thisComputer.personalRefusal }),
                   },
               }
             : {}),
@@ -127,7 +130,7 @@ export function appInferenceDiscoveryProps(
     computer: HappyAgentThisComputerSnapshot,
     discovery: HappyAgentInferenceDiscoverySnapshot,
     store: HappyAgentInferenceDiscoveryStore,
-    here = "this computer",
+    here = t().app.thisComputer.here,
 ): InferenceDiscoveryListProps | undefined {
     const joined = computer.state.kind === "connecting" || computer.state.kind === "connected";
     if (!joined || discovery.status === "unavailable") return undefined;
@@ -170,14 +173,14 @@ export function appThisComputerSettingsState(
     switch (state.kind) {
         case "none":
             return computer.pending
-                ? { kind: "working", label: "Starting" }
+                ? { kind: "working", label: t().app.thisComputer.starting }
                 : computer.error
                   ? { kind: "failed", error: computer.error }
                   : { kind: "off" };
         case "starting":
-            return { kind: "working", label: "Starting" };
+            return { kind: "working", label: t().app.thisComputer.starting };
         case "joining":
-            return { kind: "working", label: "Joining" };
+            return { kind: "working", label: t().app.thisComputer.joining };
         case "connecting":
             return { kind: "connecting", ...(state.detail ? { detail: state.detail } : {}) };
         case "connected":

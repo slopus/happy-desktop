@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     happyAgentCloudConnectionName,
     happyAgentInferenceDiscoveryName,
@@ -157,14 +158,17 @@ export function appCloudProviderSignInCodeInstead(
 }
 
 /** Where a finding was kept, after what it is in its row. */
-const DISCOVERED_ORIGIN_NAMES: Readonly<Record<HappyAgentInferenceDiscoveryOrigin, string>> = {
-    codex: "Codex CLI",
-    claude_code: "Claude Code CLI",
-    happy_agent: "Happy Agent",
-    grok: "Grok CLI",
-    shell_env: "Terminal",
-    aws: "AWS settings",
-};
+function discoveredOriginName(origin: HappyAgentInferenceDiscoveryOrigin): string {
+    const names: Readonly<Record<HappyAgentInferenceDiscoveryOrigin, string>> = {
+        codex: "Codex CLI",
+        claude_code: "Claude Code CLI",
+        happy_agent: "Happy Agent",
+        grok: "Grok CLI",
+        shell_env: t().app.providers.terminal,
+        aws: t().app.providers.awsSettings,
+    };
+    return names[origin];
+}
 
 /** The provider row a finding's mark is borrowed from. */
 function discoveredMark(item: HappyAgentInferenceDiscoveryItem): CloudOnboardingProvider {
@@ -219,7 +223,7 @@ function discoveredItems(
                 id: item.id,
                 provider: discoveredMark(item),
                 label: name.title,
-                detail: item.origin ? DISCOVERED_ORIGIN_NAMES[item.origin] : name.from,
+                detail: item.origin ? discoveredOriginName(item.origin) : name.from,
             };
             // The account takes this line's place the moment the rows list it,
             // whichever of the two answers arrives first: the server says where
@@ -368,7 +372,8 @@ export function appCloudProviderRows(
         const accounts: CloudOnboardingProviderAccount[] = [];
         for (const connection of connections) {
             const label = happyAgentCloudConnectionName(connection);
-            const detail = connection.scope === "private" ? "Private" : "Team";
+            const detail =
+                connection.scope === "private" ? t().app.providers.private : t().app.providers.team;
             if (!connection.credentials) {
                 if (
                     connection.enabled &&
@@ -435,8 +440,8 @@ export function appCloudProviderRows(
                           name: provider.name,
                           image: provider.image,
                           offer: provider.modelIds.length
-                              ? "Manage team models · Server credits"
-                              : "Team models · Server credits",
+                              ? t().app.providers.manageTeamModels
+                              : t().app.providers.teamModels,
                           accounts: [],
                           onOpen: () => store.pluginProviderOpen(provider.id),
                       }),
@@ -489,9 +494,9 @@ function customRowVerified(
         id: "custom",
         accounts: [],
         ...(checking
-            ? { offer: "Checking it works…" }
+            ? { offer: t().app.providers.checking }
             : broken
-              ? { offer: `${broken.name ?? broken.id} isn’t working. Open it to fix it.` }
+              ? { offer: t().app.providers.broken({ name: broken.name ?? broken.id }) }
               : {}),
         ...(broken && edit
             ? { onOpen: () => edit(broken.id) }

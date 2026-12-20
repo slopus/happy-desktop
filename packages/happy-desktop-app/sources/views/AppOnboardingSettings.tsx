@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type {
     HappyAgentOnboardingSettingsSnapshot,
     HappyAgentOnboardingSettingsStore,
@@ -5,18 +6,19 @@ import type {
 import { HappyAgentOnboardingSettings, type HappyAgentOnboardingStepRow } from "happy-desktop-ui";
 
 /** What each step the server names is called here; a step this build does not know shows its ID. */
-const STEPS: Readonly<Record<string, { readonly label: string; readonly description: string }>> = {
-    inference: { label: "AI", description: "The server connects an AI account of its own." },
-    plugins: { label: "Plugins", description: "The server connects the tools agents work in." },
-    computer: {
-        label: "Computer",
-        description:
-            "Each person adds a computer of their own, and only their agents work on it. Required also stops anyone who only has a Windows PC, which can’t run work yet.",
-    },
-    teammates: { label: "Team", description: "Someone invites a teammate." },
-    mobileApp: { label: "Phone", description: "Each person signs in to the mobile app." },
-    paymentMethod: { label: "Payment", description: "An owner adds a card for the server." },
-};
+function steps(): Readonly<
+    Record<string, { readonly label: string; readonly description: string }>
+> {
+    const words = t().app.onboardingSettings;
+    return {
+        inference: { label: words.aiLabel, description: words.aiDescription },
+        plugins: { label: words.pluginsLabel, description: words.pluginsDescription },
+        computer: { label: words.computerLabel, description: words.computerDescription },
+        teammates: { label: words.teamLabel, description: words.teamDescription },
+        mobileApp: { label: words.phoneLabel, description: words.phoneDescription },
+        paymentMethod: { label: words.paymentLabel, description: words.paymentDescription },
+    };
+}
 
 /** Settings › Administration on Happy Cloud, composed from its store. */
 export function AppOnboardingSettings(props: {
@@ -24,6 +26,7 @@ export function AppOnboardingSettings(props: {
     readonly store: HappyAgentOnboardingSettingsStore;
 }) {
     const { snapshot, store } = props;
+    const names = steps();
     return (
         <HappyAgentOnboardingSettings
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
@@ -34,8 +37,8 @@ export function AppOnboardingSettings(props: {
             steps={snapshot.gates.map(
                 (gate): HappyAgentOnboardingStepRow => ({
                     id: gate.id,
-                    label: STEPS[gate.id]?.label ?? gate.id,
-                    description: STEPS[gate.id]?.description ?? "",
+                    label: names[gate.id]?.label ?? gate.id,
+                    description: names[gate.id]?.description ?? "",
                     requirement: gate.requirement,
                     editable: gate.editable,
                     saving: gate.saving,
