@@ -196,6 +196,13 @@ export interface HappyMessagingStoreDeps {
      * Told once per read of the list that found it, never for the first read.
      */
     readonly messageArrived?: (channelId: HappyMessagingChannelId) => void;
+    /**
+     * A channel the reader was in is no longer theirs: they left it here, or
+     * the list stopped holding it because they were removed, or it was
+     * archived or deleted elsewhere. Told once, after the server said so, so
+     * the owner can take it off screen and out of its navigation.
+     */
+    readonly channelRemoved?: (channelId: HappyMessagingChannelId) => void;
 }
 
 const NO_CHANNELS: readonly HappyMessagingJoinedChannel[] = [];
@@ -460,6 +467,9 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         }
         reading = true;
         readAgain = false;
+        // Only a channel held before the read was asked for can be gone from
+        // its answer: one joined meanwhile is simply newer than the read.
+        const joinedAsked = joined;
         void Promise.all([listRead(), permissionRead()])
             .then(
                 ([channels, permitted]) => {
@@ -470,6 +480,14 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                             : channels.filter((entry) =>
                                   arrivedIn(joined.get(entry.channel.id), entry),
                               );
+                    const listed = new Set(channels.map((entry) => entry.channel.id));
+                    const removed =
+                        snapshot.status !== "ready"
+                            ? []
+                            : [...joined.keys()].filter(
+                                  (channelId) =>
+                                      joinedAsked.has(channelId) && !listed.has(channelId),
+                              );
                     joined = new Map(channels.map((entry) => [entry.channel.id, entry]));
                     const { error: _cleared, ...rest } = snapshot;
                     snapshot = rest;
@@ -478,6 +496,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                         ...permitted,
                     });
                     for (const entry of arrived) arrivalTell(entry.channel.id, entry.read.lastSeq);
+                    for (const channelId of removed) deps.channelRemoved?.(channelId);
                 },
                 (error: unknown) => {
                     if (disposed) return;
@@ -791,11 +810,13 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             void deps.request("POST", `${happyMessagingChannelPath(channelId)}/leave`).then(
                 () => {
                     if (disposed) return;
+                    const held = joined.has(channelId);
                     const next = new Map(joined);
                     next.delete(channelId);
                     joined = next;
                     leaving.delete(channelId);
                     republish();
+                    if (held) deps.channelRemoved?.(channelId);
                 },
                 (error: unknown) => {
                     leaving.delete(channelId);
@@ -927,6 +948,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             next.delete(channelId);
             joined = next;
             republish();
+            deps.channelRemoved?.(channelId);
         },
     };
     return { store, writer };

@@ -88,6 +88,12 @@ export interface HappyAgentRouterHistory extends RouterHistory {
      */
     groupForget(happyAgentId: string, groupId: string): boolean;
     /**
+     * Removes every remembered visit to one place that stopped being the
+     * reader's, such as a channel they left, showing the nearest survivor if
+     * the window stood on it. Answers whether the stack changed.
+     */
+    placeForget(place: HappyAgentRoute): boolean;
+    /**
      * Removes every place in one connection, as when its sign-in ended and
      * nothing of it may stay on this machine. A reader standing in one lands
      * on the home address.
@@ -975,6 +981,8 @@ export function happyAgentHistoryCreate(
                 (route) => happyAgentRouteInGroup(route, happyAgentId, groupId),
                 HAPPY_AGENT_ROUTE_HOME,
             ),
+        placeForget: (place: HappyAgentRoute): boolean =>
+            forget((route) => happyAgentRouteSame(route, place), HAPPY_AGENT_ROUTE_HOME),
         connectionForget: (happyAgentId: string): boolean =>
             forget(
                 (route) => happyAgentRouteInConnection(route, happyAgentId),

@@ -1007,6 +1007,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly messagingFileSave?: (data: Blob, name: string) => void;
     /** Another person's message arrived in a channel that notifies the reader. */
     readonly messagingMessageArrived?: (channelId: HappyMessagingChannelId) => void;
+    /** A channel the reader was in is no longer theirs; see `HappyMessagingStoreDeps.channelRemoved`. */
+    readonly messagingChannelRemoved?: (channelId: HappyMessagingChannelId) => void;
     /** A Happy Cloud server's own routes, and how this window drops the server. */
     readonly cloudServer?: {
         readonly serverName: string;
@@ -1422,6 +1424,9 @@ export function happyAgentWorkspaceClientCreate(
             team: () => deps.connection.team(),
             ...(deps.messagingMessageArrived
                 ? { messageArrived: deps.messagingMessageArrived }
+                : {}),
+            ...(deps.messagingChannelRemoved
+                ? { channelRemoved: deps.messagingChannelRemoved }
                 : {}),
         }));
     const messagingChannelStores = new Map<HappyMessagingChannelId, HappyMessagingChannelStore>();

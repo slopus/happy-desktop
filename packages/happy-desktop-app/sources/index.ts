@@ -71,6 +71,7 @@ export {
     happyAgentRouterWorkspaceVisible,
     happyAgentRouterConnectionForget,
     happyAgentRouterGroupForget,
+    happyAgentRouterPlaceForget,
     happyAgentRouterSubtasksForget,
     happyAgentRouterCreate,
     happyAgentRouterConnectionChanged,

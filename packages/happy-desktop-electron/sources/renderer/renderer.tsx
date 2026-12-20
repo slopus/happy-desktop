@@ -34,6 +34,7 @@ import {
     happyAgentRouterGroupOpen,
     happyAgentRouterConnectionForget,
     happyAgentRouterGroupForget,
+    happyAgentRouterPlaceForget,
     happyAgentRouterHappyLinkOpen,
     happyAgentRouterWebLinkOpen,
     happyAgentRouterSubtasksForget,
@@ -2820,6 +2821,13 @@ if (cloudWebJoinOpened) {
             cloudObserve: (happyAgentId) => analytics.cloudObserve(happyAgentId),
             configObserve: () => analytics.configObserve,
             signInEnded: (happyAgentId, result) => analytics.signInEnded(happyAgentId, result),
+            // A channel the reader is no longer in closes wherever it stood,
+            // whether they left it here or were taken out of it elsewhere.
+            messagingChannelRemoved: (happyAgentId, channelId) =>
+                happyAgentRouterPlaceForget(
+                    connectionUis.get(happyAgentId)?.router ?? happyAgentRouter,
+                    { kind: "messagingChannel", happyAgentId, channelId },
+                ),
             subtasksForget: (happyAgentId, removed, open) =>
                 happyAgentRouterSubtasksForget(
                     connectionUis.get(happyAgentId)?.router ?? happyAgentRouter,

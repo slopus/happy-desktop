@@ -340,6 +340,11 @@ export interface HappyAgentSessionDeps {
      * about it is the owner's to decide.
      */
     readonly messagingMessageArrived?: (channelId: string) => void;
+    /**
+     * A channel the reader was in on this connection is no longer theirs:
+     * left here, or removed, archived or deleted elsewhere.
+     */
+    readonly messagingChannelRemoved?: (channelId: string) => void;
     /** Announces that this connection's session is ready or has been replaced. */
     readonly changed: () => void;
     /** Another sign-in is now answering at the same Happy Cloud address. */
@@ -878,6 +883,9 @@ export function happyAgentConnectionOpen(input: {
                   ),
                   messagingMessageArrived: (channelId) => {
                       if (!disposed) input.deps.messagingMessageArrived?.(channelId);
+                  },
+                  messagingChannelRemoved: (channelId) => {
+                      if (!disposed) input.deps.messagingChannelRemoved?.(channelId);
                   },
                   messagingFileSave: (data, name) => {
                       const url = URL.createObjectURL(data);

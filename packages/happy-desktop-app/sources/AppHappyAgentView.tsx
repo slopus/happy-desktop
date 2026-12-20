@@ -1568,6 +1568,12 @@ export interface AppHappyAgentViewProps {
     /** Closes a group on screen and drops it from Back/Forward history. */
     onGroupClose?(happyAgentId: string, groupId: string): void;
     /**
+     * Closes the place on screen that is not a group, such as a channel, a
+     * Happy Space or a page, and drops every visit to it from Back/Forward
+     * history, as when its sidebar entry was closed.
+     */
+    onPlaceClose?(): void;
+    /**
      * Addresses a file tab over the session currently visible in its workspace.
      * An absent chat is the empty-workspace form of the same destination.
      */
@@ -6241,27 +6247,71 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : workspace.projectArchive(owner.project.id)
         ).catch(() => undefined);
     };
-    // A task or bot taken out of the sidebar closes on screen too, as does
-    // one of its subtasks being read: nothing is left to say where it stands.
+    // The row standing for what is on screen, which the sidebar marks open.
+    const sidebarActiveRowId =
+        props.messagingChannelId !== undefined
+            ? messagingRowId(props.messagingChannelId)
+            : experimental.inbox && props.inboxOpen
+              ? INBOX_ITEM
+              : props.widgetsOpen && widgetsAvailable
+                ? props.widgetId !== undefined
+                    ? `widget:${props.widgetId}`
+                    : WIDGETS_ITEM
+                : props.automatonId !== undefined
+                  ? automatonRowId(props.automatonId)
+                  : props.automationsOpen
+                    ? AUTOMATA_ITEM
+                    : props.spacesOpen && spaces
+                      ? props.spaceId
+                          ? spaceRowId(props.spaceId)
+                          : ARTIFACTS_ITEM
+                      : props.artifactsOpen
+                        ? ARTIFACTS_ITEM
+                        : props.pipelinesOpen && pipelinesAvailable
+                          ? PIPELINES_ITEM
+                          : props.feedOpen
+                            ? FEED_ITEM
+                            : props.surfaceId === undefined && props.groupId
+                              ? happyAgentItemId(
+                                    props.happyAgentId,
+                                    activeRowId(
+                                        active?.bots ?? [],
+                                        active === undefined ? [] : tasksShown(active),
+                                        props.groupId,
+                                        props.chatId,
+                                    ),
+                                )
+                              : "";
+    // An entry taken out of the sidebar closes on screen too, the way closing
+    // a tab does: nothing is left to say where it stands. A task or bot goes
+    // with every subtask under it, so a reader in one of those leaves as well.
     const sidebarRemovedClose = (rowId: string): void => {
+        if (!active || props.happyAgentId !== active.id) return;
         const row = happyAgentItemParse(rowId);
-        const groupId = props.groupId;
-        if (
-            !active ||
-            row.happyAgentId !== active.id ||
-            props.happyAgentId !== active.id ||
-            props.surfaceId !== undefined ||
-            groupId === undefined
-        )
+        const root =
+            row.happyAgentId === active.id
+                ? [...active.bots, ...tasksShown(active)].find(
+                      (entry) => entry.workspaceId === row.id,
+                  )
+                : undefined;
+        if (root) {
+            const groupId = props.groupId;
+            if (props.surfaceId !== undefined || groupId === undefined) return;
+            const groupIds = [
+                root.workspaceId,
+                ...happyAgentBotSubtasks([root]).map((task) => task.workspaceId),
+            ];
+            if (!groupIds.some((id) => id === groupId)) return;
+            for (const closedId of groupIds) props.onGroupClose?.(active.id, closedId);
             return;
-        const root = [...active.bots, ...tasksShown(active)].find(
-            (entry) => entry.workspaceId === row.id,
-        );
-        if (!root) return;
-        const shown =
-            root.workspaceId === groupId ||
-            happyAgentBotSubtasks([root]).some((task) => task.workspaceId === groupId);
-        if (shown) props.onGroupClose?.(active.id, groupId);
+        }
+        const key = sidebarLayoutKeyOf(rowId);
+        if (
+            sidebarActiveRowId !== "" &&
+            (rowId === sidebarActiveRowId ||
+                (key !== undefined && sidebarLayoutKeyOf(sidebarActiveRowId) === key))
+        )
+            props.onPlaceClose?.();
     };
     const rowSelect = (id: string): void => {
         const entry = messagingEntryOf(id);
@@ -6470,42 +6520,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 active?.id,
                 addressedProject?.id,
             )}
-            activeItemId={sidebarLayoutActiveOf(
-                sidebarLayoutShown,
-                props.messagingChannelId !== undefined
-                    ? messagingRowId(props.messagingChannelId)
-                    : experimental.inbox && props.inboxOpen
-                      ? INBOX_ITEM
-                      : props.widgetsOpen && widgetsAvailable
-                        ? props.widgetId !== undefined
-                            ? `widget:${props.widgetId}`
-                            : WIDGETS_ITEM
-                        : props.automatonId !== undefined
-                          ? automatonRowId(props.automatonId)
-                          : props.automationsOpen
-                            ? AUTOMATA_ITEM
-                            : props.spacesOpen && spaces
-                              ? props.spaceId
-                                  ? spaceRowId(props.spaceId)
-                                  : ARTIFACTS_ITEM
-                              : props.artifactsOpen
-                                ? ARTIFACTS_ITEM
-                                : props.pipelinesOpen && pipelinesAvailable
-                                  ? PIPELINES_ITEM
-                                  : props.feedOpen
-                                    ? FEED_ITEM
-                                    : props.surfaceId === undefined && props.groupId
-                                      ? happyAgentItemId(
-                                            props.happyAgentId,
-                                            activeRowId(
-                                                active?.bots ?? [],
-                                                active === undefined ? [] : tasksShown(active),
-                                                props.groupId,
-                                                props.chatId,
-                                            ),
-                                        )
-                                      : "",
-            )}
+            activeItemId={sidebarLayoutActiveOf(sidebarLayoutShown, sidebarActiveRowId)}
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
             brand={false}
@@ -6729,9 +6744,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             onItemAction={(id) => {
                 const layoutKey = sidebarLayoutKeyOf(id);
-                // A layout entry's ✕ only takes it out of the sidebar: the
-                // thread, channel or direct message itself is left alone.
+                // A layout entry's ✕ takes it out of the sidebar and closes
+                // it on screen: the thread, channel or direct message itself
+                // is left alone. A draft has nobody else, so its ✕ discards
+                // it, as its menu's Discard does, which closes it too.
                 if (layoutKey && sidebarLayoutTopRows.has(id)) {
+                    const draft = layoutKey.startsWith("task:")
+                        ? active?.tasks?.find(
+                              (task) => `task:${task.id}` === layoutKey && task.draft === true,
+                          )
+                        : undefined;
+                    const draftWorkspace = active?.session?.workspace;
+                    if (draft && draftWorkspace && active?.status === "connected") {
+                        void draftWorkspace.taskArchive(draft.id).catch(() => undefined);
+                        return;
+                    }
                     sidebarLayoutStore.itemRemove(layoutKey);
                     if (layoutKey.startsWith("space:")) {
                         const opened = navigation.opened.find(
@@ -6739,12 +6766,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         );
                         if (opened && spaces) spaces.shortcutRemove(opened.spaceId);
                     }
+                    sidebarRemovedClose(id);
                     return;
                 }
                 if (layoutKey?.startsWith("space:")) sidebarLayoutStore.itemRemove(layoutKey);
                 const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
                 if (opened && spaces) {
                     spaces.shortcutRemove(opened.spaceId);
+                    sidebarRemovedClose(id);
                     return;
                 }
                 if (layoutKey?.startsWith("space:")) return;

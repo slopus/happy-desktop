@@ -15,7 +15,7 @@ import {
     useRouter,
 } from "@tanstack/react-router";
 import { happyAgentHistoryCreate, type HappyAgentRouterHistory } from "./happyAgentHistory";
-import { happyAgentRoutePathParse } from "./happyAgentRoute";
+import { happyAgentRoutePathParse, type HappyAgentRoute } from "./happyAgentRoute";
 import { useSyncExternalStore } from "react";
 import { HappyAgentOnboardingBoundary } from "../components/HappyAgentOnboardingBoundary";
 import {
@@ -1341,6 +1341,10 @@ function HappyAgentWorkspaceLayout() {
             onGroupClose={(happyAgentId, groupId) =>
                 happyAgentRouterGroupForget(router, happyAgentId, groupId)
             }
+            onPlaceClose={() => {
+                const shown = happyAgentRoutePathParse(router.history.location.pathname);
+                if (shown) happyAgentRouterPlaceForget(router, shown);
+            }}
             onFileClose={(happyAgentId, groupId, path) => {
                 // The route helper owns history repair; the surface owns the
                 // tab bytes and closes those immediately after this callback.
@@ -2057,6 +2061,21 @@ export function happyAgentRouterGroupForget(
     // notification above. One that is not — a window still starting up — has to
     // be told, the same way the router tells itself when it commits a location
     // with nothing listening.
+    if (changed && router.history.subscribers.size === 0)
+        void router.load({ action: { type: "REPLACE" } });
+}
+
+/**
+ * Takes one place that stopped being the reader's out of this window's
+ * navigation — a channel left or removed, here or elsewhere, or an entry
+ * closed from the sidebar while it was on screen. A reader standing on it
+ * lands on the nearest place behind it; anyone else keeps their place.
+ */
+export function happyAgentRouterPlaceForget(
+    router: HappyAgentRouter,
+    place: HappyAgentRoute,
+): void {
+    const changed = router.history.placeForget(place);
     if (changed && router.history.subscribers.size === 0)
         void router.load({ action: { type: "REPLACE" } });
 }

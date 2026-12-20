@@ -7079,15 +7079,28 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
-    /** Navigate only when the action synchronously removed a listed row. */
+    /**
+     * Navigate only when the action synchronously removed a listed row. A bot
+     * or task takes its subtasks with it, so each of their groups closes too:
+     * a reader in one of them leaves with the row, not when the host answers.
+     */
     const groupCloseRun = <Answer>(
         groupId: HappyAgentGroupId | undefined,
         act: () => Promise<Answer>,
     ): Promise<Answer> => {
         if (groupId === undefined) return act();
         const listed = groupRowListed(groupId);
+        const snapshot = list.get();
+        const root = [...snapshot.bots, ...snapshot.tasks].find(
+            (entry) => entry.workspaceId === groupId,
+        );
+        const subtaskGroupIds = root
+            ? happyAgentBotSubtasks([root]).map((subtask) => subtask.workspaceId)
+            : [];
         const answer = act();
-        if (listed && !groupRowListed(groupId)) output({ type: "groupCloseRequested", groupId });
+        if (listed && !groupRowListed(groupId))
+            for (const closedId of [groupId, ...subtaskGroupIds])
+                output({ type: "groupCloseRequested", groupId: closedId });
         return answer;
     };
 
@@ -8699,9 +8712,12 @@ export function happyAgentWorkspaceStoreCreate(
         }
         // An archived task stays addressable: its row leaves the sidebar, but a
         // reader with it open keeps reading it. One they archived themselves
-        // from here is closed, the way leaving one is.
+        // from here is closed, the way leaving one is, and so is a draft
+        // wherever it was archived: archiving a draft discards it, and there
+        // is no conversation in it left to read.
         for (const task of listSnapshot.tasksArchived)
-            if (!tasksArchivedHere.has(task.id)) listedIds.add(task.workspaceId);
+            if (!tasksArchivedHere.has(task.id) && task.draft !== true)
+                listedIds.add(task.workspaceId);
         for (const subtask of happyAgentBotSubtasks([...listSnapshot.bots, ...listSnapshot.tasks]))
             listedIds.add(subtask.workspaceId);
         // Removed means it was here and is not any more. A group the host has
@@ -10918,7 +10934,10 @@ export function happyAgentWorkspaceStoreCreate(
         taskDelete: (taskId) =>
             disposed || !client.privateTasksSupported()
                 ? Promise.resolve(false)
-                : list.taskDelete(taskId),
+                : groupCloseRun(
+                      list.get().tasks.find((task) => task.id === taskId)?.workspaceId,
+                      () => list.taskDelete(taskId),
+                  ),
         taskLayoutUpdate: (taskId, layout) => list.taskLayoutUpdate(taskId, layout),
         subtaskLayoutUpdate: (sessionId, layout) => list.subtaskLayoutUpdate(sessionId, layout),
         taskFileOpen(chatId, groupId, path, kind, selection) {
