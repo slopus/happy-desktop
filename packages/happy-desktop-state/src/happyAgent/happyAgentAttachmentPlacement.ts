@@ -3,6 +3,7 @@ import { UserError } from "../types.js";
 import type { HappyAgentHostServices } from "./happyAgentHostServices.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import type { HappyCloudFileBlock } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 const MIB = 1024 * 1024;
 
@@ -72,11 +73,11 @@ function uploadAnswerRead(value: unknown): UploadAnswer {
     }
     const received = answer?.upload?.received;
     if (!Array.isArray(received))
-        throw new UserError("The server didn't accept the file.", "attachment_failed");
+        throw new UserError(t().desktop.attachments.notAccepted, "attachment_failed");
     return {
         received: received.map((range: { readonly start?: unknown; readonly end?: unknown }) => {
             if (typeof range?.start !== "number" || typeof range.end !== "number")
-                throw new UserError("The server didn't accept the file.", "attachment_failed");
+                throw new UserError(t().desktop.attachments.notAccepted, "attachment_failed");
             return [range.start, range.end] as const;
         }),
     };
@@ -156,10 +157,7 @@ export function happyAgentAttachmentPlacementCreate(
         attachmentSourceReachable: () => Promise.resolve(false),
         attachmentWrite: () =>
             Promise.reject(
-                new UserError(
-                    "Files can be attached only in a Happy Cloud chat that already exists.",
-                    "attachment_unsupported",
-                ),
+                new UserError(t().desktop.attachments.cloudChatOnly, "attachment_unsupported"),
             ),
         attachmentUpload: (agentId, attachment) =>
             happyCloudAttachmentUpload(cloudRequest, agentId, attachment),
@@ -171,7 +169,7 @@ export function happyAgentAttachmentPlacementCreate(
                 { accept: "*/*" },
             );
             if (!(bytes instanceof Blob))
-                throw new UserError("The server didn't send the file.", "attachment_failed");
+                throw new UserError(t().desktop.attachments.notSent, "attachment_failed");
             return bytes;
         },
     };
@@ -180,7 +178,7 @@ export function happyAgentAttachmentPlacementCreate(
 export function happyCloudAttachmentValidate(attachment: HappyCloudAttachmentFile): void {
     if (attachment.size > HAPPY_CLOUD_ATTACHMENT_MAX_BYTES)
         throw new UserError(
-            `${attachment.name} is too large to attach. Files can be at most 500 MB.`,
+            t().desktop.attachments.fileTooLarge({ name: attachment.name }),
             "attachment_too_large",
         );
     if (
@@ -188,11 +186,11 @@ export function happyCloudAttachmentValidate(attachment: HappyCloudAttachmentFil
         attachment.size > HAPPY_CLOUD_ATTACHMENT_IMAGE_MAX_BYTES
     )
         throw new UserError(
-            `${attachment.name} is too large to attach. Photos can be at most 50 MB.`,
+            t().desktop.attachments.photoTooLarge({ name: attachment.name }),
             "attachment_too_large",
         );
     if (attachment.file.size !== attachment.size)
-        throw new UserError("This attachment changed. Attach it again.", "attachment_failed");
+        throw new UserError(t().desktop.attachments.changed, "attachment_failed");
 }
 
 /** Shared by direct attachment placement and the durable Cloud message worker. */
@@ -217,7 +215,7 @@ export async function happyCloudAttachmentUpload(
             ),
         );
         if (!("attachment" in answer))
-            throw new UserError("The server didn't accept the file.", "attachment_failed");
+            throw new UserError(t().desktop.attachments.notAccepted, "attachment_failed");
         return attachmentBlock(answer.attachment, attachment.name);
     }
     const digest = await fileDigest(attachment.file, signal);
@@ -234,7 +232,7 @@ export async function happyCloudAttachmentUpload(
     while (!("attachment" in answer)) {
         const range = chunkNext(answer.received, total);
         if (range === undefined)
-            throw new UserError("The server didn't accept the file.", "attachment_failed");
+            throw new UserError(t().desktop.attachments.notAccepted, "attachment_failed");
         const [from, to] = range;
         answer = await put(
             attachment.file.slice(from, to + 1),

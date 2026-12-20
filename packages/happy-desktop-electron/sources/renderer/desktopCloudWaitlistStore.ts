@@ -1,6 +1,7 @@
 import type { AppSidebarAnnouncement, AppSidebarAnnouncementStore } from "happy-desktop-app";
 import { happyCloudServerNameOf } from "../shared/happyCloud";
 import type { HappyAgentDirectoryWaitlist } from "./happyAgentDirectoryStore";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Happy Cloud's waitlist as this computer remembers it, by connection ID: the
@@ -21,8 +22,6 @@ export interface DesktopCloudWaitlistStore
 type WaitlistState = "waitlisted" | "admitted";
 
 const KEY = "happy.cloud.waitlist.v1";
-
-const BODY = "You're off the waitlist. Click to finish setting it up.";
 
 /**
  * What the sidebar's waitlist news did, by the server's connection ID, for
@@ -75,8 +74,8 @@ export function desktopCloudWaitlistStoreCreate(input: {
             return {
                 id: connectionId,
                 kind: "cloudServerReady",
-                title: `@${name} Happy Cloud server is ready for you!`,
-                body: BODY,
+                title: t().desktop.waitlist.readyTitle({ name }),
+                body: t().desktop.waitlist.readyBody,
             };
         }
         return undefined;

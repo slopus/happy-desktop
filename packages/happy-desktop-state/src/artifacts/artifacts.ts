@@ -60,6 +60,7 @@ import {
     happyAgentArtifactViewerStoreCreate,
     type HappyAgentArtifactViewerStore,
 } from "./artifactViewerStore.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * One Happy Agent's artifact surfaces. Each store is materialized on first
@@ -256,7 +257,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
             picture !== undefined &&
             happyAgentHealthCapability(deps.sync.health(), "artifactImages");
         const created = disposed
-            ? Promise.reject(new UserError("This Happy Agent is no longer connected."))
+            ? Promise.reject(new UserError(t().desktop.general.agentNoLongerConnected))
             : (pictured
                   ? base64Of(picture).then(
                         (data) => ({ data }),

@@ -9,6 +9,7 @@ import type {
     HappyAgentWorkspaceFileBytes,
 } from "happy-desktop-state";
 import { clipboardPasteMissingRead } from "./clipboardPaste";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Where the application a project was last opened in is remembered. It holds the
@@ -70,7 +71,7 @@ function serviceUrl(
 
 async function jsonRead<Value>(response: Response): Promise<Value> {
     if (!response.ok) {
-        let message = `The desktop service request failed (${String(response.status)}).`;
+        let message = t().desktop.hostServices.requestFailed({ status: String(response.status) });
         try {
             const body = (await response.json()) as { readonly error?: unknown };
             if (typeof body.error === "string" && body.error.length > 0) message = body.error;
@@ -164,7 +165,7 @@ function deviceBridgeStateFollow(
         handlers.failed(
             error instanceof Error && error.message.length > 0
                 ? error.message
-                : "The desktop app did not report its bridges.",
+                : t().desktop.hostServices.bridgesMissing,
         );
         retry = setTimeout(() => void follow(), BRIDGE_EVENTS_RETRY_MS);
     };
@@ -180,7 +181,7 @@ function deviceBridgeStateFollow(
             }
             if (!response.ok || !response.body) {
                 await jsonRead<unknown>(response);
-                throw new Error("The desktop app did not report its bridges.");
+                throw new Error(t().desktop.hostServices.bridgesMissing);
             }
             const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
             let pending = "";
@@ -201,7 +202,7 @@ function deviceBridgeStateFollow(
                         handlers.stateReceived(JSON.parse(data) as HappyAgentDeviceBridgeHostState);
                 }
             }
-            throw new Error("The desktop app stopped reporting its bridges.");
+            throw new Error(t().desktop.hostServices.bridgesStopped);
         } catch (error) {
             failure(error);
         }

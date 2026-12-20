@@ -13,12 +13,11 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
+import { t } from "happy-desktop-i18n";
 
 /** How often an offline computer is asked again whether it is back. */
 const OFFLINE_DELAY_MS = 10_000;
 const RECONNECT_DELAY_MS = 5000;
-
-const UNREACHABLE = "The computer could not be reached. Connection retries automatically.";
 
 /** A field that is not what the sample's contract says, which makes the whole sample unreadable. */
 class SampleUnreadable extends Error {}
@@ -240,7 +239,7 @@ export function happyAgentComputerMonitorStoreCreate(deps: {
             try {
                 const answer = await answerWithin(deps.request("GET", path), signal);
                 if (answer === TIMED_OUT)
-                    return unavailable("reconnecting", UNREACHABLE, {
+                    return unavailable("reconnecting", t().desktop.computerMonitor.unreachable, {
                         kind: "timer",
                         ms: RECONNECT_DELAY_MS,
                     });
@@ -249,7 +248,7 @@ export function happyAgentComputerMonitorStoreCreate(deps: {
                 if (error instanceof SampleUnreadable)
                     return unavailable(
                         "reconnecting",
-                        "Happy Cloud sent a sample this version of Happy can't read. It retries automatically.",
+                        t().desktop.computerMonitor.sampleUnreadable,
                         { kind: "timer", ms: RECONNECT_DELAY_MS },
                     );
                 const status = error instanceof HappyCloudRequestRefusal ? error.status : undefined;
@@ -259,7 +258,7 @@ export function happyAgentComputerMonitorStoreCreate(deps: {
                 if (status === 409)
                     return unavailable("offline", null, { kind: "timer", ms: OFFLINE_DELAY_MS });
                 if (status === 501) return unavailable("unsupported", null, { kind: "stop" });
-                return unavailable("reconnecting", UNREACHABLE, {
+                return unavailable("reconnecting", t().desktop.computerMonitor.unreachable, {
                     kind: "timer",
                     ms: RECONNECT_DELAY_MS,
                 });

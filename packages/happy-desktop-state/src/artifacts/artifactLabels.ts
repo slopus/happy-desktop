@@ -3,6 +3,7 @@ import type {
     HappyAgentArtifactSource,
     HappyAgentArtifactType,
 } from "./artifactTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * What the window already knows the places and people of one Happy Agent as.
@@ -16,7 +17,7 @@ export interface HappyAgentArtifactNames {
     readonly workspace?: (workspaceId: string) => string | undefined;
     /** A conversation's title. */
     readonly agent?: (agentId: string) => string | undefined;
-    /** A person's name; the reader's own id may answer "You". */
+    /** A person's name; the reader's own id may answer t().desktop.artifactLabels.you. */
     readonly user?: (userId: string) => string | undefined;
 }
 
@@ -25,25 +26,30 @@ export function happyAgentArtifactSourceLabel(
     source: HappyAgentArtifactSource | null,
     names: HappyAgentArtifactNames,
 ): string {
-    if (source === null) return "Outside a chat";
+    if (source === null) return t().desktop.artifactLabels.outsideChat;
     switch (source.kind) {
         case "bot":
-            return names.bot?.(source.botId) ?? "A bot";
+            return names.bot?.(source.botId) ?? t().desktop.artifactLabels.aBot;
         case "task":
-            return names.task?.(source.taskId) ?? "A task";
+            return names.task?.(source.taskId) ?? t().desktop.artifactLabels.aTask;
         case "project":
-            return names.project?.(source.projectId) ?? "A project";
+            return names.project?.(source.projectId) ?? t().desktop.artifactLabels.aProject;
         case "workspace": {
             const project = names.project?.(source.projectId);
             const workspace = names.workspace?.(source.workspaceId);
             if (project !== undefined && workspace !== undefined)
                 return `${project} / ${workspace}`;
-            return workspace ?? (project === undefined ? "A workspace" : `${project} / workspace`);
+            return (
+                workspace ??
+                (project === undefined
+                    ? t().desktop.artifactLabels.aWorkspace
+                    : t().desktop.artifactLabels.projectWorkspace({ project }))
+            );
         }
         case "agent":
-            return names.agent?.(source.agentId) ?? "A conversation";
+            return names.agent?.(source.agentId) ?? t().desktop.artifactLabels.aConversation;
         case "unknown":
-            return "Elsewhere";
+            return t().desktop.artifactLabels.elsewhere;
     }
 }
 
@@ -57,14 +63,14 @@ export function happyAgentArtifactAuthorLabel(
             return (
                 (author.botId === null ? undefined : names.bot?.(author.botId)) ??
                 names.agent?.(author.agentId) ??
-                "An agent"
+                t().desktop.artifactLabels.anAgent
             );
         case "user":
             // A standalone installation has one person, and it is the reader.
-            if (author.userId === null) return "You";
-            return names.user?.(author.userId) ?? "A person";
+            if (author.userId === null) return t().desktop.artifactLabels.you;
+            return names.user?.(author.userId) ?? t().desktop.artifactLabels.aPerson;
         case "unknown":
-            return "Someone";
+            return t().desktop.artifactLabels.someone;
     }
 }
 
@@ -72,26 +78,26 @@ export function happyAgentArtifactAuthorLabel(
 export function happyAgentArtifactTypeLabel(type: HappyAgentArtifactType): string {
     switch (type) {
         case "markdown":
-            return "Markdown";
+            return t().desktop.artifactLabels.markdown;
         case "html":
-            return "Web page";
+            return t().desktop.artifactLabels.webPage;
         case "image":
-            return "Image";
+            return t().desktop.artifactLabels.image;
         case "image_series":
-            return "Image series";
+            return t().desktop.artifactLabels.imageSeries;
         case "video":
-            return "Video";
+            return t().desktop.artifactLabels.video;
         case "document":
-            return "File";
+            return t().desktop.artifactLabels.file;
         case "rich_document":
-            return "Document";
+            return t().desktop.artifactLabels.document;
         case "todo":
-            return "Todo list";
+            return t().desktop.artifactLabels.todoList;
         case "calendar":
-            return "Calendar";
+            return t().desktop.artifactLabels.calendar;
         case "gen_ui":
-            return "Gen UI";
+            return t().desktop.artifactLabels.genUi;
         case "unknown":
-            return "Artifact";
+            return t().desktop.artifactLabels.artifact;
     }
 }

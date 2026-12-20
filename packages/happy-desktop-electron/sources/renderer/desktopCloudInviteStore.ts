@@ -10,6 +10,7 @@ import {
 } from "happy-desktop-state";
 import type { DesktopHappyCloud, HappyDesktopBridge } from "../shared/desktopContract";
 import { HAPPY_CLOUD_ACCOUNT_ID, happyCloudConnectionId } from "../shared/happyCloud";
+import { t } from "happy-desktop-i18n";
 
 /**
  * An invitation to a Happy Cloud server, in this window: the invite steps
@@ -140,7 +141,7 @@ export function desktopCloudInviteStoreCreate(input: {
                     return {
                         ok: false as const,
                         code: "sign_in_unavailable",
-                        message: "This version of Happy can't sign in to Happy Cloud.",
+                        message: t().desktop.cloud.versionCantSignIn,
                     };
                 const begun = await serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID);
                 if (!begun.ok) return begun;
@@ -204,7 +205,7 @@ export function desktopCloudInviteStoreCreate(input: {
                     if (shown === store.get()) joinFailed("failed");
                     return {
                         kind: "failed",
-                        message: "Happy couldn't sign out of the server saved here. Try again.",
+                        message: t().desktop.cloud.signOutFailed,
                     };
                 }
             }

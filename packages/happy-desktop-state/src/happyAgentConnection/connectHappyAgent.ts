@@ -161,6 +161,7 @@ import { sidebarReadAheadOrder, type SidebarReadAheadRows } from "./types.js";
 import type { HappyAgentGenUiConversationActions } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentArtifactHistoryReadsCreate } from "../artifacts/artifactHistoryRead.js";
 import { linkPreviewReadsCreate } from "../linkPreviews/linkPreviewsStore.js";
+import { t } from "happy-desktop-i18n";
 
 const INITIAL_RECONNECT_MS = 250;
 const MAXIMUM_RECONNECT_MS = 5_000;
@@ -190,7 +191,7 @@ const UPDATE_SLICE_MS = 8;
 const QUIET_AGENT_PUBLISH_MS = 1_000;
 
 /** Why a Happy Cloud server refuses project and workspace actions it has no routes for. */
-const HAPPY_CLOUD_NO_PROJECTS = "Happy Cloud has no projects or workspaces.";
+const happyCloudNoProjects = (): string => t().desktop.task.cloudNoProjects;
 
 /**
  * The desktop bootstrap as a current daemon serves it: beside the owners and their active
@@ -733,8 +734,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             else resolve();
             queueMicrotask(() => sendAcceptance.delete(id));
         };
-        const aborted = () =>
-            finish(new Error("The connection ended before message acceptance was confirmed."));
+        const aborted = () => finish(new Error(t().desktop.task.endedBeforeAcceptance));
         rootController.signal.addEventListener("abort", aborted, { once: true });
         return { accept: () => finish(), reject: (error: Error) => finish(error) };
     };
@@ -5430,7 +5430,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         reportMutationFailure(
                             action,
                             mutationId,
-                            timedOut ? new Error("The agent did not answer in time.") : error,
+                            timedOut ? new Error(t().desktop.task.agentNoAnswer) : error,
                             sessionId,
                         );
                     }
@@ -5500,7 +5500,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const taskArchivalSet = (taskId: string, archived: boolean): string => {
         const mutationId = nextId();
         const action = archived ? "archive_task" : "unarchive_task";
-        const verb = archived ? "archive" : "unarchive";
+        const verb = archived ? ("archive" as const) : ("unarchive" as const);
         return mutation(
             action,
             mutationId,
@@ -5515,15 +5515,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 } catch (error) {
                     if (error instanceof HappyAgentApiError && error.status === 403)
                         throw new Error(
-                            `You can’t ${verb} “${task.name}”. Only its owner or the team owner can.`,
+                            t().desktop.task.archiveForbidden({ verb, name: task.name }),
                         );
                     if (error instanceof HappyAgentApiError && error.status === 409) {
                         // The version moved under us; read the task again so a
                         // second try is made against what the host now holds.
                         taskRefetch(taskId);
-                        throw new Error(
-                            `“${task.name}” changed while you were looking at it. Try again.`,
-                        );
+                        throw new Error(t().desktop.task.changedWhileLooking({ name: task.name }));
                     }
                     throw error;
                 }
@@ -5559,14 +5557,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     );
                 } catch (error) {
                     if (error instanceof HappyAgentApiError && error.code === "private_is_final")
-                        throw new Error(`“${task.name}” is private for good once it has started.`);
+                        throw new Error(t().desktop.task.privateIsFinal({ name: task.name }));
                     if (error instanceof HappyAgentApiError && error.status === 403)
-                        throw new Error(`Only the owner of “${task.name}” can change its privacy.`);
+                        throw new Error(t().desktop.task.privacyOwnerOnly({ name: task.name }));
                     if (error instanceof HappyAgentApiError && error.status === 409) {
                         taskRefetch(taskId);
-                        throw new Error(
-                            `“${task.name}” changed while you were looking at it. Try again.`,
-                        );
+                        throw new Error(t().desktop.task.changedWhileLooking({ name: task.name }));
                     }
                     throw error;
                 }
@@ -5587,11 +5583,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const draftSave = (sessionId: string, save: DraftSave): string => {
         if (writesHeld()) {
             if (save.confirmation) {
-                save.confirmation.finish(
-                    new Error(
-                        "Happy isn't connected to this Happy Agent right now, or it is updating. Try again once it reconnects.",
-                    ),
-                );
+                save.confirmation.finish(new Error(t().desktop.connection.notConnectedOrUpdating));
                 return save.mutationId;
             }
             heldDraftSaves.set(sessionId, save);
@@ -5664,7 +5656,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (cloudDrafts && !save.confirmation)
                     background(cloudDrafts.clear(sessionId, save.updatedAt));
                 if (draftRevisions.get(sessionId) !== save.revision) {
-                    save.confirmation?.finish(new Error("The draft changed. Try again."));
+                    save.confirmation?.finish(new Error(t().desktop.draft.changed));
                     return;
                 }
                 draftRevisions.delete(sessionId);
@@ -5675,21 +5667,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     save.confirmation &&
                     (agentDrafts.get(sessionId)?.updatedAt ?? 0) > save.updatedAt
                 ) {
-                    save.confirmation.finish(new Error("The draft changed. Try again."));
+                    save.confirmation.finish(new Error(t().desktop.draft.changed));
                     return;
                 }
                 replaceDraft(sessionId, saved);
                 save.confirmation?.finish(
-                    deepEqual(saved, save.draft)
-                        ? undefined
-                        : new Error("The draft changed. Try again."),
+                    deepEqual(saved, save.draft) ? undefined : new Error(t().desktop.draft.changed),
                 );
             },
             (error) => {
                 save.confirmation?.finish(
-                    error instanceof Error
-                        ? error
-                        : new Error("The draft could not be saved. Try again."),
+                    error instanceof Error ? error : new Error(t().desktop.draft.saveFailed),
                 );
                 if (account?.aborted) return false;
                 if (draftRevisions.get(sessionId) !== save.revision) return !happyCloud;
@@ -5971,7 +5959,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             draftRevisions.clear();
             agentDrafts.clear();
             for (const acceptance of cloudAcceptances.values())
-                acceptance.reject(new UserError("The Cloud session changed."));
+                acceptance.reject(new UserError(t().desktop.cloudMessages.sessionChanged));
         }
         outbox = undefined;
         cloudInstance = undefined;
@@ -5985,17 +5973,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     ) =>
         new Promise<TaskResponse>((resolve, reject) => {
             if (!outbox) {
-                reject(new UserError("Your Cloud account is still connecting."));
+                reject(new UserError(t().desktop.cloudMessages.stillConnecting));
                 return;
             }
             cloudTasks.set(item.id, { resolve, reject });
             void queued?.catch(() => {
                 cloudTasks.delete(item.id);
-                reject(
-                    new UserError(
-                        "This task could not be saved on this device. Check available storage.",
-                    ),
-                );
+                reject(new UserError(t().desktop.cloudMessages.taskNotSaved));
             });
         });
     const cloudEcho = (entry: SessionEntry, item: CloudOutgoing) => {
@@ -6062,7 +6046,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             ...(journal ? { journal } : {}),
             ...(options.cloudNetworkEvent ? { event: options.cloudNetworkEvent } : {}),
             upload(agentId, file, signal) {
-                if (!cloudRequest) throw new UserError("Cloud is not connected.");
+                if (!cloudRequest) throw new UserError(t().desktop.cloudMessages.notConnected);
                 // The 15s message deadline starts after file transfer. A single
                 // 8 MiB chunk can take longer on a slow connection.
                 return happyCloudAttachmentUpload(
@@ -6108,7 +6092,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     return { kind: "task", response: taskCheck(item, response) };
                 }
                 const blocks = item.uploads?.map((upload) => {
-                    if (!upload.uploaded) throw new UserError("A file has not finished uploading.");
+                    if (!upload.uploaded)
+                        throw new UserError(t().desktop.cloudMessages.uploadUnfinished);
                     return upload.uploaded.block;
                 });
                 const request = blocks?.length
@@ -6193,7 +6178,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             cloudMessageRemove(
                                 item.agentId,
                                 item.id,
-                                new UserError("Message removed in another window."),
+                                new UserError(t().desktop.cloudMessages.removedElsewhere),
                             );
                     });
             },
@@ -6220,7 +6205,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 cloudAcceptances.delete(item.id);
             },
             refused(item) {
-                cloudMessageRemove(item.agentId, item.id, new UserError("Message discarded."));
+                cloudMessageRemove(
+                    item.agentId,
+                    item.id,
+                    new UserError(t().desktop.cloudMessages.discarded),
+                );
             },
         });
         cloudDrafts = journal?.drafts;
@@ -6270,7 +6259,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     ): Promise<TaskResponse> => {
         const request = cloudRequest;
         if (!request || config === undefined)
-            throw new UserError("Your Cloud account is still connecting.");
+            throw new UserError(t().desktop.cloudMessages.stillConnecting);
         const body = {
             id: taskId,
             agentId,
@@ -6291,7 +6280,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             ),
         )) as Partial<TaskResponse> | null;
         if (!answer?.task || answer.task.id !== taskId || answer.task.agent?.id !== agentId)
-            throw new UserError("The server did not start this card's chat as asked.");
+            throw new UserError(t().desktop.cloudMessages.cardChatNotStarted);
         return { task: answer.task, membership: answer.membership ?? null };
     };
 
@@ -6694,7 +6683,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         projects: {
             async add(path, addOptions = {}) {
-                if (happyCloud) throw new UserError(HAPPY_CLOUD_NO_PROJECTS);
+                if (happyCloud) throw new UserError(happyCloudNoProjects());
                 try {
                     const response = await client.registerProject(
                         {
@@ -6757,7 +6746,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     projectId,
                     () =>
                         happyCloud
-                            ? Promise.reject(new UserError(HAPPY_CLOUD_NO_PROJECTS))
+                            ? Promise.reject(new UserError(happyCloudNoProjects()))
                             : client.cloneProject(
                                   {
                                       name: input.name,
@@ -6775,7 +6764,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const workspaceId = nextId();
             if (happyCloud)
                 return mutation("create_workspace", workspaceId, () =>
-                    Promise.reject(new UserError(HAPPY_CLOUD_NO_PROJECTS)),
+                    Promise.reject(new UserError(happyCloudNoProjects())),
                 );
             const project = groupsStore
                 .getState()
@@ -7044,9 +7033,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             const input = typeof message === "string" ? { text: message } : message;
             if (happyCloud && !outbox) {
-                const error = new UserError(
-                    "Your Cloud account is still connecting. Try again shortly.",
-                );
+                const error = new UserError(t().desktop.cloudMessages.stillConnectingShortly);
                 acceptance.reject(error);
                 throw error;
             }
@@ -7150,9 +7137,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         request,
                     })
                     .catch(() => {
-                        const error = new UserError(
-                            "This message could not be saved on this device. Check available storage and try again.",
-                        );
+                        const error = new UserError(t().desktop.cloudMessages.messageNotSaved);
                         cloudMessageRemove(sessionId, mutationId, error);
                         throw error;
                     });
@@ -7185,9 +7170,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         current.messages.delete(mutationId);
                         publishSession(current);
                         acceptance.reject(
-                            new MessageRefusedError(
-                                "The message was not accepted. Your local draft is retained.",
-                            ),
+                            new MessageRefusedError(t().desktop.cloudMessages.messageRefused),
                         );
                         return true;
                     }
@@ -7196,9 +7179,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     // into a visible failure.
                     if (message === undefined)
                         acceptance.reject(
-                            new Error(
-                                "Message acceptance could not be confirmed. Check the conversation before retrying.",
-                            ),
+                            new Error(t().desktop.cloudMessages.acceptanceUnconfirmed),
                         );
                     else acceptance.accept();
                     return message === undefined;
@@ -7581,21 +7562,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             return draftSave(sessionId, save);
         },
         async draftAppendConfirmed(sessionId, text, updatedAt) {
-            if (writesHeld())
-                throw new Error(
-                    "Happy isn't connected to this Happy Agent right now, or it is updating. Try again once it reconnects.",
-                );
+            if (writesHeld()) throw new Error(t().desktop.connection.notConnectedOrUpdating);
             if (draftRevisions.has(sessionId))
-                throw new Error("The Chief of Staff draft is still saving. Try again.");
+                throw new Error(t().desktop.draft.chiefOfStaffSaving);
             const previous = agentDrafts.get(sessionId);
             const bootstrap = await client.getAgentBootstrap(sessionId, {
                 signal: deadlineSignal(),
             });
-            if (closed || writesHeld()) throw new Error("This Happy Agent is no longer available.");
-            if (bootstrap.agent.archivedAt !== null) throw new Error("Chief of Staff is archived.");
+            if (closed || writesHeld()) throw new Error(t().desktop.connection.agentUnavailable);
+            if (bootstrap.agent.archivedAt !== null)
+                throw new Error(t().desktop.connection.chiefOfStaffArchived);
             // A local edit during the read must never be replaced by its answer.
             if (draftRevisions.has(sessionId) || agentDrafts.get(sessionId) !== previous)
-                throw new Error("The draft changed. Try again.");
+                throw new Error(t().desktop.draft.changed);
             const previousDraft = bootstrap.draft;
             replaceDraft(sessionId, previousDraft);
             const existing = previousDraft.value?.text ?? "";
@@ -7633,8 +7612,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     if (error) reject(error);
                     else resolve();
                 };
-                const aborted = () =>
-                    finish(new Error("The connection ended before the draft save was confirmed."));
+                const aborted = () => finish(new Error(t().desktop.draft.endedBeforeSave));
                 rootController.signal.addEventListener("abort", aborted, { once: true });
                 draftSave(sessionId, {
                     draft,
@@ -8020,7 +7998,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         if (error instanceof HappyAgentApiError && error.status === 409) {
                             taskRefetch(taskId);
                             throw new Error(
-                                `“${task.name}” changed while you were renaming it. Try again.`,
+                                t().desktop.task.changedWhileRenaming({ name: task.name }),
                             );
                         }
                         throw error;
@@ -8045,14 +8023,22 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 mutationId,
                 async () => {
                     const name = taskOf(taskId)?.name;
-                    const named = name === undefined ? "This task" : `“${name}”`;
+
                     try {
                         await client.deleteTask(taskId, { signal: deadlineSignal() });
                     } catch (error) {
                         if (error instanceof HappyAgentApiError && error.code === "not_private")
-                            throw new Error(`${named} isn’t private, so it can’t be deleted.`);
+                            throw new Error(
+                                name === undefined
+                                    ? t().desktop.task.deleteNotPrivate
+                                    : t().desktop.task.deleteNotPrivateNamed({ name }),
+                            );
                         if (error instanceof HappyAgentApiError && error.status === 403)
-                            throw new Error(`Only the owner of ${named} can delete it.`);
+                            throw new Error(
+                                name === undefined
+                                    ? t().desktop.task.deleteOwnerOnly
+                                    : t().desktop.task.deleteOwnerOnlyNamed({ name }),
+                            );
                         throw error;
                     }
                 },

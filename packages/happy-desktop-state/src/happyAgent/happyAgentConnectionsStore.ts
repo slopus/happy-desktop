@@ -1,6 +1,7 @@
 import type { ConnectionListResponse, HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentConnectionItem {
     readonly id: string;
@@ -304,7 +305,9 @@ export function happyAgentConnectionsStoreCreate(
                     if (!request.signal.aborted)
                         publish({
                             ...snapshot,
-                            reorderError: `Could not reorder connections: ${error instanceof Error ? error.message : String(error)}`,
+                            reorderError: t().desktop.connections.reorderFailed({
+                                error: error instanceof Error ? error.message : String(error),
+                            }),
                         });
                 })
                 .finally(() => {

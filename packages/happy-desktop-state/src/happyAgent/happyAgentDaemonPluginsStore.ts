@@ -16,6 +16,7 @@ import type {
     HappyAgentPluginsStore,
 } from "./happyAgentPluginsStore.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentDaemonPluginsStoreDeps {
     readonly client: Pick<
@@ -38,7 +39,7 @@ const EMPTY: HappyAgentPluginsSnapshot = {
 /** How long a failed read waits before it is tried again while the list is watched. */
 const RETRY_MS = 4_000;
 const PLUGIN_EVENTS = ["plugins.updated"] as const;
-const NO_SIGN_IN = "Plugins on this machine have no sign-in.";
+
 const STATUS: Record<PluginInstallationStatus, HappyAgentPluginInstallationStatus> = {
     installing: "installing",
     installed: "active",
@@ -102,7 +103,7 @@ function pluginProject(entry: AvailablePlugin): HappyAgentPlugin {
         sharing: null,
         installRefusal: entry.installable
             ? null
-            : (entry.reason ?? "This machine can't install this version."),
+            : (entry.reason ?? t().desktop.machinePlugins.cantInstallVersion),
         catalog: entry.source,
         // The machine's installations set it once both are read.
         install: { state: "notInstalled", installationId: null },
@@ -284,7 +285,7 @@ export function happyAgentDaemonPluginsStoreCreate(
 
     /** Runs one write, then reads both lists again whether it succeeded or not. */
     const write = async <T>(send: () => Promise<T>): Promise<T> => {
-        if (disposed) throw new UserError("This Happy Agent connection is closed.");
+        if (disposed) throw new UserError(t().desktop.connection.closed);
         try {
             return await send();
         } catch (error) {
@@ -314,7 +315,7 @@ export function happyAgentDaemonPluginsStoreCreate(
         pluginInstall: (pluginId) =>
             write(async () => {
                 const entry = catalog.get(pluginId);
-                if (!entry) throw new UserError("This plugin is no longer offered.");
+                if (!entry) throw new UserError(t().desktop.machinePlugins.noLongerOffered);
                 const answer = await deps.client.installPlugin({
                     ...entry,
                     mutationId: globalThis.crypto.randomUUID(),
@@ -332,17 +333,20 @@ export function happyAgentDaemonPluginsStoreCreate(
                     throw error;
                 }
             }),
-        installationConfigure: () => Promise.reject(new UserError(NO_SIGN_IN)),
-        installationConnect: () => Promise.reject(new UserError(NO_SIGN_IN)),
-        installationDisconnect: () => Promise.reject(new UserError(NO_SIGN_IN)),
+        installationConfigure: () =>
+            Promise.reject(new UserError(t().desktop.machinePlugins.noSignIn)),
+        installationConnect: () =>
+            Promise.reject(new UserError(t().desktop.machinePlugins.noSignIn)),
+        installationDisconnect: () =>
+            Promise.reject(new UserError(t().desktop.machinePlugins.noSignIn)),
         installationEnabledUpdate: () =>
-            Promise.reject(new UserError("A machine's plugins have no server-wide switch.")),
+            Promise.reject(new UserError(t().desktop.machinePlugins.noServerSwitch)),
         installationLabelUpdate: () =>
-            Promise.reject(new UserError("A machine's plugins have no label.")),
+            Promise.reject(new UserError(t().desktop.machinePlugins.noLabel)),
         installationDefaultToolsUpdate: () =>
-            Promise.reject(new UserError("A machine's plugins have no default tools.")),
+            Promise.reject(new UserError(t().desktop.machinePlugins.noDefaultTools)),
         installationDefaultToolGroupsUpdate: () =>
-            Promise.reject(new UserError("A machine's plugins have no default tools.")),
+            Promise.reject(new UserError(t().desktop.machinePlugins.noDefaultTools)),
         [Symbol.dispose]() {
             disposed = true;
             stop();

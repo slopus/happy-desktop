@@ -2,6 +2,7 @@ import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { UserError } from "../types.js";
+import { t } from "happy-desktop-i18n";
 
 const version = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 const date = Type.Integer({ minimum: 0, maximum: 8_640_000_000_000_000 });
@@ -61,7 +62,7 @@ export interface HappyAgentSubscriptionsSnapshot {
 
 export async function subscriptionsRead(request: HappyCloudRequest, signal: AbortSignal) {
     const response = await request("GET", path, undefined, undefined, signal);
-    if (!Value.Check(list, response)) throw new UserError("Happy couldn't read subscriptions.");
+    if (!Value.Check(list, response)) throw new UserError(t().desktop.subscriptions.unreadable);
     return response.subscriptions;
 }
 
@@ -97,6 +98,6 @@ export async function subscriptionChangeSend(
                 };
     const response = await request("PUT", `${path}/${encodeURIComponent(row.id)}`, body);
     if (!Value.Check(result, response) || response.subscription.id !== row.id)
-        throw new UserError("Happy couldn't confirm the subscription change.");
+        throw new UserError(t().desktop.subscriptions.unconfirmed);
     return response.subscription;
 }

@@ -9,6 +9,7 @@ import { UserError } from "../types.js";
 import { happyAgentActionFailed, happyAgentUserError } from "./happyAgentSupport.js";
 import type { HappyAgentGroupId, HappyAgentSessionId } from "./happyAgentTypes.js";
 import type { HappyAgentFileLineRange } from "./happyAgentWorkspaceStore.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Whose folder a file link names: an agent's, which is the workspace
@@ -63,7 +64,8 @@ export function happyAgentFileLinkParse(url: string): HappyAgentFileLink | undef
 export const HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL =
     "This file belongs to another workspace, so it opens read-only.";
 
-const FILE_LINK_OFFLINE = "Happy isn't connected right now, so the file could not be read.";
+/** The same refusal in the window's language, as it is shown. */
+export const happyAgentFileLinkReadOnlyRefusal = (): string => t().desktop.fileLink.readOnly;
 
 /**
  * A failed request restated as the reader's reason. `missing` is what a `404`
@@ -72,11 +74,12 @@ const FILE_LINK_OFFLINE = "Happy isn't connected right now, so the file could no
  */
 function fileLinkFailure(error: unknown, missing: string): UserError {
     const result = happyAgentActionFailed(error);
-    if (!result.ok && result.failure === "offline") return new UserError(FILE_LINK_OFFLINE);
+    if (!result.ok && result.failure === "offline")
+        return new UserError(t().desktop.fileLink.offline);
     if (error instanceof HappyAgentApiError) {
         if (error.status === 404) return new UserError(missing, error.code ?? undefined, error);
         if (error.code === "not_initialized")
-            return new UserError("That workspace is still being prepared.", error.code, error);
+            return new UserError(t().desktop.fileLink.stillPreparing, error.code, error);
     }
     return happyAgentUserError(error);
 }
@@ -101,16 +104,16 @@ export async function happyAgentFileLinkWorkspaceResolve(
     cloudConversationOf?: (agent: Agent) => string,
 ): Promise<HappyAgentGroupId> {
     if (cloudConversationOf !== undefined && target.type !== "agent")
-        throw new UserError("Happy Cloud has no workspaces to read a file from.");
+        throw new UserError(t().desktop.fileLink.cloudNoWorkspaces);
     let workspaceId: string;
     if (target.type === "agent") {
         let agent;
         try {
             agent = (await client.getAgent(target.agentId)).agent;
         } catch (error) {
-            throw fileLinkFailure(error, "That agent does not exist on this Happy Agent.");
+            throw fileLinkFailure(error, t().desktop.fileLink.agentMissing);
         }
-        if (agentArchived(agent)) throw new UserError("That agent has been archived.");
+        if (agentArchived(agent)) throw new UserError(t().desktop.fileLink.agentArchived);
         if (cloudConversationOf !== undefined)
             return cloudConversationOf(agent) as HappyAgentGroupId;
         workspaceId = agent.workspaceId;
@@ -121,13 +124,13 @@ export async function happyAgentFileLinkWorkspaceResolve(
     try {
         workspace = (await client.getWorkspace(workspaceId)).workspace;
     } catch (error) {
-        throw fileLinkFailure(error, "That workspace does not exist on this Happy Agent.");
+        throw fileLinkFailure(error, t().desktop.fileLink.workspaceMissing);
     }
-    if (workspace.status !== "active") throw new UserError("That workspace has been archived.");
+    if (workspace.status !== "active") throw new UserError(t().desktop.fileLink.workspaceArchived);
     if (workspace.initialization.status === "initializing")
-        throw new UserError("That workspace is still being prepared.");
+        throw new UserError(t().desktop.fileLink.stillPreparing);
     if (workspace.initialization.status === "failed")
-        throw new UserError("That workspace could not be created, so it has no files to show.");
+        throw new UserError(t().desktop.fileLink.workspaceFailed);
     return workspaceId as HappyAgentGroupId;
 }
 
@@ -136,5 +139,5 @@ export async function happyAgentFileLinkWorkspaceResolve(
  * `404` there can only be the file, so it says so.
  */
 export function happyAgentFileLinkReadFailure(error: unknown): UserError {
-    return fileLinkFailure(error, "That workspace has no such file.");
+    return fileLinkFailure(error, t().desktop.fileLink.noSuchFile);
 }

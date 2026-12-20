@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 /*
  * Happy Cloud's onboarding chat, as the account API serves it: the one typed
  * module that knows its wire shapes. The shell holds the account's bearer and
@@ -207,7 +208,6 @@ export type HappyCloudOnboardingChatResult<T> =
     | { readonly ok: true; readonly value: T }
     | { readonly ok: false; readonly problem: HappyCloudOnboardingChatProblem };
 
-const UNREACHABLE = "Happy Cloud isn't reachable right now.";
 const SIGN_IN_REQUIRED = "sign_in_required";
 /** The host's codes for a call that never got an answer: the only ones worth sending again. */
 const TRANSPORT = new Set(["remote_unavailable", "unreachable", "timed_out"]);
@@ -312,7 +312,7 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
                       const id = THEME_IDS.find((id) => id === theme?.id);
                       const label = stringOf(theme?.label);
                       // A look this app does not have is left out.
-                      return id === undefined ? [] : [{ id, label: label || THEME_LABELS[id] }];
+                      return id === undefined ? [] : [{ id, label: label || themeLabel(id) }];
                   })
                 : [];
             const themes = listed.filter(
@@ -330,15 +330,21 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
 }
 
 const THEME_IDS: readonly HappyCloudOnboardingChatThemeId[] = ["system", "light", "dark"];
-const THEME_LABELS: Readonly<Record<HappyCloudOnboardingChatThemeId, string>> = {
-    system: "System",
-    light: "Light",
-    dark: "Dark",
-};
+function themeLabel(id: HappyCloudOnboardingChatThemeId): string {
+    const words = t().desktop.cloudChat;
+    switch (id) {
+        case "system":
+            return words.themeSystem;
+        case "light":
+            return words.themeLight;
+        case "dark":
+            return words.themeDark;
+    }
+}
 /** The looks offered where the server names none: the ones the theme setting keeps on every device. */
 const THEMES_DEFAULT: readonly HappyCloudOnboardingChatTheme[] = THEME_IDS.map((id) => ({
     id,
-    label: THEME_LABELS[id],
+    label: themeLabel(id),
 }));
 
 const STATUSES: readonly HappyCloudOnboardingChatStatus[] = [
@@ -408,7 +414,7 @@ function replied<T>(
 ): Result<T> {
     if (!reply.ok) {
         if (reply.code === SIGN_IN_REQUIRED) return refusal({ kind: "expired" });
-        const message = reply.message || UNREACHABLE;
+        const message = reply.message || t().desktop.cloudChat.unreachable;
         return refusal(
             TRANSPORT.has(reply.code)
                 ? { kind: "failed", cause: "network", message }
@@ -435,7 +441,7 @@ const callSafe = (
     host.call(call).catch(() => ({
         ok: false,
         code: "invalid_request",
-        message: "Happy couldn't send that to the chat.",
+        message: t().desktop.cloudChat.sendFailed,
     }));
 
 /**
@@ -446,7 +452,7 @@ const callSafe = (
 export async function happyCloudOnboardingChatCreate(
     host: HappyCloudOnboardingChatHost,
 ): Promise<Result<HappyCloudOnboardingChatServer>> {
-    const fallback = "The server couldn't be created.";
+    const fallback = t().desktop.cloud.createFailed;
     return replied(await callSafe(host, { kind: "create" }), fallback, (status, body) => {
         if (status === 200 || status === 201) return found(serverRead(objectOf(body)?.server));
         if (status === 409) return refusal({ kind: "refused", message: errorOf(body) ?? "" });
@@ -467,7 +473,7 @@ export async function happyCloudOnboardingChatRead(
         wait: Math.max(0, Math.min(HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX, Math.round(wait))),
         ...(after === undefined ? {} : { after }),
     } as const;
-    return replied(await callSafe(host, call), "The chat couldn't be read.", (status, body) =>
+    return replied(await callSafe(host, call), t().desktop.cloudChat.readFailed, (status, body) =>
         status === 200 ? found(happyCloudOnboardingChatReadParse(body)) : undefined,
     );
 }
@@ -503,27 +509,34 @@ export async function happyCloudOnboardingChatSend(
         content,
         ...(after === undefined ? {} : { after }),
     } as const;
-    return replied(await callSafe(host, call), "Your answer wasn't sent.", (status, body) => {
-        switch (status) {
-            case 200:
-                return found(sentParse(body));
-            case 404:
-                return refusal({ kind: "refused", message: "That question is no longer open." });
-            case 422:
-                return refusal({
-                    kind: "refused",
-                    message: "That answer isn't one this chat takes.",
-                });
-            case 413:
-            case 429:
-                return refusal({
-                    kind: "refused",
-                    message: "That's more than this chat takes. Try a shorter answer.",
-                });
-            default:
-                return undefined;
-        }
-    });
+    return replied(
+        await callSafe(host, call),
+        t().desktop.cloudChat.answerNotSent,
+        (status, body) => {
+            switch (status) {
+                case 200:
+                    return found(sentParse(body));
+                case 404:
+                    return refusal({
+                        kind: "refused",
+                        message: t().desktop.cloudChat.questionClosed,
+                    });
+                case 422:
+                    return refusal({
+                        kind: "refused",
+                        message: t().desktop.cloudChat.answerRefused,
+                    });
+                case 413:
+                case 429:
+                    return refusal({
+                        kind: "refused",
+                        message: t().desktop.cloudChat.answerTooLong,
+                    });
+                default:
+                    return undefined;
+            }
+        },
+    );
 }
 
 /** `POST …/onboarding-chat/complete`: the server under its real name, the same when repeated. */
@@ -533,12 +546,12 @@ export async function happyCloudOnboardingChatComplete(
 ): Promise<HappyCloudOnboardingChatResult<HappyCloudOnboardingChatServer>> {
     return replied(
         await callSafe(host, { kind: "complete", serverId }),
-        "The chat couldn't be completed.",
+        t().desktop.cloudChat.completeFailed,
         (status, body) => {
             if (status === 200) return found(serverRead(objectOf(body)?.server));
             // Not completable: final; anything else is sent again.
             if (status === 409)
-                return refusal({ kind: "refused", message: "The chat isn't ready to complete." });
+                return refusal({ kind: "refused", message: t().desktop.cloudChat.notReady });
             return undefined;
         },
     );

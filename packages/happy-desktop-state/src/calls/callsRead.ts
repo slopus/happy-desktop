@@ -18,6 +18,7 @@ import {
     type HappyCallRecordingTrack,
     type HappyCallStatus,
 } from "./callsTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * The boundary where `/v0/calls` answers become the calls' own types. A value
@@ -236,17 +237,26 @@ export function callEventTargetRead(
 }
 
 /** What a call route's refusal says to the person, by the code the server gave. */
-const REFUSALS: Readonly<Record<string, string>> = {
-    call_ended: "This call has ended.",
-    not_in_call: "You're no longer in this call.",
-    calls_unavailable: "This server doesn't offer calls.",
-    archived: "This channel is archived, so it can't have calls.",
-};
+function refusalWords(code: string): string | undefined {
+    const words = t().desktop.calls;
+    switch (code) {
+        case "call_ended":
+            return words.ended;
+        case "not_in_call":
+            return words.notInCall;
+        case "calls_unavailable":
+            return words.unavailable;
+        case "archived":
+            return words.archived;
+        default:
+            return undefined;
+    }
+}
 
 /** A call route's failure as the person reads it. */
 export function callUserError(error: unknown): UserError {
     const known = error instanceof UserError ? error : undefined;
-    const words = known?.code === undefined ? undefined : REFUSALS[known.code];
+    const words = known?.code === undefined ? undefined : refusalWords(known.code);
     return words === undefined
         ? happyAgentUserError(error)
         : new UserError(words, known?.code, error);

@@ -14,6 +14,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** An amount in a currency's smallest unit, as the server counts it. */
 export interface HappyAgentMoney {
@@ -173,6 +174,7 @@ const SUBSCRIPTIONS_LOADING: HappyAgentSubscriptionsSnapshot = { status: "loadin
 export function happyAgentMoneyExponent(currency: string): number {
     try {
         return (
+            // eslint-disable-next-line happy-i18n/no-fixed-locale -- reads the currency's minor-unit digits, the same in every locale.
             new Intl.NumberFormat("en", {
                 style: "currency",
                 currency: currency.toUpperCase(),
@@ -437,8 +439,8 @@ export function happyAgentPaymentsStoreCreate(deps: {
                         ...current,
                         status: "stale",
                         actionError: changed
-                            ? "This subscription changed. Review the latest details before trying again."
-                            : "Happy couldn't confirm the change. Check the subscription before trying again.",
+                            ? t().desktop.payments.subscriptionChanged
+                            : t().desktop.payments.changeUnconfirmed,
                     },
                 });
                 subscriptionsLoad();
@@ -626,7 +628,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
             .then((answer) => {
                 const url = textOrNull(recordOf(answer)?.url);
                 if (!url || !url.startsWith("https://"))
-                    throw new UserError("The server gave no Stripe address.");
+                    throw new UserError(t().desktop.payments.noStripeAddress);
                 if (disposed) return;
                 target.open(url);
                 done?.(answer);
@@ -690,7 +692,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
                 amount < HAPPY_AGENT_TOP_UP_MIN ||
                 amount > HAPPY_AGENT_TOP_UP_MAX
             ) {
-                set({ actionError: new UserError("A top-up can't be that amount.") });
+                set({ actionError: new UserError(t().desktop.payments.topUpInvalid) });
                 return;
             }
             if (topUpKey?.amount !== amount) topUpKey = { amount, key: crypto.randomUUID() };
@@ -730,7 +732,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
             const typed = snapshot.capDraft.trim();
             const minor = typed === "" ? null : happyAgentMoneyParse(typed, currency);
             if (minor === undefined) {
-                set({ actionError: new UserError("A cap is an amount, or empty for none.") });
+                set({ actionError: new UserError(t().desktop.payments.capInvalid) });
                 return;
             }
             const { actionError: _cleared, ...rest } = snapshot;

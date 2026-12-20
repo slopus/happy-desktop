@@ -50,6 +50,7 @@ import {
     type HappyCloudOnboardingChatStore,
 } from "../happyCloudFlow/happyCloudOnboardingChatStore.js";
 import { happyCloudOnboardingChatServerHostCreate } from "../happyCloudFlow/happyCloudOnboardingChatServerHost.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * What the setup screens say about a failed read. A Happy Cloud server that
@@ -1068,7 +1069,7 @@ export function happyAgentOnboardingStoreCreate(
                 ),
             );
             const agentId = happyAgentOnboardingChiefStarted(answer);
-            if (!agentId) throw new UserError("Happy couldn’t start your Chief of Staff.");
+            if (!agentId) throw new UserError(t().desktop.cloudOnboarding.chiefStartFailed);
             started = true;
             chiefStartKey = undefined;
             // The page stays, busy, until its conversation is open, but never
@@ -1084,7 +1085,7 @@ export function happyAgentOnboardingStoreCreate(
                 // A request that ran out of time says so, not "aborted".
                 chiefError =
                     error instanceof DOMException && error.name === "AbortError"
-                        ? "Happy couldn’t reach the server in time. Try again."
+                        ? t().desktop.cloudOnboarding.serverTimeout
                         : happyAgentUserError(error).message;
             })
             .finally(() => {
@@ -1200,10 +1201,7 @@ export function happyAgentOnboardingStoreCreate(
                 const refused = happyAgentUserError(error);
                 const { creating: _done, ...rest } = snapshot.invites;
                 if (email && refused.code === "email_not_configured") {
-                    inviteCreate(
-                        undefined,
-                        "This server can't send email. Share this link instead.",
-                    );
+                    inviteCreate(undefined, t().desktop.cloudOnboarding.noEmailShareLink);
                     return;
                 }
                 publish({ ...snapshot, invites: { ...rest, error: refused.message } });
@@ -1211,7 +1209,7 @@ export function happyAgentOnboardingStoreCreate(
     }
     const pluginsOf = (): HappyAgentPluginsStore => {
         const plugins = options.plugins?.();
-        if (!plugins) throw new UserError("This server has no plugins.");
+        if (!plugins) throw new UserError(t().desktop.plugins.noPlugins);
         return plugins;
     };
     /** The team's installation of a plugin, made now when it has none. */
@@ -1398,7 +1396,9 @@ export function happyAgentOnboardingStoreCreate(
             if (!method) {
                 const name = plugins.get().plugins.find((entry) => entry.id === pluginId)?.name;
                 throw new UserError(
-                    `${name ?? "This plugin"} has no sign-in in the browser on this server.`,
+                    name === undefined
+                        ? t().desktop.cloudOnboarding.noBrowserSignIn
+                        : t().desktop.cloudOnboarding.noBrowserSignInNamed({ name }),
                 );
             }
             const installationId = await pluginInstallation(plugins, pluginId);

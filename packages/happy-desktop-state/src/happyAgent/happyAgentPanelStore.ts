@@ -17,6 +17,7 @@ import {
     type HappyAgentTaskLayoutSize,
     type HappyAgentTaskLayoutTabId,
 } from "./happyAgentTaskLayout.js";
+import { t } from "happy-desktop-i18n";
 
 declare const happyAgentPanelTabIdBrand: unique symbol;
 
@@ -968,7 +969,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         const id = `tab_${nextTabNumber}` as HappyAgentPanelTabId;
         // Terminals are numbered across the workspace rather than per group so a
         // label never silently means two different shells.
-        const label = `Terminal ${nextTabNumber}`;
+        const label = t().desktop.panel.terminalNumbered({ number: String(nextTabNumber) });
         nextTabNumber += 1;
         tabs.push({
             id,
@@ -1126,7 +1127,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             tabs.push({
                 id: `tab_${nextTabNumber}` as HappyAgentPanelTabId,
                 kind: "artifact",
-                label: "Artifact",
+                label: t().desktop.panel.artifact,
                 groupId: group,
                 placement: "main",
                 artifactId: artifact.artifactId,
@@ -1474,7 +1475,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 id,
                 kind: "artifact",
                 // The owner names it by the artifact's live title.
-                label: "Artifact",
+                label: t().desktop.panel.artifact,
                 groupId,
                 placement: "main",
                 artifactId,
@@ -1492,7 +1493,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 id,
                 kind: "artifact",
                 // The owner names it by the artifact's live title.
-                label: "Artifact",
+                label: t().desktop.panel.artifact,
                 groupId,
                 placement: "main",
                 artifactId: artifactView.artifactId,
@@ -1942,10 +1943,10 @@ function browserLoopback(candidate: string): boolean {
 }
 
 function browserLabel(url: string): string {
-    if (url === "about:blank") return "New tab";
+    if (url === "about:blank") return t().desktop.panel.newTab;
     try {
-        return new URL(url).hostname.replace(/^www\./u, "") || "Browser";
+        return new URL(url).hostname.replace(/^www\./u, "") || t().desktop.panel.browser;
     } catch {
-        return "Browser";
+        return t().desktop.panel.browser;
     }
 }

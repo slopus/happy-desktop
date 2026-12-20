@@ -1,4 +1,5 @@
-import { HAPPY_CLOUD_NETWORK_FAILED } from "../network/happyNetworkStore.js";
+import { happyCloudNetworkFailed } from "../network/happyNetworkStore.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Signing this computer in to Happy Cloud from a phone that already is: the
@@ -150,8 +151,6 @@ export interface HappyCloudDeviceSignInStore {
     signInCancel(): void;
 }
 
-const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
-
 /**
  * Follows one request at a time through the shell. A request the phone
  * cancelled, or that expired or failed, waits for the person to ask for a
@@ -196,7 +195,7 @@ export function happyCloudDeviceSignInStoreCreate(input: {
         }
         void host.wait(update.attemptId, update.version).then(
             (later) => follow(token, later),
-            () => run === token && set({ kind: "failed", message: UNREACHABLE }),
+            () => run === token && set({ kind: "failed", message: happyCloudNetworkFailed() }),
         );
     };
 
@@ -221,10 +220,10 @@ export function happyCloudDeviceSignInStoreCreate(input: {
                 current = { attemptId: update.attemptId };
                 // Begin's own failure is shown, not started over.
                 if (update.state.kind === "cancelled")
-                    return set({ kind: "failed", message: UNREACHABLE });
+                    return set({ kind: "failed", message: happyCloudNetworkFailed() });
                 follow(token, update);
             },
-            () => run === token && set({ kind: "failed", message: UNREACHABLE }),
+            () => run === token && set({ kind: "failed", message: happyCloudNetworkFailed() }),
         );
     };
 

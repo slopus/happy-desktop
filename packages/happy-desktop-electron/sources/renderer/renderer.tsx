@@ -17,7 +17,7 @@ import {
 } from "./cloudWeb";
 import { Fragment, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { formatLocale, localeCurrent, localeSubscribe } from "happy-desktop-i18n";
+import { formatDate, formatLocale, localeCurrent, localeSubscribe, t } from "happy-desktop-i18n";
 import { RouterProvider } from "@tanstack/react-router";
 import {
     DesktopStartupScreen,
@@ -92,7 +92,9 @@ import {
     happyAgentClockStoreCreate,
     happyLinkInboxStoreCreate,
     happyCloudWebLinkFormat,
+    happyCloudWebLinkKind,
     happyCloudWebLinkNoun,
+    type HappyCloudInviteClosedCode,
     happyCloudWebOrigin,
     type HappyCloudWebLinkTarget,
     parseHappyUrl,
@@ -406,20 +408,23 @@ function desktopAction(operation: Promise<void>): void {
 }
 
 const COMPLETION_SOUND_MENU_PREFIX = "completion-sound:";
-const COMPLETION_SOUND_CHOICES: readonly {
+function completionSoundChoices(): readonly {
     readonly sound: HappyAgentCompletionSound;
     readonly label: string;
-}[] = [
-    { sound: "always", label: "Always" },
-    { sound: "focused", label: "When focused" },
-    { sound: "never", label: "Never" },
-];
+}[] {
+    const words = t().desktop.connectionMenu;
+    return [
+        { sound: "always", label: words.completionAlways },
+        { sound: "focused", label: words.completionFocused },
+        { sound: "never", label: words.completionNever },
+    ];
+}
 
 /** A connection tile's menu: when that connection chimes, with the current choice checked. */
 function completionSoundMenuItems(current: HappyAgentCompletionSound): MenuItem[] {
     return [
-        { kind: "label", label: "Completion sound" },
-        ...COMPLETION_SOUND_CHOICES.map(
+        { kind: "label", label: t().desktop.connectionMenu.completionSound },
+        ...completionSoundChoices().map(
             ({ sound, label }): MenuItem => ({
                 kind: "item",
                 id: `${COMPLETION_SOUND_MENU_PREFIX}${sound}`,
@@ -440,7 +445,7 @@ function notificationsClearMenuItems(connected: boolean): MenuItem[] {
         {
             kind: "item",
             id: NOTIFICATIONS_CLEAR_ACTION,
-            label: "Clear all notifications",
+            label: t().desktop.connectionMenu.clearNotifications,
             ...(connected ? {} : { disabled: true }),
         },
         { kind: "separator" },
@@ -450,10 +455,17 @@ function notificationsClearMenuItems(connected: boolean): MenuItem[] {
 // The Happy Cloud account's sign-in only gets the person onto a server, so a
 // server's menu has nothing to sign out of: removing it is the one way out.
 const CLOUD_REMOVE_ACTION = "happy-cloud-remove";
-const CLOUD_SERVER_MENU_ITEMS: readonly MenuItem[] = [
-    { kind: "separator" },
-    { kind: "item", id: CLOUD_REMOVE_ACTION, label: "Remove from Happy", danger: true },
-];
+function cloudServerMenuItems(): readonly MenuItem[] {
+    return [
+        { kind: "separator" },
+        {
+            kind: "item",
+            id: CLOUD_REMOVE_ACTION,
+            label: t().desktop.connectionMenu.removeFromHappy,
+            danger: true,
+        },
+    ];
+}
 
 /** The Happy Cloud connection a rail entry stands for, by its entry ID. */
 function cloudServerConnectionOf(id: string): string | undefined {
@@ -468,7 +480,7 @@ function cloudServerNameOf(id: string): string | undefined {
 }
 
 function completionSoundOf(actionId: string): HappyAgentCompletionSound | undefined {
-    return COMPLETION_SOUND_CHOICES.find(
+    return completionSoundChoices().find(
         ({ sound }) => actionId === `${COMPLETION_SOUND_MENU_PREFIX}${sound}`,
     )?.sound;
 }
@@ -585,7 +597,10 @@ function nativeVersionStatus(update: DesktopUpdateSnapshot | undefined): HappyAg
                 ? { type: "ready", version: update.availableVersion }
                 : { type: "current" };
         case "error":
-            return { type: "failed", message: update.message ?? "The update check failed." };
+            return {
+                type: "failed",
+                message: update.message ?? t().desktop.window.updateCheckFailed,
+            };
     }
 }
 
@@ -995,7 +1010,7 @@ function useDesktopLocalSetupProgress(onboarding: LocalOnboardingStore): {
             failure !== undefined
                 ? { text: failure, tone: "problem" }
                 : busy
-                  ? { text: "Starting Happy on this computer…" }
+                  ? { text: t().desktop.window.startingHere }
                   : null,
     };
 }
@@ -1420,7 +1435,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                         happyAgentAttentionConnection(attention, item.id).completionSound,
                     ),
                     ...(props.cloudConnect && cloudServerConnectionOf(item.id) !== undefined
-                        ? CLOUD_SERVER_MENU_ITEMS
+                        ? cloudServerMenuItems()
                         : []),
                 ]}
                 onItemMenuSelect={(id, actionId) => {
@@ -1452,7 +1467,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                 {...(cloudConnect
                     ? {
                           add: {
-                              label: "Add Happy",
+                              label: t().desktop.window.addHappy,
                               selected: addSelected,
                               onAdd: () => {
                                   // With local Happy already here, the only way left
@@ -1692,8 +1707,12 @@ function DesktopProtocolGate(props: {
                           action: {
                               busy: upgrading,
                               label: upgrading
-                                  ? "Updating Happy Agent…"
-                                  : `Update to ${daemon.availableVersion ?? "latest"}`,
+                                  ? t().desktop.protocol.updating
+                                  : daemon.availableVersion
+                                    ? t().desktop.protocol.updateTo({
+                                          version: daemon.availableVersion,
+                                      })
+                                    : t().desktop.protocol.updateToLatest,
                               onSelect: daemonStore.daemonUpgrade,
                               width: 280,
                           },
@@ -1701,16 +1720,16 @@ function DesktopProtocolGate(props: {
                     : {})}
                 copy={`${mismatch.message} ${
                     !daemon.managed
-                        ? "This daemon is supplied by an external development environment; update it there and reconnect."
+                        ? t().desktop.protocol.external
                         : daemon.error
-                          ? `Happy could not check for its update: ${daemon.error}`
+                          ? t().desktop.protocol.checkFailed({ error: daemon.error })
                           : daemon.updateAvailable || upgrading
-                            ? "Install the verified update to reconnect with the current protocol."
-                            : "Happy is checking for a compatible update automatically."
+                            ? t().desktop.protocol.installVerified
+                            : t().desktop.protocol.checking
                 }`}
                 data-testid="desktop-protocol-screen"
                 scene="owl"
-                title="Happy Agent is out of date"
+                title={t().desktop.protocol.title}
             />
         </SetupRestartContext>
     );
@@ -1754,22 +1773,22 @@ function DesktopLocalOffScreen(props: {
             <SetupPage
                 action={{
                     busy: setup.pending === true,
-                    label: "Set up this computer",
+                    label: t().desktop.localOff.setUp,
                     onSelect: () => props.onboarding.agentSetupBegin(),
                 }}
-                copy="Set up Happy Agent to run agents on this computer's files and tools. Happy Cloud works without it."
+                copy={t().desktop.localOff.copy}
                 data-testid="desktop-local-off-screen"
                 scene="cloud-variation"
                 {...(setup.failure ? { status: { label: setup.failure.message } } : {})}
                 {...(props.cloudConnect
                     ? {
                           secondary: {
-                              label: "Connect to Happy Cloud",
+                              label: t().desktop.localOff.connectCloud,
                               onSelect: props.cloudConnect.connectOpen,
                           },
                       }
                     : {})}
-                title="Happy Agent isn't running here"
+                title={t().desktop.localOff.title}
             />
         </SetupRestartContext>
     );
@@ -1798,7 +1817,7 @@ function DesktopRuntimeContent(
     if (!snapshot && !materialized)
         return (
             <DesktopStartupScreen
-                message="Reading desktop settings…"
+                message={t().desktop.window.readingSettings}
                 onChange={() => undefined}
                 onSubmit={() => undefined}
                 phase="starting"
@@ -3224,12 +3243,12 @@ if (cloudWebJoinOpened) {
                 const bot = session?.workspace
                     .get()
                     .list.bots.find((entry) => entry.systemKey === "chief_of_staff");
-                if (!session || !bot)
-                    throw new Error("Chief of Staff is not available yet. Try again.");
+                if (!session || !bot) throw new Error(t().desktop.window.chiefOfStaffUnavailable);
                 const location = await session.workspace.sessionLocationRead(
                     bot.conversation.id as HappyAgentSessionId,
                 );
-                if (!location) throw new Error(`${bot.name}'s conversation is not available yet.`);
+                if (!location)
+                    throw new Error(t().desktop.window.conversationUnavailable({ name: bot.name }));
                 await session.workspace.draftAppend(
                     location.sessionId,
                     "Help me get started with Happy.",
@@ -3593,7 +3612,7 @@ if (cloudWebJoinOpened) {
                 data-testid="happy-window-failed"
                 error={error}
                 onReload={() => window.location.reload()}
-                title="Happy stopped working"
+                title={t().desktop.window.happyStoppedWorking}
                 windowDragRegion={!browserLocal}
             />
         );
@@ -3746,28 +3765,38 @@ function CloudWebLinkPage(props: { readonly target: HappyCloudWebLinkTarget }) {
             appearance="system"
             copy={
                 openHref === undefined
-                    ? "Sign in to see it here."
+                    ? t().desktop.cloudWeb.signInToSee
                     : cloudWebDeviceIs === "computer"
-                      ? "Open it in the Happy app, or sign in to see it here."
-                      : "Open it in the Happy app."
+                      ? t().desktop.cloudWeb.openOrSignIn
+                      : t().desktop.cloudWeb.openInApp
             }
             device={cloudWebDeviceIs}
             onSignIn={cloudWebSignIn}
             {...(openHref === undefined ? {} : { openHref })}
             {...(server === undefined ? {} : { server })}
-            title={`Someone shared ${happyCloudWebLinkNoun(props.target)} with you`}
+            title={t().desktop.cloudWeb.sharedWithYou({
+                kind: happyCloudWebLinkKind(props.target),
+            })}
         />
     );
 }
 
 /** What a refused invitation is called, by Happy Cloud's reason. */
-const CLOUD_WEB_JOIN_CLOSED = {
-    invalid: "This invitation isn’t valid",
-    expired: "This invitation has expired",
-    revoked: "This invitation was revoked",
-    exhausted: "This invitation has been used up",
-    accepted: "This invitation was already accepted",
-} as const;
+function cloudWebJoinClosed(code: HappyCloudInviteClosedCode): string {
+    const words = t().desktop.cloudWeb;
+    switch (code) {
+        case "invalid":
+            return words.inviteInvalid;
+        case "expired":
+            return words.inviteExpired;
+        case "revoked":
+            return words.inviteRevoked;
+        case "exhausted":
+            return words.inviteExhausted;
+        case "accepted":
+            return words.inviteAccepted;
+    }
+}
 
 /**
  * An invitation to this server, `/join#<token>`: the server's picture, name
@@ -3801,16 +3830,19 @@ function CloudWebJoinPage(props: { readonly store: CloudWebJoinStore }) {
         return (
             <CloudWebServerPage
                 {...common}
-                copy="Ask whoever sent it for a new one."
-                title={CLOUD_WEB_JOIN_CLOSED[view.code]}
+                copy={t().desktop.cloudWeb.askForNew}
+                title={cloudWebJoinClosed(view.code)}
             />
         );
-    const title = name === undefined ? "You’re invited" : `Join ${name}`;
+    const title =
+        name === undefined
+            ? t().desktop.cloudWeb.invited
+            : t().desktop.cloudWeb.joinNamed({ name });
     if (view.kind !== "invite")
         return (
             <CloudWebServerPage
                 {...common}
-                copy={view.kind === "joined" ? "Opening it now…" : "\u00a0"}
+                copy={view.kind === "joined" ? t().desktop.cloudWeb.openingNow : "\u00a0"}
                 title={title}
             />
         );
@@ -3818,19 +3850,19 @@ function CloudWebJoinPage(props: { readonly store: CloudWebJoinStore }) {
     const expires =
         preview?.expiresAt === undefined
             ? undefined
-            : new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(
-                  new Date(preview.expiresAt),
-              );
+            : formatDate(new Date(preview.expiresAt), { dateStyle: "long" });
     return (
         <CloudWebServerPage
             {...common}
-            {...(expires === undefined ? {} : { detail: `Expires ${expires}.` })}
+            {...(expires === undefined
+                ? {}
+                : { detail: t().desktop.cloudWeb.expires({ date: expires }) })}
             copy={
                 !computer
-                    ? "Open it in the Happy app to join."
+                    ? t().desktop.cloudWeb.openToJoin
                     : view.signedIn
-                      ? "You’re signed in. Join to start working with your team."
-                      : "Sign in with your Happy account to join."
+                      ? t().desktop.cloudWeb.signedInJoin
+                      : t().desktop.cloudWeb.signInToJoin
             }
             joining={view.joining}
             title={title}

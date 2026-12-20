@@ -1,8 +1,11 @@
 import type { ServerSignInHost } from "happy-desktop-state";
 import type { DesktopHappyCloud } from "../shared/desktopContract";
 import { HAPPY_CLOUD_ACCOUNT_ID, happyCloudServerNameOf } from "../shared/happyCloud";
+import { t } from "happy-desktop-i18n";
 
-const CANCELLED = { ok: false, message: "Signing in was cancelled.", code: "cancelled" } as const;
+function cancelled() {
+    return { ok: false, message: t().desktop.cloud.signInCancelled, code: "cancelled" } as const;
+}
 
 /**
  * Team-server sign-in, with Happy Cloud's servers signed in to through the
@@ -36,13 +39,13 @@ export function desktopCloudServerSignInCreate(
                 if (!finished.ok) return finished;
                 const listed = await cloud.serversList();
                 // Cancelled once the account was signed in: the server is left as it was.
-                if (!servers.has(attemptId)) return CANCELLED;
+                if (!servers.has(attemptId)) return cancelled();
                 if (!listed.ok) return listed;
                 const server = listed.value.find((entry) => entry.name === name);
                 if (!server)
                     return {
                         ok: false,
-                        message: "This Happy Cloud account isn't a member of this server.",
+                        message: t().desktop.cloud.notMember,
                         code: "not_member",
                     };
                 const connected = await cloud.serverConnect(server.id);

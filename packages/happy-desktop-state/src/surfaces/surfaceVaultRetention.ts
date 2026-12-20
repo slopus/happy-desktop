@@ -1,5 +1,6 @@
 import { DEFAULT_VAULT_RETENTION } from "happy-desktop-client";
 import type { HappyAgentVaultRetention } from "./surfaceVaultTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The named policies the settings offer, in order; any other policy is `custom`. */
 export type HappyAgentVaultRetentionPreset = "timeMachine" | "everything" | "lastTen" | "custom";
@@ -75,19 +76,19 @@ export function happyAgentVaultRetentionProblem(
     const whole = (value: number, min: number, max: number) =>
         Number.isInteger(value) && value >= min && value <= max;
     if (retention.maxVersions !== null && !whole(retention.maxVersions, 1, 10_000))
-        return "Keep between 1 and 10,000 versions.";
+        return t().desktop.vaultRetention.maxVersions;
     if (retention.maxAgeDays !== null && !whole(retention.maxAgeDays, 1, 36_500))
-        return "Drop versions after 1 to 36,500 days.";
-    if (!whole(retention.keepAllDays, 0, 36_500)) return "Keep every version for 0 to 36,500 days.";
-    if (retention.thinning.length > 8) return "Use at most 8 thinning steps.";
+        return t().desktop.vaultRetention.maxAge;
+    if (!whole(retention.keepAllDays, 0, 36_500)) return t().desktop.vaultRetention.keepAll;
+    if (retention.thinning.length > 8) return t().desktop.vaultRetention.thinningSteps;
     let after = -1;
     for (const tier of retention.thinning) {
-        if (!whole(tier.afterDays, 0, 36_500)) return "Start each step after 0 to 36,500 days.";
-        if (!whole(tier.everyDays, 1, 3_650)) return "Keep one version every 1 to 3,650 days.";
-        if (tier.afterDays <= after) return "Each step must start later than the one before it.";
+        if (!whole(tier.afterDays, 0, 36_500)) return t().desktop.vaultRetention.stepAfter;
+        if (!whole(tier.everyDays, 1, 3_650)) return t().desktop.vaultRetention.stepEvery;
+        if (tier.afterDays <= after) return t().desktop.vaultRetention.stepOrder;
         after = tier.afterDays;
     }
     if (retention.trashDays !== null && !whole(retention.trashDays, 1, 3_650))
-        return "Keep the Trash for 1 to 3,650 days.";
+        return t().desktop.vaultRetention.trash;
     return undefined;
 }

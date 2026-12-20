@@ -11,6 +11,7 @@ import {
 } from "./gptLiveRuntime.js";
 import type { ExperimentsStore } from "../experiments/experimentsStore.js";
 import { UserError } from "../types.js";
+import { t } from "happy-desktop-i18n";
 
 /** A desktop preference, independent of any coding session or provider default. */
 export interface GptLiveDocument {
@@ -306,7 +307,7 @@ export function gptLiveStoreCreate(
             settle({
                 connectionId,
                 problem: availability.problem ?? "notSetUp",
-                message: availability.reason ?? "Voice is not available on this agent.",
+                message: availability.reason ?? t().desktop.voice.notAvailable,
             });
             return;
         }
@@ -318,9 +319,8 @@ export function gptLiveStoreCreate(
                 problem: "notSetUp",
                 message:
                     availability.accounts.length > 0
-                        ? "Choose a voice account for this agent in Voice settings."
-                        : (availability.reason ??
-                          "Configure an enabled Codex subscription or OpenAI API provider on this agent to use voice."),
+                        ? t().desktop.voice.chooseAccount
+                        : (availability.reason ?? t().desktop.voice.configureProviderOnAgent),
             });
             return;
         }
@@ -370,7 +370,7 @@ export function gptLiveStoreCreate(
                             message:
                                 error instanceof UserError
                                     ? error.message
-                                    : "The voice call could not connect.",
+                                    : t().desktop.voice.connectFailed,
                         });
                 },
             );
@@ -437,7 +437,7 @@ export function gptLiveStoreCreate(
                     availability: {
                         supported: false,
                         problem: "unsupportedWindow",
-                        reason: "This desktop build does not support GPT-Live calls.",
+                        reason: t().desktop.voice.buildUnsupported,
                         accounts: [],
                     },
                 });
@@ -466,8 +466,7 @@ export function gptLiveStoreCreate(
                     () => {
                         settled();
                         if (disposed || controller.signal.aborted) return;
-                        const message =
-                            "Voice availability could not be checked. Check this agent's connection.";
+                        const message = t().desktop.voice.availabilityCheckFailed;
                         availabilitySet(connectionId, { status: "failed", message });
                         if (startAfterAvailability?.connectionId !== connectionId) return;
                         startAfterAvailability = undefined;
@@ -499,7 +498,7 @@ export function gptLiveStoreCreate(
                 settle({
                     connectionId,
                     problem: "unsupportedWindow",
-                    message: "This desktop build does not support GPT-Live calls.",
+                    message: t().desktop.voice.buildUnsupported,
                 });
                 return;
             }
@@ -560,7 +559,7 @@ export function gptLiveStoreCreate(
                         message:
                             error instanceof UserError
                                 ? error.message
-                                : "The previous voice call could not be confirmed closed.",
+                                : t().desktop.voice.previousNotClosed,
                     });
                 },
             );

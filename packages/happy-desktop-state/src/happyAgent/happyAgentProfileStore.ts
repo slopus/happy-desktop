@@ -12,6 +12,7 @@ import {
 } from "./happyAgentProfilePhoto.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 import type { HappyAgentAvatarImage } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The one human identity this installation authors work as. */
 export interface HappyAgentProfile {
@@ -171,9 +172,6 @@ const EMPTY: HappyAgentProfileSnapshot = {
     saved: false,
     saving: false,
 };
-
-const NAME_SAVE_FAILED = "Couldn't save your name. Check your connection and try again.";
-const PHOTO_UPLOAD_FAILED = "Your photo didn't upload. You can add it later in Settings.";
 
 const photoEqual = (
     left: HappyAgentProfilePhoto | undefined,
@@ -442,13 +440,13 @@ export function happyAgentProfileStoreCreate(
             const email = current.email.trim();
             const name = current.name.trim();
             if (!name) {
-                store.setState({ ...current, saveError: "Enter the name to author work as." });
+                store.setState({ ...current, saveError: t().desktop.profile.enterAuthorName });
                 return;
             }
             if (!email || !email.includes("@")) {
                 store.setState({
                     ...current,
-                    saveError: "Enter the email used for Git commits.",
+                    saveError: t().desktop.profile.enterGitEmail,
                 });
                 return;
             }
@@ -479,7 +477,7 @@ export function happyAgentProfileStoreCreate(
             if (!current.saved) {
                 store.setState({
                     ...current,
-                    photoError: "Save your name first, then add a photo.",
+                    photoError: t().desktop.profile.nameBeforePhoto,
                 });
                 return;
             }
@@ -537,7 +535,7 @@ export function happyAgentProfileStoreCreate(
             if (current.saving || current.photoCrop !== undefined) return;
             const name = current.name.trim();
             if (!name) {
-                store.setState({ ...current, saveError: "Enter your name." });
+                store.setState({ ...current, saveError: t().desktop.profile.enterName });
                 return;
             }
             const email = current.email.trim();
@@ -561,7 +559,11 @@ export function happyAgentProfileStoreCreate(
                 if (disposed) return;
                 // Whatever the server said, the reader can only check their
                 // connection and try again, so that is all this says.
-                store.setState({ ...store.getState(), saving: false, saveError: NAME_SAVE_FAILED });
+                store.setState({
+                    ...store.getState(),
+                    saving: false,
+                    saveError: t().desktop.profile.nameSaveFailed,
+                });
                 return;
             }
             if (disposed) return;
@@ -572,7 +574,7 @@ export function happyAgentProfileStoreCreate(
                 try {
                     await deps.actions.photoUpload(await happyAgentProfilePhotoRead(photo.image));
                 } catch {
-                    photoError = PHOTO_UPLOAD_FAILED;
+                    photoError = t().desktop.profile.photoUploadFailed;
                 }
                 if (disposed) return;
                 if (staged === photo) stagedClear();

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 /**
  * Why this device cannot get through to a server, so Happy can say what is
  * actually wrong instead of calling the server down.
@@ -205,31 +206,31 @@ export function happyNetworkExplain(
     switch (diagnosis) {
         case "offline":
             return {
-                title: "You're offline",
+                title: t().desktop.network.offlineTitle,
                 message: retrying
-                    ? "You're offline. Happy will reconnect when your connection is back."
-                    : "You're offline. Connect to the internet and try again.",
+                    ? t().desktop.network.offlineRetrying
+                    : t().desktop.network.offlineOnce,
             };
         case "noInternet":
             return {
-                title: "No internet connection",
+                title: t().desktop.network.noInternetTitle,
                 message: retrying
-                    ? "Your network isn't connected to the internet. If your Wi‑Fi needs a sign-in, sign in and Happy will reconnect."
-                    : "Your network isn't connected to the internet. If your Wi‑Fi needs a sign-in, sign in and try again.",
+                    ? t().desktop.network.noInternetRetrying
+                    : t().desktop.network.noInternetOnce,
                 portalSignIn: true,
             };
         case "blocked":
             return {
-                title: "Your network is blocking Happy",
-                message: `Your network is blocking ${target}. Try another network or turn off your VPN or proxy.`,
+                title: t().desktop.network.blockedTitle,
+                message: t().desktop.network.blocked({ target }),
             };
         case "unknown":
         case undefined:
             return {
-                title: `Can't connect to ${target}`,
+                title: t().desktop.network.cantConnectTitle({ target }),
                 message: retrying
-                    ? `Happy couldn't connect to ${target}. Check your internet connection. Happy keeps trying.`
-                    : `Happy couldn't connect to ${target}. Check your internet connection and try again.`,
+                    ? t().desktop.network.cantConnectRetrying({ target })
+                    : t().desktop.network.cantConnectOnce({ target }),
             };
     }
 }
@@ -238,8 +239,6 @@ export function happyNetworkExplain(
  * What a one-off request to Happy Cloud says when it did not get through and
  * nothing has diagnosed why: the connection, never Happy Cloud.
  */
-export const HAPPY_CLOUD_NETWORK_FAILED = happyNetworkExplain(
-    undefined,
-    "Happy Cloud",
-    "once",
-).message;
+export function happyCloudNetworkFailed(): string {
+    return happyNetworkExplain(undefined, "Happy Cloud", "once").message;
+}

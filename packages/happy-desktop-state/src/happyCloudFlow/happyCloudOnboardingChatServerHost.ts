@@ -2,12 +2,13 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
-import { HAPPY_AGENT_NETWORK_FAILED } from "../happyAgent/happyAgentSupport.js";
+import { happyAgentNetworkFailed } from "../happyAgent/happyAgentSupport.js";
 import type {
     HappyCloudOnboardingChatCall,
     HappyCloudOnboardingChatHost,
     HappyCloudOnboardingChatReply,
 } from "./happyCloudOnboardingChatApi.js";
+import { t } from "happy-desktop-i18n";
 
 /** How long a chat call may take, past a read's own long poll. */
 const CALL_TIMEOUT_MS = 10_000;
@@ -34,14 +35,14 @@ export function happyCloudOnboardingChatServerHostCreate(
             return { ok: true, value: { status: 200, body: answer } };
         } catch (error) {
             if (deadline.aborted)
-                return { ok: false, code: "timed_out", message: HAPPY_AGENT_NETWORK_FAILED };
+                return { ok: false, code: "timed_out", message: happyAgentNetworkFailed() };
             // A refusal the server itself wrote is read like the account API's.
             if (
                 error instanceof HappyCloudRequestRefusal &&
-                error.message !== HAPPY_AGENT_NETWORK_FAILED
+                error.message !== happyAgentNetworkFailed()
             )
                 return { ok: true, value: { status: error.status, body: error.body } };
-            return { ok: false, code: "unreachable", message: HAPPY_AGENT_NETWORK_FAILED };
+            return { ok: false, code: "unreachable", message: happyAgentNetworkFailed() };
         }
     };
     return {
@@ -51,7 +52,7 @@ export function happyCloudOnboardingChatServerHostCreate(
                     return Promise.resolve({
                         ok: false,
                         code: "invalid_request",
-                        message: "This server's chat can't make another server.",
+                        message: t().desktop.cloudChat.noAnotherServer,
                     });
                 case "read": {
                     const query = new URLSearchParams({ wait: String(call.wait) });

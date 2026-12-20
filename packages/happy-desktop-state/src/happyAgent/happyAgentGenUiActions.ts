@@ -19,6 +19,7 @@ import {
 } from "./happyAgentClusterSecretsStore.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { type HappyAgentSecret, happyAgentSecretProject } from "./happyAgentSecretsStore.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * The card a Gen UI document was read from: an artifact version, or the inline
@@ -187,7 +188,7 @@ function secretRequestTermsRead(request: unknown): SecretRequestTerms {
                       : undefined;
             if (owner) return { kind: "ownerChange", owner, grant: body.grant !== false };
         }
-        if (body.change !== undefined) throw new UserError(TERMS_UNREADABLE);
+        if (body.change !== undefined) throw new UserError(t().desktop.genUi.termsUnreadable);
         if (
             body.scope === "agent" &&
             body.ownersOnly !== true &&
@@ -202,10 +203,8 @@ function secretRequestTermsRead(request: unknown): SecretRequestTerms {
             if (body.ownersOnly !== true) return { kind: "ordinary", grant: body.grant !== false };
         }
     }
-    throw new UserError(TERMS_UNREADABLE);
+    throw new UserError(t().desktop.genUi.termsUnreadable);
 }
-
-const TERMS_UNREADABLE = "The agent's secret request couldn’t be read. Ask it for a new card.";
 
 /**
  * One opening of a Happy Agent `secret` form. Every save from it sends the
@@ -280,7 +279,7 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
 function savedRead(answer: unknown): HappyAgentGenUiSecretSaved {
     const body = recordOf(answer);
     const secretId = recordOf(body?.secret)?.id;
-    if (typeof secretId !== "string") throw new UserError("The server's answer had no secret.");
+    if (typeof secretId !== "string") throw new UserError(t().desktop.genUi.noSecretInAnswer);
     return { secretId, granted: body?.granted === true };
 }
 
@@ -307,17 +306,11 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
                 await deps.request("GET", `v0/cluster/secrets/${encodeURIComponent(secretId)}`),
             );
             const secret = happyAgentClusterSecretRead(answer?.secret);
-            if (!secret)
-                throw new UserError(
-                    "Happy couldn’t read this secret from the server. Update Happy and try again.",
-                );
+            if (!secret) throw new UserError(t().desktop.genUi.secretUnreadable);
             return happyAgentClusterSecretProject(secret);
         } catch (error) {
             if (error instanceof UserError && error.code === "not_found")
-                throw new UserError(
-                    "This secret is gone, or it isn't shared with you.",
-                    "not_found",
-                );
+                throw new UserError(t().desktop.genUi.secretGone, "not_found");
             throw error;
         }
     };
@@ -346,10 +339,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
         computeApprovalsSupported: () => deps.computeApprovalsSupported?.() === true,
         async clusterSecretFormOpen(source, element, secretId) {
             if (source.toolCall && deps.inlineCardsSupported?.() !== true)
-                throw new UserError(
-                    "This server can't save inline cards yet. Ask the agent for a new card.",
-                    "unsupported",
-                );
+                throw new UserError(t().desktop.genUi.inlineCardsUnsupported, "unsupported");
             const [permissions, secret, terms] = await Promise.all([
                 deps.request("GET", "v0/permissions"),
                 secretId === undefined ? undefined : secretRead(secretId),
@@ -360,7 +350,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
             const grant =
                 (terms.kind === "ordinary" || terms.kind === "ownerChange") && terms.grant;
             if (terms.kind === "ownerChange" && secret === undefined)
-                throw new UserError("The agent asked to move a secret but didn’t say which.");
+                throw new UserError(t().desktop.genUi.secretUnnamed);
             const owners = happyAgentClusterSecretOwnersRead(permissions);
             const id = clickId();
             const messageId = clickId();
@@ -409,9 +399,6 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
     };
 }
 
-const DAEMON_TOO_OLD =
-    "This machine's Happy Agent can't save this form yet. Update Happy Agent and try again.";
-
 /**
  * Gen UI actions on a Happy Agent. A secret form is saved in one request
  * against the version's element: the daemon stores the secret, gives it to
@@ -426,7 +413,7 @@ export function happyAgentGenUiDaemonActionsCreate(deps: {
         backend: "happyAgent",
         async secretFormOpen(source, element, secretId) {
             // A Happy Agent records no inline cards: only an artifact's form is saved here.
-            if (source.toolCall) throw new UserError(DAEMON_TOO_OLD, "unsupported");
+            if (source.toolCall) throw new UserError(t().desktop.genUi.daemonTooOld, "unsupported");
             let secret: HappyAgentSecret | undefined;
             if (secretId !== undefined)
                 try {
@@ -455,7 +442,7 @@ export function happyAgentGenUiDaemonActionsCreate(deps: {
                         error.status === 404 &&
                         error.code !== "not_found"
                     )
-                        throw new UserError(DAEMON_TOO_OLD, "unsupported", error);
+                        throw new UserError(t().desktop.genUi.daemonTooOld, "unsupported", error);
                     throw error;
                 }
             };
@@ -474,7 +461,7 @@ export function happyAgentGenUiDaemonActionsCreate(deps: {
                     }),
                 update: (input) => {
                     if (!secret)
-                        return Promise.reject(new UserError("There is no secret to change."));
+                        return Promise.reject(new UserError(t().desktop.genUi.noSecretToChange));
                     return save({
                         id,
                         element,

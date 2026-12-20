@@ -4,6 +4,7 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { UserError } from "../types.js";
+import { t } from "happy-desktop-i18n";
 
 /*
  * The messages pinned in one conversation, an agent's or a channel's, shared
@@ -487,4 +488,4 @@ export function happyMessagePinsStoreCreate(deps: {
 /** The pin limit the server holds every conversation to, said before a pin is sent. */
 export const HAPPY_MESSAGE_PINS_LIMIT = 50;
 export const happyMessagePinsLimitError = (): UserError =>
-    new UserError("A conversation holds at most 50 pinned messages. Unpin one first.");
+    new UserError(t().desktop.pins.limitReached({ limit: HAPPY_MESSAGE_PINS_LIMIT }));

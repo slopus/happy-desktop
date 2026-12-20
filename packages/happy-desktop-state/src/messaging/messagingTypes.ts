@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 /**
  * Happy Messaging: channels, private channels, and direct messages among the
  * people on a Happy Cloud server. Agents take no part in them.
@@ -248,7 +249,7 @@ export function happyMessagingChannelTitle(
     if (channel.kind === "channel") return `#${channel.name ?? ""}`;
     const others = (channel.dmUserIds ?? []).filter((id) => id !== viewerId);
     const named = (others.length === 0 ? (channel.dmUserIds ?? []) : others).map(
-        (id) => people.get(id)?.name ?? "Someone",
+        (id) => people.get(id)?.name ?? t().desktop.messaging.someone,
     );
     return named.join(", ");
 }

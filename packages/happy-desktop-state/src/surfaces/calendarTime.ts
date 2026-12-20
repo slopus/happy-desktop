@@ -19,6 +19,7 @@ const MINUTE_MS = 60_000;
 
 /** The time zone this machine shows times in. */
 export function calendarTimeZoneLocal(): string {
+    // eslint-disable-next-line happy-i18n/no-fixed-locale -- reads the machine's time zone; nothing is formatted.
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
@@ -36,6 +37,7 @@ export function calendarTimeZones(): readonly string[] {
 /** Whether the platform knows a time zone by this name. */
 export function calendarTimeZoneKnown(timeZone: string): boolean {
     try {
+        // eslint-disable-next-line happy-i18n/no-fixed-locale -- only checks the time zone; nothing is shown.
         new Intl.DateTimeFormat("en-US", { timeZone });
         return true;
     } catch {
@@ -48,6 +50,7 @@ const partsFormats = new Map<string, Intl.DateTimeFormat>();
 function partsFormat(timeZone: string): Intl.DateTimeFormat {
     let format = partsFormats.get(timeZone);
     if (format === undefined) {
+        // eslint-disable-next-line happy-i18n/no-fixed-locale -- numeric date parts read by code, never shown.
         format = new Intl.DateTimeFormat("en-US", {
             timeZone,
             hourCycle: "h23",

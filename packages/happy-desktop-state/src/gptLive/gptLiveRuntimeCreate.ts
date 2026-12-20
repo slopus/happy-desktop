@@ -22,58 +22,56 @@ import type {
     GptLiveRuntime,
     GptLiveRuntimeEvent,
 } from "./gptLiveRuntime.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Why Happy Agent ended a call, in the person's words, and whether it is the
  * account (nothing a new call fixes) or the connection (a new call may).
  */
-const FAILURES: Record<LiveFailureReason, { message: string; problem: GptLiveProblem }> = {
-    signIn: {
-        message:
-            "This voice account needs signing in again. Sign in on Happy Agent, then start a new call.",
-        problem: "notSetUp",
-    },
-    apiKey: {
-        message:
-            "OpenAI didn't accept this account's API key. Update the key on Happy Agent, then start a new call.",
-        problem: "notSetUp",
-    },
-    forbidden: {
-        message:
-            "This account isn't allowed to use voice. Choose another account in Settings › Voice.",
-        problem: "notSetUp",
-    },
-    unsupported: {
-        message:
-            "This account's plan doesn't include voice. Choose another account in Settings › Voice.",
-        problem: "notSetUp",
-    },
-    usageExhausted: {
-        message:
-            "This account has used up its voice allowance. Try again later, or choose another account in Settings › Voice.",
-        problem: "notSetUp",
-    },
-    setupTimeout: {
-        message: "Voice took too long to set up. Start a new call to try again.",
-        problem: "connection",
-    },
-    readinessTimeout: {
-        message: "Voice didn't get ready in time. Start a new call to try again.",
-        problem: "connection",
-    },
-    connectionLost: {
-        message: "The connection to voice dropped. Start a new call to reconnect.",
-        problem: "connection",
-    },
-    controlLost: {
-        message: "Happy Agent lost touch with this window. Start a new call to reconnect.",
-        problem: "connection",
-    },
-    restart: {
-        message: "Happy Agent restarted, which ended the call. Start a new call once it's back.",
-        problem: "connection",
-    },
-};
+function failures(): Record<LiveFailureReason, { message: string; problem: GptLiveProblem }> {
+    return {
+        signIn: {
+            message: t().desktop.voice.needsSignIn,
+            problem: "notSetUp",
+        },
+        apiKey: {
+            message: t().desktop.voice.apiKeyRejected,
+            problem: "notSetUp",
+        },
+        forbidden: {
+            message: t().desktop.voice.forbidden,
+            problem: "notSetUp",
+        },
+        unsupported: {
+            message: t().desktop.voice.planUnsupported,
+            problem: "notSetUp",
+        },
+        usageExhausted: {
+            message: t().desktop.voice.usageExhausted,
+            problem: "notSetUp",
+        },
+        setupTimeout: {
+            message: t().desktop.voice.setupTimeout,
+            problem: "connection",
+        },
+        readinessTimeout: {
+            message: t().desktop.voice.readinessTimeout,
+            problem: "connection",
+        },
+        connectionLost: {
+            message: t().desktop.voice.connectionLost,
+            problem: "connection",
+        },
+        controlLost: {
+            message: t().desktop.voice.controlLost,
+            problem: "connection",
+        },
+        restart: {
+            message: t().desktop.voice.agentRestarted,
+            problem: "connection",
+        },
+    };
+}
 
 /** Browser integration owns these resources; the product lifetime decides when to release them. */
 export interface GptLiveMedia {
@@ -137,16 +135,12 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
     }> {
         try {
             const client = options.client();
-            if (!client)
-                return unsupported("Connect to Happy Agent to use GPT-Live.", "agentOffline");
+            if (!client) return unsupported(t().desktop.voice.connectAgent, "agentOffline");
             const health = await client.getHealth({ signal });
             if (!health.ready || health.draining || health.shuttingDown)
-                return unsupported("Happy Agent is not ready for a voice call.", "agentOffline");
+                return unsupported(t().desktop.voice.agentNotReady, "agentOffline");
             if (health.capabilities?.desktopLiveControl !== true)
-                return unsupported(
-                    "This Happy Agent does not support GPT-Live desktop control.",
-                    "notSetUp",
-                );
+                return unsupported(t().desktop.voice.noDesktopControl, "notSetUp");
             const offered = health.capabilities.desktopLiveCapabilities;
             // Agent IDs resolve against this window's own list for the hosting
             // agent, so they come only with AppState and that connection named.
@@ -177,13 +171,13 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                           id: account.providerId,
                           providerId: account.providerId,
                           kind: "api",
-                          label: `${name} · OpenAI API key`,
+                          label: t().desktop.voice.apiKeyAccount({ name }),
                       }
                     : {
                           id: account.providerId,
                           providerId: account.providerId,
                           kind: "subscription",
-                          label: `${name} · Codex subscription`,
+                          label: t().desktop.voice.subscriptionAccount({ name }),
                       };
             });
             return {
@@ -192,14 +186,14 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                     accounts,
                     ...(accounts.length === 0
                         ? {
-                              reason: "Configure an enabled Codex subscription or OpenAI API provider to use GPT-Live.",
+                              reason: t().desktop.voice.configureProvider,
                           }
                         : {}),
                 },
                 capabilities,
             };
         } catch (error) {
-            throw userError(error, "GPT-Live availability could not be checked.");
+            throw userError(error, t().desktop.voice.availabilityFailed);
         }
     }
 
@@ -259,19 +253,14 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                         Promise.resolve(options.permissionRevoke()),
                         new Promise<never>((_resolve, reject) => {
                             timer = setTimeout(
-                                () =>
-                                    reject(
-                                        new UserError(
-                                            "The microphone could not be released in time.",
-                                        ),
-                                    ),
+                                () => reject(new UserError(t().desktop.voice.micReleaseTimeout)),
                                 CLOSE_MS,
                             );
                         }),
                     ]).finally(() => clearTimeout(timer));
                 } catch {
                     permissionRevocation = Promise.reject(
-                        new UserError("The previous microphone permission could not be revoked."),
+                        new UserError(t().desktop.voice.micRevokeFailed),
                     );
                 }
                 void permissionRevocation.catch(() => undefined);
@@ -331,7 +320,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                         else closedReject(error);
                     },
                     (failure: unknown) =>
-                        closedReject(userError(failure, "The microphone could not be released.")),
+                        closedReject(userError(failure, t().desktop.voice.micReleaseFailed)),
                 );
                 if (event) receive(event);
             };
@@ -369,8 +358,8 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                 reason?: LiveFailureReason | null,
             ) => {
                 if (status !== "failed") finish(cancelled(), { type: "callClosed" });
-                else if (reason) fail(FAILURES[reason].message, FAILURES[reason].problem);
-                else fail(error ?? "The voice call failed. Start a new call to reconnect.");
+                else if (reason) fail(failures()[reason].message, failures()[reason].problem);
+                else fail(error ?? t().desktop.voice.callFailed);
             };
             /**
              * `person` is End; `agent` is Happy Agent announcing that it is
@@ -381,8 +370,8 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                 if (phase === "ended" || phase === "closing") return closed;
                 const unreachable =
                     by === "agent"
-                        ? "Happy Agent ended the call while stopping. Start a new call once it's back."
-                        : "The voice close command could not reach Happy Agent.";
+                        ? t().desktop.voice.agentEndedWhileStopping
+                        : t().desktop.voice.closeUnreachable;
                 phase = "closing";
                 active = false;
                 // The store aborts its opening signal immediately after close(). Keep the RTC/DC
@@ -393,10 +382,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                 controller?.close();
                 media?.silence();
                 permissionRevoke();
-                closeTimer = setTimeout(
-                    () => fail("The voice connection ended before its close could be confirmed."),
-                    CLOSE_MS,
-                );
+                closeTimer = setTimeout(() => fail(t().desktop.voice.closeUnconfirmed), CLOSE_MS);
                 if (!client || !resourceId || !creationAttempted) {
                     finish(cancelled());
                     return closed;
@@ -415,7 +401,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                             (result) => {
                                 if (phase === "ended") return;
                                 if (!identityMatches(result)) {
-                                    fail("The voice close response did not match this window.");
+                                    fail(t().desktop.voice.closeMismatch);
                                     return;
                                 }
                                 if (
@@ -438,20 +424,20 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
             const send = (frame: LiveControlClientMessage) => {
                 if (phase === "ended" || phase === "closing") return;
                 if (!socketOpened || !helloVerified || !socket)
-                    throw new UserError("Voice control is not ready.");
+                    throw new UserError(t().desktop.voice.controlNotReady);
                 if (!Value.Check(liveControlClientMessageSchema, frame)) {
-                    fail("Voice desktop context did not match the control contract.");
+                    fail(t().desktop.voice.contextContract);
                     return;
                 }
                 const text = JSON.stringify(frame);
                 if (bytes(text) > CONTROL_BYTES) {
-                    fail("Voice desktop context exceeded its size limit.");
+                    fail(t().desktop.voice.contextTooLarge);
                     return;
                 }
                 try {
                     socket.send(text);
                 } catch {
-                    fail("Voice control disconnected. Start a new call to reconnect.");
+                    fail(t().desktop.voice.controlDisconnected);
                 }
             };
             const messageReceive = (text: string) => {
@@ -462,7 +448,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                     value = JSON.parse(text);
                     if (!Value.Check(liveControlServerMessageSchema, value)) throw new Error();
                 } catch {
-                    fail("Happy Agent sent an invalid voice control message.");
+                    fail(t().desktop.voice.invalidControlMessage);
                     return;
                 }
                 const frame: LiveControlServerMessage = value;
@@ -475,7 +461,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                     return;
                 }
                 if (!socketOpened) {
-                    fail("Voice control sent data before opening.");
+                    fail(t().desktop.voice.controlEarlyData);
                     return;
                 }
                 if (!helloVerified) {
@@ -485,7 +471,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                         frame.windowId !== options.windowId ||
                         frame.contextRevision !== revision
                     ) {
-                        fail("Voice control did not match this call and window.");
+                        fail(t().desktop.voice.controlMismatch);
                         return;
                     }
                     helloVerified = true;
@@ -494,7 +480,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                         // that was offered nothing is asked for nothing.
                         controller?.start(frame.capabilities ?? []);
                     } catch {
-                        fail("Voice desktop context could not start.");
+                        fail(t().desktop.voice.contextStartFailed);
                         return;
                     }
                     readyResolve();
@@ -503,7 +489,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                 }
                 switch (frame.type) {
                     case "hello":
-                        fail("Voice control repeated its initial handshake.");
+                        fail(t().desktop.voice.handshakeRepeated);
                         break;
                     case "status":
                         if (frame.status === "active") {
@@ -511,16 +497,13 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                             activate();
                         } else if (frame.status === "starting") {
                             providerActive = false;
-                            if (active)
-                                fail(
-                                    "Voice lost provider readiness. Start a new call to reconnect.",
-                                );
+                            if (active) fail(t().desktop.voice.readinessLost);
                         } else if (frame.status === "closing") close("agent");
                         else terminalReceive(frame.status, frame.error, frame.reason);
                         break;
                     case "transcript":
                         if ("startMs" in frame && frame.endMs < frame.startMs) {
-                            fail("Voice transcript timing was invalid.");
+                            fail(t().desktop.voice.transcriptTiming);
                             return;
                         }
                         receive({
@@ -537,13 +520,13 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                         break;
                     case "actionRequested":
                         if (!active) {
-                            fail("Voice requested a desktop action before provider readiness.");
+                            fail(t().desktop.voice.actionTooEarly);
                             return;
                         }
                         try {
                             controller?.actionReceive(frame);
                         } catch {
-                            fail("The requested voice action could not be handled.");
+                            fail(t().desktop.voice.actionUnhandled);
                         }
                         break;
                     case "voiceFocus":
@@ -552,10 +535,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                 }
             };
             signal.addEventListener("abort", aborted, { once: true });
-            connectTimer = setTimeout(
-                () => fail("Voice connection timed out. Start a new call to try again."),
-                CONNECT_MS,
-            );
+            connectTimer = setTimeout(() => fail(t().desktop.voice.connectTimeout), CONNECT_MS);
             try {
                 const { availability, capabilities } = await wait(
                     availabilityCheck(lifetime.signal),
@@ -568,23 +548,19 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                 );
                 if (!availability.supported || !account)
                     throw new UserError(
-                        availability.reason ??
-                            "The selected voice account is unavailable. Choose an enabled account.",
+                        availability.reason ?? t().desktop.voice.accountUnavailable,
                         availability.problem ?? "notSetUp",
                     );
                 client = options.client();
                 if (!client)
-                    throw new UserError(
-                        "Happy Agent disconnected before the voice call started.",
-                        "agentOffline",
-                    );
+                    throw new UserError(t().desktop.voice.agentDisconnected, "agentOffline");
                 permissionRequested = true;
                 await wait(
                     Promise.resolve()
                         .then(() =>
                             options.permissionStart({ enabled: true }).catch((error: unknown) => {
                                 throw new UserError(
-                                    "Microphone access was denied.",
+                                    t().desktop.voice.micDenied,
                                     "microphonePermission",
                                     error,
                                 );
@@ -615,7 +591,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                         },
                         (error: unknown) => {
                             if (phase !== "ended" && phase !== "closing")
-                                fail(userError(error, "Voice media could not connect.").message);
+                                fail(userError(error, t().desktop.voice.mediaFailed).message);
                         },
                     );
                     return value;
@@ -666,9 +642,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                     !Value.Check(createLiveSessionRequestSchema, request) ||
                     bytes(JSON.stringify(request)) > CREATE_BYTES
                 )
-                    throw new UserError(
-                        "Voice desktop context could not fit the connection request.",
-                    );
+                    throw new UserError(t().desktop.voice.contextDoesNotFit);
                 creationAttempted = true;
                 const creating = client
                     .createLiveSession(request, { signal: lifetime.signal })
@@ -686,9 +660,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                             result.session.credential.providerId !== account.providerId ||
                             result.session.contextRevision !== revision
                         )
-                            throw new UserError(
-                                "The voice connection response did not match this call and account.",
-                            );
+                            throw new UserError(t().desktop.voice.responseMismatch);
                         return result;
                     });
                 const created = await wait(creating);
@@ -697,18 +669,14 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                 const url = new URL(client.liveSessionControlUrl(resourceId, options.windowId));
                 if (url.protocol === "http:") url.protocol = "ws:";
                 else if (url.protocol === "https:") url.protocol = "wss:";
-                else
-                    throw new UserError(
-                        "Happy Agent provided an unsupported voice control address.",
-                    );
+                else throw new UserError(t().desktop.voice.unsupportedAddress);
                 socket = options.socket(url.toString(), {
                     opened: () => {
                         if (phase !== "ended") socketOpened = true;
                     },
                     messageReceived: messageReceive,
                     failed: (message) => fail(message),
-                    closed: () =>
-                        fail("Voice control disconnected. Start a new call to reconnect."),
+                    closed: () => fail(t().desktop.voice.controlDisconnected),
                 });
                 await wait(ready);
                 if (lifetime.signal.aborted) throw cancelled();
@@ -723,7 +691,7 @@ export function gptLiveRuntimeCreate(options: GptLiveRuntimeCreateOptions): GptL
                         phase === "ready" && media ? media.outputLevelsRead() : [0, 0, 0],
                 };
             } catch (error) {
-                const caught = userError(error, "The voice call could not start.");
+                const caught = userError(error, t().desktop.voice.startFailed);
                 // Every failure without a typed problem is the connection's.
                 const failure = caught.code
                     ? caught
@@ -740,7 +708,7 @@ function bytes(text: string): number {
     return new TextEncoder().encode(text).byteLength;
 }
 function cancelled(): UserError {
-    return new UserError("The voice call ended.", "cancelled");
+    return new UserError(t().desktop.voice.ended, "cancelled");
 }
 function userError(error: unknown, fallback: string): UserError {
     return error instanceof UserError

@@ -4,6 +4,7 @@ import {
     type HappyAgentThisComputerHostSnapshot,
 } from "happy-desktop-state";
 import type { DesktopSupervisor, DesktopSupervisorSnapshot } from "../shared/desktopContract";
+import { t } from "happy-desktop-i18n";
 
 const NONE: HappyAgentThisComputerHostSnapshot = { state: { kind: "none" } };
 
@@ -41,7 +42,7 @@ function snapshotOf(
             return {
                 state: {
                     kind: "failed",
-                    error: link.message ?? "This computer's link to the server broke.",
+                    error: link.message ?? t().desktop.thisComputer.linkBroke,
                 },
             };
     }

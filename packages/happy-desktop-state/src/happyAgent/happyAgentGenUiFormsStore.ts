@@ -13,6 +13,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
+import { t } from "happy-desktop-i18n";
 
 /** One form's local state on this client: never synced, gone with the window. */
 export interface HappyAgentGenUiFormLocal {
@@ -89,10 +90,10 @@ export const happyAgentGenUiFormRetriable = (error: unknown): boolean =>
 /** Why a submission not known to have arrived did not go through, in words for its form. */
 export function happyAgentGenUiFormFailureText(error: unknown): string {
     return error instanceof UserError && error.code === "offline"
-        ? "Couldn’t reach the server. Try again."
+        ? t().desktop.genUiForms.unreachable
         : error instanceof Error && error.message !== ""
           ? error.message
-          : "Couldn’t send. Try again.";
+          : t().desktop.genUiForms.sendFailed;
 }
 
 /** Retries of a form submission the server may not have seen, after the first attempt. */
@@ -110,7 +111,9 @@ export function happyAgentGenUiFormFieldErrorsRead(body: unknown): ReadonlyMap<s
         const message = entry?.message;
         errors.set(
             name,
-            typeof message === "string" && message !== "" ? message : "Check this answer.",
+            typeof message === "string" && message !== ""
+                ? message
+                : t().desktop.genUiForms.checkAnswer,
         );
     }
     return errors;
@@ -214,7 +217,7 @@ export function happyAgentGenUiFormsStoreCreate(deps: {
                         failure: errors.size === 0 ? error.message : undefined,
                     }));
                     throw new UserError(
-                        errors.size === 0 ? error.message : "Check the marked answers.",
+                        errors.size === 0 ? error.message : t().desktop.genUiForms.checkMarked,
                         "invalid",
                         error,
                     );

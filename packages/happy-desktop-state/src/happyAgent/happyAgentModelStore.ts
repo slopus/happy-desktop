@@ -24,6 +24,7 @@ import type {
     HappyAgentServiceTier,
     HappyAgentThinkingLevel,
 } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentModelPreference {
     readonly effort?: HappyAgentThinkingLevel | null;
@@ -195,7 +196,7 @@ const CATALOG_RETRY_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000, 16_000]
 function modelError(error: unknown): UserError {
     if (error instanceof UserError) return error;
     return new UserError(
-        error instanceof Error ? error.message : "Could not load Happy Agent models.",
+        error instanceof Error ? error.message : t().desktop.models.loadFailed,
         undefined,
         error,
     );
@@ -431,7 +432,7 @@ export function happyAgentModelStoreCreate(
                     (catalog) => {
                         loadPromise = undefined;
                         // A disposed store publishes nothing; its connection is gone.
-                        if (disposed) throw new UserError("This Happy Agent connection is closed.");
+                        if (disposed) throw new UserError(t().desktop.models.connectionClosed);
                         // A newer catalog already arrived while this read was out.
                         if (generation !== catalogGeneration && snapshot.type === "ready")
                             return snapshot;

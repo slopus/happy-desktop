@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { filePreviewKind, ImageViewer, VideoViewer } from "happy-desktop-ui";
 import type { DesktopMediaPreview, HappyMediaPreviewBridge } from "../shared/desktopContract";
+import { t } from "happy-desktop-i18n";
 
 /** The file this window is on, as a store the shell can subscribe to. */
 export interface DesktopMediaPreviewStore {
@@ -65,7 +66,9 @@ export function DesktopMediaPreviewWindow(props: { store: DesktopMediaPreviewSto
     const content = preview
         ? ({ type: "url", url: preview.url } as const)
         : ({ type: "loading" } as const);
-    const name = preview ? preview.path.slice(preview.path.lastIndexOf("/") + 1) : "the file";
+    const name = preview
+        ? preview.path.slice(preview.path.lastIndexOf("/") + 1)
+        : t().desktop.mediaPreview.fileFallbackName;
     return preview && filePreviewKind(preview.path) === "video" ? (
         <VideoViewer autoFocus content={content} name={name} />
     ) : (

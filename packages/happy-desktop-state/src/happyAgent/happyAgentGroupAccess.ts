@@ -1,4 +1,22 @@
 import type { HappyAgentProject, HappyAgentWorktree } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
+
+/*
+ * The refusals below are each a constant, in English, for code and tests that
+ * name them, and a function with the words in the window's language, which is
+ * what every refusal shown to the person reads.
+ */
+export const happyAgentGroupUnreadRefusal = (): string => t().desktop.refusals.groupUnread;
+export const happyAgentGroupUnlistedRefusal = (): string => t().desktop.refusals.groupUnlisted;
+export const happyAgentTaskArchivedRefusal = (): string => t().desktop.refusals.taskArchived;
+export const happyAgentTaskArchivedOpenRefusal = (): string =>
+    t().desktop.refusals.taskArchivedOpen;
+export const happyAgentTaskRestoringRefusal = (): string => t().desktop.refusals.taskRestoring;
+export const happyAgentTaskArchivingRefusal = (): string => t().desktop.refusals.taskArchiving;
+export const happyAgentAgentArchivedRefusal = (): string => t().desktop.refusals.agentArchived;
+export const happyAgentBotDisabledRefusal = (): string => t().desktop.refusals.botDisabled;
+export const happyAgentSurfaceChatOtherRefusal = (): string =>
+    t().desktop.refusals.surfaceChatOther;
 
 /**
  * What may be done in one project or worktree right now.
@@ -131,19 +149,19 @@ export const HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL =
  * means a directory that is there and is going to stay there.
  */
 export function happyAgentWorktreeWriteRefusal(worktree: HappyAgentWorktree): string | undefined {
-    if (worktree.status === "initializing") return "This workspace is still being created.";
+    if (worktree.status === "initializing") return t().desktop.refusals.worktreeCreating;
     if (worktree.status === "failed") {
         return worktree.error === undefined
-            ? "This workspace could not be created."
-            : `This workspace could not be created. ${worktree.error}`;
+            ? t().desktop.refusals.worktreeFailed
+            : `${t().desktop.refusals.worktreeFailed} ${worktree.error}`;
     }
-    if (worktree.status === "archiving") return "This workspace is being removed.";
-    if (worktree.status === "archived") return "This workspace has been removed.";
-    if (worktree.presence === "missing") return "This workspace's folder is no longer on disk.";
+    if (worktree.status === "archiving") return t().desktop.refusals.worktreeRemoving;
+    if (worktree.status === "archived") return t().desktop.refusals.worktreeRemoved;
+    if (worktree.presence === "missing") return t().desktop.refusals.worktreeMissing;
     // Everything that is left is `ready` and `present`. The check is written
     // this way round so a status added upstream is refused until it is
     // understood, rather than silently treated as usable.
-    return worktree.status === "ready" ? undefined : "This workspace is not ready.";
+    return worktree.status === "ready" ? undefined : t().desktop.refusals.worktreeNotReady;
 }
 
 /** Whether this worktree's checkout can take work, from the host's raw record. */
@@ -173,13 +191,13 @@ export function happyAgentWorktreeConversationRefusal(
  * may still be cloning or may have failed before its checkout existed.
  */
 export function happyAgentProjectWriteRefusal(project: HappyAgentProject): string | undefined {
-    if (project.status === "initializing") return "This project is still being cloned.";
+    if (project.status === "initializing") return t().desktop.refusals.projectCloning;
     if (project.status === "failed")
         return project.error === undefined
-            ? "This project could not be cloned."
-            : `This project could not be cloned. ${project.error}`;
-    if (project.presence === "missing") return "This project's folder is no longer on disk.";
-    return project.status === "ready" ? undefined : "This project is not ready.";
+            ? t().desktop.refusals.projectFailed
+            : `${t().desktop.refusals.projectFailed} ${project.error}`;
+    if (project.presence === "missing") return t().desktop.refusals.projectMissing;
+    return project.status === "ready" ? undefined : t().desktop.refusals.projectNotReady;
 }
 
 /**

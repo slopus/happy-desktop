@@ -15,6 +15,7 @@ import {
     type HappyAgentProviderGroup,
 } from "./happyAgentProviderGroup.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import { t } from "happy-desktop-i18n";
 
 /** Whose a Happy Cloud connection is: the whole team's, or the reader's own. */
 export type HappyAgentCloudScope = "team" | "private";
@@ -661,7 +662,7 @@ export function happyAgentCloudProvidersApiCreate(
                 endpoint,
             );
             if (provider?.id !== id)
-                throw new UserError("The server did not confirm the provider’s models.");
+                throw new UserError(t().desktop.cloudProviders.modelsUnconfirmed);
             return provider;
         },
         connectionsRead: async () => (await api.providersRead()).connections,
@@ -767,7 +768,7 @@ export function happyAgentCloudProvidersApiCreate(
                 recordOf(await request("POST", "v0/cloud/providers", { name, scope }))?.provider,
             )?.id;
             if (typeof id !== "string")
-                throw new UserError("Happy Cloud didn't say which provider it created.");
+                throw new UserError(t().desktop.cloudProviders.createdUnnamed);
             return { id };
         },
         credentialLabelUpdate: async (connectionId, credentialId, label) => {
@@ -886,7 +887,7 @@ export function happyAgentCloudCredentialEndpointVendor(
 
 /** What a connection is called on screen: My account or its own name. */
 export function happyAgentCloudConnectionName(connection: HappyAgentCloudConnection): string {
-    if (connection.id === "private") return "My account";
+    if (connection.id === "private") return t().desktop.cloudProviders.myAccount;
     return connection.name;
 }
 

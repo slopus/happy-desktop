@@ -23,6 +23,7 @@ import {
     type PipelineRun,
     type PipelineRunRelative,
 } from "./pipelineTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The reader's abort, from the press until the server answers. */
 export type PipelineRunAbort =
@@ -194,7 +195,7 @@ export function pipelineRunStoreCreate(deps: {
             }
             if (disposed) return;
             const read = pipelineRunRead(answer);
-            if (!read) throw new UserError("Happy Cloud answered with a run this app cannot read.");
+            if (!read) throw new UserError(t().desktop.pipelines.runUnreadable);
             const current = store.getState();
             const { error: _cleared, ...rest } = current;
             const run: PipelineRun =

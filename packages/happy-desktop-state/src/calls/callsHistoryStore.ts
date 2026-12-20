@@ -17,6 +17,7 @@ import type {
     HappyCallRecordingPlayerOpen,
     HappyCallRecordingTrack,
 } from "./callsTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** How many calls one read of a channel's history brings. */
 export const HAPPY_CALLS_HISTORY_PAGE = 20;
@@ -360,8 +361,7 @@ export function happyCallsHistoryStoreCreate(
                 signal ?? life.signal,
             )
             .then((bytes) => {
-                if (!(bytes instanceof Blob))
-                    throw new UserError("The server didn’t return the recording.");
+                if (!(bytes instanceof Blob)) throw new UserError(t().desktop.calls.noRecording);
                 return bytes;
             });
 
@@ -424,7 +424,7 @@ export function happyCallsHistoryStoreCreate(
             );
         },
         async recordingTrackRead(callId, track, signal) {
-            if (disposed) throw new UserError("Calls are closed here.");
+            if (disposed) throw new UserError(t().desktop.calls.closed);
             return trackRead(callId, track, signal);
         },
         recordingPlay(callId) {

@@ -8,6 +8,7 @@ import {
     type HappyMobileOnboardingStore,
     type HappyMobileOnboardingStoreOptions,
 } from "./happyMobileOnboardingStore.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * The guided phone setup: one code that gets the app and pairs it directly.
@@ -48,9 +49,7 @@ export function happyDesktopMobileOnboardingStoreCreate(
                 online,
                 ...(!online
                     ? {
-                          message:
-                              networkError ??
-                              "Your pairing is saved. Remote control resumes when this computer is online.",
+                          message: networkError ?? t().desktop.mobileSetup.pairingSaved,
                       }
                     : {}),
             };
@@ -154,8 +153,7 @@ export function happyDesktopMobileOnboardingStoreCreate(
                     (input.update.kind === "disconnected" || input.update.kind === "draining")
                 ) {
                     transportOnline = false;
-                    networkError =
-                        "Happy cannot reach the local Happy Agent. Reconnect and try again.";
+                    networkError = t().desktop.mobileSetup.localAgentUnreachable;
                     publish();
                 } else if (
                     input.kind === "update" &&

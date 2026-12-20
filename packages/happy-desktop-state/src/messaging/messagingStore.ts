@@ -35,6 +35,7 @@ import {
     type HappyMessagingPerson,
     type HappyMessagingReadState,
 } from "./messagingTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The events that say something in the reader's channels may have changed. */
 export const HAPPY_MESSAGING_EVENT_TYPES = [
@@ -212,9 +213,9 @@ export function happyMessagingRefusal(error: unknown): UserError {
     const refused = happyAgentUserError(error);
     if (!(error instanceof HappyCloudRequestRefusal)) return refused;
     if (error.status === 403)
-        return new UserError("You don't have permission to do that here.", refused.code, error);
+        return new UserError(t().desktop.messaging.noPermission, refused.code, error);
     if (error.status === 409 && refused.code === "name_taken")
-        return new UserError("A channel with that name already exists.", refused.code, error);
+        return new UserError(t().desktop.messaging.channelNameTaken, refused.code, error);
     return refused;
 }
 
@@ -556,12 +557,12 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         kind: "channelCreate" | "dmCreate",
         send: () => Promise<unknown>,
     ): Promise<HappyMessagingChannelId> => {
-        if (disposed) throw new UserError("Messaging is closed here.");
+        if (disposed) throw new UserError(t().desktop.messaging.closed);
         if (snapshot.dialog?.kind === kind) dialogUpdate({ kind, saving: true });
         let entry: HappyMessagingJoinedChannel | undefined;
         try {
             entry = messagingJoinedRead(await send());
-            if (entry === undefined) throw new UserError("The server answered with no channel.");
+            if (entry === undefined) throw new UserError(t().desktop.messaging.noChannel);
         } catch (error) {
             const refusal = happyMessagingRefusal(error);
             if (!disposed && snapshot.dialog?.kind === kind)
@@ -711,7 +712,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             const name = happyMessagingChannelNameFinish(draft.name);
             const mutationId = crypto.randomUUID();
             return dialogSave("channelCreate", () => {
-                if (name === "") throw new UserError("Give the channel a name.");
+                if (name === "") throw new UserError(t().desktop.messaging.channelNameEmpty);
                 return deps.request("POST", CHANNELS_PATH, {
                     name,
                     topic: draft.topic.trim(),
@@ -725,16 +726,18 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             const viewerId = snapshot.viewerId;
             const others = [...new Set(userIds)].filter((id) => id !== viewerId);
             return dialogSave("dmCreate", () => {
-                if (others.length === 0) throw new UserError("Pick someone to message.");
+                if (others.length === 0) throw new UserError(t().desktop.messaging.pickSomeone);
                 if (others.length + 1 > HAPPY_MESSAGING_DM_PEOPLE_LIMIT)
                     throw new UserError(
-                        `A direct message holds at most ${String(HAPPY_MESSAGING_DM_PEOPLE_LIMIT)} people.`,
+                        t().desktop.messaging.dmMax({
+                            max: String(HAPPY_MESSAGING_DM_PEOPLE_LIMIT),
+                        }),
                     );
                 return deps.request("POST", "v0/messaging/dms", { userIds: others });
             });
         },
         async channelJoin(channelId) {
-            if (disposed) throw new UserError("Messaging is closed here.");
+            if (disposed) throw new UserError(t().desktop.messaging.closed);
             /** Changes the browse list, while it is the dialog open. */
             const browseUpdate = (
                 change: (dialog: HappyMessagingBrowse) => HappyMessagingBrowse,
@@ -761,8 +764,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 entry = messagingJoinedRead(
                     await deps.request("POST", `${happyMessagingChannelPath(channelId)}/join`),
                 );
-                if (entry === undefined)
-                    throw new UserError("The server answered with no channel.");
+                if (entry === undefined) throw new UserError(t().desktop.messaging.noChannel);
             } catch (error) {
                 const refusal = happyMessagingRefusal(error);
                 if (!disposed) done(refusal);
@@ -941,9 +943,9 @@ export const happyMessagingStoreNoop: HappyMessagingStore = {
     dmCreateOpen: () => undefined,
     browseOpen: () => undefined,
     dialogClose: () => undefined,
-    channelCreate: () => Promise.reject(new UserError("Messaging isn't available here.")),
-    dmOpen: () => Promise.reject(new UserError("Messaging isn't available here.")),
-    channelJoin: () => Promise.reject(new UserError("Messaging isn't available here.")),
+    channelCreate: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),
+    dmOpen: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),
+    channelJoin: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),
     channelLeave: () => undefined,
     channelReadMark: () => undefined,
     channelUnreadMark: () => undefined,

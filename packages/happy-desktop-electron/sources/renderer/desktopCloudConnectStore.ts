@@ -1,6 +1,6 @@
 import {
     HAPPY_AGENT_NETWORK_FAILURE_CODES,
-    HAPPY_CLOUD_NETWORK_FAILED,
+    happyCloudNetworkFailed,
     happyAgentPicturePickStoreCreate,
     happyNetworkExplain,
     happyCloudDeviceSignInStoreCreate,
@@ -49,6 +49,7 @@ import {
     happyCloudServerUrl,
     type HappyCloudServer,
 } from "../shared/happyCloud";
+import { t } from "happy-desktop-i18n";
 
 export interface DesktopCloudConnectStore {
     /** The screen on show, or nothing. */
@@ -227,13 +228,7 @@ const HOME_ACCOUNT_MS = 3_000;
 /** How long a server signed in from a phone may take to show as signed in here. */
 const DEVICE_SESSION_MS = 10_000;
 
-const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
-const unreachable = { message: UNREACHABLE } as const;
-const CREATE_FAILED = "The server couldn't be created.";
-const SIGN_IN_FAILED = "Signing in didn't work.";
 const SIGN_IN_REQUIRED = "sign_in_required";
-const REPLACEMENT_FAILED = "Happy couldn't switch sign-ins on this server. Try again.";
-const ACCOUNT_CHANGED = "Your Happy Cloud sign-in changed. Open the server list again.";
 
 /** What an effect answered, with the shell's words where it failed; `taken` runs once the step took it. */
 interface Answer {
@@ -709,7 +704,11 @@ export function desktopCloudConnectStoreCreate(input: {
         const startedAt = now();
         let answer = await cloud
             .serverCreate(name)
-            .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }));
+            .catch(() => ({
+                ok: false as const,
+                code: "unreachable",
+                message: happyCloudNetworkFailed(),
+            }));
         if (!answer.ok && createProblem(answer.code) === "failed") {
             const listed = await cloud.serversList().catch(() => undefined);
             const found = listed?.ok ? listed.value.find((s) => s.name === name) : undefined;
@@ -881,11 +880,10 @@ export function desktopCloudConnectStoreCreate(input: {
         if (!happyCloudServerNameValid(server)) return failed();
         const pass = happyCloudConnectionId(server);
         const state = sessionOf(pass);
-        if (state === "restoring")
-            return failed("Happy is still signing in to this server. Try again.");
+        if (state === "restoring") return failed(t().desktop.cloud.stillSigningIn);
         if (state === "signedOut" && kept)
             return {
-                ...failed("Your sign-in to this server ended."),
+                ...failed(t().desktop.cloud.signInEnded),
                 taken: () => {
                     if (!input.servers.signInShow) return;
                     send({ type: "dismissed" });
@@ -894,25 +892,22 @@ export function desktopCloudConnectStoreCreate(input: {
             };
         if (!kept && (state === "signedOut" || acquired?.connectionId !== pass)) {
             const listed = known.get(server);
-            if (!listed) return failed("Sign in to Happy Cloud to open this server.");
+            if (!listed) return failed(t().desktop.cloud.signInToOpen);
             await signedOut;
             if (!live(ticket)) return failed();
             if (replaceAs) {
                 const account = await cloud.accountRead?.();
                 if (!account?.ok || account.value.email !== replaceAs || !live(ticket))
-                    return failed(ACCOUNT_CHANGED);
+                    return failed(t().desktop.cloud.accountChanged);
                 if (!(await serverLeave(server)) || !live(ticket))
-                    return failed(REPLACEMENT_FAILED);
+                    return failed(t().desktop.cloud.replacementFailed);
                 // Revocation may take a while. Another sign-in could have
                 // replaced the account while this window was waiting.
                 const current = await cloud.accountRead?.();
                 if (!current?.ok || current.value.email !== replaceAs || !live(ticket))
-                    return failed(ACCOUNT_CHANGED);
+                    return failed(t().desktop.cloud.accountChanged);
             }
-            if (sessionOf(pass) !== "signedOut")
-                return failed(
-                    "Happy couldn't verify your account. Reopen the server list to replace the saved sign-in.",
-                );
+            if (sessionOf(pass) !== "signedOut") return failed(t().desktop.cloud.verifyFailed);
             if (input.inApp?.(pass) !== true) fresh.add(server);
             const connecting = cloud.serverConnect(listed.id);
             setupServer = connecting.then(
@@ -933,8 +928,10 @@ export function desktopCloudConnectStoreCreate(input: {
         if (!live(ticket)) return failed();
         const asked = await input.servers.ask(pass);
         if (!asked.ok) return failed(asked.message);
-        if (!kept && acquired?.connectionId !== pass) return failed(ACCOUNT_CHANGED);
-        if (asked.access === undefined) return { ...failed(UNREACHABLE), code: "unreachable" };
+        if (!kept && acquired?.connectionId !== pass)
+            return failed(t().desktop.cloud.accountChanged);
+        if (asked.access === undefined)
+            return { ...failed(happyCloudNetworkFailed()), code: "unreachable" };
         return { result: { type: "admitted", access: asked.access, pass } };
     };
 
@@ -962,7 +959,7 @@ export function desktopCloudConnectStoreCreate(input: {
         if (!live(effect.ticket) || acquired !== pass) return failed();
         const done = await input.servers[effect.type](effect.pass, created);
         if (!done.ok) return failed(done.message);
-        if (acquired !== pass) return failed(ACCOUNT_CHANGED);
+        if (acquired !== pass) return failed(t().desktop.cloud.accountChanged);
         return { result: { type: "ready" } };
     };
 
@@ -988,14 +985,16 @@ export function desktopCloudConnectStoreCreate(input: {
         const timer = setTimeout(
             () =>
                 answer({
-                    ...failed(UNREACHABLE),
+                    ...failed(happyCloudNetworkFailed()),
                     code: "timed_out",
                 }),
             limitMs,
         );
         void Promise.resolve()
             .then(work)
-            .then(answer, () => answer({ ...failed(UNREACHABLE), code: "unreachable" }));
+            .then(answer, () =>
+                answer({ ...failed(happyCloudNetworkFailed()), code: "unreachable" }),
+            );
     };
 
     const run = (effect: HappyCloudFlowEffect): void => {
@@ -1085,10 +1084,15 @@ export function desktopCloudConnectStoreCreate(input: {
         if (
             problem === "failed" &&
             waitlist &&
-            (words === undefined || words === UNREACHABLE || words === CREATE_FAILED)
+            (words === undefined ||
+                words === happyCloudNetworkFailed() ||
+                words === t().desktop.cloud.createFailed)
         )
-            return `Couldn’t join the waitlist, so @${name} isn’t reserved yet. Try again.`;
-        return words ?? (problem === "taken" ? "That name is taken." : CREATE_FAILED);
+            return t().desktop.cloud.waitlistNotReserved({ name });
+        return (
+            words ??
+            (problem === "taken" ? t().desktop.cloud.nameTaken : t().desktop.cloud.createFailed)
+        );
     };
 
     /** What is kept beside the flow follows the screen it reached. */
@@ -1211,7 +1215,7 @@ export function desktopCloudConnectStoreCreate(input: {
         );
         // A sign-in whose session the accounts service would not take at once.
         if (fromSignIn && result?.type === "expired")
-            signInView = { kind: "failed", message: SIGN_IN_FAILED };
+            signInView = { kind: "failed", message: t().desktop.cloud.signInFailed };
         // A completed chat's server is opened under the chat, which stays until it lands.
         const lands =
             next.screen.kind === "entered" &&
@@ -1302,7 +1306,8 @@ export function desktopCloudConnectStoreCreate(input: {
         signInSet({ kind: "signingIn" });
         void (async () => {
             const { serverSignInBegin, serverSignInFinish } = bridge;
-            if (!serverSignInBegin || !serverSignInFinish) throw new Error(UNREACHABLE);
+            if (!serverSignInBegin || !serverSignInFinish)
+                throw new Error(happyCloudNetworkFailed());
             await signedOut;
             if (!live()) return;
             const begun = await serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID, way);
@@ -1323,7 +1328,7 @@ export function desktopCloudConnectStoreCreate(input: {
         })().catch(() => {
             if (!live()) return;
             signInFailed();
-            signInSet({ kind: "failed", message: UNREACHABLE });
+            signInSet({ kind: "failed", message: happyCloudNetworkFailed() });
         });
     };
 
@@ -1389,7 +1394,11 @@ export function desktopCloudConnectStoreCreate(input: {
         );
         void emailSignIn
             .start(email)
-            .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
+            .catch(() => ({
+                ok: false as const,
+                code: "unreachable",
+                message: happyCloudNetworkFailed(),
+            }))
             .then((answer) => {
                 const shown = signInView;
                 if (!live() || (shown?.kind !== "email" && shown?.kind !== "emailCode")) return;
@@ -1425,7 +1434,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const fail = () => {
             if (!current()) return;
             signInFailed("failed");
-            deviceFailure = REPLACEMENT_FAILED;
+            deviceFailure = t().desktop.cloud.replacementFailed;
             deviceStore?.signInCancel();
         };
         if (sessionOf(pass) === "restoring") return fail();
@@ -1630,7 +1639,11 @@ export function desktopCloudConnectStoreCreate(input: {
                 }
                 void cloud
                     .availability(name)
-                    .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
+                    .catch(() => ({
+                        ok: false as const,
+                        code: "unreachable",
+                        message: happyCloudNetworkFailed(),
+                    }))
                     .then((answer) => {
                         const shown = checked();
                         const screen = flow.screen;
@@ -1684,7 +1697,11 @@ export function desktopCloudConnectStoreCreate(input: {
             signInSet(welcome({ login, password: "", busy: true }));
             void Promise.resolve(signedOut)
                 .then(() => cloud.passwordSignIn(login.trim(), password))
-                .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
+                .catch(() => ({
+                    ok: false as const,
+                    code: "unreachable",
+                    message: happyCloudNetworkFailed(),
+                }))
                 .then((answer) => {
                     if (!live()) return;
                     if (answer.ok) return signedIn();
@@ -1721,7 +1738,11 @@ export function desktopCloudConnectStoreCreate(input: {
             emailSet({ ...shown, busy: true, resent: undefined, error: undefined });
             void Promise.resolve(signedOut)
                 .then(() => emailSignIn.verify(email, code))
-                .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
+                .catch(() => ({
+                    ok: false as const,
+                    code: "unreachable",
+                    message: happyCloudNetworkFailed(),
+                }))
                 .then((answer) => {
                     const shown = signInView;
                     if (!live() || shown?.kind !== "emailCode") return;

@@ -5,6 +5,7 @@ import type {
     SessionState,
     SessionStreamHello,
 } from "./types.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Small framework-independent holder used by compatibility consumers.
@@ -107,7 +108,7 @@ function emptySession(sessionId: string): SessionState {
     return {
         historyLoading: true,
         selectionKnown: false,
-        activity: { kind: "idle", label: "Idle", since: 0 },
+        activity: { kind: "idle", label: t().desktop.activity.idle, since: 0 },
         status: "idle",
         archived: false,
         sessionId,

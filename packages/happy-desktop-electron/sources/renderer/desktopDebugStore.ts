@@ -4,6 +4,7 @@ import type {
     AppHappyAgentDebugTargetSnapshot,
 } from "happy-desktop-app";
 import type { DesktopDebugSnapshot, HappyDesktopBridge } from "../shared/desktopContract";
+import { t } from "happy-desktop-i18n";
 
 const stopped: AppHappyAgentDebugTargetSnapshot = { status: "stopped" };
 const initialSnapshot: AppHappyAgentDebugSnapshot = {
@@ -47,7 +48,7 @@ export function desktopDebugStoreCreate(bridge: HappyDesktopBridge): AppHappyAge
     const failure = (error: unknown): void => {
         snapshot = {
             ...snapshot,
-            error: error instanceof Error ? error.message : "The debugger action failed.",
+            error: error instanceof Error ? error.message : t().desktop.debug.debuggerFailed,
             loading: false,
         };
         publish();

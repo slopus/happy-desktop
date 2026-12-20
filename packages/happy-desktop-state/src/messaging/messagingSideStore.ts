@@ -6,6 +6,7 @@ import type {
     HappyMessagingMessage,
     HappyMessagingMessageId,
 } from "./messagingTypes.js";
+import { t } from "happy-desktop-i18n";
 
 declare const sideTabIdBrand: unique symbol;
 
@@ -179,9 +180,9 @@ function pageUrl(candidate: string): string | undefined {
 
 function pageLabel(url: string): string {
     try {
-        return new URL(url).hostname.replace(/^www\./u, "") || "Browser";
+        return new URL(url).hostname.replace(/^www\./u, "") || t().desktop.messaging.browser;
     } catch {
-        return "Browser";
+        return t().desktop.messaging.browser;
     }
 }
 

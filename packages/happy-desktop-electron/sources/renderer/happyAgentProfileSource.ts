@@ -14,6 +14,7 @@ import {
     type happyAgentProtocol,
     UserError,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 
 const RETRY_MS = 1_000;
 
@@ -36,7 +37,7 @@ async function suggestedPhotoGet(
     // Withdrawn since the profile was read: the next read says so.
     if (response.status === 404) return "missing";
     if (response.status < 500) return "refused";
-    throw new Error(`The suggested photo could not be read (${String(response.status)}).`);
+    throw new Error(t().desktop.profile.suggestedPhotoFailed({ status: String(response.status) }));
 }
 
 export interface HappyAgentProfileAdapter {
@@ -414,10 +415,7 @@ export function happyAgentProfileSourceCreate(
                 }
                 profileAdopt(updated.profile);
                 const projected = profileProject(updated.profile);
-                if (projected === undefined)
-                    throw new UserError(
-                        "Happy Agent saved an empty profile. Add a name and email, then try again.",
-                    );
+                if (projected === undefined) throw new UserError(t().desktop.profile.emptyProfile);
                 onSaved();
                 return projected;
             },

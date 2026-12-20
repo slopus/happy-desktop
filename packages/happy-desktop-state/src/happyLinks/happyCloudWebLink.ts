@@ -1,6 +1,7 @@
 import { formatHappyUrl, parseHappyUrl, type HappyLink } from "happy-desktop-client";
 import { happyAgentSpaceLinkParse } from "../spaces/spaceLink.js";
 import { markdownOutsideCodeMap } from "./markdownOutsideCode.js";
+import { t } from "happy-desktop-i18n";
 
 /*
  * Happy Cloud web links: a link into a Happy Cloud server's web app, which is
@@ -119,16 +120,32 @@ export function happyCloudWebPathParse(
     return { serverName, webOrigin, url: candidate, link };
 }
 
-/** What each kind of thing is called to a person, with its article. */
-const NOUNS = {
-    agent: "an agent",
-    artifact: "an artifact",
-    workspace: "a workspace",
-    project: "a project",
-    service: "a service",
-    surface: "a Surface",
-    user: "a profile",
-} as const;
+/** The kind of thing a server's web link names, read from the link alone. */
+export type HappyCloudWebLinkKind =
+    | "space"
+    | "agent"
+    | "artifact"
+    | "workspace"
+    | "project"
+    | "service"
+    | "surface"
+    | "user"
+    | "file"
+    | "settings";
+
+/** What kind of thing a server's web link names: never the thing itself. */
+export function happyCloudWebLinkKind(target: HappyCloudWebLinkTarget): HappyCloudWebLinkKind {
+    const link = target.link;
+    if (link === undefined) return "space";
+    switch (link.type) {
+        case "reference":
+            return link.reference.kind;
+        case "file":
+            return "file";
+        case "settings":
+            return "settings";
+    }
+}
 
 /**
  * What a server's web link names, as a person would say it, with its article:
@@ -136,16 +153,7 @@ const NOUNS = {
  * never the thing's name.
  */
 export function happyCloudWebLinkNoun(target: HappyCloudWebLinkTarget): string {
-    const link = target.link;
-    if (link === undefined) return "a Space";
-    switch (link.type) {
-        case "reference":
-            return NOUNS[link.reference.kind];
-        case "file":
-            return "a file";
-        case "settings":
-            return "a settings page";
-    }
+    return t().desktop.webLink.noun({ kind: happyCloudWebLinkKind(target) });
 }
 
 // A web link as Markdown can hold it: never whitespace, brackets, parentheses, or quotes.

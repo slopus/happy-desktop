@@ -8,6 +8,7 @@ import { happyAgentBotSubtasks } from "./happyAgentBotSubtasks.js";
 import type { HappyAgentSessionListSnapshot } from "./happyAgentSessionListStore.js";
 import type { HappyAgentTask } from "./happyAgentTypes.js";
 import type { HappyAgentAutomataSnapshot } from "../automata/automatonTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Who an agent is, for a transcript that received a message from it. Happy
@@ -148,7 +149,7 @@ export function happyAgentAgentIdentitySourceCreate(deps: {
                     // that names it; the row says so instead of showing its id.
                     if (!(error instanceof HappyAgentApiError) || error.status !== 404) return;
                     fetched.set(agentId, {
-                        name: "Deleted agent",
+                        name: t().desktop.agents.deleted,
                         face: { kind: "placeholder", seed: agentId },
                     });
                     notify();

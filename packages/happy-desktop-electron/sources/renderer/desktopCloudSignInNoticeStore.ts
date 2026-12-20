@@ -17,6 +17,7 @@ import {
     type HappyAgentDirectoryEntry,
     type HappyAgentDirectoryStore,
 } from "./happyAgentDirectoryStore";
+import { t } from "happy-desktop-i18n";
 
 /** The one sign-in notice this window is showing, or nothing. */
 export interface DesktopCloudSignInNoticeSnapshot {
@@ -137,7 +138,7 @@ export function desktopCloudSignInNoticeStoreCreate(input: {
         )
             return { status: "available" };
         return {
-            reason: "This computer's Happy Agent isn't running a Chief of Staff.",
+            reason: t().desktop.cloudSignInNotice.noChiefOfStaff,
             status: "unavailable",
         };
     };
@@ -147,7 +148,7 @@ export function desktopCloudSignInNoticeStoreCreate(input: {
         if (!current || current.status === "loading") return { status: "loading" };
         if (current.status === "error")
             return {
-                message: current.error?.message ?? "This Happy Agent can't list teams.",
+                message: current.error?.message ?? t().desktop.cloudSignInNotice.cantListTeams,
                 status: "error",
             };
         const roster = input.happyAgents.get().happyAgents;
@@ -256,7 +257,9 @@ export function desktopCloudSignInNoticeStoreCreate(input: {
                     refused:
                         error instanceof Error
                             ? error.message
-                            : `${chiefOfStaffRead().name ?? "Chief of Staff"} couldn't take the draft.`,
+                            : t().desktop.cloudSignInNotice.draftRefused({
+                                  name: chiefOfStaffRead().name ?? "Chief of Staff",
+                              }),
                 };
                 reconcile();
             },

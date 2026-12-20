@@ -3,6 +3,7 @@ import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** One environment variable supplied only while creating a secret. */
 export interface HappyAgentSecretEnvironmentVariableInput {
@@ -212,7 +213,7 @@ export function happyAgentSecretsStoreCreate(
             };
         },
         async secretCreate(input) {
-            if (disposed) throw new UserError("The secrets store is no longer available.");
+            if (disposed) throw new UserError(t().desktop.secrets.storeGone);
             // A read started before this write could answer afterward with the
             // old list. Stop it; the authoritative create response is adopted
             // immediately, and the secret's own event reads the list again.
@@ -295,6 +296,6 @@ const UNAVAILABLE: HappyAgentSecretsSnapshot = { loading: false, secrets: [] };
 export const happyAgentSecretsStoreNoop: HappyAgentSecretsStore = {
     get: () => UNAVAILABLE,
     subscribe: () => () => undefined,
-    secretCreate: () => Promise.reject(new UserError("This Happy Agent is unavailable.")),
+    secretCreate: () => Promise.reject(new UserError(t().desktop.secrets.agentUnavailable)),
     [Symbol.dispose]: () => undefined,
 };

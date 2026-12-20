@@ -6,6 +6,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Where a sandbox is in its life: being made, running, suspended with its disk
@@ -606,7 +607,11 @@ export function happyAgentSandboxesStoreCreate(deps: {
                 set({
                     pending: pendingWithout([sandboxId]),
                     ...(refusalStatus(error) === 404
-                        ? { actionNotice: `${sandbox.name} is no longer listed.` }
+                        ? {
+                              actionNotice: t().desktop.sandboxes.noLongerListed({
+                                  name: sandbox.name,
+                              }),
+                          }
                         : {
                               actionFailure: {
                                   sandboxId,
@@ -691,7 +696,9 @@ export function happyAgentSandboxesStoreCreate(deps: {
                         if (disposed || store.getState().stop !== stopping) return;
                         if (refusalStatus(error) === 404) {
                             forget("stop", {
-                                actionNotice: `${stop.name} is no longer listed.`,
+                                actionNotice: t().desktop.sandboxes.noLongerListed({
+                                    name: stop.name,
+                                }),
                             });
                             load();
                             return;

@@ -4,6 +4,7 @@ import type {
     HappyAgentTraceViewer,
 } from "./happyAgentChatStore.js";
 import type { HappyAgentChatHandle } from "./happyAgentClient.js";
+import { t } from "happy-desktop-i18n";
 
 /** One chat read beside another: loading until its transcript store arrives. */
 export type HappyAgentPanelChatSnapshot =
@@ -70,7 +71,7 @@ export function happyAgentPanelChatOpen(
             if (disposed) return;
             snapshot = {
                 type: "error",
-                message: error instanceof Error ? error.message : "This chat could not be opened.",
+                message: error instanceof Error ? error.message : t().desktop.panel.chatOpenFailed,
             };
             notify();
         },

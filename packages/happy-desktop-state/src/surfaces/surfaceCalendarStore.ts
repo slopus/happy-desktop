@@ -44,6 +44,7 @@ import {
     type HappyAgentCalendarTiming,
     type HappyAgentSurfaceId,
 } from "./surfaceTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The daemon's bounds on an event's text. */
 export const HAPPY_AGENT_CALENDAR_TITLE_LIMIT = 1_024;
@@ -418,28 +419,28 @@ function draftTiming(
     draft: HappyAgentCalendarDraft,
 ): { readonly timing: HappyAgentCalendarTiming } | { readonly problem: string } {
     if (!calendarDateValid(draft.startDate) || !calendarDateValid(draft.endDate))
-        return { problem: "Choose a start and an end date." };
+        return { problem: t().desktop.calendar.chooseDates };
     let timing: HappyAgentCalendarTiming;
     if (draft.allDay) {
         const endDate = calendarDateAdd(draft.endDate, 1);
         const days = calendarDateDiff(draft.startDate, endDate);
-        if (days <= 0) return { problem: "It ends before it starts." };
+        if (days <= 0) return { problem: t().desktop.calendar.endsBeforeStart };
         if (days > HAPPY_AGENT_CALENDAR_DURATION_LIMIT_DAYS)
-            return { problem: "An event can last at most 366 days." };
+            return { problem: t().desktop.calendar.tooLong };
         timing = { kind: "allDay", startDate: draft.startDate, endDate };
     } else {
         const start = calendarInstantOf(draft.startDate, draft.startMinutes, draft.timeZone);
         const end = calendarInstantOf(draft.endDate, draft.endMinutes, draft.timeZone);
-        if (end <= start) return { problem: "It ends before it starts." };
+        if (end <= start) return { problem: t().desktop.calendar.endsBeforeStart };
         if (end - start > HAPPY_AGENT_CALENDAR_DURATION_LIMIT_MS)
-            return { problem: "An event can last at most 366 days." };
+            return { problem: t().desktop.calendar.tooLong };
         timing = { kind: "timed", start, end, timeZone: draft.timeZone };
     }
     const end = draft.recurrence?.end;
     if (end?.kind === "until" && end.date < draft.startDate)
-        return { problem: "The series ends before it starts." };
+        return { problem: t().desktop.calendar.seriesEndsBeforeStart };
     if (draft.recurrence?.weekdays?.length === 0)
-        return { problem: "Choose at least one day of the week." };
+        return { problem: t().desktop.calendar.chooseWeekday };
     return { timing };
 }
 
@@ -472,7 +473,9 @@ function conflictEvent(error: HappyAgentApiError): CalendarEvent | undefined {
 
 /** How an event is named in a sentence, with the placeholder a blank title is shown as. */
 function eventNamed(title: string): string {
-    return title.trim().length === 0 ? "an event with no title" : `“${title.trim()}”`;
+    return title.trim().length === 0
+        ? t().desktop.calendar.eventUntitled
+        : t().desktop.calendar.eventQuoted({ title: title.trim() });
 }
 
 function waitFor(milliseconds: number, signal: AbortSignal): Promise<void> {
@@ -961,8 +964,12 @@ export function happyAgentCalendarStoreCreate(
                         republish({
                             failure: new UserError(
                                 event?.status === "deleted"
-                                    ? `Someone deleted ${eventNamed(before?.title ?? event.title)} first, so your change wasn’t saved.`
-                                    : `Someone changed ${eventNamed(event?.title ?? before?.title ?? "")} first, so your change wasn’t saved. It shows their version now.`,
+                                    ? t().desktop.calendar.deletedFirst({
+                                          event: eventNamed(before?.title ?? event.title),
+                                      })
+                                    : t().desktop.calendar.changedFirst({
+                                          event: eventNamed(event?.title ?? before?.title ?? ""),
+                                      }),
                                 undefined,
                                 error,
                             ),

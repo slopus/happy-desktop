@@ -14,6 +14,7 @@ import type {
     HappyAgentLocalUsb,
 } from "./happyAgentDeviceBridgeHost.js";
 import type { HappyAgentGroupId } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** One thing a workspace can bridge, and why not when it cannot. */
 export type HappyAgentDeviceBridgeCapability =
@@ -501,8 +502,8 @@ export function happyAgentDeviceBridgesStoreCreate(
             )
                 return;
             const invalid =
-                portInvalid(localPort, "The port on this computer", false) ??
-                portInvalid(workspacePort, "The workspace port", true);
+                portInvalid(localPort, "local", false) ??
+                portInvalid(workspacePort, "workspace", true);
             if (invalid) {
                 workspaceToLocal = { pending: false, error: invalid };
                 publish();
@@ -530,8 +531,8 @@ export function happyAgentDeviceBridgesStoreCreate(
             )
                 return;
             const invalid =
-                portInvalid(workspacePort, "The workspace port", false) ??
-                portInvalid(localPort, "The port on this computer", true);
+                portInvalid(workspacePort, "workspace", false) ??
+                portInvalid(localPort, "local", true);
             if (invalid) {
                 localToWorkspace = { pending: false, error: invalid };
                 publish();
@@ -600,13 +601,19 @@ function capabilityProject(
     if (capability.available && capability.reason === null) return { available: true };
     return {
         available: false,
-        reason: capability.reason?.message ?? "This is not available for this workspace.",
+        reason: capability.reason?.message ?? t().desktop.bridges.notAvailable,
     };
 }
 
-function portInvalid(port: number, label: string, zeroAllowed: boolean): string | undefined {
+function portInvalid(
+    port: number,
+    which: "local" | "workspace",
+    zeroAllowed: boolean,
+): string | undefined {
     if (Number.isInteger(port) && port >= (zeroAllowed ? 0 : 1) && port <= 65_535) return undefined;
-    return `${label} must be a number from ${zeroAllowed ? "0" : "1"} to 65535.`;
+    return t().desktop.bridges.portInvalid({
+        port: zeroAllowed ? (which === "local" ? "localZero" : "workspaceZero") : which,
+    });
 }
 
 /** Keeps every unchanged item's object, so a list re-renders only the rows that moved. */

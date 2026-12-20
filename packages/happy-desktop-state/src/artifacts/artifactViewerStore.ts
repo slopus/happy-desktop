@@ -44,6 +44,7 @@ import {
     type HappyAgentArtifactVersion,
     type HappyAgentCollaborativeArtifactType,
 } from "./artifactTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** How many versions one history read asks for. */
 const VERSION_PAGE_LIMIT = 50;
@@ -546,7 +547,7 @@ export function happyAgentArtifactViewerStoreCreate(
         signal: AbortSignal,
     ): Promise<{ readonly data: ArrayBuffer; readonly contentType: string }> => {
         const file = await deps.client.getArtifactFile(artifactId, number, path, { signal });
-        if (file === null) throw new UserError("The artifact file could not be read.");
+        if (file === null) throw new UserError(t().desktop.artifact.fileUnreadable);
         return { data: file.data, contentType: file.contentType };
     };
 
@@ -955,11 +956,7 @@ export function happyAgentArtifactViewerStoreCreate(
 
     const deletionFailure = (error: unknown): UserError => {
         if (error instanceof HappyAgentApiError && error.status === 409)
-            return new UserError(
-                "This artifact changed while you were deciding. Look at its latest version, then delete it again.",
-                "conflict",
-                error,
-            );
+            return new UserError(t().desktop.artifact.changedWhileDeciding, "conflict", error);
         return happyAgentUserError(error);
     };
 
@@ -1166,7 +1163,7 @@ export function happyAgentArtifactViewerStoreCreate(
                                 phase: "failed",
                                 error: conflict
                                     ? new UserError(
-                                          "Someone changed it meanwhile. Rename it again.",
+                                          t().desktop.artifact.renameConflict,
                                           "conflict",
                                           error,
                                       )

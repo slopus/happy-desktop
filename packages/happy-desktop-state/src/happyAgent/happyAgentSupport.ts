@@ -5,6 +5,7 @@ import type {
     HappyAgentPermissionMode,
     HappyAgentThinkingLevel,
 } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * The codes the desktop shell answers with for a request it could not get
@@ -17,8 +18,9 @@ export const HAPPY_AGENT_NETWORK_FAILURE_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /** What a request that never got through says: the connection, never the server. */
-export const HAPPY_AGENT_NETWORK_FAILED =
-    "Happy couldn't connect. Check your internet connection and try again.";
+export function happyAgentNetworkFailed(): string {
+    return t().desktop.general.networkFailed;
+}
 
 /**
  * Whether a request never got through to its server: the shell's own
@@ -38,7 +40,7 @@ export function happyAgentNetworkFailure(error: unknown): boolean {
 export function happyAgentUserError(error: unknown): UserError {
     if (error instanceof UserError) return error;
     if (happyAgentNetworkFailure(error))
-        return new UserError(HAPPY_AGENT_NETWORK_FAILED, "offline", error);
+        return new UserError(happyAgentNetworkFailed(), "offline", error);
     if (error instanceof Error) return new UserError(error.message, undefined, error);
     return new UserError(String(error), undefined, error);
 }
@@ -131,21 +133,12 @@ export function deepEqual(left: unknown, right: unknown): boolean {
     return true;
 }
 
-const THINKING_LABELS: Record<HappyAgentThinkingLevel, string> = {
-    off: "Off",
-    on: "On",
-    minimal: "Minimal",
-    low: "Low",
-    medium: "Medium",
-    high: "High",
-    xhigh: "Extra High",
-    max: "Maximum",
-    ultra: "Ultra",
-    persistent: "Persistent",
-};
+function thinkingLabels(): Record<HappyAgentThinkingLevel, string> {
+    return t().desktop.thinking;
+}
 
 function isThinkingLevel(value: unknown): value is HappyAgentThinkingLevel {
-    return typeof value === "string" && Object.hasOwn(THINKING_LABELS, value);
+    return typeof value === "string" && Object.hasOwn(thinkingLabels(), value);
 }
 
 /** A session or saved preference can name a level this client does not know. */
@@ -160,17 +153,14 @@ export function happyAgentThinkingLevelRead(value: unknown): HappyAgentThinkingL
 export function happyAgentThinkingLabel(level: HappyAgentThinkingLevel): string {
     const name: string = level;
     return isThinkingLevel(name)
-        ? THINKING_LABELS[name]
+        ? thinkingLabels()[name]
         : `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
-const PERMISSION_LABELS: Record<HappyAgentPermissionMode, string> = {
-    auto: "Auto",
-    full_access: "Full access",
-};
-
 export function happyAgentPermissionLabel(mode: HappyAgentPermissionMode): string {
-    return PERMISSION_LABELS[mode];
+    return mode === "full_access"
+        ? t().desktop.permissions.fullAccess
+        : t().desktop.permissions.auto;
 }
 
 /**
@@ -193,8 +183,6 @@ const SERVICE_NAMES: Readonly<Record<string, string>> = {
     codex: "Codex",
     grok: "Grok",
     openai: "OpenAI",
-    openai_compatible: "OpenAI-compatible",
-    "openai-compatible": "OpenAI-compatible",
     xai: "xAI",
 };
 
@@ -203,6 +191,8 @@ const SERVICE_NAMES: Readonly<Record<string, string>> = {
  * without a known display name is shown as the configured key, titled.
  */
 export function happyAgentServiceName(type: string): string {
+    if (type === "openai_compatible" || type === "openai-compatible")
+        return t().desktop.general.openAiCompatible;
     return (
         SERVICE_NAMES[type] ??
         type

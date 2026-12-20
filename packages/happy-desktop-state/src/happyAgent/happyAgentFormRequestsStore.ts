@@ -15,6 +15,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
+import { t } from "happy-desktop-i18n";
 
 /** One answer as `POST /v0/forms/{id}/answer` takes it. */
 export interface HappyAgentFormAnswer {
@@ -175,8 +176,9 @@ export function happyAgentFormRequestsStoreCreate(deps: {
     ) => {
         const current = store.getState();
         const form = current.forms.get(formId);
-        if (form?.status !== "pending") throw new UserError("This request is no longer waiting.");
-        if (current.sending.has(formId)) throw new UserError("Your answer is on its way.");
+        if (form?.status !== "pending")
+            throw new UserError(t().desktop.formRequests.noLongerWaiting);
+        if (current.sending.has(formId)) throw new UserError(t().desktop.formRequests.onItsWay);
         const answerId = answerIds.get(formId) ?? idCreate();
         answerIds.set(formId, answerId);
         set({
@@ -200,7 +202,7 @@ export function happyAgentFormRequestsStoreCreate(deps: {
             // Refused for good: the next answer is a new one.
             if (error instanceof HappyCloudRequestRefusal) answerIds.delete(formId);
             const message =
-                error instanceof UserError ? error.message : "Your answer couldn’t be sent.";
+                error instanceof UserError ? error.message : t().desktop.formRequests.sendFailed;
             const sending = new Set(store.getState().sending);
             sending.delete(formId);
             set({ sending, failures: failureSet(formId, message) });
@@ -334,7 +336,7 @@ export function happyAgentFormsHttpSource(deps: {
                 const form = happyAgentFormRead(
                     record(await deps.request("POST", path, body, headers))?.form,
                 );
-                if (!form) throw new UserError("Happy answered in a way this app can’t read.");
+                if (!form) throw new UserError(t().desktop.formRequests.unreadable);
                 return form;
             } catch (error) {
                 // Already settled: by someone else, by its time running out, or by this answer before.

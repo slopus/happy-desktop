@@ -2,6 +2,7 @@ import { HappyAgentApiError } from "happy-desktop-client";
 import { UserError } from "../types.js";
 import { happyAgentActionFailed, happyAgentUserError } from "./happyAgentSupport.js";
 import type { HappyAgentAvatarImage } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The daemon reads at most this many bytes of an uploaded profile photo. */
 export const HAPPY_AGENT_PROFILE_PHOTO_MAX_BYTES = 8 * 1024 * 1024;
@@ -13,14 +14,6 @@ export const HAPPY_AGENT_PROFILE_PHOTO_SIZE = 512;
 export const HAPPY_AGENT_PROFILE_PHOTO_SOURCE_MAX_BYTES = 50 * 1024 * 1024;
 /** The most pixels opened for cropping, which bounds what is decoded. */
 export const HAPPY_AGENT_PROFILE_PHOTO_SOURCE_MAX_PIXELS = 50_000_000;
-
-const FORMAT_MESSAGE = "The profile photo must be a PNG, JPEG, or WebP image.";
-const SIZE_MESSAGE = "The profile photo must be no larger than 8 MiB.";
-const PIXELS_MESSAGE = "The profile photo must be no larger than 25 megapixels.";
-const SOURCE_SIZE_MESSAGE = "Choose a picture no larger than 50 MiB.";
-const SOURCE_PIXELS_MESSAGE = "Choose a picture no larger than 50 megapixels.";
-const UNREADABLE_MESSAGE =
-    "Happy could not read this picture. Try a different PNG, JPEG, or WebP file.";
 
 /** The square to cut out of a picked picture, in its own oriented pixels. */
 export interface HappyAgentProfilePhotoCropRegion {
@@ -59,22 +52,22 @@ export interface HappyAgentProfilePhotoCodec {
  */
 export async function happyAgentProfilePhotoSourceCheck(file: Blob): Promise<void> {
     if (file.size > HAPPY_AGENT_PROFILE_PHOTO_SOURCE_MAX_BYTES)
-        throw new UserError(SOURCE_SIZE_MESSAGE);
+        throw new UserError(t().desktop.profilePhoto.sourceSize);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const contentType = contentTypeOf(bytes);
-    if (contentType === undefined) throw new UserError(FORMAT_MESSAGE);
+    if (contentType === undefined) throw new UserError(t().desktop.profilePhoto.format);
     const size = dimensionsOf(bytes, contentType);
     if (
         size !== undefined &&
         size.width * size.height > HAPPY_AGENT_PROFILE_PHOTO_SOURCE_MAX_PIXELS
     )
-        throw new UserError(SOURCE_PIXELS_MESSAGE);
+        throw new UserError(t().desktop.profilePhoto.sourcePixels);
 }
 
 /** Why a picked picture could not be opened for cropping. */
 export function happyAgentProfilePhotoSourceError(error: unknown): UserError {
     if (error instanceof UserError) return error;
-    return new UserError(UNREADABLE_MESSAGE, undefined, error);
+    return new UserError(t().desktop.profilePhoto.unreadable, undefined, error);
 }
 
 /**
@@ -85,14 +78,15 @@ export function happyAgentProfilePhotoSourceError(error: unknown): UserError {
  * limits are checked here first.
  */
 export async function happyAgentProfilePhotoRead(file: Blob): Promise<HappyAgentAvatarImage> {
-    if (file.size > HAPPY_AGENT_PROFILE_PHOTO_MAX_BYTES) throw new UserError(SIZE_MESSAGE);
+    if (file.size > HAPPY_AGENT_PROFILE_PHOTO_MAX_BYTES)
+        throw new UserError(t().desktop.profilePhoto.size);
     const data = await file.arrayBuffer();
     const bytes = new Uint8Array(data);
     const contentType = contentTypeOf(bytes);
-    if (contentType === undefined) throw new UserError(FORMAT_MESSAGE);
+    if (contentType === undefined) throw new UserError(t().desktop.profilePhoto.format);
     const size = dimensionsOf(bytes, contentType);
     if (size !== undefined && size.width * size.height > HAPPY_AGENT_PROFILE_PHOTO_MAX_PIXELS)
-        throw new UserError(PIXELS_MESSAGE);
+        throw new UserError(t().desktop.profilePhoto.pixels);
     return { contentType, data };
 }
 
@@ -108,23 +102,16 @@ export function happyAgentProfilePhotoError(
     if (error instanceof UserError) return error;
     if (error instanceof HappyAgentApiError) {
         if (error.status === 409)
-            return new UserError(
-                "The profile changed somewhere else in the meantime. Try again.",
-                undefined,
-                error,
-            );
-        if (error.status === 413) return new UserError(SIZE_MESSAGE, undefined, error);
+            return new UserError(t().desktop.profilePhoto.changedElsewhere, undefined, error);
+        if (error.status === 413)
+            return new UserError(t().desktop.profilePhoto.size, undefined, error);
         if (error.status === 401)
-            return new UserError(
-                "Happy Agent has no saved profile for you yet. Save your name first.",
-                undefined,
-                error,
-            );
+            return new UserError(t().desktop.profilePhoto.noSavedProfile, undefined, error);
         if (error.status === 500)
             return new UserError(
                 change === "upload"
-                    ? "Happy Agent could not read this image. Try a different PNG, JPEG, or WebP file."
-                    : "Happy Agent could not remove the photo.",
+                    ? t().desktop.profilePhoto.agentUnreadable
+                    : t().desktop.profilePhoto.removeFailed,
                 undefined,
                 error,
             );
@@ -132,11 +119,7 @@ export function happyAgentProfilePhotoError(
     }
     const failure = happyAgentActionFailed(error);
     if (!failure.ok && failure.failure === "offline")
-        return new UserError(
-            "Happy isn't connected right now. Try again once it reconnects.",
-            undefined,
-            error,
-        );
+        return new UserError(t().desktop.profilePhoto.offline, undefined, error);
     return happyAgentUserError(error);
 }
 

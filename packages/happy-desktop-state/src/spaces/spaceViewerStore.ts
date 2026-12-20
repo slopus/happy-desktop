@@ -20,6 +20,7 @@ import { spaceMembershipUpdate } from "./spaceCatalogStore.js";
 import { spaceFollowCreate } from "./spaceFollow.js";
 import type { HappyAgentSpaceLink } from "./spaceLink.js";
 import { spacePath, spaceRead, spaceVersionRead, type HappyAgentSpace } from "./spaceRead.js";
+import { t } from "happy-desktop-i18n";
 
 // Only the scoped API reflects installation and policy. The grant management endpoint
 // alone returns a null grant even when Memory isn't installed.
@@ -380,7 +381,7 @@ export function spaceViewerStoreCreate(
                     const grant =
                         access === null ? null : happyAgentArtifactMemoryGrantRead(answer);
                     if (access !== null && grant?.access !== access)
-                        throw new UserError("The server did not save the memory permission.");
+                        throw new UserError(t().desktop.space.memoryPermissionNotSaved);
                     memoryRevision++;
                     state.setState({
                         memory: {

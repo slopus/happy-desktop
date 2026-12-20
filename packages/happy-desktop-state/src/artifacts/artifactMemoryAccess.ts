@@ -4,6 +4,7 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { UserError } from "../types.js";
 import { happyAgentArtifactHtmlMetaRead } from "./artifactPageMode.js";
 import type { HappyAgentArtifactId } from "./artifactTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * What an HTML artifact's page asks to do with the team's memory as its
@@ -104,7 +105,7 @@ export function happyAgentArtifactMemoryAccessClientCreate(
                 throw refusal(error);
             }
             const grant = happyAgentArtifactMemoryGrantRead(answer);
-            if (grant === null) throw new UserError("The server's answer could not be read.");
+            if (grant === null) throw new UserError(t().desktop.general.answerUnreadable);
             return grant;
         },
         async grantRevoke(artifactId) {

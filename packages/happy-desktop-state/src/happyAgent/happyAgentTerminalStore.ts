@@ -13,6 +13,7 @@ import type {
     HappyAgentSessionId,
     HappyAgentTerminalId,
 } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * One local terminal as a surface renders it. The grid is the whole visible
@@ -162,7 +163,7 @@ export function happyAgentTerminalOpen(
         snapshot = {
             ...snapshot,
             status: "error",
-            error: new UserError("Terminals are unavailable in this app."),
+            error: new UserError(t().desktop.terminal.unavailable),
         };
         return store;
     }

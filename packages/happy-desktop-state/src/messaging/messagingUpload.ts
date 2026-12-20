@@ -7,6 +7,7 @@ import { videoCompress, videoCompressWanted } from "../media/videoCompress.js";
 import { UserError } from "../types.js";
 import { messagingFileRead, messagingRecordOf } from "./messagingRead.js";
 import type { HappyMessagingFile, HappyMessagingFileDigest } from "./messagingTypes.js";
+import { t } from "happy-desktop-i18n";
 
 const MIB = 1024 * 1024;
 // Below the route limit, and small enough to retransmit without a large pause.
@@ -28,10 +29,10 @@ function withinLimit(file: File): void {
     const photo =
         file.type.startsWith("image/") ||
         /\.(heic|heif|jpe?g|png|gif|webp|avif|bmp|tiff?)$/iu.test(file.name);
-    if (file.size === 0) throw new UserError("This file is empty.");
+    if (file.size === 0) throw new UserError(t().desktop.upload.empty);
     if (file.size > (photo ? PHOTO_LIMIT : FILE_LIMIT))
         throw new UserError(
-            photo ? "Photos can be at most 50 MB." : "Files can be at most 500 MB.",
+            photo ? t().desktop.upload.photoTooLarge : t().desktop.upload.fileTooLarge,
         );
 }
 
@@ -162,11 +163,11 @@ function uploadAnswer(
     if (file) return file;
     const upload = messagingRecordOf(answer?.upload);
     if (upload?.digest !== digest || upload.total !== total || !Array.isArray(upload.received))
-        throw new UserError("The server returned invalid upload progress.");
+        throw new UserError(t().desktop.upload.invalidProgress);
     const received: ByteRange[] = [];
     for (const pair of upload.received) {
         if (!Array.isArray(pair) || pair.length !== 2)
-            throw new UserError("The server returned an invalid byte range.");
+            throw new UserError(t().desktop.upload.invalidRange);
         const [start, end] = pair;
         if (
             typeof start !== "number" ||
@@ -177,7 +178,7 @@ function uploadAnswer(
             end < start ||
             end >= total
         )
-            throw new UserError("The server returned an invalid byte range.");
+            throw new UserError(t().desktop.upload.invalidRange);
         received.push([start, end]);
     }
     received.sort((left, right) => left[0] - right[0]);
@@ -255,16 +256,13 @@ export async function messagingUpload(options: {
             if (!range) {
                 answer = await put(new Blob(), `bytes */${total}`);
                 if (!complete(answer))
-                    throw new UserError(
-                        "The server has not finished processing this file.",
-                        "upload_processing",
-                    );
+                    throw new UserError(t().desktop.upload.processing, "upload_processing");
                 break;
             }
             const [from, to] = range;
             const next = await put(file.slice(from, to + 1), `bytes ${from}-${to}/${total}`);
             if (!complete(next) && !next.some(([start, end]) => start <= from && end >= to))
-                throw new UserError("The server didn’t acknowledge the uploaded chunk.");
+                throw new UserError(t().desktop.upload.chunkUnacknowledged);
             answer = next;
         }
         job.uploaded = answer;
@@ -291,13 +289,9 @@ export async function messagingUploadPosterSend(options: {
     const { request, channelPath, job, signal } = options;
     const uploaded = job.uploaded;
     if (!job.prepared || uploaded?.kind !== "video")
-        throw new UserError("This video has not been uploaded.");
+        throw new UserError(t().desktop.upload.videoNotUploaded);
     job.poster ??= (await posterOf(job.prepared.file, signal)) ?? null;
-    if (!job.poster)
-        throw new UserError(
-            "A preview of this video could not be made, so it can’t be sent.",
-            "upload_poster_missing",
-        );
+    if (!job.poster) throw new UserError(t().desktop.upload.noPoster, "upload_poster_missing");
     const answer = messagingRecordOf(
         await request(
             "PUT",
@@ -309,7 +303,7 @@ export async function messagingUploadPosterSend(options: {
     );
     const updated = messagingFileRead(answer?.file);
     if (!updated || updated.kind !== "video" || updated.digest !== uploaded.digest)
-        throw new UserError("The server returned an invalid video poster.");
+        throw new UserError(t().desktop.upload.invalidPoster);
     job.uploaded = updated;
     return updated;
 }

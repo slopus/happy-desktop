@@ -3,6 +3,7 @@ import { Value } from "@sinclair/typebox/value";
 import type { DeepReadonly } from "../deepReadonly.js";
 import { UserError } from "../types.js";
 import { happyAgentSpaceIdValid } from "./spaceLink.js";
+import { t } from "happy-desktop-i18n";
 
 const revision = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const sharing = Type.Union([
@@ -58,7 +59,7 @@ export type HappyAgentSpaceSharing = DeepReadonly<Static<typeof sharing>>;
 export type SpaceVersion = DeepReadonly<Static<typeof version>["version"]>;
 
 function invalid(): never {
-    throw new UserError("The server returned an invalid Space.");
+    throw new UserError(t().desktop.space.invalidSpace);
 }
 
 export function spacePath(id: string): string {

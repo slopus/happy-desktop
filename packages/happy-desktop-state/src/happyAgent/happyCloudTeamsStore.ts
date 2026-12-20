@@ -7,6 +7,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * `owners`: everyone whose owner flag is set, holding every permission.
@@ -358,29 +359,25 @@ export function happyCloudTeamRefusal(error: unknown): UserError {
     const reworded = (message: string): UserError => new UserError(message, refused.code, error);
     switch (refused.code) {
         case "not_held":
-            return reworded(
-                "You may only give or take what you hold yourself, and this would give or take a permission you don't hold.",
-            );
+            return reworded(t().desktop.teams.notHeld);
         case "not_owner":
-            return reworded("Only an owner gives or takes the owner flag, or invites an owner.");
+            return reworded(t().desktop.teams.notOwner);
         case "owner_only":
-            return reworded("Only owners hold this permission; no team can be given it.");
+            return reworded(t().desktop.teams.ownerOnly);
         case "unknown_permission":
-            return reworded("This server has no such permission any more.");
+            return reworded(t().desktop.teams.unknownPermission);
         case "team_cycle":
-            return reworded("That would put the team inside itself, so it wasn't added.");
+            return reworded(t().desktop.teams.teamCycle);
         case "too_many_nested":
-            return reworded("This team already holds as many teams as it may.");
+            return reworded(t().desktop.teams.tooManyNested);
         case "too_many_teams":
-            return reworded("This server already has as many teams as it may.");
+            return reworded(t().desktop.teams.tooManyTeams);
         case "last_owner":
-            return reworded("The server needs another owner first.");
+            return reworded(t().desktop.teams.lastOwner);
         case "derived_team":
-            return reworded(
-                "Owners, Members, Shared Bots and External Users follow the server itself: nobody is added to them or taken out, no team goes inside them, and they can't be deleted. Shared Bots and External Users hold no permissions; policies say what they may do.",
-            );
+            return reworded(t().desktop.teams.derivedTeam);
         case "team_taken":
-            return reworded("A team with this name's ID exists already. Pick another name.");
+            return reworded(t().desktop.teams.teamTaken);
         default:
             break;
     }
@@ -597,11 +594,7 @@ export function happyCloudTeamsStoreCreate(deps: {
                 if (disposed) return;
                 const refused =
                     error instanceof UserError && error.code === "not_found"
-                        ? new UserError(
-                              "This server doesn't have teams yet. They arrive with its next update.",
-                              "not_found",
-                              error,
-                          )
+                        ? new UserError(t().desktop.teams.noTeamsYet, "not_found", error)
                         : happyAgentUserError(error);
                 if (store.getState().loading)
                     store.setState({ loading: false, error: refused }, false);
@@ -887,18 +880,20 @@ export function happyCloudTeamsStoreCreate(deps: {
             const description = draft.description.trim();
             const refuse = (message: string): void =>
                 store.setState({ details: { ...rest, error: new UserError(message) } }, false);
-            if (name === "") return refuse("Give the team a name.");
+            if (name === "") return refuse(t().desktop.teams.nameEmpty);
             if (name.length > HAPPY_CLOUD_TEAM_NAME_MAX)
                 return refuse(
-                    `A team's name is at most ${String(HAPPY_CLOUD_TEAM_NAME_MAX)} characters.`,
+                    t().desktop.teams.nameTooLong({ max: String(HAPPY_CLOUD_TEAM_NAME_MAX) }),
                 );
             if (description.length > HAPPY_CLOUD_TEAM_DESCRIPTION_MAX)
                 return refuse(
-                    `A team's description is at most ${String(HAPPY_CLOUD_TEAM_DESCRIPTION_MAX)} characters.`,
+                    t().desktop.teams.descriptionTooLong({
+                        max: String(HAPPY_CLOUD_TEAM_DESCRIPTION_MAX),
+                    }),
                 );
             const team = details.teamId === undefined ? undefined : teamOf(details.teamId);
             if (details.teamId !== undefined && !team)
-                return refuse("This team was deleted in the meantime.");
+                return refuse(t().desktop.teams.deletedMeanwhile);
             const body: Record<string, unknown> = team
                 ? {
                       ...(team.kind !== "custom" || name === team.name ? {} : { name }),

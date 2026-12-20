@@ -6,6 +6,7 @@ import type { HappyAgentArtifactStaticReason } from "../artifacts/artifactViewer
 import { UserError } from "../types.js";
 import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
 import type { HappyAgentVaultContent, HappyAgentVaultFile } from "./surfaceVaultTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The largest file read whole to be shown as text. */
 const TEXT_MAX_BYTES = 4 * 1024 * 1024;
@@ -104,13 +105,13 @@ export async function happyAgentVaultContentRead(
             const file = await client.getVaultFileContent(surfaceId, vaultFile.id, number, {
                 signal,
             });
-            if (file === null) throw new UserError("The file could not be read.");
+            if (file === null) throw new UserError(t().desktop.vault.fileUnreadable);
             const url = URL.createObjectURL(new Blob([file.data], { type: vaultFile.mediaType }));
             return { content: { type: "url", url }, release: () => URL.revokeObjectURL(url) };
         }
         if (size > TEXT_MAX_BYTES) return { content: { type: "unavailable", reason: "large" } };
         const file = await client.getVaultFileContent(surfaceId, vaultFile.id, number, { signal });
-        if (file === null) throw new UserError("The file could not be read.");
+        if (file === null) throw new UserError(t().desktop.vault.fileUnreadable);
         const text = textOf(file.data);
         return {
             content:
@@ -122,12 +123,12 @@ export async function happyAgentVaultContentRead(
     const { version } = await client.getVaultVersion(surfaceId, vaultFile.id, number, { signal });
     const manifest = version.artifact;
     if (manifest === null || !("files" in manifest))
-        throw new UserError("This version of the app could not be read.");
+        throw new UserError(t().desktop.vault.appVersionUnreadable);
     const fileText = async (path: string): Promise<ArrayBuffer> => {
         const file = await client.getVaultArtifactFile(surfaceId, vaultFile.id, number, path, {
             signal,
         });
-        if (file === null) throw new UserError("The app's file could not be read.");
+        if (file === null) throw new UserError(t().desktop.vault.appFileUnreadable);
         return file.data;
     };
     const fileLinks = () =>

@@ -1,10 +1,11 @@
 import {
-    HAPPY_CLOUD_NETWORK_FAILED,
+    happyCloudNetworkFailed,
     happyCloudWebOrigin,
     happyCloudInviteTokenValid,
     type HappyCloudInviteClosedCode,
     type HappyCloudInviteLink,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 
 /*
  * The cloud web app's invitation page, `https://<name>.happybases.com/join#<token>`.
@@ -180,8 +181,6 @@ function previewRead(body: Record<string, unknown>): CloudWebInvitePreview | und
     };
 }
 
-const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
-
 export function cloudWebJoinStoreCreate(input: {
     readonly opened: CloudWebJoinOpened;
     readonly fetch: typeof globalThis.fetch;
@@ -220,7 +219,12 @@ export function cloudWebJoinStoreCreate(input: {
         try {
             response = await post(ACCEPT_PATH, "same-origin");
         } catch {
-            set(invite({ joining: false, note: { text: UNREACHABLE, attention: true } }));
+            set(
+                invite({
+                    joining: false,
+                    note: { text: happyCloudNetworkFailed(), attention: true },
+                }),
+            );
             return;
         }
         const body = record(await response.json().catch(() => undefined)) ?? {};
@@ -234,7 +238,13 @@ export function cloudWebJoinStoreCreate(input: {
             return;
         }
         if (response.status === 401) {
-            set(invite({ joining: false, signedIn: false, note: { text: "Sign in to join." } }));
+            set(
+                invite({
+                    joining: false,
+                    signedIn: false,
+                    note: { text: t().desktop.cloudJoin.signInToJoin },
+                }),
+            );
             return;
         }
         const hint = text(body.emailHint);
@@ -244,7 +254,7 @@ export function cloudWebJoinStoreCreate(input: {
                     joining: false,
                     signedIn: false,
                     note: {
-                        text: `This invitation is for ${hint}. Sign in with that email to join.`,
+                        text: t().desktop.cloudJoin.invitationForEmail({ email: hint }),
                         attention: true,
                     },
                 }),
@@ -257,8 +267,8 @@ export function cloudWebJoinStoreCreate(input: {
                 note: {
                     text:
                         response.status >= 500
-                            ? UNREACHABLE
-                            : "Happy Cloud couldn’t accept this invitation.",
+                            ? happyCloudNetworkFailed()
+                            : t().desktop.cloudJoin.couldNotAccept,
                     attention: true,
                 },
             }),

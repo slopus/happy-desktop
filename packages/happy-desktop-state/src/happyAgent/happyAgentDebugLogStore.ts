@@ -50,6 +50,7 @@ const MAXIMUM_DETAIL_CHARACTERS = 64 * 1024;
 function detailBound(detail: string | undefined): string | undefined {
     if (detail === undefined || detail.length <= MAXIMUM_DETAIL_CHARACTERS) return detail;
     const discarded = detail.length - MAXIMUM_DETAIL_CHARACTERS;
+    // eslint-disable-next-line happy-i18n/no-fixed-locale -- the debug log is English diagnostics for developers.
     return `${detail.slice(0, MAXIMUM_DETAIL_CHARACTERS)}\n… ${discarded.toLocaleString("en-US")} detail characters omitted`;
 }
 

@@ -1,6 +1,7 @@
 import type { AppHappyAgentProfilerSnapshot, AppHappyAgentProfilerStore } from "happy-desktop-app";
 import type { HappyDesktopBridge } from "../shared/desktopContract";
 import type { DesktopProfilerSnapshot } from "../shared/desktopProfiler";
+import { t } from "happy-desktop-i18n";
 
 const initialSnapshot: AppHappyAgentProfilerSnapshot = {
     capabilities: {
@@ -36,7 +37,7 @@ export function desktopProfilerStoreCreate(bridge: HappyDesktopBridge): AppHappy
     const failure = (error: unknown): void => {
         snapshot = {
             ...snapshot,
-            error: error instanceof Error ? error.message : "The profiler action failed.",
+            error: error instanceof Error ? error.message : t().desktop.debug.profilerFailed,
             status: "error",
         };
         publish();

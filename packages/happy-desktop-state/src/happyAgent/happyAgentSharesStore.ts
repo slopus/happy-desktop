@@ -4,6 +4,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** What can be shared with people on the server, by the server's own key for it. */
 export type HappyAgentShareItem = `space:${string}` | `automaton:${string}`;
@@ -64,15 +65,11 @@ function userIdsRead(value: unknown): string[] {
 /** What a refusal means to the person sharing, by the status the contract gives it. */
 function refusalError(error: unknown): UserError {
     if (error instanceof HappyCloudRequestRefusal) {
-        if (error.status === 403) return new UserError("You can't share this.", "forbidden", error);
-        if (error.status === 404)
-            return new UserError("It's no longer there, or you can't see it.", "notFound", error);
+        if (error.status === 403)
+            return new UserError(t().desktop.shares.cantShare, "forbidden", error);
+        if (error.status === 404) return new UserError(t().desktop.shares.gone, "notFound", error);
         if (error.status === 409)
-            return new UserError(
-                "It has been shared with too many people already.",
-                "tooMany",
-                error,
-            );
+            return new UserError(t().desktop.shares.tooMany, "tooMany", error);
     }
     return happyAgentUserError(error);
 }

@@ -3,6 +3,7 @@ import { UserError } from "../types.js";
 import { happyAgentCloudRouteMissing } from "./happyAgentCloudProviders.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { deepEqual } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 export type HappyCloudDeviceKind = "phone" | "tablet" | "desktop" | "web";
 
@@ -129,7 +130,7 @@ function deviceRead(value: unknown): HappyCloudDevice | undefined {
 
 function devicesRead(value: unknown): readonly HappyCloudDevice[] {
     const list = recordOf(value)?.devices;
-    if (!Array.isArray(list)) throw new UserError("The server answered with no device list.");
+    if (!Array.isArray(list)) throw new UserError(t().desktop.providerCredentials.noDeviceList);
     return list
         .map(deviceRead)
         .filter((device): device is HappyCloudDevice => device !== undefined);
@@ -137,10 +138,10 @@ function devicesRead(value: unknown): readonly HappyCloudDevice[] {
 
 function errorOf(error: unknown): UserError {
     if (happyAgentCloudRouteMissing(error))
-        return new UserError("This server can't list your devices yet.", "unsupported");
+        return new UserError(t().desktop.devices.unsupported, "unsupported");
     return error instanceof UserError
         ? error
-        : new UserError("Your devices couldn't be read.", undefined, error);
+        : new UserError(t().desktop.devices.unreadable, undefined, error);
 }
 
 const LOADING: HappyCloudDevicesSnapshot = { loading: true, devices: [] };

@@ -9,6 +9,7 @@ import {
 import { happyAgentPluginImageRead } from "./happyAgentProviderGroup.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** A plugin's picture: its address, with the ThumbHash painted until it loads. */
 export interface HappyAgentPluginImage {
@@ -953,7 +954,7 @@ export function happyAgentPluginsStoreCreate(deps: {
 
     /** Runs one write, then reads the list again whether it succeeded or not. */
     const write = async <T>(send: () => Promise<T>): Promise<T> => {
-        if (disposed) throw new UserError("This Happy Cloud connection is closed.");
+        if (disposed) throw new UserError(t().desktop.plugins.connectionClosed);
         try {
             return await send();
         } catch (error) {
@@ -991,7 +992,7 @@ export function happyAgentPluginsStoreCreate(deps: {
                     ...(owner === undefined ? {} : { private: owner === "me" }),
                 });
                 const id = textOrNull(recordOf(recordOf(answer)?.installation)?.id);
-                if (id === null) throw new UserError("The server's answer had no installation.");
+                if (id === null) throw new UserError(t().desktop.plugins.noInstallation);
                 return id;
             }),
         installationRemove: (installationId) =>
@@ -1033,7 +1034,7 @@ export function happyAgentPluginsStoreCreate(deps: {
                     if (error instanceof HappyCloudRequestRefusal && error.code === "next_step")
                         throw new HappyAgentPluginNextStepError(error.message, messages);
                     throw new HappyAgentPluginFieldsError(
-                        error instanceof Error ? error.message : "Some fields were refused.",
+                        error instanceof Error ? error.message : t().desktop.plugins.fieldsRefused,
                         messages,
                     );
                 }
@@ -1047,7 +1048,7 @@ export function happyAgentPluginsStoreCreate(deps: {
                 );
                 const url = textOrNull(recordOf(answer)?.authorizeUrl);
                 if (url === null || !url.startsWith("https://"))
-                    throw new UserError("The server gave no sign-in address.");
+                    throw new UserError(t().desktop.plugins.noSignInAddress);
                 target.open(url);
             }),
         installationDisconnect: (installationId) =>
@@ -1116,16 +1117,16 @@ const NONE: HappyAgentPluginsSnapshot = { ...EMPTY, loading: false };
 export const happyAgentPluginsStoreNone: HappyAgentPluginsStore = {
     get: () => NONE,
     subscribe: () => () => undefined,
-    pluginInstall: () => Promise.reject(new UserError("This server has no plugins.")),
+    pluginInstall: () => Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
     installationRemove: () => Promise.resolve(),
-    installationConfigure: () => Promise.reject(new UserError("This server has no plugins.")),
-    installationConnect: () => Promise.reject(new UserError("This server has no plugins.")),
+    installationConfigure: () => Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
+    installationConnect: () => Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
     installationDisconnect: () => Promise.resolve(),
-    installationEnabledUpdate: () => Promise.reject(new UserError("This server has no plugins.")),
-    installationLabelUpdate: () => Promise.reject(new UserError("This server has no plugins.")),
+    installationEnabledUpdate: () => Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
+    installationLabelUpdate: () => Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
     installationDefaultToolsUpdate: () =>
-        Promise.reject(new UserError("This server has no plugins.")),
+        Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
     installationDefaultToolGroupsUpdate: () =>
-        Promise.reject(new UserError("This server has no plugins.")),
+        Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
     [Symbol.dispose]: () => undefined,
 };

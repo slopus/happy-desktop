@@ -7,6 +7,7 @@ import {
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Where a skill comes from. A skill's path is `<pack>/<skill>` and the server
@@ -472,8 +473,8 @@ function skillProject(skill: GlobalSkill): HappyAgentSkill {
             ? undefined
             : (skill.error ??
               (skill.status === "unreadable"
-                  ? "Its SKILL.md cannot be read."
-                  : "Its SKILL.md is not a valid skill."));
+                  ? t().desktop.skills.unreadable
+                  : t().desktop.skills.invalid));
     return {
         id: skill.id,
         path: skill.path,

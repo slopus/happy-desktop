@@ -101,6 +101,7 @@ import type {
     HappyAgentConfigObserve,
     HappyAgentMobilePairingObserve,
 } from "./desktopAnalytics";
+import { t } from "happy-desktop-i18n";
 
 declare const __HAPPY_RENDERER_VERSION__: string;
 
@@ -520,7 +521,7 @@ function streamConnectionStoreCreate(connection: HappyAgentConnection): {
                 // is unreachable, and naming the transport that is retrying
                 // tells a reader nothing they can act on.
                 ...(state.connection === "closed"
-                    ? { message: "This Happy Agent connection is closed." }
+                    ? { message: t().desktop.connection.closed }
                     : {}),
             });
         },
@@ -763,7 +764,7 @@ export function happyAgentConnectionOpen(input: {
                       if (!session)
                           await new Promise<void>((resolve) => sessionWaiters.push(resolve));
                       signal.throwIfAborted();
-                      if (!session) throw new Error("Happy couldn’t open your conversation.");
+                      if (!session) throw new Error(t().desktop.connection.conversationOpenFailed);
                       await session.workspace.onboardingConversationOpen(
                           landing.agentId,
                           input.deps.conversationOpen,
@@ -915,12 +916,16 @@ export function happyAgentConnectionOpen(input: {
         dailyUsageRead: async (days: number, tz: string) => {
             const health = agentConnection.sync.health();
             if (health !== undefined && health.capabilities?.dailyUsage !== true)
-                throw new UserError("This Happy Agent keeps no daily usage.", "not_found");
+                throw new UserError(t().desktop.connection.noDailyUsageAgent, "not_found");
             try {
                 return await directClient.getDailyUsage({ days, tz });
             } catch (error) {
                 if (error instanceof HappyAgentApiError && error.status === 404)
-                    throw new UserError("This server keeps no daily usage.", "not_found", error);
+                    throw new UserError(
+                        t().desktop.connection.noDailyUsageServer,
+                        "not_found",
+                        error,
+                    );
                 throw error;
             }
         },
@@ -1251,7 +1256,7 @@ export function happyAgentConnectionOpen(input: {
                     ? undefined
                     : error instanceof Error && error.message
                       ? error.message
-                      : "Happy could not read this Happy Agent's model catalog.";
+                      : t().desktop.connection.catalogFailed;
                 if (!starting) input.deps.unavailable?.(error);
                 input.deps.changed();
                 // A Happy Cloud server refusing for its state (a waitlist, a

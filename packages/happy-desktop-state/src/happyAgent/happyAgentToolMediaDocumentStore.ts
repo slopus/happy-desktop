@@ -1,6 +1,7 @@
 import type { HappyAgentClient } from "happy-desktop-client";
 import { UserError } from "../types.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * How a presented file is read for its preview: `document` as bytes for the
@@ -128,7 +129,7 @@ export function happyAgentToolMediaDocumentStoreCreate(
                 document.index,
                 { signal },
             );
-            if (media === null) throw new UserError("The document could not be read.");
+            if (media === null) throw new UserError(t().desktop.mediaDocument.unreadable);
             if (document.view === "text") {
                 const text = textDecode(media.data);
                 return text === undefined ? { type: "external" } : { type: "text", text };
@@ -163,9 +164,7 @@ export function happyAgentToolMediaDocumentStoreCreate(
                     document,
                     content: {
                         type: "failed",
-                        error: new UserError(
-                            "This file is too large to preview. Download it to read it.",
-                        ),
+                        error: new UserError(t().desktop.mediaDocument.tooLarge),
                     },
                 });
                 return;

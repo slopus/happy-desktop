@@ -89,6 +89,7 @@ import type {
     HappyAgentProjectId,
     HappyAgentWorktreeId,
 } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 const WORKING_LABEL_MAX = 64;
 const SENT_IMAGE_BUDGET_BYTES = 32 * 1024 * 1024;
@@ -440,7 +441,7 @@ function imageSourceOf(
         return {
             kind: "image",
             url: `data:${attachment.mediaType};base64,${attachment.data}`,
-            alt: "Attached image",
+            alt: t().desktop.chat.attachedImage,
             name: messageImageNameOf(attachment.mediaType),
             thumbnail: {
                 url: `data:${attachment.mediaType};base64,${attachment.data}`,
@@ -1206,7 +1207,7 @@ export function happyAgentChatStoreCreate(
 
     const arrivalWait = (): Promise<void> =>
         !active || disposed
-            ? Promise.reject(new UserError("This conversation isn’t open."))
+            ? Promise.reject(new UserError(t().desktop.chat.notOpen))
             : new Promise((resolve, reject) => {
                   arrivalWaiters.push({ resolve, reject });
               });
@@ -1315,7 +1316,7 @@ export function happyAgentChatStoreCreate(
                           id: "happy-agent:loading-more",
                           variant: "notice",
                           level: "info",
-                          text: "Loading earlier messages…",
+                          text: t().desktop.chat.loadingEarlier,
                           sequence: "",
                       },
                       ...reacted,
@@ -1327,7 +1328,7 @@ export function happyAgentChatStoreCreate(
                             id: "happy-agent:load-more-error",
                             variant: "notice",
                             level: "error",
-                            title: "Earlier messages unavailable",
+                            title: t().desktop.chat.earlierUnavailable,
                             text: connected.loadMoreError,
                             sequence: "",
                         },
@@ -1343,7 +1344,7 @@ export function happyAgentChatStoreCreate(
                           id: `happy-agent:mutation-rejected:${mutationRejection.mutationId}`,
                           variant: "notice",
                           level: "error",
-                          title: "Action not applied",
+                          title: t().desktop.chat.actionNotApplied,
                           text: mutationRejection.message,
                           sequence: "",
                       },
@@ -1578,7 +1579,7 @@ export function happyAgentChatStoreCreate(
         runningGroupIds.clear();
         transcriptConnection?.close();
         transcriptConnection = undefined;
-        arrivalSettle(new UserError("The conversation closed before this was sent."));
+        arrivalSettle(new UserError(t().desktop.chat.closedBeforeSent));
     };
 
     const notify = (): void => {
@@ -1659,9 +1660,9 @@ export function happyAgentChatStoreCreate(
             entry.failure === undefined ||
             entry.source === undefined
         )
-            throw new UserError("This failure is no longer in the conversation.");
+            throw new UserError(t().desktop.chat.failureGone);
         if (entry.failure.resolution !== undefined)
-            throw new UserError("This failure has already been handled.");
+            throw new UserError(t().desktop.chat.failureHandled);
         return entry.source.messageId;
     };
 
@@ -1724,7 +1725,7 @@ export function happyAgentChatStoreCreate(
 
     const modelUpdateRun = (input: HappyAgentModelSelection): string[] => {
         const connected = transcriptSession;
-        if (connected === undefined) throw new UserError("The conversation is not ready.");
+        if (connected === undefined) throw new UserError(t().desktop.chat.notReady);
         const current = transcriptSelectionOf(connected);
         const next =
             deps.modelSelect?.(current, input) ??
@@ -2022,7 +2023,7 @@ export function happyAgentChatStoreCreate(
         usageGet() {
             const usage = transcriptSession?.usage;
             return usage === undefined
-                ? Promise.reject(new UserError("Usage is not available yet."))
+                ? Promise.reject(new UserError(t().desktop.chat.usageUnavailable))
                 : Promise.resolve(transcriptUsageProject(usage, catalog));
         },
         activityPanelToggle() {

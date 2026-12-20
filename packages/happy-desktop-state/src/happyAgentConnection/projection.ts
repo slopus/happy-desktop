@@ -71,6 +71,7 @@ import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { clusterBotFields } from "./clusterBot.js";
 import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
 import { sortedPatch } from "../utils/sortedPatch.js";
+import { t } from "happy-desktop-i18n";
 
 export interface TranscriptMessage {
     message: Message;
@@ -1779,7 +1780,7 @@ function projectSubagents(
         return {
             id: agent.id,
             parentSessionId: parent.id,
-            description: agent.title ?? "Subagent",
+            description: agent.title ?? t().desktop.activity.subagent,
             modelId: "",
             status: agent.status === "idle" ? "completed" : "running",
             depth: 1,
@@ -2603,29 +2604,33 @@ function activityOf(agent: Agent): SessionState["activity"] {
     if (retrying != null)
         return {
             kind: "thinking",
-            label: "Retrying",
+            label: t().desktop.activity.retrying,
             since: agent.updatedAt,
             retrying,
         };
     if (agent.wait != null)
         return {
             kind: "executing_tool_call",
-            label: "Waiting",
+            label: t().desktop.activity.waiting,
             since: agent.wait.startedAt,
             wait: agent.wait,
         };
     const since = agent.updatedAt;
     switch (agent.status) {
         case "thinking":
-            return { kind: "thinking", label: "Thinking", since };
+            return { kind: "thinking", label: t().desktop.activity.thinking, since };
         case "generating_tools":
-            return { kind: "generating_tool_call", label: "Preparing tools", since };
+            return {
+                kind: "generating_tool_call",
+                label: t().desktop.activity.preparingTools,
+                since,
+            };
         case "running_tools":
-            return { kind: "executing_tool_call", label: "Running tools", since };
+            return { kind: "executing_tool_call", label: t().desktop.activity.runningTools, since };
         case "working":
-            return { kind: "generating_message", label: "Working", since };
+            return { kind: "generating_message", label: t().desktop.activity.working, since };
         default:
-            return { kind: "idle", label: "Idle", since };
+            return { kind: "idle", label: t().desktop.activity.idle, since };
     }
 }
 
