@@ -702,13 +702,11 @@ export function desktopCloudConnectStoreCreate(input: {
     const serverMake = async (name: string): Promise<Answer> => {
         await signedOut;
         const startedAt = now();
-        let answer = await cloud
-            .serverCreate(name)
-            .catch(() => ({
-                ok: false as const,
-                code: "unreachable",
-                message: happyCloudNetworkFailed(),
-            }));
+        let answer = await cloud.serverCreate(name).catch(() => ({
+            ok: false as const,
+            code: "unreachable",
+            message: happyCloudNetworkFailed(),
+        }));
         if (!answer.ok && createProblem(answer.code) === "failed") {
             const listed = await cloud.serversList().catch(() => undefined);
             const found = listed?.ok ? listed.value.find((s) => s.name === name) : undefined;

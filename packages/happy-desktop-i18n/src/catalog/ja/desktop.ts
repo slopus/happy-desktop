@@ -65,8 +65,7 @@ export default translation<"ja", typeof en>()({
             "この招待は {email} 宛てです。参加するには、そのメールアドレスでサインインしてください。",
     },
     cloudSignInNotice: {
-        noChiefOfStaff:
-            "このコンピュータの Happy Agent では Chief of Staff が実行されていません。",
+        noChiefOfStaff: "このコンピュータの Happy Agent では Chief of Staff が実行されていません。",
         cantListTeams: "この Happy Agent はチームを一覧表示できません。",
         draftRefused: "{name} は下書きを受け取れませんでした。",
     },
