@@ -669,7 +669,7 @@ it("never flags a private page, and explains the security budget", async () => {
     handbook.reviewSubmit();
     await settled(handbook, () => handbook.get().review?.error !== undefined);
     expect(handbook.get().review?.error?.code).toBe("security_budget");
-    expect(handbook.get().review?.error?.message).toContain("40 KB than the 32 KB");
+    expect(handbook.get().review?.error?.message).toContain("40 KB, more than the 32 KB");
 });
 
 it("offers no security flag on a server without security pages", async () => {
