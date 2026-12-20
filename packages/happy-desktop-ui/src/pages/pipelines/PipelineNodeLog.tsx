@@ -11,6 +11,7 @@ import { Icon } from "../../Icon";
 import { MarkdownDocument } from "../../MarkdownDocument";
 import { ScrollArea } from "../../Scrollbar";
 import { elapsedTimeFormat } from "../../elapsedTimeFormat";
+import { formatPercent, t } from "happy-desktop-i18n";
 
 /** How far from the bottom, in pixels, still counts as at the bottom. */
 const BOTTOM_SLACK = 4;
@@ -32,7 +33,9 @@ type LogRow =
 
 function durationText(durationMs: number | null): string | null {
     if (durationMs === null) return null;
-    return durationMs < 1_000 ? `${String(durationMs)}ms` : elapsedTimeFormat(durationMs);
+    return durationMs < 1_000
+        ? t().surfaces.pipelineLog.milliseconds({ count: durationMs })
+        : elapsedTimeFormat(durationMs);
 }
 
 /** `+m:ss` since the node started, the gutter CI logs keep. */
@@ -52,9 +55,10 @@ function lineCount(text: string): number {
 
 /** A command's state, in the words the row ends with. */
 function commandStateText(command: PipelineLogCommand): string {
-    if (command.state === "running") return "Running";
-    if (command.state === "aborted") return "Aborted";
-    return `Exit ${command.exitCode === null ? "?" : String(command.exitCode)}`;
+    const words = t().surfaces.pipelineLog;
+    if (command.state === "running") return words.running;
+    if (command.state === "aborted") return words.aborted;
+    return words.exit({ code: command.exitCode === null ? "?" : String(command.exitCode) });
 }
 
 function CommandRow(props: {
@@ -93,7 +97,9 @@ function CommandRow(props: {
                 </span>
                 <span className="happy-pipeline-log__command-text">{command.command}</span>
                 {command.lease !== null ? (
-                    <span className="happy-pipeline-log__aside">on {command.lease}</span>
+                    <span className="happy-pipeline-log__aside">
+                        {t().surfaces.pipelineLog.onLease({ lease: command.lease })}
+                    </span>
                 ) : null}
                 <span className="happy-pipeline-log__command-state">
                     {commandStateText(command)}
@@ -104,7 +110,7 @@ function CommandRow(props: {
                 <div className="happy-pipeline-log__command-output">
                     {command.outputTruncated ? (
                         <span className="happy-pipeline-log__aside">
-                            Earlier output was cut; this is the last 64 KiB.
+                            {t().surfaces.pipelineLog.truncated}
                         </span>
                     ) : null}
                     <pre className="happy-pipeline-log__text">{output}</pre>
@@ -141,10 +147,10 @@ function EntryBody(props: {
                         <span className="happy-pipeline-log__tool-summary">{entry.summary}</span>
                         <span className="happy-pipeline-log__command-state">
                             {entry.state === "running"
-                                ? "Running"
+                                ? t().surfaces.pipelineLog.running
                                 : entry.state === "ok"
-                                  ? "Done"
-                                  : "Failed"}
+                                  ? t().surfaces.pipelineLog.done
+                                  : t().surfaces.pipelineLog.failed}
                         </span>
                         <span className="happy-pipeline-log__duration">
                             {durationText(entry.durationMs) ?? ""}
@@ -169,9 +175,7 @@ function EntryBody(props: {
                     <Icon name="pulse" size={12} />
                     <span className="happy-pipeline-log__status-text">
                         {entry.text}
-                        {entry.progress === null
-                            ? ""
-                            : ` · ${String(Math.round(entry.progress * 100))}%`}
+                        {entry.progress === null ? "" : ` · ${formatPercent(entry.progress)}`}
                     </span>
                 </span>
             );
@@ -266,10 +270,10 @@ export function PipelineNodeLog(props: PipelineNodeLogProps) {
     const empty =
         rows.length === 0
             ? log.loading
-                ? "Reading the log…"
+                ? t().surfaces.pipelineLog.loading
                 : props.live
-                  ? "Nothing logged yet."
-                  : "This node logged nothing."
+                  ? t().surfaces.pipelineLog.emptyLive
+                  : t().surfaces.pipelineLog.empty
             : null;
     return (
         <div
@@ -280,7 +284,7 @@ export function PipelineNodeLog(props: PipelineNodeLogProps) {
         >
             {log.error ? (
                 <p className="happy-pipeline-log__error">
-                    The log may be out of date: {log.error.message}
+                    {t().surfaces.pipelineLog.outOfDate({ error: log.error.message })}
                 </p>
             ) : null}
             {empty !== null ? (
@@ -302,7 +306,9 @@ export function PipelineNodeLog(props: PipelineNodeLogProps) {
                                     size="small"
                                     variant="secondary"
                                 >
-                                    {props.live ? "Follow" : "Jump to end"}
+                                    {props.live
+                                        ? t().surfaces.pipelineLog.follow
+                                        : t().surfaces.pipelineLog.jumpToEnd}
                                 </Button>
                             </span>
                         ) : null
@@ -344,9 +350,9 @@ export function PipelineNodeLog(props: PipelineNodeLogProps) {
                                     <span className="happy-pipeline-log__body">
                                         {row.kind === "dropped" ? (
                                             <span className="happy-pipeline-log__aside">
-                                                {row.count.toLocaleString()} earlier{" "}
-                                                {row.count === 1 ? "entry was" : "entries were"} let
-                                                go.
+                                                {t().surfaces.pipelineLog.dropped({
+                                                    count: row.count,
+                                                })}
                                             </span>
                                         ) : (
                                             <EntryBody

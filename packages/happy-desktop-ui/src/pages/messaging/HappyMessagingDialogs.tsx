@@ -19,20 +19,24 @@ import { SegmentedControl } from "../../SegmentedControl";
 import { TextField } from "../../TextField";
 import { SearchField } from "../../TitleBar";
 import { HappyMessagingPeoplePicker } from "./HappyMessagingPeoplePicker";
+import { t } from "happy-desktop-i18n";
 
 /** The tallest view a channel dialog shows: its form, or its full picker. */
 const DIALOG_ANCHOR_HEIGHT = 560;
 
 /** What each visibility means, said under the switch that picks it. */
-export const HAPPY_MESSAGING_VISIBILITY_NOTE: Record<HappyMessagingVisibility, string> = {
-    public: "Anyone on the server can find it and join.",
-    private: "Only the people in it can see it. Add people to let them in.",
-};
+export function happyMessagingVisibilityNote(visibility: HappyMessagingVisibility): string {
+    const words = t().surfaces.messaging.visibility;
+    return visibility === "private" ? words.privateNote : words.publicNote;
+}
 
-export const HAPPY_MESSAGING_VISIBILITY_SEGMENTS = [
-    { value: "public", label: "Public", icon: "hash" as const },
-    { value: "private", label: "Private", icon: "lock" as const },
-];
+export function happyMessagingVisibilitySegments() {
+    const words = t().surfaces.messaging.visibility;
+    return [
+        { value: "public", label: words.public, icon: "hash" as const },
+        { value: "private", label: words.private, icon: "lock" as const },
+    ];
+}
 
 export interface HappyMessagingChannelCreateDialogProps {
     /** Everyone who may be put in it at once: the people on the server but the reader. */
@@ -58,6 +62,7 @@ export function HappyMessagingChannelCreateDialog(props: HappyMessagingChannelCr
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState<readonly string[]>([]);
     const ready = name.replace(/-+$/u, "") !== "";
+    const words = t().surfaces.messaging.form;
     const submit = () => {
         if (!ready || props.saving) return;
         props.onSubmit({ name, topic, visibility, userIds: selected });
@@ -70,60 +75,60 @@ export function HappyMessagingChannelCreateDialog(props: HappyMessagingChannelCr
                 data-testid="happy-messaging-channel-create"
                 footer={
                     <Button disabled={!ready} loading={props.saving} onClick={submit}>
-                        Create
+                        {t().common.action.create}
                     </Button>
                 }
                 frame="anchored"
                 icon="hash"
                 onClose={props.onClose}
                 size="medium"
-                title="New channel"
+                title={words.newChannel}
             >
                 <div className="happy-messaging-form" data-happy-desktop-ui="messaging-form">
                     {props.error ? (
-                        <Banner title="Not created" tone="danger">
+                        <Banner title={words.notCreated} tone="danger">
                             {props.error}
                         </Banner>
                     ) : null}
                     <TextField
                         autoFocus
-                        hint="Lowercase letters, numbers, - and _."
-                        label="Name"
+                        hint={words.nameHint}
+                        label={t().common.word.name}
                         leadingIcon={visibility === "private" ? "lock" : "hash"}
                         onSubmit={submit}
                         onValueChange={(value) =>
                             setName(happyMessagingChannelNameNormalize(value))
                         }
-                        placeholder="plan-the-launch"
+                        placeholder={words.namePlaceholder}
                         value={name}
                     />
                     <TextField
-                        label="Topic"
+                        label={words.topic}
                         onSubmit={submit}
                         onValueChange={(value) =>
                             setTopic(value.slice(0, HAPPY_MESSAGING_TOPIC_LIMIT))
                         }
-                        placeholder="What it's about (optional)"
+                        placeholder={words.topicPlaceholderOptional}
                         value={topic}
                     />
                     <div className="happy-messaging-form__field">
                         <SegmentedControl
-                            aria-label="Who can find it"
+                            aria-label={words.whoCanFind}
                             fullWidth
                             onChange={(value) => setVisibility(value as HappyMessagingVisibility)}
-                            segments={HAPPY_MESSAGING_VISIBILITY_SEGMENTS}
+                            segments={happyMessagingVisibilitySegments()}
                             size="small"
                             value={visibility}
                         />
                         <p className="happy-messaging-form__note">
-                            {HAPPY_MESSAGING_VISIBILITY_NOTE[visibility]}
+                            {happyMessagingVisibilityNote(visibility)}
                         </p>
                     </div>
                     <div className="happy-messaging-form__field">
-                        <span className="happy-messaging-form__label">Add people</span>
+                        <span className="happy-messaging-form__label">{words.addPeople}</span>
                         <HappyMessagingPeoplePicker
                             disabled={props.saving}
-                            none="Nobody else is on this server yet."
+                            none={words.nobodyElse}
                             onQueryChange={setQuery}
                             onToggle={(userId) =>
                                 setSelected(
@@ -161,6 +166,7 @@ export function HappyMessagingDmCreateDialog(props: HappyMessagingDmCreateDialog
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState<readonly string[]>([]);
     const limit = HAPPY_MESSAGING_DM_PEOPLE_LIMIT - 1;
+    const words = t().surfaces.messaging.form;
     const submit = () => {
         if (selected.length === 0 || props.saving) return;
         props.onSubmit(selected);
@@ -177,28 +183,26 @@ export function HappyMessagingDmCreateDialog(props: HappyMessagingDmCreateDialog
                         loading={props.saving}
                         onClick={submit}
                     >
-                        Message
+                        {words.message}
                     </Button>
                 }
                 frame="anchored"
                 icon="compose"
                 onClose={props.onClose}
                 size="medium"
-                title="New message"
+                title={words.newMessage}
             >
                 <div className="happy-messaging-form" data-happy-desktop-ui="messaging-form">
                     {props.error ? (
-                        <Banner title="Not started" tone="danger">
+                        <Banner title={words.notStarted} tone="danger">
                             {props.error}
                         </Banner>
                     ) : null}
-                    <p className="happy-messaging-form__note">
-                        {`Pick up to ${String(limit)} people. With the same people, the same conversation opens again.`}
-                    </p>
+                    <p className="happy-messaging-form__note">{words.dmNote({ count: limit })}</p>
                     <HappyMessagingPeoplePicker
                         disabled={props.saving}
                         full={selected.length >= limit}
-                        none="Nobody else is on this server yet."
+                        none={words.nobodyElse}
                         onQueryChange={setQuery}
                         onToggle={(userId) =>
                             setSelected(
@@ -235,7 +239,7 @@ export interface HappyMessagingBrowseDialogProps {
 
 /** How many people a channel holds, in words. */
 export function happyMessagingMemberCountText(count: number): string {
-    return count === 1 ? "1 member" : `${String(count)} members`;
+    return t().surfaces.messaging.members({ count });
 }
 
 /**
@@ -248,6 +252,7 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
     const needle = query.trim().toLowerCase();
     const hidden = props.hidden ?? [];
     const hiddenIds = new Set(hidden.map((channel) => channel.id));
+    const words = t().surfaces.messaging.browse;
     const shown = [...hidden, ...props.channels].filter(
         (channel) =>
             needle === "" ||
@@ -267,17 +272,17 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
                     <div className="happy-messaging-picker__search">
                         <SearchField
                             onChange={setQuery}
-                            placeholder="Search channels"
+                            placeholder={words.search}
                             shortcutHint={false}
                             value={query}
                         />
                     </div>
                 }
-                title="Browse channels"
+                title={words.title}
             >
                 <div className="happy-messaging-form" data-happy-desktop-ui="messaging-form">
                     {props.error ? (
-                        <Banner title="Not joined" tone="danger">
+                        <Banner title={words.notJoined} tone="danger">
                             {props.error}
                         </Banner>
                     ) : null}
@@ -285,12 +290,12 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
                         <EmptyState
                             description={
                                 props.channels.length + hidden.length === 0
-                                    ? "You're in every public channel here. Make a new one from the sidebar."
-                                    : `No channel matches “${query.trim()}”.`
+                                    ? words.allJoined
+                                    : words.noMatch({ query: query.trim() })
                             }
                             icon="hash"
                             size="panel"
-                            title="No channels to join"
+                            title={words.emptyTitle}
                         />
                     ) : (
                         <div className="happy-messaging-browse__rows">
@@ -315,7 +320,12 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
                                         <span className="happy-messaging-browse__meta">
                                             {channel.topic === ""
                                                 ? happyMessagingMemberCountText(channel.memberCount)
-                                                : `${happyMessagingMemberCountText(channel.memberCount)} · ${channel.topic}`}
+                                                : words.membersAndTopic({
+                                                      members: happyMessagingMemberCountText(
+                                                          channel.memberCount,
+                                                      ),
+                                                      topic: channel.topic,
+                                                  })}
                                         </span>
                                     </span>
                                     {hiddenIds.has(channel.id) ? (
@@ -324,7 +334,7 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
                                             size="small"
                                             variant="secondary"
                                         >
-                                            Show
+                                            {words.show}
                                         </Button>
                                     ) : (
                                         <Button
@@ -333,7 +343,7 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
                                             size="small"
                                             variant="secondary"
                                         >
-                                            Join
+                                            {words.join}
                                         </Button>
                                     )}
                                 </div>

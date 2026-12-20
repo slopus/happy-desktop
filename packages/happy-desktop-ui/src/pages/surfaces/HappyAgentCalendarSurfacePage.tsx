@@ -16,6 +16,7 @@ import {
 } from "./HappyAgentCalendarEventPopover";
 import { HappyAgentCalendarMonthView } from "./HappyAgentCalendarMonthView";
 import { HappyAgentCalendarWeekView } from "./HappyAgentCalendarWeekView";
+import { t } from "happy-desktop-i18n";
 
 /** The popover's width, and the gap it keeps from what it stands beside and from the page's edges. */
 const POPOVER_WIDTH = 360;
@@ -93,11 +94,16 @@ function periodLabel(calendar: HappyAgentCalendarSnapshot): string {
         return calendarDateLabel(calendar.anchor, { month: "long", year: "numeric" });
     const first = calendar.range.firstDate;
     const last = calendarDateAdd(first, 6);
+    const end = calendarDateLabel(last, { day: "numeric", month: "short", year: "numeric" });
+    const range = t().surfaces.calendar.range;
     if (first.slice(0, 7) === last.slice(0, 7))
-        return `${calendarDateLabel(first, { day: "numeric" })} – ${calendarDateLabel(last, { day: "numeric", month: "short", year: "numeric" })}`;
+        return range({ start: calendarDateLabel(first, { day: "numeric" }), end });
     if (first.slice(0, 4) === last.slice(0, 4))
-        return `${calendarDateLabel(first, { day: "numeric", month: "short" })} – ${calendarDateLabel(last, { day: "numeric", month: "short", year: "numeric" })}`;
-    return `${calendarDateLabel(first, { day: "numeric", month: "short", year: "numeric" })} – ${calendarDateLabel(last, { day: "numeric", month: "short", year: "numeric" })}`;
+        return range({ start: calendarDateLabel(first, { day: "numeric", month: "short" }), end });
+    return range({
+        start: calendarDateLabel(first, { day: "numeric", month: "short", year: "numeric" }),
+        end,
+    });
 }
 
 /**
@@ -210,11 +216,15 @@ export function HappyAgentCalendarSurfacePage(props: HappyAgentCalendarSurfacePa
                     size="small"
                     variant="secondary"
                 >
-                    Today
+                    {t().common.word.today}
                 </Button>
                 <div className="happy-agent-calendar-surface__steps">
                     <Button
-                        aria-label={calendar.view === "month" ? "Previous month" : "Previous week"}
+                        aria-label={
+                            calendar.view === "month"
+                                ? t().surfaces.calendar.previousMonth
+                                : t().surfaces.calendar.previousWeek
+                        }
                         icon="chevron-left"
                         iconOnly
                         onClick={() => props.onPeriodStep(-1)}
@@ -222,7 +232,11 @@ export function HappyAgentCalendarSurfacePage(props: HappyAgentCalendarSurfacePa
                         variant="ghost"
                     />
                     <Button
-                        aria-label={calendar.view === "month" ? "Next month" : "Next week"}
+                        aria-label={
+                            calendar.view === "month"
+                                ? t().surfaces.calendar.nextMonth
+                                : t().surfaces.calendar.nextWeek
+                        }
                         icon="chevron-right"
                         iconOnly
                         onClick={() => props.onPeriodStep(1)}
@@ -235,15 +249,15 @@ export function HappyAgentCalendarSurfacePage(props: HappyAgentCalendarSurfacePa
                 </h2>
                 {calendar.truncated ? (
                     <span className="happy-agent-calendar-surface__note">
-                        Too many events to show them all here
+                        {t().surfaces.calendar.truncated}
                     </span>
                 ) : null}
                 <SegmentedControl
                     data-testid="happy-agent-calendar-view"
                     onChange={(value) => props.onViewChange(value as HappyAgentCalendarView)}
                     segments={[
-                        { value: "month", label: "Month" },
-                        { value: "week", label: "Week" },
+                        { value: "month", label: t().surfaces.calendar.month },
+                        { value: "week", label: t().surfaces.calendar.week },
                     ]}
                     size="small"
                     value={calendar.view}
@@ -264,7 +278,7 @@ export function HappyAgentCalendarSurfacePage(props: HappyAgentCalendarSurfacePa
             <div className="happy-agent-calendar-surface__body">
                 {calendar.status === "missing" ? (
                     <p className="happy-agent-calendar-surface__missing">
-                        This calendar is no longer on this Happy Agent.
+                        {t().surfaces.calendar.missing}
                     </p>
                 ) : calendar.view === "month" ? (
                     <HappyAgentCalendarMonthView

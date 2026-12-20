@@ -4,6 +4,7 @@ import { Icon, type IconName } from "../../Icon";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { TextField } from "../../TextField";
+import { t } from "happy-desktop-i18n";
 
 /** The pictures the daemon accepts, and how large one may be. */
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -41,16 +42,31 @@ export interface HappyAgentSurfaceCreateInput {
 }
 
 /** Each kind's title, glyph, and the example its name field suggests. */
-const KINDS = {
-    todo: { title: "New todo list", icon: "tasks", placeholder: "Groceries" },
-    rich_document: { title: "New document", icon: "doc", placeholder: "House rules" },
-    calendar: { title: "New calendar", icon: "calendar", placeholder: "Team" },
-    vault: { title: "New vault", icon: "vault", placeholder: "Studio" },
-    system_monitor: { title: "New system monitor", icon: "pulse", placeholder: "System Monitor" },
-} as const satisfies Record<
+function kinds(): Record<
     HappyAgentSurfaceCreateKind,
     { title: string; icon: IconName; placeholder: string }
->;
+> {
+    const words = t().surfaces.surface.create;
+    return {
+        todo: { title: words.todoTitle, icon: "tasks", placeholder: words.todoPlaceholder },
+        rich_document: {
+            title: words.documentTitle,
+            icon: "doc",
+            placeholder: words.documentPlaceholder,
+        },
+        calendar: {
+            title: words.calendarTitle,
+            icon: "calendar",
+            placeholder: words.calendarPlaceholder,
+        },
+        vault: { title: words.vaultTitle, icon: "vault", placeholder: words.vaultPlaceholder },
+        system_monitor: {
+            title: words.systemMonitorTitle,
+            icon: "pulse",
+            placeholder: t().surfaces.surface.type.systemMonitor,
+        },
+    };
+}
 
 export type HappyAgentSurfaceCreateDialogProps = {
     kind: HappyAgentSurfaceCreateKind;
@@ -80,11 +96,15 @@ interface Picture {
  * refused would vanish from the sidebar.
  */
 export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDialogProps) {
-    const [name, setName] = useState(props.kind === "system_monitor" ? "System Monitor" : "");
+    const [name, setName] = useState(() =>
+        props.kind === "system_monitor" ? t().surfaces.surface.type.systemMonitor : "",
+    );
     const [picture, setPicture] = useState<Picture>();
     const [pictureError, setPictureError] = useState<string>();
     const fileInput = useRef<HTMLInputElement>(null);
     const ready = name.trim().length > 0;
+    const words = t().surfaces.surface.create;
+    const kind = kinds()[props.kind];
     const submit = () => {
         if (!ready) return;
         props.onSubmit({
@@ -95,20 +115,20 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
     const choose = (file: File | undefined) => {
         if (!file) return;
         if (!IMAGE_TYPES.includes(file.type)) {
-            setPictureError("Choose a PNG, JPEG, or WebP picture.");
+            setPictureError(words.pictureType);
             return;
         }
         if (file.size > IMAGE_BYTES_LIMIT) {
-            setPictureError("Choose a picture no larger than 8 MB.");
+            setPictureError(words.pictureSize);
             return;
         }
-        const unreadable = () => setPictureError("That picture could not be read.");
+        const unreadable = () => setPictureError(words.pictureUnreadable);
         void file
             .slice(0, 12)
             .arrayBuffer()
             .then((head) => {
                 if (!imageSignatureAccepted(new Uint8Array(head))) {
-                    setPictureError("Choose a PNG, JPEG, or WebP picture.");
+                    setPictureError(words.pictureType);
                     return;
                 }
                 const reader = new FileReader();
@@ -122,7 +142,7 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                         if (image.naturalWidth === 0 || image.naturalHeight === 0)
                             return unreadable();
                         if (image.naturalWidth * image.naturalHeight > IMAGE_PIXELS_LIMIT) {
-                            setPictureError("Choose a picture under 40 megapixels.");
+                            setPictureError(words.picturePixels);
                             return;
                         }
                         setPictureError(undefined);
@@ -143,7 +163,7 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                 footer={
                     <>
                         <Button onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             data-testid="happy-agent-surface-create-submit"
@@ -151,15 +171,15 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                             onClick={submit}
                             variant="primary"
                         >
-                            Create
+                            {t().common.action.create}
                         </Button>
                     </>
                 }
-                icon={KINDS[props.kind].icon}
+                icon={kind.icon}
                 onClose={props.onClose}
                 size="medium"
                 style={props.style}
-                title={KINDS[props.kind].title}
+                title={kind.title}
             >
                 <div
                     className="happy-agent-surface-create-dialog"
@@ -169,10 +189,10 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                         autoFocus
                         data-testid="happy-agent-surface-create-name"
                         fullWidth
-                        label="Name"
+                        label={t().common.word.name}
                         onSubmit={submit}
                         onValueChange={setName}
-                        placeholder={KINDS[props.kind].placeholder}
+                        placeholder={kind.placeholder}
                         value={name}
                     />
                     <div className="happy-agent-surface-create-dialog__picture">
@@ -188,13 +208,13 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                         </span>
                         <span className="happy-agent-surface-create-dialog__picture-text">
                             <span className="happy-agent-surface-create-dialog__picture-label">
-                                Picture
+                                {words.picture}
                             </span>
                             <span
                                 className="happy-agent-surface-create-dialog__picture-hint"
                                 data-invalid={pictureError ? "" : undefined}
                             >
-                                {pictureError ?? "Optional, up to 8 MB."}
+                                {pictureError ?? words.pictureHint}
                             </span>
                         </span>
                         {picture ? (
@@ -203,7 +223,7 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                                 size="small"
                                 variant="ghost"
                             >
-                                Remove
+                                {t().common.action.remove}
                             </Button>
                         ) : null}
                         <Button
@@ -211,7 +231,7 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                             size="small"
                             variant="secondary"
                         >
-                            {picture ? "Change…" : "Choose…"}
+                            {picture ? words.change : words.choose}
                         </Button>
                         <input
                             accept={IMAGE_TYPES.join(",")}

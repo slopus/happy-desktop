@@ -7,11 +7,12 @@ import { ScrollArea } from "../../Scrollbar";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { PipelineRunsAcrossList } from "./PipelineRunsAcrossList";
 import {
-    PIPELINE_RUN_STATE_LABEL,
+    pipelineRunStateLabel,
     PIPELINE_RUN_STATE_TONE,
     PipelineStateMark,
     type PipelineLabels,
 } from "./pipelinePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentPipelinesPageProps {
     readonly pipelines: PipelinesSnapshot;
@@ -48,14 +49,14 @@ export function HappyAgentPipelinesPage(props: HappyAgentPipelinesPageProps) {
                 className="happy-pipelines__header"
                 subtitle={
                     snapshot.loading
-                        ? "Loading…"
-                        : `${String(count)} ${count === 1 ? "pipeline" : "pipelines"}`
+                        ? t().common.state.loading
+                        : t().surfaces.pipelineList.count({ count })
                 }
-                title="Pipelines"
+                title={t().surfaces.pipelineList.title}
             />
             {snapshot.error ? (
                 <div className="happy-pipelines__banner">
-                    <Banner tone="danger" title="Pipelines may be out of date">
+                    <Banner tone="danger" title={t().surfaces.pipelineList.outOfDate}>
                         {snapshot.error.message}
                     </Banner>
                 </div>
@@ -65,12 +66,16 @@ export function HappyAgentPipelinesPage(props: HappyAgentPipelinesPageProps) {
                     <EmptyState
                         description={
                             snapshot.loading
-                                ? "Reading this server's pipelines."
-                                : "Agents create pipelines and run them. Ask an agent to set one up and it appears here."
+                                ? t().surfaces.pipelineList.loadingDescription
+                                : t().surfaces.pipelineList.emptyDescription
                         }
                         icon={snapshot.loading ? "clock" : "pipeline"}
                         size="panel"
-                        title={snapshot.loading ? "Loading pipelines…" : "No pipelines yet"}
+                        title={
+                            snapshot.loading
+                                ? t().surfaces.pipelineList.loadingTitle
+                                : t().surfaces.pipelineList.emptyTitle
+                        }
                     />
                 </div>
             ) : (
@@ -92,7 +97,9 @@ export function HappyAgentPipelinesPage(props: HappyAgentPipelinesPageProps) {
                     </ScrollArea>
                     <section className="happy-pipeline-pane">
                         <header className="happy-pipeline-pane__header">
-                            <span className="happy-pipeline-pane__title">Runs</span>
+                            <span className="happy-pipeline-pane__title">
+                                {t().surfaces.pipeline.runs}
+                            </span>
                         </header>
                         <ScrollArea
                             className="happy-pipeline-pane__scroll"
@@ -137,15 +144,19 @@ function PipelineRow(props: {
                 <span className="happy-pipeline-row__name">{pipeline.name}</span>
                 <span className="happy-pipeline-row__version">v{String(pipeline.headVersion)}</span>
                 {pipeline.enabled ? null : (
-                    <span className="happy-pipeline-row__disabled">Disabled</span>
+                    <span className="happy-pipeline-row__disabled">
+                        {t().surfaces.pipelines.disabled}
+                    </span>
                 )}
                 <span className="happy-pipeline-row__run">
                     {run === null ? (
-                        <span className="happy-pipeline-row__never">Never run</span>
+                        <span className="happy-pipeline-row__never">
+                            {t().surfaces.pipelineList.neverRun}
+                        </span>
                     ) : (
                         <>
                             <PipelineStateMark
-                                label={PIPELINE_RUN_STATE_LABEL[run.state]}
+                                label={pipelineRunStateLabel(run.state)}
                                 tone={PIPELINE_RUN_STATE_TONE[run.state]}
                             />
                             <span className="happy-pipeline-row__time">

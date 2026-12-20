@@ -26,6 +26,7 @@ import {
 } from "happy-desktop-state";
 import { messageReferencesPlainText, type MessageReferences } from "../../messageReferences";
 import type { HappyMessagingMediaSource } from "./HappyMessagingAttachments";
+import { formatDate, t } from "happy-desktop-i18n";
 
 const MESSAGE_ACTIONS = ["markUnread"] as const satisfies readonly ConversationMessageAction[];
 const OWN_ACTIONS = [
@@ -74,7 +75,7 @@ export function messagingConversationReferences(
                     }
                 );
             const person = people.get(reference.id);
-            if (!person) return { type: "text", label: "@Someone" };
+            if (!person) return { type: "text", label: t().surfaces.messaging.mentionSomeone };
             return {
                 type: "person",
                 label: `@${person.name}`,
@@ -335,7 +336,7 @@ export function messagingCallEntries(
         const person = people.get(userId);
         return {
             userId,
-            name: person?.name ?? "Someone",
+            name: person?.name ?? t().surfaces.messaging.someone,
             ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
         };
     };
@@ -380,18 +381,14 @@ function serviceLine(
     if (person === undefined) return undefined;
     return {
         subject: { userId: person.id, name: person.name },
-        text: service.type === "member.joined" ? "joined the server" : "left the server",
+        text:
+            service.type === "member.joined"
+                ? t().surfaces.messaging.joinedServer
+                : t().surfaces.messaging.leftServer,
     };
 }
 
 const DAY_MS = 24 * 60 * 60_000;
-const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
-const dayFormat = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" });
-const dayYearFormat = new Intl.DateTimeFormat(undefined, {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-});
 
 /** The reader's local midnight that opens the day `time` falls in. */
 function dayStart(time: number): number {
@@ -402,15 +399,15 @@ function dayStart(time: number): number {
 /** What a day is called between its messages and the day before's. */
 function dayLabel(day: number, now: number): string {
     const today = dayStart(now);
-    if (day === today) return "Today";
-    if (day === dayStart(today - DAY_MS / 2)) return "Yesterday";
+    if (day === today) return t().common.word.today;
+    if (day === dayStart(today - DAY_MS / 2)) return t().common.word.yesterday;
     /* Within the last week a day's name is enough: noon, six days back, falls
        in the earliest day that has one. */
     if (day < today && day >= dayStart(today + DAY_MS / 2 - 6 * DAY_MS))
-        return weekdayFormat.format(day);
+        return formatDate(day, { weekday: "long" });
     return new Date(day).getFullYear() === new Date(now).getFullYear()
-        ? dayFormat.format(day)
-        : dayYearFormat.format(day);
+        ? formatDate(day, { month: "long", day: "numeric" })
+        : formatDate(day, { month: "long", day: "numeric", year: "numeric" });
 }
 
 /** The entry each held message last made, with what it was made from. */
@@ -450,7 +447,7 @@ function reactionsOf(
             emoji: reaction.emoji,
             count: reaction.count,
             reacted: reaction.mine,
-            reactorNames: reaction.mine ? ["You", ...named] : named,
+            reactorNames: reaction.mine ? [t().surfaces.messaging.you, ...named] : named,
         };
     });
 }
@@ -490,7 +487,7 @@ export function messagingConversationEntries(
             userId: id,
             username: id,
             kind: "human" as const,
-            displayName: person?.name ?? "Someone",
+            displayName: person?.name ?? t().surfaces.messaging.someone,
             ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
         };
     };

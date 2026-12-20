@@ -20,6 +20,7 @@ import {
     vaultTimeText,
     type VaultTileSubject,
 } from "./vaultPresentation";
+import { t } from "happy-desktop-i18n";
 
 /**
  * One row of the card, as the feed's: a 36px tile, the name, and a line
@@ -65,27 +66,32 @@ export interface VaultItemListProps {
 /** What a row says under its name: when, and how big or what it is. */
 function rowDetail(props: VaultItemListProps, entry: HappyAgentVaultItem): string {
     const mode = props.mode;
+    const words = t().surfaces.vault.row;
     if (mode.kind === "trash") {
         const at = entry.deletedAt ?? entry.updatedAt;
         const from = happyAgentVaultPathShown(vaultParentPath(mode.paths.get(entry.id) ?? ""));
-        const when = `Deleted ${vaultTimeText(at, props.now, props.zone)}`;
-        return from === "" ? when : `${when} · from ${from}`;
+        const when = vaultTimeText(at, props.now, props.zone);
+        return from === "" ? words.deleted({ when }) : words.deletedFrom({ when, from });
     }
     const when = vaultTimeText(entry.updatedAt, props.now, props.zone);
     if (entry.kind === "folder") return when;
-    if (entry.kind === "artifact") return `${when} · App`;
+    if (entry.kind === "artifact") return words.app({ when });
     return `${when} · ${vaultSizeText(entry.size)}`;
 }
 
 /** Where an upload stands, in words. */
 function uploadText(upload: HappyAgentVaultUpload): string {
+    const words = t().surfaces.vault.upload;
     switch (upload.phase) {
         case "waiting":
-            return "Waiting";
+            return words.waiting;
         case "sending":
-            return `${vaultSizeText(upload.sent)} of ${vaultSizeText(upload.size)}`;
+            return words.sending({
+                sent: vaultSizeText(upload.sent),
+                size: vaultSizeText(upload.size),
+            });
         case "placing":
-            return upload.kind === "artifact" ? "Reading the app" : "Finishing";
+            return upload.kind === "artifact" ? words.readingApp : words.finishing;
         case "failed":
             return upload.error.message;
     }
@@ -99,14 +105,9 @@ function uploadProgress(upload: HappyAgentVaultUpload): number {
 
 /** What a folder's row says about the uploads going somewhere inside it. */
 function withinText(within: HappyAgentVaultRowUploads): string {
-    const going =
-        within.going === 0
-            ? undefined
-            : `Uploading ${String(within.going)} ${within.going === 1 ? "file" : "files"}`;
-    const failed =
-        within.failed === 0
-            ? undefined
-            : `${String(within.failed)} ${within.failed === 1 ? "upload" : "uploads"} failed`;
+    const words = t().surfaces.vault.upload;
+    const going = within.going === 0 ? undefined : words.uploading({ count: within.going });
+    const failed = within.failed === 0 ? undefined : words.failed({ count: within.failed });
     return [going, failed].filter(Boolean).join(" · ");
 }
 
@@ -241,7 +242,7 @@ export function VaultItemList(props: VaultItemListProps) {
         const detail = upload ? (
             <>
                 <RowProgress
-                    label={`${name}: ${uploadText(upload)}`}
+                    label={t().surfaces.vault.row.progress({ name, status: uploadText(upload) })}
                     value={uploadProgress(upload)}
                 />
                 <span className="happy-vault-card-row__status" title={uploadText(upload)}>
@@ -251,7 +252,7 @@ export function VaultItemList(props: VaultItemListProps) {
         ) : within && within.going > 0 ? (
             <>
                 <RowProgress
-                    label={`${name}: ${withinText(within)}`}
+                    label={t().surfaces.vault.row.progress({ name, status: withinText(within) })}
                     value={within.size === 0 ? 0 : Math.min(1, within.sent / within.size)}
                 />
                 <span className="happy-vault-card-row__status">{withinText(within)}</span>
@@ -307,7 +308,7 @@ export function VaultItemList(props: VaultItemListProps) {
                         {item?.kind === "folder" && item.role === "skills" ? (
                             <Badge
                                 className="happy-vault-card-row__badge"
-                                label="Skills"
+                                label={t().surfaces.vault.row.skills}
                                 variant="accent"
                             />
                         ) : null}
@@ -339,7 +340,7 @@ export function VaultItemList(props: VaultItemListProps) {
                         tabIndex={-1}
                         variant="ghost"
                     >
-                        Restore
+                        {t().surfaces.vault.page.restore}
                     </Button>
                 ) : upload ? (
                     <span className="happy-vault-card-row__actions">
@@ -353,11 +354,15 @@ export function VaultItemList(props: VaultItemListProps) {
                                 tabIndex={-1}
                                 variant="ghost"
                             >
-                                Retry
+                                {t().common.action.retry}
                             </Button>
                         ) : null}
                         <Button
-                            aria-label={going ? `Cancel ${name}` : `Dismiss ${name}`}
+                            aria-label={
+                                going
+                                    ? t().surfaces.vault.upload.cancelNamed({ name })
+                                    : t().surfaces.vault.upload.dismissNamed({ name })
+                            }
                             icon="close"
                             iconOnly
                             onClick={(event) => {
@@ -366,7 +371,9 @@ export function VaultItemList(props: VaultItemListProps) {
                             }}
                             size="small"
                             tabIndex={-1}
-                            title={going ? "Cancel upload" : "Dismiss"}
+                            title={
+                                going ? t().surfaces.vault.upload.cancel : t().common.action.dismiss
+                            }
                             variant="ghost"
                         />
                     </span>

@@ -29,11 +29,12 @@ import { VaultItemList } from "./VaultItemList";
 import { VaultPreviewPane } from "./VaultPreviewPane";
 import {
     VAULT_ENTRY_DRAG_TYPE,
-    VAULT_SKILLS_NOTE,
+    vaultSkillsNote,
     vaultDragKind,
     vaultDroppedFiles,
     type VaultNames,
 } from "./vaultPresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentVaultSurfacePageProps {
     /** Who else is looking at the Surface, for its header; see `HappyAgentSurfaceHeader`. */
@@ -154,13 +155,12 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
     const folderId = vault.location.kind === "folder" ? vault.location.folderId : null;
     const folder = folderId === null ? undefined : vault.items.get(folderId);
     const preview = vault.preview;
+    const words = t().surfaces.vault.page;
 
     const download = (itemId: HappyAgentVaultItemId) => {
         setDownloadFailure(undefined);
         props.onItemDownload(itemId).catch((error: unknown) => {
-            setDownloadFailure(
-                error instanceof Error ? error.message : "The download could not be started.",
-            );
+            setDownloadFailure(error instanceof Error ? error.message : words.downloadFailed);
         });
     };
     const open = (entry: HappyAgentVaultItem) => {
@@ -209,16 +209,16 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                             {
                                 kind: "item" as const,
                                 id: "open",
-                                label: "Open",
+                                label: t().common.action.open,
                                 icon: "eye" as const,
                             },
                         ]),
-                  { kind: "item", id: "restore", label: "Restore", icon: "reply" },
+                  { kind: "item", id: "restore", label: words.restore, icon: "reply" },
               ]
             : [
-                  { kind: "item", id: "open", label: "Open", icon: "eye" },
-                  { kind: "item", id: "rename", label: "Rename…", icon: "edit" },
-                  { kind: "item", id: "move", label: "Move to…", icon: "arrow-right" },
+                  { kind: "item", id: "open", label: t().common.action.open, icon: "eye" },
+                  { kind: "item", id: "rename", label: words.renameMenu, icon: "edit" },
+                  { kind: "item", id: "move", label: words.moveMenu, icon: "arrow-right" },
                   // The same rows, words and order as every other file's menu.
                   ...fileMenuItems({
                       ...(entry.kind === "file" &&
@@ -239,9 +239,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                                 kind: "item" as const,
                                 id: "role",
                                 label:
-                                    entry.role === "skills"
-                                        ? "Make an ordinary folder"
-                                        : "Make a Skills folder",
+                                    entry.role === "skills" ? words.makeOrdinary : words.makeSkills,
                                 icon: "spark" as const,
                             },
                         ]
@@ -252,7 +250,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                             {
                                 kind: "item" as const,
                                 id: "history",
-                                label: "History",
+                                label: words.history,
                                 icon: "history" as const,
                             },
                         ]),
@@ -260,7 +258,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                   {
                       kind: "item",
                       id: "delete",
-                      label: "Move to Trash",
+                      label: words.moveToTrash,
                       icon: "trash",
                       danger: true,
                   },
@@ -315,8 +313,8 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
         trashDays === undefined
             ? undefined
             : trashDays === null
-              ? "Items stay in the Trash until they are restored."
-              : `Items are removed for good after ${String(trashDays)} ${trashDays === 1 ? "day" : "days"}.`;
+              ? words.trashKeeps
+              : words.trashRemoves({ count: trashDays });
 
     const notices =
         vault.failure || vault.error || downloadFailure ? (
@@ -342,7 +340,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                 ) : null}
                 {vault.error ? (
                     <Banner icon="clock" tone="neutral">
-                        {`The vault could not be read: ${vault.error.message} Trying again…`}
+                        {words.unreadable({ error: vault.error.message })}
                     </Banner>
                 ) : null}
             </div>
@@ -352,23 +350,23 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
         if (vault.status === "loading")
             return (
                 <EmptyState
-                    description="Reading what is in it."
+                    description={words.openingDescription}
                     icon="vault"
                     size="panel"
-                    title="Opening the vault…"
+                    title={words.opening}
                 />
             );
         if (inTrash) {
             const trash = vault.trash;
             if (trash.status === "loading")
-                return <EmptyState icon="trash" size="panel" title="Opening the Trash…" />;
+                return <EmptyState icon="trash" size="panel" title={words.trashOpening} />;
             if (trash.status === "failed")
                 return (
                     <EmptyState
                         description={trash.error.message}
                         icon="alert"
                         size="panel"
-                        title="The Trash could not be read"
+                        title={words.trashUnreadable}
                     />
                 );
             return (
@@ -378,7 +376,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                             {...(trashNote === undefined ? {} : { description: trashNote })}
                             icon="trash"
                             size="panel"
-                            title="The Trash is empty"
+                            title={words.trashEmpty}
                         />
                     }
                     rows={trash.items.map((held) => ({
@@ -386,7 +384,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                         id: held.item.id,
                         item: held.item,
                     }))}
-                    label="Trash"
+                    label={words.trash}
                     lead={
                         <>
                             {notices}
@@ -415,10 +413,10 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                 dropFolderId={folderId}
                 empty={
                     <EmptyState
-                        description="Drop files here, or use Upload."
+                        description={words.emptyDescription}
                         icon="vault"
                         size="panel"
-                        title={folderId === null ? "This vault is empty" : "This folder is empty"}
+                        title={folderId === null ? words.vaultEmpty : words.folderEmpty}
                     />
                 }
                 rows={vault.rows}
@@ -427,7 +425,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                     folder?.kind === "folder" && folder.role === "skills" ? (
                         <>
                             {notices}
-                            <p className="happy-vault__folder-note">{VAULT_SKILLS_NOTE}</p>
+                            <p className="happy-vault__folder-note">{vaultSkillsNote()}</p>
                         </>
                     ) : (
                         notices
@@ -456,14 +454,16 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
     const back: { label: string; go: () => void } | undefined =
         preview !== undefined
             ? {
-                  label: inTrash ? "Back to the Trash" : "Back to the folder",
+                  label: inTrash ? words.backToTrash : words.backToFolder,
                   go: props.onPreviewClose,
               }
             : inTrash
-              ? { label: "Leave the Trash", go: () => props.onFolderOpen(null) }
+              ? { label: words.leaveTrash, go: () => props.onFolderOpen(null) }
               : folderId !== null
                 ? {
-                      label: `Back to ${parent ? crumbName(parent) : props.surface.name}`,
+                      label: words.backTo({
+                          name: parent ? crumbName(parent) : props.surface.name,
+                      }),
                       go: () => props.onFolderOpen(parent?.id ?? null),
                   }
                 : undefined;
@@ -493,7 +493,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                                 size="small"
                                 variant="ghost"
                             >
-                                New folder
+                                {words.newFolder}
                             </Button>
                             {vault.folderRoles ? (
                                 <Button
@@ -505,7 +505,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                                     size="small"
                                     variant="ghost"
                                 >
-                                    New Skills folder
+                                    {words.newSkillsFolder}
                                 </Button>
                             ) : null}
                             <Button
@@ -515,10 +515,10 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                                 size="small"
                                 variant="ghost"
                             >
-                                Upload
+                                {words.upload}
                             </Button>
                             <Button
-                                aria-label="Trash"
+                                aria-label={words.trash}
                                 aria-pressed={inTrash}
                                 className="happy-vault__toggle"
                                 icon="trash"
@@ -527,16 +527,16 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                                     inTrash ? props.onFolderOpen(null) : props.onTrashShow()
                                 }
                                 size="small"
-                                title={inTrash ? "Leave the Trash" : "Show the Trash"}
+                                title={inTrash ? words.leaveTrash : words.showTrash}
                                 variant="ghost"
                             />
                             <Button
-                                aria-label="Vault settings"
+                                aria-label={words.settings}
                                 icon="settings"
                                 iconOnly
                                 onClick={() => props.onDialogOpen({ kind: "settings" })}
                                 size="small"
-                                title="Vault settings"
+                                title={words.settings}
                                 variant="ghost"
                             />
                             <input
@@ -561,16 +561,16 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                 }
                 {...(props.chat ? { chat: props.chat } : {})}
                 {...(vault.settings.status === "ready" && vault.settings.defaultVault
-                    ? { marker: "Default" }
+                    ? { marker: words.defaultMarker }
                     : {})}
                 surface={props.surface}
             />
             {vault.status === "missing" ? (
                 <EmptyState
-                    description="This vault is no longer on this Happy Agent."
+                    description={words.missingDescription}
                     icon="vault"
                     size="panel"
-                    title="Vault not found"
+                    title={words.missingTitle}
                 />
             ) : (
                 <div
@@ -615,7 +615,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                     }}
                 >
                     {back === undefined ? null : (
-                        <nav aria-label="Where you are" className="happy-vault__bar">
+                        <nav aria-label={words.whereYouAre} className="happy-vault__bar">
                             <Button
                                 aria-label={back.label}
                                 className="happy-vault__back"
@@ -666,7 +666,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                                                               preview.path.lastIndexOf("/") + 1,
                                                           ),
                                                   )
-                                                : "Trash"}
+                                                : words.trash}
                                         </span>
                                     </span>
                                 ) : null}
@@ -711,7 +711,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
             ) : null}
             {dialog?.kind === "folderCreate" ? (
                 <VaultNameDialog
-                    action="Create"
+                    action={t().common.action.create}
                     initialName=""
                     kind="folder"
                     onClose={props.onDialogClose}
@@ -720,18 +720,24 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                             ? props.onFolderCreate(name)
                             : props.onFolderCreate(name, dialog.role)
                     }
-                    title={dialog.role === "skills" ? "New Skills folder" : "New folder"}
-                    {...(dialog.role === "skills" ? { note: VAULT_SKILLS_NOTE } : {})}
+                    title={dialog.role === "skills" ? words.newSkillsFolder : words.newFolder}
+                    {...(dialog.role === "skills" ? { note: vaultSkillsNote() } : {})}
                 />
             ) : dialog?.kind === "rename" ? (
                 <VaultNameDialog
-                    action="Rename"
+                    action={t().common.action.rename}
                     initialName={dialog.name}
                     key={dialog.itemId}
                     kind={renamed?.kind ?? "file"}
                     onClose={props.onDialogClose}
                     onSubmit={(name) => props.onItemRename(dialog.itemId, name)}
-                    title={`Rename ${renamed?.kind === "folder" ? "folder" : renamed?.kind === "artifact" ? "app" : "file"}`}
+                    title={
+                        renamed?.kind === "folder"
+                            ? words.renameFolder
+                            : renamed?.kind === "artifact"
+                              ? words.renameApp
+                              : words.renameFile
+                    }
                 />
             ) : dialog?.kind === "move" && moved !== undefined ? (
                 <VaultMoveDialog

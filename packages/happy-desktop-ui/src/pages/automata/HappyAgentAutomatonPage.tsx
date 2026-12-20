@@ -22,6 +22,7 @@ import { PanelHeader } from "../../PanelHeader";
 import { TaskLayout } from "../../TaskLayout";
 import { HappyAgentAutomatonStatusCard } from "./HappyAgentAutomatonStatusCard";
 import { HappyAgentAutomatonUsageStrip } from "./HappyAgentAutomatonUsageStrip";
+import { t } from "happy-desktop-i18n";
 
 /** The chat panel's width as the canvas first gives it room, as a Surface's chat. */
 const CHAT_PANEL_WIDTH = 420;
@@ -195,14 +196,11 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                 ...left.map((widget) => widget.id),
             ]);
     }, [widgets]);
+    const words = t().surfaces.automaton;
     const subtasks =
-        automaton.subtasks === 0
-            ? undefined
-            : automaton.subtasks === 1
-              ? "1 subtask"
-              : `${String(automaton.subtasks)} subtasks`;
+        automaton.subtasks === 0 ? undefined : words.subtasks({ count: automaton.subtasks });
     // What it is, then whether it is archived and how many subtasks it has delegated to.
-    const kind = ["Automaton", automaton.archived ? "Archived" : undefined, subtasks]
+    const kind = [words.kind, automaton.archived ? words.archived : undefined, subtasks]
         .filter((part) => part !== undefined)
         .join(" · ");
     const canvas = (
@@ -240,7 +238,7 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                             size="small"
                             variant="secondary"
                         >
-                            Needs your input
+                            {words.needsInput}
                         </Button>
                     )}
                     <HappyAgentAutomatonStatusCard
@@ -280,10 +278,10 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                                     <span
                                         className="happy-automaton__root"
                                         data-happy-desktop-ui="happy-automaton-root"
-                                        title="Root: the canvas is laid out from this card"
+                                        title={words.rootTitle}
                                     >
                                         <Ionicon name="git-network-outline" size={12} />
-                                        Root
+                                        {words.root}
                                     </span>
                                 </div>
                                 {props.model === undefined &&
@@ -301,7 +299,7 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                                                 size="small"
                                                 variant="ghost"
                                             >
-                                                Instructions
+                                                {words.instructions}
                                             </Button>
                                         )}
                                     </div>
@@ -326,7 +324,7 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                                     size="small"
                                     variant="ghost"
                                 >
-                                    Stop
+                                    {t().common.action.stop}
                                 </Button>
                             )
                         }
@@ -341,12 +339,12 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                                     <HappyAgentAutomatonUsageStrip usage={props.usage} />
                                 )}
                                 {automaton.log.length === 0 ? (
-                                    <p className="happy-automaton__log-empty">Nothing logged yet</p>
+                                    <p className="happy-automaton__log-empty">{words.logEmpty}</p>
                                 ) : (
                                     // The scrollport runs bottom up, so it opens on the newest
                                     // line and stays there as lines arrive, with no script.
                                     <ScrollArea
-                                        aria-label="Log"
+                                        aria-label={words.log}
                                         className="happy-automaton__log"
                                         data-happy-desktop-ui="happy-automaton-log"
                                         viewportClassName="happy-automaton__log-viewport"
@@ -408,7 +406,10 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
             {...(props.headerControls
                 ? {
                       controlsAppearance: "capsule" as const,
-                      mainControls: { label: "People and sharing", content: props.headerControls },
+                      mainControls: {
+                          label: words.peopleAndSharing,
+                          content: props.headerControls,
+                      },
                   }
                 : {})}
             {...(props.style ? { style: props.style } : {})}

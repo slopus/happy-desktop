@@ -25,6 +25,7 @@ import {
     type CalendarItem,
     type CalendarTimedSegment,
 } from "./calendarLayout";
+import { t } from "happy-desktop-i18n";
 
 /** One hour of the time grid. */
 export const CALENDAR_HOUR_HEIGHT = 48;
@@ -424,7 +425,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
             </div>
             <div className="happy-calendar-week__all-day">
                 <span className="happy-calendar-week__gutter happy-calendar-week__gutter-label">
-                    All day
+                    {t().surfaces.calendar.allDay}
                 </span>
                 <div
                     className="happy-calendar-week__all-day-lanes"
@@ -601,7 +602,11 @@ function WeekBar(props: {
     const title = calendarTitleOf(event.title);
     return (
         <button
-            aria-label={[title, "all day", event.recurrence ? "repeats" : undefined]
+            aria-label={[
+                title,
+                t().surfaces.calendar.allDayLower,
+                event.recurrence ? t().surfaces.calendar.repeats : undefined,
+            ]
                 .filter(Boolean)
                 .join(", ")}
             className="happy-calendar-line"
@@ -656,7 +661,7 @@ function WeekEvent(props: {
     const width = 100 / 7 / segment.lanes;
     return (
         <div
-            aria-label={[title, time, event.recurrence ? "repeats" : undefined]
+            aria-label={[title, time, event.recurrence ? t().surfaces.calendar.repeats : undefined]
                 .filter(Boolean)
                 .join(", ")}
             className="happy-calendar-event"

@@ -29,6 +29,7 @@ import { MarkdownDocument } from "../../MarkdownDocument";
 import { ScrollArea } from "../../Scrollbar";
 import { artifactSizeText } from "../artifacts/artifactPresentation";
 import { canvasAnchorPoint, canvasArrowRoute } from "./canvasArrowGeometry";
+import { t } from "happy-desktop-i18n";
 
 /** What one widget's card holds, as the host resolved it. */
 export type HappyAgentAutomatonCanvasWidgetBody =
@@ -409,14 +410,14 @@ export function HappyAgentAutomatonCanvasLayer(props: HappyAgentAutomatonCanvasL
                                 </span>
                                 {dismissible ? (
                                     <Button
-                                        aria-label="Dismiss"
+                                        aria-label={t().common.action.dismiss}
                                         className="happy-automaton-canvas__dismiss"
                                         disabled={widget.dismissing === true}
                                         icon="close"
                                         iconOnly
                                         onClick={() => props.onWidgetDismiss?.(widget.id)}
                                         size="small"
-                                        title="Dismiss"
+                                        title={t().common.action.dismiss}
                                         variant="ghost"
                                     />
                                 ) : null}
@@ -496,17 +497,19 @@ const WidgetBody = memo(function WidgetBody(props: {
                     // app's window holds, and it scrolls inside its own frame.
                     sandbox="allow-scripts"
                     srcDoc={html.html}
-                    title={props.title ?? "Widget"}
+                    title={props.title ?? t().surfaces.automaton.widget}
                 />
             );
         return (
             <p className="happy-automaton-canvas__note">
-                {html?.type === "error" ? html.error.message : "Loading…"}
+                {html?.type === "error" ? html.error.message : t().common.state.loading}
             </p>
         );
     }
     if (body.kind === "activity" && body.card === null)
-        return <p className="happy-automaton-canvas__note">This activity is no longer here.</p>;
+        return (
+            <p className="happy-automaton-canvas__note">{t().surfaces.automaton.activityGone}</p>
+        );
     const files = new Map(
         (body.kind === "genui" ? (body.images ?? []) : []).map((image) => [image.file, image.url]),
     );

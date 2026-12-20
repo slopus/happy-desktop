@@ -11,6 +11,8 @@ import {
     type LocalTimeZone,
 } from "../../../localTime";
 import { Ionicon, type IoniconName } from "../../../vectorIcons/VectorIcon";
+import { surfaceSizeText } from "../surfaceSizeText";
+import { t } from "happy-desktop-i18n";
 
 /** The drag payload of an entry carried within the vault: its ID. */
 export const VAULT_ENTRY_DRAG_TYPE = "application/x-happy-vault-entry";
@@ -24,11 +26,12 @@ export interface VaultNames {
 
 /** Who made a change, as the reader reads it: "You", a person, or an agent. */
 export function vaultActorName(actor: HappyAgentVaultActor, names: VaultNames): string {
-    if (actor.agentId !== null) return names.agents.get(actor.agentId) ?? "An agent";
+    const words = t().surfaces.vault.actor;
+    if (actor.agentId !== null) return names.agents.get(actor.agentId) ?? words.agent;
     // A standalone installation names no person, its reader included.
-    if (actor.userId === names.viewerUserId) return "You";
-    if (actor.userId === null) return "Someone";
-    return names.people.get(actor.userId)?.name ?? "Someone";
+    if (actor.userId === names.viewerUserId) return words.you;
+    if (actor.userId === null) return words.someone;
+    return names.people.get(actor.userId)?.name ?? words.someone;
 }
 
 /** The folder a path's entry sits in; empty at the root, which the breadcrumb already names. */
@@ -39,18 +42,21 @@ export function vaultParentPath(path: string): string {
 
 /** A byte count in the unit a person reads it in. */
 export function vaultSizeText(bytes: number): string {
-    if (bytes < 1024) return `${String(bytes)} B`;
-    if (bytes < 1024 * 1024) return `${String(Math.round(bytes / 102.4) / 10)} KB`;
-    if (bytes < 1024 * 1024 * 1024) return `${String(Math.round(bytes / (102.4 * 1024)) / 10)} MB`;
-    return `${String(Math.round(bytes / (102.4 * 1024 * 1024)) / 10)} GB`;
+    if (bytes < 1024) return surfaceSizeText(bytes, 0);
+    if (bytes < 1024 * 1024) return surfaceSizeText(Math.round(bytes / 102.4) / 10, 1);
+    if (bytes < 1024 * 1024 * 1024)
+        return surfaceSizeText(Math.round(bytes / (102.4 * 1024)) / 10, 2);
+    return surfaceSizeText(Math.round(bytes / (102.4 * 1024 * 1024)) / 10, 3);
 }
 
 /** When something changed, as Finder says it: today and yesterday by name, then the date. */
 export function vaultTimeText(at: number, now: number, zone: LocalTimeZone): string {
     const days = localDaysFrom(now, at, zone);
-    if (days === 0) return `Today, ${localClockTime(at, zone)}`;
-    if (days === -1) return `Yesterday, ${localClockTime(at, zone)}`;
-    return `${localShortDate(at, now, zone)}, ${localClockTime(at, zone)}`;
+    const words = t().surfaces.vault.time;
+    const time = localClockTime(at, zone);
+    if (days === 0) return words.today({ time });
+    if (days === -1) return words.yesterday({ time });
+    return words.date({ date: localShortDate(at, now, zone), time });
 }
 
 /**
@@ -89,8 +95,9 @@ export const VAULT_APP_GLYPH: IoniconName = "globe-outline";
 export const VAULT_SKILLS_GLYPH: IoniconName = "sparkles-sharp";
 
 /** What a Skills folder is for, said once over its listing. */
-export const VAULT_SKILLS_NOTE =
-    "Agents learn from this folder: each folder in it with a SKILL.md teaches them one task.";
+export function vaultSkillsNote(): string {
+    return t().surfaces.vault.skillsNote;
+}
 
 /**
  * The hue of an item's tile, the phone vault's: blue folders, teal apps,

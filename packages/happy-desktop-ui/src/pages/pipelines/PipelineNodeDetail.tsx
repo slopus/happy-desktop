@@ -12,11 +12,12 @@ import { MarkdownDocument } from "../../MarkdownDocument";
 import { ScrollArea } from "../../Scrollbar";
 import {
     PIPELINE_KIND_ICON,
-    PIPELINE_KIND_LABEL,
+    pipelineKindLabel,
     pipelineDurationText,
     pipelineSchemaText,
     type PipelineLabels,
 } from "./pipelinePresentation";
+import { t } from "happy-desktop-i18n";
 
 /** One labelled block of a detail panel. */
 export function PipelineDetailSection(props: {
@@ -65,7 +66,7 @@ export function PipelineFacts(props: {
 }
 
 function listText(values: readonly string[]): string {
-    return values.join(", ");
+    return values.join(t().surfaces.pipelines.listSeparator);
 }
 
 /** A permission set as facts: what it grants, and nothing for what it doesn't. */
@@ -75,39 +76,39 @@ export function pipelinePermissionFacts(
     const grants = (entries: PipelinePermissions["vaults"]) =>
         listText(entries.map((entry) => `${entry.id} (${entry.access})`));
     const compute = permissions.compute;
+    const words = t().surfaces.pipelineNode;
     return [
-        ["Tools", listText(permissions.tools)],
-        ["Vaults", grants(permissions.vaults)],
-        ["Secrets", listText(permissions.secrets)],
-        ["Repositories", grants(permissions.repositories)],
-        ["Messages agents", listText(permissions.agents)],
-        ["Runs pipelines", listText(permissions.pipelines)],
-        ["Reaches hosts", listText(permissions.egressHosts)],
-        ["Compute pools", listText(compute?.pools ?? [])],
-        ["Computers", listText(compute?.computers ?? [])],
+        [words.tools, listText(permissions.tools)],
+        [words.vaults, grants(permissions.vaults)],
+        [words.secrets, listText(permissions.secrets)],
+        [words.repositories, grants(permissions.repositories)],
+        [words.messagesAgents, listText(permissions.agents)],
+        [words.runsPipelines, listText(permissions.pipelines)],
+        [words.reachesHosts, listText(permissions.egressHosts)],
+        [words.computePools, listText(compute?.pools ?? [])],
+        [words.computers, listText(compute?.computers ?? [])],
         [
-            "At most",
-            compute?.maxLeases == null
-                ? ""
-                : `${String(compute.maxLeases)} ${compute.maxLeases === 1 ? "computer" : "computers"} at once`,
+            words.atMost,
+            compute?.maxLeases == null ? "" : words.computersAtOnce({ count: compute.maxLeases }),
         ],
     ];
 }
 
 function computeFacts(compute: PipelineCompute): (readonly [string, string])[] {
+    const words = t().surfaces.pipelineNode;
     return [
         [
-            "Acquires",
+            words.acquires,
             listText(
                 compute.acquire.map((lease) =>
                     "pool" in lease
-                        ? `${lease.name} from ${lease.pool}`
-                        : `${lease.name} on ${lease.computer}`,
+                        ? words.leaseFromPool({ name: lease.name, pool: lease.pool })
+                        : words.leaseOnComputer({ name: lease.name, computer: lease.computer }),
                 ),
             ),
         ],
-        ["Uses", listText(compute.use)],
-        ["Hands on", listText(compute.pass)],
+        [words.uses, listText(compute.use)],
+        [words.handsOn, listText(compute.pass)],
     ];
 }
 
@@ -125,58 +126,54 @@ export interface PipelineNodeFactsProps {
  */
 export function PipelineNodeFacts(props: PipelineNodeFactsProps) {
     const node = props.node;
+    const words = t().surfaces.pipelineNode;
     return (
         <>
             {node.kind === "agent" ? (
-                <PipelineDetailSection title="Model">
+                <PipelineDetailSection title={words.model}>
                     <PipelineFacts
-                        empty="The server's default model."
+                        empty={words.defaultModel}
                         facts={[
-                            ["Model", node.model ?? ""],
-                            ["Effort", node.effort ?? ""],
+                            [words.model, node.model ?? ""],
+                            [words.effort, node.effort ?? ""],
                         ]}
                     />
                 </PipelineDetailSection>
             ) : null}
-            <PipelineDetailSection title="Input">
-                <PipelineTypeText
-                    fallback="Whatever the edge into it carries."
-                    schema={node.input}
-                />
+            <PipelineDetailSection title={t().surfaces.pipeline.input}>
+                <PipelineTypeText fallback={words.inputFallback} schema={node.input} />
             </PipelineDetailSection>
-            <PipelineDetailSection title="Output">
-                <PipelineTypeText fallback="Not declared." schema={node.output} />
+            <PipelineDetailSection title={words.output}>
+                <PipelineTypeText fallback={words.notDeclared} schema={node.output} />
             </PipelineDetailSection>
-            <PipelineDetailSection title="Permissions">
+            <PipelineDetailSection title={words.permissions}>
                 {node.permissions === null ? (
-                    <p className="happy-pipeline-detail__note">
-                        None. It can use the computers it holds and nothing else.
-                    </p>
+                    <p className="happy-pipeline-detail__note">{words.noPermissions}</p>
                 ) : (
                     <PipelineFacts
-                        empty="None. It can use the computers it holds and nothing else."
+                        empty={words.noPermissions}
                         facts={pipelinePermissionFacts(node.permissions)}
                     />
                 )}
             </PipelineDetailSection>
-            <PipelineDetailSection title="Compute">
+            <PipelineDetailSection title={words.compute}>
                 {node.compute === null ? (
-                    <p className="happy-pipeline-detail__note">No computer.</p>
+                    <p className="happy-pipeline-detail__note">{words.noComputer}</p>
                 ) : (
-                    <PipelineFacts empty="No computer." facts={computeFacts(node.compute)} />
+                    <PipelineFacts empty={words.noComputer} facts={computeFacts(node.compute)} />
                 )}
             </PipelineDetailSection>
-            <PipelineDetailSection title="Limits">
+            <PipelineDetailSection title={words.limits}>
                 <PipelineFacts
-                    empty="None."
+                    empty={words.noLimits}
                     facts={[
-                        ["Times out after", pipelineDurationText(node.timeoutSeconds)],
+                        [words.timesOutAfter, pipelineDurationText(node.timeoutSeconds)],
                         [
-                            "Runs when",
+                            words.runsWhen,
                             props.incoming > 1
                                 ? node.join === "all"
-                                    ? "Every edge into it fired"
-                                    : "Any edge into it fired"
+                                    ? words.joinAll
+                                    : words.joinAny
                                 : "",
                         ],
                     ]}
@@ -196,7 +193,12 @@ export function PipelineNodeHeading(props: {
     readonly kind: PipelineNode["kind"];
     readonly children?: ReactNode;
     readonly onClose?: () => void;
-    readonly back?: { readonly label: string; readonly onBack: () => void };
+    readonly back?: {
+        readonly label: string;
+        /** What the back control says it does, such as "Back to runs". */
+        readonly title: string;
+        readonly onBack: () => void;
+    };
 }) {
     return (
         <header className="happy-pipeline-pane__header">
@@ -206,7 +208,7 @@ export function PipelineNodeHeading(props: {
                         icon="chevron-left"
                         onClick={props.back.onBack}
                         size="small"
-                        title={`Back to ${props.back.label.toLowerCase()}`}
+                        title={props.back.title}
                         variant="ghost"
                     >
                         {props.back.label}
@@ -217,17 +219,17 @@ export function PipelineNodeHeading(props: {
                 <Icon name={PIPELINE_KIND_ICON[props.kind]} size={14} />
             </span>
             <span className="happy-pipeline-pane__title">{props.id}</span>
-            <span className="happy-pipeline-pane__subtitle">{PIPELINE_KIND_LABEL[props.kind]}</span>
+            <span className="happy-pipeline-pane__subtitle">{pipelineKindLabel(props.kind)}</span>
             {props.children}
             {props.onClose ? (
                 <span className="happy-pipeline-pane__end">
                     <Button
-                        aria-label="Close"
+                        aria-label={t().common.action.close}
                         icon="close"
                         iconOnly
                         onClick={props.onClose}
                         size="small"
-                        title="Close"
+                        title={t().common.action.close}
                         variant="ghost"
                     />
                 </span>
@@ -257,12 +259,15 @@ export function PipelineNodeWork(props: {
                     node.instructions ? (
                         <MarkdownDocument flow="inline" text={node.instructions} />
                     ) : (
-                        <p className="happy-pipeline-detail__note">No instructions.</p>
+                        <p className="happy-pipeline-detail__note">
+                            {t().surfaces.pipelineNode.noInstructions}
+                        </p>
                     )
                 ) : (
                     <p className="happy-pipeline-detail__note">
-                        Runs the latest version of {props.labels.pipeline(node.pipelineId)} as a
-                        child run.
+                        {t().surfaces.pipelineNode.runsChild({
+                            pipeline: props.labels.pipeline(node.pipelineId),
+                        })}
                     </p>
                 )}
             </div>

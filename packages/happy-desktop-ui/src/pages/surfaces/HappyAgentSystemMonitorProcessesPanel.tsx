@@ -10,6 +10,7 @@ import {
     systemMonitorPercent,
     systemMonitorRatio,
 } from "./systemMonitorFormat";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentSystemMonitorProcessesPanelProps {
     monitor: HappyAgentSystemMonitorSnapshot;
@@ -17,15 +18,18 @@ export interface HappyAgentSystemMonitorProcessesPanelProps {
     onProcessSortChange: (column: HappyAgentSystemMonitorProcessColumn) => void;
 }
 
-const COLUMNS: readonly { column: HappyAgentSystemMonitorProcessColumn; label: string }[] = [
-    { column: "pid", label: "PID" },
-    { column: "name", label: "Name" },
-    { column: "user", label: "User" },
-    { column: "cpu", label: "CPU" },
-    { column: "memory", label: "Memory" },
-    { column: "state", label: "State" },
-    { column: "threads", label: "Threads" },
-];
+function columns(): readonly { column: HappyAgentSystemMonitorProcessColumn; label: string }[] {
+    const words = t().surfaces.systemMonitor.processes.column;
+    return [
+        { column: "pid", label: words.pid },
+        { column: "name", label: words.name },
+        { column: "user", label: words.user },
+        { column: "cpu", label: words.cpu },
+        { column: "memory", label: words.memory },
+        { column: "state", label: words.state },
+        { column: "threads", label: words.threads },
+    ];
+}
 
 /** A controlled process list: its store owns ordering, filter, and bounded PID histories. */
 export function HappyAgentSystemMonitorProcessesPanel(
@@ -33,6 +37,7 @@ export function HappyAgentSystemMonitorProcessesPanel(
 ) {
     const { sample, processFilter, processSort, processRows } = props.monitor;
     const processes = sample?.processes;
+    const words = t().surfaces.systemMonitor.processes;
     return (
         <section
             className="system-monitor__process-panel"
@@ -40,19 +45,24 @@ export function HappyAgentSystemMonitorProcessesPanel(
         >
             <div className="system-monitor__process-toolbar">
                 <div className="system-monitor__process-heading">
-                    <h2>Processes</h2>
+                    <h2>{words.title}</h2>
                     <span>
                         {processes
-                            ? `${processes.total.toLocaleString("en-US")} processes${processes.threads === null ? "" : ` · ${processes.threads.toLocaleString("en-US")} threads`}`
-                            : "Live tasks on this machine"}
-                        {processes && props.monitor.status !== "ready" ? " · Last sample" : ""}
+                            ? processes.threads === null
+                                ? words.count({ count: processes.total })
+                                : words.countWithThreads({
+                                      count: processes.total,
+                                      threads: words.threads({ count: processes.threads }),
+                                  })
+                            : words.placeholder}
+                        {processes && props.monitor.status !== "ready" ? words.lastSample : ""}
                     </span>
                 </div>
                 <TextField
-                    aria-label="Filter processes"
+                    aria-label={words.filter}
                     type="search"
                     leadingIcon="search"
-                    placeholder="Filter processes…"
+                    placeholder={words.filterPlaceholder}
                     value={processFilter}
                     onValueChange={props.onProcessFilterChange}
                     size="small"
@@ -63,21 +73,15 @@ export function HappyAgentSystemMonitorProcessesPanel(
                     <span className="system-monitor__ascii-muted" aria-hidden="true">
                         [ · · · ]
                     </span>
-                    <strong>
-                        {sample ? "Process metrics unavailable" : "Waiting for processes"}
-                    </strong>
-                    <p>
-                        {sample
-                            ? "This machine is not reporting its process list. Other resource metrics remain live."
-                            : "The live task list will appear with the first sample."}
-                    </p>
+                    <strong>{sample ? words.unavailableTitle : words.waitingTitle}</strong>
+                    <p>{sample ? words.unavailable : words.waiting}</p>
                 </div>
             ) : (
                 <>
                     <div
                         className="system-monitor__process-table"
                         role="table"
-                        aria-label="Live processes"
+                        aria-label={words.tableLabel}
                         aria-rowcount={processRows.length + 1}
                     >
                         <div role="rowgroup" className="system-monitor__process-header">
@@ -85,7 +89,7 @@ export function HappyAgentSystemMonitorProcessesPanel(
                                 className="system-monitor__process-row system-monitor__process-columns"
                                 role="row"
                             >
-                                {COLUMNS.map(({ column, label }) => (
+                                {columns().map(({ column, label }) => (
                                     <div
                                         className={`system-monitor__process-cell system-monitor__process-${column}`}
                                         role="columnheader"
@@ -152,14 +156,14 @@ export function HappyAgentSystemMonitorProcessesPanel(
                                         <div className="system-monitor__process-reading">
                                             <SystemMonitorAsciiMeter
                                                 value={process.cpuPercent}
-                                                label={`${process.name} CPU usage`}
+                                                label={words.cpuUsage({ name: process.name })}
                                                 compact
                                             />
                                             <span>{systemMonitorPercent(process.cpuPercent)}</span>
                                         </div>
                                         <SystemMonitorProcessSpark
                                             values={cpuHistory}
-                                            label={`${process.name} CPU history`}
+                                            label={words.cpuHistory({ name: process.name })}
                                         />
                                     </div>
                                     <div
@@ -176,7 +180,7 @@ export function HappyAgentSystemMonitorProcessesPanel(
                                                       )
                                                     : null
                                             }
-                                            label={`${process.name} physical memory share`}
+                                            label={words.memoryShare({ name: process.name })}
                                             compact
                                         />
                                     </div>
@@ -199,23 +203,19 @@ export function HappyAgentSystemMonitorProcessesPanel(
                     {processRows.length === 0 ? (
                         <div className="system-monitor__process-empty">
                             <strong>
-                                {processFilter.trim()
-                                    ? "No matching processes"
-                                    : "No processes reported"}
+                                {processFilter.trim() ? words.noMatchTitle : words.noneTitle}
                             </strong>
-                            <p>
-                                {processFilter.trim()
-                                    ? "Try a different name, user, state, or PID."
-                                    : "New processes appear automatically as the machine reports them."}
-                            </p>
+                            <p>{processFilter.trim() ? words.noMatch : words.none}</p>
                         </div>
                     ) : null}
                     <div className="system-monitor__process-footer">
                         <span>
-                            {processRows.length} of {processes.items.length} sampled · Top CPU and
-                            memory consumers
+                            {words.sampledCount({
+                                shown: processRows.length,
+                                count: processes.items.length,
+                            })}
                         </span>
-                        <span>CPU is a share of the whole machine · Order updates every 5s</span>
+                        <span>{words.footerNote}</span>
                     </div>
                 </>
             )}

@@ -4,7 +4,7 @@ import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import {
-    PIPELINE_RUN_STATE_LABEL,
+    pipelineRunStateLabel,
     PIPELINE_RUN_STATE_TONE,
     PipelineStateMark,
     pipelineDurationOf,
@@ -12,6 +12,7 @@ import {
     usePipelineRunIntent,
     type PipelineLabels,
 } from "./pipelinePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface PipelineRunsAcrossListProps {
     readonly runs: PipelinesRuns;
@@ -39,41 +40,36 @@ export function PipelineRunsAcrossList(props: PipelineRunsAcrossListProps) {
     const runs = props.runs;
     const intent = usePipelineRunIntent(props.onRunIntent);
     const byId = new Map(runs.entries.map((run) => [run.id, run]));
+    const words = t().surfaces.pipeline;
     /** Who started a run: an agent, or for a child the run and node it came from. */
     const startedBy = (run: PipelineRunListEntry): string => {
         if (run.trigger?.kind !== "pipeline")
             return run.parentRunId === null
                 ? pipelineTriggerText(run.trigger, props.labels)
-                : "A parent run";
+                : words.parentRun;
         const parent = byId.get(run.trigger.runId);
         return parent
-            ? `From ${parent.pipelineName} · ${run.trigger.nodeId}`
-            : `Child of a run, from its node ${run.trigger.nodeId}`;
+            ? words.fromParent({ pipeline: parent.pipelineName, node: run.trigger.nodeId })
+            : words.childOfRun({ node: run.trigger.nodeId });
     };
     return (
         <div className="happy-pipeline-runs" data-happy-desktop-ui="pipeline-runs-across">
             {runs.error ? (
-                <Banner tone="danger" title="Runs may be out of date">
+                <Banner tone="danger" title={words.runsOutOfDate}>
                     {runs.error.message}
                 </Banner>
             ) : null}
             {!runs.listed ? (
-                <p className="happy-pipeline-detail__note">
-                    {
-                        "This server lists runs on each pipeline's own page. Open a pipeline to see its runs."
-                    }
-                </p>
+                <p className="happy-pipeline-detail__note">{words.runsUnlisted}</p>
             ) : runs.loading ? (
-                <p className="happy-pipeline-detail__note">Reading the runs…</p>
+                <p className="happy-pipeline-detail__note">{words.runsLoading}</p>
             ) : runs.entries.length === 0 ? (
-                <p className="happy-pipeline-detail__note">
-                    No runs yet. Agents allowed to start a pipeline run it with run_pipeline.
-                </p>
+                <p className="happy-pipeline-detail__note">{words.runsAcrossEmpty}</p>
             ) : (
                 <div className="happy-pipeline-runs__list" role="list">
                     {runs.entries.map((run) => {
                         const live = pipelineRunAbortable(run.state);
-                        const state = PIPELINE_RUN_STATE_LABEL[run.state];
+                        const state = pipelineRunStateLabel(run.state);
                         const trigger = startedBy(run);
                         const child = run.parentRunId !== null;
                         return (
@@ -88,7 +84,12 @@ export function PipelineRunsAcrossList(props: PipelineRunsAcrossListProps) {
                             >
                                 {/* Covers the row, under the pipeline's own button. */}
                                 <button
-                                    aria-label={`${run.pipelineName}, ${state}, started by ${trigger}, ${props.labels.time(run.createdAt)}`}
+                                    aria-label={words.runAcrossLabel({
+                                        pipeline: run.pipelineName,
+                                        state,
+                                        trigger,
+                                        time: props.labels.time(run.createdAt),
+                                    })}
                                     className="happy-pipeline-run-across__open"
                                     data-happy-desktop-ui="pipeline-run-across"
                                     onClick={() => props.onRunOpen(run.id)}
@@ -104,7 +105,7 @@ export function PipelineRunsAcrossList(props: PipelineRunsAcrossListProps) {
                                     {child ? (
                                         <span
                                             className="happy-pipeline-run-across__child"
-                                            title="A child run, started by a pipeline node"
+                                            title={words.childRunTitle}
                                         >
                                             <Ionicon name="return-down-forward-outline" size={12} />
                                         </span>
@@ -112,7 +113,9 @@ export function PipelineRunsAcrossList(props: PipelineRunsAcrossListProps) {
                                     {run.pipelineArchived ? (
                                         <span
                                             className="happy-pipeline-run-across__pipeline-name"
-                                            title={`${run.pipelineName} was archived`}
+                                            title={words.archivedTitle({
+                                                pipeline: run.pipelineName,
+                                            })}
                                         >
                                             {run.pipelineName}
                                         </span>
@@ -120,7 +123,9 @@ export function PipelineRunsAcrossList(props: PipelineRunsAcrossListProps) {
                                         <button
                                             className="happy-pipeline-run-across__pipeline-name"
                                             onClick={() => props.onPipelineOpen(run.pipelineId)}
-                                            title={`Open ${run.pipelineName}`}
+                                            title={words.openPipeline({
+                                                pipeline: run.pipelineName,
+                                            })}
                                             type="button"
                                         >
                                             {run.pipelineName}
@@ -151,7 +156,7 @@ export function PipelineRunsAcrossList(props: PipelineRunsAcrossListProps) {
                         size="small"
                         variant="ghost"
                     >
-                        Older runs
+                        {words.olderRuns}
                     </Button>
                 </span>
             ) : null}

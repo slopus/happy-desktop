@@ -8,8 +8,8 @@ import {
 import { Icon } from "../../Icon";
 import {
     PIPELINE_KIND_ICON,
-    PIPELINE_KIND_LABEL,
-    PIPELINE_NODE_STATE_LABEL,
+    pipelineKindLabel,
+    pipelineNodeStateLabel,
     PIPELINE_NODE_STATE_TONE,
     pipelineDurationOf,
     pipelineFailureTitle,
@@ -24,6 +24,7 @@ import {
     type PipelineTimelineLayout,
     type PipelineTimelineX,
 } from "./pipelineTimelineLayout";
+import { t } from "happy-desktop-i18n";
 
 export interface PipelineTimelineProps {
     readonly definition: PipelineDefinition;
@@ -598,9 +599,9 @@ export function PipelineTimeline(props: PipelineTimelineProps) {
         const child = childOf(id);
         return [
             id,
-            PIPELINE_KIND_LABEL[kinds.get(id) ?? "code"],
-            PIPELINE_NODE_STATE_LABEL[state],
-            child ? `child run ${child.text}` : null,
+            pipelineKindLabel(kinds.get(id) ?? "code"),
+            pipelineNodeStateLabel(state),
+            child ? t().surfaces.pipelineTimeline.childRun({ status: child.text }) : null,
         ]
             .filter(Boolean)
             .join(", ");
@@ -636,13 +637,15 @@ export function PipelineTimeline(props: PipelineTimelineProps) {
                                     className="happy-pipeline-timeline__break"
                                     key={x}
                                     style={{ transform: `translateX(${String(x - 4)}px)` }}
-                                    title="Nothing ran here; this stretch is shortened."
+                                    title={t().surfaces.pipelineTimeline.gap}
                                 >
                                     ≈
                                 </span>
                             ))}
                             {layout.live ? (
-                                <span className="happy-pipeline-timeline__now-label">Now</span>
+                                <span className="happy-pipeline-timeline__now-label">
+                                    {t().surfaces.pipelineTimeline.now}
+                                </span>
                             ) : null}
                         </div>
                     </div>
@@ -733,7 +736,7 @@ export function PipelineTimeline(props: PipelineTimelineProps) {
                                         style={{ left: item.x0, width }}
                                         title={[
                                             item.id,
-                                            PIPELINE_NODE_STATE_LABEL[state],
+                                            pipelineNodeStateLabel(state),
                                             node?.failure
                                                 ? pipelineFailureTitle(node.failure.code)
                                                 : null,
@@ -764,7 +767,7 @@ export function PipelineTimeline(props: PipelineTimelineProps) {
                                 const status =
                                     node?.status?.text ??
                                     child?.short ??
-                                    PIPELINE_NODE_STATE_LABEL[state];
+                                    pipelineNodeStateLabel(state);
                                 const progress = node?.status?.progress ?? child?.progress ?? null;
                                 return [
                                     <span
@@ -847,7 +850,7 @@ export function PipelineTimeline(props: PipelineTimelineProps) {
                                     key={`head-${item.id}`}
                                     onClick={() => select(item.id)}
                                     style={{ "--rel": String(item.offset) } as CSSProperties}
-                                    title={`${item.id} · Waiting`}
+                                    title={`${item.id} · ${pipelineNodeStateLabel("pending")}`}
                                     type="button"
                                 >
                                     {glyph}
@@ -868,7 +871,9 @@ export function PipelineTimeline(props: PipelineTimelineProps) {
                     type="button"
                 >
                     <Icon name="locate" size={12} />
-                    {layout.live ? "Now" : "End"}
+                    {layout.live
+                        ? t().surfaces.pipelineTimeline.now
+                        : t().surfaces.pipelineTimeline.end}
                 </button>
             )}
         </div>

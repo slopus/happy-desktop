@@ -3,6 +3,7 @@ import type { HappyAgentSurfaceType } from "happy-desktop-state";
 import { EmptyState } from "../../EmptyState";
 import { HappyAgentSurfaceHeader } from "./HappyAgentSurfaceHeader";
 import { surfaceTypeIcon } from "./surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentSurfaceNotMadePageProps {
     /** The name it was asked for under. */
@@ -37,7 +38,7 @@ export function HappyAgentSurfaceNotMadePage(props: HappyAgentSurfaceNotMadePage
                     description={props.reason}
                     icon={surfaceTypeIcon(props.type)}
                     size="panel"
-                    title={`“${props.name}” wasn’t made`}
+                    title={t().surfaces.surface.notMade({ name: props.name })}
                 />
             </div>
         </div>

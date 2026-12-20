@@ -4,6 +4,7 @@ import { Badge } from "../../Badge";
 import { Button } from "../../Button";
 import { PanelHeader } from "../../PanelHeader";
 import { SurfaceMemberStack, type HappyAgentSurfaceView } from "./surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentSurfaceHeaderProps {
     surface: HappyAgentSurfaceView;
@@ -57,8 +58,11 @@ export function HappyAgentSurfaceHeader(props: HappyAgentSurfaceHeaderProps) {
     const creator = props.surface.creator;
     // An artifact, bot, or task was made elsewhere; who kept it here only added it.
     const kind = props.surface.type.kind;
-    const credit =
-        kind === "artifact" || kind === "bot" || kind === "task" ? "Added by" : "Created by";
+    const words = t().surfaces.surface.header;
+    // The credit reads around the creator's name, wherever the language puts it.
+    const [creditBefore, creditAfter = ""] = (
+        kind === "artifact" || kind === "bot" || kind === "task" ? words.addedBy : words.createdBy
+    )({ name: "\u0000" }).split("\u0000");
     // A chat Surface is itself a chat among people, so the one with its agent
     // is named for the agent rather than as a second chat.
     const agentChat = kind === "chat";
@@ -79,7 +83,7 @@ export function HappyAgentSurfaceHeader(props: HappyAgentSurfaceHeaderProps) {
                         <>
                             <span aria-hidden="true" className="happy-agent-surface-header__dot" />
                             <span className="happy-agent-surface-header__creator">
-                                {credit}{" "}
+                                {creditBefore}
                                 <PersonOpenButton
                                     name={creator.name}
                                     userId={creator.userId}
@@ -87,6 +91,7 @@ export function HappyAgentSurfaceHeader(props: HappyAgentSurfaceHeaderProps) {
                                 >
                                     {creator.name}
                                 </PersonOpenButton>
+                                {creditAfter}
                             </span>
                         </>
                     ) : null}
@@ -99,9 +104,7 @@ export function HappyAgentSurfaceHeader(props: HappyAgentSurfaceHeaderProps) {
                     )}
                     {props.width ? (
                         <Button
-                            aria-label={
-                                props.width.expanded ? "Center the page" : "Use the full width"
-                            }
+                            aria-label={props.width.expanded ? words.centerPage : words.fullWidth}
                             aria-pressed={props.width.expanded}
                             className="happy-agent-surface-header__width"
                             data-testid="happy-agent-surface-width-toggle"
@@ -109,7 +112,7 @@ export function HappyAgentSurfaceHeader(props: HappyAgentSurfaceHeaderProps) {
                             iconOnly
                             onClick={props.width.onToggle}
                             size="small"
-                            title={props.width.expanded ? "Center the page" : "Use the full width"}
+                            title={props.width.expanded ? words.centerPage : words.fullWidth}
                             variant="ghost"
                         />
                     ) : null}
@@ -127,14 +130,14 @@ export function HappyAgentSurfaceHeader(props: HappyAgentSurfaceHeaderProps) {
                             working={props.chat.working === true}
                             title={
                                 props.chat.open
-                                    ? "Close the chat"
+                                    ? words.closeChat
                                     : agentChat
-                                      ? "Open the chat with the agent everyone here shares"
-                                      : "Open the chat everyone here shares"
+                                      ? words.openAgentChat
+                                      : words.openChat
                             }
                             variant="ghost"
                         >
-                            {agentChat ? "Agent" : "Chat"}
+                            {agentChat ? words.agent : words.chat}
                         </Button>
                     ) : null}
                 </>

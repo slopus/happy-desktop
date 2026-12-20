@@ -16,6 +16,7 @@ import {
 } from "./PipelineNodeDetail";
 import { pipelineNodeSummary, type PipelineLabels } from "./pipelinePresentation";
 import { PipelineRunsList } from "./PipelineRunsList";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentPipelinePageProps {
     readonly pipeline: PipelineSnapshot;
@@ -34,12 +35,6 @@ export interface HappyAgentPipelinePageProps {
     readonly style?: CSSProperties;
 }
 
-const CONCURRENCY_TEXT = {
-    independent: "Every run starts at once, alongside any already running",
-    supersede: "A new run aborts the one running and takes its place",
-    queue: "Runs wait their turn, one at a time",
-} as const;
-
 /**
  * HappyAgentPipelinePage — one pipeline, laid out as its runs are: a strip on
  * top draws the graph of the version on screen, each node one row. Below it
@@ -54,6 +49,7 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
     const load = shown === null ? undefined : snapshot.definitions.get(shown);
     const definition = load?.state === "loaded" ? load.definition : undefined;
     const node = definition?.nodes.find((entry) => entry.id === snapshot.nodeSelected);
+    const words = t().surfaces.pipeline;
     return (
         <div
             className={["happy-pipeline-page", props.className].filter(Boolean).join(" ")}
@@ -66,28 +62,31 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                 {...(pipeline
                     ? {
                           subtitle: [
-                              `Version ${String(pipeline.head.number)}`,
-                              pipeline.enabled ? null : "Disabled",
+                              words.version({ number: String(pipeline.head.number) }),
+                              pipeline.enabled ? null : t().surfaces.pipelines.disabled,
                           ]
                               .filter(Boolean)
                               .join(" · "),
                       }
                     : {})}
-                title={pipeline?.name ?? (snapshot.loading ? "Pipeline" : "Pipeline not found")}
+                title={
+                    pipeline?.name ??
+                    (snapshot.loading ? t().surfaces.pipelines.kind.pipeline : words.notFound)
+                }
             />
             {pipeline === null ? (
                 <div className="happy-pipeline-page__empty">
                     <EmptyState
                         description={
                             snapshot.loading
-                                ? "Reading this pipeline."
+                                ? words.loadingDescription
                                 : snapshot.missing
-                                  ? "This server has no such pipeline. It may have been archived."
-                                  : (snapshot.error?.message ?? "This pipeline could not be read.")
+                                  ? words.missingDescription
+                                  : (snapshot.error?.message ?? words.unreadable)
                         }
                         icon={snapshot.loading ? "clock" : "pipeline"}
                         size="panel"
-                        title={snapshot.loading ? "Loading pipeline…" : "Pipeline not found"}
+                        title={snapshot.loading ? words.loadingTitle : words.notFound}
                     />
                 </div>
             ) : (
@@ -96,8 +95,11 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                         <div className="happy-pipeline-page__bar">
                             <span className="happy-pipeline-page__version">
                                 {shown === pipeline.head.number
-                                    ? `Version ${String(shown)}, the latest`
-                                    : `Version ${String(shown)} of ${String(pipeline.head.number)}`}
+                                    ? words.versionLatest({ number: String(shown) })
+                                    : words.versionOf({
+                                          number: String(shown),
+                                          head: String(pipeline.head.number),
+                                      })}
                             </span>
                             {shown !== pipeline.head.number ? (
                                 <Button
@@ -105,7 +107,7 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                                     size="small"
                                     variant="ghost"
                                 >
-                                    Show latest
+                                    {words.showLatest}
                                 </Button>
                             ) : null}
                             <span className="happy-pipeline-page__bar-end">
@@ -114,7 +116,10 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                         </div>
                         {definition ? (
                             <PipelineGraph
-                                aria-label={`${pipeline.name}, version ${String(shown)}`}
+                                aria-label={words.graphLabel({
+                                    name: pipeline.name,
+                                    number: String(shown),
+                                })}
                                 edges={definition.edges}
                                 nodes={definition.nodes.map((entry) => ({
                                     id: entry.id,
@@ -128,8 +133,8 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                         ) : (
                             <p className="happy-pipeline-page__strip-note">
                                 {load?.state === "failed"
-                                    ? `The graph is unavailable: ${load.error.message}`
-                                    : "Reading this version's graph…"}
+                                    ? words.graphUnavailable({ error: load.error.message })
+                                    : words.graphLoading}
                             </p>
                         )}
                     </div>
@@ -139,7 +144,8 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                                 <>
                                     <PipelineNodeHeading
                                         back={{
-                                            label: "Runs",
+                                            label: words.runs,
+                                            title: words.backToRuns,
                                             onBack: () => props.onNodeSelect(null),
                                         }}
                                         id={node.id}
@@ -150,7 +156,9 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                             ) : (
                                 <>
                                     <header className="happy-pipeline-pane__header">
-                                        <span className="happy-pipeline-pane__title">Runs</span>
+                                        <span className="happy-pipeline-pane__title">
+                                            {words.runs}
+                                        </span>
                                     </header>
                                     <ScrollArea
                                         className="happy-pipeline-pane__scroll"
@@ -189,10 +197,7 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                                     ) : (
                                         <>
                                             {snapshot.error ? (
-                                                <Banner
-                                                    tone="danger"
-                                                    title="This pipeline may be out of date"
-                                                >
+                                                <Banner tone="danger" title={words.outOfDate}>
                                                     {snapshot.error.message}
                                                 </Banner>
                                             ) : null}
@@ -207,7 +212,7 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
                                                     labels={props.labels}
                                                 />
                                             ) : null}
-                                            <PipelineDetailSection title="Versions">
+                                            <PipelineDetailSection title={words.versions}>
                                                 <PipelineVersions
                                                     head={pipeline.head.number}
                                                     labels={props.labels}
@@ -234,27 +239,25 @@ function PipelineOverview(props: {
 }): ReactNode {
     const definition = props.definition;
     const concurrency = definition.concurrency;
+    const words = t().surfaces.pipeline;
     return (
         <>
-            <PipelineDetailSection title="Input">
+            <PipelineDetailSection title={words.input}>
                 <PipelineTypeText fallback="" schema={definition.input} />
             </PipelineDetailSection>
-            <PipelineDetailSection title="Runs">
+            <PipelineDetailSection title={words.runs}>
                 <PipelineFacts
                     empty=""
                     facts={[
                         [
-                            "Started by",
+                            words.startedBy,
                             definition.triggerAgents
                                 .map((agentId) => props.labels.agent(agentId))
-                                .join(", ") || "Nobody yet",
+                                .join(t().surfaces.pipelines.listSeparator) || words.nobodyYet,
                         ],
-                        ["Concurrency", CONCURRENCY_TEXT[concurrency.mode]],
-                        ["Grouped by", concurrency.group ?? ""],
-                        [
-                            "Batches",
-                            concurrency.batch ? "Waiting runs are merged into the next one" : "",
-                        ],
+                        [words.concurrency, words.concurrencyMode[concurrency.mode]],
+                        [words.groupedBy, concurrency.group ?? ""],
+                        [words.batches, concurrency.batch ? words.batchesMerged : ""],
                     ]}
                 />
             </PipelineDetailSection>
@@ -270,7 +273,9 @@ function PipelineVersions(props: {
     readonly onVersionSelect: (number: number | null) => void;
 }) {
     if (props.versions.length === 0)
-        return <p className="happy-pipeline-detail__note">Reading the history…</p>;
+        return (
+            <p className="happy-pipeline-detail__note">{t().surfaces.pipeline.historyLoading}</p>
+        );
     return (
         <div className="happy-pipeline-versions" role="list">
             {props.versions.map((version) => (
@@ -288,14 +293,18 @@ function PipelineVersions(props: {
                     >
                         <span className="happy-pipeline-version__head">
                             <span className="happy-pipeline-version__number">
-                                Version {String(version.number)}
+                                {t().surfaces.pipeline.version({
+                                    number: String(version.number),
+                                })}
                             </span>
                             {version.number === props.head ? (
-                                <span className="happy-pipeline-version__tag">Latest</span>
+                                <span className="happy-pipeline-version__tag">
+                                    {t().surfaces.pipeline.latest}
+                                </span>
                             ) : null}
                         </span>
                         <span className="happy-pipeline-version__message">
-                            {version.message || "No message"}
+                            {version.message || t().surfaces.pipeline.noMessage}
                         </span>
                         <span className="happy-pipeline-version__meta">
                             {props.labels.author(version.author)} ·{" "}

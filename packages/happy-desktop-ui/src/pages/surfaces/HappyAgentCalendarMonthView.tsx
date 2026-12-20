@@ -18,6 +18,7 @@ import {
     type CalendarBarSegment,
     type CalendarItem,
 } from "./calendarLayout";
+import { t } from "happy-desktop-i18n";
 
 /** Each line of a day cell is this tall, which is what lets a cell say how many lines it holds. */
 const LINE_HEIGHT = 20;
@@ -284,7 +285,7 @@ export function HappyAgentCalendarMonthView(props: HappyAgentCalendarMonthViewPr
                                                 }}
                                                 type="button"
                                             >
-                                                +{String(more)} more
+                                                {t().surfaces.calendar.more({ count: more })}
                                             </button>
                                         ) : null}
                                     </div>
@@ -345,7 +346,7 @@ function MonthLine(props: {
             : undefined;
     return (
         <button
-            aria-label={[title, time, event.recurrence ? "repeats" : undefined]
+            aria-label={[title, time, event.recurrence ? t().surfaces.calendar.repeats : undefined]
                 .filter(Boolean)
                 .join(", ")}
             className="happy-calendar-line"

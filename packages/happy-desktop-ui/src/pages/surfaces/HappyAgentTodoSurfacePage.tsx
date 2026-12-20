@@ -12,6 +12,7 @@ import { ScrollArea } from "../../Scrollbar";
 import { TextField } from "../../TextField";
 import { HappyAgentTodoRow } from "./HappyAgentTodoRow";
 import type { HappyAgentSurfacePersonView } from "./surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Who wrote a todo, as its row shows them. A todo that credits nobody shows no
@@ -26,7 +27,7 @@ function authorOf(
     if (person === undefined) return {};
     return {
         author: {
-            name: person.name ?? "Someone",
+            name: person.name ?? t().surfaces.messaging.someone,
             ...(person.photo ? { photo: person.photo } : {}),
             ...(todo.authorUserId === null ? {} : { userId: todo.authorUserId }),
         },
@@ -103,6 +104,7 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
         />
     );
     const completedCount = list.completed.length;
+    const words = t().surfaces.todo;
     const completed =
         completedCount === 0 ? null : (
             <div
@@ -117,11 +119,13 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
                     type="button"
                 >
                     <Icon name={list.completedShown ? "chevron-down" : "chevron-right"} size={14} />
-                    {list.completedShown ? "Hide" : "Show"} {String(completedCount)} completed
+                    {list.completedShown
+                        ? words.hideCompleted({ count: completedCount })
+                        : words.showCompleted({ count: completedCount })}
                 </button>
                 {list.completedShown ? (
                     <ReorderingList
-                        aria-label="Completed todos"
+                        aria-label={words.completedLabel}
                         data-testid="happy-agent-todo-completed-list"
                         gap={ROW_GAP}
                         itemHeight={ROW_HEIGHT}
@@ -146,7 +150,7 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
             >
                 <div className="happy-agent-todo-surface__content">
                     <TextField
-                        aria-label="Add a todo"
+                        aria-label={words.add}
                         className="happy-agent-todo-surface__add"
                         data-testid="happy-agent-todo-add"
                         {...(props.focusOnType
@@ -156,17 +160,15 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
                         leadingIcon="plus"
                         onSubmit={props.onDraftSubmit}
                         onValueChange={props.onDraftChange}
-                        placeholder="Add a todo"
+                        placeholder={words.add}
                         size="large"
                         value={list.draft}
                     />
                     {list.status === "ready" && list.active.length === 0 && completedCount === 0 ? (
-                        <p className="happy-agent-todo-surface__empty">
-                            Nothing here yet. What needs doing?
-                        </p>
+                        <p className="happy-agent-todo-surface__empty">{words.empty}</p>
                     ) : null}
                     <ReorderingList
-                        aria-label="Todos"
+                        aria-label={words.listLabel}
                         className="happy-agent-todo-surface__list"
                         data-testid="happy-agent-todo-list"
                         footer={completed}

@@ -1,13 +1,14 @@
 import type { PipelineRunRelative } from "happy-desktop-state";
 import { Icon } from "../../Icon";
 import {
-    PIPELINE_RUN_STATE_LABEL,
+    pipelineRunStateLabel,
     PIPELINE_RUN_STATE_TONE,
     PipelineStateMark,
     pipelineDurationOf,
     pipelineRunRelativeProgress,
     type PipelineLabels,
 } from "./pipelinePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface PipelineRunRelativeRowProps {
     readonly runId: string;
@@ -46,7 +47,9 @@ export function PipelineRunRelativeRow(props: PipelineRunRelativeRowProps) {
             <span className="happy-pipeline-relative__body">
                 <span className="happy-pipeline-relative__head">
                     <span className="happy-pipeline-relative__name">
-                        {pipelineId === null ? "A run" : props.labels.pipeline(pipelineId)}
+                        {pipelineId === null
+                            ? t().surfaces.pipeline.aRun
+                            : props.labels.pipeline(pipelineId)}
                     </span>
                     <span className="happy-pipeline-relative__duration">
                         {relative
@@ -64,11 +67,13 @@ export function PipelineRunRelativeRow(props: PipelineRunRelativeRowProps) {
                 <span className="happy-pipeline-relative__state">
                     {relative ? (
                         <PipelineStateMark
-                            label={PIPELINE_RUN_STATE_LABEL[relative.state]}
+                            label={pipelineRunStateLabel(relative.state)}
                             tone={PIPELINE_RUN_STATE_TONE[relative.state]}
                         />
                     ) : (
-                        <span className="happy-pipeline-relative__note">Reading…</span>
+                        <span className="happy-pipeline-relative__note">
+                            {t().surfaces.pipeline.reading}
+                        </span>
                     )}
                     {relative?.state === "running" && progress ? (
                         <span className="happy-pipeline-relative__note">{progress.text}</span>

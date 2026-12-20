@@ -13,6 +13,7 @@ import {
 } from "../../messageTextLayout";
 import { ScrollArea } from "../../Scrollbar";
 import { Spinner } from "../../Spinner";
+import { t } from "happy-desktop-i18n";
 
 /**
  * The space above the first slot inside the scrolled content, which the
@@ -351,7 +352,7 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
                 )}
                 {props.loadingMore ? (
                     <div className="happy-agent-feed__more">
-                        <Spinner label="Reading older entries" />
+                        <Spinner label={t().surfaces.feed.readingOlder} />
                     </div>
                 ) : null}
             </div>

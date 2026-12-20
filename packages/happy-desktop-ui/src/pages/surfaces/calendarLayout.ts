@@ -17,6 +17,7 @@ import {
     type HappyAgentCalendarOccurrence,
     type HappyAgentCalendarTiming,
 } from "happy-desktop-state";
+import { formatLocale, t } from "happy-desktop-i18n";
 
 const DAY_MS = 86_400_000;
 
@@ -245,7 +246,7 @@ export function calendarTimedSegments(
 /** A time of day as the reader's clock writes it: "9:00", "13:30", or "9 AM" by locale. */
 export function calendarMinutesLabel(minutes: number, locale?: string): string {
     const date = new Date(Date.UTC(2000, 0, 1, Math.floor(minutes / 60), minutes % 60));
-    return new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(locale ?? formatLocale(), {
         hour: "numeric",
         minute: "2-digit",
         timeZone: "UTC",
@@ -255,7 +256,10 @@ export function calendarMinutesLabel(minutes: number, locale?: string): string {
 /** An hour mark in the time grid's gutter: "09:00" or "9 AM" by locale. */
 export function calendarHourLabel(hour: number, locale?: string): string {
     const date = new Date(Date.UTC(2000, 0, 1, hour));
-    return new Intl.DateTimeFormat(locale, { hour: "numeric", timeZone: "UTC" }).format(date);
+    return new Intl.DateTimeFormat(locale ?? formatLocale(), {
+        hour: "numeric",
+        timeZone: "UTC",
+    }).format(date);
 }
 
 /** A date as the reader's locale writes it, by the parts given. */
@@ -265,12 +269,13 @@ export function calendarDateLabel(
     locale?: string,
 ): string {
     const [year, month, day] = date.split("-").map(Number);
-    return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(
-        new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1)),
-    );
+    return new Intl.DateTimeFormat(locale ?? formatLocale(), {
+        ...options,
+        timeZone: "UTC",
+    }).format(new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1)));
 }
 
 /** How an event's title is shown: as written, or the placeholder for a blank one. */
 export function calendarTitleOf(title: string): string {
-    return title.trim().length === 0 ? "(No title)" : title;
+    return title.trim().length === 0 ? t().surfaces.calendar.noTitle : title;
 }

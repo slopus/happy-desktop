@@ -2,7 +2,7 @@ import type { PipelineRuns } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import {
-    PIPELINE_RUN_STATE_LABEL,
+    pipelineRunStateLabel,
     PIPELINE_RUN_STATE_TONE,
     PipelineStateMark,
     pipelineDurationOf,
@@ -10,6 +10,7 @@ import {
     usePipelineRunIntent,
     type PipelineLabels,
 } from "./pipelinePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface PipelineRunsListProps {
     readonly runs: PipelineRuns;
@@ -32,16 +33,14 @@ export function PipelineRunsList(props: PipelineRunsListProps) {
     return (
         <div className="happy-pipeline-runs" data-happy-desktop-ui="pipeline-runs">
             {runs.error ? (
-                <Banner tone="danger" title="Runs may be out of date">
+                <Banner tone="danger" title={t().surfaces.pipeline.runsOutOfDate}>
                     {runs.error.message}
                 </Banner>
             ) : null}
             {runs.loading ? (
-                <p className="happy-pipeline-detail__note">Reading the runs…</p>
+                <p className="happy-pipeline-detail__note">{t().surfaces.pipeline.runsLoading}</p>
             ) : runs.entries.length === 0 ? (
-                <p className="happy-pipeline-detail__note">
-                    Not run yet. Agents allowed to start it run it with run_pipeline.
-                </p>
+                <p className="happy-pipeline-detail__note">{t().surfaces.pipeline.runsEmpty}</p>
             ) : (
                 <div className="happy-pipeline-runs__list" role="list">
                     {runs.entries.map((run) => (
@@ -55,7 +54,7 @@ export function PipelineRunsList(props: PipelineRunsListProps) {
                             >
                                 <span className="happy-pipeline-run-row__state">
                                     <PipelineStateMark
-                                        label={PIPELINE_RUN_STATE_LABEL[run.state]}
+                                        label={pipelineRunStateLabel(run.state)}
                                         tone={PIPELINE_RUN_STATE_TONE[run.state]}
                                     />
                                 </span>
@@ -85,7 +84,7 @@ export function PipelineRunsList(props: PipelineRunsListProps) {
                         size="small"
                         variant="ghost"
                     >
-                        Older runs
+                        {t().surfaces.pipeline.olderRuns}
                     </Button>
                 </span>
             ) : null}

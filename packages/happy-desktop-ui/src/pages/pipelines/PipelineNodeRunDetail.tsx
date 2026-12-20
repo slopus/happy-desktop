@@ -14,6 +14,7 @@ import {
     pipelineValueText,
     type PipelineLabels,
 } from "./pipelinePresentation";
+import { formatPercent, t } from "happy-desktop-i18n";
 
 /** A JSON value in a block that scrolls both ways rather than wrapping. */
 export function PipelineValue(props: { readonly value: unknown }) {
@@ -30,7 +31,10 @@ type Tokens = Omit<PipelineModelUsage, "provider" | "model" | "costUsd">;
 
 /** Tokens in and out. */
 function tokensText(usage: Tokens): string {
-    return `${pipelineTokensText(usage.input)} in · ${pipelineTokensText(usage.output)} out`;
+    return t().surfaces.pipelineUsage.tokensInOut({
+        input: pipelineTokensText(usage.input),
+        output: pipelineTokensText(usage.output),
+    });
 }
 
 /** Tokens read from or written to the cache, when there were any. */
@@ -53,21 +57,27 @@ export function PipelineUsage(props: { readonly usage: readonly PipelineModelUsa
         reasoning: sum("reasoning"),
     };
     const single = props.usage.length === 1 ? props.usage[0]! : null;
+    const words = t().surfaces.pipelineUsage;
     return (
         <>
             <PipelineFacts
                 empty=""
                 facts={[
                     [
-                        "Cost",
+                        words.cost,
                         priced.length === 0
-                            ? "Not priced"
-                            : `${pipelineCostText(cost)}${priced.length < props.usage.length ? " (some unpriced)" : ""}`,
+                            ? words.notPriced
+                            : priced.length < props.usage.length
+                              ? words.someUnpriced({ cost: pipelineCostText(cost) })
+                              : pipelineCostText(cost),
                     ],
-                    ["Tokens", tokensText(total)],
-                    ["Cached", cachedText(total)],
-                    ["Reasoning", total.reasoning > 0 ? pipelineTokensText(total.reasoning) : ""],
-                    ["Model", single?.model ?? ""],
+                    [words.tokens, tokensText(total)],
+                    [words.cached, cachedText(total)],
+                    [
+                        words.reasoning,
+                        total.reasoning > 0 ? pipelineTokensText(total.reasoning) : "",
+                    ],
+                    [t().surfaces.pipelineNode.model, single?.model ?? ""],
                 ]}
             />
             {single ? null : (
@@ -82,7 +92,9 @@ export function PipelineUsage(props: { readonly usage: readonly PipelineModelUsa
                                 {[
                                     entry.costUsd === null ? "" : pipelineCostText(entry.costUsd),
                                     tokensText(entry),
-                                    cachedText(entry) ? `${cachedText(entry)} cached` : "",
+                                    cachedText(entry)
+                                        ? words.cachedCount({ tokens: cachedText(entry) })
+                                        : "",
                                 ]
                                     .filter(Boolean)
                                     .join(" · ")}
@@ -125,10 +137,11 @@ export function PipelineNodeRunFacts(props: PipelineNodeRunFactsProps) {
     const leases = props.leases.filter(
         (lease) => lease.holders.includes(node.nodeId) || names.has(lease.name),
     );
+    const words = t().surfaces.pipelineNodeRun;
     return (
         <>
             {node.childRunId !== null ? (
-                <PipelineDetailSection title="Child run">
+                <PipelineDetailSection title={words.childRun}>
                     <div className="happy-pipeline-relatives">
                         <PipelineRunRelativeRow
                             labels={props.labels}
@@ -147,7 +160,7 @@ export function PipelineNodeRunFacts(props: PipelineNodeRunFactsProps) {
                 </PipelineDetailSection>
             ) : null}
             {node.failure ? (
-                <PipelineDetailSection title="Failure">
+                <PipelineDetailSection title={words.failure}>
                     <div className="happy-pipeline-detail__failure">
                         <span className="happy-pipeline-detail__failure-title">
                             <span className="happy-pipeline-detail__failure-name">
@@ -164,34 +177,34 @@ export function PipelineNodeRunFacts(props: PipelineNodeRunFactsProps) {
                             </pre>
                         ) : (
                             <p className="happy-pipeline-detail__prose">
-                                {node.failure.message || "No message."}
+                                {node.failure.message || words.noMessage}
                             </p>
                         )}
                     </div>
                 </PipelineDetailSection>
             ) : null}
             {node.usage ? (
-                <PipelineDetailSection title="Usage">
+                <PipelineDetailSection title={words.usage}>
                     <PipelineUsage usage={node.usage} />
                 </PipelineDetailSection>
             ) : node.kind === "agent" && node.state !== "pending" && node.state !== "skipped" ? (
-                <PipelineDetailSection title="Usage">
-                    <p className="happy-pipeline-detail__note">No inference yet.</p>
+                <PipelineDetailSection title={words.usage}>
+                    <p className="happy-pipeline-detail__note">{words.noInference}</p>
                 </PipelineDetailSection>
             ) : null}
             {node.output !== null ? (
-                <PipelineDetailSection title="Output">
+                <PipelineDetailSection title={t().surfaces.pipelineNode.output}>
                     <PipelineValue value={node.output} />
                 </PipelineDetailSection>
             ) : null}
             {node.input !== null ? (
-                <PipelineDetailSection title="Input">
+                <PipelineDetailSection title={t().surfaces.pipeline.input}>
                     <PipelineValue value={node.input} />
                 </PipelineDetailSection>
             ) : null}
-            <PipelineDetailSection title="Status history">
+            <PipelineDetailSection title={words.statusHistory}>
                 {node.statuses.length === 0 ? (
-                    <p className="happy-pipeline-detail__note">It has said nothing yet.</p>
+                    <p className="happy-pipeline-detail__note">{words.noStatus}</p>
                 ) : (
                     <ol className="happy-pipeline-statuses">
                         {node.statuses
@@ -208,7 +221,7 @@ export function PipelineNodeRunFacts(props: PipelineNodeRunFactsProps) {
                                         {status.text}
                                         {status.progress === null
                                             ? ""
-                                            : ` · ${String(Math.round(status.progress * 100))}%`}
+                                            : ` · ${formatPercent(status.progress)}`}
                                     </span>
                                     <span className="happy-pipeline-statuses__time">
                                         {props.labels.time(status.at)}
@@ -219,12 +232,24 @@ export function PipelineNodeRunFacts(props: PipelineNodeRunFactsProps) {
                 )}
             </PipelineDetailSection>
             {leases.length > 0 ? (
-                <PipelineDetailSection title="Computers">
+                <PipelineDetailSection title={t().surfaces.pipelineNode.computers}>
                     <PipelineFacts
                         empty=""
                         facts={leases.map((lease) => [
                             lease.name,
-                            `${lease.computerId} · ${lease.releasedAt === null ? `held by ${lease.holders.join(", ") || "nobody"}` : `released ${props.labels.time(lease.releasedAt)}`}`,
+                            lease.releasedAt === null
+                                ? lease.holders.length === 0
+                                    ? words.leaseHeldByNobody({ computer: lease.computerId })
+                                    : words.leaseHeld({
+                                          computer: lease.computerId,
+                                          holders: lease.holders.join(
+                                              t().surfaces.pipelines.listSeparator,
+                                          ),
+                                      })
+                                : words.leaseReleased({
+                                      computer: lease.computerId,
+                                      time: props.labels.time(lease.releasedAt),
+                                  }),
                         ])}
                     />
                 </PipelineDetailSection>

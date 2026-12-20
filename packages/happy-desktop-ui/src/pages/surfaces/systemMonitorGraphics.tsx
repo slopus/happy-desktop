@@ -2,6 +2,7 @@ import { DitherChart } from "../../dither/DitherChart";
 import { DitherSparkline } from "../../dither/DitherSparkline";
 import type { DitherColor } from "../../dither/ditherTypes";
 import { systemMonitorPercent } from "./systemMonitorFormat";
+import { formatPercent, formatTime, t } from "happy-desktop-i18n";
 const BLOCKS = ["·", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
 export const systemMonitorLevel = (
     percent: number | null,
@@ -44,7 +45,9 @@ export function SystemMonitorHistoryChart(props: {
                 },
             ]}
             valueFormat={props.valueFormat ?? systemMonitorPercent}
-            xFormat={(x) => new Date(x).toLocaleTimeString("en-US")}
+            xFormat={(x) =>
+                formatTime(x, { hour: "numeric", minute: "2-digit", second: "2-digit" })
+            }
         />
     );
 }
@@ -79,7 +82,7 @@ export function SystemMonitorAsciiMeter(props: {
             </span>
             {props.compact ? null : (
                 <span className="system-monitor__meter-value">
-                    {value === null ? "—" : `${Math.round(value)}%`}
+                    {value === null ? "—" : formatPercent(value / 100)}
                 </span>
             )}
         </span>
@@ -101,18 +104,25 @@ export function SystemMonitorProcessSpark(props: {
 
 export function SystemMonitorAsciiCores(props: { values: readonly number[] | null }) {
     return (
-        <div className="system-monitor__cores" role="group" aria-label="Usage per logical core">
+        <div
+            className="system-monitor__cores"
+            role="group"
+            aria-label={t().surfaces.systemMonitor.cpu.perCore}
+        >
             {props.values?.map((usage, index) => (
                 <span
                     className="system-monitor__core"
                     data-level={systemMonitorLevel(usage)}
                     key={index}
                     role="meter"
-                    aria-label={`Core ${index + 1}`}
+                    aria-label={t().surfaces.systemMonitor.cpu.core({ number: String(index + 1) })}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={usage}
-                    title={`Core ${index + 1}: ${usage.toFixed(1)}%`}
+                    title={t().surfaces.systemMonitor.cpu.coreUsage({
+                        number: String(index + 1),
+                        usage: systemMonitorPercent(usage),
+                    })}
                 >
                     {BLOCKS[Math.max(0, Math.min(8, Math.ceil((usage / 100) * 8)))]}
                 </span>

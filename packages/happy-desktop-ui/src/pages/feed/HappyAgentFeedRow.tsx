@@ -17,6 +17,7 @@ import {
     type HappyAgentFeedCover,
     type HappyAgentFeedEntry,
 } from "./feedPresentation";
+import { t } from "happy-desktop-i18n";
 
 /** Every entry row is this tall, so a long feed is laid out without measuring. */
 export const HAPPY_AGENT_FEED_ROW_HEIGHT = 64;
@@ -37,10 +38,6 @@ const POST_INSET = 16;
 const SUMMARY_SIZE = 14;
 const SUMMARY_LINE = 20;
 const SUMMARY_LINES = 4;
-/* The controls that end the summary's last line, glued to the word before
-   them as they are drawn. */
-const SUMMARY_MORE = "\u2026\u00a0Show more";
-const SUMMARY_LESS = "\u00a0Show less";
 
 /** A cover's height when drawn `width` wide, at exactly its shape. */
 export function happyAgentFeedCoverHeight(
@@ -57,8 +54,10 @@ function summaryLayout(summary: string, width: number): UiTextClampLayout {
         SUMMARY_SIZE,
         Math.max(0, width - 2 * POST_INSET),
         SUMMARY_LINES,
-        uiTextNaturalWidth(SUMMARY_MORE, SUMMARY_SIZE),
-        uiTextNaturalWidth(SUMMARY_LESS, SUMMARY_SIZE),
+        // The controls that end the summary's last line, glued to the word
+        // before them as they are drawn.
+        uiTextNaturalWidth(`\u2026\u00a0${t().common.action.showMore}`, SUMMARY_SIZE),
+        uiTextNaturalWidth(`\u00a0${t().common.action.showLess}`, SUMMARY_SIZE),
     );
 }
 
@@ -143,7 +142,9 @@ export function HappyAgentFeedRow(props: HappyAgentFeedRowProps) {
             <div {...shared}>
                 <HappyAgentFeedRowHead {...props} />
                 <button
-                    aria-label={`Open ${entry.title || "Untitled"}`}
+                    aria-label={t().surfaces.feed.open({
+                        title: entry.title || t().surfaces.feed.untitled,
+                    })}
                     className="happy-agent-feed-row__open"
                     data-happy-desktop-ui="happy-agent-feed-row-open"
                     onClick={() => props.onOpen(entry.id)}
@@ -168,7 +169,9 @@ export function HappyAgentFeedRow(props: HappyAgentFeedRowProps) {
             )}
             {cover === undefined ? null : <FeedPostCover cover={cover} title={entry.title} />}
             <button
-                aria-label={`Open ${entry.title || "Untitled"}`}
+                aria-label={t().surfaces.feed.open({
+                    title: entry.title || t().surfaces.feed.untitled,
+                })}
                 className="happy-agent-feed-row__open"
                 data-happy-desktop-ui="happy-agent-feed-row-open"
                 onClick={() => props.onOpen(entry.id)}
@@ -206,7 +209,7 @@ function FeedPostSummary(props: {
                         onClick={() => props.onExpandedChange(!props.expanded)}
                         type="button"
                     >
-                        {clamped ? "Show more" : "Show less"}
+                        {clamped ? t().common.action.showMore : t().common.action.showLess}
                     </button>
                 </>
             )}
@@ -226,7 +229,7 @@ function FeedPostCover(props: { cover: HappyAgentFeedCover; title: string }) {
         cover.thumbhash === undefined ? undefined : thumbhashDataUrl(cover.thumbhash);
     return (
         <MediaImageTile
-            alt={`${props.title || "Untitled"} cover`}
+            alt={t().surfaces.feed.coverAlt({ title: props.title || t().surfaces.feed.untitled })}
             className="happy-agent-feed-row__cover"
             {...(placeholderUrl === undefined ? {} : { placeholderUrl })}
             still={still}
@@ -252,12 +255,14 @@ function HappyAgentFeedRowHead(props: HappyAgentFeedRowProps) {
             </FeedSubjectAvatar>
             <span className="happy-agent-feed-card-row__text">
                 <span className="happy-agent-feed-card-row__headline">
-                    <span className="happy-agent-feed-row__title">{entry.title || "Untitled"}</span>
+                    <span className="happy-agent-feed-row__title">
+                        {entry.title || t().surfaces.feed.untitled}
+                    </span>
                     <span className="happy-agent-feed-row__time">
                         {feedTimeText(entry.lastAt, props.now, props.zone)}
                     </span>
                     <span
-                        aria-label={entry.unread ? "Unread" : undefined}
+                        aria-label={entry.unread ? t().surfaces.feed.unread : undefined}
                         className="happy-agent-feed-row__unread"
                         data-happy-desktop-ui="happy-agent-feed-row-unread"
                         role={entry.unread ? "img" : undefined}

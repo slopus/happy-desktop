@@ -3,6 +3,7 @@ import { Avatar } from "../../Avatar";
 import { Checkbox } from "../../Checkbox";
 import { SearchField } from "../../TitleBar";
 import { initialsOf } from "../surfaces/surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyMessagingPeoplePickerProps {
     /** Who may be picked, in the order to list them. */
@@ -36,7 +37,7 @@ export function HappyMessagingPeoplePicker(props: HappyMessagingPeoplePickerProp
             <div className="happy-messaging-picker__search">
                 <SearchField
                     onChange={props.onQueryChange}
-                    placeholder="Search people"
+                    placeholder={t().surfaces.messaging.picker.search}
                     shortcutHint={false}
                     value={props.query}
                 />
@@ -45,7 +46,7 @@ export function HappyMessagingPeoplePicker(props: HappyMessagingPeoplePickerProp
                 <div className="happy-messaging-picker__none">
                     {props.people.length === 0
                         ? props.none
-                        : `Nobody matches “${props.query.trim()}”.`}
+                        : t().surfaces.messaging.picker.noMatch({ query: props.query.trim() })}
                 </div>
             ) : (
                 <div className="happy-messaging-picker__rows">
