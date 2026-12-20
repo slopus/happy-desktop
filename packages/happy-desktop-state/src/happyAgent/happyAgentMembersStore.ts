@@ -8,6 +8,7 @@ import {
     happyCloudTeamRefusal,
     type HappyCloudTeam,
 } from "./happyCloudTeamsStore.js";
+import { t } from "happy-desktop-i18n";
 
 /** One person on a Happy Cloud server. */
 export interface HappyAgentMember {
@@ -425,19 +426,11 @@ function inviteUserError(error: unknown, rateLimited: string): UserError {
     const refused = happyAgentUserError(error);
     switch (refused.code) {
         case "email_not_configured":
-            return new UserError(
-                "This server can't send email yet. Create a link instead.",
-                refused.code,
-                error,
-            );
+            return new UserError(t().desktop.members.noEmail, refused.code, error);
         case "rate_limited":
             return new UserError(rateLimited, refused.code, error);
         case "not_pending":
-            return new UserError(
-                "That invite was already accepted, revoked or expired.",
-                refused.code,
-                error,
-            );
+            return new UserError(t().desktop.members.inviteClosed, refused.code, error);
         default:
             return refused;
     }
@@ -788,7 +781,7 @@ export function happyAgentMembersStoreCreate(
                                   ...current,
                                   inviteNotice: {
                                       type: "refused",
-                                      error: new UserError("The server answered with no invite."),
+                                      error: new UserError(t().desktop.members.noInvite),
                                   },
                               }
                             : {
@@ -812,7 +805,7 @@ export function happyAgentMembersStoreCreate(
                                 type: "refused",
                                 error: inviteUserError(
                                     happyCloudTeamRefusal(error),
-                                    "Too many invites were made just now. Try again in a minute.",
+                                    t().desktop.members.tooManyInvites,
                                 ),
                             },
                         },
@@ -909,13 +902,7 @@ export function happyAgentMembersStoreCreate(
                         return;
                     store.setState({ inviteNotice: { ...created, delivery } }, false);
                 },
-                (error) =>
-                    inviteRefused(
-                        inviteUserError(
-                            error,
-                            "Its email went out less than a minute ago. Resend it in a minute.",
-                        ),
-                    ),
+                (error) => inviteRefused(inviteUserError(error, t().desktop.members.resendTooSoon)),
             );
         },
         inviteRevoke(inviteId) {
@@ -923,9 +910,7 @@ export function happyAgentMembersStoreCreate(
                 inviteId,
                 () => deps.request("DELETE", `v0/invites/${encodeURIComponent(inviteId)}`),
                 (error) =>
-                    inviteRefused(
-                        inviteUserError(error, "Too many changes just now. Try again in a minute."),
-                    ),
+                    inviteRefused(inviteUserError(error, t().desktop.members.tooManyChanges)),
             );
         },
         async serverLeave() {
@@ -980,7 +965,7 @@ export const happyAgentMembersStoreNoop: HappyAgentMembersStore = {
     inviteNoticeDismiss: () => undefined,
     inviteResend: () => undefined,
     inviteRevoke: () => undefined,
-    serverLeave: () => Promise.reject(new Error("Not available here.")),
-    serverDelete: () => Promise.reject(new Error("Not available here.")),
+    serverLeave: () => Promise.reject(new Error(t().desktop.general.notAvailableHere)),
+    serverDelete: () => Promise.reject(new Error(t().desktop.general.notAvailableHere)),
     [Symbol.dispose]: () => undefined,
 };

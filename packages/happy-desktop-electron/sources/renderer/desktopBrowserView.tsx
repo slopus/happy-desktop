@@ -13,6 +13,7 @@ import { guestCaptureOf, type CaptureGuestElement } from "./guestCapture";
 import { GuestPageFit, type FitGuestElement } from "./guestPageFit";
 import { BrowserGuestSlot } from "happy-desktop-ui";
 import { desktopBrowserGuests } from "./desktopBrowserGuests";
+import { t } from "happy-desktop-i18n";
 
 interface BrowserWebViewEvent extends Event {
     readonly canGoBack?: boolean;
@@ -267,7 +268,7 @@ export class DesktopBrowserGuest extends Component<
         }
         if (event.type === "crashed" || event.type === "render-process-gone") {
             this.props.browserFailed({
-                message: "This page stopped responding and was closed.",
+                message: t().desktop.browser.pageCrashed,
                 url: view.getURL() || this.requested,
             });
             return;
@@ -396,7 +397,7 @@ export class DesktopBrowserGuest extends Component<
         this.elementApply(undefined);
         if (this.state.partition) this.setState({ partition: undefined });
         if (!target || !desktop) {
-            this.props.browserFailed({ message: "The browser has no Happy Agent workspace." });
+            this.props.browserFailed({ message: t().desktop.browser.noWorkspace });
             return;
         }
         // A host without network profiles would put the page on some other
@@ -408,24 +409,21 @@ export class DesktopBrowserGuest extends Component<
             !desktop.browserNetworkPopupSubscribe
         ) {
             this.props.browserFailed({
-                message: "Update Happy to use the workspace browser.",
+                message: t().desktop.browser.updateForWorkspaceBrowser,
             });
             return;
         }
         const failed = (error: unknown) => {
             if (generation !== this.proxyGeneration) return;
             this.props.browserFailed({
-                message:
-                    error instanceof Error
-                        ? error.message
-                        : "The Happy Agent browser proxy could not be opened.",
+                message: error instanceof Error ? error.message : t().desktop.browser.proxyFailed,
             });
         };
         // The person's own profile is on no network: it is opened as it is,
         // and a host without it has no profile to put the page in.
         if (target.local) {
             if (!desktop.browserLocalProfileOpen) {
-                failed(new Error("Update Happy to open links in your own browser profile."));
+                failed(new Error(t().desktop.browser.updateForOwnProfile));
                 return;
             }
             void desktop.browserLocalProfileOpen().then((partition) => {
@@ -437,7 +435,7 @@ export class DesktopBrowserGuest extends Component<
         // from the preview's server and admits nothing else.
         if (target.preview) {
             if (!desktop.browserPreviewProfileOpen) {
-                failed(new Error("Update Happy to open previews."));
+                failed(new Error(t().desktop.browser.updateForPreviews));
                 return;
             }
             void desktop.browserPreviewProfileOpen(target.preview).then(({ partition }) => {
@@ -485,7 +483,7 @@ export class DesktopBrowserGuest extends Component<
         // not see.
         const artifactId = this.props.target?.artifactId;
         if (this.props.fit && artifactId === undefined) {
-            failed(new Error("Only a live artifact can be shown inline."));
+            failed(new Error(t().desktop.browser.onlyLiveArtifactInline));
             return;
         }
         // A workspace tab names its agent, which main asks whether the network
@@ -546,8 +544,7 @@ export class DesktopBrowserGuest extends Component<
                     const url = this.navigationUrl ?? view.getURL();
                     if (networkId !== bound) {
                         this.props.browserFailed({
-                            message:
-                                "This tab's network has ended, and its agent now uses another one. Open a new tab to continue.",
+                            message: t().desktop.browser.tabNetworkEnded,
                             ...(url ? { url } : {}),
                         });
                         return;
@@ -562,7 +559,7 @@ export class DesktopBrowserGuest extends Component<
                         message:
                             error instanceof Error
                                 ? error.message
-                                : "This tab's network could not be found again.",
+                                : t().desktop.browser.tabNetworkLost,
                     });
                 },
             );

@@ -31,6 +31,7 @@ import type {
     HappyAgentCanvasWidgetHtml,
     HappyAgentCanvasWidgetId,
 } from "./canvasTypes.js";
+import { t } from "happy-desktop-i18n";
 
 const WIDGETS_NONE: readonly HappyAgentCanvasWidget[] = [];
 const ARROWS_NONE: readonly HappyAgentCanvasArrow[] = [];
@@ -372,13 +373,13 @@ export function canvasStoreCreate(deps: {
                     failure: errors.size === 0 ? answer.message : undefined,
                 }));
                 throw new UserError(
-                    errors.size === 0 ? answer.message : "Check the marked answers.",
+                    errors.size === 0 ? answer.message : t().desktop.form.checkMarked,
                     "invalid",
                 );
             }
             case "absent": {
                 deps.missing?.();
-                const message = "This form can’t be answered anymore.";
+                const message = t().desktop.form.noLongerAnswerable;
                 formUpdate(widgetId, (local) => ({
                     ...local,
                     sending: undefined,

@@ -3,6 +3,7 @@ import type { HappyAgentOnboardingGate } from "./happyAgentOnboardingGates.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Who a machine joined by the command is for: `shared`, the team's, minted
@@ -132,8 +133,9 @@ export function happyAgentOnboardingComputerCreate(deps: {
             const command = commandRead(
                 await request("POST", "v0/computers/join-tokens", { access: snapshot.access }),
             );
-            if (!command) throw new UserError("Happy Cloud didn't send a setup command.");
-            if (command.expiresAt <= Date.now()) throw new UserError("The command expired.");
+            if (!command) throw new UserError(t().desktop.computerSetup.noCommand);
+            if (command.expiresAt <= Date.now())
+                throw new UserError(t().desktop.computerSetup.commandExpired);
             if (disposed) return command;
             set({ command });
             if (expiry) clearTimeout(expiry);
@@ -158,7 +160,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
         if (ready.step === "ready" && ready.expiresAt > Date.now()) return ready;
         if (minting) return minting;
         const request = deps.request;
-        if (!request) throw new UserError("This server can't add computers.");
+        if (!request) throw new UserError(t().desktop.computerSetup.cantAdd);
         if (expiry) clearTimeout(expiry);
         expiry = undefined;
         minting = Promise.resolve()

@@ -4,6 +4,7 @@ import {
     type ProjectRegistrationErrorCode,
 } from "../happyAgentConnection/index.js";
 import { UserError } from "../types.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Turns Happy Agent's refusal to register a folder into something the reader can act on.
@@ -32,8 +33,8 @@ export function happyAgentProjectAddError(error: unknown, path: string): UserErr
     if (error instanceof ProjectRegistrationProtocolError) {
         return new UserError(
             error.code === "request_failed"
-                ? `“${folder}” could not be added: this machine’s Happy Agent did not answer. Try again.`
-                : `“${folder}” could not be added: this machine’s Happy Agent gave an answer Happy could not read.`,
+                ? t().desktop.projectAdd.noAnswer({ folder })
+                : t().desktop.projectAdd.unreadable({ folder }),
             undefined,
             error,
         );
@@ -54,17 +55,17 @@ function registrationMessage(
 ): string | undefined {
     switch (code) {
         case "path_missing":
-            return `“${folder}” no longer exists.`;
+            return t().desktop.projectAdd.missing({ folder });
         case "not_directory":
-            return `“${folder}” is a file, not a folder.`;
+            return t().desktop.projectAdd.notDirectory({ folder });
         case "path_inaccessible":
-            return `“${folder}” cannot be read. Check its permissions and try again.`;
+            return t().desktop.projectAdd.inaccessible({ folder });
         case "not_git_repository":
-            return `“${folder}” is not a Git repository. Add a folder with a repository in it.`;
+            return t().desktop.projectAdd.notGit({ folder });
         case "not_git_top_level":
-            return `“${folder}” is inside a Git repository. Choose the repository’s top-level folder instead.`;
+            return t().desktop.projectAdd.notTopLevel({ folder });
         case "managed_workspace_unavailable":
-            return `“${folder}” is a managed workspace that is not ready yet.`;
+            return t().desktop.projectAdd.managedNotReady({ folder });
         // `invalid_request` and `project_id_conflict` are Happy asking wrongly
         // rather than the reader choosing wrongly, and Happy Agent names the exact rule
         // it applied. There is nothing more useful to say about them here.

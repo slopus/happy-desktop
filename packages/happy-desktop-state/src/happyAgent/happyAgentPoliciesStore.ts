@@ -17,6 +17,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** One object a policy may target, as the editor offers it. */
 export interface HappyAgentPolicyObject {
@@ -146,9 +147,6 @@ export interface HappyAgentPoliciesStore {
  * says whether they may change one, has no event of its own.
  */
 const POLL_INTERVAL_MS = 10_000;
-
-const STALE_MESSAGE =
-    "Someone changed this policy while you were editing it. Reload it, then make your change again.";
 
 const EMPTY: HappyAgentPoliciesSnapshot = {
     loading: true,
@@ -549,7 +547,7 @@ export function happyAgentPoliciesStoreCreate(
 
     /** Runs one change, then reads the list again whatever its outcome. */
     const mutate = async (run: () => Promise<void>): Promise<void> => {
-        if (disposed) throw new UserError("The policies are no longer available.");
+        if (disposed) throw new UserError(t().desktop.policies.unavailable);
         try {
             await run();
         } finally {
@@ -560,7 +558,7 @@ export function happyAgentPoliciesStoreCreate(
     /** The cluster's refusal as it worded it; a stale version asks for a reload. */
     const refusal = (error: unknown): UserError => {
         if (error instanceof HappyCloudRequestRefusal && error.status === 409)
-            return new UserError(STALE_MESSAGE, "stale", error);
+            return new UserError(t().desktop.policies.stale, "stale", error);
         return happyAgentUserError(error);
     };
 
@@ -691,9 +689,9 @@ export const happyAgentPoliciesStoreNoop: HappyAgentPoliciesStore = {
     schemaLoad: () => undefined,
     objectsLoad: () => undefined,
     memoryNamesLoad: () => undefined,
-    policyCreate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
-    policyUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
-    policyEnabledUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
-    policyDelete: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    policyCreate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    policyUpdate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    policyEnabledUpdate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    policyDelete: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     [Symbol.dispose]: () => undefined,
 };

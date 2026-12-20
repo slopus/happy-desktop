@@ -28,6 +28,7 @@ import type {
     PipelineSummary,
     PipelineVersion,
 } from "./pipelineTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /*
  * Readers for the cluster's pipeline routes. Each takes what a route answered
@@ -278,12 +279,12 @@ export function pipelineDefinitionRead(value: unknown): PipelineDefinition | und
     };
 }
 
-const UNREADABLE = new UserError("This version is written in a form this app cannot read yet.");
+const unreadable = (): UserError => new UserError(t().desktop.pipelines.versionUnreadable);
 
 /** A definition as its page holds it: read, or refused with the reason to show. */
 export function pipelineDefinitionLoad(value: unknown): PipelineDefinitionLoad {
     const definition = pipelineDefinitionRead(value);
-    return definition ? { state: "loaded", definition } : { state: "failed", error: UNREADABLE };
+    return definition ? { state: "loaded", definition } : { state: "failed", error: unreadable() };
 }
 
 function authorRead(value: unknown): PipelineAuthor | null {

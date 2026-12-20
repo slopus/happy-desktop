@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { HappyAgentArtifactId, HappyAgentArtifactType } from "../artifacts/artifactTypes.js";
 import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
 
@@ -348,7 +349,7 @@ export function happyMessagingChannelTitle(
     if (channel.kind === "channel") return `#${channel.name ?? ""}`;
     const others = (channel.dmUserIds ?? []).filter((id) => id !== viewerId);
     const named = (others.length === 0 ? (channel.dmUserIds ?? []) : others).map(
-        (id) => people.get(id)?.name ?? "Someone",
+        (id) => people.get(id)?.name ?? t().desktop.messaging.someone,
     );
     return named.join(", ");
 }

@@ -9,6 +9,7 @@ import { SetupPage, SetupPrompt, SetupRestartContext } from "happy-desktop-ui";
 import { drainKeyOf, PLANNED_RESTART_GRACE_MS } from "./desktopAgentUpdateStore";
 import { LOCAL_HAPPY_AGENT_ID, type HappyAgentDirectoryStore } from "./happyAgentDirectoryStore";
 import type { DesktopRuntimeStore } from "./runtimeStore";
+import { t } from "happy-desktop-i18n";
 
 /**
  * How long the local Happy Agent must stay failed before it takes the window.
@@ -294,15 +295,15 @@ function restartStatus(
         case "idle":
             return undefined;
         case "draining":
-            return { label: "Asking Happy Agent to stop…", busy: true };
+            return { label: t().desktop.agentBroken.askingToStop, busy: true };
         case "stopping":
-            return { label: "Stopping Happy Agent…", busy: true };
+            return { label: t().desktop.agentBroken.stopping, busy: true };
         case "starting":
-            return { label: "Starting Happy Agent…", busy: true };
+            return { label: t().desktop.agentBroken.starting, busy: true };
         case "reconnecting":
-            return { label: "Reconnecting…", busy: true };
+            return { label: t().desktop.agentBroken.reconnecting, busy: true };
         case "error":
-            return { label: "Restart failed. Copy the details below for help.", busy: false };
+            return { label: t().desktop.agentBroken.restartFailed, busy: false };
     }
 }
 
@@ -359,7 +360,7 @@ export function DesktopAgentBrokenGate(props: {
     const { snapshot } = props;
     if (!snapshot.visible || snapshot.presentation !== props.scope) return <>{props.children}</>;
     const status = snapshot.reconnecting
-        ? { label: "Starting Happy Agent…", busy: true }
+        ? { label: t().desktop.agentBroken.starting, busy: true }
         : restartStatus(snapshot.install);
     const restarting = status?.busy === true;
     return (
@@ -369,35 +370,40 @@ export function DesktopAgentBrokenGate(props: {
                     ? {
                           action: {
                               busy: restarting,
-                              label: "Restart Happy Agent",
+                              label: t().desktop.agentBroken.restart,
                               onSelect: props.store.restart,
                           },
                       }
                     : {})}
                 {...(snapshot.install.phase === "draining" && snapshot.install.killable
-                    ? { secondary: { label: "Stop it now", onSelect: props.store.kill } }
+                    ? {
+                          secondary: {
+                              label: t().desktop.agentBroken.stopNow,
+                              onSelect: props.store.kill,
+                          },
+                      }
                     : {})}
                 copy={
                     snapshot.restartable
-                        ? "Happy will reconnect when the local agent returns."
-                        : "Restart your external Happy Agent to reconnect."
+                        ? t().desktop.agentBroken.reconnectWhenBack
+                        : t().desktop.agentBroken.restartExternal
                 }
                 data-testid="desktop-agent-broken-screen"
                 scene="owl"
-                status={status ?? { label: "The local Happy Agent is not responding." }}
+                status={status ?? { label: t().desktop.agentBroken.notResponding }}
                 statusReserved
                 title={
                     props.scope === "local"
-                        ? "The local Happy Agent isn’t responding"
-                        : "Happy is in a broken state"
+                        ? t().desktop.agentBroken.localNotRespondingTitle
+                        : t().desktop.agentBroken.brokenTitle
                 }
             >
                 <SetupPrompt
-                    label="diagnostic details"
+                    label={t().desktop.agentBroken.diagnosticDetails}
                     preview={
                         snapshot.install.phase === "error"
                             ? snapshot.install.message
-                            : (snapshot.message ?? "The local Happy Agent is not responding.")
+                            : (snapshot.message ?? t().desktop.agentBroken.notResponding)
                     }
                     prompt={desktopAgentBrokenPrompt(snapshot)}
                 />

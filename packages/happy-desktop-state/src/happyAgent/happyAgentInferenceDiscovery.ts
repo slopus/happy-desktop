@@ -4,6 +4,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** What a credential found on this computer is: how the server stores it. */
 export type HappyAgentInferenceDiscoveryKind = "api_key" | "oauth_token" | "oauth" | "aws_keys";
@@ -198,12 +199,12 @@ function resultRead(value: unknown): HappyAgentInferenceDiscoveryResult | undefi
         case "failed":
             return {
                 kind: "failed",
-                message: textOf(result.message) || "It didn't pass its check.",
+                message: textOf(result.message) || t().desktop.inferenceDiscovery.checkFailed,
             };
         case "unsupported":
             return {
                 kind: "unsupported",
-                reason: textOf(result.reason) || "Happy Cloud can't use it yet.",
+                reason: textOf(result.reason) || t().desktop.inferenceDiscovery.cloudCantUse,
             };
         default:
             return undefined;
@@ -237,16 +238,23 @@ function itemRead(value: unknown): HappyAgentInferenceDiscoveryItem | undefined 
 }
 
 /** Why a run failed, by the server's `error.code`; any other code shows its message. */
-const RUN_FAILURES: ReadonlyMap<string, string> = new Map([
-    [
-        "forbidden",
-        "Happy can only look on your own computer, and your role must let you add AI connections.",
-    ],
-    ["unavailable", "This computer isn't connected, or Happy can't look on it yet."],
-    ["interrupted", "The search was interrupted."],
-    ["offline", "This computer didn't connect in time."],
-    ["rate_limited", "Happy looked on this computer too often. Try again in a minute."],
-]);
+function runFailure(code: string): string | undefined {
+    const words = t().desktop.inferenceDiscovery;
+    switch (code) {
+        case "forbidden":
+            return words.runForbidden;
+        case "unavailable":
+            return words.runUnavailable;
+        case "interrupted":
+            return words.runInterrupted;
+        case "offline":
+            return words.runOffline;
+        case "rate_limited":
+            return words.runRateLimited;
+        default:
+            return undefined;
+    }
+}
 
 /** `GET /v0/computers/{id}/inference-discovery`, as this store keeps it. */
 function discoveryRead(answer: unknown): {
@@ -260,7 +268,7 @@ function discoveryRead(answer: unknown): {
     const body = recordOf(answer);
     const status = STATUSES.find((entry) => entry === body?.status) ?? "none";
     const failure = recordOf(body?.error);
-    const error = RUN_FAILURES.get(textOf(failure?.code)) ?? textOf(failure?.message);
+    const error = runFailure(textOf(failure?.code)) ?? textOf(failure?.message);
     return {
         status,
         mode: body?.mode === "search" || body?.mode === "import" ? body.mode : null,
@@ -337,25 +345,25 @@ function pickFresh(
     };
 }
 
-/** Where a credential was found, in the reader's words. */
-const ORIGIN_PHRASES: Readonly<Record<HappyAgentInferenceDiscoveryOrigin, string>> = {
-    shell_env: "From your terminal setup",
-    happy_agent: "From Happy Agent",
-    codex: "From Codex",
-    claude_code: "From Claude Code",
-    grok: "From Grok",
-    aws: "From your AWS settings",
-};
-
 /** A key's or sign-in's name by its provider, as the reader knows it. */
-const KEY_NAMES: Readonly<Record<string, string>> = {
-    openai: "OpenAI API key",
-    anthropic: "Anthropic API key",
-    grok: "Grok API key",
-    xai: "Grok API key",
-    gemini: "Gemini API key",
-    bedrock: "Amazon Bedrock",
-};
+function keyName(provider: string): string | undefined {
+    const words = t().desktop.inferenceDiscovery;
+    switch (provider) {
+        case "openai":
+            return words.openAiKey;
+        case "anthropic":
+            return words.anthropicKey;
+        case "grok":
+        case "xai":
+            return words.grokKey;
+        case "gemini":
+            return words.geminiKey;
+        case "bedrock":
+            return "Amazon Bedrock";
+        default:
+            return undefined;
+    }
+}
 function planName(plan: string): string {
     return plan.charAt(0).toUpperCase() + plan.slice(1);
 }
@@ -378,10 +386,11 @@ export function happyAgentInferenceDiscoveryName(item: HappyAgentInferenceDiscov
 } {
     const subscription = item.kind === "oauth" || item.kind === "oauth_token";
     const kind = subscription
-        ? "Subscription"
+        ? t().desktop.inferenceDiscovery.subscription
         : item.kind === "aws_keys"
           ? "Amazon Bedrock"
-          : (KEY_NAMES[item.provider] ?? `${item.providerName} API key`);
+          : (keyName(item.provider) ??
+            t().desktop.inferenceDiscovery.providerKey({ provider: item.providerName }));
     const who = item.email ?? item.name;
     const about = [kind, subscription && item.plan !== null ? planName(item.plan) : null].filter(
         (part): part is string => part !== null,
@@ -390,8 +399,10 @@ export function happyAgentInferenceDiscoveryName(item: HappyAgentInferenceDiscov
         title: who === null ? kind : `${who} (${about.join(", ")})`,
         kind,
         from: [
-            item.origin ? ORIGIN_PHRASES[item.origin] : null,
-            item.last4 === null ? null : `ends in ${item.last4}`,
+            item.origin ? t().desktop.inferenceDiscovery.origin({ origin: item.origin }) : null,
+            item.last4 === null
+                ? null
+                : t().desktop.inferenceDiscovery.endsIn({ last4: item.last4 }),
         ]
             .filter((part): part is string => part !== null)
             .join(" · "),

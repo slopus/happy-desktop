@@ -175,6 +175,7 @@ export function happyAgentMemberActivityStoreCreate(deps: {
     };
 
     const read = async (): Promise<HappyAgentMemberActivitySnapshot> => {
+        // eslint-disable-next-line happy-i18n/no-fixed-locale -- reads the machine's time zone; nothing is formatted.
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const [answer, team] = await Promise.all([
             deps.request(

@@ -1,6 +1,7 @@
 import { UserError } from "../types.js";
 import type { VideoCompressReply, VideoCompressRequest } from "./videoCompressProtocol.js";
 import { videoCompressSettings } from "./videoCompressSettings.js";
+import { t } from "happy-desktop-i18n";
 
 const MIB = 1024 * 1024;
 
@@ -19,7 +20,7 @@ export function videoCompressWanted(file: File): boolean {
 
 /** The size limit as a person reads it; the limits are in MiB, so a file Finder calls 500 MB fits. */
 export function videoCompressLimitLabel(maxBytes: number): string {
-    return `${String(Math.round(maxBytes / MIB))} MB`;
+    return t().desktop.video.megabytes({ size: String(Math.round(maxBytes / MIB)) });
 }
 
 /**
@@ -47,20 +48,14 @@ function videoCompressRun(
             timers.add(timer);
             return timer;
         };
-        let deadline = limit(
-            videoCompressSettings.startTimeoutMs,
-            "The video took too long to open.",
-        );
+        let deadline = limit(videoCompressSettings.startTimeoutMs, t().desktop.video.openTimeout);
         let stall: ReturnType<typeof setTimeout> | undefined;
         const stallReset = () => {
             if (stall !== undefined) {
                 clearTimeout(stall);
                 timers.delete(stall);
             }
-            stall = limit(
-                videoCompressSettings.stallTimeoutMs,
-                "The video stopped making progress.",
-            );
+            stall = limit(videoCompressSettings.stallTimeoutMs, t().desktop.video.stalled);
         };
         const aborted = () => finish(signal.reason);
         const finish = (error: unknown, value?: VideoCompressed) => {
@@ -85,7 +80,7 @@ function videoCompressRun(
                             videoCompressSettings.timeoutMinMs,
                             reply.duration * videoCompressSettings.timeoutMsPerSecond,
                         ),
-                        "The video took too long to make smaller.",
+                        t().desktop.video.compressTimeout,
                     );
                     stallReset();
                     return;
@@ -152,7 +147,7 @@ export async function videoCompress(
     }
     if (file.size <= maxBytes) return file;
     throw new UserError(
-        `This video is over ${videoCompressLimitLabel(maxBytes)} and couldn’t be made smaller to fit.`,
+        t().desktop.video.tooLarge({ limit: videoCompressLimitLabel(maxBytes) }),
         "attachment_too_large",
     );
 }

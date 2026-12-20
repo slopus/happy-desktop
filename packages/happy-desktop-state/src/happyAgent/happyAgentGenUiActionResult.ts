@@ -1,4 +1,5 @@
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** How an action went; an outcome type this build does not know reads as `unknown`. */
 export type HappyAgentGenUiActionOutcome =
@@ -92,16 +93,22 @@ export function happyAgentGenUiConfirmationText(
 ): string | undefined {
     if (result.kind === "handbook_apply" || result.outcome.type === "unknown") return undefined;
     if (result.kind === "compute_approval") {
-        const computer = result.title.trim() || "your computer";
+        const computer = result.title.trim() || t().desktop.genUiResult.yourComputer;
         const state =
             result.outcome.type === "success" ? result.outcome.approval?.state : undefined;
-        if (state === "approved") return `Approved joining ${computer}.`;
-        if (state === "denied") return `Denied joining ${computer}.`;
-        return `Deciding on ${computer} failed.`;
+        if (state === "approved") return t().desktop.genUiResult.approvedJoining({ computer });
+        if (state === "denied") return t().desktop.genUiResult.deniedJoining({ computer });
+        return t().desktop.genUiResult.decidingFailed({ computer });
     }
-    const title = result.title.trim() || (result.kind === "plugin" ? "Plugin" : "Secret");
-    if (result.outcome.type === "failure") return `${title} failed.`;
-    return `${title} is ${result.kind === "plugin" ? "set up" : "saved"}.`;
+    const title =
+        result.title.trim() ||
+        (result.kind === "plugin"
+            ? t().desktop.genUiResult.plugin
+            : t().desktop.genUiResult.secret);
+    if (result.outcome.type === "failure") return t().desktop.genUiResult.failed({ title });
+    return result.kind === "plugin"
+        ? t().desktop.genUiResult.setUp({ title })
+        : t().desktop.genUiResult.saved({ title });
 }
 
 /** Each conversation being read, by agent ID, and the actions its loaded messages tell. */

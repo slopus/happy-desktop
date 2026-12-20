@@ -1,9 +1,25 @@
+import { t } from "happy-desktop-i18n";
 /** Each unfinished feature is a separate choice, kept on this installation. */
 export const EXPERIMENTAL_FEATURES = [
-    { id: "inbox", label: "Inbox" },
-    { id: "voice", label: "Voice calls" },
+    {
+        id: "inbox",
+        get label(): string {
+            return t().desktop.experiments.inbox;
+        },
+    },
+    {
+        id: "voice",
+        get label(): string {
+            return t().desktop.experiments.voice;
+        },
+    },
     /** The GenUI Forms tray with preview data, on servers that do not serve forms yet. */
-    { id: "genuiFormsPreview", label: "GenUI Forms preview" },
+    {
+        id: "genuiFormsPreview",
+        get label(): string {
+            return t().desktop.experiments.genuiFormsPreview;
+        },
+    },
 ] as const;
 
 export type ExperimentalFeature = (typeof EXPERIMENTAL_FEATURES)[number]["id"];

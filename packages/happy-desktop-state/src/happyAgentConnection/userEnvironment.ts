@@ -44,6 +44,7 @@ export function userEnvironmentReportRead(input: {
     readonly languages: readonly string[];
     readonly now: Date;
 }): UserEnvironmentReport {
+    // eslint-disable-next-line happy-i18n/no-fixed-locale -- reports the machine's own locale and time zone to the server.
     const resolved = new Intl.DateTimeFormat().resolvedOptions();
     const timeZone = nameOf(resolved.timeZone);
     const locale = nameOf(resolved.locale);

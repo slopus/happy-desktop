@@ -41,9 +41,8 @@ import { happyAgentFailureProject } from "./happyAgentFailureProject.js";
 import { happyAgentPermissionModeRead } from "./happyAgentSupport.js";
 import { happyAgentGenUiConfirmationText } from "./happyAgentGenUiActionResult.js";
 
-/** What a form's answer message shows when the server sent it without text. */
-const FORM_ANSWERED_TEXT = "Answered the form.";
 import type { HappyAgentModel, HappyAgentModelProvider } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 type HappyAgentProfile = NonNullable<Extract<ChatElement, { kind: "user_message" }>["profile"]>;
 
@@ -685,7 +684,7 @@ function happyAgentConversationFailureText(text: string): string {
         normalized.includes("/compact")
     )
         return text;
-    return `${text} Try running /compact to heal this session.`;
+    return `${text} ${t().desktop.conversation.compactHint}`;
 }
 
 /**
@@ -987,7 +986,7 @@ function happyAgentConnectGroupProject(
                             (element.genUiAction &&
                                 happyAgentGenUiConfirmationText(element.genUiAction)) ??
                             (element.genUiForm && element.text.trim() === ""
-                                ? FORM_ANSWERED_TEXT
+                                ? t().desktop.conversation.formAnswered
                                 : element.text),
                         createdAt: element.createdAt,
                         author: profileAuthor(element.profile, element.identity),
@@ -1343,7 +1342,10 @@ function happyAgentConnectGroupProject(
                     ...(element.outcome === "retried"
                         ? { retry: { attempt: element.attempt } }
                         : {}),
-                    title: element.outcome === "retried" ? "Retrying" : "Failure",
+                    title:
+                        element.outcome === "retried"
+                            ? t().desktop.activity.retrying
+                            : t().desktop.conversation.failure,
                     occurredAt: element.createdAt,
                     ...(element.messageId === undefined
                         ? {}
@@ -1391,8 +1393,8 @@ function happyAgentConnectGroupProject(
                         kind: "labeled",
                         label:
                             element.status === "running"
-                                ? "Compacting context"
-                                : "Compacted context",
+                                ? t().desktop.conversation.compacting
+                                : t().desktop.conversation.compacted,
                         subject: happyAgentCompactionSubject(
                             element.estimatedTokensBefore,
                             element.estimatedTokensAfter,
@@ -1414,7 +1416,7 @@ function happyAgentConnectGroupProject(
                         id: `${element.id}:error`,
                         variant: "notice",
                         level: "error",
-                        title: "Failure",
+                        title: t().desktop.conversation.failure,
                         occurredAt: element.endedAt,
                         text: happyAgentConversationFailureText(element.errorMessage),
                         sequence,

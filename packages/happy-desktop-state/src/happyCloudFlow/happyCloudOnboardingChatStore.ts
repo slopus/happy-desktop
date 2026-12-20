@@ -14,6 +14,7 @@ import {
     type HappyCloudOnboardingChatStatus,
     type HappyCloudOnboardingChatThemeId,
 } from "./happyCloudOnboardingChatApi.js";
+import { t } from "happy-desktop-i18n";
 
 /** An answer on its way: to which agent item, what it says, and how it reads in its bubble. */
 export interface HappyCloudOnboardingChatPending {
@@ -534,7 +535,11 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             const theme = snapshot.input.themes.find((theme) => theme.id === themeId);
             if (!theme || pending || over() || snapshot.awaiting === null) return;
             // The bubble on its way reads as the item the server writes for the pick.
-            answer(snapshot.awaiting, { optionId: theme.id }, `Picked the ${theme.label} theme`);
+            answer(
+                snapshot.awaiting,
+                { optionId: theme.id },
+                t().desktop.cloudChat.themePicked({ theme: theme.label }),
+            );
         },
         completeTap() {
             if (snapshot.status !== "completable" || snapshot.completing || over()) return;

@@ -43,6 +43,7 @@ import {
     happyAgentHandbookSecurityHeld,
     happyAgentHandbookSecurityLocked,
 } from "./handbookTypes.js";
+import { t } from "happy-desktop-i18n";
 
 const HANDBOOK_EVENTS = [
     "handbook.created",
@@ -105,7 +106,9 @@ function folderRefusal(error: unknown, name?: string): UserError {
     switch (handbookRefusalCode(error)) {
         case "conflict":
             return new UserError(
-                `There's already a folder named “${name ?? "that"}” here.`,
+                name === undefined
+                    ? t().desktop.handbook.folderExistsUnnamed
+                    : t().desktop.handbook.folderExists({ name }),
                 "conflict",
                 error,
             );
@@ -125,49 +128,39 @@ function folderRefusal(error: unknown, name?: string): UserError {
     switch (handbookStatus(error)) {
         case 400:
             if (name?.includes("/"))
-                return new UserError("A folder name can't contain “/”.", "invalid", error);
+                return new UserError(t().desktop.handbook.folderNameSlash, "invalid", error);
             return new UserError(
-                `Folders nest at most ${String(HAPPY_AGENT_HANDBOOK_FOLDER_DEPTH_MAX)} levels deep, and a folder can't move into itself.`,
+                t().desktop.handbook.folderDepth({
+                    depth: String(HAPPY_AGENT_HANDBOOK_FOLDER_DEPTH_MAX),
+                }),
                 "invalid",
                 error,
             );
         case 404:
-            return new UserError("That folder no longer exists.", "not_found", error);
+            return new UserError(t().desktop.handbook.folderGone, "not_found", error);
     }
     return happyAgentUserError(error);
 }
 
 const PRIVATE_SECURITY = (error?: unknown): UserError =>
-    new UserError(
-        "A private page can't be a security document, and a security document can't move into your private folder.",
-        "private_security",
-        error,
-    );
+    new UserError(t().desktop.handbook.privateSecurity, "private_security", error);
 
-const SECURITY_OWNER = (action: string, error?: unknown): UserError =>
-    new UserError(`Only an owner can ${action} a security document.`, "forbidden", error);
+const SECURITY_OWNER = (action: "apply" | "remove", error?: unknown): UserError =>
+    new UserError(t().desktop.handbook.securityOwner({ action }), "forbidden", error);
 
 /** What a metadata change's refusal means, in words the editor can show. */
 function metadataRefusal(error: unknown, fields: MetadataFields): UserError {
     if (handbookRefusalCode(error) === "private_security") return PRIVATE_SECURITY(error);
     if (handbookStatus(error) === 403 && fields.security !== undefined)
-        return new UserError(
-            "Only an owner can make a page a security document or stop it being one.",
-            "forbidden",
-            error,
-        );
+        return new UserError(t().desktop.handbook.securityToggleOwner, "forbidden", error);
     return happyAgentUserError(error);
 }
 
 const CROSSES_PRIVACY = (error?: unknown): UserError =>
-    new UserError(
-        "Private pages stay private: nothing moves between your private folder and the team handbook.",
-        "crosses_privacy",
-        error,
-    );
+    new UserError(t().desktop.handbook.crossesPrivacy, "crosses_privacy", error);
 
 const PRIVATE_ROOT = (error?: unknown): UserError =>
-    new UserError("Your private folder can't be renamed, moved or deleted.", "private_root", error);
+    new UserError(t().desktop.handbook.privateRoot, "private_root", error);
 
 /**
  * What an apply refusal means, in words the review can show. With `security`
@@ -181,28 +174,42 @@ function applyRefusal(
     const body =
         error instanceof UserError ? recordOf((error as { body?: unknown }).body) : undefined;
     const itemId = typeof body?.itemId === "string" ? body.itemId : undefined;
-    const title = itemId === undefined ? "an item" : `“${titleOf(itemId)}”`;
+    const title = itemId === undefined ? undefined : titleOf(itemId);
     switch (handbookRefusalCode(error)) {
         case "stale":
             return new UserError(
-                `Someone applied newer edits to ${title} since you opened this. Close it and review again.`,
+                title === undefined
+                    ? t().desktop.handbook.staleItem
+                    : t().desktop.handbook.staleNamed({ title }),
                 "stale",
                 error,
             );
         case "removed":
-            return new UserError(`${title} was removed, so it can't be applied.`, "removed", error);
+            return new UserError(
+                title === undefined
+                    ? t().desktop.handbook.removedItem
+                    : t().desktop.handbook.removedNamed({ title }),
+                "removed",
+                error,
+            );
         case "crosses_privacy":
             return new UserError(
-                "Private pages are applied on their own, apart from the team handbook. Close this and apply them separately.",
+                t().desktop.handbook.privateApplySeparately,
                 "crosses_privacy",
                 error,
             );
         case "handbook_budget": {
             const bytes = typeof body?.bytes === "number" ? body.bytes : undefined;
             const limit = typeof body?.limit === "number" ? body.limit : 262_144;
-            const kilobytes = (value: number): string => `${String(Math.ceil(value / 1024))} KB`;
+            const kilobytes = (value: number): string =>
+                t().desktop.handbook.kilobytes({ size: String(Math.ceil(value / 1024)) });
             return new UserError(
-                `Items always in context would take ${bytes === undefined ? "more" : kilobytes(bytes)} than the ${kilobytes(limit)} every agent is given. Turn “Always in context” off for an item first.`,
+                bytes === undefined
+                    ? t().desktop.handbook.alwaysBudgetUnknown({ limit: kilobytes(limit) })
+                    : t().desktop.handbook.alwaysBudget({
+                          size: kilobytes(bytes),
+                          limit: kilobytes(limit),
+                      }),
                 "handbook_budget",
                 error,
             );
@@ -213,9 +220,15 @@ function applyRefusal(
                 typeof body?.limit === "number"
                     ? body.limit
                     : HAPPY_AGENT_HANDBOOK_SECURITY_BYTES_MAX;
-            const kilobytes = (value: number): string => `${String(Math.ceil(value / 1024))} KB`;
+            const kilobytes = (value: number): string =>
+                t().desktop.handbook.kilobytes({ size: String(Math.ceil(value / 1024)) });
             return new UserError(
-                `Security documents would take ${bytes === undefined ? "more" : kilobytes(bytes)} than the ${kilobytes(limit)} the Auto reviewer reads. Shorten one, or turn “Security document” off for one first.`,
+                bytes === undefined
+                    ? t().desktop.handbook.securityBudgetUnknown({ limit: kilobytes(limit) })
+                    : t().desktop.handbook.securityBudget({
+                          size: kilobytes(bytes),
+                          limit: kilobytes(limit),
+                      }),
                 "security_budget",
                 error,
             );
@@ -625,7 +638,7 @@ export function happyAgentHandbookStoreCreate(
             .then((answer) => {
                 const revision = handbookRevisionRead(answer);
                 const item = itemOf(entry.itemId);
-                if (!revision || !item) throw new Error("The revision could not be read.");
+                if (!revision || !item) throw new Error(t().desktop.handbook.revisionUnreadable);
                 const changes: HappyAgentHandbookMetadataChange[] = [];
                 if (revision.title !== item.title)
                     changes.push({ field: "title", from: revision.title, to: item.title });
@@ -796,10 +809,10 @@ export function happyAgentHandbookStoreCreate(
             };
         },
         async itemCreate(title, folderId) {
-            if (disposed) throw new UserError("The handbook is closed.");
+            if (disposed) throw new UserError(t().desktop.handbook.closed);
             if (!folderAccess(folderId).edit)
                 return Promise.reject(
-                    failureSet(new UserError("You can't add to the handbook.", "forbidden")),
+                    failureSet(new UserError(t().desktop.handbook.cantAdd, "forbidden")),
                 );
             failureSet(undefined);
             const id = idCreate() as HappyAgentHandbookItemId;
@@ -846,7 +859,7 @@ export function happyAgentHandbookStoreCreate(
         itemDiscard(itemId) {
             if (disposed) return;
             if (!itemAccess(itemOf(itemId)).edit) {
-                failureSet(new UserError("You can't change the handbook.", "forbidden"));
+                failureSet(new UserError(t().desktop.handbook.cantChange, "forbidden"));
                 return;
             }
             failureSet(undefined);
@@ -863,12 +876,7 @@ export function happyAgentHandbookStoreCreate(
             if (disposed) return false;
             const item = itemOf(itemId);
             if (!itemAccess(item).apply) {
-                failureSet(
-                    new UserError(
-                        "Only people who can apply the handbook can remove a page.",
-                        "forbidden",
-                    ),
-                );
+                failureSet(new UserError(t().desktop.handbook.removeNeedsApply, "forbidden"));
                 return false;
             }
             const security = item !== undefined && happyAgentHandbookSecurityHeld(item);
@@ -960,7 +968,7 @@ export function happyAgentHandbookStoreCreate(
             if (name.includes("/")) {
                 folderEditSet({
                     ...edit,
-                    error: new UserError("A folder name can't contain “/”.", "invalid"),
+                    error: new UserError(t().desktop.handbook.folderNameSlash, "invalid"),
                 });
                 return;
             }
@@ -1028,7 +1036,7 @@ export function happyAgentHandbookStoreCreate(
                 return;
             }
             if (!folderAccess(folderId).edit) {
-                failureSet(new UserError("You can't change the handbook.", "forbidden"));
+                failureSet(new UserError(t().desktop.handbook.cantChange, "forbidden"));
                 return;
             }
             failureSet(undefined);
@@ -1238,7 +1246,7 @@ export function happyAgentHandbookStoreCreate(
                             error,
                             (itemId) =>
                                 current.items.find((entry) => entry.itemId === itemId)?.title ??
-                                "this item",
+                                t().desktop.handbook.thisItem,
                             security,
                         ),
                     });

@@ -1,5 +1,6 @@
 import type { HappyAgentDrain } from "../happyAgentConnection/types.js";
 import type { HappyAgentDebugLogInput } from "./happyAgentDebugLogStore.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Minimal Happy Agent daemon health as observed over the injected HTTP probe. This is
@@ -96,37 +97,37 @@ function availabilityProject(
     link?: HappyAgentAvailabilityLink,
 ): HappyAgentAvailabilitySnapshot {
     if (link?.status === "error") {
-        const detail = link.message ?? "This Happy Agent reported an error.";
+        const detail = link.message ?? t().desktop.availability.reportedError;
         return {
-            message: materialized ? `${detail} Showing the last confirmed state.` : detail,
+            message: materialized ? `${detail} ${t().desktop.availability.showingLast}` : detail,
             online: false,
-            refusal: `This Happy Agent is unavailable. ${detail}`,
+            refusal: `${t().desktop.availability.unavailable} ${detail}`,
             stale: materialized,
             state: "error",
         };
     }
 
     if (link?.status === "disconnected") {
-        const detail = link.message ?? "Happy isn't connected to this Happy Agent.";
+        const detail = link.message ?? t().desktop.availability.notConnected;
         return {
             message: materialized
-                ? `${detail} Showing the last confirmed state while reconnecting automatically.`
+                ? `${detail} ${t().desktop.availability.showingLastReconnecting}`
                 : detail,
             online: false,
-            refusal: `${detail} Reconnecting automatically.`,
+            refusal: `${detail} ${t().desktop.availability.reconnectingAutomatically}`,
             stale: materialized,
             state: materialized ? "offline" : "connecting",
         };
     }
 
     if (link?.status === "connecting") {
-        const detail = link.message ?? "Connecting to this Happy Agent.";
+        const detail = link.message ?? t().desktop.availability.connecting;
         return {
-            message: materialized ? `${detail} Showing the last confirmed state.` : detail,
+            message: materialized ? `${detail} ${t().desktop.availability.showingLast}` : detail,
             online: false,
             refusal: materialized
-                ? "This Happy Agent is reconnecting."
-                : "This Happy Agent is still connecting.",
+                ? t().desktop.availability.reconnecting
+                : t().desktop.availability.stillConnecting,
             stale: materialized,
             state: materialized ? "reconnecting" : "connecting",
         };
@@ -135,19 +136,19 @@ function availabilityProject(
     if (snapshot.connection === "connected" && snapshot.daemon === "ready")
         return {
             message: snapshot.version
-                ? `Happy Agent ${snapshot.version} is online.`
-                : "Happy Agent is online.",
+                ? t().desktop.availability.onlineVersion({ version: snapshot.version })
+                : t().desktop.availability.online,
             online: true,
             stale: false,
             state: "online",
         };
 
     if (snapshot.connection === "connected" && snapshot.daemon === "error") {
-        const detail = snapshot.message ?? "The Happy Agent daemon reported an error.";
+        const detail = snapshot.message ?? t().desktop.availability.daemonError;
         return {
             message: detail,
             online: false,
-            refusal: `This Happy Agent is unavailable. ${detail}`,
+            refusal: `${t().desktop.availability.unavailable} ${detail}`,
             stale: materialized,
             state: "error",
         };
@@ -167,19 +168,19 @@ function availabilityProject(
         return {
             message:
                 snapshot.connection === "disconnected"
-                    ? "Waiting for this Happy Agent to become reachable."
-                    : "Connecting to this Happy Agent…",
+                    ? t().desktop.availability.waitingReachable
+                    : t().desktop.availability.connectingEllipsis,
             online: false,
-            refusal: "This Happy Agent is still connecting.",
+            refusal: t().desktop.availability.stillConnecting,
             stale: false,
             state: "connecting",
         };
 
     if (snapshot.connection === "connecting" || snapshot.daemon === "starting")
         return {
-            message: "Reconnecting to this Happy Agent. Showing the last confirmed state.",
+            message: t().desktop.availability.reconnectingShowingLast,
             online: false,
-            refusal: "This Happy Agent is reconnecting.",
+            refusal: t().desktop.availability.reconnecting,
             stale: true,
             state: "reconnecting",
         };
@@ -187,10 +188,10 @@ function availabilityProject(
     return {
         message:
             snapshot.attempt > 1
-                ? `Happy isn't connected to this Happy Agent. Reconnect attempt ${snapshot.attempt} is automatic.`
-                : "Happy isn't connected to this Happy Agent. Reconnecting automatically.",
+                ? t().desktop.availability.reconnectAttempt({ attempt: snapshot.attempt })
+                : t().desktop.availability.notConnectedReconnecting,
         online: false,
-        refusal: "Happy isn't connected to this Happy Agent. Reconnecting automatically.",
+        refusal: t().desktop.availability.notConnectedReconnecting,
         stale: true,
         state: "offline",
     };

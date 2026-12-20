@@ -7,6 +7,7 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyDesktopMobileOnboardingStoreCreate } from "./happyDesktopMobileOnboardingStore.js";
+import { t } from "happy-desktop-i18n";
 
 export type HappyDesktopMobileStep =
     /** The one code that gets the app and pairs it; the direct connector says how far it got. */
@@ -116,7 +117,7 @@ export function happyMobileOnboardingStoreCreate(
     const readFailed = (error: unknown): void => {
         if (snapshot.status !== "checking" && snapshot.status !== "offer") return;
         publish({
-            message: `Happy could not read Happy Mobile setup. ${happyAgentUserError(error).message}`,
+            message: `${t().desktop.mobileSetup.readFailed} ${happyAgentUserError(error).message}`,
             status: "offer",
         });
     };

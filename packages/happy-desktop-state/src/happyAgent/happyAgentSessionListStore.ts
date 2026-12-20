@@ -33,16 +33,16 @@ import {
     type HappyAgentAgentTitlesSnapshot,
 } from "./happyAgentAgentTitlesStore.js";
 import {
-    HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL,
-    HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
-    HAPPY_AGENT_BOT_DISABLED_REFUSAL,
-    HAPPY_AGENT_TASK_ARCHIVED_OPEN_REFUSAL,
-    HAPPY_AGENT_TASK_ARCHIVED_REFUSAL,
-    HAPPY_AGENT_TASK_ARCHIVING_REFUSAL,
-    HAPPY_AGENT_TASK_RESTORING_REFUSAL,
+    happyAgentAgentArchivedRefusal,
+    happyAgentGroupUnlistedRefusal,
+    happyAgentBotDisabledRefusal,
+    happyAgentTaskArchivedOpenRefusal,
+    happyAgentTaskArchivedRefusal,
+    happyAgentTaskArchivingRefusal,
+    happyAgentTaskRestoringRefusal,
     type HappyAgentArchiveStatus,
-    HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL,
-    HAPPY_AGENT_GROUP_UNREAD_REFUSAL,
+    happyAgentSurfaceChatOtherRefusal,
+    happyAgentGroupUnreadRefusal,
     happyAgentProjectWriteRefusal,
     happyAgentWorktreeConversationRefusal,
     happyAgentWorktreeWriteRefusal,
@@ -59,6 +59,7 @@ import {
 } from "./happyAgentProject.js";
 import { happyAgentWorkspaceGeneratedName } from "./happyAgentWorkspaceNames.js";
 import type { HappyAgentSurfaceChatGroups } from "../surfaces/surfaceChatGroups.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * The groups Happy Cloud holds automata in: an automaton's root agent and
@@ -2328,10 +2329,7 @@ export function happyAgentSessionListStoreCreate(
         // A layout keeps 64 tabs; one more is refused rather than dropping a
         // tab the reader has open.
         if (happyAgentTaskLayoutTabsOver(layout)) {
-            layoutFailureSet(
-                target,
-                new UserError("A layout has at most 64 tabs. Close one to open another."),
-            );
+            layoutFailureSet(target, new UserError(t().desktop.sessions.layoutTabsMax));
             return;
         }
         const next = happyAgentTaskLayoutNormalise(layout, ownAgentId);
@@ -2631,7 +2629,7 @@ export function happyAgentSessionListStoreCreate(
         }
         for (const [worktreeId, waiting] of worktreeWaiters) {
             if (waiting.some((waiter) => waiter.listed) && !listed.has(worktreeId)) {
-                worktreeWaiterReject(worktreeId, "The workspace is no longer listed.");
+                worktreeWaiterReject(worktreeId, t().desktop.sessions.workspaceUnlisted);
             }
         }
     };
@@ -2969,14 +2967,14 @@ export function happyAgentSessionListStoreCreate(
         const task = catalog.tasks.find((entry) => entry.archived && entry.workspaceId === groupId);
         if (task === undefined) return undefined;
         if (sessionId !== undefined && sessionId !== task.conversation.id)
-            return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
+            return happyAgentAgentArchivedRefusal();
         const refused = store.getState().taskFailures.get(task.id);
         if (refused?.action === "unarchive") return refused.error.message;
-        if (!task.canArchive) return HAPPY_AGENT_TASK_ARCHIVED_REFUSAL;
-        if (!taskRestores.has(task.id)) return HAPPY_AGENT_TASK_ARCHIVED_OPEN_REFUSAL;
+        if (!task.canArchive) return happyAgentTaskArchivedRefusal();
+        if (!taskRestores.has(task.id)) return happyAgentTaskArchivedOpenRefusal();
         return task.archiving === true
-            ? HAPPY_AGENT_TASK_ARCHIVING_REFUSAL
-            : HAPPY_AGENT_TASK_RESTORING_REFUSAL;
+            ? happyAgentTaskArchivingRefusal()
+            : happyAgentTaskRestoringRefusal();
     };
 
     /** Whether the agent read by id for a workspace no listing holds is archived. */
@@ -3034,7 +3032,7 @@ export function happyAgentSessionListStoreCreate(
     ): string | undefined | null => {
         const agent = deps.surfaceChatGroups?.agentOf(groupId);
         if (agent === undefined) return null;
-        return agent === sessionId ? undefined : HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL;
+        return agent === sessionId ? undefined : happyAgentSurfaceChatOtherRefusal();
     };
 
     /**
@@ -3206,8 +3204,7 @@ export function happyAgentSessionListStoreCreate(
                 ? catalog.projects.find((entry) => entry.path === input.cwd)
                 : catalog.projects.find((entry) => entry.id === worktree.projectId);
         const groupId = input.worktreeId ?? project?.id;
-        if (groupId === undefined)
-            throw new UserError("That project or workspace is no longer listed.");
+        if (groupId === undefined) throw new UserError(t().desktop.refusals.groupUnlisted);
         const sessionId = connectMutationTrack(
             deps.connectActions.createSession(
                 {
@@ -3257,7 +3254,7 @@ export function happyAgentSessionListStoreCreate(
             if (worktree !== undefined) return happyAgentWorktreeWriteRefusal(worktree);
             const project = catalog.projects.find((entry) => entry.id === groupId);
             if (project !== undefined) return happyAgentProjectWriteRefusal(project);
-            if (botDisabled(catalog, groupId)) return HAPPY_AGENT_BOT_DISABLED_REFUSAL;
+            if (botDisabled(catalog, groupId)) return happyAgentBotDisabledRefusal();
             if (
                 catalog.bots.some((bot) => bot.workspaceId === groupId) ||
                 automatonGroup(groupId) ||
@@ -3279,10 +3276,10 @@ export function happyAgentSessionListStoreCreate(
             // and is there for that chat alone.
             const surfaceChat = surfaceChatRefusal(groupId, sessionId);
             if (surfaceChat !== null) return surfaceChat;
-            if (agentArchivedRead(groupId)) return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
+            if (agentArchivedRead(groupId)) return happyAgentAgentArchivedRefusal();
             return catalogListed
-                ? HAPPY_AGENT_GROUP_UNLISTED_REFUSAL
-                : HAPPY_AGENT_GROUP_UNREAD_REFUSAL;
+                ? happyAgentGroupUnlistedRefusal()
+                : happyAgentGroupUnreadRefusal();
         },
         groupArchiveStatus(groupId, sessionId) {
             if (groupActive(groupId)) return undefined;
@@ -3302,7 +3299,7 @@ export function happyAgentSessionListStoreCreate(
         },
         groupReadRefusal(groupId) {
             return botDisabled(internal.getState().catalog, groupId)
-                ? HAPPY_AGENT_BOT_DISABLED_REFUSAL
+                ? happyAgentBotDisabledRefusal()
                 : undefined;
         },
         groupCheckoutUnavailable(groupId) {
@@ -3341,7 +3338,7 @@ export function happyAgentSessionListStoreCreate(
             if (project !== undefined) return happyAgentProjectWriteRefusal(project);
             // A bot the server's policies took from the reader takes nothing
             // new; its conversation is not read either (`groupReadRefusal`).
-            if (botDisabled(catalog, groupId)) return HAPPY_AGENT_BOT_DISABLED_REFUSAL;
+            if (botDisabled(catalog, groupId)) return happyAgentBotDisabledRefusal();
             // A bot's workspace exists from the moment the bot does — the daemon
             // makes the two together — so there is no phase in which it is being
             // prepared and nothing to refuse. It answers both questions the same
@@ -3369,10 +3366,10 @@ export function happyAgentSessionListStoreCreate(
             const surfaceChat = surfaceChatRefusal(groupId, sessionId);
             if (surfaceChat !== null) return surfaceChat;
             // An archived subtask, read by id, stays archived for good.
-            if (agentArchivedRead(groupId)) return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
+            if (agentArchivedRead(groupId)) return happyAgentAgentArchivedRefusal();
             return catalogListed
-                ? HAPPY_AGENT_GROUP_UNLISTED_REFUSAL
-                : HAPPY_AGENT_GROUP_UNREAD_REFUSAL;
+                ? happyAgentGroupUnlistedRefusal()
+                : happyAgentGroupUnreadRefusal();
         },
         sessionDelegated(sessionId) {
             if (
@@ -3869,7 +3866,7 @@ export function happyAgentSessionListStoreCreate(
         botUpdate: async (botId, update) => {
             store.setState({ ...store.getState(), mutationError: undefined });
             if (!internal.getState().catalog.bots.some((bot) => bot.id === botId))
-                throw new UserError("This bot is no longer listed.");
+                throw new UserError(t().desktop.sessions.botGone);
             const sent = connectMutationTrack(deps.connectActions.updateBot(botId, update));
             if (update.name !== undefined) {
                 nameIntents.set(botId, { name: update.name, mutationId: sent });
@@ -3900,9 +3897,7 @@ export function happyAgentSessionListStoreCreate(
                     ...store.getState(),
                     botFailures: new Map(botFailures).set(botId, {
                         action: "picture",
-                        error: new UserError(
-                            "The picture must be a PNG, JPEG, or WebP image, up to 8 MiB and 25 megapixels.",
-                        ),
+                        error: new UserError(t().desktop.pictures.botPictureInvalid),
                     }),
                 });
                 publish();
@@ -4051,7 +4046,7 @@ export function happyAgentSessionListStoreCreate(
                           ...(input.first ? ([input.first] as const) : []),
                       );
             const taskId = request.taskId as HappyAgentTaskId;
-            const subject = name ? `“${name}”` : "The new thread";
+
             const failed = (failure: UserError): UserError => {
                 if (!disposed) store.setState({ ...store.getState(), mutationError: failure });
                 return failure;
@@ -4061,7 +4056,14 @@ export function happyAgentSessionListStoreCreate(
                 (error: unknown) => {
                     throw failed(
                         new UserError(
-                            `${subject} may not have been created: ${happyAgentUserError(error).message} Check the task list before trying again.`,
+                            name
+                                ? t().desktop.sessions.threadNotCreatedNamed({
+                                      name,
+                                      error: happyAgentUserError(error).message,
+                                  })
+                                : t().desktop.sessions.threadNotCreated({
+                                      error: happyAgentUserError(error).message,
+                                  }),
                         ),
                     );
                 },
@@ -4081,7 +4083,14 @@ export function happyAgentSessionListStoreCreate(
                 } catch (error) {
                     throw failed(
                         new UserError(
-                            `${subject} was created, but its setup was not confirmed: ${happyAgentUserError(error).message} Check the task before trying again.`,
+                            name
+                                ? t().desktop.sessions.threadSetupUnconfirmedNamed({
+                                      name,
+                                      error: happyAgentUserError(error).message,
+                                  })
+                                : t().desktop.sessions.threadSetupUnconfirmed({
+                                      error: happyAgentUserError(error).message,
+                                  }),
                         ),
                     );
                 }

@@ -35,6 +35,7 @@ import {
     type LocalProviderCli,
     type LocalProviderCliId,
 } from "./localProviderClis";
+import { t } from "happy-desktop-i18n";
 
 type ProviderAuthenticationResult = "checking" | "valid" | "invalid" | "error";
 
@@ -77,8 +78,8 @@ interface AccountAdding {
 function accountAddErrorMessage(error: unknown): string {
     if (error instanceof HappyAgentApiError) return error.message;
     // `fetch` itself refusing is the connection to Happy Agent.
-    if (error instanceof TypeError) return "Happy couldn't reach Happy Agent. Try again.";
-    return errorMessage(error) || "Happy couldn't add that account. Try again.";
+    if (error instanceof TypeError) return t().desktop.localSetup.cantReachAgent;
+    return errorMessage(error) || t().desktop.localSetup.accountAddFailed;
 }
 
 /** One configured provider that is none of the three CLIs, and how its check went. */
@@ -404,7 +405,7 @@ export function localOnboardingStoreCreate(
                     ...snapshot,
                     failure: {
                         cause: "download",
-                        message: `Happy could not download Happy Agent. ${errorMessage(error)}`,
+                        message: `${t().desktop.localSetup.downloadFailed} ${errorMessage(error)}`,
                     },
                 });
             })
@@ -468,7 +469,7 @@ export function localOnboardingStoreCreate(
                     ...snapshot,
                     failure: {
                         cause: "start",
-                        message: `Happy could not start Happy Agent. ${errorMessage(error)}`,
+                        message: `${t().desktop.localSetup.startFailed} ${errorMessage(error)}`,
                     },
                 });
             })
@@ -576,7 +577,7 @@ export function localOnboardingStoreCreate(
             return;
         localLostOn = undefined;
         reconnectRequestedFor = runtime.connectionId;
-        attempt(bridge.runtimeRetry(), "Happy could not ask Happy Agent to start again.");
+        attempt(bridge.runtimeRetry(), t().desktop.localSetup.restartAskFailed);
     }
 
     const chiefOfStaffRead = () => {
@@ -632,7 +633,7 @@ export function localOnboardingStoreCreate(
         attempt(
             (async () => {
                 const open = await options.chiefOfStaffPrepare();
-                if (!current()) throw new Error("The local Happy Agent changed. Try again.");
+                if (!current()) throw new Error(t().desktop.localSetup.agentChanged);
                 await bridge.onboardingChiefOfStaffComplete();
                 const completed = await bridge.onboardingGet();
                 if (current() && completed.stage === "complete") {
@@ -640,7 +641,7 @@ export function localOnboardingStoreCreate(
                     onboardingSet(completed);
                 }
             })(),
-            "Happy could not open your first conversation.",
+            t().desktop.localSetup.firstConversationFailed,
         );
     }
 
@@ -826,10 +827,11 @@ export function localOnboardingStoreCreate(
         };
         /** Why a request that got no answer failed, in words for the screen. */
         const unansweredReason = (error: unknown, bound: AbortSignal, ms: number) => {
-            if (bound.aborted) return `Timed out after ${Math.round(ms / 1000)}s`;
+            if (bound.aborted)
+                return t().desktop.localSetup.timedOut({ seconds: Math.round(ms / 1000) });
             // `fetch` itself refusing is the connection to Happy Agent, never the provider.
-            if (error instanceof TypeError) return "Couldn't reach Happy Agent";
-            return errorMessage(error) || "Couldn't verify";
+            if (error instanceof TypeError) return t().desktop.localSetup.cantReachAgentShort;
+            return errorMessage(error) || t().desktop.localSetup.couldNotVerify;
         };
         /**
          * One verification through a provider, and why it did not pass when it
@@ -871,7 +873,7 @@ export function localOnboardingStoreCreate(
             if (typeof config === "string") {
                 customPublish(
                     snapshot.providerAuthentication.custom?.providers ?? [],
-                    `Couldn't read your provider configuration: ${config}`,
+                    t().desktop.localSetup.providerConfigUnreadable({ error: config }),
                 );
                 return;
             }
@@ -890,7 +892,11 @@ export function localOnboardingStoreCreate(
                 ({ id, kind, modelsEnabled, name, type }): CustomProviderCheck => {
                     const row = { id, kind, name, type };
                     if (!modelsEnabled)
-                        return { ...row, reason: "No models are enabled", result: "error" };
+                        return {
+                            ...row,
+                            reason: t().desktop.localSetup.noModelsEnabled,
+                            result: "error",
+                        };
                     const before = held.get(id);
                     if (before?.result === "valid") return { ...row, result: "valid" };
                     // A changed configuration is a new answer to wait for, not the
@@ -965,8 +971,8 @@ export function localOnboardingStoreCreate(
                                 assistant.id,
                                 "error",
                                 typeof scanned === "string"
-                                    ? `Couldn't look for its sign-in: ${scanned}`
-                                    : "Couldn't read its sign-in",
+                                    ? t().desktop.localSetup.signInLookupFailed({ error: scanned })
+                                    : t().desktop.localSetup.signInUnreadable,
                             );
                             return;
                         }
@@ -983,7 +989,7 @@ export function localOnboardingStoreCreate(
                         // Back off failures; the two-second poll is only local discovery.
                         // A check abandoned because its screen went away is not a
                         // failure, so only an answered one starts the wait: one cut
-                        // short by a sign-in landing must not read "Couldn't verify"
+                        // short by a sign-in landing must not read t().desktop.localSetup.couldNotVerify
                         // for the next thirty seconds.
                         const inference = await verificationCheck(assistant.id, "inference");
                         // The API's failed result includes outages and usage limits;
@@ -1000,7 +1006,7 @@ export function localOnboardingStoreCreate(
                             : !authentication || authentication.passed
                               ? authentication
                               : authentication.answered &&
-                                  authentication.reason !== VERIFICATION_FAILED
+                                  authentication.reason !== verificationFailed()
                                 ? authentication
                                 : { ...authentication, reason: inference.reason };
                         if (!outcome) return;
@@ -1197,7 +1203,7 @@ export function localOnboardingStoreCreate(
         signInRequested.add(id);
         providerCliAttempt(
             (api) => api.signIn(id, crypto.randomUUID()),
-            "Happy could not start that sign-in.",
+            t().desktop.localSetup.signInStartFailed,
         );
     }
 
@@ -1309,7 +1315,7 @@ export function localOnboardingStoreCreate(
         const client = accountClient();
         if (!client) {
             accountAddPublish({
-                error: "Happy isn't connected to Happy Agent right now. Try again in a moment.",
+                error: t().desktop.localSetup.notConnected,
                 phase: "failed",
                 type,
             });
@@ -1391,7 +1397,8 @@ export function localOnboardingStoreCreate(
                 adding,
                 type,
                 new Error(
-                    operation.error?.message ?? (operation.message || "The sign-in stopped."),
+                    operation.error?.message ??
+                        (operation.message || t().desktop.localSetup.signInStopped),
                 ),
             );
             return;
@@ -1457,7 +1464,7 @@ export function localOnboardingStoreCreate(
                             ...snapshot,
                             failure: {
                                 cause: "stateRead",
-                                message: `Happy could not read the state of first-run setup. ${errorMessage(error)}`,
+                                message: `${t().desktop.localSetup.setupStateReadFailed} ${errorMessage(error)}`,
                             },
                         });
                     },
@@ -1471,7 +1478,7 @@ export function localOnboardingStoreCreate(
                             ...snapshot,
                             failure: {
                                 cause: "stateRead",
-                                message: `Happy could not read Happy Agent download state. ${errorMessage(error)}`,
+                                message: `${t().desktop.localSetup.downloadStateReadFailed} ${errorMessage(error)}`,
                             },
                         });
                     },
@@ -1485,7 +1492,7 @@ export function localOnboardingStoreCreate(
                             ...snapshot,
                             failure: {
                                 cause: "stateRead",
-                                message: `Happy could not read Happy Agent connection state. ${errorMessage(error)}`,
+                                message: `${t().desktop.localSetup.connectionStateReadFailed} ${errorMessage(error)}`,
                             },
                         });
                     },
@@ -1527,10 +1534,10 @@ export function localOnboardingStoreCreate(
             };
         },
         connectRetry() {
-            attempt(bridge.runtimeRetry(), "Happy could not ask Happy Agent to start again.");
+            attempt(bridge.runtimeRetry(), t().desktop.localSetup.restartAskFailed);
         },
         agentUpdate() {
-            attempt(bridge.daemonUpgrade(), "Happy could not update Happy Agent.");
+            attempt(bridge.daemonUpgrade(), t().desktop.localSetup.updateFailed);
         },
         agentSetupBegin() {
             // A computer that has never run Happy Agent starts it only when
@@ -1545,7 +1552,7 @@ export function localOnboardingStoreCreate(
                             ? bridge.runtimeStart({ mode: "local" })
                             : undefined,
                     ),
-                "Happy could not start setting up Happy Agent.",
+                t().desktop.localSetup.setupStartFailed,
             );
             if (agentSetupActive) return;
             agentSetupActive = true;
@@ -1555,7 +1562,7 @@ export function localOnboardingStoreCreate(
             chiefOfStaffSetupBegin();
         },
         assistantsContinue() {
-            attempt(bridge.onboardingAssistantsContinue(), "Happy could not continue setup.");
+            attempt(bridge.onboardingAssistantsContinue(), t().desktop.localSetup.continueFailed);
         },
         assistantSignIn(id) {
             signInStart(id);
@@ -1564,7 +1571,7 @@ export function localOnboardingStoreCreate(
             installRequested.add(id);
             providerCliAttempt(
                 (api) => api.install(id, crypto.randomUUID()),
-                "Happy could not start that install.",
+                t().desktop.localSetup.installStartFailed,
             );
         },
         assistantConnectCancel(id) {
@@ -1572,7 +1579,7 @@ export function localOnboardingStoreCreate(
             installRequested.delete(id);
             providerCliAttempt(
                 (api) => api.cancel(id, crypto.randomUUID()),
-                "Happy could not stop that.",
+                t().desktop.localSetup.stopFailed,
             );
         },
         claudeSetupTokenSave(token) {
@@ -1602,11 +1609,11 @@ export function localOnboardingStoreCreate(
                         claudeToken: {
                             error:
                                 error instanceof LocalProviderCliRouteMissing
-                                    ? "This version of Happy Agent can't take a setup token yet. Update Happy Agent, then try again."
+                                    ? t().desktop.localSetup.setupTokenUnsupported
                                     : error instanceof LocalProviderCliRefused ||
                                         error instanceof LocalProviderClisUnavailable
                                       ? error.message
-                                      : "Happy couldn't reach Happy Agent. Try again.",
+                                      : t().desktop.localSetup.cantReachAgent,
                             phase: "failed",
                         },
                     });
@@ -1673,13 +1680,13 @@ export function localOnboardingStoreCreate(
             if (snapshot.accountAdd) accountAddPublish(undefined);
         },
         sandboxSetup() {
-            attempt(bridge.onboardingSandboxSetup(), "Happy could not start sandbox setup.");
+            attempt(bridge.onboardingSandboxSetup(), t().desktop.localSetup.sandboxSetupFailed);
         },
         ...(bridge.onboardingSandboxSkip
             ? {
                   sandboxSkip: () => {
                       const skip = bridge.onboardingSandboxSkip;
-                      if (skip) attempt(skip(), "Happy could not skip sandbox setup.");
+                      if (skip) attempt(skip(), t().desktop.localSetup.sandboxSkipFailed);
                   },
               }
             : {}),
@@ -1742,7 +1749,7 @@ export function localOnboardingView(
                 return dataNewerProject(snapshot.daemon, snapshot.runtime.message);
             return {
                 kind: "connect-failed",
-                message: message ?? "Happy could not reach your Happy Agent daemon.",
+                message: message ?? t().desktop.localSetup.daemonUnreachable,
                 retrying: onboarding.retrying === true,
             };
         case "providersMissing":
@@ -2054,15 +2061,17 @@ type VerificationOutcome =
       };
 
 /** What a failed check says when nobody said why. */
-const VERIFICATION_FAILED = "The test request failed";
+function verificationFailed(): string {
+    return t().desktop.localSetup.testRequestFailed;
+}
 
 /**
  * Why a check the daemon answered did not pass, in its words when it gave
  * them; a daemon older than `failure` says only that it failed.
  */
 function verificationFailureReason(result: ProviderVerificationResponse): string {
-    if (result.status === "passed") return "Happy Agent couldn't run a test request through it";
-    return verificationFailureMessage(result) ?? VERIFICATION_FAILED;
+    if (result.status === "passed") return t().desktop.localSetup.testRequestImpossible;
+    return verificationFailureMessage(result) ?? verificationFailed();
 }
 
 /**
@@ -2126,7 +2135,7 @@ function providerKindLabel(type: string): string {
         case "openai":
             return "OpenAI";
         case "openai_compatible":
-            return "OpenAI-compatible";
+            return t().desktop.localSetup.openAiCompatible;
         default:
             return type;
     }

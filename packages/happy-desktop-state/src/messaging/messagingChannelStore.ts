@@ -68,6 +68,7 @@ import {
     type HappyMessagingReadState,
     type HappyMessagingVisibility,
 } from "./messagingTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The longest message this client sends, in UTF-16 units. */
 export const HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT = 20_000;
@@ -1273,12 +1274,20 @@ export function happyMessagingChannelStoreCreate(
         const reason = happyMessagingRefusal(error).message;
         switch (op.kind) {
             case "create":
-                return new UserError(`That message couldn’t be sent: ${reason}`, undefined, error);
+                return new UserError(
+                    t().desktop.messaging.sendFailed({ reason }),
+                    undefined,
+                    error,
+                );
             case "edit":
-                return new UserError(`That edit couldn’t be saved: ${reason}`, undefined, error);
+                return new UserError(
+                    t().desktop.messaging.editFailed({ reason }),
+                    undefined,
+                    error,
+                );
             case "delete":
                 return new UserError(
-                    `That message couldn’t be deleted: ${reason}`,
+                    t().desktop.messaging.deleteFailed({ reason }),
                     undefined,
                     error,
                 );
@@ -1482,7 +1491,7 @@ export function happyMessagingChannelStoreCreate(
 
     /** Saves one settings change; its refusal is said in the settings and rejects. */
     const settingsSave = async (send: () => Promise<unknown>): Promise<unknown> => {
-        if (disposed) throw new UserError("This channel is closed here.");
+        if (disposed) throw new UserError(t().desktop.messaging.channelClosed);
         const settings = snapshot.settings;
         if (settings) {
             const { error: _cleared, ...rest } = settings;
@@ -1504,7 +1513,7 @@ export function happyMessagingChannelStoreCreate(
     /** One change to the channel's own fields, named by the version it replaces. */
     const channelPatch = async (body: Readonly<Record<string, unknown>>): Promise<void> => {
         const channel = snapshot.channel;
-        if (channel === undefined) throw new UserError("This channel hasn't been read yet.");
+        if (channel === undefined) throw new UserError(t().desktop.messaging.channelUnread);
         const answer = await settingsSave(() =>
             deps.request(
                 "PATCH",
@@ -1571,7 +1580,7 @@ export function happyMessagingChannelStoreCreate(
             publish({
                 draftAttachments: [...snapshot.draftAttachments, ...added],
                 ...(files.length > available
-                    ? { failure: new UserError("A message can have up to 10 attachments.") }
+                    ? { failure: new UserError(t().desktop.messaging.attachmentsMax) }
                     : {}),
             });
             for (const { id } of added) void attachmentUpload(id);
@@ -1592,7 +1601,7 @@ export function happyMessagingChannelStoreCreate(
         },
         async attachmentDownload(file) {
             try {
-                if (!deps.fileSave) throw new UserError("File downloads are not available here.");
+                if (!deps.fileSave) throw new UserError(t().desktop.messaging.downloadsUnavailable);
                 const bytes = await deps.request(
                     "GET",
                     attachmentPath(file.digest),
@@ -1601,7 +1610,7 @@ export function happyMessagingChannelStoreCreate(
                     life.signal,
                 );
                 if (!(bytes instanceof Blob))
-                    throw new UserError("The server didn’t return the file.");
+                    throw new UserError(t().desktop.messaging.fileNotReturned);
                 deps.fileSave(bytes, file.name);
             } catch (error) {
                 const refusal = happyAgentUserError(error);
@@ -1780,7 +1789,7 @@ export function happyMessagingChannelStoreCreate(
         },
         async nameSave(name) {
             const finished = happyMessagingChannelNameFinish(name);
-            if (finished === "") throw new UserError("Give the channel a name.");
+            if (finished === "") throw new UserError(t().desktop.messaging.channelNameEmpty);
             if (finished === snapshot.channel?.name) return;
             await channelPatch({ name: finished });
         },
@@ -1833,9 +1842,7 @@ export function happyMessagingChannelStoreCreate(
             const unavailable = (): "missing" => {
                 if (wanted())
                     publish({
-                        failure: new UserError(
-                            "This message isn’t available. It may have been deleted, or you may not have access to it.",
-                        ),
+                        failure: new UserError(t().desktop.messaging.messageUnavailable),
                     });
                 return "missing";
             };

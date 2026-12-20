@@ -26,6 +26,7 @@ import type {
     HappyCallParticipantId,
     HappyCallPeerMedia,
 } from "./callsTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The events that say a call, or its recording, may have changed. */
 export const HAPPY_CALLS_EVENT_TYPES = ["calls.call.updated", "calls.recording.updated"] as const;
@@ -448,8 +449,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 .then((answer) => {
                     const renewed = callSessionRead(messagingRecordOf(answer)?.session);
                     if (attempt !== current) return;
-                    if (renewed === undefined)
-                        throw new UserError("The server answered with no session.");
+                    if (renewed === undefined) throw new UserError(t().desktop.calls.noSession);
                     current.session = renewed;
                     current.media?.relayUpdate(renewed.relay);
                     renewSchedule(current);
@@ -563,8 +563,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         callId: HappyCallId | undefined,
         send: () => Promise<unknown>,
     ): Promise<void> => {
-        if (disposed) throw new UserError("Calls are closed here.");
-        if (!available) throw new UserError("Voice calls are turned off on this server.");
+        if (disposed) throw new UserError(t().desktop.calls.closed);
+        if (!available) throw new UserError(t().desktop.calls.turnedOff);
         if (attempt) store.callLeave();
         failureClear();
         const current: Attempt = { controller: new AbortController(), retries: 0 };
@@ -588,7 +588,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             call = callAnswerRead(answer);
             session = callSessionRead(messagingRecordOf(answer)?.session);
             if (call === undefined || session === undefined)
-                throw new UserError("The server answered with no call.");
+                throw new UserError(t().desktop.calls.noCall);
         } catch (error) {
             const refusal = callUserError(error);
             attemptEnd(current, refusal);
@@ -657,7 +657,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         callJoin(callId) {
             const known = calls.get(callId);
             if (known === undefined)
-                return Promise.reject(new UserError("This call isn't here any more."));
+                return Promise.reject(new UserError(t().desktop.calls.callGone));
             return join(known.channelId, callId, () =>
                 deps.request("POST", `${happyCallPath(callId)}/join`),
             );

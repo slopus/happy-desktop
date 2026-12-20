@@ -1,9 +1,7 @@
 import type { DaemonConfig } from "happy-desktop-client";
 import { UserError } from "../types.js";
-import {
-    HAPPY_AGENT_NETWORK_FAILED,
-    HAPPY_AGENT_NETWORK_FAILURE_CODES,
-} from "./happyAgentSupport.js";
+import { happyAgentNetworkFailed, HAPPY_AGENT_NETWORK_FAILURE_CODES } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Where one team credential stands, as Happy Cloud reports it. `cooling` is set
@@ -262,7 +260,7 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
         !protocol ||
         !Array.isArray(provider.models)
     )
-        throw new UserError("The server answered with no provider.");
+        throw new UserError(t().desktop.providerCredentials.noProvider);
     return {
         providerId: provider.providerId,
         name: provider.name,
@@ -325,7 +323,7 @@ function customProviderModelsAnswerRead(value: unknown): HappyAgentCustomProvide
             kind: error.kind as HappyAgentCustomProviderModelsFailureKind,
             message: error.message,
         };
-    throw new UserError("The server answered with no model list.");
+    throw new UserError(t().desktop.providerCredentials.noModelList);
 }
 
 /**
@@ -425,7 +423,7 @@ export function happyCloudRequestCreate(options: {
             });
         } catch (error) {
             signal?.throwIfAborted();
-            throw new UserError(HAPPY_AGENT_NETWORK_FAILED, "offline", error);
+            throw new UserError(happyAgentNetworkFailed(), "offline", error);
         }
         // A caller asking for anything but JSON is fetching a file's bytes.
         if (response.ok && headers?.accept !== undefined && headers.accept !== "application/json")
@@ -450,10 +448,12 @@ export function happyCloudRequestCreate(options: {
                 : response.status === 502 || response.status === 503 || response.status === 504;
         throw new HappyCloudRequestRefusal(
             undelivered
-                ? HAPPY_AGENT_NETWORK_FAILED
+                ? happyAgentNetworkFailed()
                 : typeof message === "string" && message.length > 0
                   ? message
-                  : `The server answered ${String(response.status)}.`,
+                  : t().desktop.providerCredentials.serverAnswered({
+                        status: String(response.status),
+                    }),
             response.status === 404 ? "not_found" : typeof code === "string" ? code : undefined,
             response.status,
             answer,

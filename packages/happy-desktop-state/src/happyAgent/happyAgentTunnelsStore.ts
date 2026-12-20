@@ -10,6 +10,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** Whether the reader may add a tunnel, or only see the tunnels shown to them. */
 export type HappyAgentTunnelsAccess = "manage" | "view";
@@ -398,19 +399,17 @@ function joinRead(value: unknown): HappyAgentTunnelJoin | undefined {
     };
 }
 
-function nameError(name: string, what: string): UserError | undefined {
+function nameError(name: string, what: "route" | "tunnel"): UserError | undefined {
     const trimmed = name.trim();
-    if (trimmed === "") return new UserError(`Give the ${what} a name.`);
+    if (trimmed === "") return new UserError(t().desktop.tunnels.nameEmpty({ what }));
     if (trimmed.length > NAME_MAX)
-        return new UserError(`Keep the name to ${String(NAME_MAX)} characters or fewer.`);
+        return new UserError(t().desktop.tunnels.nameTooLong({ max: String(NAME_MAX) }));
     return undefined;
 }
 
 /** `http(s)://host[:port]`, with nothing after the port. */
 function upstreamParse(text: string): HappyAgentTunnelUpstream | UserError {
-    const refusal = new UserError(
-        "Enter the upstream as http://host:port or https://host:port, as the tunnel machine reaches it.",
-    );
+    const refusal = new UserError(t().desktop.tunnels.upstreamFormat);
     let url: URL;
     try {
         url = new URL(text.trim());
@@ -421,7 +420,7 @@ function upstreamParse(text: string): HappyAgentTunnelUpstream | UserError {
     if (!scheme || url.hostname === "" || url.username !== "" || url.password !== "")
         return refusal;
     if ((url.pathname !== "" && url.pathname !== "/") || url.search !== "" || url.hash !== "")
-        return new UserError("The upstream is a host and port only, without a path.");
+        return new UserError(t().desktop.tunnels.upstreamPath);
     return {
         scheme,
         // An IPv6 literal is bracketed in a URL but not in the upstream.
@@ -442,10 +441,7 @@ function routeRequest(
     const named = nameError(draft.name, "route");
     if (named) return named;
     const host = draft.host.trim().toLowerCase().replace(/\.$/u, "");
-    if (!DNS_NAME.test(host))
-        return new UserError(
-            "Enter the host agents use as a DNS name, such as grafana.internal, without a scheme or port.",
-        );
+    if (!DNS_NAME.test(host)) return new UserError(t().desktop.tunnels.hostFormat);
     const upstream = upstreamParse(draft.upstream);
     if (upstream instanceof UserError) return upstream;
     const common = {
@@ -462,17 +458,12 @@ function routeRequest(
             public: { targets: [{ host }], algorithm: { kind: "none" }, via },
         };
     const header = draft.headerName.trim();
-    if (!HEADER_NAME.test(header))
-        return new UserError("Enter the credential's header name, such as Authorization.");
-    if (draft.headerPrefix.length > 32)
-        return new UserError("Keep the header prefix to 32 characters or fewer.");
+    if (!HEADER_NAME.test(header)) return new UserError(t().desktop.tunnels.headerName);
+    if (draft.headerPrefix.length > 32) return new UserError(t().desktop.tunnels.headerPrefix);
     const value = draft.headerValue;
     if (value.length < 16 || value.length > 4_096)
-        return new UserError("The credential's value is 16 to 4,096 characters.");
-    if (!INJECTABLE.test(value))
-        return new UserError(
-            "The credential's value uses printable ASCII characters other than [ and ].",
-        );
+        return new UserError(t().desktop.tunnels.valueLength);
+    if (!INJECTABLE.test(value)) return new UserError(t().desktop.tunnels.valueCharacters);
     return {
         ...common,
         public: {
@@ -693,7 +684,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                         step: "failed",
                         name: add.name,
                         error: new UserError(
-                            `Keep the name to ${String(NAME_MAX)} characters or fewer.`,
+                            t().desktop.tunnels.nameTooLong({ max: String(NAME_MAX) }),
                         ),
                     },
                 });
@@ -711,7 +702,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                             : {
                                   step: "failed",
                                   name: add.name,
-                                  error: new UserError("Happy Cloud didn't send a join command."),
+                                  error: new UserError(t().desktop.tunnels.noJoinCommand),
                               },
                     });
                 },
@@ -777,7 +768,9 @@ export function happyAgentTunnelsStoreCreate(deps: {
                     if (status === 404) {
                         // Revoked, or hidden from the reader by a policy since the list was read.
                         forget("tunnelRename", {
-                            actionNotice: `${tunnel.name} was revoked, or is no longer shown to you.`,
+                            actionNotice: t().desktop.tunnels.revokedOrHidden({
+                                name: tunnel.name,
+                            }),
                         });
                         load();
                         return;
@@ -832,7 +825,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                     if (disposed || store.getState().tunnelRemoval !== removing) return;
                     const status = refusalStatus(error);
                     if (status === 404) {
-                        gone(`${removal.name} was already revoked, or is no longer shown to you.`);
+                        gone(t().desktop.tunnels.alreadyRevoked({ name: removal.name }));
                         return;
                     }
                     set({
@@ -1001,7 +994,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                         if (disposed || store.getState().routeRemoval !== removing) return;
                         const status = refusalStatus(error);
                         if (status === 404) {
-                            gone(`${removal.name} was already removed.`);
+                            gone(t().desktop.tunnels.alreadyRemoved({ name: removal.name }));
                             return;
                         }
                         set({

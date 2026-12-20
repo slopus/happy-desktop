@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 /**
  * What each plugin a Happy Cloud server offers is for, by the job it does for
  * a team, with the few words a short row has room for. The server's catalog
@@ -18,10 +19,30 @@ export const HAPPY_AGENT_PLUGIN_JOBS: readonly {
     readonly id: Exclude<HappyAgentPluginJob, "code">;
     readonly title: string;
 }[] = [
-    { id: "ship", title: "Ship" },
-    { id: "apps", title: "Mobile apps" },
-    { id: "web", title: "Web and browsing" },
-    { id: "growth", title: "Growth" },
+    {
+        id: "ship",
+        get title() {
+            return t().desktop.pluginJobs.ship;
+        },
+    },
+    {
+        id: "apps",
+        get title() {
+            return t().desktop.pluginJobs.apps;
+        },
+    },
+    {
+        id: "web",
+        get title() {
+            return t().desktop.pluginJobs.web;
+        },
+    },
+    {
+        id: "growth",
+        get title() {
+            return t().desktop.pluginJobs.growth;
+        },
+    },
 ];
 
 /** One plugin's place among the jobs and its short words. */
@@ -35,45 +56,140 @@ export interface HappyAgentPluginJobEntry {
 }
 
 /** In each job, the order its plugins are listed in. */
-const ENTRIES: ReadonlyMap<string, HappyAgentPluginJobEntry> = new Map([
-    [
-        HAPPY_AGENT_PLUGIN_GITHUB,
-        {
-            job: "code",
-            summary: "Code, pull requests, issues and CI",
-            needs: "GitHub App or token",
-        },
-    ],
-    ["vercel", { job: "ship", summary: "Deployments, logs and domains", needs: "Access token" }],
-    ["cloudflare", { job: "ship", summary: "DNS, Workers and Pages", needs: "API token" }],
-    [
-        "kubernetes",
-        { job: "ship", summary: "Workloads, logs and events", needs: "Service account token" },
-    ],
-    [
-        "app_store",
-        { job: "apps", summary: "Builds, TestFlight and reviews", needs: "Team API key" },
-    ],
-    [
-        "google_play",
-        { job: "apps", summary: "Releases, listings and reviews", needs: "Service account key" },
-    ],
-    ["browser_use", { job: "web", summary: "Hosted browser tasks", needs: "API key" }],
-    ["browserbase", { job: "web", summary: "Cloud browser sessions", needs: "API key" }],
-    ["revenuecat", { job: "growth", summary: "Subscriptions and metrics", needs: "API key" }],
-    ["firecrawl", { job: "growth", summary: "Scrape and search the web", needs: "API key" }],
-    ["grafana", { summary: "Dashboards and alerts", needs: "Service account token" }],
-    ["gitlab", { summary: "Code, merge requests and CI", needs: "GitLab sign-in" }],
-    ["search_console", { summary: "Search traffic and indexing", needs: "Service account key" }],
-    ["stripe", { summary: "Payments and customers", needs: "API key" }],
-    ["telegram", { summary: "A bot your team can message", needs: "Bot token" }],
-    ["models", { summary: "Models from many labs", needs: "No sign-in" }],
-    ["mcp", { summary: "Any MCP server, by its address", needs: "Server address" }],
-]);
+function entries(): ReadonlyMap<string, HappyAgentPluginJobEntry> {
+    return new Map([
+        [
+            HAPPY_AGENT_PLUGIN_GITHUB,
+            {
+                job: "code",
+                summary: t().desktop.pluginJobs.githubSummary,
+                needs: t().desktop.pluginJobs.githubNeeds,
+            },
+        ],
+        [
+            "vercel",
+            {
+                job: "ship",
+                summary: t().desktop.pluginJobs.vercelSummary,
+                needs: t().desktop.pluginJobs.accessToken,
+            },
+        ],
+        [
+            "cloudflare",
+            {
+                job: "ship",
+                summary: t().desktop.pluginJobs.cloudflareSummary,
+                needs: t().desktop.pluginJobs.apiToken,
+            },
+        ],
+        [
+            "kubernetes",
+            {
+                job: "ship",
+                summary: t().desktop.pluginJobs.kubernetesSummary,
+                needs: t().desktop.pluginJobs.serviceAccountToken,
+            },
+        ],
+        [
+            "app_store",
+            {
+                job: "apps",
+                summary: t().desktop.pluginJobs.appStoreSummary,
+                needs: t().desktop.pluginJobs.teamApiKey,
+            },
+        ],
+        [
+            "google_play",
+            {
+                job: "apps",
+                summary: t().desktop.pluginJobs.googlePlaySummary,
+                needs: t().desktop.pluginJobs.serviceAccountKey,
+            },
+        ],
+        [
+            "browser_use",
+            {
+                job: "web",
+                summary: t().desktop.pluginJobs.browserUseSummary,
+                needs: t().desktop.pluginJobs.apiKey,
+            },
+        ],
+        [
+            "browserbase",
+            {
+                job: "web",
+                summary: t().desktop.pluginJobs.browserbaseSummary,
+                needs: t().desktop.pluginJobs.apiKey,
+            },
+        ],
+        [
+            "revenuecat",
+            {
+                job: "growth",
+                summary: t().desktop.pluginJobs.revenuecatSummary,
+                needs: t().desktop.pluginJobs.apiKey,
+            },
+        ],
+        [
+            "firecrawl",
+            {
+                job: "growth",
+                summary: t().desktop.pluginJobs.firecrawlSummary,
+                needs: t().desktop.pluginJobs.apiKey,
+            },
+        ],
+        [
+            "grafana",
+            {
+                summary: t().desktop.pluginJobs.grafanaSummary,
+                needs: t().desktop.pluginJobs.serviceAccountToken,
+            },
+        ],
+        [
+            "gitlab",
+            {
+                summary: t().desktop.pluginJobs.gitlabSummary,
+                needs: t().desktop.pluginJobs.gitlabNeeds,
+            },
+        ],
+        [
+            "search_console",
+            {
+                summary: t().desktop.pluginJobs.searchConsoleSummary,
+                needs: t().desktop.pluginJobs.serviceAccountKey,
+            },
+        ],
+        [
+            "stripe",
+            { summary: t().desktop.pluginJobs.stripeSummary, needs: t().desktop.pluginJobs.apiKey },
+        ],
+        [
+            "telegram",
+            {
+                summary: t().desktop.pluginJobs.telegramSummary,
+                needs: t().desktop.pluginJobs.botToken,
+            },
+        ],
+        [
+            "models",
+            {
+                summary: t().desktop.pluginJobs.modelsSummary,
+                needs: t().desktop.pluginJobs.noSignIn,
+            },
+        ],
+        [
+            "mcp",
+            {
+                summary: t().desktop.pluginJobs.mcpSummary,
+                needs: t().desktop.pluginJobs.serverAddress,
+            },
+        ],
+    ]);
+}
 
 /** The table's entry for one plugin, or none for a plugin it does not know. */
 export function happyAgentPluginJobEntry(pluginId: string): HappyAgentPluginJobEntry | undefined {
-    return ENTRIES.get(pluginId);
+    return entries().get(pluginId);
 }
 
 /**
@@ -83,7 +199,7 @@ export function happyAgentPluginJobEntry(pluginId: string): HappyAgentPluginJobE
 export function happyAgentPluginJobSort<T extends { readonly id: string }>(
     plugins: readonly T[],
 ): readonly T[] {
-    const order = [...ENTRIES.keys()];
+    const order = [...entries().keys()];
     const rank = (id: string) => {
         const index = order.indexOf(id);
         return index === -1 ? order.length : index;

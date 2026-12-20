@@ -15,6 +15,7 @@ import type {
     HappyAgentHandbookRevision,
     HappyAgentHandbookSession,
 } from "./handbookTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /*
  * The handbook's routes (`/v0/handbook`), read at this boundary. The
@@ -210,8 +211,7 @@ export async function handbookMarkdownRead(
     if ("seq" in at && at.seq <= 0) return "";
     const query = "seq" in at ? `?seq=${String(at.seq)}` : `?revision=${String(at.revision)}`;
     const markdown = recordOf(await request("GET", handbookPath(itemId, query)))?.markdown;
-    if (typeof markdown !== "string")
-        throw new UserError("The server answered a handbook version without its text.");
+    if (typeof markdown !== "string") throw new UserError(t().desktop.handbook.versionWithoutText);
     return markdown;
 }
 

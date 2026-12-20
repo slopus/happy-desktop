@@ -1,6 +1,7 @@
 import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
 import { UserError } from "../types.js";
 import { spacePath, type SpaceVersion } from "./spaceRead.js";
+import { t } from "happy-desktop-i18n";
 
 export type SpaceResponse = (path: string, init: RequestInit) => Promise<Response>;
 
@@ -138,14 +139,14 @@ export function spaceAppCreate(response: SpaceResponse, id: string, preview: boo
                     });
                     if (!answer.ok)
                         throw new HappyCloudRequestRefusal(
-                            `Could not load ${file.path} from this Space.`,
+                            t().desktop.space.fileLoadFailed({ path: file.path }),
                             undefined,
                             answer.status,
                             undefined,
                         );
                     const bytes = new Uint8Array(await answer.arrayBuffer());
                     if (file.size !== undefined && file.size !== bytes.byteLength)
-                        throw new UserError(`The file ${file.path} is incomplete.`);
+                        throw new UserError(t().desktop.space.fileIncomplete({ path: file.path }));
                     files.set(file.path, { bytes, mimeType: file.mimeType });
                 }
             };

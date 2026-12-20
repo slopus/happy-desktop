@@ -27,6 +27,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
+import { t } from "happy-desktop-i18n";
 
 /** This window's submissions in flight with no echo to show them, and its refusals. */
 export type HappyAgentGenUiLocalResults = ReadonlyMap<string, Result>;
@@ -362,7 +363,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             });
         },
         async secretSubmit(source, element, opened, title, secret, grant) {
-            if (disposed) throw new UserError("This Happy Cloud connection is closed.");
+            if (disposed) throw new UserError(t().desktop.genUiResult.cloudClosed);
             const key = keyOf(source, element);
             const sub: Submission = unanswered.get(key) ?? {
                 source,
@@ -422,7 +423,8 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
         },
         handbookRights,
         async handbookApply(source, element, title) {
-            if (disposed || !source.origin) throw new UserError("This approval is unavailable.");
+            if (disposed || !source.origin)
+                throw new UserError(t().desktop.genUiResult.approvalUnavailable);
             const key = keyOf(source, element);
             const sub: Submission = unanswered.get(key) ?? {
                 source,
@@ -452,7 +454,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
         },
         async computeApprovalDecide(source, element) {
             if (disposed || !source.origin || !source.toolCall)
-                throw new UserError("This approval is unavailable.");
+                throw new UserError(t().desktop.genUiResult.approvalUnavailable);
             const key = keyOf(source, element);
             /* One answer stands on a card. A lost answer to the other button is not
                retried later: its ID would replay what it said, not what was last asked. */
@@ -485,7 +487,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             const outcome = happyAgentGenUiActionResultRead(record(answer)?.action)?.outcome;
             if (outcome?.type === "failure")
                 throw new UserError(
-                    outcome.message ?? "Your answer wasn’t taken. Ask the agent to try again.",
+                    outcome.message ?? t().desktop.genUiResult.answerNotTaken,
                     outcome.code,
                 );
         },

@@ -17,6 +17,7 @@ import {
     happyAgentSystemMonitorProcessesFilter,
     happyAgentSystemMonitorProcessesSort,
 } from "./surfaceSystemMonitorProcesses.js";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentSystemMonitorStore {
     get(): HappyAgentSystemMonitorSnapshot;
@@ -257,7 +258,7 @@ function happyAgentSystemMonitorReaderCreate(
                 return {
                     kind: "unavailable",
                     status: "reconnecting",
-                    error: "The machine could not be reached. Connection retries automatically.",
+                    error: t().desktop.systemMonitor.unreachable,
                     next: { kind: "timer", ms: RECONNECT_DELAY_MS },
                 };
             }
@@ -359,7 +360,7 @@ export function happyAgentSystemMonitorReaderStoreCreate(
         const found: HappyAgentSystemMonitorRead = await reader.read(signal).catch(() => ({
             kind: "unavailable",
             status: "reconnecting",
-            error: "The machine could not be reached. Connection retries automatically.",
+            error: t().desktop.systemMonitor.unreachable,
             next: { kind: "timer", ms: RECONNECT_DELAY_MS },
         }));
         if (signal.aborted) return;

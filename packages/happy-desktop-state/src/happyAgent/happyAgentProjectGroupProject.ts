@@ -16,6 +16,7 @@ import type {
     HappyAgentWorktree,
     HappyAgentWorktreeId,
 } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Where a worktree is in its life, as the host reports it.
@@ -860,11 +861,11 @@ export function happyAgentWorktreeLifecycleRefusal(
     lifecycle: HappyAgentWorktreeLifecycle,
 ): string | undefined {
     if (lifecycle.phase === "ready") return undefined;
-    if (lifecycle.phase === "creating") return "This workspace is still being created.";
-    if (lifecycle.phase === "missing") return "This workspace's folder is no longer on disk.";
+    if (lifecycle.phase === "creating") return t().desktop.refusals.worktreeCreating;
+    if (lifecycle.phase === "missing") return t().desktop.refusals.worktreeMissing;
     return lifecycle.reason === undefined
-        ? "This workspace could not be created."
-        : `This workspace could not be created. ${lifecycle.reason}`;
+        ? t().desktop.refusals.worktreeFailed
+        : `${t().desktop.refusals.worktreeFailed} ${lifecycle.reason}`;
 }
 
 /**

@@ -66,6 +66,7 @@ import {
 import type { DesktopRuntimeStore } from "./runtimeStore";
 import { desktopThisComputerHostCreate } from "./desktopThisComputerHost";
 import { desktopCloudServerCreatedUpdate } from "./desktopCloudServerCreated";
+import { t } from "happy-desktop-i18n";
 
 export const LOCAL_HAPPY_AGENT_ID = "local";
 const CONNECTIONS_KEY = "happy.happy-agent.connections.v1";
@@ -340,10 +341,8 @@ type CloudAsked =
     | Extract<CloudDone, { ok: false }>;
 type CloudCreated = { readonly picture?: HappyAgentAvatarImage };
 const cloudFailed = (message: string) => ({ ok: false, message }) as const;
-const CLOUD_UNKNOWN = cloudFailed("That server isn't on Happy Cloud.");
-const CLOUD_NOT_KEPT = cloudFailed("Happy couldn't save this server's sign-in on this computer.");
-
-const PICTURE_FAILED = "Couldn't set the server picture. You can change it later in Settings.";
+const cloudUnknown = () => cloudFailed(t().desktop.directory.notOnCloud);
+const cloudNotKept = () => cloudFailed(t().desktop.directory.signInNotKept);
 
 /**
  * How long a Happy Cloud server may take, after the shell holds its tokens, to
@@ -436,7 +435,7 @@ export interface HappyAgentDirectoryDeps {
     readonly localHappyCloud?: boolean;
     /** The cloud web app's own server's web origin, which its links are shared as. */
     readonly localWebOrigin?: string;
-    /** What this window's own Happy Agent is called, where it is not "This Mac". */
+    /** What this window's own Happy Agent is called, where it is not t().desktop.directory.thisMac. */
     readonly localLabel?: string;
     /**
      * Works out why a connection that leaves this device failed, so the window
@@ -693,28 +692,28 @@ function connectionStatusRead(
     if (connection.connection === "connecting")
         return {
             status: "connecting",
-            message: "Connecting to this Happy Agent.",
+            message: t().desktop.directory.connecting,
             version: connection.version ?? happyAgent.entry.version,
             drain,
         };
     if (connection.connection === "disconnected")
         return {
             status: "disconnected",
-            message: connection.message ?? "This Happy Agent is disconnected.",
+            message: connection.message ?? t().desktop.directory.disconnected,
             version: connection.version ?? happyAgent.entry.version,
             drain,
         };
     if (connection.daemon === "starting")
         return {
             status: "connecting",
-            message: "This Happy Agent is starting.",
+            message: t().desktop.directory.starting,
             version: connection.version ?? happyAgent.entry.version,
             drain,
         };
     if (connection.daemon === "error")
         return {
             status: "error",
-            message: connection.message ?? "This Happy Agent reported an error.",
+            message: connection.message ?? t().desktop.directory.reportedError,
             version: connection.version ?? happyAgent.entry.version,
             drain,
         };
@@ -723,7 +722,7 @@ function connectionStatusRead(
         message:
             connection.daemon === "ready"
                 ? happyAgent.protocolMismatch?.message
-                : "Waiting for this Happy Agent to become ready.",
+                : t().desktop.directory.waitingReady,
         version: connection.version ?? happyAgent.entry.version,
         drain,
     };
@@ -744,7 +743,7 @@ export function happyAgentDirectoryStoreCreate(
     const happyAgent: LocalHappyAgent = {
         entry: {
             id: LOCAL_HAPPY_AGENT_ID,
-            label: deps.localLabel ?? "This Mac",
+            label: deps.localLabel ?? t().desktop.directory.thisMac,
             ...(deps.localHappyCloud ? { happyCloud: true as const } : {}),
             ...(deps.localWebOrigin === undefined ? {} : { webOrigin: deps.localWebOrigin }),
             bots: [],
@@ -1079,7 +1078,7 @@ export function happyAgentDirectoryStoreCreate(
         remote.entry = {
             ...entry,
             status: "connecting",
-            message: "Connecting to this Happy Agent.",
+            message: t().desktop.directory.connecting,
         };
         remote.reopen?.();
         publish();
@@ -1120,9 +1119,7 @@ export function happyAgentDirectoryStoreCreate(
             status: "error",
             message:
                 reported?.message ??
-                (first
-                    ? "Sign in to this server to use it."
-                    : "Your sign-in to this server ended."),
+                (first ? t().desktop.directory.signInToUse : t().desktop.cloud.signInEnded),
             signIn: { phase: "required", reason: first ? "first" : "ended" },
         };
         publish();
@@ -1132,7 +1129,7 @@ export function happyAgentDirectoryStoreCreate(
     const signIn = (remote: LocalHappyAgent, source: ServerSource): Promise<string | undefined> => {
         if (!remote.entry.signIn) return Promise.resolve(undefined);
         if (remote.entry.signIn.phase === "browser")
-            return Promise.resolve("Signing in to this server already started.");
+            return Promise.resolve(t().desktop.directory.signInStarted);
         const controller = new AbortController();
         remote.signInAbort?.abort();
         remote.signInAbort = controller;
@@ -1142,7 +1139,7 @@ export function happyAgentDirectoryStoreCreate(
             publish();
         };
         const connectionId = remote.entry.remoteId;
-        if (connectionId === undefined) return Promise.resolve("This server has no connection.");
+        if (connectionId === undefined) return Promise.resolve(t().desktop.directory.noConnection);
         return source
             .serverSignIn(
                 connectionId,
@@ -1158,7 +1155,8 @@ export function happyAgentDirectoryStoreCreate(
             )
             .then(
                 () => {
-                    if (remote.signInAbort !== controller) return "Signing in was stopped.";
+                    if (remote.signInAbort !== controller)
+                        return t().desktop.directory.signInStopped;
                     remote.signInAbort = undefined;
                     // The connection's own retry brings the server's work in;
                     // until it answers the entry says it is connecting.
@@ -1166,14 +1164,15 @@ export function happyAgentDirectoryStoreCreate(
                     remote.entry = {
                         ...entry,
                         status: "connecting",
-                        message: "Connecting to this Happy Agent.",
+                        message: t().desktop.directory.connecting,
                     };
                     publish();
                     deps.signInEnded?.(remote.entry.id, { ok: true });
                     return undefined;
                 },
                 (error: unknown) => {
-                    if (remote.signInAbort !== controller) return "Signing in was stopped.";
+                    if (remote.signInAbort !== controller)
+                        return t().desktop.directory.signInStopped;
                     const failure = happyAgentUserError(error);
                     const message = failure.message;
                     // Shown while this sign-in is still the remote's, so its
@@ -1255,7 +1254,7 @@ export function happyAgentDirectoryStoreCreate(
                 signInRequire(
                     remote,
                     session?.message === undefined
-                        ? { message: "Sign in to this server to use it.", first: true }
+                        ? { message: t().desktop.directory.signInToUse, first: true }
                         : { message: session.message },
                 );
                 continue;
@@ -1271,7 +1270,7 @@ export function happyAgentDirectoryStoreCreate(
             const { signIn: _signIn, ...entry } = remote.entry;
             remote.entry = entry.session
                 ? { ...entry, ...connectionRead(remote, entry.session.connection.get()) }
-                : { ...entry, status: "connecting", message: "Connecting to this Happy Agent." };
+                : { ...entry, status: "connecting", message: t().desktop.directory.connecting };
             publish();
         }
     };
@@ -1339,12 +1338,12 @@ export function happyAgentDirectoryStoreCreate(
             console.warn("The new server's picture was not sent.", error);
             const remote = remotes.get(id);
             if (!remote) return;
-            remote.entry = { ...remote.entry, pictureFailure: PICTURE_FAILED };
+            remote.entry = { ...remote.entry, pictureFailure: t().desktop.directory.pictureFailed };
             publish();
         };
         const url = remotes.get(id)?.url;
         if (url === undefined) {
-            failed(new Error("The server has no connection yet."));
+            failed(new Error(t().desktop.directory.noConnectionYet));
             return;
         }
         void happyCloudRequestCreate({ endpoint: url, token: LOCAL_CAPABILITY })(
@@ -1384,7 +1383,7 @@ export function happyAgentDirectoryStoreCreate(
     const cloudAsk = async (connectionId: string, deadline: number): Promise<CloudAsked> => {
         const item = cloudItems([connectionId])[0];
         const sessions = deps.serverSessions;
-        if (!item || !sessions) return CLOUD_UNKNOWN;
+        if (!item || !sessions) return cloudUnknown();
         cloudWanted = new Set([...cloudWanted, connectionId]);
         sessionsReconcile();
         // The shell signed in with tokens the accounts service issued; the
@@ -1394,15 +1393,13 @@ export function happyAgentDirectoryStoreCreate(
             () => sessions.get().sessions.get(connectionId)?.state === "signedIn",
             sessions.subscribe,
         );
-        if (!signedIn)
-            return { ok: false, message: "Happy couldn't finish signing in to this server." };
+        if (!signedIn) return { ok: false, message: t().desktop.directory.signInUnfinished };
         // Signed in, the server says whether it lets its member in.
         const answer = await remotes
             .get(item.id)
             ?.accessRead?.()
             .catch(() => undefined);
-        if (answer === "forbidden")
-            return { ok: false, message: "You’re not a member of this server." };
+        if (answer === "forbidden") return { ok: false, message: t().desktop.directory.notMember };
         return { ok: true, access: answer };
     };
 
@@ -1659,7 +1656,7 @@ export function happyAgentDirectoryStoreCreate(
                         happyAgent.entry = {
                             ...happyAgent.entry,
                             status: "connecting",
-                            message: "Happy Agent is starting.",
+                            message: t().desktop.directory.agentStarting,
                             projectsStatus: "loading",
                         };
                         publish();
@@ -1687,7 +1684,7 @@ export function happyAgentDirectoryStoreCreate(
                         happyAgent.entry = {
                             ...happyAgent.entry,
                             status: "connecting",
-                            message: "Connecting to this Happy Agent.",
+                            message: t().desktop.directory.connecting,
                             projectsStatus: "loading",
                         };
                         publish();
@@ -1697,7 +1694,7 @@ export function happyAgentDirectoryStoreCreate(
                         happyAgent.entry = {
                             ...happyAgent.entry,
                             status: "connecting",
-                            message: "Connecting to this Happy Agent.",
+                            message: t().desktop.directory.connecting,
                             projectsStatus: "loading",
                         };
                         publish();
@@ -1844,7 +1841,7 @@ export function happyAgentDirectoryStoreCreate(
                 value?.phase === "off"
                     ? {
                           status: "disconnected" as const,
-                          message: "Happy Agent isn't set up on this computer.",
+                          message: t().desktop.directory.notSetUp,
                       }
                     : value?.phase === "starting"
                       ? { status: "connecting" as const, message: value.message }
@@ -1855,8 +1852,8 @@ export function happyAgentDirectoryStoreCreate(
                                   ? ("disconnected" as const)
                                   : ("connecting" as const),
                               message: happyAgent.entry.session
-                                  ? "The local Happy Agent is disconnected."
-                                  : "Connecting to the local Happy Agent.",
+                                  ? t().desktop.directory.localDisconnected
+                                  : t().desktop.directory.localConnecting,
                           };
             happyAgent.entry = { ...happyAgent.entry, ...unavailable };
             publish();
@@ -1869,12 +1866,12 @@ export function happyAgentDirectoryStoreCreate(
             ...(failure
                 ? { status: "error" as const, message: failure }
                 : starting
-                  ? { status: "connecting" as const, message: "Happy Agent is starting." }
+                  ? { status: "connecting" as const, message: t().desktop.directory.agentStarting }
                   : happyAgent.entry.session
                     ? connectionRead(happyAgent, happyAgent.entry.session.connection.get())
                     : {
                           status: "connecting" as const,
-                          message: "Connecting to this Happy Agent.",
+                          message: t().desktop.directory.connecting,
                       }),
             // The version the daemon itself last reported over this window's
             // connection wins: a daemon restarted behind the same endpoint is
@@ -2153,7 +2150,7 @@ export function happyAgentDirectoryStoreCreate(
                     held.entry = {
                         ...entry,
                         status: "connecting",
-                        message: "Connecting to this Happy Agent.",
+                        message: t().desktop.directory.connecting,
                     };
                 }
             }
@@ -2167,7 +2164,7 @@ export function happyAgentDirectoryStoreCreate(
                 remote.entry = {
                     ...remote.entry,
                     status: "connecting",
-                    message: "Connecting to this Happy Agent.",
+                    message: t().desktop.directory.connecting,
                 };
                 publish();
                 return;
@@ -2207,7 +2204,7 @@ export function happyAgentDirectoryStoreCreate(
                                     desktopCloudServerCreatedUpdate(item.id, true);
                                 const deadline = Date.now() + CLOUD_SIGNED_IN_WAIT_MS;
                                 const asked = await cloudAsk(connectionId, deadline);
-                                if (!asked.ok || !item) return asked.ok ? CLOUD_UNKNOWN : asked;
+                                if (!asked.ok || !item) return asked.ok ? cloudUnknown() : asked;
                                 // A waitlist or a ban is shown in the server's
                                 // place, still signed in; one that cannot be
                                 // read is left to the connection, as an older
@@ -2243,33 +2240,31 @@ export function happyAgentDirectoryStoreCreate(
                                 created?: CloudCreated,
                             ) {
                                 const item = cloudItems([connectionId])[0];
-                                if (!item) return CLOUD_UNKNOWN;
+                                if (!item) return cloudUnknown();
                                 // Where the operating system can't encrypt
                                 // sign-ins, none outlives a restart.
                                 if (
                                     (await bridge.happyCloud?.signInsKept().catch(() => false)) !==
                                     true
                                 )
-                                    return cloudFailed(
-                                        "This computer can't store your Happy Cloud sign-in securely, so Happy can't hold your place on the waitlist after it closes.",
-                                    );
+                                    return cloudFailed(t().desktop.directory.cantStoreSignIn);
                                 if (
                                     deps.serverSessions?.get().sessions.get(connectionId)?.state !==
                                     "signedIn"
                                 )
-                                    return CLOUD_NOT_KEPT;
+                                    return cloudNotKept();
                                 // Remembered as waiting, listed yet or not.
                                 const remembered = deps.waitlist?.waitlisted(connectionId) ?? true;
                                 const remote = cloudCreatedGive(item.id, created);
                                 if (remote) accessRefused(remote, "waitlisted");
-                                return remembered ? { ok: true as const } : CLOUD_NOT_KEPT;
+                                return remembered ? { ok: true as const } : cloudNotKept();
                             },
                             async happyAgentCloudEnter(
                                 connectionId: string,
                                 created?: CloudCreated,
                             ) {
                                 const item = cloudItems([connectionId])[0];
-                                if (!item) return CLOUD_UNKNOWN;
+                                if (!item) return cloudUnknown();
                                 const remote = cloudCreatedGive(item.id, created);
                                 // Kept waiting its turn until now: it connects afresh.
                                 if (remote?.entry.access) accessAdmitted(remote);
@@ -2279,7 +2274,7 @@ export function happyAgentDirectoryStoreCreate(
                                     Date.now() + CLOUD_SIGNED_IN_WAIT_MS,
                                 ))
                                     ? { ok: true as const }
-                                    : cloudFailed("Happy couldn't finish opening this server.");
+                                    : cloudFailed(t().desktop.directory.openFailed);
                             },
                             happyAgentCloudForget: cloudForget,
                         }

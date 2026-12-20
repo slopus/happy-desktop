@@ -1,6 +1,7 @@
 import { HappyAgentApiError } from "happy-desktop-client";
 
 import { ProjectRegistrationError } from "./projectRegistrationError.js";
+import { t } from "happy-desktop-i18n";
 
 export {
     ProjectRegistrationError,
@@ -44,6 +45,6 @@ export function projectRegistrationError(error: unknown): Error {
     return new ProjectRegistrationProtocolError(
         "invalid_response",
         undefined,
-        "The Happy Agent server gave an answer the client could not read.",
+        t().desktop.connection.unreadableAnswer,
     );
 }

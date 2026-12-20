@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 /**
  * Happy Agent's provider CLIs (`/v0/provider-clis`, API.md "Provider CLIs"):
  * the daemon finds Claude Code, Codex, and Grok, installs a missing one from
@@ -161,7 +162,7 @@ export function localProviderClisApiCreate(input: {
                 ? error.message
                 : typeof json?.error === "string"
                   ? json.error
-                  : "Happy Agent could not do that.";
+                  : t().desktop.providerClis.couldNotDoThat;
         if (
             response.status === 404 &&
             error?.code === "not_found" &&

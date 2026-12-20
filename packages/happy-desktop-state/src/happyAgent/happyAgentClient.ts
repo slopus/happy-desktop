@@ -380,6 +380,7 @@ import {
     happyAgentToolMediaDocumentStoreCreate,
     type HappyAgentToolMediaDocumentStore,
 } from "./happyAgentToolMediaDocumentStore.js";
+import { t } from "happy-desktop-i18n";
 
 /** A disposable view lease on one retained session chat store. */
 export interface HappyAgentChatHandle {
@@ -1203,7 +1204,7 @@ export async function happyAgentCloudFileBytesRead(
     path: string,
     signal?: AbortSignal,
 ): Promise<HappyAgentWorkspaceFileBytes> {
-    if (at === null) throw new UserError("This conversation has no computer attached.");
+    if (at === null) throw new UserError(t().desktop.files.noComputer);
     const slash = path.lastIndexOf("/");
     const folder = slash < 0 ? "" : path.slice(0, slash);
     const name = path.slice(slash + 1);
@@ -1221,7 +1222,8 @@ export async function happyAgentCloudFileBytesRead(
         );
         const entry = page.entries.find((candidate) => candidate.name === name);
         if (entry !== undefined) {
-            if (entry.type === "directory") throw new UserError(`${name} is a folder.`);
+            if (entry.type === "directory")
+                throw new UserError(t().desktop.files.isFolder({ name }));
             // A sandbox without `stat` leaves both unknown (`null`).
             const size = entry.size ?? 0;
             const version = `${entry.size ?? ""}:${entry.modified ?? ""}`;
@@ -1242,13 +1244,14 @@ export async function happyAgentCloudFileBytesRead(
                 hash: version,
             };
         }
-        if (page.nextCursor === null) throw new UserError(`${name} is no longer there.`);
+        if (page.nextCursor === null)
+            throw new UserError(t().desktop.files.noLongerThere({ name }));
         cursor = page.nextCursor;
     }
 }
 
 /** Why a changed file shows no diff on a server that cannot read its old side. */
-export const HAPPY_AGENT_DIFF_UNAVAILABLE = "Diff not available on this server yet.";
+export const happyAgentDiffUnavailable = (): string => t().desktop.files.diffUnavailable;
 
 async function changedFileRead(
     client: Pick<HappyAgentClient, "readFile" | "readFileRevision">,
@@ -1276,7 +1279,7 @@ async function changedFileRead(
                               // cannot give the old side, so there is no diff.
                               if (error instanceof HappyAgentApiError && error.status === 501)
                                   throw new UserError(
-                                      HAPPY_AGENT_DIFF_UNAVAILABLE,
+                                      happyAgentDiffUnavailable(),
                                       "diffUnavailable",
                                       error,
                                   );
@@ -1633,8 +1636,7 @@ export function happyAgentWorkspaceClientCreate(
         at: HappyAgentCloudFilesAt | null,
     ): Pick<HappyAgentClient, "readFile" | "readFileRevision"> => {
         if (at === null) {
-            const refuse = () =>
-                Promise.reject(new UserError("This conversation has no computer attached."));
+            const refuse = () => Promise.reject(new UserError(t().desktop.files.noComputer));
             return { readFile: refuse, readFileRevision: refuse };
         }
         return {
@@ -1729,7 +1731,7 @@ export function happyAgentWorkspaceClientCreate(
             const cloud = cloudFilesAt(groupId);
             if (cloud === undefined)
                 return (await deps.hostServices.workspaceFileBytesRead(groupId, path)).url;
-            if (cloud === null) throw new UserError("This conversation has no computer attached.");
+            if (cloud === null) throw new UserError(t().desktop.files.noComputer);
             return endpointUrl(
                 deps.client.endpoint,
                 `v0/agents/${encodeURIComponent(cloud.agentId)}/file`,
@@ -1744,8 +1746,7 @@ export function happyAgentWorkspaceClientCreate(
             ),
         htmlPreviewOpen: (groupId, path) => deps.hostServices.htmlPreviewOpen(groupId, path),
         workspaceFileWrite: async (groupId, path, content, expectedHash) => {
-            if (deps.connection.happyCloud)
-                throw new UserError("Happy Cloud cannot save files here yet.");
+            if (deps.connection.happyCloud) throw new UserError(t().desktop.files.cloudCantSave);
             const written = await deps.client.writeFile(groupId, {
                 path,
                 content: happyAgentTextEncodeBase64(content),

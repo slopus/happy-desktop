@@ -14,6 +14,7 @@ import {
 import type { HappyDesktopBridge } from "../shared/desktopContract";
 import type { HappyAgentDirectoryStore } from "./happyAgentDirectoryStore";
 import type { DesktopConnectionUi } from "./desktopConnectionUi";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Thin window composition: each connection's own runtime. The agent a call is
@@ -79,9 +80,9 @@ export function desktopGptLiveRuntimeCreate(options: {
         },
         async targetOpen(target) {
             if (target.connectionId !== connectionId)
-                throw new UserError("This voice call acts only on its own agent's work.");
+                throw new UserError(t().desktop.gptLive.wrongAgent);
             const router = connectionUis.get(connectionId)?.router;
-            if (!router) throw new UserError("This Desktop connection is no longer open.");
+            if (!router) throw new UserError(t().desktop.gptLive.connectionClosed);
             directory.happyAgentActivate(connectionId);
             if (target.kind === "session" || target.kind === "bot" || target.kind === "task")
                 await router.navigate({
@@ -120,7 +121,7 @@ export function desktopGptLiveRuntimeCreate(options: {
         if (!bridge.liveWindowId || !bridge.liveMicrophoneStart || !bridge.liveMicrophoneRevoke)
             return {
                 problem: "unsupportedWindow",
-                message: "Voice calls need the Happy desktop app; this window can't place them.",
+                message: t().desktop.gptLive.needsDesktopApp,
             };
         const entry = directory.get().happyAgents.find((item) => item.id === connectionId);
         if (entry?.happyCloud)
@@ -128,12 +129,15 @@ export function desktopGptLiveRuntimeCreate(options: {
             // which does not know Happy Cloud's servers.
             return {
                 problem: "notSetUp",
-                message: "Voice calls aren't available on Happy Cloud servers yet.",
+                message: t().desktop.gptLive.notOnCloud,
             };
         if (entry?.status !== "connected" || !entry.session)
             return {
                 problem: "agentOffline",
-                message: `${entry?.label ?? "This agent"} isn't connected. Calls on it work again once it reconnects.`,
+                message:
+                    entry?.label === undefined
+                        ? t().desktop.gptLive.agentOffline
+                        : t().desktop.gptLive.agentOfflineNamed({ name: entry.label }),
             };
         return {
             runtime: entry.session.gptLiveRuntimeCreate({

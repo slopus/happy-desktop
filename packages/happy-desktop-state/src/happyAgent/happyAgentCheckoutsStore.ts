@@ -8,6 +8,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 export type HappyAgentCheckoutAccess = "readWrite" | "readOnly";
 
@@ -155,8 +156,6 @@ export interface HappyAgentToolCheckouts {
     readonly failures: readonly HappyAgentCheckoutFailure[];
 }
 
-const CHECKOUT_FAILED = "The repository could not be checked out.";
-
 function checkoutViewRead(value: unknown): HappyAgentCheckoutResult | undefined {
     const checkout = recordOf(value);
     const repository = textOrNull(recordOf(checkout?.repository)?.name);
@@ -170,7 +169,11 @@ function checkoutViewRead(value: unknown): HappyAgentCheckoutResult | undefined 
         folder: textOrNull(checkout.folder) ?? "",
         status,
         ...(status === "failed"
-            ? { error: textOrNull(recordOf(checkout.error)?.message) ?? CHECKOUT_FAILED }
+            ? {
+                  error:
+                      textOrNull(recordOf(checkout.error)?.message) ??
+                      t().desktop.repositories.checkoutFailed,
+              }
             : {}),
     };
 }
@@ -188,7 +191,7 @@ function bindingFailureRead(value: unknown): HappyAgentCheckoutFailure | undefin
         error:
             textOrNull(checkout.error) ??
             textOrNull(recordOf(checkout.error)?.message) ??
-            CHECKOUT_FAILED,
+            t().desktop.repositories.checkoutFailed,
     };
 }
 
@@ -293,7 +296,7 @@ export function happyAgentCheckoutsStoreCreate(deps: {
             error:
                 checkout.status === "failed"
                     ? (textOrNull(recordOf(checkout.error)?.message) ??
-                      "The repository could not be checked out.")
+                      t().desktop.repositories.checkoutFailed)
                     : null,
             changes: changes
                 ? {

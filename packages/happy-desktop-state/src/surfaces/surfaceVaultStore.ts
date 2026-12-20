@@ -62,6 +62,7 @@ import type {
     HappyAgentVaultUploadFile,
     HappyAgentVaultVersion,
 } from "./surfaceVaultTypes.js";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentVaultStore {
     get(): HappyAgentVaultSnapshot;
@@ -178,8 +179,6 @@ const HISTORY_PAGE = 50;
 const CONFLICT_RETRIES = 3;
 /** The largest picture drawn as a thumbnail from its own bytes. */
 const THUMBNAIL_MAX_BYTES = 16 * 1024 * 1024;
-/** The root's name in the breadcrumb; the page names it after the vault. */
-const ROOT_NAME = "Vault";
 
 const NO_ENTRIES: ReadonlyMap<HappyAgentVaultItemId, HappyAgentVaultItem> = new Map();
 const NO_CHILDREN: ReadonlyMap<HappyAgentVaultItemId | null, readonly HappyAgentVaultItem[]> =
@@ -416,7 +415,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         items: NO_ENTRIES,
         children: NO_CHILDREN,
         location: { kind: "folder", folderId: null },
-        crumbs: [{ id: null, name: ROOT_NAME }],
+        crumbs: [{ id: null, name: t().desktop.vault.rootName }],
         rows: [],
         trash: { status: "loading" },
         uploads: [],
@@ -556,8 +555,8 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             location,
             crumbs:
                 location.kind === "folder"
-                    ? vaultCrumbs(all, folderId, ROOT_NAME)
-                    : [{ id: null, name: ROOT_NAME }],
+                    ? vaultCrumbs(all, folderId, t().desktop.vault.rootName)
+                    : [{ id: null, name: t().desktop.vault.rootName }],
             ...(preview === undefined ? {} : { preview }),
         };
         snapshot = { ...snapshot, ...uploadsView() };
@@ -621,7 +620,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                         content: {
                             type: "error",
                             error: notFound(error)
-                                ? new UserError("This version is no longer kept.")
+                                ? new UserError(t().desktop.vault.versionGone)
                                 : happyAgentUserError(error),
                         },
                         versionShown: number,
@@ -1268,17 +1267,21 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         if (op.kind === "role" && error instanceof HappyAgentApiError && error.status === 400)
             return new UserError(
                 op.role === null
-                    ? "This server can’t turn a Skills folder back into an ordinary one yet."
-                    : "This server can’t make a folder a Skills folder yet.",
+                    ? t().desktop.vault.skillsUnsupportedRevert
+                    : t().desktop.vault.skillsUnsupported,
                 "unsupported",
                 error,
             );
         if (apiCode(error) === "name_taken") {
-            const name =
+            return new UserError(
                 op.kind === "delete" || op.kind === "role"
-                    ? "That name"
-                    : `“${happyAgentVaultNameShown(op.name)}”`;
-            return new UserError(`${name} is already used in that folder.`, "name_taken", error);
+                    ? t().desktop.vault.nameUsedThat
+                    : t().desktop.vault.nameUsedNamedThat({
+                          name: happyAgentVaultNameShown(op.name),
+                      }),
+                "name_taken",
+                error,
+            );
         }
         return happyAgentUserError(error);
     };
@@ -1558,7 +1561,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                         uploadView(record, { phase: "placing", folderId });
                         if (!(await folders.made))
                             throw new UserError(
-                                `The folder “${record.folders.join("/")}” could not be made.`,
+                                t().desktop.vault.folderNotMade({ path: record.folders.join("/") }),
                             );
                     }
                     await uploadPlace(record, uploadId, folderId, signal);
@@ -1721,7 +1724,11 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                         if (disposed || life.signal.aborted) return;
                         republish({
                             failure: notFound(error)
-                                ? new UserError(`Version ${String(number)} is no longer kept.`)
+                                ? new UserError(
+                                      t().desktop.vault.versionNumberGone({
+                                          number: String(number),
+                                      }),
+                                  )
                                 : happyAgentUserError(error),
                         });
                         return;
@@ -1780,7 +1787,9 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             const clean = nameClean(name, "folder");
             if (clean === undefined) return;
             if (nameTaken(location.folderId, clean) !== undefined) {
-                fail(`“${happyAgentVaultNameShown(clean)}” is already used in this folder.`);
+                fail(
+                    t().desktop.vault.nameUsedNamedThis({ name: happyAgentVaultNameShown(clean) }),
+                );
                 return;
             }
             store.dialogClose();
@@ -1811,7 +1820,9 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             store.dialogClose();
             if (clean === entry.name) return;
             if (nameTaken(entry.parentId, clean, itemId) !== undefined) {
-                fail(`“${happyAgentVaultNameShown(clean)}” is already used in this folder.`);
+                fail(
+                    t().desktop.vault.nameUsedNamedThis({ name: happyAgentVaultNameShown(clean) }),
+                );
                 return;
             }
             void enqueue({ kind: "move", itemId, parentId: entry.parentId, name: clean });
@@ -1824,7 +1835,11 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             if (folderId !== null && !snapshot.items.has(folderId)) return;
             if (vaultContains(projected(), itemId, folderId)) return;
             if (nameTaken(folderId, entry.name, itemId) !== undefined) {
-                fail(`“${happyAgentVaultNameShown(entry.name)}” is already used in that folder.`);
+                fail(
+                    t().desktop.vault.nameUsedNamedThat({
+                        name: happyAgentVaultNameShown(entry.name),
+                    }),
+                );
                 return;
             }
             void enqueue({ kind: "move", itemId, parentId: folderId, name: entry.name });

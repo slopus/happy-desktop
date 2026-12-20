@@ -1,5 +1,6 @@
 import type { HappyCloudInviteLink } from "../happyLinks/happyCloudInviteLink.js";
-import { HAPPY_CLOUD_NETWORK_FAILED } from "../network/happyNetworkStore.js";
+import { happyCloudNetworkFailed } from "../network/happyNetworkStore.js";
+import { t } from "happy-desktop-i18n";
 
 /*
  * An invitation to a Happy Cloud server, opened from its link and finished in
@@ -269,10 +270,8 @@ export interface HappyCloudInviteStore {
 }
 
 /** Happy Cloud's own sentence for a token it does not know, said here for one it is never asked about. */
-const INVALID_DETAIL =
-    "This invitation link is invalid. Check the link or ask for a new invitation.";
-const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
-const SIGNED_OUT = "Your Happy Cloud sign-in ended. Sign in to Happy Cloud, then try again.";
+const invalidDetail = (): string => t().desktop.cloudInvite.invalidLink;
+const signedOut = (): string => t().desktop.cloudInvite.signedOut;
 
 /**
  * The invitation on show in this window. The constructor opens nothing; an
@@ -343,7 +342,7 @@ export function happyCloudInviteStoreCreate(
                 } else failed("preview", answer.message);
             },
             () => {
-                if (current(asked)) failed("preview", UNREACHABLE);
+                if (current(asked)) failed("preview", happyCloudNetworkFailed());
             },
         );
     };
@@ -386,7 +385,7 @@ export function happyCloudInviteStoreCreate(
                     set(undefined);
                 },
                 () => {
-                    if (current(asked)) failed(step, UNREACHABLE);
+                    if (current(asked)) failed(step, happyCloudNetworkFailed());
                 },
             );
     };
@@ -439,7 +438,7 @@ export function happyCloudInviteStoreCreate(
                 }
             },
             () => {
-                if (current(asked)) failed("accept", UNREACHABLE);
+                if (current(asked)) failed("accept", happyCloudNetworkFailed());
             },
         );
     };
@@ -461,7 +460,7 @@ export function happyCloudInviteStoreCreate(
             (found) => {
                 if (!current(asked)) return;
                 if (found.kind === "found") {
-                    enter(asked, found.server, "open", () => failed("open", SIGNED_OUT));
+                    enter(asked, found.server, "open", () => failed("open", signedOut()));
                     return;
                 }
                 failed(
@@ -469,12 +468,12 @@ export function happyCloudInviteStoreCreate(
                     found.kind === "failed"
                         ? found.message
                         : found.kind === "signInRequired"
-                          ? SIGNED_OUT
-                          : `Happy Cloud doesn't list ${server.displayName} for this account.`,
+                          ? signedOut()
+                          : t().desktop.cloudInvite.notListed({ server: server.displayName }),
                 );
             },
             () => {
-                if (current(asked)) failed("open", UNREACHABLE);
+                if (current(asked)) failed("open", happyCloudNetworkFailed());
             },
         );
     };
@@ -521,7 +520,7 @@ export function happyCloudInviteStoreCreate(
             invitation += 1;
             retry = "preview";
             if (link.kind === "invalid") {
-                set({ kind: "closed", code: "invalid", detail: INVALID_DETAIL });
+                set({ kind: "closed", code: "invalid", detail: invalidDetail() });
                 return;
             }
             if (!deps.invites) {

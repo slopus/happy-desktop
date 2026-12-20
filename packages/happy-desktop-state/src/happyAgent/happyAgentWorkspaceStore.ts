@@ -62,6 +62,7 @@ import {
 import { happyAgentMentionPlaces } from "./happyAgentMentionPlaces.js";
 import {
     HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL,
+    happyAgentFileLinkReadOnlyRefusal,
     happyAgentFileLinkReadFailure,
     type HappyAgentFileLink,
     type HappyAgentFileLinkTarget,
@@ -146,7 +147,7 @@ import {
 import {
     happyAgentGroupAccessOf,
     happyAgentGroupAccessRefused,
-    HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
+    happyAgentGroupUnlistedRefusal,
     type HappyAgentArchiveStatus,
     type HappyAgentGroupAccess,
 } from "./happyAgentGroupAccess.js";
@@ -218,49 +219,53 @@ import type {
     HappyAgentWorktreeId,
     HappyCloudFileBlock,
 } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** Happy Cloud serves no terminal routes, so its panel offers none. */
-const HAPPY_CLOUD_NO_TERMINALS = "Happy Cloud has no terminals.";
+const happyCloudNoTerminals = (): string => t().desktop.workspace.cloudNoTerminals;
 
 /** Desktop-owned commands appended after the selected agent's ordered catalog. */
-export const happyAgentComposerCommands: readonly ComposerCommand[] = [
-    {
-        id: "usage",
-        label: "/usage",
-        description: "Token usage for the session.",
-        hasArguments: false,
-    },
-    {
-        id: "tasks",
-        label: "/tasks",
-        description: "Show the session task list.",
-        hasArguments: false,
-    },
-    {
-        id: "agents",
-        label: "/agents",
-        description: "Monitor delegated subagents.",
-        hasArguments: false,
-    },
-    {
-        id: "goal",
-        label: "/goal",
-        description: "Show the session goal.",
-        hasArguments: false,
-    },
-    {
-        id: "ps",
-        label: "/ps",
-        description: "List background terminals.",
-        hasArguments: false,
-    },
-    {
-        id: "abort",
-        label: "/abort",
-        description: "Stop the current run.",
-        hasArguments: false,
-    },
-];
+export function happyAgentComposerCommands(): readonly ComposerCommand[] {
+    const words = t().desktop.slashCommands;
+    return [
+        {
+            id: "usage",
+            label: "/usage",
+            description: words.usage,
+            hasArguments: false,
+        },
+        {
+            id: "tasks",
+            label: "/tasks",
+            description: words.tasks,
+            hasArguments: false,
+        },
+        {
+            id: "agents",
+            label: "/agents",
+            description: words.agents,
+            hasArguments: false,
+        },
+        {
+            id: "goal",
+            label: "/goal",
+            description: words.goal,
+            hasArguments: false,
+        },
+        {
+            id: "ps",
+            label: "/ps",
+            description: words.ps,
+            hasArguments: false,
+        },
+        {
+            id: "abort",
+            label: "/abort",
+            description: words.abort,
+            hasArguments: false,
+        },
+    ];
+}
 
 /** Groups commands ahead of skills while preserving the daemon's order within each group. */
 function composerCommandsProject(
@@ -278,7 +283,7 @@ function composerCommandsProject(
     const skillsProvided = provided.filter((command) => command.kind === "skill");
     return [
         ...commandsProvided,
-        ...happyAgentComposerCommands.filter((command) => !providedIds.has(command.id)),
+        ...happyAgentComposerCommands().filter((command) => !providedIds.has(command.id)),
         ...skillsProvided,
     ];
 }
@@ -3497,7 +3502,7 @@ export function happyAgentWorkspaceStoreCreate(
         list: list.get(),
         conversation,
         conversationDelegated: false,
-        groupAccess: happyAgentGroupAccessRefused(HAPPY_AGENT_GROUP_UNLISTED_REFUSAL),
+        groupAccess: happyAgentGroupAccessRefused(happyAgentGroupUnlistedRefusal()),
         fileTabs,
         recentTabs: client.memory.recentTabsRead(),
         tabOrder,
@@ -4020,7 +4025,7 @@ export function happyAgentWorkspaceStoreCreate(
                 : (listSnapshot.taskDirectory.find((task) => task.id === visitedId) ??
                   listSnapshot.tasksArchived.find((task) => task.id === visitedId));
         const terminalRefusal = client.happyCloud
-            ? HAPPY_CLOUD_NO_TERMINALS
+            ? happyCloudNoTerminals()
             : groupAccess.writeRefusal;
         const layoutOwner = layoutOwnerPreserve(
             snapshotStore.getState().layoutOwner,
@@ -5219,7 +5224,7 @@ export function happyAgentWorkspaceStoreCreate(
                 settle({
                     type: "error",
                     error: happyAgentUserError(
-                        new Error(`${file.path} is no longer among this checkout's changes.`),
+                        new Error(t().desktop.workspace.fileNotChanged({ path: file.path })),
                     ),
                 });
                 continue;
@@ -6109,14 +6114,18 @@ export function happyAgentWorkspaceStoreCreate(
                 if (provided !== undefined) {
                     if (argumentsValue !== undefined && !provided.hasArguments)
                         return Promise.reject(
-                            new Error(`/${commandId} does not accept arguments.`),
+                            new Error(
+                                t().desktop.workspace.commandNoArguments({ command: commandId }),
+                            ),
                         );
                     return writeGuard(openGroupConversationRefusal(), () =>
                         store.slashCommandInvoke(provided, argumentsValue),
                     );
                 }
                 if (argumentsValue !== undefined)
-                    return Promise.reject(new Error(`/${commandId} does not accept arguments.`));
+                    return Promise.reject(
+                        new Error(t().desktop.workspace.commandNoArguments({ command: commandId })),
+                    );
                 switch (commandId) {
                     case "abort":
                         return store.runAbort();
@@ -6131,7 +6140,9 @@ export function happyAgentWorkspaceStoreCreate(
                         panel.activitySelect();
                         return Promise.resolve();
                     default:
-                        return Promise.reject(new Error(`/${commandId} is no longer available.`));
+                        return Promise.reject(
+                            new Error(t().desktop.workspace.commandGone({ command: commandId })),
+                        );
                 }
             });
         if (revision === undefined) void run().catch(() => undefined);
@@ -6179,7 +6190,7 @@ export function happyAgentWorkspaceStoreCreate(
         ).length;
         if (count > HAPPY_CLOUD_MESSAGE_MAX_FILES)
             throw new UserError(
-                `A message can carry at most ${String(HAPPY_CLOUD_MESSAGE_MAX_FILES)} files and images.`,
+                t().desktop.attachments.maxFiles({ count: String(HAPPY_CLOUD_MESSAGE_MAX_FILES) }),
                 "attachment_unsupported",
             );
         for (const attachment of attachments) {
@@ -6196,10 +6207,7 @@ export function happyAgentWorkspaceStoreCreate(
             happyCloudAttachmentValidate({ name, mediaType, size, file });
             const bytes = await new Response(file.stream()).blob();
             if (bytes.size !== size)
-                throw new UserError(
-                    "This attachment changed. Attach it again.",
-                    "attachment_failed",
-                );
+                throw new UserError(t().desktop.attachments.changed, "attachment_failed");
             uploads.push({ name, mediaType, size, file: bytes });
         }
         return uploads;
@@ -6229,7 +6237,9 @@ export function happyAgentWorkspaceStoreCreate(
             ).length;
             if (count > HAPPY_CLOUD_MESSAGE_MAX_FILES)
                 throw new UserError(
-                    `A message can carry at most ${String(HAPPY_CLOUD_MESSAGE_MAX_FILES)} files and images.`,
+                    t().desktop.attachments.maxFiles({
+                        count: String(HAPPY_CLOUD_MESSAGE_MAX_FILES),
+                    }),
                     "attachment_unsupported",
                 );
             const files: HappyCloudFileBlock[] = [];
@@ -6237,7 +6247,7 @@ export function happyAgentWorkspaceStoreCreate(
                 if (attachment.kind !== "workspaceFile") continue;
                 if (sessionId === undefined)
                     throw new UserError(
-                        "Files can be attached only in a Happy Cloud chat that already exists.",
+                        t().desktop.attachments.cloudChatOnly,
                         "attachment_unsupported",
                     );
                 // A large video goes as the smaller copy made of it since it
@@ -6632,7 +6642,7 @@ export function happyAgentWorkspaceStoreCreate(
         const created: ComposerStore = composerStoreCreate(conversationId, {
             capabilities: {
                 shellMode: false,
-                commands: happyAgentComposerCommands,
+                commands: happyAgentComposerCommands(),
                 mentions: true,
             },
             ...(carriedText === undefined ? {} : { text: carriedText }),
@@ -7018,7 +7028,7 @@ export function happyAgentWorkspaceStoreCreate(
         // a terminal is never briefly attributed to the conversation just left.
         panelScopeApply(
             conversationId,
-            client.happyCloud ? HAPPY_CLOUD_NO_TERMINALS : openGroupWorkRefusal(),
+            client.happyCloud ? happyCloudNoTerminals() : openGroupWorkRefusal(),
             conversationId !== undefined && addressedGroupId !== undefined
                 ? layoutOwnerFind(conversationId, addressedGroupId)
                 : undefined,
@@ -7102,7 +7112,7 @@ export function happyAgentWorkspaceStoreCreate(
         sessionId?: HappyAgentSessionId,
     ): string | undefined =>
         groupId === undefined
-            ? HAPPY_AGENT_GROUP_UNLISTED_REFUSAL
+            ? happyAgentGroupUnlistedRefusal()
             : list.groupWriteRefusal(groupId, sessionId);
 
     /**
@@ -7121,7 +7131,7 @@ export function happyAgentWorkspaceStoreCreate(
         groupId: HappyAgentGroupId | undefined,
         sessionId?: HappyAgentSessionId,
     ): string | undefined => {
-        if (groupId === undefined) return HAPPY_AGENT_GROUP_UNLISTED_REFUSAL;
+        if (groupId === undefined) return happyAgentGroupUnlistedRefusal();
         return list.groupConversationRefusal(groupId, sessionId);
     };
 
@@ -7362,7 +7372,7 @@ export function happyAgentWorkspaceStoreCreate(
             if (writeRefusal) return Promise.reject(new Error(writeRefusal));
         }
         const start = groupStartFind(groupId);
-        if (!start) return Promise.reject(new Error("That group is no longer listed."));
+        if (!start) return Promise.reject(new Error(t().desktop.workspace.groupGone));
         const create = selection
             ? { ...start.create, ...selectionCreateFields(selection) }
             : start.create;
@@ -7384,7 +7394,7 @@ export function happyAgentWorkspaceStoreCreate(
                 ? Promise.resolve(list.worktreeSessionStart(start.worktreeId, create))
                 : list.sessionCreate(create);
             return started.then(async (location) => {
-                if (!location) throw new Error("The conversation could not be started.");
+                if (!location) throw new Error(t().desktop.workspace.startFailed);
                 // The next new session starts the way this one did.
                 if (selection) client.models.selectionStarted(selection);
                 const model = activityModel(create);
@@ -7761,9 +7771,7 @@ export function happyAgentWorkspaceStoreCreate(
             try {
                 await creating.queued;
             } catch {
-                throw new UserError(
-                    "This task could not be saved on this device. Check available storage and try again.",
-                );
+                throw new UserError(t().desktop.cloudMessages.taskNotSavedRetry);
             }
             if (
                 disposed ||
@@ -7864,13 +7872,13 @@ export function happyAgentWorkspaceStoreCreate(
         // Thrown rather than returned: a send that resolved here would be
         // taken by its composer as confirmed, and clear the words it holds.
         if (!pending) throw new Error(`No ${kind} is being made.`);
-        if (pending.submitting) throw new Error(`The ${kind} is already being made.`);
+        if (pending.submitting) throw new Error(t().desktop.workspace.alreadyBeingMade({ kind }));
         // Judged before anything is made, as a group's first message is: a
         // file too large to carry, found out once the bot exists, would leave
         // a bot behind that nobody asked for.
         if (message !== undefined) attachmentsValidate(message.attachments);
         if (kind === "task") {
-            if (message === undefined) throw new Error("Write a first message to create a task.");
+            if (message === undefined) throw new Error(t().desktop.workspace.firstMessageNeeded);
             return taskCreateRun(pending, message);
         }
         const name = pending.name.trim();
@@ -8953,7 +8961,7 @@ export function happyAgentWorkspaceStoreCreate(
                     list: list.get(),
                     conversation,
                     conversationDelegated: false,
-                    groupAccess: happyAgentGroupAccessRefused(HAPPY_AGENT_GROUP_UNLISTED_REFUSAL),
+                    groupAccess: happyAgentGroupAccessRefused(happyAgentGroupUnlistedRefusal()),
                     fileTabs,
                     recentTabs: client.memory.recentTabsRead(),
                     tabOrder,
@@ -9339,7 +9347,7 @@ export function happyAgentWorkspaceStoreCreate(
 
         conversationPrefetch: (conversationId) => client.chatPrefetch(conversationId),
         async onboardingConversationOpen(agentId, open, signal) {
-            const timeout = () => new UserError("Happy couldn’t open your conversation.");
+            const timeout = () => new UserError(t().desktop.connection.conversationOpenFailed);
             const wait = <T>(read: () => T | undefined, ms: number, fallback?: T): Promise<T> =>
                 new Promise((resolve, reject) => {
                     const finish = () => {
@@ -9730,7 +9738,7 @@ export function happyAgentWorkspaceStoreCreate(
         },
         async chiefOfStaffDraftAppend(request) {
             const chief = list.get().bots.find((bot) => bot.systemKey === "chief_of_staff");
-            if (!chief) throw new UserError("Chief of Staff is not available on this Happy Agent.");
+            if (!chief) throw new UserError(t().desktop.workspace.noChiefOfStaff);
             const location = {
                 sessionId: chief.conversation.id as HappyAgentSessionId,
                 groupId: chief.workspaceId,
@@ -9858,7 +9866,7 @@ export function happyAgentWorkspaceStoreCreate(
         draftAppend: (sessionId, message) => draftAppendRun(sessionId, message),
         async chatStart(input) {
             const groupId = slotGroupFind(input);
-            if (!groupId) throw new Error("That project or workspace is no longer listed.");
+            if (!groupId) throw new Error(happyAgentGroupUnlistedRefusal());
             const refusal = groupConversationRefusalFind(groupId);
             if (refusal) throw new Error(refusal);
             const start = groupStartFind(groupId);
@@ -9960,7 +9968,7 @@ export function happyAgentWorkspaceStoreCreate(
                 return;
             }
             if (!host) {
-                projectAdd = { pending: false, error: "This window cannot choose a folder." };
+                projectAdd = { pending: false, error: t().desktop.workspace.cannotChooseFolder };
                 recompute();
                 return;
             }
@@ -9976,7 +9984,7 @@ export function happyAgentWorkspaceStoreCreate(
                     // reader is told what did not happen rather than shown them.
                     const path = await host.directoryPick().catch((error: unknown) => {
                         throw new UserError(
-                            "Couldn't open the folder picker. Try again.",
+                            t().desktop.workspace.folderPickerFailed,
                             undefined,
                             error,
                         );
@@ -10041,7 +10049,7 @@ export function happyAgentWorkspaceStoreCreate(
             if (!source) {
                 projectClone = {
                     ...editor,
-                    error: "Enter a GitHub repository as owner/repository or a GitHub URL.",
+                    error: t().desktop.workspace.githubRepoFormat,
                 };
                 recompute();
                 return;
@@ -10653,7 +10661,7 @@ export function happyAgentWorkspaceStoreCreate(
             const tab = fileTabs.find((candidate) => candidate.id === tabId);
             if (!tab || tab.saving || tab.draft === undefined) return;
             const refusal = tab.linked
-                ? HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL
+                ? happyAgentFileLinkReadOnlyRefusal()
                 : groupWorkRefusalFind(tab.groupId);
             if (refusal) throw new Error(refusal);
             const draft = tab.draft;
@@ -11029,7 +11037,7 @@ export function happyAgentWorkspaceStoreCreate(
                 if (botSettings?.botId === open.botId) {
                     botSettings = {
                         ...botSettings,
-                        error: "The picture must be a PNG, JPEG, or WebP image, up to 8 MiB and 25 megapixels.",
+                        error: t().desktop.pictures.botPictureInvalid,
                     };
                     recompute();
                 }
@@ -11049,12 +11057,12 @@ export function happyAgentWorkspaceStoreCreate(
                 botSettings = { ...pending, error: message };
                 recompute();
             };
-            if (name.length === 0) return failed("A bot needs a name.");
+            if (name.length === 0) return failed(t().desktop.workspace.botNeedsName);
             if (
                 new TextEncoder().encode(pending.instructions).byteLength >
                 HAPPY_AGENT_BOT_INSTRUCTIONS_MAX_BYTES
             )
-                return failed("Instructions can be at most 32 KB.");
+                return failed(t().desktop.workspace.instructionsTooLong);
             const update = {
                 ...(name === bot?.name ? {} : { name }),
                 ...(pending.instructions === (bot?.instructions ?? "")
@@ -11349,14 +11357,14 @@ export function happyAgentWorkspaceStoreCreate(
             if (pending.mode === "docker") {
                 const image = pending.image.trim();
                 if (image.length === 0) {
-                    projectSettings = { ...pending, error: "Name the Docker image to run in." };
+                    projectSettings = { ...pending, error: t().desktop.workspace.dockerImageEmpty };
                     recompute();
                     return;
                 }
                 if (/\s/u.test(image)) {
                     projectSettings = {
                         ...pending,
-                        error: "A Docker image name cannot contain spaces.",
+                        error: t().desktop.workspace.dockerImageSpaces,
                     };
                     recompute();
                     return;

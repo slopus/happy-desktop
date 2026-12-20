@@ -7,11 +7,14 @@ import type {
     HappyAgentVaultRowUploads,
     HappyAgentVaultUpload,
 } from "./surfaceVaultTypes.js";
+import { compareText, t } from "happy-desktop-i18n";
 
 type Entries = ReadonlyMap<HappyAgentVaultItemId, HappyAgentVaultItem>;
 
-/** Finder's order for names: case-insensitive, and `file 2` before `file 10`. */
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+/** Finder's order for names, in the window's language: case-insensitive, and `file 2` before `file 10`. */
+function nameOrder(left: string, right: string): number {
+    return compareText(left, right, { numeric: true, sensitivity: "base" });
+}
 
 /** What two names that would collide in one folder share: NFC, lowercased. */
 export function vaultNameKey(name: string): string {
@@ -43,10 +46,8 @@ export function vaultLive(items: Entries): Entries {
 
 function nameCompare(left: HappyAgentVaultItem, right: HappyAgentVaultItem): number {
     return (
-        collator.compare(
-            happyAgentVaultNameShown(left.name),
-            happyAgentVaultNameShown(right.name),
-        ) || (left.id < right.id ? -1 : 1)
+        nameOrder(happyAgentVaultNameShown(left.name), happyAgentVaultNameShown(right.name)) ||
+        (left.id < right.id ? -1 : 1)
     );
 }
 
@@ -150,16 +151,16 @@ export function happyAgentVaultNameProblem(
     shown: string,
     kind: HappyAgentVaultItem["kind"],
 ): string | undefined {
-    if (shown.length === 0) return "Give it a name.";
+    if (shown.length === 0) return t().desktop.vault.nameEmpty;
     if (kind !== "artifact" && happyAgentVaultArtifactNamed(shown))
-        return "A name can’t end in “.artifact”.";
+        return t().desktop.vault.nameArtifactSuffix;
     const name = happyAgentVaultNameStored(shown, kind);
-    if (name === "." || name === "..") return "That name is reserved.";
-    if (/[/\\]/u.test(name)) return "A name can’t hold “/” or “\\”.";
+    if (name === "." || name === "..") return t().desktop.vault.nameReserved;
+    if (/[/\\]/u.test(name)) return t().desktop.vault.nameSlash;
     // eslint-disable-next-line no-control-regex
-    if (/[\u0000-\u001f\u007f]/u.test(name)) return "A name can’t hold control characters.";
+    if (/[\u0000-\u001f\u007f]/u.test(name)) return t().desktop.vault.nameControl;
     if (new TextEncoder().encode(name.normalize("NFC")).length > 255)
-        return "That name is too long.";
+        return t().desktop.vault.nameTooLong;
     return undefined;
 }
 
@@ -192,7 +193,7 @@ function rowKind(row: HappyAgentVaultRow): HappyAgentVaultItem["kind"] {
 function rowCompare(left: HappyAgentVaultRow, right: HappyAgentVaultRow): number {
     return (
         Number(rowKind(right) === "folder") - Number(rowKind(left) === "folder") ||
-        collator.compare(
+        nameOrder(
             happyAgentVaultNameShown(rowName(left)),
             happyAgentVaultNameShown(rowName(right)),
         ) ||

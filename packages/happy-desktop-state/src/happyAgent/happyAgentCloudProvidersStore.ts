@@ -28,6 +28,7 @@ import {
     HappyCloudRequestRefusal,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** What is being added, and how. */
 export type HappyAgentCloudProviderAddFlow =
@@ -372,7 +373,7 @@ export function happyAgentCloudProviderAddOptions(
     const first: HappyAgentCloudProviderAddOption =
         to === "team"
             ? { connectionId: team, name: listed(team)?.name ?? teamConnectionName(flow) }
-            : { connectionId: "private", name: "My account" };
+            : { connectionId: "private", name: t().desktop.cloudProviders.myAccount };
     if (happyAgentCloudProviderAddTeamOnly(flow)) return [first];
     return [
         first,
@@ -829,7 +830,9 @@ export function happyAgentCloudProvidersStoreCreate(
         }
         if (operation.status === "succeeded") {
             signIn = undefined;
-            const connected = `${signInWord(cli)} connected`;
+            const connected = t().desktop.cloudProviders.providerConnected({
+                provider: signInWord(cli),
+            });
             const label = started.label;
             if (label === "" || operation.credentialId === null) {
                 addDone(add, connected);
@@ -840,7 +843,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 .credentialLabelUpdate(started.connectionId, operation.credentialId, label)
                 .then(
                     () => connected,
-                    () => `${connected}, but its name wasn't saved`,
+                    () => t().desktop.cloudProviders.nameNotSaved({ done: connected }),
                 )
                 .then((done) => {
                     const open = store.getState().add;
@@ -854,10 +857,13 @@ export function happyAgentCloudProvidersStoreCreate(
             addSet({
                 ...addFresh(add),
                 error: {
-                    title: code === "expired" ? "Code expired" : "Sign-in failed",
+                    title:
+                        code === "expired"
+                            ? t().desktop.cloudProviders.codeExpired
+                            : t().desktop.cloudProviders.signInFailed,
                     message:
                         operation.error?.message ||
-                        `${signInWord(cli)} didn't accept the sign-in. Try again.`,
+                        t().desktop.cloudProviders.signInRejected({ provider: signInWord(cli) }),
                 },
             });
             return;
@@ -986,7 +992,7 @@ export function happyAgentCloudProvidersStoreCreate(
                     addUpdate({
                         phase: "waiting",
                         error: {
-                            title: "Sign-in failed",
+                            title: t().desktop.cloudProviders.signInFailed,
                             message: happyAgentUserError(error).message,
                         },
                     });
@@ -1085,12 +1091,13 @@ export function happyAgentCloudProvidersStoreCreate(
             .then(
                 ({ duplicate }) => {
                     const open = store.getState().add;
-                    if (!disposed && open) addDone(open, duplicate ? "Already added" : done);
+                    if (!disposed && open)
+                        addDone(open, duplicate ? t().desktop.cloudProviders.alreadyAdded : done);
                 },
                 (error: unknown) => {
                     if (disposed) return;
                     addFailed(
-                        creating ? "Couldn't create the provider" : failed,
+                        creating ? t().desktop.cloudProviders.createFailed : failed,
                         error,
                         endpoint !== "" && happyCloudCredentialCheckOf(error) === "endpoint_models"
                             ? {
@@ -1494,8 +1501,8 @@ export function happyAgentCloudProvidersStoreCreate(
                 { vendor: flow.vendor, kind: "api_key" },
                 secret,
                 `${KEY_VENDOR_NAMES[flow.vendor]} API key`,
-                "API key added",
-                "Couldn't add the key",
+                t().desktop.cloudProviders.keyAdded,
+                t().desktop.cloudProviders.keyAddFailed,
                 routed ? () => deps.api.bedrockRegionSave(routed) : undefined,
                 options?.headers,
             );
@@ -1511,8 +1518,8 @@ export function happyAgentCloudProvidersStoreCreate(
                 { vendor: "bedrock", kind: "aws_keys" },
                 JSON.stringify({ accessKeyId, secretAccessKey, ...(region ? { region } : {}) }),
                 "AWS access keys",
-                "Access keys added",
-                "Couldn't add the keys",
+                t().desktop.cloudProviders.accessKeysAdded,
+                t().desktop.cloudProviders.accessKeysAddFailed,
             );
         },
         setupTokenSubmit(token) {
@@ -1522,8 +1529,8 @@ export function happyAgentCloudProvidersStoreCreate(
                 { vendor: "claude-code", kind: "oauth_token" },
                 token,
                 "Claude (setup token)",
-                "Claude connected",
-                "Couldn't add the token",
+                t().desktop.cloudProviders.claudeConnected,
+                t().desktop.cloudProviders.tokenAddFailed,
             );
         },
         signInStart() {
@@ -1578,13 +1585,13 @@ export function happyAgentCloudProvidersStoreCreate(
                     (error: unknown) => {
                         if (disposed) return;
                         if (creating) {
-                            addFailed("Couldn't create the provider", error);
+                            addFailed(t().desktop.cloudProviders.createFailed, error);
                             return;
                         }
                         if (signIn !== started) return;
                         signIn = undefined;
                         listenerClose();
-                        addFailed("Sign-in failed", error);
+                        addFailed(t().desktop.cloudProviders.signInFailed, error);
                     },
                 );
         },
@@ -1605,7 +1612,7 @@ export function happyAgentCloudProvidersStoreCreate(
                     addUpdate({
                         phase: "waiting",
                         error: {
-                            title: "Sign-in failed",
+                            title: t().desktop.cloudProviders.signInFailed,
                             message: happyAgentUserError(error).message,
                         },
                     });
@@ -1650,7 +1657,7 @@ export function happyAgentCloudProvidersStoreCreate(
             ) {
                 detailRun(
                     [() => deps.api.credentialRemove(connectionId, credentialId)],
-                    () => "Not removed",
+                    () => t().desktop.cloudProviders.notRemoved,
                 );
                 return;
             }
@@ -1774,7 +1781,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 trimmed === "" || trimmed === connection.name
                     ? []
                     : [() => deps.api.connectionRename(connection.id, trimmed)],
-                () => "Not renamed",
+                () => t().desktop.cloudProviders.notRenamed,
             );
         },
         credentialLabelSave(label) {
@@ -1786,7 +1793,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 trimmed === "" || trimmed === credential.label
                     ? []
                     : [() => deps.api.credentialLabelUpdate(connection.id, credential.id, trimmed)],
-                () => "Not renamed",
+                () => t().desktop.cloudProviders.notRenamed,
             );
         },
         credentialSecretSave(secret) {
@@ -1805,7 +1812,7 @@ export function happyAgentCloudProvidersStoreCreate(
                                 secret: typed,
                             }),
                     ],
-                    () => "Not replaced",
+                    () => t().desktop.cloudProviders.notReplaced,
                 );
                 return;
             }
@@ -1835,7 +1842,10 @@ export function happyAgentCloudProvidersStoreCreate(
                             ? Promise.resolve()
                             : deps.api.credentialRemove(connection.id, credential.id),
                 ],
-                (saved) => (saved > 0 ? "Partly replaced" : "Not replaced"),
+                (saved) =>
+                    saved > 0
+                        ? t().desktop.cloudProviders.partlyReplaced
+                        : t().desktop.cloudProviders.notReplaced,
             );
         },
         credentialConnectionOpen(credentialId) {
@@ -1886,7 +1896,7 @@ export function happyAgentCloudProvidersStoreCreate(
                                         },
                               ),
                       ],
-                () => "Connection not changed",
+                () => t().desktop.cloudProviders.connectionNotChanged,
             );
         },
         [Symbol.dispose]() {

@@ -23,6 +23,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Who a person may create a secret for: `me` is the reader's own secret,
@@ -647,7 +648,7 @@ export function happyAgentClusterSecretsStoreCreate(
 
     /** Runs one change, then reads the list again whatever its outcome. */
     const mutate = async <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> => {
-        if (disposed) throw new UserError("The secrets store is no longer available.");
+        if (disposed) throw new UserError(t().desktop.secrets.storeUnavailable);
         const controller = new AbortController();
         mutations.add(controller);
         try {
@@ -708,7 +709,7 @@ export function happyAgentClusterSecretsStoreCreate(
             }
             if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
                 secretForget(secretId);
-                throw new UserError("This secret no longer exists.", "not_found", error);
+                throw new UserError(t().desktop.secrets.gone, "not_found", error);
             }
             throw happyAgentUserError(error);
         }
@@ -785,7 +786,7 @@ export function happyAgentClusterSecretsStoreCreate(
                         throw conflictAdopt(error);
                     if (error instanceof HappyAgentApiError && error.status === 404) {
                         secretForget(secretId);
-                        throw new UserError("This secret no longer exists.", "not_found", error);
+                        throw new UserError(t().desktop.secrets.gone, "not_found", error);
                     }
                     throw happyAgentUserError(error);
                 }
@@ -836,13 +837,13 @@ export function happyAgentClusterSecretsStoreCreate(
                     }
                     if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
                         secretForget(secretId);
-                        throw new UserError("This secret no longer exists.", "not_found", error);
+                        throw new UserError(t().desktop.secrets.gone, "not_found", error);
                     }
                     throw happyAgentUserError(error);
                 }
             }),
         async secretCodeRead(secretId) {
-            if (disposed) throw new UserError("The secrets store is no longer available.");
+            if (disposed) throw new UserError(t().desktop.secrets.storeUnavailable);
             let answer: unknown;
             try {
                 answer = await deps.request(
@@ -851,18 +852,11 @@ export function happyAgentClusterSecretsStoreCreate(
                 );
             } catch (error) {
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404)
-                    throw new UserError(
-                        "This secret is gone, or this server can’t make 2FA codes yet.",
-                        "not_found",
-                        error,
-                    );
+                    throw new UserError(t().desktop.secrets.noTwoFactor, "not_found", error);
                 throw happyAgentUserError(error);
             }
             const code = happyAgentClusterSecretCodeRead(answer, now());
-            if (code === undefined)
-                throw new UserError(
-                    "Happy couldn’t read the code from the server. Update Happy and try again.",
-                );
+            if (code === undefined) throw new UserError(t().desktop.secrets.codeUnreadable);
             return code;
         },
         [Symbol.dispose]() {
@@ -1133,10 +1127,10 @@ const UNAVAILABLE: HappyAgentClusterSecretsSnapshot = {
 export const happyAgentClusterSecretsStoreNoop: HappyAgentClusterSecretsStore = {
     get: () => UNAVAILABLE,
     subscribe: () => () => undefined,
-    secretCreate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
-    secretUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
-    secretDelete: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
-    secretOwnerChange: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
-    secretCodeRead: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    secretCreate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    secretUpdate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    secretDelete: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    secretOwnerChange: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    secretCodeRead: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     [Symbol.dispose]: () => undefined,
 };

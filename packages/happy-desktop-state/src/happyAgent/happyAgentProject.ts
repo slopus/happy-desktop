@@ -12,14 +12,19 @@ import type {
     HappyAgentServiceTierChoice,
     HappyAgentThinkingLevel,
 } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 type ProviderModel = DaemonConfig["providers"][string]["models"][number];
 
-/** What a speed named only by its ID is called, slowest to fastest. */
-const SERVICE_TIER_LABELS: ReadonlyMap<string, string> = new Map([
-    ["priority", "Fast"],
-    ["ultrafast", "Ultrafast"],
-]);
+/** The IDs of the speeds Happy names itself, slowest to fastest. */
+const SERVICE_TIER_IDS: readonly string[] = ["priority", "ultrafast"];
+
+/** What a speed named only by its ID is called. */
+function serviceTierLabel(id: string): string | undefined {
+    if (id === "priority") return t().desktop.serviceTier.fast;
+    if (id === "ultrafast") return t().desktop.serviceTier.ultrafast;
+    return undefined;
+}
 
 /**
  * The speed menu for the faster tiers an account serves, which the server
@@ -33,24 +38,24 @@ export function happyAgentServiceTierChoices(
 ): readonly HappyAgentServiceTierChoice[] {
     if (tiers === undefined) return [];
     const faster = [
-        ...[...SERVICE_TIER_LABELS.keys()].filter((id) => tiers.includes(id)),
+        ...SERVICE_TIER_IDS.filter((id) => tiers.includes(id)),
         ...named.flatMap((option) =>
-            option.id !== null && !SERVICE_TIER_LABELS.has(option.id) && tiers.includes(option.id)
+            option.id !== null && !SERVICE_TIER_IDS.includes(option.id) && tiers.includes(option.id)
                 ? [option.id]
                 : [],
         ),
     ].map(
         (id): HappyAgentServiceTierChoice => ({
             id,
-            label:
-                named.find((option) => option.id === id)?.label ??
-                SERVICE_TIER_LABELS.get(id) ??
-                id,
+            label: named.find((option) => option.id === id)?.label ?? serviceTierLabel(id) ?? id,
         }),
     );
     if (faster.length === 0) return [];
     return [
-        named.find((option) => option.id === null) ?? { id: null, label: "Regular" },
+        named.find((option) => option.id === null) ?? {
+            id: null,
+            label: t().desktop.serviceTier.regular,
+        },
         ...faster,
     ];
 }

@@ -1,11 +1,12 @@
 import {
-    HAPPY_CLOUD_NETWORK_FAILED,
+    happyCloudNetworkFailed,
     happyCloudWebPathParse,
     type HappyCloudWebLinkTarget,
 } from "happy-desktop-state";
 import { CLOUD_WEB_PICKER_URL, cloudWebLogoutNext } from "./cloudWebLogout";
 import { cloudWebOrigins } from "./cloudWebOrigins";
 import { cloudWebLocked, cloudWebRefreshCreate, cloudWebStorageErase } from "./cloudWebRefresh";
+import { t } from "happy-desktop-i18n";
 
 export { CLOUD_WEB_PICKER_URL };
 
@@ -89,7 +90,7 @@ export async function cloudWebPasswordSignIn(
             body: JSON.stringify({ login, password }),
         });
     } catch {
-        return HAPPY_CLOUD_NETWORK_FAILED;
+        return happyCloudNetworkFailed();
     }
     if (response.ok) {
         window.location.reload();
@@ -98,7 +99,7 @@ export async function cloudWebPasswordSignIn(
     const body = (await response.json().catch(() => undefined)) as
         | { readonly error?: unknown }
         | undefined;
-    return typeof body?.error === "string" ? body.error : "Signing in didn't work.";
+    return typeof body?.error === "string" ? body.error : t().desktop.cloud.signInFailed;
 }
 
 /**

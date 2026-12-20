@@ -21,6 +21,7 @@ import {
     type ThemePlatform,
     type ThemeSettings,
 } from "./themeLibrary.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * The person's themes on one server, kept as their own user settings so the
@@ -84,10 +85,10 @@ function settingsParse(value: unknown): ThemeSettings {
 }
 
 function choiceLabel(choice: ThemeChoice, library: readonly LibraryTheme[]): string {
-    if (choice === "system") return "System";
-    if (choice === "light") return "Light";
-    if (choice === "dark") return "Dark";
-    return themeOfChoice(choice, library)?.name ?? "System";
+    if (choice === "system") return t().desktop.theme.system;
+    if (choice === "light") return t().desktop.theme.light;
+    if (choice === "dark") return t().desktop.theme.dark;
+    return themeOfChoice(choice, library)?.name ?? t().desktop.theme.system;
 }
 
 /**

@@ -13,6 +13,7 @@ import {
     type HappyAgentDirectoryEntry,
     type HappyAgentDirectoryStore,
 } from "./happyAgentDirectoryStore";
+import { t } from "happy-desktop-i18n";
 
 /** How long a finished update stays on its card before it clears itself. */
 const DONE_VISIBLE_MS = 3_000;
@@ -141,7 +142,7 @@ export function desktopAgentUpdateStoreCreate(input: {
             if (drainOf !== undefined) drainFinished = drainOf;
             lost = {
                 failedAt: "reconnecting",
-                message: "Happy Agent did not come back within a minute of stopping.",
+                message: t().desktop.agentUpdate.cameBackLate,
             };
             expanded = true;
             reconcile();
@@ -288,7 +289,10 @@ export function desktopAgentUpdateStoreCreate(input: {
         if (target !== null && entry.version !== target) {
             lost = {
                 failedAt: "starting",
-                message: `Happy Agent came back on version ${entry.version ?? "unknown"}, not ${target}.`,
+                message: t().desktop.agentUpdate.cameBackOnVersion({
+                    version: entry.version ?? t().desktop.agentUpdate.unknownVersion,
+                    target,
+                }),
             };
             expanded = true;
             return lostProject(lost);

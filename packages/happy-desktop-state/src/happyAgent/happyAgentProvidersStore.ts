@@ -15,6 +15,7 @@ import {
 import { happyAgentModelCatalogProject } from "./happyAgentProject.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 import type { HappyAgentModelCatalog, HappyAgentModelProvider } from "./happyAgentTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * One provider as the Providers category reads it: what the daemon says it
@@ -494,7 +495,8 @@ export function happyAgentProvidersStoreCreate(
         },
         credentialAdd(providerId, input) {
             const api = deps.credentials;
-            if (disposed || !api) return Promise.reject(happyAgentUserError("Not available here."));
+            if (disposed || !api)
+                return Promise.reject(happyAgentUserError(t().desktop.general.notAvailableHere));
             return api.credentialAdd(providerId, input).then(reread, (error: unknown) => {
                 throw happyAgentUserError(error);
             });
@@ -647,7 +649,7 @@ export const happyAgentProvidersStoreNoop: HappyAgentProvidersStore = {
     providerEnabledUpdate: () => undefined,
     providerDetailOpen: () => undefined,
     providerDetailClose: () => undefined,
-    credentialAdd: () => Promise.reject(new Error("Not available here.")),
+    credentialAdd: () => Promise.reject(new Error(t().desktop.general.notAvailableHere)),
     credentialEnabledUpdate: () => undefined,
     credentialRemove: () => undefined,
     customProviderCreateOpen: () => undefined,

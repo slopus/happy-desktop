@@ -22,6 +22,7 @@ import {
     type PipelineRunEntry,
     type PipelineVersion,
 } from "./pipelineTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The pipeline's runs, newest first, as far as they have been paged in. */
 export interface PipelineRuns {
@@ -132,8 +133,7 @@ export function pipelineStoreCreate(deps: {
             }
             if (disposed) return;
             const detail = pipelineDetailRead(detailAnswer);
-            if (!detail)
-                throw new UserError("Happy Cloud answered with a pipeline this app cannot read.");
+            if (!detail) throw new UserError(t().desktop.pipelines.pipelineUnreadable);
             const current = store.getState();
             const definitions = new Map(current.definitions);
             const head = detail.pipeline.head.number;

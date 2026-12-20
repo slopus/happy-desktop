@@ -7,6 +7,7 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Who a computer is for, chosen when it is added and never changed: the whole
@@ -352,16 +353,14 @@ function concurrencyParse(
     if (!draft.limited) {
         return max === null
             ? 0
-            : new UserError(
-                  `This computer's operator set a ceiling of ${String(max)} agents at once, so it needs a limit.`,
-              );
+            : new UserError(t().desktop.compute.ceilingNeedsLimit({ max: String(max) }));
     }
     const value = concurrencyLimitOf(draft.concurrency, max);
     if (value !== undefined) return value;
     return new UserError(
         max === null
-            ? "The limit is a whole number of agents, 1 or more."
-            : `The limit is a whole number of agents from 1 to ${String(max)}.`,
+            ? t().desktop.compute.limitWhole
+            : t().desktop.compute.limitRange({ max: String(max) }),
     );
 }
 
@@ -789,9 +788,7 @@ export function happyAgentComputeStoreCreate(deps: {
                                 : {
                                       step: "failed",
                                       draft: add.draft,
-                                      error: new UserError(
-                                          "Happy Cloud didn't send an install command.",
-                                      ),
+                                      error: new UserError(t().desktop.compute.noInstallCommand),
                                   },
                         );
                     },
@@ -856,7 +853,7 @@ export function happyAgentComputeStoreCreate(deps: {
             };
             const name = detail.draft.name.trim();
             if (name === "") {
-                refuse(new UserError("Give the computer a name."));
+                refuse(new UserError(t().desktop.compute.nameEmpty));
                 return;
             }
             const description = detail.draft.description.trim();
@@ -984,7 +981,7 @@ export function happyAgentComputeStoreCreate(deps: {
                     const status =
                         error instanceof HappyCloudRequestRefusal ? error.status : undefined;
                     if (status === 404) {
-                        forget(`${machine.name} was already deleted.`);
+                        forget(t().desktop.compute.alreadyDeleted({ name: machine.name }));
                         return;
                     }
                     set({
@@ -993,7 +990,7 @@ export function happyAgentComputeStoreCreate(deps: {
                             step: "failed",
                             error:
                                 status === 403
-                                    ? new UserError("You can't delete this computer.", "forbidden")
+                                    ? new UserError(t().desktop.compute.cantDelete, "forbidden")
                                     : happyAgentUserError(error),
                         },
                     });

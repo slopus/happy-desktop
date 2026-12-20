@@ -22,6 +22,7 @@ import {
     type HappyAgentViewerTargetKey,
     type HappyAgentViewerTier,
 } from "./viewersList.js";
+import { t } from "happy-desktop-i18n";
 
 /** How often a window says again what it views; the server forgets a stream after 30 s. */
 export const VIEWERS_HEARTBEAT_MS = 15_000;
@@ -461,7 +462,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
                 : { name: member.name, imageUrl: member.imageUrl };
         const person = people.get(userId);
         return {
-            name: person?.name ?? "Someone",
+            name: person?.name ?? t().desktop.artifactLabels.someone,
             ...(person?.photo ? { imageUrl: person.photo.url } : {}),
         };
     };

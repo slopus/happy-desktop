@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { HappyAgentSurfaceType } from "../../surfaces/surfaceTypes.js";
 import { type MessageAudience, type UserError } from "../../types.js";
+import { t } from "happy-desktop-i18n";
 
 /** One slash command a composer may offer while the draft begins with `/`. */
 export interface ComposerCommand {
@@ -153,11 +154,11 @@ export function composerQuoteOf(
  * the Quote control, or nothing when it takes them.
  */
 export function composerQuoteRefusal(snapshot: ComposerSnapshot): string | undefined {
-    if (snapshot.submission.status === "pending") return "Wait until this message is sent";
-    if (snapshot.voiceDraft) return "A voice draft is sent without quotes";
+    if (snapshot.submission.status === "pending") return t().desktop.composer.quoteWaitSent;
+    if (snapshot.voiceDraft) return t().desktop.composer.quoteVoiceDraft;
     return snapshot.attachments.filter((attachment) => attachment.kind === "messageQuote").length >=
         COMPOSER_QUOTE_MAX_COUNT
-        ? `A message can carry at most ${String(COMPOSER_QUOTE_MAX_COUNT)} quotes`
+        ? t().desktop.composer.quoteMax({ count: String(COMPOSER_QUOTE_MAX_COUNT) })
         : undefined;
 }
 

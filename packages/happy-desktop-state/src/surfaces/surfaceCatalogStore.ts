@@ -33,6 +33,7 @@ import {
     type HappyAgentSurfaceType,
     type HappyAgentSurfacesAvailability,
 } from "./surfaceTypes.js";
+import { t } from "happy-desktop-i18n";
 
 /** The events that can change what a reference Surface resolves to. */
 const TARGET_EVENT_TYPES = [
@@ -310,10 +311,7 @@ export const happyAgentSurfaceCatalogStoreNoop: HappyAgentSurfaceCatalogStore = 
     createOpen: () => undefined,
     createClose: () => undefined,
     surfaceCreate: () => undefined,
-    chatOpen: () =>
-        Promise.reject(
-            new UserError("This Happy Agent has no shared documents, todo lists or calendars."),
-        ),
+    chatOpen: () => Promise.reject(new UserError(t().desktop.surfaces.noSharedSurfaces)),
     chatOpenCancel: () => undefined,
     surfaceWidthUpdate: () => undefined,
     [Symbol.dispose]: () => undefined,
@@ -367,31 +365,9 @@ function createRefusal(
     // A daemon from before a type turns down a well-formed request for it as
     // invalid; only a picture could make one otherwise invalid.
     if (error.status === 400 && !image)
-        return new UserError(
-            `This Happy Agent can’t make ${CREATE_NOUNS[kind]} yet.`,
-            undefined,
-            error,
-        );
+        return new UserError(t().desktop.surfaces.cantCreate({ kind }), undefined, error);
     return happyAgentUserError(error);
 }
-
-const CREATE_NOUNS = {
-    system_monitor: "System Monitors",
-    vault: "vaults",
-} as const satisfies Record<HappyAgentSurfaceCreateKind, string>;
-
-/** One Surface of each kind, as the reader calls it. */
-const KIND_NOUNS = {
-    system_monitor: "system monitor",
-    chat: "chat",
-    vault: "vault",
-    artifact: "artifact",
-    bot: "bot",
-    task: "task",
-} as const satisfies Record<
-    HappyAgentSurfaceCreateKind | HappyAgentSurfaceReferenceKind | "chat",
-    string
->;
 
 /** Why a Surface's chat could not be opened, in words for the reader. */
 function chatRefusal(
@@ -400,12 +376,12 @@ function chatRefusal(
 ): UserError {
     // A daemon from before Surface chats has no such route at all.
     if (error.status === 404 || error.status === 405)
-        return new UserError("This Happy Agent can’t keep shared chats yet.", undefined, error);
+        return new UserError(t().desktop.surfaces.noSharedChats, undefined, error);
     if (error.status === 409)
         return new UserError(
             type === undefined || type.kind === "unsupported"
-                ? "This can’t have a chat."
-                : `This ${KIND_NOUNS[type.kind]} can’t have a chat.`,
+                ? t().desktop.surfaces.cantHaveChat
+                : t().desktop.surfaces.kindCantHaveChat({ kind: type.kind }),
             undefined,
             error,
         );
@@ -1309,10 +1285,11 @@ export function happyAgentSurfaceCatalogStoreCreate(
             if (found !== undefined) return Promise.resolve(found);
             const running = chatOpenings.get(surfaceId);
             if (running !== undefined) return running.answer;
-            if (disposed) return Promise.reject(new UserError("This connection has closed."));
+            if (disposed)
+                return Promise.reject(new UserError(t().desktop.surfaces.connectionClosed));
             const abort = new AbortController();
             const stopped = (): boolean => disposed || abort.signal.aborted;
-            const cancelled = (): UserError => new UserError("The chat was not opened.");
+            const cancelled = (): UserError => new UserError(t().desktop.surfaces.chatNotOpened);
             // One idempotency key for every attempt; the Surface already makes it once.
             const mutationId = idCreate();
             const making = creates.find((create) => create.surfaceId === surfaceId);
@@ -1320,7 +1297,9 @@ export function happyAgentSurfaceCatalogStoreCreate(
                 // A Surface still being made has no chat to ask for until it exists.
                 if (making !== undefined)
                     await making.created.catch(() => {
-                        throw new UserError(`This ${KIND_NOUNS[making.kind]} was not made.`);
+                        throw new UserError(
+                            t().desktop.surfaces.kindNotMade({ kind: making.kind }),
+                        );
                     });
                 let delay = 1_000;
                 for (;;) {

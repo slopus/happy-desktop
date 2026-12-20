@@ -2,6 +2,7 @@ declare const __HAPPY_ALLOW_SOURCE_AGENT__: boolean | undefined;
 
 import type { DaemonVersion } from "happy-desktop-client";
 import type { ServerCompatibility } from "./types.js";
+import { t } from "happy-desktop-i18n";
 
 // Desktop requires runners (protocol 26). Keep this product minimum independent
 // of the SDK's newest protocol: additive features must not raise the global gate.
@@ -91,10 +92,13 @@ export function serverCompatibility(
 export function describeServerCompatibility(compatibility: ServerCompatibility): string {
     if (compatibility.status === "server_outdated") {
         if (compatibility.serverProtocolVersion < compatibility.minimumSupportedProtocolVersion)
-            return `Happy Agent on this machine is version ${compatibility.serverVersion}, but this build of Happy requires a more recent version.`;
-        return `Happy Agent on this machine is version ${compatibility.serverVersion}, but this build of Happy needs at least version ${compatibility.minimumSupportedVersion}.`;
+            return t().desktop.compatibility.outdated({ version: compatibility.serverVersion });
+        return t().desktop.compatibility.outdatedMinimum({
+            version: compatibility.serverVersion,
+            minimum: compatibility.minimumSupportedVersion,
+        });
     }
     return compatibility.status === "compatible"
-        ? "The Happy Agent server is compatible."
-        : "The Happy Agent server compatibility check is still in progress.";
+        ? t().desktop.compatibility.compatible
+        : t().desktop.compatibility.checking;
 }

@@ -8,6 +8,7 @@ import {
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentClusterSecretRead } from "./happyAgentClusterSecretsStore.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { t } from "happy-desktop-i18n";
 
 /** What an access check found. `ok` is `null` for SSH, which the first checkout proves. */
 export interface HappyAgentRepositoryCheck {
@@ -168,7 +169,7 @@ function credentialRefusal(error: unknown, credentialId: unknown): UserError {
         error.status === 403
     )
         return new UserError(
-            "Your role can't use this credential. Pick another, or ask whoever manages it in Settings › Secrets to let your role use it.",
+            t().desktop.repositories.credentialForbidden,
             "credential_forbidden",
             error,
         );
@@ -489,7 +490,7 @@ export function happyAgentRepositoriesStoreCreate(deps: {
                         error:
                             refused.code === "stale" || refused.code === "version_mismatch"
                                 ? new UserError(
-                                      "Someone changed this repository just now. Look again, then retry.",
+                                      t().desktop.repositories.changedMeanwhile,
                                       refused.code,
                                   )
                                 : refused,

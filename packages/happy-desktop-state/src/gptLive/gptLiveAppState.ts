@@ -243,6 +243,7 @@ export function gptLiveAppStateRead(source: GptLiveDesktopSource): GptLiveAppSta
             focused = focusOf(connectionId, workspace, server);
     }
     const appState = {
+        // eslint-disable-next-line happy-i18n/no-fixed-locale -- reads the machine's time zone; nothing is formatted.
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         servers,
         focused,

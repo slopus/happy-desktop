@@ -122,6 +122,7 @@ export function happyAgentDailyUsageStoreCreate(deps: {
     function load(): void {
         if (disposed || unsupported || reading || listeners.size === 0) return;
         reading = true;
+        // eslint-disable-next-line happy-i18n/no-fixed-locale -- reads the machine's time zone; nothing is formatted.
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
         void deps.read(HAPPY_AGENT_DAILY_USAGE_DAYS, tz).then(
             (answer) => {
