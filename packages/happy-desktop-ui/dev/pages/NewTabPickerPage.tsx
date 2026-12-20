@@ -1,0 +1,423 @@
+import type { ComposerSnapshot } from "happy-desktop-state";
+import { useState, type ReactNode } from "react";
+import { ComposerModelControl } from "../../src/ComposerModelControl";
+import { ComposerFooterBar, ConversationDock } from "../../src/ConversationDock";
+import { ConversationView } from "../../src/ConversationView";
+import { HappyAgentCreateTaskPage } from "../../src/HappyAgentCreateTaskPage";
+import { HappyAgentSessionControls } from "../../src/HappyAgentSessionControls";
+import {
+    NewTabComposerTarget,
+    NewTabPicker,
+    type NewTabFinderProps,
+    type NewTabFinderRow,
+    type NewTabGoTo,
+    type NewTabKind,
+    type NewTabPickerProps,
+} from "../../src/NewTabPicker";
+import { ThemeScope, type ThemeMode } from "../../src/ThemeScope";
+import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
+import { ComponentPage, DimensionRule, Specimen } from "../kit";
+import { happyAgentMenus } from "./happyAgentChatFixtures";
+import { HOME_CARDS } from "./homeCardsFixtures";
+
+/** The component plan this page documents. The selector and the page header read the same value. */
+export const componentNumber = "C-415";
+
+const noop = () => undefined;
+
+const GO_TO: readonly NewTabGoTo[] = [
+    {
+        id: "spaces",
+        animation: "magic-wand",
+        label: "Spaces",
+        detail: "Build and open apps",
+        icon: "space",
+        onOpen: noop,
+    },
+    {
+        id: "plugins",
+        animation: "sparkles",
+        label: "Plugins",
+        detail: "Add tools and skills",
+        icon: "plugin",
+        onOpen: noop,
+    },
+    {
+        id: "automations",
+        animation: "owl",
+        label: "Automations",
+        detail: "Run on a schedule",
+        icon: "zap",
+        onOpen: noop,
+    },
+];
+
+const CHANNELS: readonly NewTabFinderRow[] = [
+    {
+        id: "releases",
+        label: "#releases",
+        detail: "Desktop and mobile builds",
+        icon: "hash",
+        unread: 3,
+    },
+    { id: "support", label: "#support", detail: "Customer questions", icon: "hash" },
+    { id: "cluster-ops", label: "#cluster-ops", icon: "hash", unread: 12, mentioned: true },
+    { id: "design-reviews", label: "#design-reviews", detail: "Fridays at 11", icon: "hash" },
+    { id: "general", label: "#general", icon: "hash" },
+];
+
+const PEOPLE: readonly NewTabFinderRow[] = [
+    { id: "kirill", label: "Kirill", avatar: { initials: "K", seed: "kirill" }, unread: 1 },
+    { id: "kirill-anna", label: "Kirill, Anna", avatar: { initials: "KA", seed: "kirill-anna" } },
+    { id: "steve", label: "Steve", avatar: { initials: "S", seed: "steve" } },
+    { id: "anna", label: "Anna", avatar: { initials: "A", seed: "anna" } },
+];
+
+function channelFinder(query: string, selectedId?: string): NewTabFinderProps {
+    const typed = query.trim().toLowerCase();
+    const rows = typed ? CHANNELS.filter((row) => row.label.includes(typed)) : CHANNELS;
+    const exact = rows.some((row) => row.label === `#${typed}`);
+    return {
+        query,
+        onQueryChange: noop,
+        placeholder: "Find a channel or type a new name…",
+        action: typed
+            ? exact
+                ? undefined
+                : { label: `Create #${typed}`, icon: "plus", onSelect: noop }
+            : { label: "New channel", icon: "plus", onSelect: noop },
+        ...(typed ? {} : { heading: "Recent" }),
+        rows,
+        ...(selectedId ? { selectedId } : {}),
+        onRowSelect: noop,
+        empty: "You aren’t in any channels yet.",
+    };
+}
+
+function dmFinder(query: string, selectedId?: string): NewTabFinderProps {
+    const typed = query.trim().toLowerCase();
+    return {
+        query,
+        onQueryChange: noop,
+        placeholder: "Find a person…",
+        ...(typed ? {} : { action: { label: "New group DM", icon: "users", onSelect: noop } }),
+        ...(typed ? {} : { heading: "Recent" }),
+        rows: typed ? PEOPLE.filter((row) => row.label.toLowerCase().includes(typed)) : PEOPLE,
+        ...(selectedId ? { selectedId } : {}),
+        onRowSelect: noop,
+        empty: "No one matches.",
+    };
+}
+
+function composerWith(text: string): ComposerSnapshot {
+    return {
+        agentUserIds: [],
+        attachments: [],
+        capabilities: { commands: [], mentions: false, shellMode: false },
+        focused: false,
+        mentionCandidates: [],
+        revision: 0,
+        scopeId: "new-tab",
+        submission: { status: "idle" },
+        text,
+    };
+}
+
+type Target = { readonly value?: string; readonly isNew?: boolean };
+
+/**
+ * The New Tab as the app shows it: a draft thread's empty content over its
+ * composer. On Channel and DM the footer names where the message goes and the
+ * model picker steps aside; the composer keeps its box either way.
+ */
+function newTabScreen(
+    picker: Omit<NewTabPickerProps, "threadExtra">,
+    target: Target,
+    homeCards = true,
+) {
+    const thread = picker.kind === "thread";
+    return (
+        <ConversationView
+            dock={
+                <ConversationDock
+                    composer={composerWith("")}
+                    {...(thread
+                        ? {
+                              composerControls: (
+                                  <ComposerModelControl
+                                      {...happyAgentComposerModelControlProps(happyAgentMenus, {
+                                          onEffortChange: noop,
+                                          onModelChange: noop,
+                                      })}
+                                  />
+                              ),
+                          }
+                        : {})}
+                    composerFooterControl={
+                        thread ? (
+                            <ComposerFooterBar
+                                leading={
+                                    <HappyAgentSessionControls
+                                        fields={["permission", "tier"]}
+                                        menuPlacement="above"
+                                        variant="ghost"
+                                        menus={happyAgentMenus}
+                                        onEffortChange={noop}
+                                        onModelChange={noop}
+                                        onPermissionModeChange={noop}
+                                        onServiceTierChange={noop}
+                                    />
+                                }
+                                note="Sending creates the task"
+                            />
+                        ) : (
+                            <ComposerFooterBar
+                                leading={
+                                    <NewTabComposerTarget
+                                        label={picker.kind === "channel" ? "In" : "To"}
+                                        placeholder={
+                                            picker.kind === "channel"
+                                                ? "Pick a channel above"
+                                                : "Pick someone above"
+                                        }
+                                        {...(target.value === undefined
+                                            ? {}
+                                            : { value: target.value, onClear: noop })}
+                                        {...(target.isNew ? { isNew: true } : {})}
+                                    />
+                                }
+                                {...(target.isNew ? { note: "Sending creates the channel" } : {})}
+                            />
+                        )
+                    }
+                    composerPlaceholder={
+                        thread
+                            ? "What should it work on?"
+                            : target.value
+                              ? `Message ${target.value}`
+                              : "Write a message"
+                    }
+                    submitDisabled={!thread && target.value === undefined}
+                    onComposerAttachmentRemove={noop}
+                    onComposerAttachmentsSelect={noop}
+                    onComposerSend={noop}
+                    onComposerValueChange={noop}
+                />
+            }
+            emptyContent={
+                <HappyAgentCreateTaskPage
+                    {...(homeCards ? { homeCards: { cards: HOME_CARDS, onAction: noop } } : {})}
+                    newTab={picker}
+                />
+            }
+            entries={[]}
+        />
+    );
+}
+
+/** The window's content region in the 1280×800 design reference, sidebar deducted. */
+function region(children: ReactNode, mode: ThemeMode, size = { width: 1000, height: 640 }) {
+    return (
+        <ThemeScope mode={mode}>
+            <div
+                data-new-tab-region=""
+                style={{
+                    background: "var(--surface)",
+                    border: "1px solid var(--surface-pressed-overlay)",
+                    borderRadius: "8px",
+                    display: "flex",
+                    height: `${String(size.height)}px`,
+                    overflow: "hidden",
+                    width: `${String(size.width)}px`,
+                }}
+            >
+                {children}
+            </div>
+        </ThemeScope>
+    );
+}
+
+function picker(kind: NewTabKind, channelQuery = "", dmQuery = "", selected?: string) {
+    return {
+        kind,
+        onKindChange: noop,
+        goTo: GO_TO,
+        channel: channelFinder(channelQuery, kind === "channel" ? selected : undefined),
+        dm: dmFinder(dmQuery, kind === "dm" ? selected : undefined),
+    };
+}
+
+/** Switch freely: every box on the page holds still. */
+function LiveSpecimen(props: { mode: ThemeMode }) {
+    const [kind, setKind] = useState<NewTabKind>("thread");
+    const [channelQuery, setChannelQuery] = useState("");
+    const [dmQuery, setDmQuery] = useState("");
+    const [channel, setChannel] = useState<Target>({});
+    const [dm, setDm] = useState<Target>({});
+    const channelProps = channelFinder(
+        channelQuery,
+        channel.isNew ? undefined : channel.value?.slice(1),
+    );
+    const dmProps = dmFinder(dmQuery, PEOPLE.find((row) => row.label === dm.value)?.id);
+    return region(
+        newTabScreen(
+            {
+                kind,
+                onKindChange: setKind,
+                goTo: GO_TO,
+                channel: {
+                    ...channelProps,
+                    onQueryChange: setChannelQuery,
+                    onRowSelect: (id) => setChannel({ value: `#${id}` }),
+                    ...(channelProps.action
+                        ? {
+                              action: {
+                                  ...channelProps.action,
+                                  onSelect: () =>
+                                      channelQuery.trim()
+                                          ? setChannel({
+                                                value: `#${channelQuery.trim()}`,
+                                                isNew: true,
+                                            })
+                                          : undefined,
+                              },
+                          }
+                        : {}),
+                },
+                dm: {
+                    ...dmProps,
+                    onQueryChange: setDmQuery,
+                    onRowSelect: (id) =>
+                        setDm({ value: PEOPLE.find((row) => row.id === id)?.label ?? id }),
+                },
+            },
+            kind === "channel" ? channel : kind === "dm" ? dm : {},
+        ),
+        props.mode,
+    );
+}
+
+export function NewTabPickerPage() {
+    let number = 0;
+    const next = () => String(++number).padStart(2, "0");
+    return (
+        <ComponentPage
+            contract="Props only"
+            number={componentNumber}
+            summary="A New Tab's page: Thread, Channel or DM over one fixed slot holding the places to go or a finder. The composer, the cards and the slot keep their boxes whichever is chosen."
+            title="NewTabPicker"
+        >
+            <Specimen
+                detail="interactive · choose Thread, Channel and DM; pick a channel or person; type a new channel name"
+                label="Live · light"
+                number={next()}
+                stage="app"
+            >
+                <LiveSpecimen mode="light" />
+            </Specimen>
+            {(["light", "dark"] as const).map((mode) => (
+                <Specimen
+                    detail={`${mode} · Thread · Go to Spaces, Plugins and Automations · the server's cards under them`}
+                    key={`thread-${mode}`}
+                    label={`Thread · ${mode}`}
+                    number={next()}
+                    stage="app"
+                >
+                    {region(newTabScreen(picker("thread"), {}), mode)}
+                </Specimen>
+            ))}
+            <Specimen
+                detail="light · Channel · nothing typed · New channel, then recent channels · nothing picked yet"
+                label="Channel · recents · light"
+                number={next()}
+                stage="app"
+            >
+                {region(newTabScreen(picker("channel"), {}), "light")}
+            </Specimen>
+            <Specimen
+                detail="light · Channel · #releases picked · the footer says In #releases"
+                label="Channel · picked · light"
+                number={next()}
+                stage="app"
+            >
+                {region(
+                    newTabScreen(picker("channel", "", "", "releases"), { value: "#releases" }),
+                    "light",
+                )}
+            </Specimen>
+            <Specimen
+                detail="light · Channel · a new name typed · Create #design-review, then the near matches · sending makes it"
+                label="Channel · new name · light"
+                number={next()}
+                stage="app"
+            >
+                {region(
+                    newTabScreen(picker("channel", "design-review"), {
+                        value: "#design-review",
+                        isNew: true,
+                    }),
+                    "light",
+                )}
+            </Specimen>
+            <Specimen
+                detail="light · DM · New group DM, then recent conversations · Kirill picked"
+                label="DM · picked · light"
+                number={next()}
+                stage="app"
+            >
+                {region(newTabScreen(picker("dm", "", "", "kirill"), { value: "Kirill" }), "light")}
+            </Specimen>
+            <Specimen
+                detail="dark · DM · nothing picked"
+                label="DM · dark"
+                number={next()}
+                stage="app"
+            >
+                {region(newTabScreen(picker("dm"), {}), "dark")}
+            </Specimen>
+            <Specimen
+                detail="light · the 720×640 minimum window, sidebar deducted · cards shorten their lines"
+                label="Channel · narrow · light"
+                number={next()}
+                stage="app"
+            >
+                {region(newTabScreen(picker("channel"), {}), "light", { width: 470, height: 640 })}
+            </Specimen>
+            <Specimen
+                detail="light · no messaging on this server · Channel and DM unavailable, the row keeps its shape"
+                label="Thread · no messaging · light"
+                number={next()}
+                stage="app"
+            >
+                {region(
+                    newTabScreen(
+                        { ...picker("thread"), messagingUnavailable: "Needs Happy Cloud" },
+                        {},
+                        false,
+                    ),
+                    "light",
+                )}
+            </Specimen>
+            <Specimen
+                detail="the picker alone, 640px wide · cards 56px, slot 200px, 16px apart"
+                label="Picker · dimensions"
+                number={next()}
+                stage="surface"
+            >
+                <ThemeScope mode="light">
+                    <div
+                        style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "16px",
+                            width: "640px",
+                        }}
+                    >
+                        <NewTabPicker {...picker("channel", "", "", "support")} />
+                        <DimensionRule label="640px max · cards 56px · 16px · slot 200px" />
+                    </div>
+                </ThemeScope>
+            </Specimen>
+        </ComponentPage>
+    );
+}

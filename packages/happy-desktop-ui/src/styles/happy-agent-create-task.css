@@ -185,3 +185,35 @@
     width: 100%;
     min-height: 0;
 }
+
+/* ---- As a New Tab --------------------------------------------------------
+   The column is the window's height and no taller: the title, its lede and
+   the picker between two equal spaces. The picker's slot is of fixed height
+   and holds the home cards on Thread, so whatever is chosen every box keeps
+   its place. Why a send cannot happen is said on the composer, as on any
+   draft. Gaps are 16px here, so the page fits the window it did with the
+   scene. */
+.happy-agent-create-task[data-new-tab] {
+    flex: 1 1 0;
+    justify-content: flex-start;
+    gap: 16px;
+    min-height: 0;
+    padding-top: 24px;
+    padding-bottom: 24px;
+}
+
+.happy-agent-create-task[data-new-tab] > .happy-agent-create-task__header {
+    max-width: 640px;
+}
+
+/* Two lines are held for every lede, so a shorter one moves nothing. */
+.happy-agent-create-task[data-new-tab] .happy-agent-create-task__lede {
+    min-height: 40px;
+}
+
+/* In the Thread slot, under the places to go: the rest of the slot, where an
+   open list scrolls. */
+.happy-new-tab__go > .happy-agent-create-task__home-cards {
+    flex: 1 1 0;
+    padding-top: 8px;
+}

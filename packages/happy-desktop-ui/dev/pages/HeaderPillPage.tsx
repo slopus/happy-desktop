@@ -34,7 +34,7 @@ function sidebar(appearance: HeaderPillAppearance) {
                 size="small"
                 variant="ghost"
             />
-            <Button aria-label="New thread" icon="compose" iconOnly size="small" variant="ghost" />
+            <Button aria-label="New Tab" icon="compose" iconOnly size="small" variant="ghost" />
         </HeaderPill>
     );
 }

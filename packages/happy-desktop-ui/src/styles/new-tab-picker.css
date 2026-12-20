@@ -1,0 +1,377 @@
+/*
+ * C-415 NewTabPicker — what a New Tab starts, above its composer.
+ *
+ * Two groups in one column as wide as the home cards (640px at most): a row of
+ * three 56px cards choosing Thread, Channel or DM, then a slot of one fixed
+ * height (200px) under it holding either the places to go or a finder. The slot's
+ * height never follows its content, so switching kinds moves nothing on the
+ * page: a finder's list scrolls inside it.
+ *
+ * Every card holds its content 12px inside its edge on every side (its 1px
+ * border included): a 32px mark and two 16px lines in 56px. Corners are 16px.
+ */
+
+.happy-new-tab,
+.happy-new-tab * {
+    box-sizing: border-box;
+}
+
+.happy-new-tab {
+    --happy-new-tab-slot-height: 200px;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 640px;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-new-tab__kinds,
+.happy-new-tab__go-cards {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    width: 100%;
+}
+
+/* ---- Cards --------------------------------------------------------------- */
+
+.happy-new-tab__card {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 56px;
+    margin: 0;
+    padding: 11px;
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    background: var(--surface-highest);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-new-tab__card:hover:not(:disabled) {
+    background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
+}
+
+.happy-new-tab__card:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+/* The chosen kind: the selected fill and the accent rim, on the same 1px
+   border every card has, so choosing changes colour and nothing else. */
+.happy-new-tab__card[data-selected] {
+    border-color: var(--radio-active);
+    background: var(--surface-selected);
+}
+
+.happy-new-tab__card:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.happy-new-tab__card-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    color: var(--text-secondary);
+}
+
+.happy-new-tab__card[data-selected] .happy-new-tab__card-mark {
+    color: var(--text);
+}
+
+.happy-new-tab__card-lines {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-new-tab__card-label,
+.happy-new-tab__card-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-new-tab__card-label {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-new-tab__card-detail {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+}
+
+.happy-new-tab__card-arrow {
+    display: flex;
+    flex: none;
+    align-items: center;
+    color: var(--text-secondary);
+}
+
+/* ---- The slot ------------------------------------------------------------ */
+
+.happy-new-tab__slot {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 100%;
+    height: var(--happy-new-tab-slot-height);
+    min-height: 0;
+}
+
+.happy-new-tab__go {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.happy-new-tab__go-cards {
+    flex: none;
+}
+
+.happy-new-tab__go-heading,
+.happy-new-tab__list-heading {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-new-tab__go-heading {
+    padding: 0 12px;
+}
+
+.happy-new-tab__finder {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.happy-new-tab__search {
+    flex: none;
+}
+
+/* The list is the slot's scrollport: edge to edge in what is left under the
+   field, with its spacing on the content inside (DESIGN.md, "Full-bleed
+   scrollports"). */
+.happy-new-tab__list {
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+
+.happy-new-tab__list-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.happy-new-tab__list-heading {
+    display: flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 12px;
+}
+
+.happy-new-tab__row {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-new-tab__row:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-new-tab__row:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-new-tab__row[data-selected] {
+    background: var(--surface-selected);
+}
+
+.happy-new-tab__row-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-new-tab__row[data-action] {
+    color: var(--text-link);
+}
+
+.happy-new-tab__row[data-action] .happy-new-tab__row-mark {
+    color: var(--text-link);
+}
+
+.happy-new-tab__row-label {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-new-tab__row-detail {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-new-tab__row-badge {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 16px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--surface-high);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-new-tab__row-badge[data-mentioned] {
+    background: var(--radio-active);
+    color: var(--text-inverse);
+}
+
+.happy-new-tab__row-check {
+    display: flex;
+    flex: none;
+    align-items: center;
+    color: var(--text);
+}
+
+/* Unread and the chosen mark keep to the row's far end, whatever the label. */
+.happy-new-tab__row-end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+}
+
+.happy-new-tab__empty {
+    margin: 0;
+    padding: 6px 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 20px;
+}
+
+/* ---- The composer's destination ------------------------------------------
+   In the footer row under the composer, at that row's 28px: a quiet label,
+   then the destination in the text's own ink, or the placeholder in the
+   secondary one. */
+.happy-new-tab-target {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 28px;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-new-tab-target__label {
+    flex: none;
+    color: var(--text-secondary);
+}
+
+.happy-new-tab-target__value {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-new-tab-target[data-empty] .happy-new-tab-target__value {
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+.happy-new-tab-target__new {
+    flex: none;
+    padding: 0 6px;
+    border: 1px dashed var(--divider);
+    border-radius: 8px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 14px;
+}
+
+.happy-new-tab-target__clear {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-new-tab-target__clear:hover {
+    background: var(--surface-ripple);
+}

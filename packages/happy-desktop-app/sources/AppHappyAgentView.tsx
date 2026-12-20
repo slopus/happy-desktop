@@ -428,6 +428,8 @@ import {
     type FileTreeBuildEntry,
     HappyAgentCreateBotPage,
     HappyAgentCreateTaskPage,
+    NewTabComposerTarget,
+    type NewTabPickerProps,
     HappyAgentPrivateTaskBar,
     TaskAudienceSwitch,
     HappyAgentProjectCloneDialog,
@@ -536,6 +538,13 @@ import {
 import { APP_SHORTCUTS } from "./appShortcuts";
 import { messagingItemRows } from "./chatAttachmentRows";
 import { happyAgentConversationContent, happyAgentHomeCardsStoreNone } from "happy-desktop-state";
+import {
+    newTabChannelFinder,
+    newTabDmFinder,
+    newTabStore,
+    newTabTargetLabel,
+    type NewTabHost,
+} from "./newTab";
 import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
     commandPaletteIndexMove,
@@ -3813,7 +3822,7 @@ function happyAgentTasksSection(
                   action: {
                       disabled: offline,
                       icon: "plus" as const,
-                      label: "New thread",
+                      label: "New Tab",
                       reveal: "hover" as const,
                   },
               }
@@ -5276,7 +5285,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               ]
             : [];
     const pinned = pinnedArrange(pinnedOffered, navigationOrder.order);
-    // New thread sits under Search (over the recents in the new sidebar). It stays through an outage, where it
+    // New Tab sits under Search (over the recents in the new sidebar). It stays through an outage, where it
     // leads to settings as the headings do, so the rows below never move.
     const sidebarTaskCreateHappyAgent =
         active?.session?.workspace &&
@@ -6039,7 +6048,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : {})}
             {...(sidebarSearchRow && !sidebarHolding ? { searchRow: sidebarSearchRow } : {})}
             {...(sidebarSearchField && !sidebarHolding ? { searchField: sidebarSearchField } : {})}
-            // New thread stands over the recents it makes, under a hairline.
+            // New Tab stands over the recents it makes, under a hairline.
             {...(sidebarLayoutShown
                 ? {
                       composeBeforeSectionId: SIDEBAR_LAYOUT_RECENTS_SECTION,
@@ -6049,7 +6058,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             {...(sidebarTaskCreateHappyAgent && !sidebarHolding
                 ? {
                       composeActive: props.taskCreateOpen === true,
-                      composeLabel: "New thread",
+                      composeLabel: "New Tab",
                       composeShortcut: APP_SHORTCUTS.taskCreate,
                       onCompose: () => {
                           if (sidebarTaskCreateHappyAgent.status !== "connected")
@@ -6836,7 +6845,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // a task with its own draft, on the same surface.
         if ((props.taskCreateOpen || props.bugReportCreateOpen) && active?.session?.workspace)
             return (
-                <CreationTabbedPane label={props.bugReportCreateOpen ? "Bug report" : "New thread"}>
+                <CreationTabbedPane label={props.bugReportCreateOpen ? "Bug report" : "New Tab"}>
                     <HappyAgentCreateTaskSurface
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
@@ -7269,6 +7278,36 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWorkspaceSurface
                     place={workspacePlace}
+                    // Every draft thread is a New Tab. A server without messaging
+                    // offers its Channel and DM as unavailable, so the page keeps
+                    // its shape.
+                    {...(active.session.workspace
+                        ? {
+                              newTab: {
+                                  messaging:
+                                      active.session.messaging?.() ?? happyMessagingStoreNoop,
+                                  messagingChannel: (channelId: HappyMessagingChannelId) =>
+                                      active.session?.messagingChannel?.(channelId),
+                                  onChannelOpen: (channelId: HappyMessagingChannelId) =>
+                                      props.onMessagingChannelOpen?.(active.id, channelId),
+                                  ...(props.onSpacesOpen
+                                      ? { onSpacesOpen: () => props.onSpacesOpen?.(active.id) }
+                                      : {}),
+                                  ...(props.onSettingsSectionOpen
+                                      ? {
+                                            onPluginsOpen: () =>
+                                                props.onSettingsSectionOpen?.("plugins"),
+                                        }
+                                      : {}),
+                                  ...(props.onAutomationsOpen
+                                      ? {
+                                            onAutomationsOpen: () =>
+                                                props.onAutomationsOpen?.(active.id),
+                                        }
+                                      : {}),
+                              },
+                          }
+                        : {})}
                     instanceId={active.instanceId}
                     webOrigin={active.webOrigin}
                     {...(invalidMessageReport
@@ -7700,7 +7739,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                     {...(taskCreateTarget !== undefined
                                                         ? {
                                                               sidebarCollapsedAction: {
-                                                                  label: "New thread",
+                                                                  label: "New Tab",
                                                                   shortcut:
                                                                       APP_SHORTCUTS.taskCreate,
                                                                   onClick: () =>
@@ -7710,7 +7749,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                               },
                                                           }
                                                         : {})}
-                                                    // The open sidebar's New thread row is the one Create on
+                                                    // The open sidebar's New Tab row is the one Create on
                                                     // screen; the header offers it only while the sidebar hides.
                                                     sidebarOwnsCreate={
                                                         sidebarTaskCreateHappyAgent !== undefined
@@ -10332,6 +10371,12 @@ function HappyAgentArtifactsPanelSurface(props: {
 }
 
 interface HappyAgentWorkspaceSurfaceProps {
+    /**
+     * Makes a draft thread's page a New Tab: Thread, Channel or DM over the
+     * places to go or a finder, with what sending and going need. Absent, the
+     * draft keeps the plain new-thread page.
+     */
+    newTab?: NewTabHost;
     /** This Happy Agent runs no workspaces, so its empty pane offers no project. */
     workspacesUnavailable?: true;
     /** Who else is looking at the session on screen, for its tab strip. */
@@ -10574,6 +10619,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         homeCardsStore.get,
         homeCardsStore.get,
     );
+    const newTab = useSyncExternalStore(newTabStore.subscribe, newTabStore.get, newTabStore.get);
+    const newTabMessagingStore = props.newTab?.messaging ?? happyMessagingStoreNoop;
+    const newTabMessaging = useSyncExternalStore(
+        newTabMessagingStore.subscribe,
+        newTabMessagingStore.get,
+        newTabMessagingStore.get,
+    );
     // A materialized workspace is a Happy Agent lifetime, not a connection lifetime.
     // Health only changes what this mounted surface may do and what it says
     // about the state already on screen.
@@ -10677,6 +10729,135 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 value={openTask.private === true ? "private" : "shared"}
             />
         ) : undefined;
+    // A draft thread is a New Tab while the window gives it one. What it turns
+    // into takes its place: the destination opens, and the draft, if nothing
+    // was written in it, is discarded, which takes it out of the sidebar and
+    // out of this window's history wherever it stood, pinned or not.
+    const newTabHost = openTask?.draft === true ? props.newTab : undefined;
+    const newTabLeave = (go: () => void) => {
+        go();
+        const current = props.workspace.get().conversation;
+        const written = current.type === "ready" && current.value.composer.get().text.trim() !== "";
+        if (openTask && !written && happyAgentOnline())
+            void props.workspace.taskArchive(openTask.id).catch(() => undefined);
+    };
+    const newTabMessagingRefusal =
+        newTabMessaging.status === "unavailable" || newTabHost === undefined
+            ? "Not on this server"
+            : undefined;
+    const newTabPicker: NewTabPickerProps | undefined = newTabHost
+        ? {
+              kind: newTabMessagingRefusal === undefined ? newTab.kind : "thread",
+              onKindChange: (kind) => newTabStore.kindUpdate(kind),
+              ...(newTabMessagingRefusal === undefined
+                  ? {}
+                  : { messagingUnavailable: newTabMessagingRefusal }),
+              goTo: [
+                  ...(newTabHost.onSpacesOpen
+                      ? [
+                            {
+                                id: "spaces",
+                                label: "Spaces",
+                                detail: "Build and open apps",
+                                icon: "space" as const,
+                                animation: "magic-wand" as const,
+                                onOpen: () => newTabLeave(newTabHost.onSpacesOpen!),
+                            },
+                        ]
+                      : []),
+                  ...(newTabHost.onPluginsOpen
+                      ? [
+                            {
+                                id: "plugins",
+                                label: "Plugins",
+                                detail: "Add tools and skills",
+                                icon: "plugin" as const,
+                                animation: "sparkles" as const,
+                                onOpen: () => newTabLeave(newTabHost.onPluginsOpen!),
+                            },
+                        ]
+                      : []),
+                  ...(newTabHost.onAutomationsOpen
+                      ? [
+                            {
+                                id: "automations",
+                                label: "Automations",
+                                detail: "Run on a schedule",
+                                icon: "zap" as const,
+                                animation: "owl" as const,
+                                onOpen: () => newTabLeave(newTabHost.onAutomationsOpen!),
+                            },
+                        ]
+                      : []),
+              ],
+              channel: newTabChannelFinder(newTab, newTabMessaging, newTabStore),
+              dm: newTabDmFinder(newTab, newTabMessaging, newTabStore),
+          }
+        : undefined;
+    const newTabTarget = newTabTargetLabel(newTab, newTabMessaging);
+    const newTabComposer: ComposerOverride | undefined =
+        newTabHost && newTabPicker && newTabPicker.kind !== "thread"
+            ? {
+                  placeholder:
+                      newTabTarget.value === undefined
+                          ? "Write a message"
+                          : `Message ${newTabTarget.value}`,
+                  footer: (
+                      <ComposerFooterBar
+                          leading={
+                              <NewTabComposerTarget
+                                  label={newTabPicker.kind === "channel" ? "In" : "To"}
+                                  placeholder={
+                                      newTabPicker.kind === "channel"
+                                          ? "Pick a channel above"
+                                          : "Pick someone above"
+                                  }
+                                  {...(newTabTarget.value === undefined
+                                      ? {}
+                                      : {
+                                            value: newTabTarget.value,
+                                            onClear: () =>
+                                                newTabPicker.kind === "channel"
+                                                    ? newTabStore.channelTargetUpdate(undefined)
+                                                    : newTabStore.dmTargetUpdate(undefined),
+                                        })}
+                                  {...(newTabTarget.isNew ? { isNew: true } : {})}
+                              />
+                          }
+                          {...(newTab.failure
+                              ? { note: newTab.failure.message }
+                              : newTab.sending
+                                ? { note: "Sending…" }
+                                : newTabTarget.isNew
+                                  ? { note: "Sending creates the channel" }
+                                  : {})}
+                      />
+                  ),
+                  submitDisabled: newTabTarget.value === undefined || newTab.sending,
+                  onSend: (text) => {
+                      if (text.trim() === "" || openTask === undefined) return;
+                      void newTabStore
+                          .messageSend(text, {
+                              messaging: newTabHost.messaging,
+                              channel: newTabHost.messagingChannel,
+                          })
+                          .then(
+                              (channelId) => {
+                                  // The words went to the channel; the draft
+                                  // they were written in is let go with it.
+                                  const current = props.workspace.get().conversation;
+                                  if (current.type === "ready")
+                                      props.workspace.composerTextUpdate(
+                                          current.value.composer.get().scopeId,
+                                          "",
+                                      );
+                                  newTabLeave(() => newTabHost.onChannelOpen(channelId));
+                              },
+                              () => undefined,
+                          );
+                  },
+              }
+            : undefined;
     // The open chat and every subtask under it: the checkouts any of them
     // works in are this task's, and Changes lists each of them.
     const taskTree =
@@ -12226,6 +12407,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             <HappyAgentConversationBody
                 instanceId={props.instanceId}
                 webOrigin={props.webOrigin}
+                {...(newTabComposer ? { composerOverride: newTabComposer } : {})}
                 {...(taskArtifactBeside ? { onArtifactBeside: taskArtifactBeside } : {})}
                 {...(props.onInvalidMessageReport === undefined
                     ? {}
@@ -12337,6 +12519,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         // one offers the server's home cards under it; each
                         // starts a chat of its own.
                         <HappyAgentCreateTaskPage
+                            {...(newTabPicker ? { newTab: newTabPicker } : {})}
                             {...(props.homeCards && openTask.private !== true
                                 ? {
                                       homeCards: {
@@ -15028,6 +15211,14 @@ function HappyAgentGroupComposer(props: {
 }
 
 /** The open conversation's materialization states, inside the directory's tabs. */
+/** What a New Tab writing to a channel or person makes of a draft's composer. */
+type ComposerOverride = {
+    readonly placeholder: string;
+    readonly footer: ReactNode;
+    readonly submitDisabled: boolean;
+    readonly onSend: (text: string) => void;
+};
+
 function HappyAgentConversationBody(props: {
     /** Opens a bug report about a message that failed to display, prefilled with what names it. */
     onInvalidMessageReport?: (
@@ -15124,6 +15315,8 @@ function HappyAgentConversationBody(props: {
     writeRefusal?: string;
     viewerId: string;
     workspace: HappyAgentWorkspaceStore;
+    /** See `HappyAgentConversationSurface`'s. */
+    composerOverride?: ComposerOverride;
 }) {
     const conversation = props.conversation;
     if (conversation.type === "ready")
@@ -15176,6 +15369,7 @@ function HappyAgentConversationBody(props: {
                     ? {}
                     : { readOnlyReason: props.readOnlyReason })}
                 {...(props.writeRefusal === undefined ? {} : { writeRefusal: props.writeRefusal })}
+                {...(props.composerOverride ? { composerOverride: props.composerOverride } : {})}
                 viewerId={props.viewerId}
                 workspace={props.workspace}
             />
@@ -16022,6 +16216,12 @@ function HappyAgentConversationSurface(props: {
     writeRefusal?: string;
     viewerId: string;
     workspace: HappyAgentWorkspaceStore;
+    /**
+     * A New Tab writing to a channel or person instead of starting the thread:
+     * the composer's words, its footer, and what Send does are the New Tab's.
+     * The composer is the same box either way, so nothing moves.
+     */
+    composerOverride?: ComposerOverride;
 }) {
     const accountsManage = use(AccountsManageContext);
     const modelUses = useModelUses(props.modelUses);
@@ -16361,7 +16561,11 @@ function HappyAgentConversationSurface(props: {
                         {...(!props.readOnly && modelsNotConfigured
                             ? { disabledNote: MODELS_NOT_CONFIGURED_NOTE }
                             : {})}
-                        submitDisabled={sendRefusal !== undefined || props.restarting === true}
+                        submitDisabled={
+                            sendRefusal !== undefined ||
+                            props.restarting === true ||
+                            props.composerOverride?.submitDisabled === true
+                        }
                         // Connection state is said in one plain line above the input,
                         // and only while the input is open. A locked chat says why on
                         // that line too, never in the placeholder: an empty input is
@@ -16389,31 +16593,37 @@ function HappyAgentConversationSurface(props: {
                             ? { composerFocusKey: conversation.conversationId }
                             : {})}
                         composerPlaceholder={
-                            props.readOnly
-                                ? composerPlaceholder(props.groupName)
-                                : // The tab already names the chat.
-                                  composerPlaceholder(undefined)
+                            props.composerOverride
+                                ? props.composerOverride.placeholder
+                                : props.readOnly
+                                  ? composerPlaceholder(props.groupName)
+                                  : // The tab already names the chat.
+                                    composerPlaceholder(undefined)
                         }
                         // An automaton's chat is one line that grows: its model is chosen
                         // on its card, so the chat has no pickers or meters of its own.
-                        {...(conversation.transcriptDisplay === "automatonReplies"
-                            ? { composerDensity: "compact" as const }
-                            : {
-                                  composerControls: (
-                                      <>
-                                          {modelControl ? (
-                                              <ComposerModelControl {...modelControl} />
-                                          ) : null}
-                                      </>
-                                  ),
-                                  composerFooterControl: sessionFooterBar(
-                                      workspace,
-                                      conversation.menus,
-                                      !configurable,
-                                      props.happyAgentOnline,
-                                      conversation.contextGauge,
-                                  ),
-                              })}
+                        // A New Tab writing to people has no model either: its footer
+                        // names where the message goes.
+                        {...(props.composerOverride
+                            ? { composerFooterControl: props.composerOverride.footer }
+                            : conversation.transcriptDisplay === "automatonReplies"
+                              ? { composerDensity: "compact" as const }
+                              : {
+                                    composerControls: (
+                                        <>
+                                            {modelControl ? (
+                                                <ComposerModelControl {...modelControl} />
+                                            ) : null}
+                                        </>
+                                    ),
+                                    composerFooterControl: sessionFooterBar(
+                                        workspace,
+                                        conversation.menus,
+                                        !configurable,
+                                        props.happyAgentOnline,
+                                        conversation.contextGauge,
+                                    ),
+                                })}
                         onAbort={
                             // An automaton is never stopped from its chat.
                             props.canAbort && !automatonChat
@@ -16431,7 +16641,9 @@ function HappyAgentConversationSurface(props: {
                                 : undefined
                         }
                         onCommandInvoke={
-                            !modelsNotConfigured && props.unavailable === undefined
+                            props.composerOverride === undefined &&
+                            !modelsNotConfigured &&
+                            props.unavailable === undefined
                                 ? (commandId) => {
                                       if (props.happyAgentOnline())
                                           workspace.composerCommandInvoke(commandId);
@@ -16455,6 +16667,11 @@ function HappyAgentConversationSurface(props: {
                             )
                         }
                         onComposerSend={() => {
+                            if (props.composerOverride) {
+                                if (props.happyAgentOnline())
+                                    props.composerOverride.onSend(conversation.composer.get().text);
+                                return;
+                            }
                             if (!modelsNotConfigured && props.happyAgentOnline()) {
                                 modelUseRecord(
                                     props.modelUses,

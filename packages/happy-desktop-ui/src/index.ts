@@ -641,6 +641,16 @@ export {
 } from "./HappyAgentCreateTaskPage";
 export { HomeCards, type HomeCardIcon, type HomeCardItem, type HomeCardsProps } from "./HomeCards";
 export {
+    NewTabComposerTarget,
+    NewTabPicker,
+    type NewTabComposerTargetProps,
+    type NewTabFinderProps,
+    type NewTabFinderRow,
+    type NewTabGoTo,
+    type NewTabKind,
+    type NewTabPickerProps,
+} from "./NewTabPicker";
+export {
     HappyAgentPrivateTaskBar,
     type HappyAgentPrivateTaskBarProps,
 } from "./HappyAgentPrivateTaskBar";

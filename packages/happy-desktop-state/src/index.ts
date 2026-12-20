@@ -313,6 +313,7 @@ export * from "./happyAgent/happyAgentPoliciesStore.js";
 export * from "./happyAgent/happyAgentRepositoriesStore.js";
 export * from "./happyAgent/happyAgentOnboardingSettingsStore.js";
 export * from "./happyAgent/happyAgentHomeCardsStore.js";
+export * from "./happyAgent/happyAgentNewTabStore.js";
 export * from "./happyAgent/happyAgentPaymentsStore.js";
 export {
     subscriptionChangeAllowed,

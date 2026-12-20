@@ -208,6 +208,14 @@ export type LottieSceneProps = {
      * play it again.
      */
     replayLabel: string;
+    /**
+     * Only a picture, never a control, whatever `play` says: no role, tab
+     * stop or click. For a scene inside a control of its own, such as a card
+     * button, which a second control inside would break.
+     */
+    decorative?: boolean;
+    /** Plays again each time this turns true, as a card being chosen does. */
+    replayWhen?: boolean;
 };
 
 /**
@@ -290,7 +298,7 @@ export function LottieScene(props: LottieSceneProps) {
     const interactive = !reducedMotion && painted;
     // Under `on-hover` the scene answers a pointer entering and nothing else:
     // it stays decorative, with no role, tab stop, label, or pointer cursor.
-    const control = interactive && play !== "on-hover";
+    const control = interactive && play !== "on-hover" && props.decorative !== true;
     const loop = props.loop === true;
     const delay = props.delay ?? 0;
 
@@ -615,6 +623,11 @@ export function LottieScene(props: LottieSceneProps) {
     useLayoutEffect(() => {
         loopApply.current(loop);
     }, [loop]);
+
+    // eslint-disable-next-line happy-react/no-layout-effect -- hands a committed `replayWhen` to the worker player already running; there is nothing to clean up
+    useLayoutEffect(() => {
+        if (props.replayWhen === true) replay.current();
+    }, [props.replayWhen]);
 
     const box = `${String(props.size)}px`;
     const onKeyDown = (event: KeyboardEvent<HTMLCanvasElement>) => {

@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { HomeCards, type HomeCardsProps } from "./HomeCards";
 import { LottieScene } from "./LottieScene";
+import { NewTabPicker, type NewTabKind, type NewTabPickerProps } from "./NewTabPicker";
 import { SegmentedControl } from "./SegmentedControl";
 import { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 import magicWandStill from "./assets/animations/stills/magic-wand-start.webp?inline";
@@ -42,6 +43,16 @@ export type HappyAgentCreateTaskPageProps = {
      * would without them and nothing moves when they arrive or the list opens.
      */
     homeCards?: HomeCardsProps;
+    /**
+     * Makes the page a New Tab: under the title, the choice of Thread, Channel
+     * or DM and the slot under it (`NewTabPicker`). The scene gives its room
+     * to them, the title and lede follow the choice, and the Thread slot holds,
+     * under the places to go, a private thread's timer or the home cards, whose
+     * open list scrolls inside it. Every choice keeps the slot's size, so
+     * switching moves nothing. `error` and
+     * `submitDisabledReason` are the composer's to say on a New Tab.
+     */
+    newTab?: Omit<NewTabPickerProps, "threadExtra">;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -95,7 +106,20 @@ const PURPOSES = {
     },
 } as const;
 
+/** A New Tab's heading for each kind; every lede is held to two lines' room. */
+const NEW_TAB_HEADINGS: Record<Exclude<NewTabKind, "thread">, { title: string; lede: string }> = {
+    channel: {
+        title: "Write in a channel",
+        lede: "Post where your team reads. Pick one of your channels, or name a new one and it is made when you send.",
+    },
+    dm: {
+        title: "Send a direct message",
+        lede: "Write to one person, or to a few at once. The conversation opens as soon as you send.",
+    },
+};
+
 export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
+    if (props.newTab) return <NewTabPage {...props} newTab={props.newTab} />;
     const privacy = props.privacy;
     const purpose =
         PURPOSES[
@@ -202,6 +226,91 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
                     <HomeCards {...props.homeCards} />
                 </div>
             ) : null}
+        </div>
+    );
+}
+
+/**
+ * The page as a New Tab: the title and lede for the chosen kind over the
+ * picker, centred between two equal spaces. Nothing here is the scene: its
+ * 88px are the picker's, so the page fits the window it always did.
+ */
+function NewTabPage(
+    props: HappyAgentCreateTaskPageProps & {
+        newTab: NonNullable<HappyAgentCreateTaskPageProps["newTab"]>;
+    },
+) {
+    const privacy = props.privacy;
+    const kind = props.newTab.kind;
+    const heading =
+        kind === "thread"
+            ? PURPOSES[privacy?.private === true ? "private" : "task"]
+            : NEW_TAB_HEADINGS[kind];
+    const timer = privacy ? (
+        // Held while the thread is shared, unseen and out of reach, so the
+        // slot's content never shifts when the mode changes.
+        <div
+            aria-hidden={!privacy.private}
+            className="happy-agent-create-task__timer"
+            data-happy-desktop-ui="happy-agent-create-task-timer"
+            data-shown={privacy.private ? "" : undefined}
+            inert={!privacy.private}
+        >
+            <span className="happy-agent-create-task__timer-label">Delete itself after</span>
+            <SegmentedControl
+                aria-label="Delete itself after"
+                {...(privacy.disabled ? { disabled: true } : {})}
+                onChange={(value) => privacy.onSelfDestructChange(value as TaskSelfDestructChoice)}
+                segments={TASK_SELF_DESTRUCT_CHOICES.map((choice) => ({
+                    value: choice.value,
+                    label: choice.label,
+                }))}
+                size="small"
+                value={privacy.selfDestruct ?? ""}
+            />
+        </div>
+    ) : undefined;
+    return (
+        <div
+            className={["happy-agent-create-task", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="happy-agent-create-task"
+            data-new-tab=""
+            data-testid={props["data-testid"]}
+            style={props.style}
+        >
+            <span aria-hidden="true" className="happy-agent-create-task__spacer" />
+            <header
+                className="happy-agent-create-task__header"
+                data-happy-desktop-ui="happy-agent-create-task-header"
+            >
+                <h1
+                    className="happy-agent-create-task__title"
+                    data-happy-desktop-ui="happy-agent-create-task-title"
+                >
+                    {heading.title}
+                </h1>
+                <p
+                    className="happy-agent-create-task__lede"
+                    data-happy-desktop-ui="happy-agent-create-task-lede"
+                >
+                    {heading.lede}
+                </p>
+            </header>
+            <NewTabPicker
+                {...props.newTab}
+                threadExtra={
+                    timer ??
+                    (props.homeCards ? (
+                        <div
+                            className="happy-agent-create-task__home-cards"
+                            data-happy-desktop-ui="happy-agent-create-task-home-cards"
+                        >
+                            <HomeCards {...props.homeCards} />
+                        </div>
+                    ) : undefined)
+                }
+            />
+            <span aria-hidden="true" className="happy-agent-create-task__spacer" />
         </div>
     );
 }

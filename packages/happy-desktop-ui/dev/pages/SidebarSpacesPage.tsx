@@ -144,7 +144,7 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
             brand={false}
             composeBeforeSectionId="recents"
             rowSize="roomy"
-            composeLabel="New thread"
+            composeLabel="New Tab"
             composeShortcut={commandShortcut("n")}
             footer={
                 <SidebarFooter
@@ -171,7 +171,7 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
                         {
                             id,
                             kind: "project",
-                            label: "New thread",
+                            label: "New Tab",
                             placeholderSeed: id,
                             meta: "Draft",
                             trailingWidth: 32,
@@ -244,7 +244,7 @@ export function SidebarSpacesPage() {
         <ComponentPage
             number={componentNumber}
             title="Sidebar spaces"
-            summary="Several sidebars a person swipes between: a search field, pinned widgets — rows, icon-only tiles four to a row, or up to three bots as large avatars with their names — then New thread over an unlabelled list of recents, and one footer holding the strip of spaces and the window’s controls."
+            summary="Several sidebars a person swipes between: a search field, pinned widgets — rows, icon-only tiles four to a row, or up to three bots as large avatars with their names — then New Tab over an unlabelled list of recents, and one footer holding the strip of spaces and the window’s controls."
         >
             <Specimen
                 label="Spaces"

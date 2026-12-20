@@ -1527,12 +1527,12 @@ function actionOffers(
             row: {
                 kind: "command",
                 id: "action:task-create",
-                title: "New thread",
+                title: "New Tab",
                 glyph: { kind: "icon", name: "tasks" },
                 shortcut: APP_SHORTCUTS.taskCreate,
                 command: { kind: "taskCreate" },
             },
-            keywords: "create start work task",
+            keywords: "create start work task thread tab channel message dm",
         });
     if (context.workspaceCreateAvailable)
         offers.push({
