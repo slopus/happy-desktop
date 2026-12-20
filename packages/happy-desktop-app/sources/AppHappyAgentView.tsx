@@ -354,6 +354,7 @@ import {
     type HappyAgentSurfaceDocumentStore,
     type HappyAgentCalendarStore,
     type HappyAgentVaultStore,
+    type HappyAgentFilesStore,
 } from "happy-desktop-state";
 import {
     type AgentWaitStatus,
@@ -459,6 +460,8 @@ import {
     HappyAgentDocumentSurfacePage,
     HappyAgentCalendarSurfacePage,
     HappyAgentVaultSurfacePage,
+    HappyAgentFilesPage,
+    type HappyAgentFilesPageMain,
     type HappyAgentDocumentSurfaceContent,
     type DocumentEditorUser,
     type HappyAgentSurfaceMemberView,
@@ -10375,6 +10378,77 @@ function HappyAgentCalendarSurface(props: {
     );
 }
 
+/**
+ * Every vault the reader can see, beside the chosen one's own page. Which
+ * vault, and the folder or file open in it, is the address: picking a vault,
+ * going into a folder, opening a file and closing it each navigate, so the
+ * window's Back and Forward walk them. The route's loader shows the address
+ * in the vault's store; the Trash, a version, and the history panel stay the
+ * store's own.
+ */
+function HappyAgentFilesSurface(props: {
+    surfaces: HappyAgentSurfaces;
+    /** The vault the address names, if it names one. */
+    vaultId?: string;
+    clock: HappyAgentClockStore;
+    artifactPage?: HtmlPreviewRenderer;
+    /** Shows a vault, and a folder or file in it, by navigating. */
+    onPlaceOpen: (surfaceId: string, itemId?: string) => void;
+}) {
+    const filesStore: HappyAgentFilesStore = props.surfaces.files();
+    const files = useSyncExternalStore(filesStore.subscribe, filesStore.get, filesStore.get);
+    const catalogStore = props.surfaces.catalog();
+    const catalog = useSyncExternalStore(
+        catalogStore.subscribe,
+        catalogStore.get,
+        catalogStore.get,
+    );
+    // With no vault in the address the first one listed is shown, until the
+    // reader picks one.
+    const shownId = props.vaultId ?? files.vaults[0]?.surface.id;
+    const shown = files.vaults.find((entry) => entry.surface.id === shownId);
+    const main: HappyAgentFilesPageMain =
+        files.availability === "unsupported"
+            ? { kind: "unsupported" }
+            : shown !== undefined
+              ? {
+                    kind: "vault",
+                    page: (
+                        <HappyAgentVaultSurface
+                            key={shown.surface.id}
+                            clock={props.clock}
+                            {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                            place={(itemId) => props.onPlaceOpen(shown.surface.id, itemId)}
+                            store={props.surfaces.vault(shown.surface.id)}
+                            surface={surfaceViewOf(catalog, shown.surface)}
+                            {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
+                        />
+                    ),
+                }
+              : files.availability === "checking"
+                ? { kind: "loading" }
+                : props.vaultId !== undefined
+                  ? { kind: "missing" }
+                  : { kind: "none" };
+    return (
+        <HappyAgentFilesPage
+            main={main}
+            onVaultSelect={(surfaceId) => {
+                if (surfaceId !== shownId) props.onPlaceOpen(surfaceId);
+            }}
+            {...(shownId === undefined ? {} : { selectedId: shownId })}
+            stale={files.error !== undefined}
+            vaults={files.vaults.map((entry) => ({
+                id: entry.surface.id,
+                name: surfaceLabel(entry.surface),
+                ...(entry.surface.image ? { image: entry.surface.image } : {}),
+                contents: entry.contents,
+                defaultVault: entry.defaultVault,
+            }))}
+        />
+    );
+}
+
 /** A vault Surface, read from its own store for as long as it is on screen. */
 function HappyAgentVaultSurface(props: {
     /** Who else is looking at it, for its header. */
@@ -10385,10 +10459,19 @@ function HappyAgentVaultSurface(props: {
     artifactPage?: HtmlPreviewRenderer;
     chat?: HappyAgentSurfaceChatToggle;
     clock: HappyAgentClockStore;
+    /**
+     * Where folders and files open when the address says where the vault is:
+     * the folder or file, or the root when absent. Without it the vault
+     * moves about in its store alone.
+     */
+    place?: (itemId?: string) => void;
 }) {
     const genUiViewerHost = useGenUiViewerHost();
     const store = props.store;
     const vault = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const place = props.place;
+    // The Trash is not in the address: what is in it is opened in the store.
+    const inTrash = vault.location.kind === "trash";
     const now = useSyncExternalStore(
         props.clock.subscribe,
         () => clockMinuteOf(props.clock),
@@ -10423,16 +10506,28 @@ function HappyAgentVaultSurface(props: {
                 return textCopy(download.url);
             }}
             onItemMove={store.itemMove}
-            onItemOpen={store.itemOpen}
+            onItemOpen={place && !inTrash ? (itemId) => place(itemId) : store.itemOpen}
             onItemRename={store.itemRename}
             onItemSelect={store.itemSelect}
             onFailureDismiss={store.failureDismiss}
             onFilesUpload={store.filesUpload}
             onFolderCreate={store.folderCreate}
-            onFolderOpen={store.folderOpen}
+            onFolderOpen={
+                place
+                    ? (folderId) => {
+                          // Leaving the Trash for the folder it was opened over is the store's.
+                          if (inTrash) store.folderOpen(folderId);
+                          place(folderId ?? undefined);
+                      }
+                    : store.folderOpen
+            }
             onFolderRoleChange={store.folderRoleUpdate}
             onHistoryMoreLoad={store.historyMoreLoad}
-            onPreviewClose={store.previewClose}
+            onPreviewClose={
+                place && vault.preview !== undefined && !vault.preview.inTrash
+                    ? () => place(vault.preview?.file?.parentId ?? undefined)
+                    : store.previewClose
+            }
             onPreviewPanelChange={store.previewPanelUpdate}
             onPreviewVersionSelect={store.previewVersionSelect}
             onRetentionChange={store.retentionUpdate}
