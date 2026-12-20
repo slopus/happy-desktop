@@ -5350,10 +5350,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         widgetsStore?.get ?? WIDGETS_SNAPSHOT_NONE,
     );
     const widgetsAvailable = widgetsSnapshot?.availability === "available";
-    // The handbook where the server keeps one; memory and the vaults on Happy Cloud.
+    const memoryAvailable = useFeatureAvailable(active, "memory");
+    // The handbook where the server keeps one, memory where its plugin is
+    // installed, and the vaults on Happy Cloud.
     const sidebarPlaces: SidebarPlaces = {
         handbook: active?.session?.handbook?.() !== undefined,
-        memory: active?.happyCloud === true && active.session !== undefined,
+        memory: active?.happyCloud === true && memoryAvailable,
         files: active?.session?.surfaces !== undefined && active.happyCloud === true,
     };
     // A widget's card opens links and copies text, wherever it is drawn.
@@ -5383,7 +5385,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // Pipelines the person uninstalled leave this window as they uninstall
     // them, wherever they do; the router leaves an open one.
     const pipelinesAvailable = useFeatureAvailable(active, "pipelines");
-    const memoryAvailable = useFeatureAvailable(active, "memory");
     const spaces = active?.session?.spaces?.();
     const navigation = useSyncExternalStore(
         spaces?.subscribe ?? spaceSubscribeNone,
