@@ -82,6 +82,7 @@ import {
 } from "happy-desktop-ui";
 import { AppWidgetsContext, useConversationWidgets, type AppWidgetsHost } from "./widgetsContext";
 import { HappyAgentWidgetsSurface } from "./views/HappyAgentWidgetsSurface";
+import { HappyAgentMemorySurface } from "./views/HappyAgentMemorySurface";
 import { AppHandbookTab } from "./views/AppHandbookTab";
 import {
     happyAgentComputeStoreNoop,
@@ -1302,6 +1303,11 @@ export interface AppHappyAgentSession {
      * sees; its availability says `capabilities.widgets`. Absent or undefined elsewhere.
      */
     readonly widgets?: () => import("happy-desktop-state").HappyAgentWidgets | undefined;
+    /**
+     * The team's memory on a Happy Cloud server, read only: its graph and each
+     * entity's page. Absent or undefined elsewhere.
+     */
+    readonly teamMemory?: () => import("happy-desktop-state").HappyAgentMemory | undefined;
     /**
      * What agents opened on their computers for people to see, on a Happy
      * Cloud server: each store says through its availability whether the
@@ -5374,6 +5380,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // Pipelines the person uninstalled leave this window as they uninstall
     // them, wherever they do; the router leaves an open one.
     const pipelinesAvailable = useFeatureAvailable(active, "pipelines");
+    const memoryAvailable = useFeatureAvailable(active, "memory");
     const spaces = active?.session?.spaces?.();
     const navigation = useSyncExternalStore(
         spaces?.subscribe ?? spaceSubscribeNone,
@@ -7571,16 +7578,31 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             );
         }
 
-        // What the server's memory holds, read only.
-        if (props.memoryOpen && active?.session)
+        // What the server's memory holds, read only. Opening an entity is an
+        // address of its own, so Back and Forward walk the entities opened.
+        if (props.memoryOpen && active?.session) {
+            const teamMemory = active.session.teamMemory?.();
+            if (!teamMemory)
+                return (
+                    <EmptyState
+                        description={t().surfaces.memory.unsupportedDescription}
+                        icon="memory"
+                        size="panel"
+                        title={t().surfaces.memory.unsupportedTitle}
+                    />
+                );
             return (
-                <EmptyState
-                    description={t().app.newTabFlow.memoryDetail}
-                    icon="memory"
-                    size="panel"
-                    title={t().app.rows.memory}
+                <HappyAgentMemorySurface
+                    actions={widgetActions}
+                    available={memoryAvailable}
+                    {...(props.memoryEntityId === undefined
+                        ? {}
+                        : { entityId: props.memoryEntityId })}
+                    memory={teamMemory}
+                    onEntitySelect={(entityId) => props.onMemoryOpen?.(active.id, entityId)}
                 />
             );
+        }
 
         // Every vault on the server the reader can see, in one page.
         if (props.filesOpen && active?.session)
