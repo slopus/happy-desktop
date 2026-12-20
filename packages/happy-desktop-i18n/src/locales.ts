@@ -1,18 +1,22 @@
 /**
- * The languages Happy Desktop speaks: the same ten as the Happy phone apps.
- * English is the source every other catalog is checked against.
+ * The languages Happy Desktop speaks: the ten of the Happy phone apps, and
+ * German, French and Korean. English is the source every other catalog is
+ * checked against. The order is the language picker's.
  */
 export const LOCALES = [
     "en",
-    "ru",
-    "pl",
+    "de",
+    "fr",
     "es",
     "it",
     "pt",
     "ca",
+    "pl",
+    "ru",
+    "ja",
+    "ko",
     "zh-Hans",
     "zh-Hant",
-    "ja",
 ] as const;
 
 export type Locale = (typeof LOCALES)[number];
@@ -24,6 +28,10 @@ export type Locale = (typeof LOCALES)[number];
  */
 export interface LocalePluralCategories {
     en: "one" | "other";
+    de: "one" | "other";
+    /** French `one` covers 0 and 1; `many` is for millions ("1 000 000 de fichiers"). */
+    fr: "one" | "many" | "other";
+    ko: "other";
     ru: "one" | "few" | "many" | "other";
     pl: "one" | "few" | "many" | "other";
     es: "one" | "many" | "other";
@@ -38,6 +46,9 @@ export interface LocalePluralCategories {
 /** Every language by its own name, as a language picker lists it. */
 export const LOCALE_NATIVE_NAMES: { readonly [L in Locale]: string } = {
     en: "English",
+    de: "Deutsch",
+    fr: "Français",
+    ko: "한국어",
     ru: "Русский",
     pl: "Polski",
     es: "Español",
@@ -52,6 +63,9 @@ export const LOCALE_NATIVE_NAMES: { readonly [L in Locale]: string } = {
 /** The BCP 47 tag `Intl` formats a language with when nothing more regional is known. */
 const LOCALE_TAGS: { readonly [L in Locale]: string } = {
     en: "en",
+    de: "de",
+    fr: "fr",
+    ko: "ko",
     ru: "ru",
     pl: "pl",
     es: "es",
