@@ -163,6 +163,14 @@
 
 /* Preview documents are intentionally provisional: italic title text
    distinguishes the one tab the next preview may replace. */
+/* A title not given yet (a New Tab nobody has written in): italic in the
+   secondary ink, at the title's own size and weight, so the real title
+   replacing it moves nothing. */
+.happy-tabs__tab-label[data-placeholder] {
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
 .happy-tabs__tab[data-preview] .happy-tabs__tab-label {
     font-style: italic;
 }

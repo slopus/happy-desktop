@@ -1035,7 +1035,7 @@ export default translation<"pl", typeof en>()({
         channelLabel: "Kanał",
         channelDetail: "Napisz do zespołu",
         dmLabel: "Wiadomość",
-        dmDetail: "Napisz do osoby lub bota",
+        dmDetail: "Napisz do osoby",
         newBadge: "nowy",
         clear: "Wyczyść: {value}",
     },

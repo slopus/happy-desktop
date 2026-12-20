@@ -858,7 +858,7 @@ export default translation<"zh-Hans", typeof en>()({
         channelLabel: "频道",
         channelDetail: "发布给你的团队",
         dmLabel: "私信",
-        dmDetail: "给某人或机器人发消息",
+        dmDetail: "给某人发消息",
         newBadge: "新",
         clear: "清除 {value}",
     },

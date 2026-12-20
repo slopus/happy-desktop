@@ -50,6 +50,30 @@ const GO_TO: readonly NewTabGoTo[] = [
         icon: "zap",
         onOpen: noop,
     },
+    {
+        id: "widgets",
+        animation: "tickets",
+        label: "Widgets",
+        detail: "Glance at live info",
+        icon: "widget",
+        onOpen: noop,
+    },
+    {
+        id: "artifacts",
+        animation: "cloud-variation",
+        label: "Artifacts",
+        detail: "Docs, pages and files",
+        icon: "doc",
+        onOpen: noop,
+    },
+    {
+        id: "activity",
+        animation: "llama",
+        label: "Activity",
+        detail: "What your agents are doing",
+        icon: "feed",
+        onOpen: noop,
+    },
 ];
 
 const CHANNELS: readonly NewTabFinderRow[] = [
@@ -100,7 +124,6 @@ function dmFinder(query: string, selectedId?: string): NewTabFinderProps {
         query,
         onQueryChange: noop,
         placeholder: "Find a person…",
-        ...(typed ? {} : { action: { label: "New group DM", icon: "users", onSelect: noop } }),
         ...(typed ? {} : { heading: "Recent" }),
         rows: typed ? PEOPLE.filter((row) => row.label.toLowerCase().includes(typed)) : PEOPLE,
         ...(selectedId ? { selectedId } : {}),
@@ -360,7 +383,7 @@ export function NewTabPickerPage() {
                 )}
             </Specimen>
             <Specimen
-                detail="light · DM · New group DM, then recent conversations · Kirill picked"
+                detail="light · DM · people only: recent conversations with people · Kirill picked"
                 label="DM · picked · light"
                 number={next()}
                 stage="app"
@@ -384,14 +407,22 @@ export function NewTabPickerPage() {
                 {region(newTabScreen(picker("channel"), {}), "light", { width: 470, height: 640 })}
             </Specimen>
             <Specimen
-                detail="light · no messaging on this server · Channel and DM unavailable, the row keeps its shape"
+                detail="light · no messaging or widgets on this server · Channel, DM and Widgets dimmed, every row keeps its shape"
                 label="Thread · no messaging · light"
                 number={next()}
                 stage="app"
             >
                 {region(
                     newTabScreen(
-                        { ...picker("thread"), messagingUnavailable: "Needs Happy Cloud" },
+                        {
+                            ...picker("thread"),
+                            messagingUnavailable: "Not on this server",
+                            goTo: GO_TO.map((place) =>
+                                place.id === "widgets"
+                                    ? { ...place, unavailable: "Not on this server" }
+                                    : place,
+                            ),
+                        },
                         {},
                         false,
                     ),

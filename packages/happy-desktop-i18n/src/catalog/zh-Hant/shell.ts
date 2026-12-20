@@ -858,7 +858,7 @@ export default translation<"zh-Hant", typeof en>()({
         channelLabel: "頻道",
         channelDetail: "發佈給你的團隊",
         dmLabel: "私人訊息",
-        dmDetail: "傳訊息給某人或機器人",
+        dmDetail: "傳訊息給某人",
         newBadge: "新",
         clear: "清除 {value}",
     },

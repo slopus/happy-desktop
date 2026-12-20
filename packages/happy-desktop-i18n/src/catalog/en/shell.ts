@@ -900,7 +900,7 @@ export default source({
         channelLabel: "Channel",
         channelDetail: "Post to your team",
         dmLabel: "DM",
-        dmDetail: "Message a person or bot",
+        dmDetail: "Message a person",
         newBadge: "new",
         clear: "Clear {value}",
     },

@@ -998,7 +998,7 @@ export default translation<"fr", typeof en>()({
         channelLabel: "Canal",
         channelDetail: "Publier pour votre équipe",
         dmLabel: "Message direct",
-        dmDetail: "Écrire à une personne ou à un bot",
+        dmDetail: "Écrire à une personne",
         newBadge: "nouveau",
         clear: "Effacer {value}",
     },

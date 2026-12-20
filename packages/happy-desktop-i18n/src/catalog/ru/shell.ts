@@ -1032,7 +1032,7 @@ export default translation<"ru", typeof en>()({
         channelLabel: "Канал",
         channelDetail: "Написать команде",
         dmLabel: "ЛС",
-        dmDetail: "Написать человеку или боту",
+        dmDetail: "Написать человеку",
         newBadge: "новый",
         clear: "Очистить: {value}",
     },

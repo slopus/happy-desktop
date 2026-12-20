@@ -980,7 +980,7 @@ export default translation<"pt", typeof en>()({
         channelLabel: "Canal",
         channelDetail: "Publique para sua equipe",
         dmLabel: "DM",
-        dmDetail: "Envie mensagem a uma pessoa ou bot",
+        dmDetail: "Envie mensagem a uma pessoa",
         newBadge: "novo",
         clear: "Limpar {value}",
     },

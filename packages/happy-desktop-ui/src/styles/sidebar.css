@@ -1505,6 +1505,14 @@
     transform: translateY(var(--happy-sidebar-label-optical-y, 0px));
 }
 
+/* A name not given yet (a New Tab nobody has written in): italic in the
+   secondary ink. Size, weight and line box are the name's own, so the real
+   name replacing it moves nothing. */
+.happy-sidebar__item-label[data-placeholder] {
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
 /* A name sharing its run with the row's marks is sized to its text, so a fade
    would eat a name that fits: it keeps the ellipsis. */
 .happy-sidebar__item-main > .happy-sidebar__item-label {

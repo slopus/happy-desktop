@@ -36,6 +36,12 @@ export type TabItem = {
     label: string;
     /** Whether a busy tab shimmers its label. Defaults to true. */
     labelShimmer?: boolean;
+    /**
+     * The label stands in for a title not given yet, such as a New Tab nobody
+     * has written in: italic in the secondary ink, at the title's own size and
+     * weight, so the real title arriving moves nothing.
+     */
+    labelPlaceholder?: boolean;
     icon?: IconName;
     /** A file's explicit path supplies the shared file-kind mark. */
     filePath?: string;
@@ -856,7 +862,11 @@ export function Tabs(props: TabsProps) {
                         type="button"
                     >
                         {tabLeadingMark(tab, iconSizes[size()])}
-                        <span className="happy-tabs__tab-label" data-happy-desktop-ui="tab-label">
+                        <span
+                            className="happy-tabs__tab-label"
+                            data-happy-desktop-ui="tab-label"
+                            data-placeholder={tab.labelPlaceholder ? "" : undefined}
+                        >
                             {/* The tab's own colour, with a pale band wiping
                                 through it. Busy is a passing state, so it may
                                 not restyle the title: the active tab is already

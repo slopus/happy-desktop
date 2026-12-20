@@ -1862,7 +1862,11 @@ function taskSidebarItem(
     return {
         id: task.workspaceId,
         kind: "project",
-        label: task.name,
+        // A draft is a New Tab nobody has sent from: its name is a placeholder,
+        // never stored, and its real title replaces it in the same box.
+        ...(task.draft === true
+            ? { label: t().app.newTabFlow.title, labelPlaceholder: true }
+            : { label: task.name }),
         labelShimmer: titleShimmerEnabled,
         ...taskFace(task),
         ...(repositories.length > 0 ? { repositories } : {}),
@@ -2797,10 +2801,14 @@ function sessionTabs(
     group: OpenGroup,
     titleShimmerEnabled: boolean,
     hideAvatar = false,
+    /** The conversation of a draft task here: a New Tab, whose title is a placeholder. */
+    draftConversationId?: string,
 ): TabItem[] {
     return group.conversations.map((summary) => ({
         id: summary.id,
-        label: summary.title,
+        ...(summary.id === draftConversationId
+            ? { label: t().app.newTabFlow.title, labelPlaceholder: true }
+            : { label: summary.title }),
         labelShimmer: titleShimmerEnabled,
         ...(hideAvatar ? {} : { icon: "chat" as const }),
         // Stated even when false; the activity marks sit at the trailing edge,
@@ -7646,6 +7654,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                 props.onAutomationsOpen?.(active.id),
                                         }
                                       : {}),
+                                  // The same three places the sidebar's first group
+                                  // opens, offered where it offers them.
+                                  ...(props.onWidgetsOpen && widgetsAvailable
+                                      ? { onWidgetsOpen: () => props.onWidgetsOpen?.(active.id) }
+                                      : {}),
+                                  ...(props.onArtifactsOpen && artifactsAvailable
+                                      ? { onArtifactsOpen: () => props.onArtifactsOpen?.() }
+                                      : {}),
+                                  ...(props.onFeedOpen
+                                      ? { onActivityOpen: () => props.onFeedOpen?.() }
+                                      : {}),
                               },
                           }
                         : {})}
@@ -11134,44 +11153,70 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
               ...(newTabMessagingRefusal === undefined
                   ? {}
                   : { messagingUnavailable: newTabMessagingRefusal }),
-              goTo: [
-                  ...(newTabHost.onSpacesOpen
-                      ? [
-                            {
-                                id: "spaces",
-                                label: t().app.spaces.spaces,
-                                detail: t().app.newTabFlow.spacesDetail,
-                                icon: "space" as const,
-                                animation: "magic-wand" as const,
-                                onOpen: () => newTabLeave(newTabHost.onSpacesOpen!),
-                            },
-                        ]
-                      : []),
-                  ...(newTabHost.onPluginsOpen
-                      ? [
-                            {
-                                id: "plugins",
-                                label: t().app.newTabFlow.pluginsLabel,
-                                detail: t().app.newTabFlow.pluginsDetail,
-                                icon: "plugin" as const,
-                                animation: "sparkles" as const,
-                                onOpen: () => newTabLeave(newTabHost.onPluginsOpen!),
-                            },
-                        ]
-                      : []),
-                  ...(newTabHost.onAutomationsOpen
-                      ? [
-                            {
-                                id: "automations",
-                                label: t().app.automata.automations,
-                                detail: t().app.newTabFlow.automationsDetail,
-                                icon: "zap" as const,
-                                animation: "owl" as const,
-                                onOpen: () => newTabLeave(newTabHost.onAutomationsOpen!),
-                            },
-                        ]
-                      : []),
-              ],
+              // Six places in two rows. One this window cannot open stays,
+              // dimmed, so the rows keep their shape.
+              goTo: (
+                  [
+                      [
+                          "spaces",
+                          t().app.spaces.spaces,
+                          t().app.newTabFlow.spacesDetail,
+                          "space",
+                          "magic-wand",
+                          newTabHost.onSpacesOpen,
+                      ],
+                      [
+                          "plugins",
+                          t().app.newTabFlow.pluginsLabel,
+                          t().app.newTabFlow.pluginsDetail,
+                          "plugin",
+                          "sparkles",
+                          newTabHost.onPluginsOpen,
+                      ],
+                      [
+                          "automations",
+                          t().app.automata.automations,
+                          t().app.newTabFlow.automationsDetail,
+                          "zap",
+                          "owl",
+                          newTabHost.onAutomationsOpen,
+                      ],
+                      [
+                          "widgets",
+                          t().app.widgetsHost.rowLabel,
+                          t().app.newTabFlow.widgetsDetail,
+                          "widget",
+                          "tickets",
+                          newTabHost.onWidgetsOpen,
+                      ],
+                      [
+                          "artifacts",
+                          t().app.rows.artifacts,
+                          t().app.newTabFlow.artifactsDetail,
+                          "doc",
+                          "cloud-variation",
+                          newTabHost.onArtifactsOpen,
+                      ],
+                      [
+                          "activity",
+                          t().app.rows.activity,
+                          t().app.newTabFlow.activityDetail,
+                          "feed",
+                          "llama",
+                          newTabHost.onActivityOpen,
+                      ],
+                  ] as const
+              ).map(([id, label, detail, icon, animation, open]) => ({
+                  id,
+                  label,
+                  detail,
+                  icon,
+                  animation,
+                  ...(open ? {} : { unavailable: t().app.newTabFlow.notOnServer }),
+                  onOpen: () => {
+                      if (open) newTabLeave(open);
+                  },
+              })),
               channel: newTabChannelFinder(newTab, newTabMessaging, newTabStore),
               dm: newTabDmFinder(newTab, newTabMessaging, newTabStore),
           }
@@ -11524,6 +11569,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     openGroup,
                                     props.titleShimmerEnabled,
                                     openGroup.singleConversationId !== undefined,
+                                    openTask?.draft === true ? openTask.conversation.id : undefined,
                                 )
                           )
                               .map((tab) =>
@@ -13201,7 +13247,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         switch (tab.kind) {
             case "chat": {
                 if (tab.agentId === taskOwnAgentId && openGroup) {
-                    const own = sessionTabs(openGroup, props.titleShimmerEnabled, true)[0];
+                    const own = sessionTabs(
+                        openGroup,
+                        props.titleShimmerEnabled,
+                        true,
+                        openTask?.draft === true ? openTask.conversation.id : undefined,
+                    )[0];
                     if (own) return { ...own, id, closable };
                 }
                 const subtask = taskSubtaskOf(tab.agentId);

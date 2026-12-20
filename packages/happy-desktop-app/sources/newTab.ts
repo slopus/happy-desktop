@@ -48,6 +48,11 @@ export interface NewTabHost {
     readonly onSpacesOpen?: () => void;
     readonly onPluginsOpen?: () => void;
     readonly onAutomationsOpen?: () => void;
+    /** Absent where the server keeps no widgets: the card is dimmed. */
+    readonly onWidgetsOpen?: () => void;
+    /** Absent where the server keeps no artifacts: the card is dimmed. */
+    readonly onArtifactsOpen?: () => void;
+    readonly onActivityOpen?: () => void;
 }
 
 /** How many recent conversations a finder lists before anything is typed. */
@@ -141,7 +146,13 @@ export function newTabDmFinder(
 ): NewTabFinderProps {
     const typed = tab.dmQuery.trim().toLowerCase();
     const viewerId = messaging.viewerId;
-    const titled = recentFirst(messaging.dms).map((entry) => ({
+    // People only: a conversation with a bot or an agent is reached through
+    // Thread, so one with anyone who does not sign in is left out.
+    const withPeople = messaging.dms.filter(({ channel }) => {
+        const others = (channel.dmUserIds ?? []).filter((id) => id !== viewerId);
+        return others.length > 0 && others.every((id) => messaging.people.has(id));
+    });
+    const titled = recentFirst(withPeople).map((entry) => ({
         entry,
         title: happyMessagingChannelTitle(entry.channel, messaging.people, viewerId),
     }));
@@ -166,7 +177,7 @@ export function newTabDmFinder(
     });
     // Someone typed for who has no one-to-one conversation with the reader yet.
     const withDm = new Set(
-        messaging.dms.flatMap(({ channel }) => {
+        withPeople.flatMap(({ channel }) => {
             const others = (channel.dmUserIds ?? []).filter((id) => id !== viewerId);
             return others.length === 1 ? others : [];
         }),

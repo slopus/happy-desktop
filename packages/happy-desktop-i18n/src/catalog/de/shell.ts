@@ -916,7 +916,7 @@ export default translation<"de", typeof en>()({
         channelLabel: "Kanal",
         channelDetail: "An dein Team posten",
         dmLabel: "DM",
-        dmDetail: "Einer Person oder einem Bot schreiben",
+        dmDetail: "Einer Person schreiben",
         newBadge: "neu",
         clear: "{value} entfernen",
     },

@@ -873,7 +873,7 @@ export default translation<"ko", typeof en>()({
         channelLabel: "채널",
         channelDetail: "팀에 게시",
         dmLabel: "DM",
-        dmDetail: "사람이나 봇에게 메시지 보내기",
+        dmDetail: "사람에게 메시지 보내기",
         newBadge: "신규",
         clear: "{value} 지우기",
     },

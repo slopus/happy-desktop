@@ -57,6 +57,15 @@ const pinned: SidebarItem[] = [
 
 const recents: SidebarItem[] = [
     {
+        id: "draft-0",
+        kind: "project",
+        label: "New Tab",
+        labelPlaceholder: true,
+        placeholderSeed: "draft-0",
+        meta: "Draft",
+        trailingWidth: 32,
+    },
+    {
         id: "task-1",
         kind: "project",
         label: "Ship the sidebar spaces",
@@ -172,6 +181,7 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
                             id,
                             kind: "project",
                             label: "New Tab",
+                            labelPlaceholder: true,
                             placeholderSeed: id,
                             meta: "Draft",
                             trailingWidth: 32,

@@ -994,7 +994,7 @@ export default translation<"ca", typeof en>()({
         channelLabel: "Canal",
         channelDetail: "Publica per al teu equip",
         dmLabel: "MD",
-        dmDetail: "Escriu a una persona o a un bot",
+        dmDetail: "Escriu a una persona",
         newBadge: "nou",
         clear: "Esborra {value}",
     },

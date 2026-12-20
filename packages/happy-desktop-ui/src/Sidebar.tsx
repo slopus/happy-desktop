@@ -191,6 +191,12 @@ export type SidebarItem = {
     shortcut?: KeyboardShortcut;
     /** Whether a busy or creating row shimmers its label. Defaults to true. */
     labelShimmer?: boolean;
+    /**
+     * The label stands in for a name not given yet, such as a New Tab nobody
+     * has written in: drawn in italic and the secondary ink, never bolder or
+     * wider-spaced, so the real name arriving moves nothing.
+     */
+    labelPlaceholder?: boolean;
     meta?: string;
     /** Reserve one stable status lane, including metadata, before truncating the title. */
     trailingWidth?: number;
@@ -2662,6 +2668,9 @@ function SidebarRow({
                                     contentEditable={props.rename ? "plaintext-only" : undefined}
                                     data-escape-own={props.rename ? "" : undefined}
                                     data-happy-desktop-ui="sidebar-item-label"
+                                    data-placeholder={
+                                        item().labelPlaceholder && !props.rename ? "" : undefined
+                                    }
                                     onBlur={
                                         props.rename
                                             ? (event) =>

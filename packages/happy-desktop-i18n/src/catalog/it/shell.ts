@@ -982,7 +982,7 @@ export default translation<"it", typeof en>()({
         channelLabel: "Canale",
         channelDetail: "Scrivi al tuo team",
         dmLabel: "DM",
-        dmDetail: "Scrivi a una persona o a un bot",
+        dmDetail: "Scrivi a una persona",
         newBadge: "nuovo",
         clear: "Cancella {value}",
     },

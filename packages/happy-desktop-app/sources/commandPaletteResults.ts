@@ -863,7 +863,8 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
             row: {
                 kind: "command",
                 id: `task:${task.id}`,
-                title: task.name,
+                // A draft is a New Tab: its name is only a placeholder.
+                title: task.draft === true ? t().app.newTabFlow.title : task.name,
                 meta: task.archived
                     ? t().app.palette.archivedTask
                     : !joined.has(task.id)

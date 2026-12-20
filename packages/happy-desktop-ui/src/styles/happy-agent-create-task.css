@@ -198,8 +198,8 @@
     justify-content: flex-start;
     gap: 16px;
     min-height: 0;
-    padding-top: 24px;
-    padding-bottom: 24px;
+    padding-top: 16px;
+    padding-bottom: 16px;
 }
 
 .happy-agent-create-task[data-new-tab] > .happy-agent-create-task__header {

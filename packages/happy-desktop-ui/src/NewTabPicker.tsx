@@ -16,6 +16,12 @@ export type NewTabGoTo = {
     readonly icon: IconName;
     /** The card's animated mark; absent, it wears `icon`. */
     readonly animation?: LottieSceneName;
+    /**
+     * Why this place cannot be opened here, such as a server that does not
+     * keep it. The card stays, dimmed and saying so, so the rows keep their
+     * shape.
+     */
+    readonly unavailable?: string;
     readonly onOpen: () => void;
 };
 
@@ -308,8 +314,11 @@ export function NewTabPicker(props: NewTabPickerProps) {
                                 <button
                                     className="happy-new-tab__card"
                                     data-happy-desktop-ui="new-tab-go-card"
+                                    data-place={place.id}
+                                    disabled={place.unavailable !== undefined}
                                     key={place.id}
                                     onClick={place.onOpen}
+                                    title={place.unavailable}
                                     type="button"
                                 >
                                     <span className="happy-new-tab__card-mark" aria-hidden="true">
@@ -324,7 +333,7 @@ export function NewTabPicker(props: NewTabPickerProps) {
                                             {place.label}
                                         </span>
                                         <span className="happy-new-tab__card-detail">
-                                            {place.detail}
+                                            {place.unavailable ?? place.detail}
                                         </span>
                                     </span>
                                     <span className="happy-new-tab__card-arrow" aria-hidden="true">

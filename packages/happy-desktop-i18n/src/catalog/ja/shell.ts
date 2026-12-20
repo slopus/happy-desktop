@@ -877,7 +877,7 @@ export default translation<"ja", typeof en>()({
         channelLabel: "チャンネル",
         channelDetail: "チームに投稿",
         dmLabel: "DM",
-        dmDetail: "人やボットにメッセージ",
+        dmDetail: "人にメッセージ",
         newBadge: "新規",
         clear: "{value}をクリア",
     },
