@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Icon } from "../../Icon";
 import { Modal } from "../../Modal";
@@ -49,15 +50,17 @@ export interface HappyAgentHandbookMovePickerProps {
  * between the reader's private tree and the team's either way.
  */
 export function HappyAgentHandbookMovePicker(props: HappyAgentHandbookMovePickerProps) {
+    const words = t().content.handbook;
     const { tree, target } = props;
     const height = target.kind === "folder" ? handbookHeight(tree, target.id) : 0;
     const reason = (folderId: string | null): string | undefined => {
-        if (folderId === props.current) return "Here now";
+        if (folderId === props.current) return words.hereNow;
         const privateThere = folderId !== null && tree.folders.get(folderId)?.private === true;
-        if (privateThere !== (target.private === true)) return "Private pages stay private";
+        if (privateThere !== (target.private === true)) return words.privateStays;
         if (target.kind === "item" || folderId === null) return undefined;
-        if (handbookWithin(tree, folderId, target.id)) return "Inside it";
-        if (handbookDepth(tree, folderId) + height > HANDBOOK_FOLDER_DEPTH_MAX) return "Too deep";
+        if (handbookWithin(tree, folderId, target.id)) return words.insideIt;
+        if (handbookDepth(tree, folderId) + height > HANDBOOK_FOLDER_DEPTH_MAX)
+            return words.tooDeep;
         return undefined;
     };
     const busy = props.moving !== undefined;
@@ -111,18 +114,20 @@ export function HappyAgentHandbookMovePicker(props: HappyAgentHandbookMovePicker
             icon="folder-open"
             onClose={props.onClose}
             size="medium"
-            title={`Move “${target.title.length === 0 ? "Untitled" : target.title}” to…`}
+            title={words.moveTitle({
+                title: target.title.length === 0 ? t().content.untitled : target.title,
+            })}
         >
             <div className="happy-handbook-move" data-happy-desktop-ui="handbook-move">
                 {props.error === undefined ? null : (
-                    <Banner tone="danger" title="Not moved">
+                    <Banner tone="danger" title={words.notMoved}>
                         {props.error}
                     </Banner>
                 )}
                 <ul className="happy-handbook-move__list">
                     {destination(
                         null,
-                        target.kind === "folder" ? "Top level, as a category" : "No folder",
+                        target.kind === "folder" ? words.topLevel : words.noFolder,
                         0,
                         "book",
                     )}

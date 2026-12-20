@@ -1,6 +1,7 @@
 import { type ReactNode, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { HappyAgentTeamRoster, SpaceDialog, SpaceViewerSnapshot } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { ArtifactMemoryPrompt } from "../artifacts/HappyAgentArtifactViewer";
 import { Avatar } from "../../Avatar";
@@ -99,19 +100,26 @@ function SharingPeople({
                     </div>
                 </div>
             ) : (
-                <span>{dialog.query.trim() ? "No matching people" : "No other members yet"}</span>
+                <span>
+                    {dialog.query.trim()
+                        ? t().content.spaces.noMatchingPeople
+                        : t().content.spaces.noOtherMembers}
+                </span>
             )}
         </div>
     );
 }
 
-const dialogs = {
-    fork: { title: "Fork Space", action: "Create fork", icon: "branch" },
-    share: { title: "Who can see it", action: "Save changes", icon: "lock" },
-    publish: { title: "Publish draft?", action: "Publish", icon: "arrow-up" },
-    discard: { title: "Discard draft?", action: "Discard draft", icon: "trash" },
-    delete: { title: "Delete Space?", action: "Delete Space", icon: "trash" },
-} as const;
+function dialogs() {
+    const words = t().content.spaces;
+    return {
+        fork: { title: words.forkTitle, action: words.forkAction, icon: "branch" },
+        share: { title: words.shareTitle, action: words.shareAction, icon: "lock" },
+        publish: { title: words.publishTitle, action: words.publishAction, icon: "arrow-up" },
+        discard: { title: words.discardTitle, action: words.discardAction, icon: "trash" },
+        delete: { title: words.deleteTitle, action: words.deleteAction, icon: "trash" },
+    } as const;
+}
 
 /** A controlled, independently renderable dialog, also used in Blueprint without an overlay. */
 export function SpaceManagementDialog(
@@ -124,28 +132,35 @@ export function SpaceManagementDialog(
     const busy = viewer.action !== undefined;
     const changed = kind !== "fork" && viewer.space?.version !== space.version;
     const disabled = changed || !props.online;
+    const words = t().content.spaces;
+    const shown = dialogs()[kind];
     const audience =
         space.sharing?.kind === "server"
-            ? "everyone on this server"
+            ? "server"
             : space.sharing?.userIds.some((userId) => userId !== space.ownerUserId)
-              ? "the people you’ve shared it with"
-              : "only you";
+              ? "shared"
+              : "private";
     const content = () => {
         switch (dialog.kind) {
             case "delete":
-                return <>Delete “{space.title}” for everyone? This can’t be undone.</>;
+                return <>{words.deleteText({ title: space.title })}</>;
             case "discard":
                 return (
                     <>
-                        Discard draft v{space.draftVersion} of “{space.title}”? The published
-                        version will stay available.
+                        {words.discardText({
+                            version: String(space.draftVersion),
+                            title: space.title,
+                        })}
                     </>
                 );
             case "publish":
                 return (
                     <>
-                        Publish v{space.draftVersion} of “{space.title}” for {audience}? Preview
-                        data stays separate.
+                        {words.publishText({
+                            audience,
+                            version: String(space.draftVersion),
+                            title: space.title,
+                        })}
                     </>
                 );
             case "fork":
@@ -154,15 +169,17 @@ export function SpaceManagementDialog(
                         <TextField
                             autoFocus
                             disabled={busy}
-                            label="Name"
+                            label={t().common.word.name}
                             placeholder={space.title}
                             value={dialog.title}
                             onValueChange={props.onForkTitleChange}
                             onSubmit={disabled ? undefined : props.onDialogSubmit}
                         />
                         <span>
-                            Start a private draft from v{dialog.version} of “{space.title}”. The
-                            original Space won’t change.
+                            {words.forkText({
+                                version: String(dialog.version),
+                                title: space.title,
+                            })}
                         </span>
                     </>
                 );
@@ -176,7 +193,7 @@ export function SpaceManagementDialog(
                 return (
                     <>
                         <SegmentedControl
-                            aria-label="Who can open this Space"
+                            aria-label={words.whoCanOpen}
                             fullWidth
                             disabled={busy}
                             value={dialog.audience}
@@ -186,22 +203,22 @@ export function SpaceManagementDialog(
                                 )
                             }
                             segments={[
-                                { value: "users", label: "Selected people" },
-                                { value: "server", label: "Everyone on server" },
+                                { value: "users", label: words.selectedPeople },
+                                { value: "server", label: words.everyoneOnServer },
                             ]}
                         />
                         <span>
                             {dialog.audience === "server"
-                                ? "Everyone on this server can open the published Space."
+                                ? words.serverCanOpen
                                 : dialog.userIds.length
-                                  ? `${dialog.userIds.length} selected. Only these people and the owner can open the published Space.`
-                                  : "Only the owner can open this Space. Select people to share it with."}
+                                  ? words.selectedCanOpen({ count: dialog.userIds.length })
+                                  : words.ownerOnly}
                         </span>
                         {dialog.audience === "users" && (
                             <>
                                 <SearchField
                                     value={dialog.query}
-                                    placeholder="Find people"
+                                    placeholder={words.findPeople}
                                     shortcutHint={false}
                                     onChange={props.onSharingQueryChange}
                                 />
@@ -226,14 +243,14 @@ export function SpaceManagementDialog(
             anchorHeight={kind === "share" ? 512 : 256}
             busy={busy}
             tone={danger ? "danger" : "default"}
-            icon={dialogs[kind].icon}
-            title={dialogs[kind].title}
+            icon={shown.icon}
+            title={shown.title}
             onClose={props.onDialogClose}
             footer={
                 <>
                     {!form && (
                         <Button disabled={busy} variant="secondary" onClick={props.onDialogClose}>
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                     )}
                     <Button
@@ -242,7 +259,7 @@ export function SpaceManagementDialog(
                         disabled={disabled}
                         onClick={props.onDialogSubmit}
                     >
-                        {dialogs[kind].action}
+                        {shown.action}
                     </Button>
                 </>
             }
@@ -250,9 +267,7 @@ export function SpaceManagementDialog(
             <div className="happy-space-dialog" data-happy-desktop-ui="space-dialog">
                 {content()}
                 {changed ? (
-                    <Banner tone="warning">
-                        This Space changed. Reopen the dialog to review the latest version.
-                    </Banner>
+                    <Banner tone="warning">{words.changed}</Banner>
                 ) : (
                     viewer.actionError && (
                         <Banner tone="danger">{viewer.actionError.message}</Banner>
@@ -271,6 +286,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
     const disabled = busy || !props.online;
     const close = busy ? undefined : dialog ? props.onDialogClose : onClose;
     const version = preview ? space?.draftVersion : space?.publishedVersion;
+    const words = t().content.spaces;
     return (
         <ModalOverlay onDismiss={close}>
             {dialog ? (
@@ -281,14 +297,14 @@ export function SpaceManagement(props: SpaceManagementProps) {
                     size="medium"
                     anchorHeight={480}
                     icon="space"
-                    title={space?.title || "Space options"}
+                    title={space?.title || words.spaceOptions}
                     busy={busy}
                     onClose={onClose}
                     footer={
                         space && version ? (
                             <>
                                 <CopyButton
-                                    label={preview ? "Copy preview link" : "Copy Space link"}
+                                    label={preview ? words.copyPreviewLink : words.copySpaceLink}
                                     text={`happy://spaces/${space.id}${preview ? "?preview=true" : ""}`}
                                     glyph={(copied) => (
                                         <Icon name={copied ? "check" : "link"} size={16} />
@@ -298,14 +314,14 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                     disabled={disabled}
                                     onClick={() => props.onOpen(space.id, preview)}
                                 >
-                                    {preview ? "Preview draft" : "Open Space"}
+                                    {preview ? words.previewDraft : words.openSpace}
                                 </Button>
                             </>
                         ) : undefined
                     }
                 >
                     <div className="happy-space-dialog" data-happy-desktop-ui="space-options">
-                        {loading && <Spinner label="Opening Space options" />}
+                        {loading && <Spinner label={words.openingOptions} />}
                         {error && <Banner tone="danger">{error.message}</Banner>}
                         {viewer.actionError && (
                             <Banner tone="danger" onDismiss={props.onErrorDismiss}>
@@ -318,18 +334,22 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                 space.draftVersion !== null &&
                                 space.publishedVersion !== null ? (
                                     <SegmentedControl
-                                        aria-label="Version"
+                                        aria-label={words.version}
                                         fullWidth
                                         value={preview ? "preview" : "live"}
                                         disabled={busy}
                                         segments={[
                                             {
                                                 value: "live",
-                                                label: `Published · v${space.publishedVersion}`,
+                                                label: words.publishedVersion({
+                                                    version: String(space.publishedVersion),
+                                                }),
                                             },
                                             {
                                                 value: "preview",
-                                                label: `Draft · v${space.draftVersion}`,
+                                                label: words.draftVersion({
+                                                    version: String(space.draftVersion),
+                                                }),
                                             },
                                         ]}
                                         onChange={(value) =>
@@ -338,14 +358,23 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                     />
                                 ) : (
                                     <span>
-                                        {preview ? "Draft preview" : "Published"}
-                                        {version ? ` · v${version}` : ""}
+                                        {version
+                                            ? preview
+                                                ? words.draftPreviewVersion({
+                                                      version: String(version),
+                                                  })
+                                                : words.publishedVersion({
+                                                      version: String(version),
+                                                  })
+                                            : preview
+                                              ? words.draftPreview
+                                              : words.published}
                                     </span>
                                 )}
                                 {memory.phase === "ready" && (
                                     <div className="happy-space-dialog__memory">
                                         <div className="happy-space-dialog__line">
-                                            <span>Memory</span>
+                                            <span>{words.memory}</span>
                                             <Button
                                                 variant="secondary"
                                                 size="small"
@@ -358,21 +387,21 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                                 }
                                             >
                                                 {memory.grant?.access === "write"
-                                                    ? "Revoke memory edits"
-                                                    : "Allow memory edits…"}
+                                                    ? words.revokeMemory
+                                                    : words.allowMemory}
                                             </Button>
                                         </div>
                                         <ArtifactMemoryPrompt
                                             access={memory}
                                             title={
                                                 preview
-                                                    ? "Let this preview edit Memory as you?"
-                                                    : "Let this Space edit Memory as you?"
+                                                    ? words.previewMemoryTitle
+                                                    : words.spaceMemoryTitle
                                             }
                                             description={
                                                 preview
-                                                    ? "Preview edits change your team’s real Memory in your name. This permission applies to all draft previews of this Space."
-                                                    : "This Space can already read what you can see. Allow it to edit your team’s Memory in your name across published versions."
+                                                    ? words.previewMemoryDescription
+                                                    : words.spaceMemoryDescription
                                             }
                                             onAllow={() => props.onMemoryAccessChange("write")}
                                             onDecline={() => props.onMemoryPromptChange(false)}
@@ -389,7 +418,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                             disabled={disabled}
                                             onClick={props.onShare}
                                         >
-                                            Share…
+                                            {words.shareEllipsis}
                                         </Button>
                                     )}
                                     {space.sharing && (
@@ -400,7 +429,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                             disabled={disabled}
                                             onClick={() => props.onDialogOpen("share")}
                                         >
-                                            Who can see it
+                                            {words.shareTitle}
                                         </Button>
                                     )}
                                     {version && (
@@ -411,7 +440,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                             disabled={disabled}
                                             onClick={() => props.onDialogOpen("fork")}
                                         >
-                                            Fork Space
+                                            {words.forkTitle}
                                         </Button>
                                     )}
                                     {space.sharing && space.draftVersion !== null && (
@@ -423,7 +452,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                                 disabled={disabled}
                                                 onClick={() => props.onDialogOpen("publish")}
                                             >
-                                                Publish draft
+                                                {words.publishDraft}
                                             </Button>
                                             {space.publishedVersion !== null && (
                                                 <Button
@@ -432,7 +461,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                                     disabled={disabled}
                                                     onClick={() => props.onDialogOpen("discard")}
                                                 >
-                                                    Discard draft
+                                                    {words.discardAction}
                                                 </Button>
                                             )}
                                         </>
@@ -445,7 +474,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                             disabled={disabled}
                                             onClick={() => props.onDialogOpen("delete")}
                                         >
-                                            Delete Space
+                                            {words.deleteAction}
                                         </Button>
                                     )}
                                 </div>
@@ -471,6 +500,7 @@ export interface HappyAgentSpaceViewerProps {
  */
 export function HappyAgentSpaceViewer({ viewer, children, trailing }: HappyAgentSpaceViewerProps) {
     const version = viewer.page?.number;
+    const words = t().content.spaces;
     return (
         <div
             className="happy-agent-artifacts happy-space-window"
@@ -479,9 +509,13 @@ export function HappyAgentSpaceViewer({ viewer, children, trailing }: HappyAgent
             <ArtifactHeader
                 className="happy-space-window__header"
                 mark={<Icon name="space" size={16} />}
-                title={viewer.space?.title || viewer.page?.title || "Space"}
+                title={viewer.space?.title || viewer.page?.title || words.space}
                 {...(viewer.preview
-                    ? { subtitle: version ? `Draft preview · v${version}` : "Draft preview" }
+                    ? {
+                          subtitle: version
+                              ? words.draftPreviewVersion({ version: String(version) })
+                              : words.draftPreview,
+                      }
                     : {})}
                 {...(trailing ? { trailing } : {})}
             />
@@ -490,16 +524,16 @@ export function HappyAgentSpaceViewer({ viewer, children, trailing }: HappyAgent
             ) : (
                 <div className="happy-space-viewer__loading">
                     {viewer.loading ? (
-                        <Spinner label="Opening Space" />
+                        <Spinner label={words.opening} />
                     ) : (
                         <EmptyState
                             icon="space"
                             title={
                                 viewer.error
-                                    ? "Couldn’t open this Space"
+                                    ? words.couldNotOpen
                                     : viewer.preview
-                                      ? "No draft to preview"
-                                      : "Not published yet"
+                                      ? words.noDraft
+                                      : words.notPublished
                             }
                             description={viewer.error?.message}
                         />

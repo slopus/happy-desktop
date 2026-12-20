@@ -11,7 +11,6 @@ import {
     happyAgentArtifactCollaborative,
     happyAgentArtifactMarkdownDiffOffered,
     happyAgentArtifactReferenceResolve,
-    happyAgentArtifactTypeLabel,
     type HappyAgentArtifact,
     type HappyAgentArtifactContent,
     type HappyAgentArtifactDeletion,
@@ -24,6 +23,7 @@ import {
     type HappyAgentArtifactVersion,
     type HappyAgentArtifactViewerSnapshot,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Avatar } from "../../Avatar";
 import { PersonOpenButton } from "../../PersonOpen";
 import { Badge } from "../../Badge";
@@ -211,6 +211,8 @@ export interface HappyAgentArtifactViewerProps {
  * and a hint says so for a moment as it opens.
  */
 export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
+    const words = t().content.artifactViewer;
+    const untitled = t().content.untitled;
     const viewer = props.viewer;
     const [historyShown, setHistoryShown] = useState(props.defaultHistoryShown ?? false);
     const state = viewer.artifact;
@@ -352,7 +354,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     artifact has and which never move. */}
             {diffOffered ? (
                 <SegmentedControl
-                    aria-label="How this version is shown"
+                    aria-label={words.markdownView}
                     data-testid="happy-agent-artifact-markdown-view"
                     onChange={(value) =>
                         props.onMarkdownViewSelect(value === "diff" ? "diff" : "document")
@@ -360,15 +362,15 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                     segments={[
                         {
                             value: "diff",
-                            label: "Diff",
-                            title: `Changes since version ${String(shown - 1)}`,
+                            label: words.diff,
+                            title: words.changesSince({ number: String(shown - 1) }),
                         },
                         {
                             value: "document",
                             label:
                                 shown === artifact.latestVersion
-                                    ? "Latest"
-                                    : `Version ${String(shown)}`,
+                                    ? words.latest
+                                    : t().content.artifacts.version({ number: String(shown) }),
                         },
                     ]}
                     size="small"
@@ -381,10 +383,10 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                     icon="full-screen"
                     onClick={fullScreenEnter}
                     size="small"
-                    title="Show full screen · Esc exits"
+                    title={words.fullScreenTitle}
                     variant="ghost"
                 >
-                    Full screen
+                    {words.fullScreen}
                 </Button>
             ) : null}
             <FileHeaderActions
@@ -442,7 +444,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                 pane={{
                                     chrome: props.pane,
                                     mark: artifactMark,
-                                    title: artifact.title || "Untitled",
+                                    title: artifact.title || untitled,
                                     before: artifactTools,
                                     ...(collaborative && props.rename
                                         ? {
@@ -452,7 +454,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                                   ...(viewer.rename.phase === "failed"
                                                       ? { error: viewer.rename.error.message }
                                                       : {}),
-                                                  label: `Rename ${happyAgentArtifactTypeLabel(artifact.type).toLowerCase()}`,
+                                                  label: words.renameType({ type: artifact.type }),
                                                   onOpen: props.rename.onOpen,
                                                   onCancel: props.rename.onCancel,
                                                   onSubmit: props.rename.onSubmit,
@@ -464,9 +466,9 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         ) : (
                             <PaneHeader
                                 chrome={props.pane}
-                                label={artifact.title || "Untitled"}
+                                label={artifact.title || untitled}
                                 mark={artifactMark}
-                                title={artifact.title || "Untitled"}
+                                title={artifact.title || untitled}
                             />
                         )
                     ) : (
@@ -474,8 +476,13 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                             className="happy-agent-artifact-viewer__header"
                             {...(props.tab ? { compact: true } : {})}
                             mark={artifactMark}
-                            subtitle={`${app ? "App" : happyAgentArtifactTypeLabel(artifact.type)} · ${props.labels.author(artifact.createdBy)}`}
-                            title={artifact.title || "Untitled"}
+                            subtitle={words.subtitle({
+                                kind: app
+                                    ? words.app
+                                    : t().content.artifactType({ type: artifact.type }),
+                                author: props.labels.author(artifact.createdBy),
+                            })}
+                            title={artifact.title || untitled}
                             trailing={
                                 <>
                                     {artifactTools}
@@ -544,7 +551,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     description={deletedSentence(artifact, props.labels)}
                                     icon="trash"
                                     size="panel"
-                                    title="This artifact was deleted"
+                                    title={words.deletedTitle}
                                 />
                             ) : collaborative && props.editor !== undefined ? (
                                 props.editor
@@ -590,7 +597,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     data-happy-desktop-ui="happy-agent-artifact-full-screen-hint"
                                     role="status"
                                 >
-                                    Press Esc to exit full screen
+                                    {words.fullScreenHint}
                                 </div>
                             ) : null}
                         </div>
@@ -627,34 +634,34 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
             ) : (
                 <>
                     {props.pane ? (
-                        <PaneHeader chrome={props.pane} label="Artifact" />
+                        <PaneHeader chrome={props.pane} label={words.artifact} />
                     ) : (
                         <ArtifactHeader
                             className="happy-agent-artifact-viewer__header"
                             {...(props.tab ? { compact: true } : {})}
-                            title="Artifact"
+                            title={words.artifact}
                         />
                     )}
                     {state.type === "missing" ? (
                         <EmptyState
-                            description="Nothing with this name is published on this Happy Agent."
+                            description={words.notFoundDescription}
                             icon="package"
                             size="panel"
-                            title="Artifact not found"
+                            title={words.notFoundTitle}
                         />
                     ) : state.type === "error" ? (
                         <EmptyState
                             description={state.error.message}
                             icon="alert"
                             size="panel"
-                            title="The artifact could not be read"
+                            title={words.unreadableTitle}
                         />
                     ) : (
                         <EmptyState
-                            description="Reading the artifact and its history."
+                            description={words.loadingDescription}
                             icon="clock"
                             size="panel"
-                            title="Loading artifact…"
+                            title={words.loadingTitle}
                         />
                     )}
                 </>
@@ -708,6 +715,7 @@ function ArtifactLinkAndMore(props: {
         readonly rename?: PaneHeaderRename;
     };
 }) {
+    const words = t().content.artifactViewer;
     const link = useArtifactLinkCopy(props.artifactId);
     const history = props.history;
     const rename = props.rename;
@@ -719,7 +727,7 @@ function ArtifactLinkAndMore(props: {
                   {
                       kind: "item" as const,
                       id: MORE_LINK,
-                      label: "Copy link",
+                      label: t().common.action.copyLink,
                       icon: "link" as const,
                   },
               ]
@@ -729,7 +737,7 @@ function ArtifactLinkAndMore(props: {
                   {
                       kind: "item" as const,
                       id: MORE_HISTORY,
-                      label: "History",
+                      label: words.history,
                       icon: "history" as const,
                       checked: history.shown,
                   },
@@ -741,7 +749,7 @@ function ArtifactLinkAndMore(props: {
                       kind: "item" as const,
                       id: MORE_RENAME,
                       // In a pane the name turns into a field; elsewhere a dialog asks.
-                      label: props.pane?.rename ? "Rename" : "Rename…",
+                      label: props.pane?.rename ? t().common.action.rename : words.renameEllipsis,
                       icon: "edit" as const,
                       ...(rename.busy ? { disabled: true } : {}),
                   },
@@ -752,7 +760,7 @@ function ArtifactLinkAndMore(props: {
                   {
                       kind: "item" as const,
                       id: MORE_LIVE_OPEN,
-                      label: "Open in tab",
+                      label: words.openInTab,
                       icon: "open-external" as const,
                   },
               ]
@@ -762,7 +770,7 @@ function ArtifactLinkAndMore(props: {
                   {
                       kind: "item" as const,
                       id: MORE_MEMORY,
-                      label: "Can change memory",
+                      label: words.canChangeMemory,
                       icon: "spark" as const,
                       toggle: true,
                       checked: memory.allowed,
@@ -776,7 +784,7 @@ function ArtifactLinkAndMore(props: {
         {
             kind: "item" as const,
             id: MORE_DELETE,
-            label: "Delete…",
+            label: words.deleteEllipsis,
             icon: "trash" as const,
             danger: true,
             ...(props.deleting ? { disabled: true } : {}),
@@ -791,9 +799,12 @@ function ArtifactLinkAndMore(props: {
         else if (id === MORE_DELETE) props.onDelete();
     };
     const linkButton = link ? (
-        <Tooltip label={link.copied ? "Copied" : "Copy link"} placement="bottom">
+        <Tooltip
+            label={link.copied ? t().common.state.copied : t().common.action.copyLink}
+            placement="bottom"
+        >
             <Button
-                aria-label="Copy link"
+                aria-label={t().common.action.copyLink}
                 data-testid="happy-agent-artifact-link-copy"
                 iconOnly
                 onClick={link.copy}
@@ -833,7 +844,7 @@ function ArtifactLinkAndMore(props: {
                 data-testid="happy-agent-artifact-more"
                 icon="more"
                 items={items}
-                label="More actions"
+                label={words.moreActions}
                 selected={history?.shown === true}
                 onSelect={select}
                 // In the window's overlay lane: a pane's container query
@@ -862,9 +873,10 @@ export function ArtifactMemoryPrompt(props: {
     readonly onDecline: () => void;
     readonly onErrorDismiss: () => void;
 }) {
+    const words = t().content.artifactViewer;
     const { access } = props;
     const error = access.error;
-    const refusedTitle = error?.code === "forbidden" ? "Not allowed" : "Not saved";
+    const refusedTitle = error?.code === "forbidden" ? words.notAllowed : t().common.state.notSaved;
     if (!access.prompt)
         return error ? (
             <div
@@ -878,7 +890,7 @@ export function ArtifactMemoryPrompt(props: {
         ) : null;
     return (
         <div
-            aria-label="Memory access"
+            aria-label={words.memoryAccess}
             className="happy-agent-artifact-viewer__memory"
             data-happy-desktop-ui="happy-agent-artifact-memory-prompt"
             role="region"
@@ -889,17 +901,15 @@ export function ArtifactMemoryPrompt(props: {
                 </span>
                 <div className="happy-agent-artifact-viewer__memory-text">
                     <span className="happy-agent-artifact-viewer__memory-title">
-                        {props.title ?? "Let this app change memory as you?"}
+                        {props.title ?? words.memoryTitle}
                     </span>
                     <span className="happy-agent-artifact-viewer__memory-message">
-                        {props.description ??
-                            "It already reads what you can see. Allowed, it can add and change the team’s memory in your name, credited to you through this app."}
+                        {props.description ?? words.memoryDescription}
                     </span>
                     {error ? (
-                        <span
-                            className="happy-agent-artifact-viewer__memory-error"
-                            role="alert"
-                        >{`${refusedTitle}: ${error.message}`}</span>
+                        <span className="happy-agent-artifact-viewer__memory-error" role="alert">
+                            {words.memoryError({ title: refusedTitle, message: error.message })}
+                        </span>
                     ) : null}
                 </div>
                 <div className="happy-agent-artifact-viewer__memory-actions">
@@ -909,10 +919,10 @@ export function ArtifactMemoryPrompt(props: {
                         size="small"
                         variant="ghost"
                     >
-                        Don’t allow
+                        {words.dontAllow}
                     </Button>
                     <Button loading={access.saving} onClick={props.onAllow} size="small">
-                        Allow
+                        {words.allow}
                     </Button>
                 </div>
             </div>
@@ -953,10 +963,12 @@ function useArtifactLinkCopy(
 }
 
 function deletedSentence(artifact: HappyAgentArtifact, labels: HappyAgentArtifactLabels): string {
-    const by = artifact.deletedBy ? labels.author(artifact.deletedBy) : "Someone";
-    const where = labels.source(artifact.deletedSource);
-    const when = artifact.deletedAt === null ? "" : ` on ${labels.time(artifact.deletedAt)}`;
-    return `Deleted by ${artifactMadeBy(by, where)}${when}. Its versions are no longer served.`;
+    const words = t().content.artifactViewer;
+    const by = artifact.deletedBy ? labels.author(artifact.deletedBy) : words.someone;
+    const who = artifactMadeBy(by, labels.source(artifact.deletedSource));
+    return artifact.deletedAt === null
+        ? words.deletedBy({ who })
+        : words.deletedByOn({ who, time: labels.time(artifact.deletedAt) });
 }
 
 /**
@@ -970,6 +982,7 @@ function ArtifactOlder(props: {
     versionSelected: number;
     onLatestShow: () => void;
 }) {
+    const words = t().content.artifactViewer;
     const labels = props.labels;
     const shown = props.versionSelected;
     return (
@@ -978,13 +991,19 @@ function ArtifactOlder(props: {
             data-happy-desktop-ui="happy-agent-artifact-viewer-older"
         >
             <Banner
-                action={{ label: "Show latest", onClick: props.onLatestShow }}
+                action={{ label: words.showLatest, onClick: props.onLatestShow }}
                 tone="info"
-                title={`Showing version ${String(shown)}`}
+                title={words.showingVersion({ number: String(shown) })}
             >
                 {props.version && props.version.number === shown
-                    ? `Made by ${artifactMadeBy(labels.author(props.version.createdBy), labels.source(props.version.source))} · ${labels.time(props.version.createdAt)}.`
-                    : "An older version of this artifact."}
+                    ? words.olderMadeBy({
+                          who: artifactMadeBy(
+                              labels.author(props.version.createdBy),
+                              labels.source(props.version.source),
+                          ),
+                          time: labels.time(props.version.createdAt),
+                      })
+                    : words.olderVersion}
             </Banner>
         </div>
     );
@@ -1015,21 +1034,22 @@ function ArtifactContent(props: {
     captureReady?: (capture: PageCapture | undefined) => void;
     title: string;
 }): ReactNode {
+    const words = t().content.artifactViewer;
     const content = props.content;
     switch (content.type) {
         case "loading":
             return (
                 <EmptyState
-                    description="Reading this version's files."
+                    description={words.versionLoadingDescription}
                     icon="clock"
                     size="panel"
-                    title="Loading…"
+                    title={t().common.state.loading}
                 />
             );
         case "error":
             return (
                 <div className="happy-agent-artifact-viewer__fallback">
-                    <Banner tone="danger" title="This version could not be shown">
+                    <Banner tone="danger" title={words.versionErrorTitle}>
                         {content.error.message}
                     </Banner>
                     <ArtifactFileList files={props.files} onFileDownload={props.onFileDownload} />
@@ -1093,10 +1113,10 @@ function ArtifactContent(props: {
                         className="happy-agent-artifact-viewer__note"
                         data-happy-desktop-ui="happy-agent-artifact-viewer-note"
                     >
-                        <Banner tone="neutral" title="No diff to show">
+                        <Banner tone="neutral" title={words.noDiffTitle}>
                             {before === undefined
-                                ? "The version before this one could not be read, so this version is shown on its own."
-                                : `The text is the same as in version ${String(before.number)}.`}
+                                ? words.noDiffMissing
+                                : words.noDiffSame({ number: String(before.number) })}
                         </Banner>
                     </div>
                     {document}
@@ -1121,7 +1141,7 @@ function ArtifactContent(props: {
                     omitted={content.page.omitted}
                     reason={content.page.reason}
                     text={content.page.text}
-                    title={props.title || "Web page"}
+                    title={props.title || words.webPage}
                 />
             );
         case "live":
@@ -1191,18 +1211,16 @@ function ArtifactContent(props: {
             // live editor; only an owner without one lands here.
             return (
                 <div className="happy-agent-artifact-viewer__fallback">
-                    <Banner tone="neutral" title="Opens in its editor">
-                        This {happyAgentArtifactTypeLabel(content.kind).toLowerCase()} is edited
-                        live, together, and has no files to show here.
+                    <Banner tone="neutral" title={words.editorTitle}>
+                        {words.editorText({ kind: content.kind })}
                     </Banner>
                 </div>
             );
         case "files":
             return (
                 <div className="happy-agent-artifact-viewer__fallback">
-                    <Banner tone="neutral" title="Shown as its files">
-                        This kind of artifact has no viewer here yet. Its files can still be
-                        downloaded.
+                    <Banner tone="neutral" title={words.filesTitle}>
+                        {words.filesText}
                     </Banner>
                     <ArtifactFileList files={props.files} onFileDownload={props.onFileDownload} />
                 </div>
@@ -1226,6 +1244,7 @@ function ArtifactGallery(props: {
     selected: number;
     onSelectedChange: (index: number) => void;
 }) {
+    const words = t().content.artifactViewer;
     const selected = props.selected;
     const [fullScreen, setFullScreen] = useState(false);
     const fileMenu = useFileMenu();
@@ -1233,7 +1252,7 @@ function ArtifactGallery(props: {
     const count = props.images.length;
     const index = Math.min(selected, count - 1);
     const shown = props.images[index];
-    if (!shown) return <EmptyState icon="image" size="panel" title="This series has no pictures" />;
+    if (!shown) return <EmptyState icon="image" size="panel" title={words.noPictures} />;
     /** Shows another picture; the run below follows it into view. */
     const select = (next: number, focusThumb = false) => {
         props.onSelectedChange(next);
@@ -1276,7 +1295,7 @@ function ArtifactGallery(props: {
                               actions: (
                                   <>
                                       <Button
-                                          aria-label="Previous picture"
+                                          aria-label={words.previousPicture}
                                           iconOnly
                                           onClick={() => step(-1)}
                                           size="small"
@@ -1288,10 +1307,10 @@ function ArtifactGallery(props: {
                                           className="happy-agent-artifact-gallery__position"
                                           data-happy-desktop-ui="happy-agent-artifact-gallery-position"
                                       >
-                                          {`${String(index + 1)} of ${String(count)}`}
+                                          {words.position({ index: index + 1, count })}
                                       </span>
                                       <Button
-                                          aria-label="Next picture"
+                                          aria-label={words.nextPicture}
                                           iconOnly
                                           onClick={() => step(1)}
                                           size="small"
@@ -1322,7 +1341,7 @@ function ArtifactGallery(props: {
                 viewportClassName="happy-agent-artifact-gallery__strip-viewport"
             >
                 <div
-                    aria-label="Pictures in this series"
+                    aria-label={words.seriesPictures}
                     className="happy-agent-artifact-gallery__thumbs"
                     role="group"
                 >
@@ -1334,7 +1353,11 @@ function ArtifactGallery(props: {
                             data-happy-desktop-ui="happy-agent-artifact-gallery-thumb"
                             key={image.file.path}
                             onClick={() => props.onSelectedChange(index)}
-                            title={`${String(index + 1)} of ${String(count)} · ${artifactFileName(image.file.path)}`}
+                            title={words.positionNamed({
+                                index: index + 1,
+                                count,
+                                name: artifactFileName(image.file.path),
+                            })}
                             type="button"
                         >
                             <img
@@ -1523,11 +1546,14 @@ function ArtifactFileCard(props: {
                     {artifactFileName(file.path)}
                 </span>
                 <span className="happy-agent-artifact-viewer__file-card-meta">
-                    {file.mimeType} · {artifactSizeText(file.size)}
+                    {t().content.artifactViewer.fileMeta({
+                        type: file.mimeType,
+                        size: artifactSizeText(file.size),
+                    })}
                 </span>
             </span>
             <Button onClick={() => props.onFileDownload(props.link)} size="small">
-                Download
+                {t().common.action.download}
             </Button>
         </div>
     );
@@ -1565,12 +1591,14 @@ function ArtifactFileList(props: {
                             </span>
                         </span>
                         <Button
-                            aria-label={`Download ${artifactFileName(link.file.path)}`}
+                            aria-label={t().content.artifactViewer.downloadNamed({
+                                name: artifactFileName(link.file.path),
+                            })}
                             icon="download"
                             iconOnly
                             onClick={() => props.onFileDownload(link)}
                             size="small"
-                            title="Download"
+                            title={t().common.action.download}
                             variant="ghost"
                         />
                     </li>
@@ -1593,11 +1621,12 @@ function ArtifactHistory(props: {
     onVersionsLoadMore: () => void;
     onFileDownload: (link: HappyAgentArtifactFileLink) => void;
 }) {
+    const words = t().content.artifactViewer;
     const viewer = props.viewer;
     const shown = viewer.versionSelected ?? props.artifact.latestVersion;
     return (
         <aside
-            aria-label="Versions and files"
+            aria-label={words.versionsAndFiles}
             className="happy-agent-artifact-history"
             data-happy-desktop-ui="happy-agent-artifact-history"
         >
@@ -1606,12 +1635,10 @@ function ArtifactHistory(props: {
                 viewportClassName="happy-agent-artifact-history__scroll-viewport"
             >
                 <div className="happy-agent-artifact-history__content">
-                    <h2 className="happy-agent-artifact-history__heading">Versions</h2>
+                    <h2 className="happy-agent-artifact-history__heading">{words.versions}</h2>
                     {viewer.versions.length === 0 ? (
                         <p className="happy-agent-artifact-history__note">
-                            {viewer.versionsLoading
-                                ? "Reading the history…"
-                                : "No history to show."}
+                            {viewer.versionsLoading ? words.readingHistory : words.noHistory}
                         </p>
                     ) : (
                         <ol
@@ -1630,10 +1657,12 @@ function ArtifactHistory(props: {
                                     >
                                         <span className="happy-agent-artifact-history__version-line">
                                             <span className="happy-agent-artifact-history__version-number">
-                                                Version {version.number}
+                                                {t().content.artifacts.version({
+                                                    number: String(version.number),
+                                                })}
                                             </span>
                                             {version.number === props.artifact.latestVersion ? (
-                                                <Badge label="Latest" variant="outline" />
+                                                <Badge label={words.latest} variant="outline" />
                                             ) : null}
                                         </span>
                                         <span className="happy-agent-artifact-history__version-meta">
@@ -1657,13 +1686,13 @@ function ArtifactHistory(props: {
                             size="small"
                             variant="ghost"
                         >
-                            Show older versions
+                            {words.showOlderVersions}
                         </Button>
                     ) : null}
                     {viewer.files.length > 0 ? (
                         <>
                             <h2 className="happy-agent-artifact-history__heading">
-                                Files in version {shown}
+                                {words.filesInVersion({ number: String(shown) })}
                             </h2>
                             <ArtifactFileList
                                 files={viewer.files}
@@ -1690,6 +1719,7 @@ function ArtifactRenameDialog(props: {
     onCancel: () => void;
     onSubmit: (title: string) => void;
 }) {
+    const words = t().content.artifactViewer;
     const [name, setName] = useState(props.title);
     const pending = props.rename.phase === "pending";
     const ready = name.trim().length > 0 && !pending;
@@ -1703,7 +1733,7 @@ function ArtifactRenameDialog(props: {
                 footer={
                     <Box className="happy-agent-artifact-delete-dialog__actions">
                         <Button disabled={pending} onClick={props.onCancel} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             data-testid="happy-agent-artifact-rename-confirm"
@@ -1712,18 +1742,18 @@ function ArtifactRenameDialog(props: {
                             onClick={submit}
                             variant="primary"
                         >
-                            {pending ? "Renaming…" : "Rename"}
+                            {pending ? words.renaming : t().common.action.rename}
                         </Button>
                     </Box>
                 }
                 icon="edit"
                 onClose={pending ? undefined : props.onCancel}
                 size="small"
-                title={`Rename ${happyAgentArtifactTypeLabel(props.type).toLowerCase()}`}
+                title={words.renameType({ type: props.type })}
             >
                 <Box className="happy-agent-artifact-delete-dialog__body">
                     {props.rename.phase === "failed" ? (
-                        <Banner tone="danger" title="Not renamed">
+                        <Banner tone="danger" title={words.notRenamed}>
                             {props.rename.error.message}
                         </Banner>
                     ) : null}
@@ -1732,7 +1762,7 @@ function ArtifactRenameDialog(props: {
                         data-testid="happy-agent-artifact-rename-name"
                         disabled={pending}
                         fullWidth
-                        label="Name"
+                        label={t().common.word.name}
                         onSubmit={submit}
                         onValueChange={setName}
                         value={name}
@@ -1749,8 +1779,9 @@ function ArtifactDeleteDialog(props: {
     onCancel: () => void;
     onConfirm: () => void;
 }) {
+    const words = t().content.artifactViewer;
     const pending = props.deletion.phase === "pending";
-    const title = props.title || "Untitled";
+    const title = props.title || t().content.untitled;
     return (
         <ModalOverlay onDismiss={pending ? undefined : props.onCancel}>
             <Modal
@@ -1758,7 +1789,7 @@ function ArtifactDeleteDialog(props: {
                 footer={
                     <Box className="happy-agent-artifact-delete-dialog__actions">
                         <Button disabled={pending} onClick={props.onCancel} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             data-testid="happy-agent-artifact-delete-confirm"
@@ -1766,25 +1797,24 @@ function ArtifactDeleteDialog(props: {
                             onClick={props.onConfirm}
                             variant="danger"
                         >
-                            {pending ? "Deleting…" : "Delete artifact"}
+                            {pending ? words.deleting : words.deleteArtifact}
                         </Button>
                     </Box>
                 }
                 icon="trash"
                 onClose={pending ? undefined : props.onCancel}
                 size="small"
-                title={`Delete “${title}”?`}
+                title={words.deleteTitle({ title })}
                 tone="danger"
             >
                 <Box className="happy-agent-artifact-delete-dialog__body">
                     {props.deletion.phase === "failed" ? (
-                        <Banner tone="danger" title="Not deleted">
+                        <Banner tone="danger" title={words.notDeleted}>
                             {props.deletion.error.message}
                         </Banner>
                     ) : null}
                     <span className="happy-agent-artifact-delete-dialog__message">
-                        This deletes {title} for everyone. Its versions stop being served, and it
-                        stays listed only as deleted.
+                        {words.deleteMessage({ title })}
                     </span>
                 </Box>
             </Modal>

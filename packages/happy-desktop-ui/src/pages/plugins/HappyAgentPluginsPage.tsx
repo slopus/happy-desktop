@@ -6,6 +6,7 @@ import type {
     HappyAgentPluginOwner,
     HappyAgentPluginsSnapshot,
 } from "happy-desktop-state";
+import { formatList, formatNumber, t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
 import { ScrollArea } from "../../Scrollbar";
@@ -61,7 +62,13 @@ export interface HappyAgentPluginsPageProps {
 type StoreTab = "discover" | "installed" | "team";
 
 /** A plugin with no store page stands on a shelf of its own, after every category. */
-const OTHER_SHELF = { id: "", title: "More plugins", order: Number.MAX_SAFE_INTEGER } as const;
+function otherShelf() {
+    return {
+        id: "",
+        title: t().content.plugins.moreShelf,
+        order: Number.MAX_SAFE_INTEGER,
+    } as const;
+}
 
 /**
  * HappyAgentPluginsPage — the plugin store. Discover offers every plugin the
@@ -111,8 +118,9 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
         { title: string; order: number; plugins: HappyAgentPlugin[] }
     >();
     // Discover keeps every plugin on its shelf: installing one changes its pill, never its place.
+    const words = t().content.plugins;
     for (const plugin of snapshot.plugins) {
-        const category = plugin.store?.category ?? OTHER_SHELF;
+        const category = plugin.store?.category ?? otherShelf();
         const shelf = shelves.get(category.id) ?? {
             title: category.title,
             order: category.order,
@@ -126,22 +134,20 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     const body =
         snapshot.loading || empty ? (
             <EmptyState
-                description={
-                    snapshot.loading
-                        ? "Reading the plugins this server offers."
-                        : "This server offers no plugins yet."
-                }
+                description={snapshot.loading ? words.loadingDescription : words.noPlugins}
                 icon={snapshot.loading ? "clock" : "plugin"}
                 size="panel"
-                title={snapshot.loading ? "Loading plugins…" : "No plugins"}
+                title={snapshot.loading ? words.loadingPlugins : words.noPluginsTitle}
             />
         ) : search ? (
             ((found) =>
                 found.length === 0 ? (
-                    <p className="happy-plugin-store__note">No plugin matches “{query.trim()}”.</p>
+                    <p className="happy-plugin-store__note">
+                        {words.noMatch({ query: query.trim() })}
+                    </p>
                 ) : (
                     <section className="happy-plugin-store__shelf">
-                        <ShelfHeading title="Results" />
+                        <ShelfHeading title={words.results} />
                         <div className="happy-plugin-store__grid" role="list">
                             {found.map(row)}
                         </div>
@@ -149,9 +155,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                 ))(snapshot.plugins.filter(matches))
         ) : tab === "installed" ? (
             snapshot.installations.length === 0 ? (
-                <p className="happy-plugin-store__note">
-                    Nothing installed yet. Install a plugin from Discover to give agents its tools.
-                </p>
+                <p className="happy-plugin-store__note">{words.nothingInstalled}</p>
             ) : (
                 <div className="happy-plugin-store__grid" role="list">
                     {snapshot.installations.map((installation) => (
@@ -168,14 +172,10 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
             )
         ) : tab === "team" ? (
             customCount === 0 ? (
-                <p className="happy-plugin-store__note">
-                    Nothing yet. Ask an agent to make a plugin of your team’s skills and docs.
-                </p>
+                <p className="happy-plugin-store__note">{words.nothingCustom}</p>
             ) : (
                 <>
-                    <p className="happy-plugin-store__note">
-                        Made by agents. Ask one to add, change or remove a plugin of your team’s.
-                    </p>
+                    <p className="happy-plugin-store__note">{words.customNote}</p>
                     <div className="happy-plugin-store__grid" role="list">
                         {snapshot.customPlugins.map((plugin) => (
                             <CustomPluginRow key={plugin.id} plugin={plugin} />
@@ -213,38 +213,38 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     const content = (
         <div className="happy-plugin-store__content">
             {snapshot.error ? (
-                <Banner tone="danger" title="Plugins may be out of date">
+                <Banner tone="danger" title={words.outOfDate}>
                     {snapshot.error.message}
                 </Banner>
             ) : null}
             <div className="happy-plugin-store__bar">
                 <SegmentedControl
-                    aria-label="Plugins to show"
+                    aria-label={words.tabs}
                     onChange={(value) => setTab(value as StoreTab)}
                     segments={[
-                        { value: "discover", label: "Discover" },
+                        { value: "discover", label: words.discover },
                         {
                             value: "installed",
-                            label: "Installed",
+                            label: words.installed,
                             ...(snapshot.installations.length === 0
                                 ? {}
-                                : { badge: String(snapshot.installations.length) }),
+                                : { badge: formatNumber(snapshot.installations.length) }),
                         },
                         {
                             value: "team",
-                            label: "Made by your team",
-                            ...(customCount === 0 ? {} : { badge: String(customCount) }),
+                            label: words.madeByTeam,
+                            ...(customCount === 0 ? {} : { badge: formatNumber(customCount) }),
                         },
                     ]}
                     size="small"
                     value={tab}
                 />
                 <TextField
-                    aria-label="Search plugins"
+                    aria-label={words.searchPlugins}
                     className="happy-plugin-store__search"
                     leadingIcon="search"
                     onValueChange={setQuery}
-                    placeholder="Search plugins"
+                    placeholder={words.searchPlugins}
                     size="small"
                     type="search"
                     value={query}
@@ -286,7 +286,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     if (props.embedded) return <div {...rootProps}>{content}</div>;
     return (
         <div {...rootProps}>
-            <ArtifactHeader className="happy-agent-plugins__header" title="Plugins" />
+            <ArtifactHeader className="happy-agent-plugins__header" title={words.title} />
             <ScrollArea
                 className="happy-agent-plugins__scroll"
                 viewportClassName="happy-agent-plugins__scroll-viewport"
@@ -338,7 +338,7 @@ function usePluginPill(props: {
             : (plugin.installRefusal ??
               (pluginInstallable(plugin, props.manage)
                   ? null
-                  : "Only people who manage plugins can install them."));
+                  : t().content.plugins.managersInstallThem));
     return {
         action,
         pending: install.pending,
@@ -506,13 +506,17 @@ function FeaturedCard(props: {
 function CustomPluginRow(props: { readonly plugin: HappyAgentCustomPlugin }) {
     const plugin = props.plugin;
     const skillCount = plugin.skills.length;
+    const words = t().content.plugins;
     return (
         <div
             className="happy-plugin-store-row"
             data-happy-desktop-ui="happy-agent-custom-plugin"
             data-owner={plugin.owner}
             role="listitem"
-            title={plugin.skills.map((skill) => skill.name).join(", ")}
+            title={formatList(
+                plugin.skills.map((skill) => skill.name),
+                { type: "unit", style: "short" },
+            )}
         >
             <span className="happy-plugin-store-row__open" data-static="">
                 <PluginMark image={plugin.image} size="tile" />
@@ -520,15 +524,11 @@ function CustomPluginRow(props: { readonly plugin: HappyAgentCustomPlugin }) {
                     <span className="happy-plugin-store-row__name">{plugin.name}</span>
                     <span className="happy-plugin-store-row__tagline">
                         {plugin.description ||
-                            (skillCount === 0
-                                ? "Docs"
-                                : `${String(skillCount)} ${skillCount === 1 ? "skill" : "skills"}`)}
+                            (skillCount === 0 ? words.docs : words.skills({ count: skillCount }))}
                     </span>
                     <span className="happy-plugin-store-row__meta">
-                        {plugin.owner === "team" ? "Shared with the team" : "Only you"}
-                        {skillCount === 0
-                            ? ""
-                            : ` · ${String(skillCount)} ${skillCount === 1 ? "skill" : "skills"}`}
+                        {plugin.owner === "team" ? words.sharedWithTeam : words.onlyYou}
+                        {skillCount === 0 ? "" : ` · ${words.skills({ count: skillCount })}`}
                     </span>
                 </span>
             </span>

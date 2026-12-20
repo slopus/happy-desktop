@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { t } from "happy-desktop-i18n";
 import type {
     HappyAgentArtifactCatalogSnapshot,
     HappyAgentArtifactId,
@@ -39,14 +40,20 @@ export interface HappyAgentArtifactsPanelProps {
 export function HappyAgentArtifactsPanel(props: HappyAgentArtifactsPanelProps) {
     const catalog = props.catalog;
     const context = catalog.context;
+    const words = t().content.artifactsPanel;
     const placeName = context?.place?.kind === "workspace" ? "workspace" : "project";
     const segments: SegmentedControlSegment[] = context
         ? [
-              { value: "chat", label: "This chat" },
+              { value: "chat", label: words.thisChat },
               ...(context.place
-                  ? [{ value: "place", label: placeName === "workspace" ? "Workspace" : "Project" }]
+                  ? [
+                        {
+                            value: "place",
+                            label: placeName === "workspace" ? words.workspace : words.project,
+                        },
+                    ]
                   : []),
-              { value: "all", label: "All" },
+              { value: "all", label: words.all },
           ]
         : [];
     // A place this chat does not have reads as the chat itself, which is what
@@ -68,7 +75,7 @@ export function HappyAgentArtifactsPanel(props: HappyAgentArtifactsPanelProps) {
                     data-happy-desktop-ui="happy-agent-artifacts-panel-scope"
                 >
                     <SegmentedControl
-                        aria-label="Show artifacts from"
+                        aria-label={words.scope}
                         fullWidth
                         onChange={(value) => props.onScopeChange(value as HappyAgentArtifactScope)}
                         segments={segments}
@@ -84,7 +91,7 @@ export function HappyAgentArtifactsPanel(props: HappyAgentArtifactsPanelProps) {
             >
                 <div className="happy-agent-artifacts-panel__content">
                     {catalog.error ? (
-                        <Banner tone="danger" title="May be out of date">
+                        <Banner tone="danger" title={words.outOfDate}>
                             {catalog.error.message}
                         </Banner>
                     ) : null}
@@ -95,14 +102,18 @@ export function HappyAgentArtifactsPanel(props: HappyAgentArtifactsPanelProps) {
                                 catalog.loading
                                     ? undefined
                                     : reach === "chat"
-                                      ? "Finished work this chat publishes appears here."
+                                      ? words.emptyChat
                                       : reach === "place"
-                                        ? `Finished work published in this ${placeName} appears here.`
-                                        : "Finished work any agent publishes appears here."
+                                        ? words.emptyPlace({ place: placeName })
+                                        : words.emptyAll
                             }
                             icon={catalog.loading ? "clock" : "package"}
                             size="panel"
-                            title={catalog.loading ? "Loading artifacts…" : "No artifacts yet"}
+                            title={
+                                catalog.loading
+                                    ? t().content.artifacts.loadingTitle
+                                    : t().content.artifacts.emptyTitle
+                            }
                         />
                     ) : (
                         <div
@@ -135,7 +146,7 @@ export function HappyAgentArtifactsPanel(props: HappyAgentArtifactsPanelProps) {
                                 size="small"
                                 variant="ghost"
                             >
-                                Show older
+                                {words.showOlder}
                             </Button>
                         </div>
                     ) : null}

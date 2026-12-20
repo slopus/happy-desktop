@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { HappyAgentPlugin, HappyAgentPluginOwner } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
@@ -11,22 +12,17 @@ import {
 } from "./pluginPresentation";
 
 /** Each choice of whose a new installation is, in the order the dialog lists them. */
-const OWNERS: readonly {
+function owners(): readonly {
     readonly owner: HappyAgentPluginOwner;
     readonly label: string;
     readonly summary: string;
-}[] = [
-    {
-        owner: "me",
-        label: "Just for me",
-        summary: "Only your agents use it, with your own account. Only you see it and set it up.",
-    },
-    {
-        owner: "team",
-        label: "For the team",
-        summary: "Every member's agents use it. It is set up once, for everyone.",
-    },
-];
+}[] {
+    const words = t().content.plugins;
+    return [
+        { owner: "me", label: words.justForMe, summary: words.justForMeSummary },
+        { owner: "team", label: words.forTheTeam, summary: words.forTheTeamSummary },
+    ];
+}
 
 /**
  * Asks whose a new installation of a plugin is, for a plugin that lets the
@@ -44,6 +40,7 @@ export function PluginInstallDialog(props: {
     readonly onInstall: (owner: HappyAgentPluginOwner) => void;
 }) {
     const [owner, setOwner] = useState(() => pluginInstallOwner(props.plugin, props.manage));
+    const words = t().content.plugins;
     return (
         <ModalOverlay onDismiss={props.onClose}>
             <Modal
@@ -53,29 +50,29 @@ export function PluginInstallDialog(props: {
                 footer={
                     <>
                         <Button onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             loading={props.pending}
                             onClick={() => props.onInstall(owner)}
                             variant="primary"
                         >
-                            Install
+                            {words.install}
                         </Button>
                     </>
                 }
                 leading={<PluginMark image={props.plugin.image} size="dialog" />}
                 onClose={props.onClose}
                 size="medium"
-                title={`Install ${props.plugin.name}`}
+                title={words.installTitle({ name: props.plugin.name })}
             >
                 <div
-                    aria-label="Who it is for"
+                    aria-label={words.whoFor}
                     className="happy-plugin-configure__methods"
                     data-stacked=""
                     role="radiogroup"
                 >
-                    {OWNERS.map((entry) => {
+                    {owners().map((entry) => {
                         const locked = entry.owner === "team" && !props.manage;
                         return (
                             <button
@@ -97,9 +94,7 @@ export function PluginInstallDialog(props: {
                                         {entry.label}
                                     </span>
                                     <span className="happy-plugin-configure__method-summary">
-                                        {locked
-                                            ? "Only people who manage plugins can install it for the team."
-                                            : entry.summary}
+                                        {locked ? words.managersInstallForTeam : entry.summary}
                                     </span>
                                 </span>
                             </button>

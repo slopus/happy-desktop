@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { formatCompactNumber, formatNumber, t } from "happy-desktop-i18n";
 import { AvatarPlaceholder } from "../../AvatarPlaceholder";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -79,15 +80,15 @@ export interface HappyAgentUserProfilePageProps {
     readonly style?: CSSProperties;
 }
 
-const TOKENS = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const COUNT = new Intl.NumberFormat("en-US");
-
-const TOKEN_WINDOWS = [
-    { key: "hour", label: "Last hour" },
-    { key: "day", label: "Last day" },
-    { key: "week", label: "Last week" },
-    { key: "month", label: "Last month" },
-] as const;
+function tokenWindows() {
+    const words = t().content.profile;
+    return [
+        { key: "hour", label: words.lastHour },
+        { key: "day", label: words.lastDay },
+        { key: "week", label: words.lastWeek },
+        { key: "month", label: words.lastMonth },
+    ] as const;
+}
 
 /** The face's side in CSS pixels, as the stylesheet draws it. */
 const FACE_SIDE = 88;
@@ -104,6 +105,7 @@ const FACE_SIDE = 88;
 export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps) {
     const profile = props.profile;
     const identity = props.identity;
+    const words = t().content.profile;
     return (
         <div
             className={["happy-agent-user-profile", props.className].filter(Boolean).join(" ")}
@@ -114,7 +116,7 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
         >
             {props.placement === "panel" ? null : (
                 <div className="happy-agent-user-profile__header">
-                    <Toolbar height={SURFACE_HEADER_HEIGHT} title="Profile" titleLevel={1} />
+                    <Toolbar height={SURFACE_HEADER_HEIGHT} title={words.title} titleLevel={1} />
                 </div>
             )}
             <ScrollArea
@@ -123,7 +125,7 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
             >
                 <div className="happy-agent-user-profile__content">
                     {props.error ? (
-                        <Banner tone="danger" title="Profile unavailable">
+                        <Banner tone="danger" title={words.unavailable}>
                             {props.error}
                         </Banner>
                     ) : null}
@@ -140,7 +142,7 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                         props.loading ? (
                             <div className="happy-agent-user-profile__pending">
                                 <Spinner size={16} />
-                                <span>Reading the profile…</span>
+                                <span>{words.reading}</span>
                             </div>
                         ) : null
                     ) : (
@@ -162,23 +164,25 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                                 )}
                             />
                             <section className="happy-agent-user-profile__section">
-                                <h3 className="happy-agent-user-profile__section-title">Usage</h3>
+                                <h3 className="happy-agent-user-profile__section-title">
+                                    {words.usage}
+                                </h3>
                                 <div className="happy-agent-user-profile__tiles">
                                     <StatTile
                                         className="happy-agent-user-profile__tile"
-                                        hint={`${COUNT.format(profile.tasks.active)} active`}
-                                        label="Tasks"
-                                        value={COUNT.format(profile.tasks.total)}
+                                        hint={words.active({ count: profile.tasks.active })}
+                                        label={words.tasks}
+                                        value={formatNumber(profile.tasks.total)}
                                     />
                                     <StatTile
                                         className="happy-agent-user-profile__tile"
-                                        hint="Of the last 30"
-                                        label="Active days"
-                                        value={COUNT.format(profile.activeDays)}
+                                        hint={words.ofLast30}
+                                        label={words.activeDays}
+                                        value={formatNumber(profile.activeDays)}
                                     />
                                     <StatTile
                                         className="happy-agent-user-profile__tile"
-                                        label="Last active"
+                                        label={words.lastActive}
                                         value={profile.lastActive}
                                     />
                                 </div>
@@ -188,11 +192,11 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                             </section>
                             <section className="happy-agent-user-profile__section">
                                 <h3 className="happy-agent-user-profile__section-title">
-                                    Last activity
+                                    {words.lastActivity}
                                 </h3>
                                 {profile.recentTasks.length === 0 ? (
                                     <span className="happy-agent-user-profile__empty">
-                                        No tasks yet.
+                                        {words.noTasks}
                                     </span>
                                 ) : (
                                     <div
@@ -283,7 +287,7 @@ function HappyAgentUserProfileIdentityBlock(props: {
                     size="small"
                     variant="primary"
                 >
-                    Message
+                    {t().content.profile.message}
                 </Button>
             ) : null}
         </div>
@@ -296,13 +300,13 @@ function HappyAgentUserProfileTokens(props: {
 }) {
     return (
         <div className="happy-agent-user-profile__tiles">
-            {TOKEN_WINDOWS.map((window) => (
+            {tokenWindows().map((window) => (
                 <StatTile
                     className="happy-agent-user-profile__tile"
-                    hint="Tokens"
+                    hint={t().content.profile.tokens}
                     key={window.key}
                     label={window.label}
-                    value={TOKENS.format(props.tokens[window.key])}
+                    value={formatCompactNumber(props.tokens[window.key])}
                 />
             ))}
         </div>

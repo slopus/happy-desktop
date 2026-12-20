@@ -5,6 +5,7 @@ import type {
     HappyAgentInboxSubmission,
     UserError,
 } from "happy-desktop-state";
+import { formatList, formatNumber, t } from "happy-desktop-i18n";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -84,6 +85,7 @@ export function HappyAgentInboxPage(props: HappyAgentInboxPageProps) {
     const submissions = props.submissions;
     const pendingCount = props.pending.length;
     const answeredCount = props.answered.length;
+    const words = t().content.inbox;
 
     return (
         <div
@@ -99,7 +101,7 @@ export function HappyAgentInboxPage(props: HappyAgentInboxPageProps) {
                 <Toolbar
                     height={SURFACE_HEADER_HEIGHT}
                     subtitle={inboxSubtitle(pendingCount, answeredCount, props.loading)}
-                    title="Inbox"
+                    title={words.title}
                 />
             </div>
             <ScrollArea
@@ -109,12 +111,12 @@ export function HappyAgentInboxPage(props: HappyAgentInboxPageProps) {
             >
                 <div className="happy-agent-inbox__content">
                     {props.error ? (
-                        <Banner tone="danger" title="Questions may be out of date">
+                        <Banner tone="danger" title={words.outOfDate}>
                             {props.error.message}
                         </Banner>
                     ) : null}
                     {props.unavailable ? (
-                        <Banner tone="neutral" title="Happy Agent reconnecting">
+                        <Banner tone="neutral" title={words.reconnecting}>
                             {props.unavailable}
                         </Banner>
                     ) : null}
@@ -128,19 +130,17 @@ export function HappyAgentInboxPage(props: HappyAgentInboxPageProps) {
                             // honest thing instead, which is "still reading".
                             animation={props.loading ? "snail" : "sparkles"}
                             description={
-                                props.loading
-                                    ? "Reading what this Happy Agent's agents are waiting on."
-                                    : "When an agent needs a decision, it waits for you here."
+                                props.loading ? words.loadingDescription : words.emptyDescription
                             }
                             icon={props.loading ? "clock" : "check-circle"}
-                            title={props.loading ? "Loading inbox…" : "Nothing to decide"}
+                            title={props.loading ? words.loadingTitle : words.emptyTitle}
                         />
                     ) : null}
 
                     {pendingCount > 0 ? (
                         <SectionLabel
                             count={pendingCount}
-                            label="Waiting"
+                            label={words.waiting}
                             testid="happy-agent-inbox-section-waiting"
                         />
                     ) : null}
@@ -186,10 +186,10 @@ export function HappyAgentInboxPage(props: HappyAgentInboxPageProps) {
                                 <Icon name="check-circle" size={16} />
                             </span>
                             <strong className="happy-agent-inbox__caught-up-title">
-                                All caught up
+                                {words.caughtUp}
                             </strong>
                             <span className="happy-agent-inbox__caught-up-detail">
-                                Everything this HappyAgent asked has an answer.
+                                {words.caughtUpDetail}
                             </span>
                         </p>
                     ) : null}
@@ -197,7 +197,7 @@ export function HappyAgentInboxPage(props: HappyAgentInboxPageProps) {
                     {answeredCount > 0 ? (
                         <SectionLabel
                             count={answeredCount}
-                            label="Answered"
+                            label={words.answered}
                             testid="happy-agent-inbox-section"
                         />
                     ) : null}
@@ -235,15 +235,20 @@ function SectionLabel(props: { count: number; label: string; testid: string }) {
     return (
         <h2 className="happy-agent-inbox__section" data-happy-desktop-ui={props.testid}>
             <span className="happy-agent-inbox__section-label">{props.label}</span>
-            <span className="happy-agent-inbox__section-count">{props.count}</span>
+            <span className="happy-agent-inbox__section-count">{formatNumber(props.count)}</span>
         </h2>
     );
 }
 
 function inboxSubtitle(pending: number, answered: number, loading?: boolean): string {
-    if (loading) return "Loading…";
-    if (pending === 0) return answered === 0 ? "No questions" : `All ${answered} answered`;
-    return `${pending} waiting${answered > 0 ? ` · ${answered} answered` : ""}`;
+    const words = t().content.inbox;
+    if (loading) return t().common.state.loading;
+    if (pending === 0)
+        return answered === 0 ? words.noQuestions : words.allAnswered({ count: answered });
+    return [
+        words.waitingCount({ count: pending }),
+        ...(answered > 0 ? [words.answeredCount({ count: answered })] : []),
+    ].join(" · ");
 }
 
 interface InboxItemHeaderProps {
@@ -259,7 +264,7 @@ interface InboxItemHeaderProps {
  * to; the time and the way out close the line.
  */
 function InboxItemHeader(props: InboxItemHeaderProps & { status?: string }) {
-    const title = props.item.sessionTitle ?? "Untitled session";
+    const title = props.item.sessionTitle ?? t().content.inbox.untitledSession;
     return (
         <div
             className="happy-agent-inbox__item-header"
@@ -305,7 +310,7 @@ function InboxItemHeader(props: InboxItemHeaderProps & { status?: string }) {
                         size="small"
                         variant="ghost"
                     >
-                        Open session
+                        {t().content.inbox.openSession}
                     </Button>
                 ) : null}
             </span>
@@ -341,7 +346,7 @@ function InboxPendingItem(props: InboxPendingItemProps) {
                 item={props.item}
                 {...(props.location === undefined ? {} : { location: props.location })}
                 {...(props.onOpenSession ? { onOpenSession: props.onOpenSession } : {})}
-                {...(submission?.type === "pending" ? { status: "Sending…" } : {})}
+                {...(submission?.type === "pending" ? { status: t().content.inbox.sending } : {})}
                 {...(props.time === undefined ? {} : { time: props.time })}
             />
             <HappyAgentUserInputPrompt
@@ -379,7 +384,7 @@ function InboxPendingItem(props: InboxPendingItemProps) {
                     onSend={() => onMessageSubmit(props.item.id)}
                     onValueChange={(value) => onMessageChange(props.item.id, value)}
                     pending={submission?.type === "pending"}
-                    placeholder="Or say what to do instead…"
+                    placeholder={t().content.inbox.replyPlaceholder}
                     submitDisabled={props.unavailable !== undefined}
                     value={props.message}
                 />
@@ -440,10 +445,10 @@ function InboxAnsweredItem(props: InboxItemHeaderProps) {
                             </dt>
                             <dd className="happy-agent-inbox__answer-value">
                                 {chosen.length > 0 ? (
-                                    chosen.join(", ")
+                                    formatList(chosen, { type: "unit", style: "short" })
                                 ) : (
                                     <span className="happy-agent-inbox__answer-empty">
-                                        No answer recorded
+                                        {t().content.inbox.noAnswer}
                                     </span>
                                 )}
                             </dd>

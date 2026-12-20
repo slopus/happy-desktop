@@ -7,6 +7,7 @@ import type {
     HappyAgentPluginOwner,
     HappyAgentPluginsSnapshot,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
@@ -25,7 +26,7 @@ import {
 } from "../settings/HappyAgentPolicyNotices";
 import { usePluginInstall } from "./PluginInstallDialog";
 import {
-    FEATURE_PLUGIN_NOTE,
+    featurePluginNote,
     PluginInstallationOwnerTag,
     PluginInstallationStatus,
     PluginMark,
@@ -164,23 +165,20 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
         props.onDefaultToolsChange !== undefined &&
         installations.some((installation) => installation.available && installation.defaultTools);
     const name = plugin?.name ?? installations[0]?.name ?? props.pluginId;
+    const words = t().content.plugins;
     const content = (
         <div className="happy-agent-plugins__content">
             {snapshot.error ? (
-                <Banner tone="danger" title="Plugins may be out of date">
+                <Banner tone="danger" title={words.outOfDate}>
                     {snapshot.error.message}
                 </Banner>
             ) : null}
             {plugin === undefined && installations.length === 0 ? (
                 <EmptyState
-                    description={
-                        snapshot.loading
-                            ? "Reading the plugins this server offers."
-                            : "This server does not offer this plugin."
-                    }
+                    description={snapshot.loading ? words.loadingDescription : words.notOffered}
                     icon={snapshot.loading ? "clock" : "plugin"}
                     size="panel"
-                    title={snapshot.loading ? "Loading plugin…" : "Plugin not found"}
+                    title={snapshot.loading ? words.loadingPlugin : words.notFound}
                 />
             ) : plugin?.store ? (
                 <PluginStoreDetail
@@ -201,10 +199,10 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                         />
                         <div className="happy-agent-plugin__summary-text">
                             <p className="happy-agent-plugin__description">
-                                {plugin?.description || "This server no longer offers this plugin."}
+                                {plugin?.description || words.noLongerOffered}
                             </p>
                             {feature ? (
-                                <p className="happy-agent-plugins__note">{FEATURE_PLUGIN_NOTE}</p>
+                                <p className="happy-agent-plugins__note">{featurePluginNote()}</p>
                             ) : plugin?.sharing && plugin.sharing !== "team" ? (
                                 <p className="happy-agent-plugins__note">
                                     {pluginSharingNote(plugin.sharing)}
@@ -226,13 +224,13 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                                 size="small"
                                 variant={installations.length > 0 ? "secondary" : "primary"}
                             >
-                                {installations.length > 0 ? "Install again" : "Install"}
+                                {installations.length > 0 ? words.installAgain : words.install}
                             </Button>
                         ) : null}
                     </section>
                     {installations.length > 0 ? (
                         <section className="happy-agent-plugins__section">
-                            <h2 className="happy-agent-plugins__heading">Installed</h2>
+                            <h2 className="happy-agent-plugins__heading">{words.installed}</h2>
                             <div className="happy-agent-plugins__cards">
                                 {installations.map((installation) => (
                                     <InstallationCard
@@ -263,18 +261,13 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                     ) : null}
                     {install.dialog}
                     {snapshot.manage || feature ? null : installable ? (
-                        <p className="happy-agent-plugins__note">
-                            You can install it just for you. Only people who manage plugins can
-                            install and set up the team’s.
-                        </p>
+                        <p className="happy-agent-plugins__note">{words.installJustForYou}</p>
                     ) : (
-                        <p className="happy-agent-plugins__note">
-                            Only people who manage plugins can install and set them up.
-                        </p>
+                        <p className="happy-agent-plugins__note">{words.onlyManagers}</p>
                     )}
                     {plugin && plugin.tools.length > 0 && !toolsToggled ? (
                         <section className="happy-agent-plugins__section">
-                            <h2 className="happy-agent-plugins__heading">Tools</h2>
+                            <h2 className="happy-agent-plugins__heading">{words.tools}</h2>
                             <ul className="happy-agent-plugin__tools">
                                 {plugin.tools.map((tool) => (
                                     <li className="happy-agent-plugin__tool" key={tool.name}>
@@ -315,7 +308,7 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
         <div {...rootProps} ref={ref}>
             <ArtifactHeader
                 className="happy-agent-plugins__header"
-                {...(plugin ? { subtitle: `Version ${plugin.version}` } : {})}
+                {...(plugin ? { subtitle: words.version({ version: plugin.version }) } : {})}
                 title={name}
             />
             <ScrollArea
@@ -356,6 +349,8 @@ function InstallationCard(props: {
     const disconnect = usePluginAct();
     const signedIn =
         !feature && installation.status === "active" && installation.authMethod !== null;
+    const words = t().content.plugins;
+    const title = pluginInstallationTitle(installation);
     return (
         <article
             className="happy-agent-plugin-card"
@@ -373,7 +368,7 @@ function InstallationCard(props: {
                 {props.policy ? <HappyAgentPolicyBadge actions={props.policy.actions} /> : null}
                 {installation.enabled ? null : (
                     <span className="happy-agent-plugin-card__off">
-                        {mine ? "Off" : "Off on this server"}
+                        {mine ? words.off : words.offOnServer}
                     </span>
                 )}
                 {manage ? (
@@ -388,7 +383,7 @@ function InstallationCard(props: {
                                 size="small"
                                 variant="secondary"
                             >
-                                Sign out
+                                {t().common.action.signOut}
                             </Button>
                         ) : null}
                         {!feature && props.onLabelChange ? (
@@ -398,7 +393,7 @@ function InstallationCard(props: {
                                 size="small"
                                 variant="secondary"
                             >
-                                Rename
+                                {t().common.action.rename}
                             </Button>
                         ) : null}
                         <Button
@@ -408,7 +403,7 @@ function InstallationCard(props: {
                             size="small"
                             variant="secondary"
                         >
-                            {feature ? "Uninstall" : "Remove"}
+                            {feature ? words.uninstall : t().common.action.remove}
                         </Button>
                     </span>
                 ) : null}
@@ -445,7 +440,7 @@ function InstallationCard(props: {
                         footer={
                             <>
                                 <Button onClick={() => setConfirming(false)} variant="ghost">
-                                    Cancel
+                                    {t().common.action.cancel}
                                 </Button>
                                 <Button
                                     onClick={() => {
@@ -454,19 +449,21 @@ function InstallationCard(props: {
                                     }}
                                     variant={feature ? "primary" : "danger"}
                                 >
-                                    {feature ? "Uninstall" : "Remove plugin"}
+                                    {feature ? words.uninstall : words.removePlugin}
                                 </Button>
                             </>
                         }
                         onClose={() => setConfirming(false)}
                         size="small"
-                        title={`${feature ? "Uninstall" : "Remove"} ${pluginInstallationTitle(installation)}?`}
+                        title={
+                            feature
+                                ? words.uninstallTitle({ name: title })
+                                : words.removeTitle({ name: title })
+                        }
                         {...(feature ? {} : { tone: "danger" as const })}
                     >
                         <p className="happy-agent-plugins__note">
-                            {feature
-                                ? FEATURE_PLUGIN_NOTE
-                                : "Its sign-in and everything it stored are deleted, and agents lose the tools and skills it gave them."}
+                            {feature ? featurePluginNote() : words.removeNote}
                         </p>
                     </Modal>
                 </ModalOverlay>
@@ -511,17 +508,14 @@ function InstallationSwitch(props: {
     const act = usePluginAct();
     const installation = props.installation;
     const mine = installation.owner === "me";
+    const words = t().content.plugins;
     return (
         <div className="happy-agent-plugin-card__part">
             <Switch
                 checked={installation.enabled}
-                description={
-                    mine
-                        ? "Off, none of your agents gets its tools; its settings are kept for when it is on again."
-                        : "The server-wide kill switch. Off, no agent gets its tools; its defaults are kept for when it is on again."
-                }
+                description={mine ? words.switchMine : words.switchServer}
                 disabled={act.pending}
-                label={mine ? "On for your agents" : "On for this server"}
+                label={mine ? words.onForYourAgents : words.onForServer}
                 onChange={(enabled) =>
                     void act.run(() => props.onEnabledChange(installation.id, enabled))
                 }
@@ -547,14 +541,15 @@ function InstallationDefaultTools(props: {
     const listed = props.defaultTools.kind === "listed" ? props.defaultTools.tools : [];
     const change = (tools: HappyAgentPluginDefaultTools): void =>
         void act.run(() => props.onChange(props.installation.id, tools));
+    const words = t().content.plugins;
     return (
         <div className="happy-agent-plugin-card__part">
-            <span className="happy-agent-plugin-card__part-title">Agents</span>
-            <p className="happy-agent-plugins__note">The tools an agent gets of it.</p>
+            <span className="happy-agent-plugin-card__part-title">{words.agents}</span>
+            <p className="happy-agent-plugins__note">{words.toolsNote}</p>
             <Switch
                 checked={all}
                 disabled={act.pending}
-                label="Every tool, those added later too"
+                label={words.everyTool}
                 onChange={(on) =>
                     change(
                         on
@@ -615,11 +610,12 @@ export function HappyAgentPluginSetup(props: {
     const missing =
         method.type === "fields" &&
         method.fields.some((field) => field.required && !(values.get(field.key) ?? "").trim());
+    const words = t().content.plugins;
     return (
         <div className="happy-agent-plugin-setup" data-happy-desktop-ui="happy-agent-plugin-setup">
             {pickable.length > 1 && continues === undefined ? (
                 <SegmentedControl
-                    aria-label="How to sign in"
+                    aria-label={words.howToSignIn}
                     onChange={(value) => {
                         setMethodId(value);
                         setRefusal(undefined);
@@ -657,13 +653,10 @@ export function HappyAgentPluginSetup(props: {
                     );
                 })
             ) : continues !== undefined ? (
-                <p className="happy-agent-plugins__note">
-                    It asks you to sign in. Its sign-in opens in your browser; you come back here
-                    once it is done.
-                </p>
+                <p className="happy-agent-plugins__note">{words.signInNote}</p>
             ) : (
                 <p className="happy-agent-plugins__note">
-                    Opens {method.label} in your browser. You come back here once it is done.
+                    {words.opensInBrowser({ method: method.label })}
                 </p>
             )}
             {act.error || (refusal && refusal.fields.size === 0) ? (
@@ -680,7 +673,7 @@ export function HappyAgentPluginSetup(props: {
                         size="small"
                         variant="ghost"
                     >
-                        Back
+                        {t().common.action.back}
                     </Button>
                 ) : null}
                 <Button
@@ -718,10 +711,10 @@ export function HappyAgentPluginSetup(props: {
                     variant="primary"
                 >
                     {continues !== undefined
-                        ? "Sign in"
+                        ? t().common.action.signIn
                         : method.type === "oauth"
-                          ? `Continue with ${method.label}`
-                          : "Save"}
+                          ? words.continueWith({ method: method.label })
+                          : t().common.action.save}
                 </Button>
             </div>
         </div>
@@ -754,22 +747,24 @@ function InstallationRename(props: {
                 footer={
                     <>
                         <Button onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button loading={act.pending} onClick={save} variant="primary">
-                            Save
+                            {t().common.action.save}
                         </Button>
                     </>
                 }
                 onClose={props.onClose}
                 size="small"
-                title={`Rename ${props.installation.presentation?.name ?? props.installation.name}`}
+                title={t().content.plugins.renameTitle({
+                    name: props.installation.presentation?.name ?? props.installation.name,
+                })}
             >
                 <TextField
                     error={act.error}
                     fullWidth
-                    hint="What your team and its agents call this one, such as the account it connects. Leave it empty to use its own name."
-                    label="Label"
+                    hint={t().content.plugins.labelHint}
+                    label={t().content.plugins.label}
                     onSubmit={save}
                     onValueChange={setLabel}
                     size="medium"

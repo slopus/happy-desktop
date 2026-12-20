@@ -1,4 +1,5 @@
 import type { HappyMessagingPerson } from "happy-desktop-state";
+import { formatList, t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { Modal } from "../../Modal";
@@ -8,7 +9,6 @@ import { HappyMessagingPeoplePicker } from "../messaging/HappyMessagingPeoplePic
 
 /** The tallest view the dialog shows: its picker with the note under it. */
 const DIALOG_ANCHOR_HEIGHT = 560;
-const NAMES = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 
 export interface HappyAgentShareDialogProps {
     /** What is being shared, as its title says it. */
@@ -47,7 +47,7 @@ export interface HappyAgentShareDialogProps {
 export function HappyAgentShareDialog(props: HappyAgentShareDialogProps) {
     const sending = props.phase === "sending";
     const sent = props.phase === "sent";
-    const noun = props.kind === "space" ? "Space" : "automaton";
+    const words = t().content.shares;
     const submit = () => {
         if (props.selected.length === 0 || sending || sent) return;
         props.onSubmit();
@@ -60,14 +60,14 @@ export function HappyAgentShareDialog(props: HappyAgentShareDialogProps) {
                 data-testid="happy-agent-share"
                 footer={
                     sent ? (
-                        <Button onClick={props.onClose}>Done</Button>
+                        <Button onClick={props.onClose}>{t().common.action.done}</Button>
                     ) : (
                         <Button
                             disabled={props.selected.length === 0}
                             loading={sending}
                             onClick={submit}
                         >
-                            Share
+                            {t().common.action.share}
                         </Button>
                     )
                 }
@@ -75,35 +75,39 @@ export function HappyAgentShareDialog(props: HappyAgentShareDialogProps) {
                 icon={props.kind === "space" ? "space" : "zap"}
                 onClose={props.onClose}
                 size="medium"
-                title={`Share ${props.title || noun}`}
+                title={
+                    props.title
+                        ? words.shareNamed({ title: props.title })
+                        : words.shareKind({ kind: props.kind })
+                }
             >
                 <div className="happy-messaging-form" data-happy-desktop-ui="share-form">
                     {sent ? (
-                        <Banner title="Shared" tone="success">
+                        <Banner title={words.shared} tone="success">
                             {props.sharedWith.length === 0
-                                ? `Nobody new was sent this ${noun}.`
-                                : `${NAMES.format(props.sharedWith)} will find it in their sidebar.${
-                                      props.granted ? " They can open it now." : ""
-                                  }`}
+                                ? words.nobodyNew({ kind: props.kind })
+                                : props.granted
+                                  ? words.sharedWithOpen({ names: formatList(props.sharedWith) })
+                                  : words.sharedWith({ names: formatList(props.sharedWith) })}
                         </Banner>
                     ) : (
                         <>
                             {props.error ? (
                                 <Banner
                                     onDismiss={props.onErrorDismiss}
-                                    title="Not shared"
+                                    title={words.notShared}
                                     tone="danger"
                                 >
                                     {props.error}
                                 </Banner>
                             ) : null}
                             <p className="happy-messaging-form__note">
-                                {`It shows in their sidebar, marked new. Anyone who can't see this ${noun} yet is let in.`}
+                                {words.note({ kind: props.kind })}
                             </p>
                             <HappyMessagingPeoplePicker
                                 disabled={sending}
                                 full={props.full}
-                                none="Nobody else is on this server yet."
+                                none={words.nobodyElse}
                                 onQueryChange={props.onQueryChange}
                                 onToggle={props.onToggle}
                                 people={props.people}
@@ -112,10 +116,10 @@ export function HappyAgentShareDialog(props: HappyAgentShareDialogProps) {
                             />
                             <TextField
                                 disabled={sending}
-                                label="Note"
+                                label={words.noteLabel}
                                 multiline
                                 onValueChange={props.onMessageChange}
-                                placeholder="Add a note (optional)"
+                                placeholder={words.notePlaceholder}
                                 rows={2}
                                 value={props.message}
                             />

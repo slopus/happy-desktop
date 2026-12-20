@@ -4,6 +4,7 @@ import type {
     HappyAgentArtifactSourceKind,
     HappyAgentArtifactType,
 } from "happy-desktop-state";
+import { formatNumber, t } from "happy-desktop-i18n";
 import type { AvatarProps } from "../../Avatar";
 import { Icon } from "../../Icon";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
@@ -72,10 +73,16 @@ export function ArtifactTypeGlyph(props: { type: HappyAgentArtifactType; size: 1
 
 /** A byte count in the unit a person reads it in. */
 export function artifactSizeText(bytes: number): string {
-    if (bytes < 1024) return `${String(bytes)} B`;
-    if (bytes < 1024 * 1024) return `${String(Math.round(bytes / 102.4) / 10)} KB`;
-    if (bytes < 1024 * 1024 * 1024) return `${String(Math.round(bytes / (102.4 * 1024)) / 10)} MB`;
-    return `${String(Math.round(bytes / (102.4 * 1024 * 1024)) / 10)} GB`;
+    // Spelled out rather than `formatBytes`, whose English units ("kB", "byte")
+    // are not the "KB" and "B" this has always read.
+    const words = t().content.artifactSize;
+    const size = (value: number) =>
+        formatNumber(value, { maximumFractionDigits: 1, useGrouping: false });
+    if (bytes < 1024) return words.bytes({ size: size(bytes) });
+    if (bytes < 1024 * 1024) return words.kilobytes({ size: size(Math.round(bytes / 102.4) / 10) });
+    if (bytes < 1024 * 1024 * 1024)
+        return words.megabytes({ size: size(Math.round(bytes / (102.4 * 1024)) / 10) });
+    return words.gigabytes({ size: size(Math.round(bytes / (102.4 * 1024 * 1024)) / 10) });
 }
 
 /** The last segment of a path in an artifact: what the file is called. */
@@ -88,5 +95,5 @@ export function artifactFileName(path: string): string {
  * agent credited by its own conversation's title, or a bot in its own chat.
  */
 export function artifactMadeBy(author: string, place: string): string {
-    return author === place ? author : `${author} in ${place}`;
+    return author === place ? author : t().content.artifacts.madeBy({ author, place });
 }

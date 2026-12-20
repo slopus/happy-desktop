@@ -1,4 +1,5 @@
 import type { HappyAgentArtifactStaticReason } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Banner, type BannerTone } from "../../Banner";
 import { artifactHtmlDocument } from "./artifactHtmlDocument";
 
@@ -71,21 +72,26 @@ function StaticNotice(props: {
     reason: Exclude<HappyAgentArtifactStaticReason, { readonly type: "no-guest" }>;
     omitted: number;
 }) {
-    const missing =
+    const content = t().content;
+    const words = content.artifactHtml;
+    const withMissing = (text: string) =>
         props.omitted > 0
-            ? ` ${String(props.omitted)} large ${props.omitted === 1 ? "file is" : "files are"} also left out of it.`
-            : "";
+            ? content.sentences({
+                  first: text,
+                  second: words.missingFiles({ count: props.omitted }),
+              })
+            : text;
     const notice: { tone: BannerTone; title: string; text: string } =
         props.reason.type === "app-outdated"
             ? {
                   tone: "warning",
-                  title: "Update Happy to run this app",
-                  text: `This version of Happy shows the app without running its scripts. Update Happy and restart it to run the app live.${missing}`,
+                  title: words.outdatedTitle,
+                  text: withMissing(words.outdatedText),
               }
             : {
                   tone: "danger",
-                  title: "The app could not be run",
-                  text: `${props.reason.error.message} This is a static preview of it, without its scripts.${missing}`,
+                  title: words.failedTitle,
+                  text: withMissing(words.failedText({ error: props.reason.error.message })),
               };
     return (
         <Banner tone={notice.tone} title={notice.title}>
