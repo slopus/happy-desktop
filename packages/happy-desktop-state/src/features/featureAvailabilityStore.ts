@@ -10,11 +10,12 @@ import type { HappyAgentViewersActivity } from "../viewers/viewersStore.js";
 
 /**
  * One of Happy's own features a person turns on or off for themselves by
- * installing or uninstalling its feature plugin. Pipelines is the only one today.
+ * installing or uninstalling its feature plugin: Pipelines, and Memory, the
+ * team's shared graph of what agents remember.
  */
-export type FeatureId = "pipelines";
+export type FeatureId = "pipelines" | "memory";
 
-const FEATURE_IDS: readonly FeatureId[] = ["pipelines"];
+const FEATURE_IDS: readonly FeatureId[] = ["pipelines", "memory"];
 
 /** Whether one feature is available to the person, in every team they belong to. */
 export interface FeatureAvailability {
@@ -289,10 +290,10 @@ export function featureAvailabilityStoreCreate(deps: {
     return {
         store: availability,
         writer: {
-            requestWatch: (request) => async (method, path, body, headers) => {
+            requestWatch: (request) => async (method, path, body, headers, signal) => {
                 const sent = generation;
                 try {
-                    return await request(method, path, body, headers);
+                    return await request(method, path, body, headers, signal);
                 } catch (error) {
                     const featureId = featureRefusalRead(error);
                     if (featureId !== undefined && !disposed && generation === sent)

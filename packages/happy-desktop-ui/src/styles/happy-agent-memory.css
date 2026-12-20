@@ -1,0 +1,999 @@
+/* The Memory page (HappyAgentMemoryPage): a graph or a table of the team's
+   memory, with one entity's page beside it. It takes the whole lane: both
+   views are two-dimensional, as a calendar's grid is. */
+
+/* ---- Hues ---------------------------------------------------------------- */
+
+/* A class wears one tile hue, by its ID; anything unclassified is grey. */
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="blue"] {
+    --happy-memory-tone: var(--happy-tile-blue);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="green"] {
+    --happy-memory-tone: var(--happy-tile-green);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="orange"] {
+    --happy-memory-tone: var(--happy-tile-orange);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="indigo"] {
+    --happy-memory-tone: var(--happy-tile-indigo);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="purple"] {
+    --happy-memory-tone: var(--happy-tile-purple);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="teal"] {
+    --happy-memory-tone: var(--happy-tile-teal);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="red"] {
+    --happy-memory-tone: var(--happy-tile-red);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="amber"] {
+    --happy-memory-tone: var(--happy-tile-amber);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="pink"] {
+    --happy-memory-tone: var(--happy-tile-pink);
+}
+:is(
+    .happy-memory__class,
+    .happy-memory-chip,
+    .happy-memory-graph__node,
+    .happy-memory-table__name,
+    .happy-memory-panel__mark
+)[data-tone="gray"] {
+    --happy-memory-tone: var(--happy-tile-gray);
+}
+
+/* ---- Page ---------------------------------------------------------------- */
+
+.happy-memory {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-memory__toolbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0 var(--happy-content-gutter);
+}
+
+.happy-memory__search {
+    display: flex;
+    flex: 0 1 240px;
+    min-width: 160px;
+}
+
+.happy-memory__classes {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-memory__classes-viewport {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+/* The chips leave room inside the scrollport for their focus ring. */
+.happy-memory__classes-row {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px;
+}
+
+.happy-memory__class {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 13px;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.happy-memory__class:hover {
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
+.happy-memory__class[data-selected] {
+    border-color: transparent;
+    background: var(--surface-selected);
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* A class nothing searched for matches keeps its place, quietly. */
+.happy-memory__class[data-empty]:not([data-selected]) {
+    opacity: 0.45;
+}
+
+.happy-memory__class:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 1px;
+}
+
+.happy-memory__class-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--happy-memory-tone);
+}
+
+.happy-memory__class-count {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-memory__banners {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 var(--happy-content-gutter) 8px;
+}
+
+.happy-memory__body {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-memory__lane {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-memory__waiting {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+}
+
+/* A note floated over the graph, which keeps its place under it. */
+.happy-memory__lane-note {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    padding: 4px 12px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    transform: translateX(-50%);
+}
+
+/* ---- Entity chip --------------------------------------------------------- */
+
+.happy-memory-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    height: 22px;
+    padding: 0 8px 0 7px;
+    border: 1px solid color-mix(in srgb, var(--happy-memory-tone) 28%, transparent);
+    border-radius: var(--happy-radius-pill);
+    background: color-mix(in srgb, var(--happy-memory-tone) 9%, var(--surface));
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    cursor: pointer;
+}
+
+.happy-memory-chip:hover {
+    background: color-mix(in srgb, var(--happy-memory-tone) 18%, var(--surface));
+}
+
+.happy-memory-chip:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 1px;
+}
+
+.happy-memory-chip__dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--happy-memory-tone);
+}
+
+.happy-memory-chip__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- Graph --------------------------------------------------------------- */
+
+.happy-memory-graph {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--surface);
+}
+
+.happy-memory-graph__canvas {
+    display: block;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.happy-memory-graph__canvas:active {
+    cursor: grabbing;
+}
+
+/* A glide to a selected node: the drawing starts where it was and comes to
+   rest where it now stands. Two names, so a second glide restarts it. */
+.happy-memory-graph__world[data-glide="0"] {
+    animation: happy-memory-glide-0 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.happy-memory-graph__world[data-glide="1"] {
+    animation: happy-memory-glide-1 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes happy-memory-glide-0 {
+    from {
+        transform: translate(var(--happy-memory-glide-x), var(--happy-memory-glide-y));
+    }
+}
+@keyframes happy-memory-glide-1 {
+    from {
+        transform: translate(var(--happy-memory-glide-x), var(--happy-memory-glide-y));
+    }
+}
+
+.happy-memory-graph__link {
+    transition: opacity 160ms ease;
+}
+
+.happy-memory-graph__link[data-receded] {
+    opacity: 0.22;
+}
+
+.happy-memory-graph__link-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 10px;
+    pointer-events: stroke;
+}
+
+.happy-memory-graph__link-line {
+    fill: none;
+    stroke: color-mix(in srgb, var(--text) 20%, transparent);
+    stroke-width: 1px;
+    pointer-events: none;
+}
+
+.happy-memory-graph__link[data-lit] .happy-memory-graph__link-line {
+    stroke: color-mix(in srgb, var(--text) 55%, transparent);
+    stroke-width: 1.5px;
+}
+
+.happy-memory-graph__arrow--rest path {
+    fill: color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+.happy-memory-graph__arrow--lit path {
+    fill: color-mix(in srgb, var(--text) 60%, transparent);
+}
+
+.happy-memory-graph__link-label,
+.happy-memory-graph__label {
+    font-family: var(--happy-font-ui);
+    font-size: 11px;
+    text-anchor: middle;
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.happy-memory-graph__link-label {
+    dominant-baseline: middle;
+    fill: var(--text-secondary);
+    font-weight: 500;
+    stroke-width: 4px;
+}
+
+.happy-memory-graph__node {
+    cursor: pointer;
+    outline: none;
+    transition: opacity 160ms ease;
+}
+
+.happy-memory-graph__node[data-receded] {
+    opacity: 0.26;
+}
+
+.happy-memory-graph__dot {
+    fill: color-mix(in srgb, var(--happy-memory-tone) 20%, var(--surface));
+    stroke: var(--happy-memory-tone);
+    stroke-width: 1.5px;
+    transition: fill 120ms ease;
+}
+
+.happy-memory-graph__node:hover .happy-memory-graph__dot,
+.happy-memory-graph__node[data-lit] .happy-memory-graph__dot {
+    fill: color-mix(in srgb, var(--happy-memory-tone) 36%, var(--surface));
+}
+
+.happy-memory-graph__node[data-selected] .happy-memory-graph__dot {
+    fill: var(--happy-memory-tone);
+}
+
+.happy-memory-graph__node:focus-visible .happy-memory-graph__dot {
+    stroke: var(--text-link);
+    stroke-width: 3px;
+}
+
+.happy-memory-graph__node[data-muted] .happy-memory-graph__dot {
+    stroke-dasharray: 2 2;
+}
+
+.happy-memory-graph__halo {
+    fill: none;
+    stroke: color-mix(in srgb, var(--happy-memory-tone) 40%, transparent);
+    stroke-width: 3px;
+}
+
+.happy-memory-graph__label {
+    fill: var(--text-secondary);
+    stroke-width: 3px;
+}
+
+.happy-memory-graph__node[data-lit] .happy-memory-graph__label,
+.happy-memory-graph__node:hover .happy-memory-graph__label {
+    fill: var(--text);
+    font-weight: 600;
+}
+
+/* The zoom controls float over the canvas's corner. */
+.happy-memory-graph__controls {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 8%, transparent);
+}
+
+.happy-memory-graph__control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-memory-graph__control:hover {
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
+.happy-memory-graph__control:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: -2px;
+}
+
+/* ---- Table --------------------------------------------------------------- */
+
+.happy-memory-table {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+}
+
+.happy-memory-table__viewport {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}
+
+.happy-memory-table__grid {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-width: 100%;
+}
+
+.happy-memory-table__head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+}
+
+/* The rows leave the flow so the body is as tall as all of them while only
+   those on screen exist; this box holds that height open. */
+.happy-memory-table__body {
+    position: relative;
+    flex: none;
+}
+
+.happy-memory-table__body .happy-memory-table__row {
+    position: absolute;
+    top: 0;
+    left: 0;
+    cursor: pointer;
+}
+
+/* A table narrower than the lane still spans it: its last column takes the rest. */
+.happy-memory-table__row {
+    display: flex;
+    align-items: stretch;
+    box-sizing: border-box;
+    min-width: 100%;
+    height: 40px;
+    border-bottom: 1px solid var(--divider);
+    background: var(--surface);
+}
+
+.happy-memory-table__body .happy-memory-table__row:hover {
+    background: var(--surface-high);
+}
+
+.happy-memory-table__row[data-selected],
+.happy-memory-table__body .happy-memory-table__row[data-selected]:hover {
+    background: var(--surface-selected);
+}
+
+.happy-memory-table__row[data-disabled] .happy-memory-table__name-label {
+    color: var(--text-secondary);
+}
+
+.happy-memory-table__cell {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 0 12px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-memory-table__cell:last-child {
+    flex: 1 0 auto;
+}
+
+/* The name stays while the table scrolls sideways. */
+.happy-memory-table__cell[data-column="name"] {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    padding-left: var(--happy-content-gutter);
+    border-right: 1px solid var(--divider);
+    background: inherit;
+}
+
+.happy-memory-table__heading {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.happy-memory-table__heading[data-undeclared] .happy-memory-table__heading-label {
+    font-style: italic;
+    font-weight: 500;
+}
+
+.happy-memory-table__sort {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.happy-memory-table__sort:hover {
+    color: var(--text);
+}
+
+.happy-memory-table__heading-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-memory-table__sort-mark {
+    display: flex;
+    flex: none;
+    width: 12px;
+}
+
+.happy-memory-table__name {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+}
+
+.happy-memory-table__name:focus-visible {
+    border-radius: var(--happy-radius-sm);
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.happy-memory-table__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--happy-memory-tone);
+}
+
+.happy-memory-table__name-label,
+.happy-memory-table__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-memory-table__text[data-kind="number"],
+.happy-memory-table__cell[data-kind="timestamp"] {
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-memory-table__cell[data-kind="timestamp"] {
+    color: var(--text-secondary);
+}
+
+.happy-memory-table__text[data-kind="json"] {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+}
+
+.happy-memory-table__none {
+    color: color-mix(in srgb, var(--text-secondary) 55%, transparent);
+}
+
+.happy-memory-table__flag {
+    display: flex;
+    color: var(--success);
+}
+
+.happy-memory-table__chips {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.happy-memory-table__chips .happy-memory-chip {
+    flex: 0 1 auto;
+}
+
+.happy-memory-table__more {
+    flex: none;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+}
+
+.happy-memory-table__tag,
+.happy-memory-panel__tag {
+    flex: none;
+    padding: 0 6px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-pill);
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+/* ---- Entity panel -------------------------------------------------------- */
+
+.happy-memory-panel {
+    display: flex;
+    flex: 0 0 clamp(300px, 30vw, 380px);
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--divider);
+    background: var(--surface);
+}
+
+.happy-memory-panel__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    height: 48px;
+    padding: 0 10px 0 16px;
+}
+
+.happy-memory-panel__mark {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--happy-memory-tone);
+}
+
+.happy-memory-panel__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-memory-panel__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.happy-memory-panel__viewport {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.happy-memory-panel__body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    box-sizing: border-box;
+    padding: 0 16px 24px;
+}
+
+.happy-memory-panel__identity {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-memory-panel__classes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.happy-memory-panel__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-memory-panel__waiting {
+    display: flex;
+    justify-content: center;
+    padding: 24px 0;
+}
+
+.happy-memory-panel__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-memory-panel__section {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.happy-memory-panel__section > .happy-button {
+    align-self: flex-start;
+}
+
+.happy-memory-panel__title {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-memory-panel__count {
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-memory-panel__card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+}
+
+.happy-memory-panel__definition {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-memory-panel__field {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-memory-panel__field-name {
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-memory-panel__field-type {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.happy-memory-panel__links {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+}
+
+.happy-memory-panel__links-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.happy-memory-panel__links-row dt {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-memory-panel__links-row dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+}
+
+.happy-memory-panel__link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.happy-memory-panel__link-detail {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-memory-panel__history {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-memory-panel__change {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding-left: 10px;
+    border-left: 2px solid var(--divider);
+}
+
+.happy-memory-panel__change-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-memory-panel__change-field {
+    flex: none;
+    max-width: 45%;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-memory-panel__change-value {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.happy-memory-panel__change[data-retracted] .happy-memory-panel__change-value {
+    color: var(--text-secondary);
+    text-decoration: line-through;
+}
+
+.happy-memory-panel__change-meta {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.happy-memory-panel__evidence {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}

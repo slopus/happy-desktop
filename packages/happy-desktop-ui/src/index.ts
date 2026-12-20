@@ -2068,4 +2068,10 @@ export {
     type HappyAgentWidgetsPageEntry,
     type HappyAgentWidgetsPageProps,
 } from "./pages/widgets/HappyAgentWidgetsPage";
+export {
+    HappyAgentMemoryPage,
+    type HappyAgentMemoryPageEntity,
+    type HappyAgentMemoryPageProps,
+    type HappyAgentMemoryPageView,
+} from "./pages/memory/HappyAgentMemoryPage";
 export { conversationWidget, type ConversationWidgets } from "./conversationWidget";
