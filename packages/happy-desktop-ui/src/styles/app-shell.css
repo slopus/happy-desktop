@@ -781,6 +781,20 @@
     padding-left: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px);
 }
 
+/* Files' column heads the lane once the sidebar is hidden, so its title
+   starts past the lights and the floating toggle as a titled header's does.
+   The chosen vault's header beside the column is nowhere near the lights and
+   keeps its own inset. */
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed] .happy-files__column-header {
+    padding-left: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px);
+}
+
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+    .happy-files__main
+    .happy-panel-header[data-titled] {
+    padding-left: 16px;
+}
+
 /* And on the surface that takes the whole window. A `fill` overlay covers the
    native title bar as well, so the Lightbox's header is the row the traffic
    lights land on: it becomes the same 40px band of window furniture as every

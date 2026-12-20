@@ -9,6 +9,7 @@ import {
     type HappyAgentSurfaceSupportDeps,
     type HappyAgentSurfaceSupportStore,
 } from "./surfaceSupportStore.js";
+import { happyAgentFilesStoreCreate, type HappyAgentFilesStore } from "./surfaceFilesStore.js";
 import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
 import {
     happyAgentVaultStoreCreate,
@@ -37,6 +38,8 @@ export interface HappyAgentSurfaces {
      * and the folder last shown is where the vault opens again.
      */
     vault(surfaceId: HappyAgentSurfaceId): HappyAgentVaultStore;
+    /** Every vault the reader can see, with what each holds, as the Files page lists them. */
+    files(): HappyAgentFilesStore;
     /** Which newer Surface types this Happy Agent serves. */
     support(): HappyAgentSurfaceSupportStore;
     [Symbol.dispose](): void;
@@ -64,6 +67,7 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
     let machineMonitor: HappyAgentSystemMonitorStore | undefined;
     const vaults = new Map<HappyAgentSurfaceId, HappyAgentVaultStore>();
     let support: HappyAgentSurfaceSupportStore | undefined;
+    let files: HappyAgentFilesStore | undefined;
     /** Surfaces this connection is making, until the daemon answers, for their stores to wait on. */
     const creating = new Map<HappyAgentSurfaceId, Promise<void>>();
     let disposed = false;
@@ -146,6 +150,14 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
             }
             return store;
         },
+        files() {
+            return (files ??= inert(
+                happyAgentFilesStoreCreate({
+                    catalog: surfaces.catalog(),
+                    vault: (surfaceId) => surfaces.vault(surfaceId),
+                }),
+            ));
+        },
         support() {
             return (support ??= inert(
                 happyAgentSurfaceSupportStoreCreate({
@@ -157,6 +169,7 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            files?.[Symbol.dispose]();
             catalog?.[Symbol.dispose]();
             support?.[Symbol.dispose]();
             machineMonitor?.[Symbol.dispose]();

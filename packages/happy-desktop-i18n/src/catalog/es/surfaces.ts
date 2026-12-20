@@ -974,6 +974,33 @@ export default translation<"es", typeof en>()({
             showOlder: "Mostrar anteriores",
         },
     },
+    files: {
+        title: "Archivos",
+        vaults: "Bóvedas",
+        vaultCount: plural({
+            one: "{count} bóveda",
+            many: "{count} de bóvedas",
+            other: "{count} bóvedas",
+        }),
+        fileCount: plural({
+            one: "{count} archivo",
+            many: "{count} de archivos",
+            other: "{count} archivos",
+        }),
+        contents: "{files} · {size}",
+        empty: "Vacía",
+        reading: "Leyendo…",
+        gone: "No disponible",
+        loadingTitle: "Abriendo Archivos…",
+        noneTitle: "Aún no hay bóvedas",
+        noneDescription:
+            "Una bóveda es una carpeta compartida que guarda cada versión de sus archivos. Pide a un agente que cree una.",
+        unsupportedTitle: "Aquí no hay bóvedas",
+        unsupportedDescription: "Este Happy Agent no guarda bóvedas.",
+        stale: "Puede que la lista de bóvedas no esté al día.",
+        missingTitle: "Esta bóveda no está disponible",
+        missingDescription: "Puede que se haya eliminado o que ya no puedas verla.",
+    },
     widgets: {
         title: "Widgets",
         count: plural({

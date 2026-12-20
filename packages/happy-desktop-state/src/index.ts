@@ -228,6 +228,14 @@ export {
     happyAgentVaultRows,
 } from "./surfaces/surfaceVaultTree.js";
 export type { HappyAgentSurfaces } from "./surfaces/surfaces.js";
+export {
+    happyAgentFilesVaultDefault,
+    happyAgentFilesVaultsOrder,
+    type HappyAgentFilesSnapshot,
+    type HappyAgentFilesStore,
+    type HappyAgentFilesVault,
+    type HappyAgentFilesVaultContents,
+} from "./surfaces/surfaceFilesStore.js";
 export * from "./viewers/viewersList.js";
 export * from "./viewers/viewersStore.js";
 export type {

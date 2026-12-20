@@ -1450,6 +1450,12 @@ export {
     type HappyAgentVaultSurfacePageProps,
 } from "./pages/surfaces/vault/HappyAgentVaultSurfacePage";
 export {
+    HappyAgentFilesPage,
+    type HappyAgentFilesPageMain,
+    type HappyAgentFilesPageProps,
+    type HappyAgentFilesVaultView,
+} from "./pages/files/HappyAgentFilesPage";
+export {
     HappyAgentCalendarWeekView,
     type HappyAgentCalendarWeekViewProps,
 } from "./pages/surfaces/HappyAgentCalendarWeekView";
