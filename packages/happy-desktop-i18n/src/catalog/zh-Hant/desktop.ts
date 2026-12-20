@@ -1126,6 +1126,7 @@ export default translation<"zh-Hant", typeof en>()({
     },
     messagingAgent: {
         yourAgent: "你的代理程式",
+        everyoneInChannel: "通知此頻道中的所有人",
         someone: "某人",
     },
 });

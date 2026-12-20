@@ -683,6 +683,7 @@ export function HappyMessagingView(props: {
                 onImageCopy={imageCopy}
                 {...(props.mediaSource ? { attachmentMediaSource: props.mediaSource } : {})}
                 onMentionSelect={store.mentionSelect}
+                onChannelMentionSelect={store.channelMentionSelect}
                 onOlderLoad={store.olderLoad}
                 onBottomVisibleChange={store.bottomVisibleUpdate}
                 {...(scrollPosition === undefined ? {} : { initialScrollPosition: scrollPosition })}

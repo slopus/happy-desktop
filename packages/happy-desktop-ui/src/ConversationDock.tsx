@@ -197,6 +197,8 @@ function mentionSubjectOf(subject: ComposerMentionSubject): {
                 icon: surfaceTypeIcon(subject.type),
                 description: surfaceTypeLabel(subject.type),
             };
+        case "everyone":
+            return { icon: "users" };
         case "person":
             // A person wears their photo, or their initials, as everywhere else.
             return { description: t().conversation.dock.teammate };

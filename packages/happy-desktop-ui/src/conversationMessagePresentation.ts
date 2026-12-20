@@ -36,6 +36,7 @@ export function conversationMessageReferences(
     if (!references || ids === undefined) return references;
     return {
         ...references,
+        ...(message.channelMention === undefined ? {} : { channelMention: message.channelMention }),
         view(reference) {
             const view = references.view(reference);
             return reference.kind === "user" && !ids.includes(reference.id)

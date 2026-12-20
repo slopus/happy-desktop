@@ -1,5 +1,6 @@
 import { formatHappyMarkdownLink, parseHappyLinks } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
 import {
@@ -55,6 +56,8 @@ import {
 import {
     happyMessagingChannelNameFinish,
     HAPPY_MESSAGING_AGENT_MENTION,
+    HAPPY_MESSAGING_CHANNEL_MENTION,
+    happyMessagingChannelMentions,
     HAPPY_MESSAGING_AGENT_NAME,
     HAPPY_MESSAGING_MENTIONS_LIMIT,
     type HappyMessagingAgentWorking,
@@ -94,6 +97,22 @@ export const HAPPY_MESSAGING_AGENT_CANDIDATE: ComposerMention = {
     insertion: HAPPY_MESSAGING_AGENT_MENTION,
 };
 /**
+ * The candidate that mentions everyone in a channel: it writes `@channel`,
+ * and a message posted with those words still in it is sent with
+ * `mentionsChannel`. Only a channel offers it, on a server that says
+ * `capabilities.channelMentions`, and never while editing, since an edit
+ * keeps the mention its message was posted with.
+ */
+export const HAPPY_MESSAGING_CHANNEL_CANDIDATE: ComposerMention = {
+    id: "happy-messaging-channel",
+    label: HAPPY_MESSAGING_CHANNEL_MENTION.slice(1),
+    get detail() {
+        return t().desktop.messagingAgent.everyoneInChannel;
+    },
+    subject: { kind: "everyone" },
+    insertion: HAPPY_MESSAGING_CHANNEL_MENTION,
+};
+/**
  * The control characters a message never carries: everything below a space
  * except tab and line feed, and DEL. They become spaces before it is sent.
  */
@@ -112,6 +131,8 @@ export interface HappyMessagingOutgoingMessage {
     readonly id: HappyMessagingMessageId;
     readonly text: string;
     readonly mentions: readonly string[];
+    /** It mentions everyone in the channel, as `HappyMessagingMessage.mentionsChannel`. */
+    readonly mentionsChannel: boolean;
     readonly attachments: readonly HappyMessagingFile[];
     readonly createdAt: number;
 }
@@ -229,6 +250,8 @@ export interface HappyMessagingChannelStore {
     attachmentRetry(id: string): void;
     attachmentDownload(file: HappyMessagingFile): Promise<void>;
     mentionSelect(userId: string): void;
+    /** The reader picked `@channel` for the draft, in a channel. */
+    channelMentionSelect(): void;
     /** Posts the draft at the end of the channel and empties the composer. */
     draftSubmit(): void;
     /** Reads the page of history before the oldest message held, once. */
@@ -296,6 +319,7 @@ type MessageOp =
           readonly messageId: HappyMessagingMessageId;
           readonly text: string;
           readonly mentions: readonly string[];
+          readonly mentionsChannel: boolean;
           readonly attachments: readonly HappyMessagingFile[];
           readonly at: number;
       }
@@ -475,6 +499,8 @@ export function happyMessagingChannelStoreCreate(
     let bottomVisible = false;
     let scrollPosition: HappyAgentScrollPosition | undefined;
     const draftMentions = new Set<string>();
+    /** The reader picked `@channel` for the draft; it holds while those words stay in it. */
+    let draftMentionsChannel = false;
     const editMentions = new Set<string>();
     /**
      * This visit's own reads of the channel and of its messages have landed,
@@ -681,6 +707,13 @@ export function happyMessagingChannelStoreCreate(
         const next: ComposerMention[] = [];
         if (HAPPY_MESSAGING_AGENT_CANDIDATE.label.toLowerCase().includes(needle))
             next.push(HAPPY_MESSAGING_AGENT_CANDIDATE);
+        if (
+            snapshot.editing === undefined &&
+            snapshot.channel?.kind === "channel" &&
+            happyAgentHealthCapability(deps.sync.health(), "channelMentions") &&
+            HAPPY_MESSAGING_CHANNEL_CANDIDATE.label.includes(needle)
+        )
+            next.push(HAPPY_MESSAGING_CHANNEL_CANDIDATE);
         for (const member of snapshot.members) {
             if (member.userId === snapshot.viewerId) continue;
             const person = snapshot.people.get(member.userId);
@@ -757,6 +790,7 @@ export function happyMessagingChannelStoreCreate(
                             id: op.messageId,
                             text: op.text,
                             mentions: op.mentions,
+                            mentionsChannel: op.mentionsChannel,
                             attachments: op.attachments,
                             createdAt: op.at,
                         });
@@ -1254,6 +1288,7 @@ export function happyMessagingChannelStoreCreate(
                 id: op.messageId,
                 text: op.text,
                 mentions: op.mentions,
+                ...(op.mentionsChannel ? { mentionsChannel: true } : {}),
                 ...(op.attachments.length === 0
                     ? {}
                     : {
@@ -1626,6 +1661,11 @@ export function happyMessagingChannelStoreCreate(
             if (disposed || !memberIds().has(userId)) return;
             (snapshot.editing ? editMentions : draftMentions).add(userId);
         },
+        channelMentionSelect() {
+            if (disposed || snapshot.editing !== undefined || snapshot.channel?.kind !== "channel")
+                return;
+            draftMentionsChannel = true;
+        },
         draftSubmit() {
             if (disposed || snapshot.status === "missing" || snapshot.membership === null) return;
             const attachments: HappyMessagingFile[] = [];
@@ -1637,10 +1677,15 @@ export function happyMessagingChannelStoreCreate(
             if (!text && attachments.length === 0) {
                 if (snapshot.draft !== "") composerPublish({ draft: "" });
                 draftMentions.clear();
+                draftMentionsChannel = false;
                 return;
             }
             const mentions = mentionsOf(text, draftMentions, memberIds());
+            // Only `@channel` as the picker wrote it, and still there, mentions everyone.
+            const mentionsChannel =
+                draftMentionsChannel && happyMessagingChannelMentions(text).length > 0;
             draftMentions.clear();
+            draftMentionsChannel = false;
             const { mentionQuery: _query, ...rest } = snapshot;
             // The sent message draws its pictures from the server from here on.
             attachmentPreviewsRelease(snapshot.draftAttachments);
@@ -1650,6 +1695,7 @@ export function happyMessagingChannelStoreCreate(
                 messageId: idCreate() as HappyMessagingMessageId,
                 text,
                 mentions,
+                mentionsChannel,
                 attachments,
                 at: now(),
             });
@@ -1758,7 +1804,9 @@ export function happyMessagingChannelStoreCreate(
                 readSeq: message.seq - 1,
                 unread: unread.length,
                 mentions: unread.filter(
-                    (entry) => viewerId !== undefined && entry.mentions.includes(viewerId),
+                    (entry) =>
+                        entry.mentionsChannel ||
+                        (viewerId !== undefined && entry.mentions.includes(viewerId)),
                 ).length,
                 markedUnread: false,
             });

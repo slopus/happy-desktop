@@ -16,7 +16,7 @@ import {
     isHappyUrl,
 } from "happy-desktop-state";
 import Markdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown";
-import type { Processor } from "unified";
+import type { PluggableList, Processor } from "unified";
 import { FileDownloadContext, FileRevealContext, LinkContextMenu } from "./LinkContextMenu";
 import { FILE_SAVE_MENU_ITEM } from "./FileMenu";
 import { usePeekLink } from "./peekLinks";
@@ -34,7 +34,7 @@ import { FILE_REFERENCE_LINK_ATTRIBUTE } from "./messageFileReferences";
 import { MESSAGE_MARKDOWN_REMARK_PLUGINS, type MessageMarkdownAst } from "./messageMarkdownAst";
 import { messageInlineLayoutKey } from "./conversationInlineLayouts";
 import { MessageMention } from "./MessageMention";
-import { rehypeAgentMentions } from "./messageAgentMentions";
+import { rehypeAgentMentions, rehypeChannelMentions } from "./messageAgentMentions";
 import {
     messageFileLinkFromHref,
     messageHandbookPageFromHref,
@@ -296,13 +296,29 @@ function remarkInlineLayouts() {
 }
 /* Kept as one list, so the memoized renderer sees the same plugins each time. */
 const AGENT_MENTION_REHYPE_PLUGINS = [rehypeAgentMentions];
+const CHANNEL_MENTION_REHYPE_PLUGINS = [
+    rehypeAgentMentions,
+    [rehypeChannelMentions, { reader: false }],
+] satisfies PluggableList;
+const CHANNEL_MENTION_READER_REHYPE_PLUGINS = [
+    rehypeAgentMentions,
+    [rehypeChannelMentions, { reader: true }],
+] satisfies PluggableList;
 function SizedMarkdown({ children }: { children: string }) {
     const cache = useContext(MarkdownLayoutCacheContext);
-    const agentMention = useContext(MarkdownReferencesContext)?.agentMention === true;
+    const references = useContext(MarkdownReferencesContext);
+    const rehypePlugins =
+        references?.agentMention !== true
+            ? undefined
+            : references.channelMention === undefined
+              ? AGENT_MENTION_REHYPE_PLUGINS
+              : references.channelMention.reader
+                ? CHANNEL_MENTION_READER_REHYPE_PLUGINS
+                : CHANNEL_MENTION_REHYPE_PLUGINS;
     return (
         <MemoMarkdown
             components={markdownComponents}
-            {...(agentMention ? { rehypePlugins: AGENT_MENTION_REHYPE_PLUGINS } : {})}
+            {...(rehypePlugins === undefined ? {} : { rehypePlugins })}
             urlTransform={messageUrlTransform}
             remarkPlugins={[
                 ...MESSAGE_MARKDOWN_REMARK_PLUGINS,

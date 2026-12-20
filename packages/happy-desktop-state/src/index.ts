@@ -390,6 +390,7 @@ export {
 } from "./messaging/messagingStore.js";
 export {
     HAPPY_MESSAGING_AGENT_CANDIDATE,
+    HAPPY_MESSAGING_CHANNEL_CANDIDATE,
     HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingChannelStore,

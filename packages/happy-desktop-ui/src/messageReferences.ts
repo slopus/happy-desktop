@@ -157,6 +157,11 @@ export interface MessageReferences {
      * tag wherever a message says it. Only a channel's messages set it.
      */
     readonly agentMention?: true;
+    /**
+     * Draws `@channel` as a tag: set for one message that mentioned everyone
+     * in its channel, marked as the reader's own when it names them.
+     */
+    readonly channelMention?: { readonly reader: boolean };
 }
 
 /** What a link to one message reads as when its writer gave it no words. */

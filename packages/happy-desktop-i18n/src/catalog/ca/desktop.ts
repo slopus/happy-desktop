@@ -1249,6 +1249,7 @@ export default translation<"ca", typeof en>()({
     },
     messagingAgent: {
         yourAgent: "El teu agent",
+        everyoneInChannel: "Avisa tothom d’aquest canal",
         someone: "Algú",
     },
 });

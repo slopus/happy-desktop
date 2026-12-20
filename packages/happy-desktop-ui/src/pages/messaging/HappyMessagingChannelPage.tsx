@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
     HAPPY_MESSAGING_AGENT_CANDIDATE,
+    HAPPY_MESSAGING_CHANNEL_CANDIDATE,
     HAPPY_MESSAGING_AGENT_NAME,
     happyMessagingChannelTitle,
     type HappyCall,
@@ -88,6 +89,8 @@ export interface HappyMessagingChannelPageProps {
     /** Which of the two places a plain click on a link goes, marked in its menu. */
     linkOpenDefault?: LinkOpenPlacement;
     onMentionSelect: (userId: string) => void;
+    /** The reader picked `@channel` from the mention candidates. */
+    onChannelMentionSelect: () => void;
     /** The oldest message held is on screen, and there is history before it. */
     onOlderLoad: () => void;
     /** Whether the newest row is on screen, which is when the reader has read it. */
@@ -600,8 +603,11 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                         : {})}
                                     onComposerMentionSelect={(mention) => {
                                         // Happy is summoned by its words, and names nobody.
-                                        if (mention.id !== HAPPY_MESSAGING_AGENT_CANDIDATE.id)
-                                            props.onMentionSelect(mention.id);
+                                        if (mention.id === HAPPY_MESSAGING_AGENT_CANDIDATE.id)
+                                            return;
+                                        if (mention.id === HAPPY_MESSAGING_CHANNEL_CANDIDATE.id)
+                                            props.onChannelMentionSelect();
+                                        else props.onMentionSelect(mention.id);
                                     }}
                                     onComposerSend={
                                         editing === undefined

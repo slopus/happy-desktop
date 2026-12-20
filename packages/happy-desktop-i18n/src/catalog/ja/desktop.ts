@@ -1225,6 +1225,7 @@ export default translation<"ja", typeof en>()({
     },
     messagingAgent: {
         yourAgent: "あなたのエージェント",
+        everyoneInChannel: "このチャンネルの全員に通知",
         someone: "誰か",
     },
 });

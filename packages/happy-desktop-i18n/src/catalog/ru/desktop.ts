@@ -1219,6 +1219,7 @@ export default translation<"ru", typeof en>()({
     },
     messagingAgent: {
         yourAgent: "Ваш агент",
+        everyoneInChannel: "Уведомить всех в этом канале",
         someone: "Кто-то",
     },
 });

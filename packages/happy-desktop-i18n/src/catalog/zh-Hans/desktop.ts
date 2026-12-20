@@ -1122,6 +1122,7 @@ export default translation<"zh-Hans", typeof en>()({
     },
     messagingAgent: {
         yourAgent: "你的智能体",
+        everyoneInChannel: "通知此频道中的所有人",
         someone: "某人",
     },
 });

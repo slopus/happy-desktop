@@ -152,6 +152,11 @@ export interface ConversationMessageProjection {
     readonly bodyFormat?: "plain" | "markdown";
     /** If present, only these user references are mentions, not arbitrary pasted links. */
     readonly mentionUserIds?: readonly string[];
+    /**
+     * Its author mentioned everyone in its channel with `@channel`; `reader`
+     * says whether that names the reader, who did not write it.
+     */
+    readonly channelMention?: { readonly reader: boolean };
     readonly edited?: true;
     readonly deleted?: true;
     readonly generationStatus?: "streaming" | "complete" | "failed";

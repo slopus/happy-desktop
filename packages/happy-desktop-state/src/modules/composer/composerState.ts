@@ -26,7 +26,9 @@ export type ComposerMentionSubject =
      */
     | { readonly kind: "agent"; readonly owner: "bot" | "task" | "conversation" | "channel" }
     /** Someone on the team; mentioning them in a task's chat brings them into it. */
-    | { readonly kind: "person"; readonly imageUrl?: string };
+    | { readonly kind: "person"; readonly imageUrl?: string }
+    /** Everyone in a channel at once, as `@channel` notifies them. */
+    | { readonly kind: "everyone" };
 
 /** One `@`-mention candidate offered for the active mention token. */
 export interface ComposerMention {

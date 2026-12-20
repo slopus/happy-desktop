@@ -1176,6 +1176,7 @@ export default source({
     },
     messagingAgent: {
         yourAgent: "Your agent",
+        everyoneInChannel: "Notify everyone in this channel",
         someone: "Someone",
     },
 });

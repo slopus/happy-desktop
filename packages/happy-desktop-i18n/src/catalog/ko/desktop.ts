@@ -1185,6 +1185,7 @@ export default translation<"ko", typeof en>()({
     },
     messagingAgent: {
         yourAgent: "내 에이전트",
+        everyoneInChannel: "이 채널의 모든 사람에게 알림",
         someone: "누군가",
     },
 });

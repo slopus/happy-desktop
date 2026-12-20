@@ -602,6 +602,10 @@ export function messagingConversationEntries(
                 text: deleted ? "" : message.text,
                 bodyFormat: "markdown",
                 mentionUserIds: message.mentions,
+                // Everyone but its author is mentioned, so the reader unless they wrote it.
+                ...(message.mentionsChannel && !deleted
+                    ? { channelMention: { reader: message.authorUserId !== snapshot.viewerId } }
+                    : {}),
                 reactions: reactionsOf(snapshot, shown),
                 attachments: deleted
                     ? []
@@ -644,6 +648,7 @@ export function messagingConversationEntries(
                 text: message.text,
                 bodyFormat: "markdown",
                 mentionUserIds: message.mentions,
+                ...(message.mentionsChannel ? { channelMention: { reader: false } } : {}),
                 reactions: [],
                 attachments: message.attachments.map((file, index) =>
                     attachmentOf(file, index, source),

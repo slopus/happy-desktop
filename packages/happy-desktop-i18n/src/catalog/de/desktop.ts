@@ -1273,6 +1273,7 @@ export default translation<"de", typeof en>()({
     },
     messagingAgent: {
         yourAgent: "Dein Agent",
+        everyoneInChannel: "Alle in diesem Kanal benachrichtigen",
         someone: "Jemand",
     },
 });

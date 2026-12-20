@@ -408,6 +408,7 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
         summonsHappy: message.kind !== "agent" && message.summonsHappy === true,
         text: deleted || typeof message.text !== "string" ? "" : message.text,
         mentions: stringsOf(message.mentions),
+        mentionsChannel: message.mentionsChannel === true,
         attachments: deleted
             ? []
             : messagingListOf(message.attachments).flatMap((entry) => {

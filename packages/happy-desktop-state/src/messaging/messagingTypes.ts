@@ -253,6 +253,11 @@ export interface HappyMessagingMessage {
     readonly text: string;
     /** The people it names, by user ID, as its author picked them. */
     readonly mentions: readonly string[];
+    /**
+     * Its author picked `@channel`: it mentions every member but them. Set
+     * when it was posted; an edit keeps it as it was.
+     */
+    readonly mentionsChannel: boolean;
     readonly attachments: readonly HappyMessagingFile[];
     readonly status: "active" | "deleted";
     readonly createdAt: number;
@@ -299,6 +304,27 @@ export function happyMessagingAgentMentions(
 ): readonly { readonly index: number; readonly length: number }[] {
     if (!/@happy/iu.test(text)) return [];
     return [...text.matchAll(/(?<![\p{L}\p{N}_@.])@happy(?![\p{L}\p{N}_])/giu)].map((match) => ({
+        index: match.index,
+        length: match[0].length,
+    }));
+}
+
+/**
+ * The words the mention picker writes for a channel-wide mention. The server
+ * never reads them: the message that keeps them is sent with
+ * `mentionsChannel`, and only that flag mentions anyone.
+ */
+export const HAPPY_MESSAGING_CHANNEL_MENTION = "@channel";
+
+/**
+ * Where text says `@channel` standing alone, as `@happy` stands, as the
+ * offset and length of each, in order.
+ */
+export function happyMessagingChannelMentions(
+    text: string,
+): readonly { readonly index: number; readonly length: number }[] {
+    if (!text.includes(HAPPY_MESSAGING_CHANNEL_MENTION)) return [];
+    return [...text.matchAll(/(?<![\p{L}\p{N}_@.])@channel(?![\p{L}\p{N}_])/gu)].map((match) => ({
         index: match.index,
         length: match[0].length,
     }));

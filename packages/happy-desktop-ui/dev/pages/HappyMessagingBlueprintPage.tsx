@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import {
     HAPPY_MESSAGING_AGENT_CANDIDATE,
+    HAPPY_MESSAGING_CHANNEL_CANDIDATE,
     type ConversationGenUiDocument,
     type HappyAgentArtifactId,
     type HappyCall,
@@ -102,6 +103,7 @@ type FixtureMessage = {
     readonly summonsHappy?: boolean;
     readonly text: string;
     readonly mentions?: readonly string[];
+    readonly mentionsChannel?: boolean;
     readonly attachments?: readonly HappyMessagingFile[];
     readonly edited?: boolean;
     readonly deleted?: boolean;
@@ -122,6 +124,7 @@ function messagesOf(list: readonly FixtureMessage[]): HappyMessagingChannelSnaps
             summonsHappy: message.summonsHappy ?? false,
             text: message.deleted ? "" : message.text,
             mentions: [...(message.mentions ?? [])],
+            mentionsChannel: message.mentionsChannel ?? false,
             status: message.deleted ? "deleted" : "active",
             createdAt: time + index * 60_000,
             editedAt: message.edited ? time + index * 60_000 + 30_000 : null,
@@ -157,6 +160,11 @@ const snapshot = {
             mentions: ["u-ada"],
         },
         { authorUserId: "u-remy", text: "I’ve also left notes on the empty state." },
+        {
+            authorUserId: "u-jamie",
+            text: "@channel design review moves to 3 pm today.",
+            mentionsChannel: true,
+        },
     ]),
     sending: [],
     arrivals: new Map(),
@@ -179,6 +187,7 @@ const handlers = {
     onAttachmentRetry: noop,
     onAttachmentDownload: async () => undefined,
     onMentionSelect: noop,
+    onChannelMentionSelect: noop,
     onOlderLoad: noop,
     onBottomVisibleChange: noop,
     onMessageEditStart: noop,
@@ -541,6 +550,7 @@ function ChannelMediaStable() {
         id,
         text: "",
         mentions: [],
+        mentionsChannel: false,
         attachments: [stableOwn],
         createdAt: time + 30 * 60_000,
     };
@@ -724,6 +734,7 @@ const agentChannel: HappyMessagingChannelSnapshot = {
     ownAgentId: adaAgent.agentId,
     mentionCandidates: [
         HAPPY_MESSAGING_AGENT_CANDIDATE,
+        HAPPY_MESSAGING_CHANNEL_CANDIDATE,
         ...people.slice(1, 4).map((person) => ({
             id: person.id,
             label: person.name,
@@ -787,6 +798,7 @@ function Channel(props: {
                             text: draft,
                             createdAt: time + 3_600_000,
                             mentions: [],
+                            mentionsChannel: false,
                             attachments: [],
                         },
                     ]);
@@ -1572,6 +1584,13 @@ export function HappyMessagingBlueprintPage() {
                             initials: "H",
                             brand: true,
                             description: "Your agent",
+                        },
+                        {
+                            id: HAPPY_MESSAGING_CHANNEL_CANDIDATE.id,
+                            name: HAPPY_MESSAGING_CHANNEL_CANDIDATE.label,
+                            initials: "C",
+                            icon: "users",
+                            description: "Notify everyone in this channel",
                         },
                         ...people.slice(1, 4).map((person) => ({
                             id: person.id,

@@ -1234,6 +1234,7 @@ export default translation<"es", typeof en>()({
     },
     messagingAgent: {
         yourAgent: "Tu agente",
+        everyoneInChannel: "Avisar a todos en este canal",
         someone: "Alguien",
     },
 });

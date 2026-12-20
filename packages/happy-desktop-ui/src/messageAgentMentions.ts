@@ -1,4 +1,4 @@
-import { happyMessagingAgentMentions } from "happy-desktop-state";
+import { happyMessagingAgentMentions, happyMessagingChannelMentions } from "happy-desktop-state";
 
 /** The part of a HTML tree node this plugin reads and writes. */
 type HtmlNode = {
@@ -20,10 +20,32 @@ const OPAQUE = new Set(["a", "code", "pre"]);
  * which reads the Markdown, is not touched.
  */
 export function rehypeAgentMentions() {
-    return (tree: HtmlNode): void => walk(tree);
+    return (tree: HtmlNode): void =>
+        walk(tree, happyMessagingAgentMentions, {
+            className: ["happy-message__person", "happy-message__agent-mention"],
+            dataHappyDesktopUi: "message-agent-mention",
+        });
 }
 
-function walk(node: HtmlNode): void {
+/**
+ * In a message that mentioned everyone in its channel, `@channel` reads as a
+ * tag the same way, the reader's own unless they wrote it. Only such a
+ * message runs it: the words alone, without the mention, are just words.
+ */
+export function rehypeChannelMentions(options: { readonly reader: boolean }) {
+    return (tree: HtmlNode): void =>
+        walk(tree, happyMessagingChannelMentions, {
+            className: ["happy-message__person", "happy-message__channel-mention"],
+            dataHappyDesktopUi: "message-channel-mention",
+            ...(options.reader ? { dataSelf: "" } : {}),
+        });
+}
+
+type MentionsFind = (
+    text: string,
+) => readonly { readonly index: number; readonly length: number }[];
+
+function walk(node: HtmlNode, find: MentionsFind, properties: Record<string, unknown>): void {
     const children = node.children;
     if (children === undefined || children.length === 0) return;
     let next: HtmlNode[] | undefined;
@@ -33,11 +55,11 @@ function walk(node: HtmlNode): void {
             continue;
         }
         if (child.type !== "text" || child.value === undefined) {
-            walk(child);
+            walk(child, find, properties);
             next?.push(child);
             continue;
         }
-        const mentions = happyMessagingAgentMentions(child.value);
+        const mentions = find(child.value);
         if (mentions.length === 0) {
             next?.push(child);
             continue;
@@ -50,10 +72,7 @@ function walk(node: HtmlNode): void {
             next.push({
                 type: "element",
                 tagName: "span",
-                properties: {
-                    className: ["happy-message__person", "happy-message__agent-mention"],
-                    dataHappyDesktopUi: "message-agent-mention",
-                },
+                properties: { ...properties },
                 children: [
                     {
                         type: "text",

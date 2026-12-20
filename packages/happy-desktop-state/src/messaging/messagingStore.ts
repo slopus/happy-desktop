@@ -915,6 +915,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                     (message.authorUserId !== viewerId || message.agent !== null) &&
                     (notify === "all" ||
                         message.mentions.includes(viewerId) ||
+                        message.mentionsChannel ||
                         message.agent?.ownerUserId === viewerId)
                 )
                     seq = Math.max(seq, message.seq);
