@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import {
     happyAgentFormsPending,
     type ConversationAttachment,
@@ -705,10 +706,12 @@ const sidebarDaemonStoreNoop: AppHappyAgentDaemonStore = {
  * What the composer says while the Happy Agent is draining or restarting. The
  * draft stays editable underneath and nothing is sent until it is back.
  */
-const AGENT_RESTARTING_NOTICE = ["Agent is restarting. You can keep editing your draft."] as const;
-const AGENT_OFFLINE_NOTICE = [
-    "Happy isn't connected right now. You can keep editing your draft.",
-] as const;
+function agentRestartingNotice(): readonly string[] {
+    return [t().app.composer.restarting];
+}
+function agentOfflineNotice(): readonly string[] {
+    return [t().app.composer.offline];
+}
 
 const agentUpdateStoreNoop: AppHappyAgentUpdateStore = {
     cardToggle: () => undefined,
@@ -1789,16 +1792,20 @@ export function botCreatingSidebarItem(
         initials: ownerInitials(bot.name),
         placeholderSeed: bot.id,
         lifecycle: "creating",
-        lifecycleLabel: "creating",
+        lifecycleLabel: t().app.rows.creating,
     };
 }
 
 /** What the badge over an archived task's chat says. */
-const HAPPY_AGENT_ARCHIVE_STATUS_LABELS: Readonly<Record<HappyAgentArchiveStatus, string>> = {
-    archiving: "Being archived…",
-    restoring: "Restoring…",
-    archived: "Archived",
-};
+function archiveStatusLabel(status: HappyAgentArchiveStatus): string {
+    const words = t().app.rows;
+    const labels: Readonly<Record<HappyAgentArchiveStatus, string>> = {
+        archiving: words.archiving,
+        restoring: words.restoring,
+        archived: words.archived,
+    };
+    return labels[status];
+}
 
 /** The trailing lane a draft task's "Draft" mark stands in. */
 const TASK_DRAFT_MARK_WIDTH = 32;
@@ -1838,17 +1845,28 @@ function taskSidebarItem(
         ...(changeStats ? { changeStats } : {}),
         // A draft says so in a lane of its own width, so the row keeps its
         // geometry when the first message publishes it and the mark goes.
-        ...(task.draft === true ? { meta: "Draft", trailingWidth: TASK_DRAFT_MARK_WIDTH } : {}),
+        ...(task.draft === true
+            ? { meta: t().app.rows.draft, trailingWidth: TASK_DRAFT_MARK_WIDTH }
+            : {}),
         // A private task wears a lock after its name, whoever made it so.
         ...(task.private === true
-            ? { mark: { icon: "lock" as const, label: "Private", detail: "Only you can read it" } }
+            ? {
+                  mark: {
+                      icon: "lock" as const,
+                      label: t().app.providers.private,
+                      detail: t().app.rows.privateDetail,
+                  },
+              }
             : {}),
         ...(visiting
             ? {}
             : {
                   action: {
                       icon: "close" as const,
-                      label: task.draft === true ? "Discard draft" : `Leave ${task.name}`,
+                      label:
+                          task.draft === true
+                              ? t().app.rows.discardDraft
+                              : t().app.rows.leave({ name: task.name }),
                       reveal: "hover" as const,
                   },
               }),
@@ -1984,7 +2002,7 @@ function sidebarItems(
             action: {
                 disabled: project.lifecycle.phase !== "ready",
                 icon: "plus" as const,
-                label: `New workspace in ${project.name}`,
+                label: t().app.rows.newWorkspaceIn({ name: project.name }),
                 reveal: "hover" as const,
             },
             ...sidebarLifecycle(project.lifecycle),
@@ -1997,7 +2015,7 @@ function sidebarItems(
                 : {
                       secondaryAction: {
                           icon: "settings" as const,
-                          label: `Settings for ${project.name}`,
+                          label: t().app.rows.settingsFor({ name: project.name }),
                           reveal: "hover" as const,
                       },
                   }),
@@ -2025,7 +2043,7 @@ function sidebarItems(
             // the reader is actually on the row.
             action: {
                 icon: "archive" as const,
-                label: `Archive ${worktree.name}`,
+                label: t().app.rows.archiveNamed({ name: worktree.name }),
                 reveal: "hover" as const,
             },
             // A worktree whose checkout is still being made, could not be made,
@@ -2073,10 +2091,11 @@ function sidebarLifecycle(
     lifecycle: HappyAgentGroupLifecycle,
 ): Pick<SidebarItem, "lifecycle" | "lifecycleLabel"> {
     if (lifecycle.phase === "creating")
-        return { lifecycle: "creating", lifecycleLabel: "creating" };
-    if (lifecycle.phase === "failed") return { lifecycle: "failed", lifecycleLabel: "failed" };
+        return { lifecycle: "creating", lifecycleLabel: t().app.rows.creating };
+    if (lifecycle.phase === "failed")
+        return { lifecycle: "failed", lifecycleLabel: t().app.rows.failed };
     if (lifecycle.phase === "missing")
-        return { lifecycle: "unavailable", lifecycleLabel: "missing" };
+        return { lifecycle: "unavailable", lifecycleLabel: t().app.rows.missing };
     return {};
 }
 
@@ -2177,7 +2196,12 @@ function agentNounOf(
 }
 
 function agentLinkCopyMenuItem(noun: AgentNoun): MenuItem {
-    return { kind: "item", id: MENU_AGENT_LINK_COPY, label: `Copy link to ${noun}`, icon: "link" };
+    return {
+        kind: "item",
+        id: MENU_AGENT_LINK_COPY,
+        label: t().app.menu.copyLinkTo({ noun }),
+        icon: "link",
+    };
 }
 
 /**
@@ -2210,10 +2234,15 @@ function botAttentionMenuItems(attention: HappyAgentBotAttention): MenuItem[] {
         {
             kind: "item",
             id: ROW_MENU_MUTE,
-            label: attention === "muted" ? "Unmute bot" : "Mute bot",
+            label: attention === "muted" ? t().app.menu.unmuteBot : t().app.menu.muteBot,
             icon: "bell",
         },
-        { kind: "item", id: ROW_MENU_HIDE, label: "Hide from sidebar", icon: "eye-off" },
+        {
+            kind: "item",
+            id: ROW_MENU_HIDE,
+            label: t().app.messaging.hideFromSidebar,
+            icon: "eye-off",
+        },
     ];
 }
 
@@ -2257,7 +2286,7 @@ export function rowMenuItems(
             {
                 kind: "item",
                 id: ROW_MENU_ARCHIVE,
-                label: "Archive subtask",
+                label: t().app.menu.archiveSubtask,
                 icon: "archive",
                 danger: true,
             },
@@ -2272,14 +2301,19 @@ export function rowMenuItems(
         return [
             ...(taskRenamable
                 ? ([
-                      { kind: "item", id: ROW_MENU_RENAME, label: "Rename task", icon: "edit" },
+                      {
+                          kind: "item",
+                          id: ROW_MENU_RENAME,
+                          label: t().app.menu.renameTask,
+                          icon: "edit",
+                      },
                       { kind: "separator" },
                   ] as const)
                 : []),
             {
                 kind: "item",
                 id: ROW_MENU_ARCHIVE,
-                label: "Discard draft",
+                label: t().app.menu.discardDraft,
                 icon: "archive",
                 danger: true,
             },
@@ -2288,17 +2322,22 @@ export function rowMenuItems(
         return [
             ...(taskRenamable
                 ? ([
-                      { kind: "item", id: ROW_MENU_RENAME, label: "Rename task", icon: "edit" },
+                      {
+                          kind: "item",
+                          id: ROW_MENU_RENAME,
+                          label: t().app.menu.renameTask,
+                          icon: "edit",
+                      },
                   ] as const)
                 : []),
-            { kind: "item", id: ROW_MENU_LEAVE, label: "Leave task", icon: "close" },
+            { kind: "item", id: ROW_MENU_LEAVE, label: t().app.menu.leaveTask, icon: "close" },
             ...(task.canArchive
                 ? ([
                       { kind: "separator" },
                       {
                           kind: "item",
                           id: ROW_MENU_ARCHIVE,
-                          label: "Archive task",
+                          label: t().app.menu.archiveTask,
                           icon: "archive",
                           danger: true,
                       },
@@ -2324,11 +2363,16 @@ export function rowMenuItems(
             [
                 ...(renamable
                     ? ([
-                          { kind: "item", id: ROW_MENU_RENAME, label: "Rename bot", icon: "edit" },
+                          {
+                              kind: "item",
+                              id: ROW_MENU_RENAME,
+                              label: t().app.menu.renameBot,
+                              icon: "edit",
+                          },
                           {
                               kind: "item",
                               id: ROW_MENU_BOT_PICTURE_CHANGE,
-                              label: "Change picture…",
+                              label: t().app.menu.changePicture,
                               icon: "image",
                           },
                           ...(bot.avatar === undefined
@@ -2337,7 +2381,7 @@ export function rowMenuItems(
                                     {
                                         kind: "item",
                                         id: ROW_MENU_BOT_PICTURE_REMOVE,
-                                        label: "Remove picture",
+                                        label: t().app.menu.removePicture,
                                         icon: "close",
                                     },
                                 ] as const)),
@@ -2348,7 +2392,7 @@ export function rowMenuItems(
                           {
                               kind: "item",
                               id: ROW_MENU_BOT_SETTINGS,
-                              label: "Bot settings…",
+                              label: t().app.menu.botSettings,
                               icon: "settings",
                           },
                       ] as const)
@@ -2360,7 +2404,7 @@ export function rowMenuItems(
                       {
                           kind: "item",
                           id: ROW_MENU_ARCHIVE,
-                          label: "Archive bot",
+                          label: t().app.menu.archiveBot,
                           icon: "archive",
                           danger: true,
                       },
@@ -2379,7 +2423,7 @@ export function rowMenuItems(
     const sessionCreate: MenuItem = {
         kind: "item",
         id: ROW_MENU_SESSION_CREATE,
-        label: "New session",
+        label: t().app.menu.newSession,
         icon: "plus",
         ...(rowSessionCreateRefused(owner) ? { disabled: true } : {}),
     };
@@ -2387,12 +2431,17 @@ export function rowMenuItems(
         return [
             sessionCreate,
             { kind: "separator" },
-            { kind: "item", id: ROW_MENU_RENAME, label: "Rename workspace", icon: "edit" },
+            {
+                kind: "item",
+                id: ROW_MENU_RENAME,
+                label: t().app.menu.renameWorkspace,
+                icon: "edit",
+            },
             { kind: "separator" },
             {
                 kind: "item",
                 id: ROW_MENU_ARCHIVE,
-                label: "Archive workspace",
+                label: t().app.menu.archiveWorkspace,
                 icon: "archive",
                 danger: true,
             },
@@ -2403,13 +2452,18 @@ export function rowMenuItems(
     return [
         sessionCreate,
         { kind: "separator" },
-        { kind: "item", id: ROW_MENU_RENAME, label: "Rename project", icon: "edit" },
-        { kind: "item", id: ROW_MENU_SETTINGS, label: "Project settings…", icon: "settings" },
+        { kind: "item", id: ROW_MENU_RENAME, label: t().app.menu.renameProject, icon: "edit" },
+        {
+            kind: "item",
+            id: ROW_MENU_SETTINGS,
+            label: t().app.menu.projectSettings,
+            icon: "settings",
+        },
         { kind: "separator" },
         {
             kind: "item",
             id: ROW_MENU_ARCHIVE,
-            label: "Archive project",
+            label: t().app.menu.archiveProject,
             icon: "archive",
             danger: true,
         },
@@ -2424,14 +2478,14 @@ const TRANSFER_ZONE_MAIN = "happy-agent-main";
 const TRANSFER_ZONE_PANEL = "happy-agent-panel";
 
 /** Where a tab in the panel's strip can go: the main content, to its leading side. */
-const PANEL_TRANSFER_TARGETS: readonly TabTransferTarget[] = [
-    { zone: TRANSFER_ZONE_MAIN, label: "the main content", side: "leading" },
-];
+function panelTransferTargets(): readonly TabTransferTarget[] {
+    return [{ zone: TRANSFER_ZONE_MAIN, label: t().app.tabs.mainContent, side: "leading" }];
+}
 
 /** Where a tab in the main strip can go: the panel, to its trailing side. */
-const MAIN_TRANSFER_TARGETS: readonly TabTransferTarget[] = [
-    { zone: TRANSFER_ZONE_PANEL, label: "the side panel", side: "trailing" },
-];
+function mainTransferTargets(): readonly TabTransferTarget[] {
+    return [{ zone: TRANSFER_ZONE_PANEL, label: t().app.tabs.sidePanel, side: "trailing" }];
+}
 
 /** A tab as a task's strip shows it: by its name, with no kind icon. */
 function taskStripItem(tab: TabItem): TabItem {
@@ -2579,7 +2633,9 @@ function artifactTabLabelOf(
         entities: messageReferenceEntities(undefined),
         onArtifactOpen: () => undefined,
     }).view({ kind: "artifact", id: artifactId });
-    return view.type === "link" && view !== ARTIFACT_READING ? view.label : "Artifact";
+    return view.type === "link" && view !== ARTIFACT_READING
+        ? view.label
+        : t().app.attachments.artifact;
 }
 
 /**
@@ -2734,35 +2790,47 @@ const tabsOrdered = happyAgentTabsOrdered;
 const TAB_MENU_CLOSE = "close";
 /** The rows of a task's shared tab's menu; see `taskTabMenuItems`. */
 const TASK_TAB_MENU_VIEW = "task-tab-view:";
-const TASK_TAB_MENU_CLOSE_ITEM = {
-    kind: "item",
-    id: "task-tab-close",
-    label: "Close tab",
-} as const satisfies MenuItem;
-const TASK_TAB_MENU_REVEAL_FILES_ITEM = {
-    kind: "item",
-    id: "task-tab-reveal-files",
-    label: "Reveal in Files",
-    icon: "files",
-} as const satisfies MenuItem;
-const TASK_TAB_VIEW_LABELS: Readonly<Record<HappyAgentFileTabKind, string>> = {
-    file: "Show file",
-    diff: "Show changes",
-    document: "Show page",
-    media: "Show file",
-};
-const FILE_TAB_REVEAL_ITEM = {
-    kind: "item",
-    id: "reveal",
-    label: "Show in Finder",
-    icon: "folder-open",
-} as const satisfies MenuItem;
-const AGENT_TAB_SIDEBAR_REVEAL_ITEM = {
-    kind: "item",
-    id: "sidebar-reveal",
-    label: "Reveal in sidebar",
-    icon: "locate",
-} as const satisfies MenuItem;
+function taskTabMenuCloseItem() {
+    return {
+        kind: "item",
+        id: "task-tab-close",
+        label: t().app.tabs.close,
+    } as const satisfies MenuItem;
+}
+function taskTabMenuRevealFilesItem() {
+    return {
+        kind: "item",
+        id: "task-tab-reveal-files",
+        label: t().app.tabs.revealInFiles,
+        icon: "files",
+    } as const satisfies MenuItem;
+}
+function taskTabViewLabel(kind: HappyAgentFileTabKind): string {
+    const words = t().app.tabs;
+    const labels: Readonly<Record<HappyAgentFileTabKind, string>> = {
+        file: words.showFile,
+        diff: words.showChanges,
+        document: words.showPage,
+        media: words.showFile,
+    };
+    return labels[kind];
+}
+function fileTabRevealItem() {
+    return {
+        kind: "item",
+        id: "reveal",
+        label: t().app.tabs.showInFinder,
+        icon: "folder-open",
+    } as const satisfies MenuItem;
+}
+function agentTabSidebarRevealItem() {
+    return {
+        kind: "item",
+        id: "sidebar-reveal",
+        label: t().app.tabs.revealInSidebar,
+        icon: "locate",
+    } as const satisfies MenuItem;
+}
 const TAB_MENU_CLOSE_OTHERS = "close-others";
 const TAB_MENU_CLOSE_LEFT = "close-left";
 const TAB_MENU_CLOSE_RIGHT = "close-right";
@@ -2809,28 +2877,28 @@ function gptLiveWindowView(store: GptLiveStore): GptLiveWindowView {
  */
 function tabStripMenu(left: number, right: number): MenuItem[] {
     return [
-        { kind: "item", id: TAB_MENU_CLOSE, label: "Close tab" },
+        { kind: "item", id: TAB_MENU_CLOSE, label: t().app.tabs.close },
         { kind: "separator" },
         {
             kind: "item",
             id: TAB_MENU_CLOSE_OTHERS,
-            label: "Close other tabs",
+            label: t().app.tabs.closeOthers,
             disabled: left + right === 0,
         },
         {
             kind: "item",
             id: TAB_MENU_CLOSE_LEFT,
-            label: "Close tabs to the left",
+            label: t().app.tabs.closeLeft,
             disabled: left === 0,
         },
         {
             kind: "item",
             id: TAB_MENU_CLOSE_RIGHT,
-            label: "Close tabs to the right",
+            label: t().app.tabs.closeRight,
             disabled: right === 0,
         },
         { kind: "separator" },
-        { kind: "item", id: TAB_MENU_CLOSE_ALL, label: "Close all tabs" },
+        { kind: "item", id: TAB_MENU_CLOSE_ALL, label: t().app.tabs.closeAll },
     ];
 }
 
@@ -3115,7 +3183,7 @@ function openGroupFind(
         return {
             id: groupId as HappyAgentGroupId,
             singleConversationId: read.id,
-            name: read.title || "Untitled agent",
+            name: read.title || t().app.references.untitledAgent,
             home: false,
             conversations: [
                 {
@@ -3142,10 +3210,14 @@ function openGroupFind(
  * Why a composer with no model to send to takes nothing, said when the reader
  * clicks it. The prompt above it keeps naming who the message is for.
  */
-const MODELS_NOT_CONFIGURED_NOTE = "Sign in to at least one AI to start chatting.";
+function modelsNotConfiguredNote(): string {
+    return t().app.composer.modelsNotConfigured;
+}
 
 function composerPlaceholder(groupName: string | undefined): string {
-    return groupName === undefined ? "Message Happy…" : `Message Happy in “${groupName}”…`;
+    return groupName === undefined
+        ? t().app.composer.placeholder
+        : t().app.composer.placeholderIn({ group: groupName });
 }
 
 /**
@@ -3156,7 +3228,9 @@ function composerPlaceholder(groupName: string | undefined): string {
  * than falling back to jargon about what kind of chat it is.
  */
 function conversationLockedNotice(title: string | undefined): string {
-    return title === undefined || title === "" ? "Running…" : `${title} is running this chat…`;
+    return title === undefined || title === ""
+        ? t().app.composer.running
+        : t().app.composer.runningNamed({ title });
 }
 
 /** A sidebar row's id: which Happy Agent it belongs to, then the group inside it. */
@@ -3326,22 +3400,22 @@ function hiddenBotsAction(
     return {
         secondaryAction: {
             icon: "eye-off",
-            label: "Hidden bots",
+            label: t().app.view.hiddenBots,
             reveal: "hover",
             menuItems: [
-                { kind: "label", label: "Hidden bots" },
+                { kind: "label", label: t().app.view.hiddenBots },
                 ...hidden.map(
                     (bot): MenuItem => ({
                         kind: "item",
                         id: `${BOTS_MENU_SHOW_PREFIX}${bot.id}`,
-                        label: `Show ${bot.name}`,
+                        label: t().app.messaging.show({ name: bot.name }),
                         icon: "eye",
                     }),
                 ),
                 ...(hidden.length > 1
                     ? ([
                           { kind: "separator" },
-                          { kind: "item", id: BOTS_MENU_SHOW_ALL, label: "Show all" },
+                          { kind: "item", id: BOTS_MENU_SHOW_ALL, label: t().app.view.showAll },
                       ] as const)
                     : []),
             ],
@@ -3563,7 +3637,7 @@ function happyAgentBotsSection(
 ): SidebarSection {
     return {
         id: happyAgentBotsSectionId(happyAgent.id),
-        label: "Bots",
+        label: t().app.view.bots,
         items: [
             ...bots.flatMap((bot) => {
                 // A hidden bot leaves the list with everything nested
@@ -3609,7 +3683,7 @@ function happyAgentBotsSection(
                   action: {
                       disabled: happyAgent.status !== "connected",
                       icon: "plus" as const,
-                      label: "New bot",
+                      label: t().app.view.newBot,
                       reveal: "always" as const,
                   },
               }
@@ -3791,7 +3865,7 @@ function happyAgentTasksSection(
     const offline = happyAgent.status !== "connected";
     return {
         id: happyAgentTasksSectionId(happyAgent.id),
-        label: "Recent",
+        label: t().app.palette.recent,
         items: tasksShown({
             tasks: happyAgentSidebarTree(happyAgent).tasks,
             ...(happyAgent.taskVisiting === undefined
@@ -3813,7 +3887,7 @@ function happyAgentTasksSection(
                   action: {
                       disabled: offline,
                       icon: "plus" as const,
-                      label: "New thread",
+                      label: t().app.palette.newThread,
                       reveal: "hover" as const,
                   },
               }
@@ -3852,7 +3926,10 @@ export function documentUserOf(catalog: HappyAgentSurfaceCatalogSnapshot): Docum
     const person = userId === null ? catalog.profile : catalog.users.get(userId);
     let hash = 0;
     for (const character of userId ?? "") hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-    return { name: person?.name ?? "Someone", tone: PERSON_TONES[hash % PERSON_TONES.length]! };
+    return {
+        name: person?.name ?? t().app.who.someone,
+        tone: PERSON_TONES[hash % PERSON_TONES.length]!,
+    };
 }
 
 /**
@@ -3868,7 +3945,7 @@ function surfaceMembersView(
         const person = member.userId === null ? catalog.profile : catalog.users.get(member.userId);
         return {
             key: member.userId ?? "standalone",
-            name: person?.name ?? (member.userId === null ? "You" : "Someone"),
+            name: person?.name ?? (member.userId === null ? t().app.who.you : t().app.who.someone),
             ...(person?.photo ? { photo: person.photo } : {}),
             ...(member.userId === null ? {} : { userId: member.userId }),
         };
@@ -3892,7 +3969,7 @@ function surfaceViewOf(
             ? {}
             : {
                   creator: {
-                      name: creator.name ?? "Someone",
+                      name: creator.name ?? t().app.who.someone,
                       ...(creator.photo ? { photo: creator.photo } : {}),
                       ...(surface.creatorUserId === null ? {} : { userId: surface.creatorUserId }),
                   },
@@ -3970,18 +4047,23 @@ function happyAgentTopSection(
         ...(failure === undefined
             ? {}
             : {
-                  error: `Could not join “${refused ?? "this Surface"}”. ${failure.error.message}`,
+                  error: t().app.rows.joinFailed({
+                      name: refused ?? t().app.rows.thisSurface,
+                      error: failure.error.message,
+                  }),
               }),
         items: [
             {
-                ...FEED_SIDEBAR_ITEM,
+                ...feedSidebarItem(),
                 ...(feedUnread > 0 ? { badge: feedUnread } : {}),
-                ...(activitiesLive > 0 ? { meta: `${String(activitiesLive)} live` } : {}),
+                ...(activitiesLive > 0
+                    ? { meta: t().app.rows.live({ count: activitiesLive }) }
+                    : {}),
             },
-            ARTIFACTS_SIDEBAR_ITEM,
+            artifactsSidebarItem(),
             ...automataSidebarItems(automata, automatonOpen, happyAgent?.session?.team?.()),
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
-                ? [PIPELINES_SIDEBAR_ITEM]
+                ? [pipelinesSidebarItem()]
                 : []),
         ],
     };
@@ -4059,7 +4141,9 @@ function sidebarLayoutEntriesOf(
     for (const key of placed) {
         if (!key.startsWith("space:") || blocks.has(key)) continue;
         const label =
-            navigation.titles.get(key.slice("space:".length)) || shared.get(key)?.title || "Space";
+            navigation.titles.get(key.slice("space:".length)) ||
+            shared.get(key)?.title ||
+            t().app.spaces.space;
         add(key, [{ id: key, label, kind: "project", icon: "space", tint: "indigo" }], false);
     }
     // Automata join recents once opened, each a row of its own.
@@ -4206,7 +4290,11 @@ function sidebarMutationFailure(
             const failure = happyAgent.taskFailures?.get(task.id);
             if (failure && failure.action !== "join")
                 return {
-                    message: `Could not ${failure.action === "reorder" ? "move" : failure.action === "layout" ? "change the layout of" : failure.action === "privacy" ? "change the privacy of" : failure.action} “${task.name}”. ${failure.error.message}`,
+                    message: t().app.failures.task({
+                        action: failure.action,
+                        name: task.name,
+                        error: failure.error.message,
+                    }),
                     dismiss: () => workspace?.taskFailureDismiss(task.id as HappyAgentTaskId),
                 };
         }
@@ -4217,7 +4305,11 @@ function sidebarMutationFailure(
             const failure = happyAgent.subtaskFailures?.get(task.conversation.id);
             if (failure)
                 return {
-                    message: `Could not ${failure.action === "archive" ? "archive" : failure.action === "layout" ? "change the layout of" : "move"} “${task.conversation.title}”. ${failure.error.message}`,
+                    message: t().app.failures.subtask({
+                        action: failure.action,
+                        name: task.conversation.title,
+                        error: failure.error.message,
+                    }),
                     dismiss: () =>
                         workspace?.subtaskFailureDismiss(
                             task.conversation.id as HappyAgentSessionId,
@@ -4228,7 +4320,11 @@ function sidebarMutationFailure(
             const failure = happyAgent.botFailures?.get(bot.id);
             if (failure)
                 return {
-                    message: `Could not ${failure.action === "picture" ? "change the picture of" : "archive"} “${bot.name}”. ${failure.error.message}`,
+                    message: t().app.failures.bot({
+                        action: failure.action,
+                        name: bot.name,
+                        error: failure.error.message,
+                    }),
                     dismiss: () => workspace?.botFailureDismiss(bot.id as HappyAgentBotId),
                 };
         }
@@ -4257,7 +4353,7 @@ function happyAgentProjectsSection(
         // Which machine this is belongs to the connection rail and the window,
         // not to a heading over the list: the heading names the kind of thing
         // beneath it, the way "Bots" does above.
-        label: "Projects",
+        label: t().app.view.projects,
         items: hidden
             ? []
             : happyAgentSidebarTree(happyAgent)
@@ -4273,7 +4369,7 @@ function happyAgentProjectsSection(
             : {
                   secondaryAction: {
                       icon: hidden ? ("eye" as const) : ("eye-off" as const),
-                      label: hidden ? "Show projects" : "Hide projects",
+                      label: hidden ? t().app.view.showProjects : t().app.view.hideProjects,
                       reveal: "hover" as const,
                   },
               }),
@@ -4299,7 +4395,7 @@ function happyAgentProjectsSection(
                         busy: happyAgent.projectAdd?.pending === true,
                         disabled: happyAgent.status !== "connected",
                         icon: "plus" as const,
-                        label: "Add project",
+                        label: t().app.view.addProject,
                         reveal: "always" as const,
                     },
                     ...(happyAgent.projectAdd?.error !== undefined
@@ -4318,7 +4414,7 @@ function happyAgentProjectsSection(
                           ? {
                                 description: happyAgentProjectsEmptyDescription(happyAgent),
                                 icon: "plus" as const,
-                                title: "No projects yet",
+                                title: t().app.view.noProjectsYet,
                             }
                           : // A sign-in that ended comes first: only signed in again
                             // can the server say whether it lets its member in.
@@ -4330,7 +4426,7 @@ function happyAgentProjectsSection(
                                     description: happyAgentEmptyDescription(happyAgent),
                                     icon: "link" as const,
                                     title: happyAgentStatusLabel(happyAgent),
-                                    actionLabel: "Open settings",
+                                    actionLabel: t().app.palette.openSettings,
                                 },
               }
             : {}),
@@ -4402,8 +4498,7 @@ function happyAgentNetworkTarget(happyAgent: AppHappyAgentEntry): string {
  * is this device's network, as its diagnosis says, never the server.
  */
 function happyAgentCallUnavailable(happyAgent: AppHappyAgentEntry | undefined): string {
-    if (happyAgent?.network === undefined)
-        return "Happy isn't connected right now. Calls come back once it reconnects.";
+    if (happyAgent?.network === undefined) return t().app.view.callsOffline;
     return happyNetworkExplain(happyAgent.network, happyAgentNetworkTarget(happyAgent)).message;
 }
 
@@ -4420,14 +4515,19 @@ function happyAgentConnectionOutage(happyAgent: AppHappyAgentEntry): {
     if (happyAgent.network === undefined)
         return {
             status: "reconnecting",
-            explanation: "Trying to reach this agent. Your work stays open.",
+            explanation: t().app.view.reachingAgent,
         };
     const explained = happyNetworkExplain(happyAgent.network, happyAgentNetworkTarget(happyAgent));
     return {
         status: "reconnecting",
-        explanation: `${explained.message} Your work stays open.`,
+        explanation: t().app.view.workStaysOpen({ message: explained.message }),
         ...(explained.portalSignIn
-            ? { action: { label: "Open Wi‑Fi sign-in", onSelect: happyNetworkPortalSignInOpen } }
+            ? {
+                  action: {
+                      label: t().app.network.portalSignIn,
+                      onSelect: happyNetworkPortalSignInOpen,
+                  },
+              }
             : {}),
     };
 }
@@ -4450,9 +4550,10 @@ export function hostHappyAgent(
  * heading, and is not repeated here.
  */
 function happyAgentEmptyDescription(happyAgent: AppHappyAgentEntry): string {
-    if (happyAgent.status === "connecting") return "Connecting to this machine…";
-    if (happyAgent.status === "error") return "Its projects will appear once it answers again.";
-    return "Connect this machine to see its projects.";
+    const words = t().app.view;
+    if (happyAgent.status === "connecting") return words.connectingMachine;
+    if (happyAgent.status === "error") return words.projectsWhenAnswers;
+    return words.connectMachine;
 }
 
 /**
@@ -4461,9 +4562,9 @@ function happyAgentEmptyDescription(happyAgent: AppHappyAgentEntry): string {
  * set one up there.
  */
 function happyAgentProjectsEmptyDescription(happyAgent: AppHappyAgentEntry): string {
-    if (happyAgent.serverUrl === undefined) return "Choose a repository folder on this computer.";
+    if (happyAgent.serverUrl === undefined) return t().app.view.chooseRepositoryFolder;
     const chief = happyAgent.bots.find((bot) => bot.systemKey === "chief_of_staff");
-    return `Add a repository folder on this server, or ask ${chief?.name ?? "Chief of Staff"} to set one up.`;
+    return t().app.view.addRepositoryFolder({ chief: chief?.name ?? "Chief of Staff" });
 }
 
 /**
@@ -4479,15 +4580,14 @@ function happyAgentAccessEmpty(access: AppHappyAgentAccess): {
 } {
     return access.state === "waitlisted"
         ? {
-              description: "We’ll let you in as soon as there’s room. Check back soon.",
+              description: t().app.view.waitlistDescription,
               icon: "lock",
-              title: "You’re on the waitlist",
+              title: t().app.view.waitlistTitle,
           }
         : {
-              description:
-                  "This Happy Cloud server has been suspended. Contact support if you think this is a mistake.",
+              description: t().app.view.serverSuspended,
               icon: "lock",
-              title: "This server is unavailable",
+              title: t().app.view.serverUnavailableTitle,
           };
 }
 
@@ -4501,38 +4601,41 @@ export function happyAgentSignInEmpty(signIn: AppHappyAgentSignIn): {
         case "required":
             return signIn.reason === "first"
                 ? {
-                      actionLabel: "Sign in",
-                      description: "Sign in to this server to see its work.",
+                      actionLabel: t().common.action.signIn,
+                      description: t().app.view.signInDescription,
                       icon: "lock",
-                      title: "Sign in to this server",
+                      title: t().app.view.signInTitle,
                   }
                 : {
-                      actionLabel: "Sign in again",
-                      description: "Your sign-in to this server ended. Sign in to see its work.",
+                      actionLabel: t().app.view.signInAgain,
+                      description: t().app.view.signInEndedDescription,
                       icon: "lock",
-                      title: "Sign in required",
+                      title: t().app.view.signInRequired,
                   };
         case "browser":
             return {
-                actionLabel: "Cancel",
-                description: `Finish signing in${signIn.host ? ` at ${signIn.host}` : ""} in your browser.`,
+                actionLabel: t().common.action.cancel,
+                description: signIn.host
+                    ? t().app.view.finishSignInAt({ host: signIn.host })
+                    : t().app.view.finishSignIn,
                 icon: "lock",
-                title: "Signing in…",
+                title: t().app.view.signingIn,
             };
         case "failed":
             return {
-                actionLabel: "Sign in again",
+                actionLabel: t().app.view.signInAgain,
                 description: signIn.message,
                 icon: "lock",
-                title: "Couldn't sign in",
+                title: t().app.view.signInFailed,
             };
     }
 }
 
 function happyAgentStatusLabel(happyAgent: AppHappyAgentEntry): string {
-    if (happyAgent.status === "connected") return "Connected";
-    if (happyAgent.status === "connecting") return "Connecting…";
-    return happyAgent.status === "error" ? "Not reachable" : "Disconnected";
+    const words = t().app.view;
+    if (happyAgent.status === "connected") return words.connected;
+    if (happyAgent.status === "connecting") return words.connecting;
+    return happyAgent.status === "error" ? words.notReachable : words.disconnected;
 }
 
 /**
@@ -4695,23 +4798,27 @@ function checkoutRepository(
     };
 }
 
-const ARTIFACTS_SIDEBAR_ITEM: SidebarItem = {
-    icon: "doc",
-    tint: "purple",
-    id: ARTIFACTS_ITEM,
-    kind: "project",
-    label: "Artifacts",
-    reorderable: false,
-};
+function artifactsSidebarItem(): SidebarItem {
+    return {
+        icon: "doc",
+        tint: "purple",
+        id: ARTIFACTS_ITEM,
+        kind: "project",
+        label: t().app.rows.artifacts,
+        reorderable: false,
+    };
+}
 
-const PIPELINES_SIDEBAR_ITEM: SidebarItem = {
-    icon: "pipeline",
-    tint: "teal",
-    id: PIPELINES_ITEM,
-    kind: "project",
-    label: "Pipelines",
-    reorderable: false,
-};
+function pipelinesSidebarItem(): SidebarItem {
+    return {
+        icon: "pipeline",
+        tint: "teal",
+        id: PIPELINES_ITEM,
+        kind: "project",
+        label: t().app.rows.pipelines,
+        reorderable: false,
+    };
+}
 
 /**
  * What `routeContent` answers when the window shows Activity, which
@@ -4719,14 +4826,16 @@ const PIPELINES_SIDEBAR_ITEM: SidebarItem = {
  */
 const FEED_ROUTED: ReactNode = <Fragment />;
 
-const FEED_SIDEBAR_ITEM: SidebarItem = {
-    icon: "feed",
-    tint: "red",
-    id: FEED_ITEM,
-    kind: "project",
-    label: "Activity",
-    reorderable: false,
-};
+function feedSidebarItem(): SidebarItem {
+    return {
+        icon: "feed",
+        tint: "red",
+        id: FEED_ITEM,
+        kind: "project",
+        label: t().app.rows.activity,
+        reorderable: false,
+    };
+}
 
 /**
  * The workspace window. It owns no product state: it subscribes to the directory
@@ -5182,7 +5291,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     );
     const sidebarOutage = (
         <SidebarConnectionAction
-            location={`Happy Agent on ${updateHost?.label ?? "this computer"}`}
+            location={t().app.view.agentOn({
+                name: updateHost?.label ?? t().app.thisComputer.here,
+            })}
             outage={
                 outage
                     ? {
@@ -5191,20 +5302,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               restart?.kind === "failed"
                                   ? restart.message
                                   : restart?.kind === "draining"
-                                    ? "Waiting for running work to finish. Restart now interrupts it."
+                                    ? t().app.view.draining
                                     : restart?.kind === "restarting"
-                                      ? "The agent is restarting. Your work stays open."
-                                      : "Trying to reach your agent. Your work stays open.",
+                                      ? t().app.view.agentRestarting
+                                      : t().app.view.reachingYourAgent,
                           ...(restart?.kind === "draining" && restart.killable
                               ? {
                                     action: {
-                                        label: "Restart now",
+                                        label: t().app.view.restartNow,
                                         onSelect: outageStore.restartNow,
                                     },
                                 }
                               : outage.restartable &&
                                   (restart === undefined || restart.kind === "failed")
-                                ? { action: { label: "Restart", onSelect: outageStore.restart } }
+                                ? {
+                                      action: {
+                                          label: t().app.view.restart,
+                                          onSelect: outageStore.restart,
+                                      },
+                                  }
                                 : {}),
                       }
                     : undefined
@@ -5215,7 +5331,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         active && active.id !== updateHost?.id ? (
             <SidebarConnectionAction
                 key={active.id}
-                location={`Happy Agent on ${active.label}`}
+                location={t().app.view.agentOn({ name: active.label })}
                 outage={
                     activeAvailability?.online === false
                         ? happyAgentConnectionOutage(active)
@@ -5271,7 +5387,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       icon: "bell",
                       id: INBOX_ITEM,
                       kind: "action",
-                      label: "Inbox",
+                      label: t().app.view.inbox,
                   },
               ]
             : [];
@@ -5348,7 +5464,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onReport={async () => bugReportOpen()}
                     {...(bugReportTaskTarget
                         ? {}
-                        : { reportUnavailable: "Connect a Happy Agent to report from here." })}
+                        : { reportUnavailable: t().app.view.reportUnavailable })}
                     xPostUrl={BUG_REPORT_X_URL}
                 />
             }
@@ -5540,7 +5656,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   sidebarLayout.shared,
                   (userId) =>
                       sidebarTeam?.members.find((member) => member.id === userId)?.name ??
-                      "Someone",
+                      t().app.who.someone,
               )
             : undefined;
     const sidebarLayoutShown = sidebarLayoutEntries
@@ -5578,7 +5694,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ? () =>
                       sidebarShares.shareOpen(
                           key as HappyAgentShareItem,
-                          navigation.titles.get(spaceId) || "Space",
+                          navigation.titles.get(spaceId) || t().app.spaces.space,
                       )
                 : undefined;
         }
@@ -5591,7 +5707,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarSearchField =
         props.commandPalette && sidebarLayoutShown
             ? {
-                  placeholder: "Search",
+                  placeholder: t().common.action.search,
                   ...(sidebarVisibility.hidden ? {} : { shortcut: APP_SHORTCUTS.paletteOpen }),
                   shortcutCaps: APP_SHORTCUTS.paletteOpen.caps,
                   // The field always searches everywhere: it opens the palette.
@@ -5602,7 +5718,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarSearchRow =
         props.commandPalette && !sidebarSearchField
             ? {
-                  label: "Search",
+                  label: t().common.action.search,
                   shortcut: APP_SHORTCUTS.paletteOpen,
                   onOpen: () => commandPaletteStore.paletteOpen(),
               }
@@ -5962,7 +6078,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           <SidebarSpaceBar
                               activeId={sidebarLayout.space.id}
                               createItems={[
-                                  { kind: "item", id: "space", label: "New space", icon: "plus" },
+                                  {
+                                      kind: "item",
+                                      id: "space",
+                                      label: t().app.view.newSpace,
+                                      icon: "plus",
+                                  },
                                   ...(active?.session &&
                                   (active.happyCloud || happyAgentBotCreateOffered(active))
                                       ? [
@@ -5970,7 +6091,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                             {
                                                 kind: "item",
                                                 id: "bot",
-                                                label: "New bot",
+                                                label: t().app.view.newBot,
                                                 icon: "plus",
                                             } as const,
                                         ]
@@ -5982,7 +6103,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                       {
                                                           kind: "item",
                                                           id: "channel",
-                                                          label: "New channel",
+                                                          label: t().app.messaging.newChannel,
                                                           icon: "hash",
                                                       } as const,
                                                   ]
@@ -5990,7 +6111,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                             {
                                                 kind: "item",
                                                 id: "dm",
-                                                label: "New direct message",
+                                                label: t().app.messaging.newDirectMessage,
                                                 icon: "plus",
                                             } as const,
                                         ]
@@ -6049,7 +6170,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             {...(sidebarTaskCreateHappyAgent && !sidebarHolding
                 ? {
                       composeActive: props.taskCreateOpen === true,
-                      composeLabel: "New thread",
+                      composeLabel: t().app.palette.newThread,
                       composeShortcut: APP_SHORTCUTS.taskCreate,
                       onCompose: () => {
                           if (sidebarTaskCreateHappyAgent.status !== "connected")
@@ -6107,19 +6228,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 active?.status === "connected" && active.projectsStatus === "error" ? (
                     <Banner
                         action={{
-                            label: "Retry",
+                            label: t().common.action.retry,
                             onClick: () => active.session?.workspace.conversationListRetry(),
                         }}
                         tone="danger"
-                        title="Sessions unavailable"
+                        title={t().app.view.sessionsUnavailable}
                     >
-                        {`${active.label} did not return its projects.`}
+                        {t().app.view.noProjectsReturned({ name: active.label })}
                     </Banner>
                 ) : active?.status === "connected" && active.projectsStatus === "loading" ? (
                     // Also only while the Happy Agent is up. Losing it resets the list to
                     // loading, and "Loading sessions…" under a footer saying the
                     // machine is unreachable is a promise nothing is keeping.
-                    <Banner tone="neutral">Loading sessions…</Banner>
+                    <Banner tone="neutral">{t().app.view.loadingSessions}</Banner>
                 ) : undefined
             }
             itemMenuItems={(item) => {
@@ -6596,7 +6717,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             const entry = messagingEntryOf(messagingRowId(id));
             const title = entry
                 ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
-                : "Messaging";
+                : t().app.view.messaging;
             const channelPins = active?.session?.messagePins?.({ kind: "channel", channelId: id });
             const channelViewers = active?.session?.viewers;
             const channelReceipts = active?.session?.receipts?.({ kind: "channel", channelId: id });
@@ -6677,8 +6798,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (!store)
                 return frame(
                     <EmptyState
-                        title="Messaging unavailable"
-                        description="This server does not offer messaging."
+                        title={t().app.view.messagingUnavailable}
+                        description={t().app.view.messagingUnsupported}
                         icon="chat"
                     />,
                 );
@@ -6817,7 +6938,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // surface: what it is called is the only thing being decided here.
         if (props.botCreateOpen && active?.session?.workspace)
             return (
-                <CreationTabbedPane label="New bot">
+                <CreationTabbedPane label={t().app.view.newBot}>
                     <HappyAgentCreateBotSurface
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
@@ -6836,7 +6957,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // a task with its own draft, on the same surface.
         if ((props.taskCreateOpen || props.bugReportCreateOpen) && active?.session?.workspace)
             return (
-                <CreationTabbedPane label={props.bugReportCreateOpen ? "Bug report" : "New thread"}>
+                <CreationTabbedPane
+                    label={
+                        props.bugReportCreateOpen
+                            ? t().app.view.bugReport
+                            : t().app.palette.newThread
+                    }
+                >
                     <HappyAgentCreateTaskSurface
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
@@ -6943,10 +7070,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (!serverAutomata)
                 return (
                     <EmptyState
-                        description="This server does not run automations."
+                        description={t().app.view.automationsUnsupported}
                         icon="zap"
                         size="panel"
-                        title="No automations here"
+                        title={t().app.view.noAutomationsHere}
                     />
                 );
             return (
@@ -6975,10 +7102,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (!serverAutomata)
                 return (
                     <EmptyState
-                        description="This server does not run automata."
+                        description={t().app.view.automataUnsupported}
                         icon="spark"
                         size="panel"
-                        title="No automata here"
+                        title={t().app.view.noAutomataHere}
                     />
                 );
             return (
@@ -7080,10 +7207,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             clock={session.clock}
                             emptyContent={
                                 <EmptyState
-                                    description={`Ask ${automatonName} anything. Its work stays out of the chat; only its replies show here.`}
+                                    description={t().app.view.askAutomaton({ name: automatonName })}
                                     icon="chat"
                                     size="panel"
-                                    title="No messages yet"
+                                    title={t().app.view.noMessagesYet}
                                 />
                             }
                             groupId={location.groupId}
@@ -7127,10 +7254,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (!pipelines)
                 return (
                     <EmptyState
-                        description="This server does not run pipelines."
+                        description={t().app.view.pipelinesUnsupported}
                         icon="pipeline"
                         size="panel"
-                        title="No pipelines here"
+                        title={t().app.view.noPipelinesHere}
                     />
                 );
             const pipeline =
@@ -7165,10 +7292,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (!active.session.feed)
                 return (
                     <EmptyState
-                        description="This Happy Agent does not track activity yet. Update it to see activity here."
+                        description={t().app.feed.unsupported}
                         icon="feed"
                         size="panel"
-                        title="No activity here"
+                        title={t().app.feed.unsupportedTitle}
                     />
                 );
             return FEED_ROUTED;
@@ -7381,7 +7508,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 {desktop ? <WindowDragRegion /> : null}
                 <EmptyState
                     action={{
-                        label: "Open settings",
+                        label: t().app.palette.openSettings,
                         icon: "settings",
                         onClick: props.onSettingsOpen,
                     }}
@@ -7389,13 +7516,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         active
                             ? (active.message ??
                               (active.status === "connecting"
-                                  ? `Connecting to ${active.label}…`
-                                  : `${active.label} is disconnected.`))
-                            : "Waiting for this machine's Happy Agent."
+                                  ? t().app.network.connectingTo({ name: active.label })
+                                  : t().app.view.disconnectedNamed({ name: active.label })))
+                            : t().app.view.waitingForAgent
                     }
                     icon={active?.status === "error" ? "shield" : "link"}
                     size="panel"
-                    title={active ? active.label : "No machine"}
+                    title={active ? active.label : t().app.view.noMachine}
                 />
             </>
         );
@@ -7700,7 +7827,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                     {...(taskCreateTarget !== undefined
                                                         ? {
                                                               sidebarCollapsedAction: {
-                                                                  label: "New thread",
+                                                                  label: t().app.palette.newThread,
                                                                   shortcut:
                                                                       APP_SHORTCUTS.taskCreate,
                                                                   onClick: () =>
@@ -8283,7 +8410,7 @@ function HappyAgentCommandPalette(
             ? {
                   spaces: props.spaces.opened.map((entry) => ({
                       id: entry.spaceId,
-                      title: props.spaces?.titles.get(entry.spaceId) || "Space",
+                      title: props.spaces?.titles.get(entry.spaceId) || t().app.spaces.space,
                       preview: entry.preview,
                   })),
               }
@@ -8365,15 +8492,18 @@ function HappyAgentCommandPalette(
                     props.store.activeIndexUpdate(index);
                     highlightIntent();
                 }}
-                placeholder="Search work, documents, todos, and artifacts…"
+                placeholder={t().app.view.searchPlaceholder}
                 query={palette.query}
             >
                 <CommandPaletteResults
                     activeIndex={palette.activeIndex}
                     {...(palette.query.trim()
-                        ? { emptyDescription: "Try a different search.", emptyLabel: "No results" }
-                        : { emptyLabel: "Nothing recent yet" })}
-                    label="Search results"
+                        ? {
+                              emptyDescription: t().app.view.tryDifferentSearch,
+                              emptyLabel: t().app.view.noResults,
+                          }
+                        : { emptyLabel: t().app.view.nothingRecentYet })}
+                    label={t().app.view.searchResults}
                     onActiveIndexChange={(index) => {
                         props.store.activeIndexUpdate(index);
                         highlightIntent();
@@ -8759,16 +8889,12 @@ function HappyAgentInboxSurface(props: {
 /** When a question was asked or settled, as an absolute local time. */
 function inboxItemTime(value: number | undefined): string | undefined {
     if (value === undefined) return undefined;
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(value),
-    );
+    return formatDate(value, { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** When something happened to an artifact, as an absolute local time. */
 function artifactTime(value: number): string {
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(value),
-    );
+    return formatDate(value, { dateStyle: "medium", timeStyle: "short" });
 }
 
 /**
@@ -8831,11 +8957,11 @@ function artifactSourceChoices(
     places: HappyAgentArtifactPlaces,
 ): readonly HappyAgentArtifactSourceChoice[] {
     return [
-        { kind: "bot", label: "Any bot" },
-        { kind: "task", label: "Any task" },
-        { kind: "project", label: "Any project root" },
-        { kind: "workspace", label: "Any workspace" },
-        { kind: "agent", label: "Any other conversation" },
+        { kind: "bot", label: t().app.view.anyBot },
+        { kind: "task", label: t().app.view.anyTask },
+        { kind: "project", label: t().app.view.anyProjectRoot },
+        { kind: "workspace", label: t().app.view.anyWorkspace },
+        { kind: "agent", label: t().app.view.anyOtherConversation },
         ...places.bots.map((bot) => ({ kind: "bot" as const, id: bot.id, label: bot.name })),
         ...places.tasks.map((task) => ({ kind: "task" as const, id: task.id, label: task.name })),
         ...places.projects.flatMap((project) => [
@@ -8946,10 +9072,10 @@ function HappyAgentArtifactCatalogSurface(props: {
     if (catalog.availability === "unsupported")
         return (
             <EmptyState
-                description="This Happy Agent does not keep artifacts. Updating it adds them."
+                description={t().app.view.artifactsUnsupportedUpdate}
                 icon="package"
                 size="panel"
-                title="No artifacts here"
+                title={t().app.view.noArtifactsHere}
             />
         );
     // A document refused in a conversation is said on the new tab it was asked from.
@@ -9152,10 +9278,10 @@ function HappyAgentSurfaceContent(props: {
             <>
                 <WindowDragRegion />
                 <EmptyState
-                    description="This isn’t available in Happy right now."
+                    description={t().app.view.notAvailableDescription}
                     icon="lock"
                     size="panel"
-                    title="Not available"
+                    title={t().app.view.notAvailable}
                 />
             </>
         );
@@ -9387,10 +9513,12 @@ function HappyAgentSurfaceChat(props: {
             emptyContent={
                 props.emptyContent ?? (
                     <EmptyState
-                        description={`Everyone in ${props.surfaceName} reads and writes this chat. Its agent can work on ${props.surfaceName} for whoever asks.`}
+                        description={t().app.view.sharedChatDescription({
+                            name: props.surfaceName,
+                        })}
                         icon="chat"
                         size="panel"
-                        title="One chat for everyone here"
+                        title={t().app.view.oneChatForEveryoneHere}
                     />
                 )
             }
@@ -10002,7 +10130,13 @@ function HappyMessagingSidePane(props: {
         else props.onFileDownload(item.file);
     };
     const strip: TabItem[] = [
-        { closable: false, pinned: true, icon: "feed", id: "activity", label: "Activity" },
+        {
+            closable: false,
+            pinned: true,
+            icon: "feed",
+            id: "activity",
+            label: t().app.rows.activity,
+        },
         ...side.tabs.map(
             (tab): TabItem =>
                 tab.kind === "page"
@@ -10019,7 +10153,7 @@ function HappyMessagingSidePane(props: {
                               closable: true,
                               icon: "users",
                               id: tab.id,
-                              label: props.people.get(tab.userId)?.name ?? "Profile",
+                              label: props.people.get(tab.userId)?.name ?? t().app.view.profile,
                           }
                         : {
                               closable: true,
@@ -10035,7 +10169,7 @@ function HappyMessagingSidePane(props: {
     return (
         <TabbedPane
             activeId={side.activeId}
-            closeLabel="Close tab"
+            closeLabel={t().app.tabs.close}
             closePresentation="overlay"
             data-testid="happy-messaging-side"
             onClose={(tabId) => store.tabClose(tabId as HappyMessagingSideTabId)}
@@ -10053,7 +10187,7 @@ function HappyMessagingSidePane(props: {
                     <BrowserPanel
                         active={tab.id === side.activeId}
                         capture={PAGE_CAPTURE_SAVE}
-                        context={BROWSER_LOCAL_CONTEXT}
+                        context={browserLocalContext()}
                         initialUrl={tab.url}
                         key={tab.id}
                         onExternalOpen={props.onExternalOpen}
@@ -10164,10 +10298,10 @@ function HappyMessagingSidePane(props: {
                     />
                 ) : (
                     <EmptyState
-                        description="This server does not offer profiles."
+                        description={t().app.view.profilesUnsupported}
                         icon="users"
                         size="panel"
-                        title={props.people.get(personTab.userId)?.name ?? "Profile"}
+                        title={props.people.get(personTab.userId)?.name ?? t().app.view.profile}
                     />
                 )
             ) : null}
@@ -10582,9 +10716,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // A shutdown also closes admission, without claiming that it is a restart.
     const composerConnectionRefusal =
         connectionRefusal ??
-        (availability.admitting === false
-            ? "This Happy Agent is not accepting messages."
-            : undefined);
+        (availability.admitting === false ? t().app.view.notAcceptingMessages : undefined);
     const happyAgentOnline = props.happyAgentOnline;
     const terminalHappyAgentAvailability = availability.online
         ? undefined
@@ -10917,7 +11049,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         ? {
               id: detachedConversationId,
               // Child chats identify themselves by their title, not a generated face.
-              label: detachedConversation?.title ?? "Untitled",
+              label: detachedConversation?.title ?? t().app.references.untitled,
               labelShimmer: props.titleShimmerEnabled,
               ...(detachedConversation !== undefined &&
               happyAgentConversationWorking(detachedConversation)
@@ -11022,7 +11154,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         refusedDocument.agentId !== undefined &&
         refusedDocument.agentId === (taskPanes !== undefined ? taskOwnAgentId : props.chatId)
             ? {
-                  title: "Could not make a document",
+                  title: t().app.view.couldNotMakeADocument,
                   message: refusedDocument.error.message,
                   onDismiss: () => creationStore?.refusedDismiss(),
               }
@@ -11153,14 +11285,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         id: `${TASK_TAB_MENU_VIEW}${view}`,
                         label:
                             view === "file" && natural === "document"
-                                ? "Show source"
-                                : TASK_TAB_VIEW_LABELS[view],
+                                ? t().app.tabs.showSource
+                                : taskTabViewLabel(view),
                     });
-            if (tab.agentId === taskOwnAgentId) items.push(TASK_TAB_MENU_REVEAL_FILES_ITEM);
+            if (tab.agentId === taskOwnAgentId) items.push(taskTabMenuRevealFilesItem());
         }
         if (!(tab.kind === "chat" && tab.agentId === taskOwnAgentId)) {
             if (items.length > 0) items.push({ kind: "separator" });
-            items.push(TASK_TAB_MENU_CLOSE_ITEM);
+            items.push(taskTabMenuCloseItem());
         }
         return items;
     };
@@ -11168,7 +11300,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const taskTabMenuSelect = (tabId: HappyAgentTaskLayoutTabId, itemId: string) => {
         const tab = taskTabFind(tabId);
         if (tab === undefined) return;
-        if (itemId === TASK_TAB_MENU_CLOSE_ITEM.id) taskTabClose(tabId);
+        if (itemId === taskTabMenuCloseItem().id) taskTabClose(tabId);
         else if (tab.kind === "file" && itemId.startsWith(TASK_TAB_MENU_VIEW))
             taskTabOpen({
                 kind: "file",
@@ -11176,7 +11308,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 path: tab.path,
                 view: itemId.slice(TASK_TAB_MENU_VIEW.length) as HappyAgentFileTabKind,
             });
-        else if (tab.kind === "file" && itemId === TASK_TAB_MENU_REVEAL_FILES_ITEM.id) {
+        else if (tab.kind === "file" && itemId === taskTabMenuRevealFilesItem().id) {
             // Files opens on every file, its folders open down to this one,
             // which it marks for this viewer.
             if (openGroup) props.workspace.fileScopeUpdate(openGroup.id, "all");
@@ -11193,7 +11325,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
      */
     const taskPaneMenu = (front: HappyAgentTaskLayoutTab): MenuItem[] =>
         taskTabMenuItems(front.id).filter(
-            (item) => !(item.kind === "item" && item.id === TASK_TAB_MENU_CLOSE_ITEM.id),
+            (item) => !(item.kind === "item" && item.id === taskTabMenuCloseItem().id),
         );
     /**
      * What a right click on the band of the side pane with one tab offers:
@@ -11220,7 +11352,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 ? {}
                 : {
                       onClose: () => taskTabClose(front.id),
-                      closeLabel: "Close tab",
+                      closeLabel: t().app.tabs.close,
                       closeShortcut: APP_SHORTCUTS.tabClose,
                   }),
         };
@@ -11476,7 +11608,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             : {
                   row: {
                       id: `place:${openGroup.id}`,
-                      label: "Files",
+                      label: t().app.view.files,
                       mark: { type: "folder" },
                       ...(floatyTaskTrailing ? { trailing: floatyTaskTrailing } : {}),
                   },
@@ -11560,7 +11692,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 agents={[]}
                 {...(taskPanes === undefined
                     ? {}
-                    : { artifactsHeading: <HappyAgentActivityHeading label="Artifacts" /> })}
+                    : {
+                          artifactsHeading: (
+                              <HappyAgentActivityHeading label={t().app.rows.artifacts} />
+                          ),
+                      })}
                 artifacts={floatyOutputs.slice(0, FLOATY_ARTIFACTS)}
                 changes={floatyPlaces.map((place) => place.row)}
                 history={floatyOutputs.slice(FLOATY_ARTIFACTS)}
@@ -12089,13 +12225,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 <EmptyState
                     animation={review.loading ? "snail" : undefined}
                     description={
-                        review.loading
-                            ? "Reading every changed file."
-                            : "Nothing in this checkout has changed."
+                        review.loading ? t().app.view.readingChanges : t().app.view.nothingChanged
                     }
                     icon="file-diff"
                     size="panel"
-                    title={review.loading ? "Opening the change…" : "No changes"}
+                    title={review.loading ? t().app.view.openingChange : t().app.view.noChanges}
                 />
             );
         return (
@@ -12198,7 +12332,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 description={access.readRefusal}
                 icon="shield"
                 size="panel"
-                title="Conversation unavailable"
+                title={t().app.view.conversationUnavailable}
             />
         ) : openGroup.conversations.length === 0 && workspace.groupComposer ? (
             // Files or tools are open here, but no session exists yet. The body
@@ -12251,7 +12385,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                   <Banner
                                       data-testid="pin-failure"
                                       onDismiss={() => chatPinsStore?.failureDismiss()}
-                                      title="The pin wasn't changed"
+                                      title={t().app.messaging.pinFailed}
                                       tone="warning"
                                   >
                                       {chatPins.failure.message}
@@ -12269,7 +12403,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                     .conversationId as HappyAgentSessionId,
                                             )
                                         }
-                                        title="Your reaction wasn't changed"
+                                        title={t().app.view.reactionFailed}
                                         tone="warning"
                                     >
                                         {conversation.value.reactionFailure.message}
@@ -12284,11 +12418,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                           onDismiss={() =>
                                               props.workspace.messageUnavailableDismiss()
                                           }
-                                          title="This message isn't available"
+                                          title={t().app.view.messageUnavailable}
                                           tone="warning"
                                       >
-                                          It may have been deleted, or you may not have access to
-                                          it.
+                                          {t().app.view.messageUnavailableDescription}
                                       </Banner>
                                   ),
                               }
@@ -12298,11 +12431,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         <Banner
                                             data-testid="agent-link-no-access"
                                             onDismiss={() => props.workspace.agentNoAccessDismiss()}
-                                            title="You don't have access to that agent"
+                                            title={t().app.view.agentNoAccess}
                                             tone="warning"
                                         >
-                                            Its conversation belongs to someone else, or the
-                                            server’s policies keep it from you.
+                                            {t().app.view.agentNoAccessDescription}
                                         </Banner>
                                     ),
                                 }
@@ -12312,7 +12444,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               <Banner
                                   data-testid="file-reference-failure"
                                   onDismiss={() => props.workspace.fileOpenFailureDismiss()}
-                                  title={`Could not open ${workspace.fileOpenFailure.path}`}
+                                  title={t().app.view.couldNotOpen({
+                                      path: workspace.fileOpenFailure.path,
+                                  })}
                                   tone="warning"
                               >
                                   {workspace.fileOpenFailure.message}
@@ -12325,7 +12459,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     openBot.conversation.id === conversation.value.conversationId ? (
                         <EmptyState
                             animation="chief-of-staff"
-                            description="This bot has elevated permissions to configure Happy around your needs. Tell it how you want Happy to work for you."
+                            description={t().app.view.chiefOfStaffDescription}
                             emphasis="prominent"
                             icon="shield"
                             size="panel"
@@ -12357,7 +12491,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                     disabledReason:
                                                         availability.refusal ??
                                                         availability.message ??
-                                                        "The server is away.",
+                                                        t().app.view.serverAway,
                                                 }),
                                       },
                                   }
@@ -12515,10 +12649,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       tab: displayedMainTool,
                       content: (
                           <EmptyState
-                              description="This Happy Agent does not keep artifacts."
+                              description={t().app.view.artifactsUnsupported}
                               icon="package"
                               size="panel"
-                              title="No artifacts"
+                              title={t().app.view.noArtifacts}
                           />
                       ),
                   };
@@ -12638,7 +12772,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     id,
                     closable,
                     icon: "chat",
-                    label: subtask?.conversation.title ?? "Chat",
+                    label: subtask?.conversation.title ?? t().app.palette.chat,
                     labelShimmer: props.titleShimmerEnabled,
                 };
             }
@@ -12652,7 +12786,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             case "browser":
                 return { id, closable, icon: "globe", label: taskBrowserLabel(tab.url) };
             case "files":
-                return { id, closable, icon: "files", label: "Files" };
+                return { id, closable, icon: "files", label: t().app.view.files };
             case "file":
                 return {
                     id,
@@ -12668,7 +12802,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     id,
                     closable,
                     icon: preview?.kind === "screen" ? "laptop" : "globe",
-                    label: preview?.title ?? "Preview",
+                    label: preview?.title ?? t().app.preview.title,
                 };
             }
         }
@@ -12682,8 +12816,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
      */
     const taskTabMissing = (tab: HappyAgentTaskLayoutTab): ReactNode => (
         <EmptyState
-            action={{ label: "Close tab", onClick: () => taskTabClose(tab.id) }}
-            description="The agent it belongs to was archived or is not part of this task."
+            action={{ label: t().app.tabs.close, onClick: () => taskTabClose(tab.id) }}
+            description={t().app.view.tabAgentGone}
             icon={
                 tab.kind === "chat"
                     ? "chat"
@@ -12694,7 +12828,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         : "doc"
             }
             size="panel"
-            title={tab.kind === "chat" ? "Chat unavailable" : "Files unavailable"}
+            title={
+                tab.kind === "chat" ? t().app.view.chatUnavailable : t().app.view.filesUnavailable
+            }
         />
     );
     /**
@@ -12752,10 +12888,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     />
                 ) : (
                     <EmptyState
-                        description="This Happy Agent does not keep artifacts."
+                        description={t().app.view.artifactsUnsupported}
                         icon="package"
                         size="panel"
-                        title="No artifacts"
+                        title={t().app.view.noArtifacts}
                     />
                 );
             case "browser":
@@ -12776,9 +12912,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         {...(availability.online
                             ? {}
                             : {
-                                  unavailable:
-                                      availability.message ??
-                                      "This Happy Agent is reconnecting. Browser navigation is paused.",
+                                  unavailable: availability.message ?? t().app.view.browserPaused,
                               })}
                         url={tab.url}
                         workspaceId={
@@ -12798,17 +12932,19 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 return framed(
                     <EmptyState
                         action={{
-                            label: "Open its chat",
+                            label: t().app.view.openItsChat,
                             onClick: () => props.onChatSelect(subtask.workspaceId, tab.agentId),
                         }}
-                        description={`${subtask.conversation.title}'s files are listed in its own chat.`}
+                        description={t().app.view.filesInOwnChat({
+                            name: subtask.conversation.title,
+                        })}
                         icon="files"
                         secondaryAction={{
-                            label: "Close tab",
+                            label: t().app.tabs.close,
                             onClick: () => taskTabClose(tab.id),
                         }}
                         size="panel"
-                        title="Files of another agent"
+                        title={t().app.view.filesOfAnotherAgent}
                     />,
                 );
             }
@@ -12860,11 +12996,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 ) : (
                     framed(
                         <EmptyState
-                            action={{ label: "Close tab", onClick: () => taskTabClose(tab.id) }}
-                            description="This Happy Agent does not keep previews."
+                            action={{
+                                label: t().app.tabs.close,
+                                onClick: () => taskTabClose(tab.id),
+                            }}
+                            description={t().app.view.previewsUnsupported}
                             icon="globe"
                             size="panel"
-                            title="No previews"
+                            title={t().app.view.noPreviews}
                         />,
                     )
                 );
@@ -12943,7 +13082,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     {
                                         id: "document",
                                         icon: "doc",
-                                        label: "Document",
+                                        label: t().app.attachments.document,
                                         // Opened once the Happy Agent has it, so the
                                         // viewer never reads a document that is not
                                         // there yet; a refusal is said on this tab.
@@ -12968,7 +13107,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     {
                                         id: "files",
                                         icon: "files",
-                                        label: "Files",
+                                        label: t().app.view.files,
                                         onSelect: () => add({ kind: "files", agentId: owner }),
                                     } satisfies BrowserStartTool,
                                 ]),
@@ -13117,11 +13256,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 peekEntities.agents.get(target.agentId)?.label ??
                 taskSubtasks.find((subtask) => subtask.conversation.id === target.agentId)
                     ?.conversation.title ??
-                "Chat"
+                t().app.palette.chat
             );
         // Its title even once deleted; one not read yet is asked for by name.
         const held = artifactTitles.get(target.artifactId);
-        if (held?.type === "ready") return held.title.trim() || "Untitled artifact";
+        if (held?.type === "ready") return held.title.trim() || t().app.references.untitledArtifact;
         return artifactTabLabelOf(artifactTitles, artifactTitlesStore, target.artifactId);
     };
     /** Puts the thing in a side pane tab, with the side pane's own rules. */
@@ -13247,7 +13386,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     // A peek is for reading: nothing typed here could be lost
                     // to closing it, and a file another checkout lends stays
                     // as unwritable as its linked preview.
-                    body={(file) => mainFileBody(file, undefined, peekChrome, PEEK_READ_ONLY)}
+                    body={(file) => mainFileBody(file, undefined, peekChrome, peekReadOnly())}
                     files={workspace.fileTabs}
                     groupId={target.groupId}
                     path={target.path}
@@ -13328,7 +13467,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ) : null}
             {archiveStatus !== undefined ? (
                 <Badge
-                    label={HAPPY_AGENT_ARCHIVE_STATUS_LABELS[archiveStatus]}
+                    label={archiveStatusLabel(archiveStatus)}
                     variant={archiveStatus === "archived" ? "neutral" : "warning"}
                 />
             ) : null}
@@ -13358,7 +13497,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             {taskShareLink !== undefined && !taskChatEmpty ? (
                 <CopyButton
                     glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
-                    label={`Copy link to ${String(taskShareNoun)}`}
+                    label={t().app.menu.copyLinkTo({ noun: taskShareNoun ?? "task" })}
                     text={taskShareLink}
                 />
             ) : null}
@@ -13413,7 +13552,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     ? {
                           controlsAppearance: TASK_HEADER_PILL,
                           mainControls: {
-                              label: "People and sharing",
+                              label: t().app.view.peopleAndSharing,
                               content: taskHeaderPeople,
                           },
                       }
@@ -13685,13 +13824,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     }
                                 >
                                     <ConfirmPopover
-                                        confirmLabel="Archive"
+                                        confirmLabel={t().app.view.archive}
                                         initialFocus="confirm"
                                         onCancel={() =>
                                             props.workspace.conversationArchiveConfirmClose()
                                         }
                                         onConfirm={conversationArchiveConfirmAnswer}
-                                        title="Archive?"
+                                        title={t().app.view.archiveConfirm}
                                         tone="warning"
                                     />
                                 </ModalOverlay>
@@ -13746,12 +13885,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                    it offers none. */
                                         openGroup.singleConversationId === undefined ? (
                                             <Tooltip
-                                                label="Create a session in this project"
+                                                label={t().app.view.sessionCreateInProject}
                                                 placement="bottom"
                                                 shortcut={APP_SHORTCUTS.sessionCreate}
                                             >
                                                 <Button
-                                                    aria-label="Create a session in this project"
+                                                    aria-label={t().app.view.sessionCreateInProject}
                                                     disabled={!sessionCreateAvailable}
                                                     icon="plus"
                                                     iconOnly
@@ -13800,7 +13939,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     closePresentation="overlay"
                                     overflowFade
                                     size="medium"
-                                    closeLabel="Close tab"
+                                    closeLabel={t().app.tabs.close}
                                     closeShortcut={APP_SHORTCUTS.tabClose}
                                     onClose={tabCloseRequest}
                                     onDoubleClick={(tabId) => {
@@ -13907,7 +14046,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                 !entry.saving,
                                         )
                                     }
-                                    transferTargets={MAIN_TRANSFER_TARGETS}
+                                    transferTargets={mainTransferTargets()}
                                     tabMenuItems={(tab) => {
                                         // A chat's tab is its agent: it offers the agent's
                                         // link and its row in the sidebar, and no sweeps.
@@ -13918,12 +14057,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                 agentLinkCopyMenuItem(tabAgentNoun(tab.id)),
                                                 ...(tab.id === detachedConversationId
                                                     ? []
-                                                    : [AGENT_TAB_SIDEBAR_REVEAL_ITEM]),
+                                                    : [agentTabSidebarRevealItem()]),
                                             ];
                                         const revealed: MenuItem[] =
                                             fileReveal !== undefined &&
                                             groupFileTabs.some((entry) => entry.id === tab.id)
-                                                ? [FILE_TAB_REVEAL_ITEM, { kind: "separator" }]
+                                                ? [fileTabRevealItem(), { kind: "separator" }]
                                                 : [];
                                         const index = sweepableTabs.findIndex(
                                             (entry) => entry.id === tab.id,
@@ -13944,11 +14083,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                 void navigator.clipboard?.writeText(link);
                                             return;
                                         }
-                                        if (actionId === AGENT_TAB_SIDEBAR_REVEAL_ITEM.id) {
+                                        if (actionId === agentTabSidebarRevealItem().id) {
                                             props.onSidebarReveal(openGroup.id, tab.id);
                                             return;
                                         }
-                                        if (actionId === FILE_TAB_REVEAL_ITEM.id) {
+                                        if (actionId === fileTabRevealItem().id) {
                                             const file = groupFileTabs.find(
                                                 (entry) => entry.id === tab.id,
                                             );
@@ -13981,7 +14120,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     <TransferZone
                                         icon="panel-collapse"
                                         id={TRANSFER_ZONE_MAIN}
-                                        label="Open in the main content"
+                                        label={t().app.view.openInMain}
                                     >
                                         <DeferredPane
                                             current={
@@ -14010,10 +14149,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             fallback={
                                                 <EmptyState
                                                     animation="snail"
-                                                    description="The selected file is taking a moment."
+                                                    description={
+                                                        t().app.view.fileOpeningDescription
+                                                    }
                                                     icon="doc"
                                                     size="panel"
-                                                    title="Opening file…"
+                                                    title={t().app.view.openingFile}
                                                 />
                                             }
                                             onReveal={props.workspace.mainViewDisplay}
@@ -14104,26 +14245,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                            explains why it is empty without repeating this action. */
                             props.workspacesUnavailable ? (
                                 <EmptyState
-                                    description="Pick a bot or a task in the sidebar."
+                                    description={t().app.view.nothingOpenDescription}
                                     icon="chat"
                                     size="panel"
-                                    title="Nothing open"
+                                    title={t().app.view.nothingOpen}
                                 />
                             ) : (
                                 <EmptyState
                                     {...(availability.online
                                         ? {
                                               action: {
-                                                  label: "Add project",
+                                                  label: t().app.view.addProject,
                                                   icon: "plus" as const,
                                                   onClick: () => props.workspace.projectAdd(),
                                               },
                                           }
                                         : {})}
-                                    description="Pick one in the sidebar, or add a project."
+                                    description={t().app.view.noProjectOpenDescription}
                                     icon="files"
                                     size="panel"
-                                    title="No project open"
+                                    title={t().app.view.noProjectOpen}
                                 />
                             )}
                         </>
@@ -14161,8 +14302,8 @@ function happyAgentFileRevalidationBanner(
     error: { readonly message: string } | undefined,
 ): ReactNode {
     return error ? (
-        <Banner tone="warning" title="File may be out of date">
-            Showing the last loaded content. {error.message}
+        <Banner tone="warning" title={t().app.view.fileStale}>
+            {t().app.view.showingLastLoaded({ error: error.message })}
         </Banner>
     ) : null;
 }
@@ -14178,9 +14319,8 @@ function happyAgentFileNotices(file: HappyAgentFileTabSnapshot): ReactNode {
         return happyAgentFileRevalidationBanner(file.revalidationError);
     return (
         <>
-            <Banner tone="danger" title="Could not save this file">
-                {file.saveError.message} Your edit is still here and has not been written to the
-                workspace.
+            <Banner tone="danger" title={t().app.view.couldNotSaveThisFile}>
+                {t().app.view.editKept({ error: file.saveError.message })}
             </Banner>
             {happyAgentFileRevalidationBanner(file.revalidationError)}
         </>
@@ -14196,7 +14336,9 @@ function peekArtifact(
 }
 
 /** Why a file in a peek is only read. */
-const PEEK_READ_ONLY = "A peek is for reading. Make it main to edit it.";
+function peekReadOnly(): string {
+    return t().app.view.peekReadOnly;
+}
 
 function HappyAgentFileBody(props: {
     appearance: "dark" | "light";
@@ -14327,7 +14469,7 @@ function HappyAgentFileBody(props: {
                     ) : (
                         <>
                             <Banner tone="info" title={diffUnavailable}>
-                                Showing the file as it is now.
+                                {t().app.view.showingFileNow}
                             </Banner>
                             {happyAgentFileNotices(file)}
                         </>
@@ -14586,7 +14728,7 @@ function HappyAgentFileBody(props: {
                 {...(props.saveRefusal === undefined
                     ? {
                           action: {
-                              label: "Retry",
+                              label: t().common.action.retry,
                               icon: "arrow-right" as const,
                               onClick: () => {
                                   if (props.happyAgentOnline()) workspace.fileRetry(file.id);
@@ -14599,13 +14741,13 @@ function HappyAgentFileBody(props: {
                 {...(props.onUnavailableClose
                     ? {
                           secondaryAction: {
-                              label: "Close tab",
+                              label: t().app.tabs.close,
                               onClick: props.onUnavailableClose,
                           },
                       }
                     : {})}
                 size="panel"
-                title="File unavailable"
+                title={t().app.view.fileUnavailable}
             />,
         );
     if (props.saveRefusal)
@@ -14614,7 +14756,7 @@ function HappyAgentFileBody(props: {
                 description={props.saveRefusal}
                 icon="link"
                 size="panel"
-                title="File unavailable while Happy is disconnected"
+                title={t().app.view.fileUnavailableOffline}
             />,
         );
 
@@ -14622,13 +14764,11 @@ function HappyAgentFileBody(props: {
         <EmptyState
             animation="snail"
             description={
-                file.kind === "file"
-                    ? "Reading the file from its workspace."
-                    : "Reading the changed file from its workspace."
+                file.kind === "file" ? t().app.view.readingFile : t().app.view.readingChangedFile
             }
             icon="doc"
             size="panel"
-            title="Loading file…"
+            title={t().app.view.loadingFile}
         />,
     );
 }
@@ -14922,7 +15062,7 @@ function HappyAgentGroupComposer(props: {
                     attachmentCompressions={workspace.attachmentCompressions}
                     composer={props.composer}
                     disabled={modelsNotConfigured}
-                    disabledNote={MODELS_NOT_CONFIGURED_NOTE}
+                    disabledNote={modelsNotConfiguredNote()}
                     composerFocusOnType={props.focusOnType && !modelsNotConfigured}
                     // Only the composer that claims stray typing takes the caret, so the
                     // dock over an expanded panel cannot pull it out from under the one
@@ -14935,9 +15075,9 @@ function HappyAgentGroupComposer(props: {
                     notice={[
                         ...(props.composerNotice ?? []),
                         ...(props.restarting === true
-                            ? AGENT_RESTARTING_NOTICE
+                            ? agentRestartingNotice()
                             : props.unavailable !== undefined
-                              ? AGENT_OFFLINE_NOTICE
+                              ? agentOfflineNotice()
                               : []),
                     ]}
                     // The first message is what creates the session, so its model,
@@ -15183,20 +15323,20 @@ function HappyAgentConversationBody(props: {
     if (conversation.type === "loading" && props.unavailable !== undefined)
         return (
             <EmptyState
-                description={`${props.unavailable} The session will finish loading automatically after reconnect.`}
+                description={t().app.view.sessionLoadsAfterReconnect({ reason: props.unavailable })}
                 icon="link"
                 size="panel"
-                title="Session waiting for the Happy Agent"
+                title={t().app.view.sessionWaiting}
             />
         );
     if (conversation.type === "loading")
         return (
             <EmptyState
                 animation="snail"
-                description="Loading the selected local session."
+                description={t().app.view.loadingSessionDescription}
                 icon="chat"
                 size="panel"
-                title="Loading session…"
+                title={t().app.view.loadingSession}
             />
         );
     if (conversation.type === "error")
@@ -15205,7 +15345,7 @@ function HappyAgentConversationBody(props: {
                 {...(props.unavailable === undefined
                     ? {
                           action: {
-                              label: "Retry",
+                              label: t().common.action.retry,
                               icon: "arrow-right" as const,
                               onClick: () => {
                                   if (props.happyAgentOnline()) props.workspace.conversationRetry();
@@ -15216,7 +15356,7 @@ function HappyAgentConversationBody(props: {
                 description={conversation.error.message}
                 icon="shield"
                 size="panel"
-                title="Session unavailable"
+                title={t().app.view.sessionUnavailable}
             />
         );
     return (
@@ -15225,7 +15365,7 @@ function HappyAgentConversationBody(props: {
                 ? {}
                 : {
                       action: {
-                          label: "New session",
+                          label: t().app.menu.newSession,
                           icon: "plus" as const,
                           onClick: props.onCreate,
                       },
@@ -15233,10 +15373,10 @@ function HappyAgentConversationBody(props: {
             // The main screen of the whole application when no work is open: an
             // agent standing by, waiting to be given something to do.
             animation="robot"
-            description="Select a session tab or start a new one to begin."
+            description={t().app.view.noSessionDescription}
             icon="chat"
             size="panel"
-            title="No session selected"
+            title={t().app.view.noSessionSelected}
         />
     );
 }
@@ -16110,7 +16250,7 @@ function HappyAgentConversationSurface(props: {
                 {...(props.unavailable === undefined
                     ? {
                           action: {
-                              label: "Retry",
+                              label: t().common.action.retry,
                               icon: "arrow-right" as const,
                               onClick: () => {
                                   if (props.happyAgentOnline()) workspace.conversationRetry();
@@ -16121,7 +16261,7 @@ function HappyAgentConversationSurface(props: {
                 description={conversation.session.error.message}
                 icon="shield"
                 size="panel"
-                title="Session unavailable"
+                title={t().app.view.sessionUnavailable}
             />
         );
     const swallow = (operation: Promise<unknown>) => void operation.catch(() => undefined);
@@ -16320,7 +16460,7 @@ function HappyAgentConversationSurface(props: {
                                         {...(props.unavailable === undefined && !props.readOnly
                                             ? {
                                                   action: {
-                                                      label: "Retry",
+                                                      label: t().common.action.retry,
                                                       onClick: () =>
                                                           workspace.deliveryAction?.(
                                                               delivery.id,
@@ -16332,11 +16472,11 @@ function HappyAgentConversationSurface(props: {
                                     >
                                         {delivery.kind === "task"
                                             ? delivery.status === "failed"
-                                                ? "Cloud couldn’t create this task."
-                                                : "Waiting for Cloud to confirm this task. We’ll retry automatically."
+                                                ? t().app.view.taskCreateFailed
+                                                : t().app.view.taskConfirmWaiting
                                             : delivery.status === "failed"
-                                              ? "Cloud didn’t accept this message."
-                                              : "Waiting for delivery confirmation. We’ll retry automatically."}
+                                              ? t().app.view.messageRefused
+                                              : t().app.view.deliveryWaiting}
                                         {delivery.kind === "message" &&
                                             delivery.status === "failed" &&
                                             !props.readOnly && (
@@ -16350,7 +16490,7 @@ function HappyAgentConversationSurface(props: {
                                                         )
                                                     }
                                                 >
-                                                    Discard message
+                                                    {t().app.view.discardMessage}
                                                 </Button>
                                             )}
                                     </Banner>
@@ -16359,7 +16499,7 @@ function HappyAgentConversationSurface(props: {
                         }
                         disabled={composerDisabled}
                         {...(!props.readOnly && modelsNotConfigured
-                            ? { disabledNote: MODELS_NOT_CONFIGURED_NOTE }
+                            ? { disabledNote: modelsNotConfiguredNote() }
                             : {})}
                         submitDisabled={sendRefusal !== undefined || props.restarting === true}
                         // Connection state is said in one plain line above the input,
@@ -16373,9 +16513,9 @@ function HappyAgentConversationSurface(props: {
                                 : []),
                             ...(!composerDisabled
                                 ? props.restarting === true
-                                    ? AGENT_RESTARTING_NOTICE
+                                    ? agentRestartingNotice()
                                     : props.unavailable !== undefined
-                                      ? AGENT_OFFLINE_NOTICE
+                                      ? agentOfflineNotice()
                                       : []
                                 : []),
                         ]}
@@ -16915,7 +17055,8 @@ function happyAgentGroupArchiveDialog(
     unavailable?: string,
 ): ReactNode {
     if (!archive) return null;
-    const subject = archive.kind === "worktree" ? "workspace" : "project";
+    const words = t().app.archiveDialog;
+    const kind = archive.kind === "worktree" ? "workspace" : "project";
     return (
         <ModalOverlay
             {...(archive.submitting ? {} : { onDismiss: () => store.groupArchiveCancel() })}
@@ -16928,7 +17069,7 @@ function happyAgentGroupArchiveDialog(
                             onClick={() => store.groupArchiveCancel()}
                             variant="ghost"
                         >
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             disabled={unavailable !== undefined}
@@ -16939,25 +17080,25 @@ function happyAgentGroupArchiveDialog(
                             }}
                             variant="danger"
                         >
-                            Archive {subject}
+                            {words.archive({ kind })}
                         </Button>
                     </>
                 }
                 icon="archive"
                 {...(archive.submitting ? {} : { onClose: () => store.groupArchiveCancel() })}
                 size="small"
-                title={`Archive ${archive.name}?`}
+                title={words.title({ name: archive.name })}
                 tone="danger"
             >
                 {archive.error ? (
-                    <Banner tone="danger" title={`Could not archive ${subject}`}>
+                    <Banner tone="danger" title={words.failed({ kind })}>
                         {archive.error}
                     </Banner>
                 ) : null}
                 <p>
                     {archive.kind === "worktree"
-                        ? "This removes the workspace from the sidebar and removes its worktree folder."
-                        : "This removes the project and its sessions from the sidebar, archives every workspace under it, and removes those worktree folders. The project's own checkout stays where it is."}
+                        ? words.workspaceDescription
+                        : words.projectDescription}
                 </p>
             </Modal>
         </ModalOverlay>
@@ -17031,7 +17172,7 @@ function happyAgentNamingDialog(
                     footer={
                         <>
                             <Button onClick={() => store.renameCancel()} variant="ghost">
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button
                                 disabled={rename.submitting || unavailable !== undefined}
@@ -17041,18 +17182,18 @@ function happyAgentNamingDialog(
                                 }}
                                 variant="primary"
                             >
-                                Rename
+                                {t().common.action.rename}
                             </Button>
                         </>
                     }
                     onClose={() => store.renameCancel()}
                     size="small"
-                    title={`Rename ${rename.currentName}`}
+                    title={t().app.view.renameNamed({ name: rename.currentName })}
                 >
                     <TextField
                         disabled={rename.submitting}
                         fullWidth
-                        label="Name"
+                        label={t().common.word.name}
                         onSubmit={() => {
                             if (happyAgentOnline())
                                 void store.renameSubmit().catch(() => undefined);
@@ -17300,10 +17441,10 @@ function HappyAgentCreateBotSurface(props: {
                                     />
                                 ) : undefined
                             }
-                            note="Sending also creates the bot"
+                            note={t().app.view.sendingAlsoCreatesTheBot}
                         />
                     }
-                    composerPlaceholder="What should it work on?"
+                    composerPlaceholder={t().app.view.whatShouldItWorkOn}
                     submitDisabled={props.unavailable !== undefined}
                     onComposerAttachmentRemove={(attachmentId) =>
                         store.botCreateAttachmentRemove(attachmentId)
@@ -17436,10 +17577,10 @@ function HappyAgentCreateTaskSurface(props: {
                                     />
                                 ) : undefined
                             }
-                            note="Sending creates the task"
+                            note={t().app.view.sendingCreatesTheTask}
                         />
                     }
-                    composerPlaceholder="What should it work on?"
+                    composerPlaceholder={t().app.view.whatShouldItWorkOn}
                     submitDisabled={props.unavailable !== undefined}
                     // The Happy Agent's global skills, which the first message
                     // may run before the task's own agent exists.
@@ -17589,7 +17730,7 @@ function changeTierNodes(
         return {
             id,
             kind: "section",
-            name: tier.name.trim() === "" ? "Untitled tier" : tier.name.trim(),
+            name: tier.name.trim() === "" ? t().app.files.untitledTier : tier.name.trim(),
             count: files.length,
             expanded: !tier.collapsed,
             ...(tier.collapsed ? {} : { children: arrange(files) }),
@@ -17647,7 +17788,8 @@ function changeCheckoutNodes(
                     return {
                         id,
                         kind: "section",
-                        name: tier.name.trim() === "" ? "Untitled tier" : tier.name.trim(),
+                        name:
+                            tier.name.trim() === "" ? t().app.files.untitledTier : tier.name.trim(),
                         count: claimed.length,
                         expanded: !tier.collapsed,
                         ...(tier.collapsed ? {} : { children: arrange(claimed) }),
@@ -17774,8 +17916,7 @@ function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
               : entries.length;
     const allFilesUnavailable =
         props.happyAgentAvailability !== undefined && props.workspaceFiles === undefined
-            ? (props.happyAgentAvailabilityReason ??
-              "Happy Agent must reconnect before loading all files.")
+            ? (props.happyAgentAvailabilityReason ?? t().app.files.reconnectToLoad)
             : undefined;
     return (
         <FileBrowser
@@ -17785,7 +17926,7 @@ function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
             count={count}
             emptyLabel={
                 query !== ""
-                    ? `Nothing matches “${query}”.`
+                    ? t().app.files.noMatches({ query })
                     : all
                       ? // A root that failed to read is not an
                         // empty folder; it is retried on the
@@ -17793,19 +17934,19 @@ function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
                         // checkout with nowhere to list from is
                         // neither, and says why.
                         props.workspaceFiles?.unavailable === "noCompute"
-                          ? "No computer joined."
+                          ? t().app.files.noCompute
                           : props.workspaceFiles?.unavailable === "computeOffline"
-                            ? "The computer is offline."
+                            ? t().app.files.computeOffline
                             : props.workspaceFiles?.unavailable === "unsupported"
-                              ? "Files aren't available on this server."
+                              ? t().app.files.unsupported
                               : props.workspaceFiles?.unavailable === "checkoutUnavailable"
-                                ? "This workspace's folder isn't available."
+                                ? t().app.files.checkoutUnavailable
                                 : props.workspaceFiles?.directories.get("")?.error
-                                  ? "Files could not be loaded."
-                                  : "No files."
+                                  ? t().app.files.loadFailed
+                                  : t().app.files.none
                       : changesUnavailable
-                        ? "Git changes are temporarily unavailable."
-                        : "No changed files."
+                        ? t().app.files.changesUnavailable
+                        : t().app.files.noChanges
             }
             onSearchQueryChange={props.onSearchQueryChange}
             searchQuery={query}
@@ -17815,14 +17956,13 @@ function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
             nodes={nodes}
             {...(changesStale
                 ? {
-                      note: "Showing the last successful Git scan. Retrying automatically…",
+                      note: t().app.view.gitScanStale,
                   }
                 : {})}
             {...(props.happyAgentAvailability !== undefined && all
                 ? {
                       fileActionsUnavailable:
-                          props.happyAgentAvailabilityReason ??
-                          "Happy Agent must reconnect before opening files.",
+                          props.happyAgentAvailabilityReason ?? t().app.files.reconnectToOpen,
                   }
                 : {})}
             onLayoutChange={(layout: HappyAgentFileLayout) => props.onLayoutChange(layout)}
@@ -18080,7 +18220,7 @@ function HappyAgentPanelBody(
     const artifactView = props.panel.artifactView;
     const artifactTabLabel =
         artifactView === undefined
-            ? "Artifact"
+            ? t().app.attachments.artifact
             : artifactTabLabelOf(titles, titlesStore, artifactView.artifactId);
     const activityBackgroundProcesses = props.activity
         ? props.activity.backgroundProcesses.filter((process) =>
@@ -18094,20 +18234,41 @@ function HappyAgentPanelBody(
         pinned: true,
         icon: "feed",
         id: "activity",
-        label: "Activity",
+        label: t().app.rows.activity,
     };
     const baseTabs: TabItem[] = [
         ...(props.panel.filesViewOpen && !localHidden("files")
-            ? [{ closable: true, icon: "files" as const, id: "files", label: "Files" }]
+            ? [{ closable: true, icon: "files" as const, id: "files", label: t().app.view.files }]
             : []),
         ...(props.artifacts
-            ? [{ closable: false, icon: "package" as const, id: "artifacts", label: "Artifacts" }]
+            ? [
+                  {
+                      closable: false,
+                      icon: "package" as const,
+                      id: "artifacts",
+                      label: t().app.rows.artifacts,
+                  },
+              ]
             : []),
         ...(props.panel.usageViewOpen
-            ? [{ closable: true, icon: "clock" as const, id: "usage", label: "Usage" }]
+            ? [
+                  {
+                      closable: true,
+                      icon: "clock" as const,
+                      id: "usage",
+                      label: t().app.settings.categories.usage.label,
+                  },
+              ]
             : []),
         ...(props.panel.devicesViewOpen && props.devices
-            ? [{ closable: true, icon: "link" as const, id: "devices", label: "Devices" }]
+            ? [
+                  {
+                      closable: true,
+                      icon: "link" as const,
+                      id: "devices",
+                      label: t().app.settings.categories.devices.label,
+                  },
+              ]
             : []),
         ...(props.panel.fileViewOpen && panelFile && !localHidden(HAPPY_AGENT_PANEL_FILE_VIEW_ID)
             ? [
@@ -18147,7 +18308,7 @@ function HappyAgentPanelBody(
                                 ? ("terminal" as const)
                                 : ("zap" as const),
                       id: "preview",
-                      label: "Preview",
+                      label: t().app.preview.title,
                       preview: true,
                   },
               ]
@@ -18179,7 +18340,9 @@ function HappyAgentPanelBody(
               ...[
                   ...shared.tabs,
                   ...tabs,
-                  ...(shared.startOpen ? [{ closable: true, id: "start", label: "New tab" }] : []),
+                  ...(shared.startOpen
+                      ? [{ closable: true, id: "start", label: t().app.view.newTab }]
+                      : []),
               ].map(taskStripItem),
           ]
         : [activityTab, ...tabs];
@@ -18191,7 +18354,7 @@ function HappyAgentPanelBody(
             <TransferZone
                 icon="panel-expand"
                 id={TRANSFER_ZONE_PANEL}
-                label="Open in the side panel"
+                label={t().app.view.openInPanel}
             >
                 <TabbedPane
                     actions={
@@ -18199,7 +18362,7 @@ function HappyAgentPanelBody(
                         // checkout's is a page that has not been anywhere.
                         shared || props.canStartBrowser ? (
                             <Button
-                                aria-label="New tab"
+                                aria-label={t().app.view.newTab}
                                 icon="plus"
                                 iconOnly
                                 onClick={() =>
@@ -18224,7 +18387,7 @@ function HappyAgentPanelBody(
                     closePresentation="overlay"
                     overflowFade
                     size="medium"
-                    closeLabel="Close tab"
+                    closeLabel={t().app.tabs.close}
                     {...(props.closeShortcut ? { closeShortcut: props.closeShortcut } : {})}
                     onClose={(tabId) => {
                         if (shared && sharedHas(tabId)) shared.onClose(tabId);
@@ -18267,7 +18430,7 @@ function HappyAgentPanelBody(
                             ? shared.menuItems(tab.id)
                             : tab.id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
                                 props.onPanelFileReveal !== undefined
-                              ? [FILE_TAB_REVEAL_ITEM]
+                              ? [fileTabRevealItem()]
                               : []
                     }
                     onTabMenuSelect={(tab, actionId) => {
@@ -18277,7 +18440,7 @@ function HappyAgentPanelBody(
                         }
                         if (
                             tab.id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
-                            actionId === FILE_TAB_REVEAL_ITEM.id
+                            actionId === fileTabRevealItem().id
                         )
                             props.onPanelFileReveal?.();
                     }}
@@ -18305,7 +18468,7 @@ function HappyAgentPanelBody(
                         // beside this conversation, not opened in its place.
                         !panelTools.some((tool) => tool.id === tab.id && tool.kind === "chat")
                     }
-                    transferTargets={PANEL_TRANSFER_TARGETS}
+                    transferTargets={panelTransferTargets()}
                 >
                     {shared ? (
                         <RetainedViews
@@ -18400,7 +18563,7 @@ function HappyAgentPanelBody(
                                               {
                                                   id: "terminal",
                                                   icon: "terminal",
-                                                  label: "Terminal",
+                                                  label: t().app.view.terminal,
                                                   onSelect: () => props.store.terminalAdd(tabId),
                                               } satisfies BrowserStartTool,
                                           ]
@@ -18410,7 +18573,7 @@ function HappyAgentPanelBody(
                                               {
                                                   id: "document",
                                                   icon: "doc",
-                                                  label: "Document",
+                                                  label: t().app.attachments.document,
                                                   onSelect: () => props.onDocumentNew?.(tabId),
                                               } satisfies BrowserStartTool,
                                           ]
@@ -18451,19 +18614,19 @@ function HappyAgentPanelBody(
                             />
                         ) : (
                             <EmptyState
-                                description="This Happy Agent does not keep artifacts."
+                                description={t().app.view.artifactsUnsupported}
                                 icon="package"
                                 size="panel"
-                                title="No artifacts"
+                                title={t().app.view.noArtifacts}
                             />
                         )
                     ) : activeViewId === "artifact" ? (
                         props.artifacts && props.panel.artifactView ? null : (
                             <EmptyState
-                                description="The artifact this conversation pointed at is no longer open."
+                                description={t().app.view.artifactGone}
                                 icon="package"
                                 size="panel"
-                                title="No artifact open"
+                                title={t().app.view.noArtifactOpen}
                             />
                         )
                     ) : activeViewId === "start" && shared ? (
@@ -18536,10 +18699,10 @@ function HappyAgentPanelBody(
                             />
                         ) : (
                             <EmptyState
-                                description="Open a session to see its token, cost, context, and quota usage."
+                                description={t().app.view.usageEmptyDescription}
                                 icon="clock"
                                 size="panel"
-                                title="No session usage"
+                                title={t().app.view.noSessionUsage}
                             />
                         )
                     ) : activeViewId === "devices" ? (
@@ -18552,10 +18715,10 @@ function HappyAgentPanelBody(
                             />
                         ) : (
                             <EmptyState
-                                description="Devices and ports reach a workspace on another machine."
+                                description={t().app.view.devicesEmptyDescription}
                                 icon="link"
                                 size="panel"
-                                title="No devices here"
+                                title={t().app.view.noDevicesHere}
                             />
                         )
                     ) : activeViewId === "preview" ? (
@@ -18569,10 +18732,10 @@ function HappyAgentPanelBody(
                             <ToolCallPreview tool={props.previewTool} />
                         ) : (
                             <EmptyState
-                                description="The selected call is no longer in this conversation view."
+                                description={t().app.view.callGone}
                                 icon="zap"
                                 size="panel"
-                                title="Preview unavailable"
+                                title={t().app.view.previewUnavailable}
                             />
                         )
                     ) : activeViewId === "change" ? (
@@ -18580,10 +18743,10 @@ function HappyAgentPanelBody(
                             <FileChangeDiff file={props.changeDiff} />
                         ) : (
                             <EmptyState
-                                description="This conversation no longer shows that file's edits."
+                                description={t().app.view.changesGone}
                                 icon="doc"
                                 size="panel"
-                                title="No changes"
+                                title={t().app.view.noChanges}
                             />
                         )
                     ) : activeViewId === HAPPY_AGENT_PANEL_FILE_VIEW_ID ? (
@@ -18591,18 +18754,18 @@ function HappyAgentPanelBody(
                             props.fileBody(panelFile)
                         ) : (
                             <EmptyState
-                                description="The file this conversation pointed at is no longer open."
+                                description={t().app.view.fileGone}
                                 icon="doc"
                                 size="panel"
-                                title="No file open"
+                                title={t().app.view.noFileOpen}
                             />
                         )
                     ) : activeToolTab || activeViewId === "shared" ? null : ( // Already drawn above: a tool or a task's shared tab.
                         <EmptyState
-                            description="Select Files, Activity, Usage, a preview, or a live tool tab."
+                            description={t().app.view.nothingSelectedDescription}
                             icon="files"
                             size="panel"
-                            title="Nothing selected"
+                            title={t().app.view.nothingSelected}
                         />
                     )}
                 </TabbedPane>
@@ -18681,7 +18844,7 @@ function HappyAgentPanelChatSurface(props: {
                 description={snapshot.message}
                 icon="alert"
                 size="panel"
-                title="This chat could not be opened"
+                title={t().app.view.chatNotOpened}
             />
         );
     return (
@@ -19068,7 +19231,7 @@ function HappyAgentAutomatonPeekHost(props: {
                             tabNamed
                             workspace={props.workspace}
                             wrap={workspace.fileViewWrap}
-                            writeRefusal={PEEK_READ_ONLY}
+                            writeRefusal={peekReadOnly()}
                         />
                     )}
                     files={workspace.fileTabs}
@@ -19105,11 +19268,11 @@ function HappyAgentAutomatonPeekHost(props: {
             return (
                 listed.agents.get(target.agentId)?.label ??
                 (read?.type === "ready" ? read.title : undefined) ??
-                "Chat"
+                t().app.palette.chat
             );
         }
         const held = titles.get(target.artifactId);
-        if (held?.type === "ready") return held.title.trim() || "Untitled artifact";
+        if (held?.type === "ready") return held.title.trim() || t().app.references.untitledArtifact;
         return artifactTabLabelOf(titles, titlesStore, target.artifactId);
     };
     const peek = place.peek;
@@ -19210,7 +19373,7 @@ function conversationPageCapture(
     workspace: Pick<HappyAgentWorkspaceStore, "composerAttachmentsAdd">,
 ): NonNullable<BrowserPanelProps["capture"]> {
     return {
-        destination: "for the chat",
+        destination: t().app.view.forTheChat,
         onCaptured: (file) => workspace.composerAttachmentsAdd([file], "captured"),
     };
 }
@@ -19223,12 +19386,13 @@ const PAGE_CAPTURE_SAVE: NonNullable<BrowserPanelProps["capture"]> = {
 };
 
 /** What a local tab's bar says about where its pages are browsed from. */
-const BROWSER_LOCAL_CONTEXT: BrowserContext = {
-    kind: "local",
-    label: "Local",
-    description:
-        "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
-};
+function browserLocalContext(): BrowserContext {
+    return {
+        kind: "local",
+        label: t().app.welcome.local,
+        description: t().app.browser.localDescription,
+    };
+}
 
 /**
  * One tab's body: its page, its terminal, or the chat it reads. An artifact
@@ -19247,7 +19411,7 @@ function happyAgentToolTabBody(
                 // tab last committed, with a guest of its own.
                 key={`${tab.id}:${String(tab.reopenings)}`}
                 {...(tab.local
-                    ? { context: BROWSER_LOCAL_CONTEXT }
+                    ? { context: browserLocalContext() }
                     : context.browserComputer === undefined
                       ? {}
                       : { context: context.browserComputer })}
@@ -19265,8 +19429,7 @@ function happyAgentToolTabBody(
                     ? {}
                     : {
                           unavailable:
-                              context.happyAgentAvailabilityReason ??
-                              "This Happy Agent is reconnecting. Browser navigation is paused.",
+                              context.happyAgentAvailabilityReason ?? t().app.view.browserPaused,
                       })}
                 renderContent={
                     context.browserContent
@@ -19482,10 +19645,10 @@ function HappyAgentTerminalTab(props: {
     if (!terminal)
         return (
             <EmptyState
-                description="This terminal is no longer available."
+                description={t().app.view.terminalGone}
                 icon="terminal"
                 size="panel"
-                title="Terminal closed"
+                title={t().app.view.terminalClosed}
             />
         );
     return (
@@ -19539,14 +19702,12 @@ function HappyAgentTerminalScreen(props: {
 function browserClosureOf(closure: HappyAgentBrowserClosure): BrowserClosure {
     return closure === "computeDetached"
         ? {
-              title: "Compute disconnected",
-              description:
-                  "This agent’s compute was disconnected. The page will open again when compute is attached.",
+              title: t().app.view.computeDisconnected,
+              description: t().app.browser.computeDetached,
           }
         : {
-              title: "Computer offline",
-              description:
-                  "The computer this agent runs on is offline. The page will open again when it is back.",
+              title: t().app.view.computerOffline,
+              description: t().app.browser.computerOffline,
           };
 }
 
@@ -19562,7 +19723,7 @@ function browserComputerContextOf(
     return {
         kind: "computer",
         label,
-        description: `Browsed through ${label}, this agent's computer. The agent has a browser session of its own: its sign-ins aren't shared with other agents or your local pages, and its traffic goes out through that computer, so it reaches what runs there.`,
+        description: t().app.browser.computerDescription({ name: label }),
     };
 }
 

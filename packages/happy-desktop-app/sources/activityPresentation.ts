@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     happyAgentBotSubtasks,
     type HappyAgentBot,
@@ -54,14 +55,14 @@ export function activityAgentOf(
     if (own?.kind === "bot")
         return {
             name: own.bot.name,
-            place: "Bot",
+            place: t().app.activity.bot,
             face: { type: "agent", initials: ownerInitials(own.bot.name), ...botFace(own.bot) },
         };
     if (own?.kind === "task") {
         const owner = own.task.owner?.name;
         return {
             name: own.task.name,
-            place: owner ? `Task · ${owner}` : "Task",
+            place: owner ? t().app.activity.taskOf({ owner }) : t().app.activity.task,
             face: { type: "agent", ...taskFace(own.task) },
         };
     }
@@ -70,10 +71,12 @@ export function activityAgentOf(
     const title = happyAgentBotSubtasks(roots).find(
         (subtask) => subtask.conversation.id === activity.agentId,
     )?.conversation.title;
-    const name = title && title.length > 0 ? title : "Subagent";
+    const name = title && title.length > 0 ? title : t().app.activity.subagent;
     return {
         name,
-        place: root ? `Subtask of ${rootName(root)}` : "Subtask",
+        place: root
+            ? t().app.activity.subtaskOf({ name: rootName(root) })
+            : t().app.activity.subtask,
         face: { type: "agent", initials: ownerInitials(name), placeholderSeed: activity.agentId },
     };
 }

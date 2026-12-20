@@ -1,3 +1,4 @@
+import { formatList, t } from "happy-desktop-i18n";
 import {
     happyCloudTeamGives,
     happyCloudTeamMemberId,
@@ -22,10 +23,6 @@ import {
     type HappyAgentTeamRow,
     happyAgentExternalSystemLabel,
 } from "happy-desktop-ui";
-
-/** Why someone may not change who is in a team: it gives what they don't hold. */
-const PEOPLE_LOCKED =
-    "It gives permissions you don't hold, so only someone who holds them changes who is in it.";
 
 /**
  * Settings › Teams on Happy Cloud, composed from its teams store: the list,
@@ -71,15 +68,15 @@ export function AppTeamsSettings(props: {
                     ...(team.image ? { imageUrl: team.image.url } : {}),
                     detail: teamDetail(team),
                     ...(happyCloudTeamWouldCycle(snapshot.teams, opened.id, team.id)
-                        ? { locked: "It holds this team already." }
+                        ? { locked: t().app.teams.holdsAlready }
                         : {}),
                 }))
           : snapshot.people
                 .filter((person) => !(opened.people ?? []).includes(person.accountId))
                 .map((person) => ({
                     id: person.accountId,
-                    name: person.name ?? "Someone who hasn't signed in yet",
-                    ...(person.owner ? { detail: "Owner" } : {}),
+                    name: person.name ?? t().app.teams.notSignedIn,
+                    ...(person.owner ? { detail: t().app.teams.owner } : {}),
                 }));
     const profileOpen = props.onProfileOpen;
     return (
@@ -88,7 +85,9 @@ export function AppTeamsSettings(props: {
                 <HappyAgentTeamPage
                     {...(open?.error ? { error: open.error.message } : {})}
                     {...(open?.removing === undefined ? {} : { removing: open.removing })}
-                    {...(peopleHeld(snapshot, opened) ? {} : { peopleLocked: PEOPLE_LOCKED })}
+                    {...(peopleHeld(snapshot, opened)
+                        ? {}
+                        : { peopleLocked: t().app.teams.peopleLocked })}
                     {...(roster
                         ? { people: roster.map((member) => personRow(snapshot, opened, member)) }
                         : {})}
@@ -149,8 +148,7 @@ export function AppTeamsSettings(props: {
                                   ...(peopleHeld(snapshot, described)
                                       ? {}
                                       : {
-                                            deleteLocked:
-                                                "It gives permissions you don't hold, so only someone who holds them deletes it.",
+                                            deleteLocked: t().app.teams.deleteLocked,
                                         }),
                               },
                           }
@@ -214,8 +212,8 @@ export function appTeamsHeading(
     const open = snapshot.open;
     if (!open || !teamOf(snapshot, open.teamId)) return undefined;
     return {
-        title: "Teams",
-        description: "A team: what it holds, and who is in it",
+        title: t().app.teams.title,
+        description: t().app.teams.description,
         onBack: () => store.teamClose(),
     };
 }
@@ -234,13 +232,13 @@ function peopleHeld(snapshot: HappyCloudTeamsSnapshot, team: HappyCloudTeam): bo
 
 /** "Everyone on the server", "The server's owners · 2 people" or "Team · 5 people". */
 function teamDetail(team: HappyCloudTeam): string {
-    const people = `${String(team.memberCount)} ${team.memberCount === 1 ? "person" : "people"}`;
-    if (team.kind === "members") return "Everyone on the server";
-    if (team.kind === "shared_bots")
-        return `Every shared bot · ${String(team.memberCount)} ${team.memberCount === 1 ? "bot" : "bots"}`;
-    if (team.kind === "external_users") return `Everyone mirrored in · ${people}`;
-    if (team.kind === "owners") return `The server's owners · ${people}`;
-    return `Team · ${people}`;
+    const words = t().app.teams;
+    const count = team.memberCount;
+    if (team.kind === "members") return words.everyone;
+    if (team.kind === "shared_bots") return words.sharedBots({ count });
+    if (team.kind === "external_users") return words.externalUsers({ count });
+    if (team.kind === "owners") return words.owners({ count });
+    return words.custom({ count });
 }
 
 function teamRow(snapshot: HappyCloudTeamsSnapshot, team: HappyCloudTeam): HappyAgentTeamRow {
@@ -272,10 +270,10 @@ function permissionRows(
     const held = asked ?? team.permissions;
     return snapshot.permissions.map((permission) => {
         const locked = permission.ownerOnly
-            ? "Only owners hold it."
+            ? t().app.teams.ownerOnly
             : happyCloudTeamsHolds(snapshot, [permission.id])
               ? undefined
-              : "You don't hold it.";
+              : t().app.teams.notHeld;
         return {
             id: permission.id,
             description: permission.description,
@@ -298,7 +296,7 @@ function personRow(
         return {
             id: member.botId,
             name: member.name ?? member.botId,
-            detail: "Shared bot",
+            detail: t().app.teams.sharedBot,
             direct: false,
             profileless: true,
         };
@@ -318,15 +316,17 @@ function personRow(
     const detail =
         team.kind === "custom"
             ? [
-                  ...(direct ? ["Directly"] : []),
-                  ...(through.length > 0 ? [`Through ${through.join(", ")}`] : []),
+                  ...(direct ? [t().app.teams.directly] : []),
+                  ...(through.length > 0
+                      ? [t().app.teams.through({ teams: formatList(through) })]
+                      : []),
               ].join(" · ")
             : owner
-              ? "Owner"
-              : "Member";
+              ? t().app.teams.owner
+              : t().app.teams.member;
     return {
         id: member.accountId,
-        name: member.name ?? "Someone who hasn't signed in yet",
+        name: member.name ?? t().app.teams.notSignedIn,
         detail,
         direct: team.kind === "custom" && direct,
     };

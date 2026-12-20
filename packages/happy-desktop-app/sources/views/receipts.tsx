@@ -1,3 +1,4 @@
+import { formatDate, formatTime, t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type {
     HappyMessageReads,
@@ -25,21 +26,13 @@ const RECEIPTS_NONE: HappyReceiptsSnapshot = {
 const receiptsNone = () => RECEIPTS_NONE;
 const SUBSCRIBE_NONE = () => () => undefined;
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const dayTimeFormat = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-});
-
 /** "2:14 PM" today, "Dec 12, 2:14 PM" before. */
 function readTime(at: number): string {
     const day = new Date(at);
     const today = new Date();
     return day.toDateString() === today.toDateString()
-        ? timeFormat.format(at)
-        : dayTimeFormat.format(at);
+        ? formatTime(at)
+        : formatDate(at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 const withTime = (words: string, at: number | null): string =>
@@ -55,12 +48,15 @@ export function receiptsReadsLabel(
     name: (userId: string) => string | undefined,
 ): string {
     const lines: string[] = [];
-    if (reads.agent !== null) lines.push(withTime("Read by agent", reads.agent.at));
+    const words = t().app.receipts;
+    if (reads.agent !== null) lines.push(withTime(words.readByAgent, reads.agent.at));
     for (const person of reads.people.slice(0, READERS_NAMED))
-        lines.push(withTime(`Read by ${name(person.userId) ?? "Someone"}`, person.at));
+        lines.push(
+            withTime(words.readBy({ name: name(person.userId) ?? t().app.who.someone }), person.at),
+        );
     const more = reads.peopleCount - Math.min(reads.people.length, READERS_NAMED);
-    if (more > 0) lines.push(`+${String(more)} more`);
-    return lines.length === 0 ? "Sent" : lines.join("\n");
+    if (more > 0) lines.push(words.more({ count: more }));
+    return lines.length === 0 ? words.sent : lines.join("\n");
 }
 
 /**
@@ -80,10 +76,15 @@ export function conversationReceiptsOf(
     return {
         states,
         labelOf: (messageId) => {
-            if (!enabled) return snapshot.policy === undefined ? undefined : "Sent";
+            const words = t().app.receipts;
+            if (!enabled) return snapshot.policy === undefined ? undefined : words.sent;
             if (reads?.messageId !== messageId || reads.value === undefined) {
                 const state = states.get(messageId);
-                return state === "agent" ? "Read by agent" : state === "people" ? "Read" : "Sent";
+                return state === "agent"
+                    ? words.readByAgent
+                    : state === "people"
+                      ? words.read
+                      : words.sent;
             }
             return receiptsReadsLabel(reads.value, name);
         },
@@ -120,18 +121,18 @@ export function ReceiptsSlot(props: { readonly store: HappyReceiptsStore }) {
                 {
                     kind: "item",
                     id: RECEIPTS_MENU_TOGGLE,
-                    label: "Read receipts",
+                    label: t().app.receipts.title,
                     toggle: true,
                     checked: policy.conversation,
                     disabled: snapshot.saving || serverOff,
                     ...(snapshot.failure
-                        ? { detail: "Not saved" }
+                        ? { detail: t().common.state.notSaved }
                         : serverOff
-                          ? { detail: "Off for this server" }
+                          ? { detail: t().app.receipts.serverOff }
                           : {}),
                 },
             ]}
-            label="Read receipts"
+            label={t().app.receipts.title}
             onOpenChange={(open) => {
                 if (!open) store.failureDismiss();
             }}

@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import type { HappyCloudDevice, HappyCloudDevicesSnapshot } from "happy-desktop-state";
 import { HappyAgentDevicesSettings, type HappyAgentDeviceRow } from "happy-desktop-ui";
 
@@ -23,12 +24,16 @@ const PLATFORM_NAMES: Readonly<Record<string, string>> = {
     android: "Android",
 };
 
-const KIND_NAMES: Readonly<Record<NonNullable<HappyCloudDevice["kind"]>, string>> = {
-    phone: "Phone",
-    tablet: "Tablet",
-    desktop: "Computer",
-    web: "Browser",
-};
+function kindName(kind: NonNullable<HappyCloudDevice["kind"]>): string {
+    const words = t().app.devices;
+    const names: Readonly<Record<NonNullable<HappyCloudDevice["kind"]>, string>> = {
+        phone: words.phone,
+        tablet: words.tablet,
+        desktop: words.computer,
+        web: words.browser,
+    };
+    return names[kind];
+}
 
 /** The server keeps last use to within 15 minutes, so anything closer is now. */
 const ACTIVE_MS = 15 * 60_000;
@@ -43,8 +48,10 @@ function deviceRow(device: HappyCloudDevice, now: number): HappyAgentDeviceRow {
     const detail = [
         device.name && device.model && device.model !== device.name ? device.model : undefined,
         platform,
-        device.appVersion ? `Happy ${device.appVersion}` : undefined,
-        servers || (device.account ? "Account" : undefined),
+        device.appVersion
+            ? t().app.devices.happyVersion({ version: device.appVersion })
+            : undefined,
+        servers || (device.account ? t().app.devices.account : undefined),
     ]
         .filter(Boolean)
         .join(" · ");
@@ -53,7 +60,7 @@ function deviceRow(device: HappyCloudDevice, now: number): HappyAgentDeviceRow {
         name:
             device.name ??
             device.model ??
-            (device.kind ? KIND_NAMES[device.kind] : "Unknown device"),
+            (device.kind ? kindName(device.kind) : t().app.devices.unknown),
         ...(device.kind ? { kind: device.kind } : {}),
         ...(detail ? { detail } : {}),
         lastUsed: lastUsedText(device.lastUsedAt, now),
@@ -63,12 +70,13 @@ function deviceRow(device: HappyCloudDevice, now: number): HappyAgentDeviceRow {
 
 function lastUsedText(at: number, now: number): string {
     const ago = now - at;
-    if (ago < ACTIVE_MS) return "Active now";
+    const words = t().app.time;
+    if (ago < ACTIVE_MS) return t().app.devices.activeNow;
     const minutes = Math.round(ago / 60_000);
-    if (minutes < 60) return `${String(minutes)} min ago`;
+    if (minutes < 60) return words.minutesAgo({ count: minutes });
     const hours = Math.round(minutes / 60);
-    if (hours < 24) return `${String(hours)} h ago`;
+    if (hours < 24) return words.hoursAgo({ count: hours });
     const days = Math.round(hours / 24);
-    if (days < 7) return days === 1 ? "Yesterday" : `${String(days)} days ago`;
-    return new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+    if (days < 7) return days === 1 ? t().common.word.yesterday : words.daysAgo({ count: days });
+    return formatDate(at, { month: "short", day: "numeric" });
 }

@@ -1,3 +1,4 @@
+import { formatCurrency, formatNumber, t } from "happy-desktop-i18n";
 import {
     happyAgentMoneyExponent,
     happyAgentSandboxActions,
@@ -21,15 +22,18 @@ const OS_NAMES: Readonly<Record<string, string>> = { linux: "Linux", macos: "mac
 
 /** A span of minutes as people say it, for example "12 min", "2 h 5 min" or "3 days". */
 export function sandboxDurationText(minutes: number): string {
+    const words = t().app.duration;
     const whole = Math.max(0, Math.floor(minutes));
-    if (whole < 1) return "less than a minute";
-    if (whole < 60) return `${String(whole)} min`;
+    if (whole < 1) return words.lessThanMinute;
+    if (whole < 60) return words.minutes({ count: whole });
     if (whole < 24 * 60) {
         const rest = whole % 60;
-        return `${String(Math.floor(whole / 60))} h${rest === 0 ? "" : ` ${String(rest)} min`}`;
+        const hours = Math.floor(whole / 60);
+        return rest === 0
+            ? words.hours({ count: hours })
+            : words.hoursMinutes({ hours, minutes: rest });
     }
-    const days = Math.floor(whole / (24 * 60));
-    return `${String(days)} ${days === 1 ? "day" : "days"}`;
+    return words.days({ count: Math.floor(whole / (24 * 60)) });
 }
 
 /**
@@ -38,68 +42,79 @@ export function sandboxDurationText(minutes: number): string {
  */
 export function sandboxMoneyText(minor: number, currency: string): string {
     const exponent = happyAgentMoneyExponent(currency);
-    return new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: currency.toUpperCase(),
+    return formatCurrency(minor / 10 ** exponent, currency.toUpperCase(), {
         minimumFractionDigits: exponent,
         maximumFractionDigits: exponent + 3,
-    }).format(minor / 10 ** exponent);
+    });
 }
 
 /** Why a sandbox ended, by the reason the cluster names; one it doesn't know is shown as sent. */
-const STOPPED_REASONS: Readonly<Record<string, string>> = {
-    explicit: "on request",
-    idle: "after it was idle",
-    max_duration: "when it reached its maximum run time",
-    out_of_credits: "when the credits ran out",
-    source_stopped: "when its machine stopped",
-    removed: "when its tier was withdrawn",
-    provision_failed: "while it was being made",
-};
+function stoppedReasons(): Readonly<Record<string, string>> {
+    const words = t().app.sandboxes;
+    return {
+        explicit: words.reasonExplicit,
+        idle: words.reasonIdle,
+        max_duration: words.reasonMaxDuration,
+        out_of_credits: words.reasonOutOfCredits,
+        source_stopped: words.reasonSourceStopped,
+        removed: words.reasonRemoved,
+        provision_failed: words.reasonProvisionFailed,
+    };
+}
 
-function reasonText(sandbox: HappyAgentSandbox): string {
+/** A state followed by why it ended, when the cluster says why. */
+function withReason(text: string, sandbox: HappyAgentSandbox): string {
     const reason = sandbox.stoppedReason;
-    if (reason === null) return "";
-    return ` ${STOPPED_REASONS[reason] ?? `(${reason.replace(/_/gu, " ")})`}`;
+    if (reason === null) return text;
+    return t().app.sandboxes.withReason({
+        text,
+        reason: stoppedReasons()[reason] ?? `(${reason.replace(/_/gu, " ")})`,
+    });
 }
 
 function stateText(sandbox: HappyAgentSandbox, now: number): string {
+    const words = t().app.sandboxes;
     const since = sandboxDurationText((now - sandbox.stateAt) / MINUTE);
     switch (sandbox.state) {
         case "provisioning":
-            return `Starting for ${since}`;
+            return words.startingFor({ since });
         case "running":
-            return `Running for ${since}`;
+            return words.runningFor({ since });
         case "suspended":
-            return `Suspended for ${since}${reasonText(sandbox)}`;
+            return withReason(words.suspendedFor({ since }), sandbox);
         case "failed":
-            return `Failed to start ${since} ago${reasonText(sandbox)}`;
+            return withReason(words.failedAgo({ since }), sandbox);
         case "stopped":
-            return `Stopped ${since} ago${reasonText(sandbox)}`;
+            return withReason(words.stoppedAgo({ since }), sandbox);
     }
 }
 
 function idleText(sandbox: HappyAgentSandbox, now: number): string | undefined {
     if (sandbox.state !== "running" || sandbox.idleAt === null) return undefined;
-    const verb = sandbox.canSuspend ? "Suspends" : "Shuts down";
+    const words = t().app.sandboxes;
     const left = (sandbox.idleAt - now) / MINUTE;
-    if (left < 1) return `${verb} within a minute if idle`;
-    return `${verb} in ${sandboxDurationText(left)} if idle`;
+    if (left < 1) return sandbox.canSuspend ? words.suspendsSoon : words.shutsDownSoon;
+    const duration = sandboxDurationText(left);
+    return sandbox.canSuspend ? words.suspendsIn({ duration }) : words.shutsDownIn({ duration });
 }
 
 function runEndsText(sandbox: HappyAgentSandbox, now: number): string | undefined {
     if (sandbox.runEndsAt === null) return undefined;
     const left = (sandbox.runEndsAt - now) / MINUTE;
-    if (left < 1) return "Run ends within a minute";
-    return `Run ends in ${sandboxDurationText(left)}`;
+    if (left < 1) return t().app.sandboxes.runEndsSoon;
+    return t().app.sandboxes.runEndsIn({ duration: sandboxDurationText(left) });
 }
 
 /** Running minutes, then suspended ones once there are any. */
 function minutesText(sandbox: HappyAgentSandbox): string {
-    const running = `${sandboxDurationText(sandbox.billedMinutes)} running`;
+    const words = t().app.sandboxes;
+    const running = sandboxDurationText(sandbox.billedMinutes);
     return sandbox.suspendedMinutes > 0
-        ? `${running}, ${sandboxDurationText(sandbox.suspendedMinutes)} suspended`
-        : running;
+        ? words.runningSuspended({
+              running,
+              suspended: sandboxDurationText(sandbox.suspendedMinutes),
+          })
+        : words.running({ running });
 }
 
 /** The currency a sandbox's charge is counted in: its tier's, as `GET /v0/sandboxes/tiers` prices it. */
@@ -135,7 +150,7 @@ function sandboxRow(
             ? {
                   agent: {
                       id: agentId,
-                      title: sandbox.agentTitle ?? "an agent you can't open",
+                      title: sandbox.agentTitle ?? t().app.sandboxes.agentNoAccess,
                       openable: agentsOpen && sandbox.agentTitle !== null,
                   },
               }
@@ -150,23 +165,30 @@ function sandboxRow(
 /** Whole gigabytes where they divide evenly, else one decimal. */
 function gigabytesText(megabytes: number): string {
     const gigabytes = megabytes / 1_024;
-    return `${Number.isInteger(gigabytes) ? String(gigabytes) : gigabytes.toFixed(1)} GB`;
+    const fraction = Number.isInteger(gigabytes) ? 0 : 1;
+    return t().app.size.gigabytes({
+        size: formatNumber(gigabytes, {
+            minimumFractionDigits: fraction,
+            maximumFractionDigits: fraction,
+        }),
+    });
 }
 
 function tierRow(tier: HappyAgentSandboxTier): HappyAgentComputeSandboxTierRow {
     const os = OS_NAMES[tier.os] ?? tier.os;
+    const words = t().app.sandboxes;
     const machine = [
         `${os} ${tier.arch}`.trim(),
-        `${String(tier.vcpus)} vCPU`,
-        `${gigabytesText(tier.memoryMb)} memory`,
-        `${String(tier.diskGb)} GB disk`,
+        words.vcpus({ count: tier.vcpus }),
+        words.memory({ size: gigabytesText(tier.memoryMb) }),
+        words.disk({ size: t().app.size.gigabytes({ size: formatNumber(tier.diskGb) }) }),
     ].join(" · ");
     const idle =
         tier.idle === "shutdown"
-            ? "Shuts down when idle and deletes its disk"
+            ? words.idleShutdown
             : tier.suspendKeepsMemory
-              ? "Suspends when idle; processes keep running after resume"
-              : "Suspends when idle, disk only";
+              ? words.idleSuspendMemory
+              : words.idleSuspendDisk;
     const suspended = tier.suspendedPricePerMinuteMinor;
     return {
         id: tier.id,
@@ -174,20 +196,24 @@ function tierRow(tier: HappyAgentSandboxTier): HappyAgentComputeSandboxTierRow {
         machine,
         idle,
         ...(tier.maxRunMinutes !== null
-            ? { maxRun: `Maximum run ${sandboxDurationText(tier.maxRunMinutes)}` }
+            ? { maxRun: words.maxRun({ duration: sandboxDurationText(tier.maxRunMinutes) }) }
             : {}),
-        perMinute: `${sandboxMoneyText(tier.pricePerMinuteMinor, tier.currency)} a minute`,
-        perHour: `${sandboxMoneyText(tier.pricePerMinuteMinor * 60, tier.currency)} an hour`,
+        perMinute: words.perMinute({
+            price: sandboxMoneyText(tier.pricePerMinuteMinor, tier.currency),
+        }),
+        perHour: words.perHour({
+            price: sandboxMoneyText(tier.pricePerMinuteMinor * 60, tier.currency),
+        }),
         ...(suspended !== null && suspended > 0
             ? {
-                  suspended: `${sandboxMoneyText(suspended, tier.currency)} a minute while suspended`,
+                  suspended: words.perMinuteSuspended({
+                      price: sandboxMoneyText(suspended, tier.currency),
+                  }),
               }
             : {}),
         os: tier.os,
     };
 }
-
-const ACTION_VERBS = { suspend: "suspend", resume: "resume", stop: "stop" } as const;
 
 /**
  * The Sandboxes group of Settings › Compute on Happy Cloud, as its props, from
@@ -216,7 +242,10 @@ export function appComputeSandboxesProps(
         ...(failure
             ? {
                   actionFailure: {
-                      title: `Couldn't ${ACTION_VERBS[failure.action]} ${failure.name}`,
+                      title: t().app.sandboxes.actionFailed({
+                          action: failure.action,
+                          name: failure.name,
+                      }),
                       message: failure.error.message,
                   },
               }

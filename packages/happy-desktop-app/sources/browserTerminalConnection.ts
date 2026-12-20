@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { TerminalConnection } from "happy-desktop-state";
 
 /**
@@ -58,7 +59,7 @@ export class BrowserTerminalConnection implements TerminalConnection {
             else for (const listener of this.dataListeners) listener(chunk);
         };
         this.socket.onerror = () => {
-            const error = new Error("The terminal connection failed.");
+            const error = new Error(t().app.terminal.connectionFailed);
             const listeners = [...this.errorListeners];
             this.errorListeners.clear();
             for (const listener of listeners) listener(error);

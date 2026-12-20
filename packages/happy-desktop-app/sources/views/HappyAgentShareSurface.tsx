@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type { HappyAgentSharesStore, HappyAgentTeamRoster } from "happy-desktop-state";
 import { HAPPY_AGENT_SHARE_LIMITS } from "happy-desktop-state";
@@ -23,7 +24,7 @@ export function HappyAgentShareSurface(props: {
             ...(member.imageUrl ? { imageUrl: member.imageUrl } : {}),
         }));
     const nameOf = (userId: string) =>
-        team.members.find((member) => member.id === userId)?.name ?? "Someone";
+        team.members.find((member) => member.id === userId)?.name ?? t().app.who.someone;
     return (
         <HappyAgentShareDialog
             full={dialog.selected.length >= HAPPY_AGENT_SHARE_LIMITS.people}

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
     happyMessagingChannelTitle,
@@ -53,7 +54,7 @@ function channelTitleOf(messaging: HappyMessagingSnapshot, channelId: HappyMessa
     const entry = [...messaging.channels, ...messaging.dms, ...messaging.hidden].find(
         ({ channel }) => channel.id === channelId,
     );
-    if (entry === undefined) return "Call";
+    if (entry === undefined) return t().app.calls.call;
     const title = happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId);
     return entry.channel.kind === "channel" ? `#${title}` : title;
 }
@@ -62,7 +63,7 @@ function personOf(people: ReadonlyMap<string, HappyMessagingPerson>, userId: str
     const person = people.get(userId);
     return {
         id: userId,
-        name: person?.name ?? "Someone",
+        name: person?.name ?? t().app.who.someone,
         ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
     };
 }

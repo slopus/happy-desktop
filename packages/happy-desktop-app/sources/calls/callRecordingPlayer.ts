@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { UserError, type HappyCallRecordingPlayerOpen } from "happy-desktop-state";
 
 /** One recorded voice, decoded, and where it starts in the call. */
@@ -38,9 +39,7 @@ export const callRecordingPlayerOpen: HappyCallRecordingPlayerOpen = async (
     } catch (error) {
         cleanup();
         if (signal.aborted) throw error;
-        throw error instanceof UserError
-            ? error
-            : new UserError("This recording couldn’t be played.");
+        throw error instanceof UserError ? error : new UserError(t().app.calls.recordingNotPlayed);
     }
     const lengthMs = Math.max(
         recording.durationMs ?? 0,

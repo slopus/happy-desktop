@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import {
     type HappyAgentComputeApproval,
     type HappyAgentComputeMachine,
@@ -129,7 +130,7 @@ export function AppComputeMachineDialogs(props: {
             {...(snapshot.actionError ? { actionError: snapshot.actionError.message } : {})}
             agents={opened.agents.map((agent) => ({
                 id: agent.agentId,
-                title: agent.title ?? "An agent you can't open",
+                title: agent.title ?? t().app.compute.agentNoAccess,
                 removing: snapshot.agentRemovals.has(`${opened.id}/${agent.agentId}`),
             }))}
             draft={detail.draft}
@@ -190,8 +191,10 @@ function machineRow(
         .filter(Boolean)
         .join(" · ");
     const versions = [
-        machine.supervisorVersion ? `Supervisor ${machine.supervisorVersion}` : undefined,
-        machine.bootVersion ? `Boot ${machine.bootVersion}` : undefined,
+        machine.supervisorVersion
+            ? t().app.compute.supervisor({ version: machine.supervisorVersion })
+            : undefined,
+        machine.bootVersion ? t().app.compute.boot({ version: machine.bootVersion }) : undefined,
     ]
         .filter(Boolean)
         .join(" · ");
@@ -206,7 +209,7 @@ function machineRow(
                 ? machine.os
                 : "other",
         access: machine.access.kind,
-        detail: detail || "No details yet",
+        detail: detail || t().app.compute.noDetails,
         ...(versions ? { versions } : {}),
         ...(machine.description ? { description: machine.description } : {}),
         ...(owner
@@ -232,9 +235,9 @@ function requestRow(
     const answering = snapshot.approvalAnswers.get(approval.key);
     return {
         key: approval.key,
-        agent: approval.agentTitle ?? "An agent",
-        machine: approval.computerName ?? "your computer",
-        when: sinceText(approval.createdAt) ?? "just now",
+        agent: approval.agentTitle ?? t().app.compute.anAgent,
+        machine: approval.computerName ?? t().app.compute.yourComputer,
+        when: sinceText(approval.createdAt) ?? t().app.time.justNow,
         ...(answering ? { answering } : {}),
     };
 }
@@ -242,18 +245,20 @@ function requestRow(
 function sinceText(at: number): string | undefined {
     if (at <= 0) return undefined;
     const minutes = Math.round((Date.now() - at) / 60_000);
-    if (minutes < 1) return "just now";
-    if (minutes < 60) return `${String(minutes)} min ago`;
+    const words = t().app.time;
+    if (minutes < 1) return words.justNow;
+    if (minutes < 60) return words.minutesAgo({ count: minutes });
     const hours = Math.round(minutes / 60);
-    if (hours < 24) return `${String(hours)} h ago`;
-    return new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+    if (hours < 24) return words.hoursAgo({ count: hours });
+    return formatDate(at, { month: "short", day: "numeric" });
 }
 
 function expiresText(at: number): string {
     const minutes = Math.round((at - Date.now()) / 60_000);
-    if (minutes <= 0) return "Expired";
-    if (minutes < 60) return `Expires in ${String(minutes)} min`;
+    const words = t().app.time;
+    if (minutes <= 0) return words.expired;
+    if (minutes < 60) return words.expiresInMinutes({ count: minutes });
     const hours = Math.round(minutes / 60);
-    if (hours < 48) return `Expires in ${String(hours)} ${hours === 1 ? "hour" : "hours"}`;
-    return `Expires ${new Date(at).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+    if (hours < 48) return words.expiresInHours({ count: hours });
+    return words.expiresOn({ date: formatDate(at, { month: "short", day: "numeric" }) });
 }

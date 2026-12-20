@@ -1,3 +1,4 @@
+import { formatDate, formatList, formatTime, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import type {
     AppearanceSnapshot,
@@ -225,60 +226,64 @@ const noThisComputerSubscribe = () => () => undefined;
 const noThisComputer = (): HappyAgentThisComputerSnapshot | undefined => undefined;
 const noDiscovery = (): HappyAgentInferenceDiscoverySnapshot | undefined => undefined;
 
-/** The categories the local settings window offers, in the order they are listed. */
-export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategory[] = [
+/** The heading of a block of categories, by its key in the catalog. */
+type HappyAgentSettingsCategoryGroup = "server" | "agents" | "admin" | "advanced";
+
+/**
+ * The categories the local settings window offers, in the order they are
+ * listed. Their names and headings are read from the catalog when the list is
+ * drawn (`happyAgentSettingsCategoryOf`), in the window's language.
+ */
+export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly (Omit<
+    HappyAgentSettingsCategory,
+    "label" | "group"
+> & { readonly group?: HappyAgentSettingsCategoryGroup })[] = [
     // Listed in blocks of like things, the everyday ones first and unheaded.
-    { icon: "settings", id: "general", label: "General", tone: "gray" },
+    { icon: "settings", id: "general", tone: "gray" },
     // Local author identity and the optional WorkOS account share one category.
-    { icon: "users", id: "account", label: "Account", tone: "blue" },
+    { icon: "users", id: "account", tone: "blue" },
     // Which of other people's tasks, docs, lists and calendars come to you. Its
     // address stays `sharing`, so links to it keep working.
-    { icon: "bell", id: "sharing", label: "Notifications", tone: "red" },
-    { icon: "mobile", id: "mobile-access", label: "Mobile access", tone: "green" },
+    { icon: "bell", id: "sharing", tone: "red" },
+    { icon: "mobile", id: "mobile-access", tone: "green" },
     // Every device signed in to the person's Happy account; Happy Cloud only.
-    { icon: "laptop", id: "devices", label: "Devices", tone: "indigo" },
-    { icon: "call", id: "voice", label: "Voice", tone: "orange" },
+    { icon: "laptop", id: "devices", tone: "indigo" },
+    { icon: "call", id: "voice", tone: "orange" },
     // The person's own browser profile, where web links opened from Happy
     // load; offered only by a host that keeps one.
-    { icon: "globe", id: "browser", label: "Browser", tone: "teal" },
+    { icon: "globe", id: "browser", tone: "teal" },
     // Who is on a Happy Cloud server and the teams they are in, above what
     // its agents do; offered only there.
-    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
-    { group: "Server", icon: "users", id: "teams", label: "Teams", tone: "green" },
+    { group: "server", icon: "users", id: "members", tone: "orange" },
+    { group: "server", icon: "users", id: "teams", tone: "green" },
     // The team's shared pages, which also hold its agents' instructions there;
     // offered only where the server keeps a handbook.
-    { group: "Server", icon: "book", id: "handbook", label: "Handbook", tone: "orange" },
+    { group: "server", icon: "book", id: "handbook", tone: "orange" },
     // Who may do what with the server's computers, repositories, vaults,
     // plugins and secrets; offered where the server keeps policies.
-    { group: "Server", icon: "shield", id: "policies", label: "Policies", tone: "purple" },
+    { group: "server", icon: "shield", id: "policies", tone: "purple" },
     // The machine the Happy Agent runs on, live; offered where it serves a monitor.
-    { group: "Server", icon: "pulse", id: "system-monitor", label: "System monitor", tone: "teal" },
+    { group: "server", icon: "pulse", id: "system-monitor", tone: "teal" },
     // What agents on this machine are told, run on, and may use.
-    { group: "Agents", icon: "doc", id: "instructions", label: "Instructions", tone: "purple" },
-    { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
+    { group: "agents", icon: "doc", id: "instructions", tone: "purple" },
+    { group: "agents", icon: "globe", id: "providers", tone: "indigo" },
     // The computers agents run on, beside the models they run; Happy Cloud only.
-    { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
+    { group: "agents", icon: "terminal", id: "compute", tone: "blue" },
     // The networks agents reach through happy-tunnel, beside the computers
     // they run on; Happy Cloud only.
-    { group: "Agents", icon: "link", id: "tunnels", label: "Tunnels", tone: "red" },
+    { group: "agents", icon: "link", id: "tunnels", tone: "red" },
     // The code agents work on, beside the computers they work on; Happy Cloud only.
-    {
-        group: "Agents",
-        icon: "repository",
-        id: "repositories",
-        label: "Repositories",
-        tone: "gray",
-    },
+    { group: "agents", icon: "repository", id: "repositories", tone: "gray" },
     // Usage follows Inference's accounts read the other way round: which of
     // them exist, then what each has spent.
-    { group: "Agents", icon: "zap", id: "usage", label: "Usage", tone: "teal" },
-    { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
+    { group: "agents", icon: "zap", id: "usage", tone: "teal" },
+    { group: "agents", icon: "lock", id: "secrets", tone: "green" },
     // The tools a machine offers agents and the server installed; listed only
     // where the machine serves plugins.
-    { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
+    { group: "agents", icon: "plugin", id: "plugins", tone: "orange" },
     // What agents know how to do, beside the plugins that bring some of it;
     // listed once the server says it serves skills.
-    { group: "Agents", icon: "spark", id: "skills", label: "Skills", tone: "teal" },
+    { group: "agents", icon: "spark", id: "skills", tone: "teal" },
     // A Happy Cloud server's own setup. Administration and Danger are listed
     // only to its owners; Administration is what each person is asked for when
     // they first join and how long a task everyone left waits before it is
@@ -287,14 +292,66 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // the server offers either and the reader holds `payments.manage`, owner
     // or not. Its ID stays `payments`, which
     // happy-cluster links as `happy://settings/payments`.
-    { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
-    { group: "Admin", icon: "zap", id: "payments", label: "Billing", tone: "green" },
-    { group: "Admin", icon: "alert", id: "danger", label: "Danger", tone: "red" },
+    { group: "admin", icon: "shield", id: "administration", tone: "blue" },
+    { group: "admin", icon: "zap", id: "payments", tone: "green" },
+    { group: "admin", icon: "alert", id: "danger", tone: "red" },
     // How each project's changes are split into tiers in the Changes listing.
-    { group: "Advanced", icon: "file-diff", id: "file-tiers", label: "File tiers", tone: "orange" },
-    { group: "Advanced", icon: "spark", id: "experimental", label: "Experimental", tone: "purple" },
-    { group: "Advanced", icon: "code", id: "debug", label: "Dev tools", tone: "gray" },
+    { group: "advanced", icon: "file-diff", id: "file-tiers", tone: "orange" },
+    { group: "advanced", icon: "spark", id: "experimental", tone: "purple" },
+    { group: "advanced", icon: "code", id: "debug", tone: "gray" },
 ];
+
+/** A category's name and what it holds, in the window's language. */
+function settingsCategoryWords(
+    id: string,
+): { readonly label: string; readonly description?: string } | undefined {
+    const words = t().app.settings.categories;
+    const byId: Readonly<
+        Record<string, { readonly label: string; readonly description?: string }>
+    > = {
+        general: words.general,
+        account: words.account,
+        sharing: words.sharing,
+        "mobile-access": words.mobileAccess,
+        devices: words.devices,
+        voice: words.voice,
+        browser: words.browser,
+        members: words.members,
+        teams: words.teams,
+        handbook: words.handbook,
+        policies: words.policies,
+        "system-monitor": words.systemMonitor,
+        instructions: words.instructions,
+        providers: words.providers,
+        compute: words.compute,
+        tunnels: words.tunnels,
+        repositories: words.repositories,
+        usage: words.usage,
+        secrets: words.secrets,
+        plugins: words.plugins,
+        skills: words.skills,
+        administration: words.administration,
+        payments: words.payments,
+        danger: words.danger,
+        "file-tiers": words.fileTiers,
+        experimental: words.experimental,
+        debug: words.debug,
+    };
+    return byId[id];
+}
+
+/** A category as the window lists it, named in the window's language. */
+function happyAgentSettingsCategoryOf(
+    entry: (typeof HAPPY_AGENT_SETTINGS_CATEGORIES)[number],
+): HappyAgentSettingsCategory {
+    return {
+        id: entry.id,
+        icon: entry.icon,
+        tone: entry.tone,
+        label: settingsCategoryWords(entry.id)?.label ?? entry.id,
+        ...(entry.group === undefined ? {} : { group: t().app.settings.groups[entry.group] }),
+    };
+}
 
 export const HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY = "general";
 
@@ -327,27 +384,33 @@ function appearanceSourceProps(appearance: AppearanceSnapshot): { appearanceSour
     if (decision === undefined) return {};
     const level = decision.level;
     if (level.kind !== "device" && level.kind !== "platform") return {};
+    const words = t().app.palette;
+    const builtIn: Readonly<Record<string, string>> = {
+        system: words.themeSystem,
+        light: words.themeLight,
+        dark: words.themeDark,
+        midnight: words.themeMidnight,
+    };
     const shown =
         appearance.themes.find((theme) => theme.mode === appearance.mode)?.label ??
-        BUILT_IN_THEME_LABELS[appearance.mode as keyof typeof BUILT_IN_THEME_LABELS] ??
-        "System";
+        builtIn[appearance.mode] ??
+        words.themeSystem;
     const where =
         level.kind === "device"
-            ? "This device"
+            ? t().app.settings.thisDevice
             : level.platform === "web"
-              ? "The web app"
+              ? t().app.settings.webApp
               : level.platform === "desktop"
-                ? "Desktop"
+                ? t().app.settings.desktop
                 : level.platform;
-    return { appearanceSource: `${where} uses ${shown}; the default is ${decision.defaultLabel}` };
+    return {
+        appearanceSource: t().app.settings.appearanceSource({
+            where,
+            shown,
+            defaultLabel: decision.defaultLabel,
+        }),
+    };
 }
-
-const BUILT_IN_THEME_LABELS = {
-    system: "System",
-    light: "Light",
-    dark: "Dark",
-    midnight: "Midnight",
-} as const;
 
 export function happyAgentSettingsSectionOf(page: string): string | undefined {
     const section =
@@ -573,37 +636,6 @@ export interface AppHappyAgentProfilerStore {
     subscribe(listener: () => void): () => void;
 }
 
-const CATEGORY_DESCRIPTIONS: Record<string, string> = {
-    experimental: "Features still being built",
-    voice: "Voice calls, controller and prompt",
-    browser: "Your own browser profile for links opened from Happy",
-    debug: "Live state, debuggers and renderer profiles",
-    general: "Appearance, behavior and new-session defaults",
-    sharing: "Which of other people’s tasks, docs, lists and calendars come to you",
-    "mobile-access": "Use Happy on your phone with this computer",
-    account: "Your name, photo and Happy account",
-    "file-tiers": "Which changed files are listed apart",
-    instructions: "Agent guidance and permission review for this machine",
-    secrets: "Environment variables for agents",
-    plugins: "Tools agents use, and the services they connect to",
-    skills: "What agents know how to do, as folders under /skills",
-    providers: "The models agents run on, and the accounts behind them",
-    members: "Who is on this server, and their teams",
-    teams: "Who holds which permissions on this server",
-    handbook: "The team's shared pages and its agents' instructions",
-    "system-monitor": "The machine this Happy Agent runs on, live",
-    usage: "What each provider account has spent",
-    repositories: "The code this server's agents work on",
-    policies:
-        "Who may do what with this server's computers, repositories, vaults, plugins, secrets and memory",
-    compute: "The computers agents run on",
-    tunnels: "The networks agents reach through happy-tunnel",
-    devices: "Every device signed in to your Happy account",
-    administration: "How this server is set up for everyone on it",
-    danger: "Deleting this server for everyone",
-    payments: "Credit, an optional card on file and what agents spend",
-};
-
 /**
  * What a plugin's page inside Plugins is headed with. A store page names the
  * plugin under its own icon and keeps the version in Information, so the band
@@ -617,7 +649,10 @@ function pluginHeadingOf(
     const installation = plugins.installations.find((entry) => entry.pluginId === pluginId);
     const title = plugin?.name ?? installation?.name ?? pluginId;
     if (plugin?.store) return { title, titleInBody: true };
-    return { title, ...(plugin ? { description: `Version ${plugin.version}` } : {}) };
+    return {
+        title,
+        ...(plugin ? { description: t().app.palette.version({ version: plugin.version }) } : {}),
+    };
 }
 
 /** A computer's monitor page, headed by the computer's name as Compute lists it. */
@@ -627,11 +662,11 @@ function computerMonitorHeadingOf(
 ): { readonly title: string; readonly description: string } {
     const machine = compute.machines.find((entry) => entry.id === computerId);
     return {
-        title: machine?.name ?? "Computer",
+        title: machine?.name ?? t().app.devices.computer,
         description:
             machine?.hostname && machine.hostname !== machine.name
-                ? `System monitor · ${machine.hostname}`
-                : "System monitor",
+                ? t().app.settings.systemMonitorOf({ hostname: machine.hostname })
+                : t().app.settings.categories.systemMonitor.label,
     };
 }
 
@@ -960,7 +995,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "administration" ||
                 (onboardingSettingsStore !== undefined && onboardingSettings.available)) &&
             (category.id !== "payments" || (paymentsStore !== undefined && billingAvailable)),
-    );
+    ).map(happyAgentSettingsCategoryOf);
     const hostAvailability = host?.session
         ? happyAgentAvailabilityProject(host.session.connection.get(), true, {
               status: host.status,
@@ -972,7 +1007,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ? (hostAvailability.refusal ?? hostAvailability.message)
             : host?.session
               ? undefined
-              : "The local Happy Agent is unavailable.";
+              : t().app.settings.localUnavailable;
     const happyAgentOnline = (): boolean => {
         const current = hostHappyAgent(props.happyAgents.get());
         return current?.session
@@ -1409,18 +1444,18 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 subpageHeading
                     ? subpageHeading.description
                     : section === "secrets" && happyCloud
-                      ? "Keys and credentials agents use without seeing them"
+                      ? t().app.settings.secretsCloudDescription
                       : section === "payments" && payments.subscriptions
                         ? payments.available
-                            ? "Credit, subscriptions and spending"
-                            : "Phone and Mail subscriptions"
-                        : CATEGORY_DESCRIPTIONS[section]
+                            ? t().app.settings.paymentsSubscriptionsDescription
+                            : t().app.settings.subscriptionsOnlyDescription
+                        : settingsCategoryWords(section)?.description
             }
             title={
                 skillHeading?.title ??
                 subpageHeading?.title ??
                 categories.find((category) => category.id === section)?.label ??
-                "Settings"
+                t().common.word.settings
             }
         >
             {section === "experimental" ? (
@@ -1472,7 +1507,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                     voiceSettings.error?.message ??
                                     (voiceSettings.settings
                                         ? undefined
-                                        : "This Happy Agent has no voice settings yet. Update it to choose the voice controller and prompt.")
+                                        : t().app.settings.noVoiceSettings)
                                 }
                                 {...(voiceSettings.menus
                                     ? {
@@ -1784,7 +1819,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         // a photo belongs to someone who already exists.
                         {...(profile.saved
                             ? {}
-                            : { photoUnavailable: "Save your name first, then add a photo" })}
+                            : { photoUnavailable: t().app.settings.photoUnavailable })}
                         {...(profile.error ? { error: profile.error.message } : {})}
                         {...(profile.saveError ? { saveError: profile.saveError } : {})}
                         {...(unavailable === undefined ? {} : { unavailable })}
@@ -1818,8 +1853,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     documents={[
                         {
                             bytes: instructions.bytes,
-                            description:
-                                "Given to every agent this machine starts, on top of the project's own AGENTS.md.",
+                            description: t().app.settings.instructionsDescription,
                             dirty: instructions.dirty,
                             error: documentError(instructionsStore, instructions),
                             id: "agents",
@@ -1832,7 +1866,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             },
                             onValueChange: (value) => instructionsStore?.draftUpdate(value),
                             path: INSTRUCTIONS_PATH,
-                            placeholder: "Anything every agent on this machine should know…",
+                            placeholder: t().app.settings.instructionsPlaceholder,
                             saveError: instructions.saveError?.message,
                             saving: instructions.saving,
                             value: instructions.draft,
@@ -1845,8 +1879,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         },
                         {
                             bytes: securityPolicy.bytes,
-                            description:
-                                "Applied when this machine reviews whether an agent action is allowed.",
+                            description: t().app.settings.securityDescription,
                             dirty: securityPolicy.dirty,
                             error: documentError(securityPolicyStore, securityPolicy),
                             id: "security",
@@ -1859,7 +1892,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             },
                             onValueChange: (value) => securityPolicyStore?.draftUpdate(value),
                             path: SECURITY_POLICY_PATH,
-                            placeholder: "Rules for deciding which agent actions are allowed…",
+                            placeholder: t().app.settings.securityPlaceholder,
                             saveError: securityPolicy.saveError?.message,
                             saving: securityPolicy.saving,
                             value: securityPolicy.draft,
@@ -1898,7 +1931,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 appCloudProviderDialogProps(
                                     cloudProviders,
                                     cloudProvidersStore,
-                                    "this server",
+                                    t().app.cloudOnboarding.thisServer,
                                     props.externalLinkOpen,
                                 ),
                             )}
@@ -1943,7 +1976,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 chosen > 0 || discovery.sending === "import"
                                     ? {
                                           importAction: {
-                                              label: `Import ${String(chosen)}`,
+                                              label: t().app.settings.importCount({
+                                                  count: chosen,
+                                              }),
                                               disabled: discovery.status !== "done" || chosen === 0,
                                               busy: discovery.sending === "import",
                                               onImport: discoveryStore.importStart,
@@ -2028,8 +2063,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             {...(providerSignIn.forbidden ||
                             (membersStore && !members.loading && !owner)
                                 ? {
-                                      signInLocked:
-                                          "Only an owner of the server can change how accounts sign in.",
+                                      signInLocked: t().app.settings.signInLocked,
                                   }
                                 : {})}
                             onSignIn={(providerId) => {
@@ -2237,15 +2271,17 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         members={members.members.map((member) => ({
                             id: member.id,
                             ...(member.userId === null ? {} : { userId: member.userId }),
-                            name: member.name ?? "Someone who hasn't signed in yet",
+                            name: member.name ?? t().app.teams.notSignedIn,
                             ...(member.photo ? { imageUrl: member.photo.url } : {}),
                             teams: member.teams,
                             owner: member.owner,
                             ...ownerLockedOf(members, member),
-                            joined: `Joined ${new Date(member.joinedAt).toLocaleDateString([], {
-                                month: "short",
-                                day: "numeric",
-                            })}`,
+                            joined: t().app.settings.joined({
+                                date: formatDate(member.joinedAt, {
+                                    month: "short",
+                                    day: "numeric",
+                                }),
+                            }),
                             self: member.self,
                             saving: member.saving,
                             ...(member.refusal ? { refusal: member.refusal.message } : {}),
@@ -2322,8 +2358,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         teams={memberTeamChoices(members)}
                     />
                 ) : (
-                    <Banner tone="neutral" title="No members here">
-                        Members belong to a Happy Cloud server. Open one to see who is on it.
+                    <Banner tone="neutral" title={t().app.settings.noMembers}>
+                        {t().app.settings.noMembersDescription}
                     </Banner>
                 )
             ) : section === "system-monitor" && surfaces ? (
@@ -2349,7 +2385,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         happyAgentOnline()
                             ? secretsStore.secretCreate(input)
                             : Promise.reject(
-                                  new Error(unavailable ?? "The local Happy Agent is unavailable."),
+                                  new Error(unavailable ?? t().app.settings.localUnavailable),
                               )
                     }
                     secrets={secretRows(secrets.secrets)}
@@ -2420,7 +2456,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                       ? (host?.label ?? "Happy Cloud")
                                       : props.daemonElsewhere
                                         ? (host?.label ?? "Happy Agent")
-                                        : "This computer",
+                                        : t().app.settings.thisComputer,
                                   ...(props.daemon
                                       ? {
                                             previewUpdatesEnabled: settings.previewUpdatesEnabled,
@@ -2587,7 +2623,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         section === "handbook" && handbook && host?.session ? (
             <AppHandbookSettings
                 clock={host.session.clock}
-                description={CATEGORY_DESCRIPTIONS.handbook ?? "Handbook"}
+                description={
+                    settingsCategoryWords("handbook")?.description ?? t().app.handbook.handbook
+                }
                 handbook={handbook}
                 {...(props.handbookItemId === undefined ? {} : { itemId: props.handbookItemId })}
                 onItemOpen={(itemId) => props.onHandbookItemOpen?.(itemId)}
@@ -2744,7 +2782,7 @@ const autoJoinSettingsUnloaded = () => autoJoinSettingsLoading;
 
 /** Why a connection's choices cannot be reached right now, said once above its rows. */
 function entryUnavailable(entry: AppHappyAgentEntry): { readonly unavailable?: string } {
-    if (!entry.session) return { unavailable: "This connection is unavailable." };
+    if (!entry.session) return { unavailable: t().app.settings.connectionUnavailable };
     const availability = happyAgentAvailabilityProject(entry.session.connection.get(), true, {
         status: entry.status,
         ...(entry.message === undefined ? {} : { message: entry.message }),
@@ -2779,9 +2817,9 @@ function AppHappyAgentAutoJoinSettings(props: {
         availability?.online === false
             ? (availability.refusal ?? availability.message)
             : store === undefined
-              ? "This connection is unavailable."
+              ? t().app.settings.connectionUnavailable
               : snapshot.status === "ready" && !snapshot.online
-                ? "Reconnecting to this connection’s user settings."
+                ? t().app.settings.reconnectingUserSettings
                 : undefined;
     const Settings = {
         task: HappyAgentTaskSettings,
@@ -2960,7 +2998,7 @@ function documentError(
     snapshot: HappyAgentInstructionsSnapshot,
 ): string | undefined {
     return store === undefined
-        ? "This window is not connected to a Happy Agent on this machine."
+        ? t().app.settings.windowNotConnected
         : snapshot.stored.type === "error"
           ? snapshot.stored.error.message
           : undefined;
@@ -3169,9 +3207,7 @@ function providerRow(
                           ...(credential.coolingUntil === null
                               ? {}
                               : {
-                                    coolingUntil: new Date(
-                                        credential.coolingUntil,
-                                    ).toLocaleTimeString([], {
+                                    coolingUntil: formatTime(credential.coolingUntil, {
                                         hour: "numeric",
                                         minute: "2-digit",
                                     }),
@@ -3193,12 +3229,16 @@ const CLOUD_VENDOR_NAMES: Readonly<Record<string, string>> = {
     bedrock: "Amazon Bedrock",
 };
 
-const CLOUD_KIND_NAMES = {
-    api_key: "API key",
-    aws_keys: "AWS keys",
-    oauth: "Subscription",
-    oauth_token: "Setup token",
-} as const;
+function cloudKindName(kind: HappyAgentCloudCredential["kind"]): string {
+    const words = t().app.inference;
+    const names: Readonly<Record<HappyAgentCloudCredential["kind"], string>> = {
+        api_key: words.apiKey,
+        aws_keys: words.awsKeys,
+        oauth: words.subscription,
+        oauth_token: words.setupToken,
+    };
+    return names[kind];
+}
 
 /** How each kind of credential signs in, as the accounts table names it. */
 const CLOUD_KIND_AUTH = {
@@ -3246,7 +3286,7 @@ function cloudConnectionTile(connection: HappyAgentCloudConnection): IconTilePro
 }
 
 function accountsText(count: number): string {
-    return count === 1 ? "1 account" : `${String(count)} accounts`;
+    return t().app.inference.accounts({ count });
 }
 
 /** A vendor's plan as the account's line names it: `pro` reads "Pro". */
@@ -3266,14 +3306,15 @@ function cloudAccountMenu(
             (credential.vendor === "claude-code" &&
                 (snapshot.signIns.has("claude") ||
                     (credential.imported !== undefined && snapshot.setupToken))));
+    const words = t().app.inference;
     return [
-        { kind: "item", id: "rename", label: "Rename", icon: "edit" },
+        { kind: "item", id: "rename", label: t().common.action.rename, icon: "edit" },
         ...(happyAgentCloudCredentialReplaceable(credential)
             ? [
                   {
                       kind: "item" as const,
                       id: "replace",
-                      label: credential.kind === "api_key" ? "Replace key" : "Replace token",
+                      label: credential.kind === "api_key" ? words.replaceKey : words.replaceToken,
                       icon: "lock" as const,
                   },
               ]
@@ -3283,7 +3324,7 @@ function cloudAccountMenu(
                   {
                       kind: "item" as const,
                       id: "connection",
-                      label: "Connection",
+                      label: words.connection,
                       icon: "globe" as const,
                   },
               ]
@@ -3293,13 +3334,19 @@ function cloudAccountMenu(
                   {
                       kind: "item" as const,
                       id: "reauth",
-                      label: credential.imported ? "Sign in directly" : "Sign in again",
+                      label: credential.imported ? words.signInDirectly : words.signInAgain,
                       icon: "repeat" as const,
                   },
               ]
             : []),
         { kind: "separator" },
-        { kind: "item", id: "remove", label: "Remove", icon: "trash", danger: true },
+        {
+            kind: "item",
+            id: "remove",
+            label: t().common.action.remove,
+            icon: "trash",
+            danger: true,
+        },
     ];
 }
 
@@ -3333,8 +3380,10 @@ function cloudAccount(
                   note:
                       credential.imported.warning ??
                       (credential.imported.computerName
-                          ? `Copied from ${credential.imported.computerName}. It may stop working; signing in directly is better.`
-                          : "Copied from a computer. It may stop working; signing in directly is better."),
+                          ? t().app.inference.copiedFrom({
+                                computer: credential.imported.computerName,
+                            })
+                          : t().app.inference.copiedFromComputer),
               }
             : {}),
         state: credential.state,
@@ -3414,12 +3463,12 @@ function cloudGroups(
         }
         groups.push({
             id: "team",
-            name: "Team",
+            name: t().app.inference.team,
             tile: { ionicon: "layers-outline", tone: "indigo" },
-            meta: cloudGroupMeta("Every agent on the team uses these", team),
+            meta: cloudGroupMeta(t().app.inference.teamMeta, team),
             now: sampled,
             sections,
-            empty: "No team accounts yet",
+            empty: t().app.inference.teamEmpty,
             ...(snapshot.teamAllowed ? { addTo: "team" as const } : {}),
         });
     }
@@ -3427,18 +3476,18 @@ function cloudGroups(
         const sections = sectionsOf(own);
         groups.push({
             id: "private",
-            name: "Personal",
+            name: t().app.inference.personal,
             tile: { ionicon: "person-outline", tone: "blue" },
-            meta: cloudGroupMeta("Only your agents use these", own),
+            meta: cloudGroupMeta(t().app.inference.personalMeta, own),
             now: own[0] ? now(own[0]) : sampled,
             sections,
-            empty: "You don't have any personal-only accounts set up",
+            empty: t().app.inference.personalEmpty,
             ...(snapshot.privateAllowed ? { addTo: "private" as const } : {}),
         });
     }
     // Every other member's own, as a manager reads them: read here, changed only by their owner.
     for (const member of snapshot.members) {
-        const name = names.get(member.userId) ?? "A member";
+        const name = names.get(member.userId) ?? t().app.payments.aMember;
         const sections = member.connections.flatMap((connection) =>
             cloudSections(
                 snapshot,
@@ -3453,10 +3502,10 @@ function cloudGroups(
             id: `private:${member.userId}`,
             name,
             tile: { ionicon: "person-outline", tone: "gray" },
-            meta: cloudGroupMeta(`Only ${name}'s agents use these`, member.connections),
+            meta: cloudGroupMeta(t().app.inference.memberMeta({ name }), member.connections),
             now: member.connections[0] ? now(member.connections[0]) : sampled,
             sections,
-            empty: `${name} has no accounts here yet`,
+            empty: t().app.inference.memberEmpty({ name }),
             persistent: true,
         });
     }
@@ -3509,8 +3558,8 @@ function cloudGroupMeta(whose: string, connections: readonly HappyAgentCloudConn
     return [
         whose,
         ...(count === 0 ? [] : [accountsText(count)]),
-        ...(signedOut > 0 ? [`${String(signedOut)} signed out`] : []),
-        ...(paused > 0 ? [`${String(paused)} paused`] : []),
+        ...(signedOut > 0 ? [t().app.inference.signedOutCount({ count: signedOut })] : []),
+        ...(paused > 0 ? [t().app.inference.pausedCount({ count: paused })] : []),
     ].join(" · ");
 }
 
@@ -3555,8 +3604,7 @@ function cloudSections(
                       pool: null,
                       accounts: [],
                       columns: [],
-                      accountsHidden:
-                          "Only those who manage the server's providers see its tokens.",
+                      accountsHidden: t().app.inference.accountsHidden,
                   },
               ];
     const vendors = [...new Set(credentials.map((credential) => credential.vendor))];
@@ -3666,8 +3714,10 @@ function providerDialogsProps(
             label: credential.label,
             meta:
                 credential.reason === "signin_missing"
-                    ? `${cloudVendorName(credential.vendor)} · Signed out`
-                    : `${cloudVendorName(credential.vendor)} · ${CLOUD_KIND_NAMES[credential.kind]}`,
+                    ? t().app.inference.vendorSignedOut({
+                          vendor: cloudVendorName(credential.vendor),
+                      })
+                    : `${cloudVendorName(credential.vendor)} · ${cloudKindName(credential.kind)}`,
             ...(happyAgentCloudCredentialReplaceable(credential)
                 ? { replaceWith: credential.kind === "api_key" ? "key" : "token" }
                 : {}),
@@ -3844,10 +3894,7 @@ function secretRows(secrets: readonly HappyAgentSecret[]): readonly HappyAgentSe
         environmentVariables: secret.environmentVariables,
         id: secret.id,
         managed: secret.managed,
-        updatedAt: new Intl.DateTimeFormat(undefined, {
-            dateStyle: "medium",
-            timeStyle: "short",
-        }).format(new Date(secret.updatedAt)),
+        updatedAt: formatDate(secret.updatedAt, { dateStyle: "medium", timeStyle: "short" }),
     }));
 }
 
@@ -3884,7 +3931,7 @@ function teamActivityProps(
                   const person = order.get(entry.userId)?.member;
                   return {
                       ...entry,
-                      name: person?.name ?? "Former member",
+                      name: person?.name ?? t().app.members.formerMember,
                       ...(person?.photo ? { imageUrl: person.photo.url } : {}),
                   };
               })
@@ -3915,8 +3962,8 @@ function teamActivityProps(
 function grantText(members: HappyAgentMembersSnapshot, grant: HappyAgentInviteGrant): string {
     const names = grant.teams.map((id) => members.teams.find((team) => team.id === id)?.name ?? id);
     return [
-        ...(grant.owner ? ["Owner"] : []),
-        ...(names.length > 0 ? [names.join(", ")] : grant.owner ? [] : ["Member"]),
+        ...(grant.owner ? [t().app.teams.owner] : []),
+        ...(names.length > 0 ? [formatList(names)] : grant.owner ? [] : [t().app.teams.member]),
     ].join(" · ");
 }
 
@@ -3946,7 +3993,7 @@ function memberTeamChoices(members: HappyAgentMembersSnapshot): HappyAgentTeamCh
                 color: team.color,
                 ...(team.image ? { imageUrl: team.image.url } : {}),
                 ...(team.description ? { detail: team.description } : {}),
-                ...(holds ? {} : { locked: "It gives what you don't hold." }),
+                ...(holds ? {} : { locked: t().app.members.teamLocked }),
             };
         });
 }
@@ -3956,39 +4003,39 @@ function ownerLockedOf(
     members: HappyAgentMembersSnapshot,
     member: HappyAgentMember,
 ): { ownerLocked?: string } {
-    if (!members.owner) return { ownerLocked: "Only an owner gives or takes the owner flag." };
+    if (!members.owner) return { ownerLocked: t().app.members.ownerFlagLocked };
     const owners = members.members.filter((entry) => entry.owner).length;
-    return member.owner && owners <= 1
-        ? { ownerLocked: "The server needs another owner first." }
-        : {};
+    return member.owner && owners <= 1 ? { ownerLocked: t().app.members.lastOwner } : {};
 }
 
 /** "Expires in 3 days", "Expires in 5 hours" or "Expires soon". */
 function expiresText(expiresAt: number): string {
     const hours = Math.floor((expiresAt - Date.now()) / 3_600_000);
-    if (hours >= 48) return `Expires in ${String(Math.floor(hours / 24))} days`;
-    if (hours >= 2) return `Expires in ${String(hours)} hours`;
-    return "Expires soon";
+    const words = t().app.members;
+    if (hours >= 48) return words.expiresInDays({ count: Math.floor(hours / 24) });
+    if (hours >= 2) return t().app.time.expiresInHours({ count: hours });
+    return words.expiresSoon;
 }
 
 /** "Nov 8". */
 function dayText(at: number): string {
-    return new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+    return formatDate(at, { month: "short", day: "numeric" });
 }
 
 /** "just now", "12 min ago", "5 hours ago", or the day for anything older. */
 function agoText(at: number): string {
     const minutes = Math.floor((Date.now() - at) / 60_000);
-    if (minutes < 1) return "just now";
-    if (minutes < 60) return `${String(minutes)} min ago`;
-    if (minutes < 120) return "an hour ago";
-    if (minutes < 24 * 60) return `${String(Math.floor(minutes / 60))} hours ago`;
-    return `on ${dayText(at)}`;
+    const words = t().app.members;
+    if (minutes < 1) return t().app.time.justNow;
+    if (minutes < 60) return t().app.time.minutesAgo({ count: minutes });
+    if (minutes < 120) return words.anHourAgo;
+    if (minutes < 24 * 60) return words.hoursAgo({ count: Math.floor(minutes / 60) });
+    return words.onDay({ day: dayText(at) });
 }
 
 /** A member's name by account, or a neutral word for someone no longer listed. */
 function memberNameOf(members: HappyAgentMembersSnapshot, accountId: string): string {
-    return members.members.find((member) => member.id === accountId)?.name ?? "Someone";
+    return members.members.find((member) => member.id === accountId)?.name ?? t().app.who.someone;
 }
 
 /** Whether an email went out too recently for the server to send it again. */
@@ -4007,28 +4054,29 @@ function inviteRow(
 ): HappyAgentInviteRow {
     const pending = invite.status === "pending";
     const waiting = pending && invite.type === "email" && inviteResendWaiting(invite);
+    const words = t().app.members;
     const uses =
         invite.type === "email"
             ? undefined
             : invite.maxUses !== null
-              ? `Used ${String(invite.uses)} of ${String(invite.maxUses)}`
+              ? words.usedOf({ count: invite.uses, max: invite.maxUses })
               : invite.uses === 0
                 ? undefined
-                : invite.uses === 1
-                  ? "Used once"
-                  : `Used ${String(invite.uses)} times`;
+                : words.usedTimes({ count: invite.uses });
     const joined =
         invite.type === "link" && invite.usedBy.length > 0
-            ? `Joined: ${invite.usedBy.map((id) => memberNameOf(members, id)).join(", ")}`
+            ? words.joinedBy({
+                  people: formatList(invite.usedBy.map((id) => memberNameOf(members, id))),
+              })
             : undefined;
     const progress = ((): readonly (string | undefined)[] => {
         switch (invite.status) {
             case "pending":
                 return [
                     invite.lastSentAt !== null && invite.delivery === "sent"
-                        ? `Sent ${agoText(invite.lastSentAt)}`
+                        ? words.sent({ when: agoText(invite.lastSentAt) })
                         : undefined,
-                    waiting ? "Resend in a minute" : undefined,
+                    waiting ? words.resendSoon : undefined,
                     uses,
                     joined,
                     expiresText(invite.expiresAt),
@@ -4036,18 +4084,20 @@ function inviteRow(
             case "accepted":
                 return [
                     invite.acceptedBy !== null
-                        ? `Accepted by ${memberNameOf(members, invite.acceptedBy)}`
-                        : "Accepted",
+                        ? words.acceptedBy({ name: memberNameOf(members, invite.acceptedBy) })
+                        : words.accepted,
                     invite.acceptedAt !== null ? dayText(invite.acceptedAt) : undefined,
                 ];
             case "revoked":
                 return [
-                    invite.revokedAt !== null ? `Revoked ${dayText(invite.revokedAt)}` : undefined,
+                    invite.revokedAt !== null
+                        ? words.revoked({ day: dayText(invite.revokedAt) })
+                        : undefined,
                     uses,
                     joined,
                 ];
             case "expired":
-                return [`Expired ${dayText(invite.expiresAt)}`, uses, joined];
+                return [words.expiredOn({ day: dayText(invite.expiresAt) }), uses, joined];
             case "exhausted":
                 return [uses, joined];
         }

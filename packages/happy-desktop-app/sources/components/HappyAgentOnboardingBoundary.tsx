@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
     happyAgentMobileConnectorStoreUnfollowed,
@@ -155,7 +156,7 @@ export function HappyAgentOnboardingBoundary(props: {
         direct: pairing ? props.store.mobile.direct : happyAgentMobileConnectorStoreUnfollowed,
         clock: props.clock,
         online: () => online,
-        ...(online ? {} : { unavailable: "Happy can't reach this Happy Agent right now." }),
+        ...(online ? {} : { unavailable: t().app.onboarding.unreachable }),
     });
     // A server with onboarding gates decides every step; the reader is in once
     // none is left on screen, and the server stays closed until then. A Happy
@@ -231,7 +232,10 @@ export function HappyAgentOnboardingBoundary(props: {
     if (!snapshot.flow?.current && (snapshot.covered || snapshot.flow))
         return (
             <SetupCover>
-                <SetupPage title="Finishing setup…" status={{ label: "", busy: true }} />
+                <SetupPage
+                    title={t().app.onboarding.finishingSetup}
+                    status={{ label: "", busy: true }}
+                />
             </SetupCover>
         );
     if (snapshot.flow) {
@@ -329,7 +333,10 @@ export function HappyAgentOnboardingBoundary(props: {
                 return { kind: "happy-mobile-pairing" };
             case "configured":
             case "skipped":
-                return { kind: "checking", message: snapshot.error ?? "Finishing setup…" };
+                return {
+                    kind: "checking",
+                    message: snapshot.error ?? t().app.onboarding.finishingSetup,
+                };
         }
     })();
     return (

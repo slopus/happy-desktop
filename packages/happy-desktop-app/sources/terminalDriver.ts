@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { Duplex } from "node:stream";
 import {
     RemoteTerminalProtocolClient,
@@ -249,7 +250,7 @@ class GhosttyTerminalDriver implements TerminalDriver {
         this.protocol = undefined;
         this.connected = false;
         this.replica.statusUpdate("disconnected");
-        this.replica.error(error instanceof Error ? error.message : "The terminal failed.");
+        this.replica.error(error instanceof Error ? error.message : t().app.terminal.failed);
         this.scheduleReconnect();
     }
 

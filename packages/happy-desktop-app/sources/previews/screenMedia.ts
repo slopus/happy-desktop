@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Duration } from "@moq/clock";
 import * as Catalog from "@moq/hang/catalog";
 import * as Container from "@moq/hang/container";
@@ -285,7 +286,7 @@ function containedRect(
 /** Opens a screen preview's media for one viewer session. */
 export const screenMediaOpen: HappyPreviewScreenMediaOpen = async (session, handlers, signal) => {
     if (typeof VideoDecoder === "undefined")
-        throw new UserError("This app cannot decode the stream's video.", "unsupported");
+        throw new UserError(t().app.stream.cannotDecode, "unsupported");
     const cleanups: (() => void)[] = [];
     let closed = false;
     const close = (): void => {
@@ -307,15 +308,15 @@ export const screenMediaOpen: HappyPreviewScreenMediaOpen = async (session, hand
 
     try {
         const mediaKey = await callFrameKeyImport(session.media.key).catch((error: unknown) => {
-            throw new UserError("The stream's media key is not valid.", "key", error);
+            throw new UserError(t().app.stream.mediaKeyInvalid, "key", error);
         });
         const inputKey =
             session.control === null
                 ? undefined
                 : await callFrameKeyImport(session.control.inputKey).catch((error: unknown) => {
-                      throw new UserError("The stream's input key is not valid.", "key", error);
+                      throw new UserError(t().app.stream.inputKeyInvalid, "key", error);
                   });
-        if (signal.aborted) throw new UserError("The stream was closed.", "aborted");
+        if (signal.aborted) throw new UserError(t().app.stream.closed, "aborted");
 
         const hostKeys = new Map<string, Promise<CryptoKey>>();
         const hostKeyOf = (track: string): Promise<CryptoKey> => {
@@ -379,9 +380,7 @@ export const screenMediaOpen: HappyPreviewScreenMediaOpen = async (session, hand
             connection.error.watch((error) => {
                 if (!error || closed) return;
                 refused = true;
-                handlers.relayRefused(
-                    new UserError("The stream's connection was refused.", "connection", error),
-                );
+                handlers.relayRefused(new UserError(t().app.stream.refused, "connection", error));
             }),
         );
 
@@ -772,7 +771,7 @@ export const screenMediaOpen: HappyPreviewScreenMediaOpen = async (session, hand
         });
         cleanups.push(() => void audioContext.close().catch(() => undefined));
         await audioContext.audioWorklet.addModule(workletUrl);
-        if (signal.aborted) throw new UserError("The stream was closed.", "aborted");
+        if (signal.aborted) throw new UserError(t().app.stream.closed, "aborted");
         const playback = new AudioWorkletNode(audioContext, "happy-screen-playback", {
             numberOfInputs: 0,
             numberOfOutputs: 1,
@@ -955,10 +954,7 @@ export const screenMediaOpen: HappyPreviewScreenMediaOpen = async (session, hand
                             if (fit) layerSwitch(fit);
                             else
                                 handlers.failed(
-                                    new UserError(
-                                        "The stream offers no video this app can play.",
-                                        "unsupported",
-                                    ),
+                                    new UserError(t().app.stream.noPlayableVideo, "unsupported"),
                                 );
                         }
                         if (previous?.audio?.track !== catalog.audio?.track) audioApply();
@@ -1491,6 +1487,6 @@ export const screenMediaOpen: HappyPreviewScreenMediaOpen = async (session, hand
         close();
         throw error instanceof UserError
             ? error
-            : new UserError("The stream could not be opened.", "media", error);
+            : new UserError(t().app.stream.notOpened, "media", error);
     }
 };

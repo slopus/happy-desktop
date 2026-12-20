@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import {
     happyAgentShareSpaceItem,
@@ -31,10 +32,10 @@ export function openedSpaceSections(navigation: SpaceNavigation): SidebarSection
     return [
         {
             id: "opened-spaces",
-            label: "Spaces",
+            label: t().app.spaces.spaces,
             acceptsDrops: false,
             items: navigation.opened.map(({ spaceId }) => {
-                const label = navigation.titles.get(spaceId) || "Space";
+                const label = navigation.titles.get(spaceId) || t().app.spaces.space;
                 return {
                     id: spaceRowId(spaceId),
                     label,
@@ -44,7 +45,7 @@ export function openedSpaceSections(navigation: SpaceNavigation): SidebarSection
                     reorderable: false,
                     action: {
                         icon: "close",
-                        label: `Remove ${label} from sidebar`,
+                        label: t().app.spaces.remove({ name: label }),
                         reveal: "hover",
                     },
                 };
@@ -202,7 +203,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                     {link ? (
                         <CopyButton
                             glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
-                            label="Copy Space link"
+                            label={t().app.spaces.copyLink}
                             text={link}
                         />
                     ) : null}
@@ -216,7 +217,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                             size="small"
                             variant="ghost"
                         >
-                            Share…
+                            {t().app.sidebar.share}
                         </Button>
                     ) : null}
                 </>

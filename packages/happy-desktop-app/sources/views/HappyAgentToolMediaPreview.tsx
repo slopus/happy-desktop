@@ -1,3 +1,4 @@
+import { formatNumber, t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import type { ConversationMediaItem, HappyAgentToolMediaDocumentStore } from "happy-desktop-state";
 import { FilePreview, filePreviewKind, type FilePreviewContent } from "happy-desktop-ui";
@@ -90,7 +91,7 @@ export function HappyAgentToolMediaPreview(props: {
     return (
         <FilePreview
             key={item.url}
-            closeLabel="Close preview"
+            closeLabel={t().app.preview.closePreview}
             content={content}
             {...(item.width !== undefined && item.height !== undefined
                 ? { dimensions: `${String(item.width)} × ${String(item.height)}` }
@@ -107,7 +108,9 @@ export function HappyAgentToolMediaPreview(props: {
 
 /** A byte count as a person reads it. */
 export function fileSizeFormat(size: number): string {
-    if (size < 1024) return `${String(size)} B`;
-    if (size < 1024 * 1024) return `${String(Math.round(size / 102.4) / 10)} KB`;
-    return `${String(Math.round(size / (102.4 * 1024)) / 10)} MB`;
+    const words = t().app.size;
+    const number = (value: number) => formatNumber(value, { useGrouping: false });
+    if (size < 1024) return words.bytes({ size: number(size) });
+    if (size < 1024 * 1024) return words.kilobytes({ size: number(Math.round(size / 102.4) / 10) });
+    return words.megabytes({ size: number(Math.round(size / (102.4 * 1024)) / 10) });
 }

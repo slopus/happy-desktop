@@ -1026,7 +1026,7 @@ function desktopRemoteWaitlisted(directory: HappyAgentDirectorySnapshot): boolea
 function desktopWelcomeWayCloud(waitlisted: boolean) {
     return {
         ...happyAgentWelcomeWayCloud,
-        ...(waitlisted ? { tag: happyAgentWelcomeWayCloudWaitlistedTag } : {}),
+        ...(waitlisted ? { tag: happyAgentWelcomeWayCloudWaitlistedTag() } : {}),
     };
 }
 
@@ -1183,7 +1183,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
                     {...(cloudConnect
                         ? {
                               ways: {
-                                  label: happyAgentWelcomeWaysLabel,
+                                  label: happyAgentWelcomeWaysLabel(),
                                   status: setupProgress.status,
                                   ways: [
                                       {
@@ -2087,7 +2087,7 @@ function DesktopWays(props: {
             menu={<OnboardingMore onExternalOpen={props.externalOpen} />}
             slides={happyAgentWelcomeSlides}
             ways={{
-                label: happyAgentWelcomeWaysLabel,
+                label: happyAgentWelcomeWaysLabel(),
                 status: localSetUp ? null : setupProgress.status,
                 ways: [
                     {

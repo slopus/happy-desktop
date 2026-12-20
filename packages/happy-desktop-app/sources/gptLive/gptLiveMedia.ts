@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { UserError, type GptLiveOutputLevels } from "happy-desktop-state";
 
 /** Browser-only media. Provider credentials and provider control events never enter here. */
@@ -105,13 +106,13 @@ export async function gptLiveMediaOpen(
             .catch((error: unknown) => {
                 if (error instanceof DOMException && error.name === "NotAllowedError")
                     throw new UserError(
-                        "Microphone access was denied.",
+                        t().app.voice.microphoneDenied,
                         "microphonePermission",
                         error,
                     );
                 if (error instanceof DOMException && error.name === "NotFoundError")
                     throw new UserError(
-                        "No microphone is available.",
+                        t().app.voice.microphoneNone,
                         "microphonePermission",
                         error,
                     );
@@ -136,11 +137,7 @@ export async function gptLiveMediaOpen(
                 context.createMediaStreamSource(received).connect(analyser);
                 meter = { context, analyser, bins: new Uint8Array(analyser.frequencyBinCount) };
             }
-            void output
-                .play()
-                .catch(() =>
-                    fail("Voice audio could not play. Check your audio output permissions."),
-                );
+            void output.play().catch(() => fail(t().app.voice.audioNotPlayed));
         };
         peer.onconnectionstatechange = () => {
             if (peer?.connectionState === "connected") readyResolve();
@@ -149,14 +146,11 @@ export async function gptLiveMediaOpen(
                 peer?.connectionState === "disconnected" ||
                 peer?.connectionState === "closed"
             ) {
-                fail("The voice media connection ended. Start a new call to reconnect.");
+                fail(t().app.voice.mediaEnded);
             }
         };
         for (const track of stream.getAudioTracks()) {
-            track.onended = () =>
-                fail(
-                    "Microphone access ended. Start a new call when your microphone is available.",
-                );
+            track.onended = () => fail(t().app.voice.microphoneEnded);
             peer.addTrack(track, stream);
         }
         // GPT-Live WebRTC requires this ordered channel before offer creation.

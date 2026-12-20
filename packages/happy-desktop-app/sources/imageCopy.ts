@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 /**
  * Puts one picture on the clipboard as a PNG.
  *
@@ -15,7 +16,7 @@ export async function imageCopy(url: string): Promise<void> {
 async function imagePng(url: string): Promise<Blob> {
     const response = await fetch(url);
     if (!response.ok)
-        throw new Error(`The image could not be copied (${String(response.status)}).`);
+        throw new Error(t().app.imageCopy.failedStatus({ status: String(response.status) }));
     const blob = await response.blob();
     if (blob.type === "image/png") return blob;
     const source = URL.createObjectURL(blob);
@@ -24,17 +25,16 @@ async function imagePng(url: string): Promise<Blob> {
         image.src = source;
         await image.decode();
         if (image.naturalWidth === 0 || image.naturalHeight === 0)
-            throw new Error("The image has no size to copy.");
+            throw new Error(t().app.imageCopy.noSize);
         const canvas = document.createElement("canvas");
         canvas.width = image.naturalWidth;
         canvas.height = image.naturalHeight;
         const context = canvas.getContext("2d");
-        if (!context) throw new Error("The image could not be drawn for copying.");
+        if (!context) throw new Error(t().app.imageCopy.notDrawn);
         context.drawImage(image, 0, 0);
         return await new Promise<Blob>((resolve, reject) =>
             canvas.toBlob(
-                (png) =>
-                    png ? resolve(png) : reject(new Error("The image could not be encoded.")),
+                (png) => (png ? resolve(png) : reject(new Error(t().app.imageCopy.notEncoded))),
                 "image/png",
             ),
         );

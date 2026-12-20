@@ -1,3 +1,4 @@
+import { formatNumber, t } from "happy-desktop-i18n";
 import type {
     HappyAgentArtifactTitlesSnapshot,
     HappyAgentArtifactType,
@@ -6,19 +7,23 @@ import type {
 } from "happy-desktop-state";
 import type { ChatAttachmentPreview, ChatAttachmentRow, IconName } from "happy-desktop-ui";
 
-const ARTIFACT_KINDS: Record<HappyAgentArtifactType, string> = {
-    markdown: "Markdown",
-    html: "HTML",
-    image: "Image",
-    image_series: "Images",
-    video: "Video",
-    document: "Document",
-    rich_document: "Document",
-    todo: "Todo list",
-    calendar: "Calendar",
-    gen_ui: "Card",
-    unknown: "Artifact",
-};
+function artifactKind(type: HappyAgentArtifactType): string {
+    const words = t().app.attachments;
+    const kinds: Record<HappyAgentArtifactType, string> = {
+        markdown: words.markdown,
+        html: "HTML",
+        image: words.image,
+        image_series: words.images,
+        video: words.video,
+        document: words.document,
+        rich_document: words.document,
+        todo: words.todo,
+        calendar: words.calendar,
+        gen_ui: words.card,
+        unknown: words.artifact,
+    };
+    return kinds[type];
+}
 
 const ARTIFACT_ICONS: Record<HappyAgentArtifactType, IconName> = {
     markdown: "doc",
@@ -38,7 +43,9 @@ const ARTIFACT_ICONS: Record<HappyAgentArtifactType, IconName> = {
 function fileKindOf(name: string): string {
     const dot = name.lastIndexOf(".");
     const extension = dot > 0 ? name.slice(dot + 1) : "";
-    return extension.length > 0 && extension.length <= 5 ? extension.toUpperCase() : "File";
+    return extension.length > 0 && extension.length <= 5
+        ? extension.toUpperCase()
+        : t().app.attachments.file;
 }
 
 function fileIconOf(name: string): IconName {
@@ -53,9 +60,18 @@ function picture(url: string, thumbhash: string | null | undefined): ChatAttachm
 
 function sizeText(bytes: number | undefined): string | undefined {
     if (bytes === undefined || bytes <= 0) return undefined;
-    if (bytes < 1024) return `${String(bytes)} B`;
-    if (bytes < 1024 * 1024) return `${String(Math.round(bytes / 1024))} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    const words = t().app.size;
+    if (bytes < 1024) return words.bytes({ size: formatNumber(bytes) });
+    if (bytes < 1024 * 1024)
+        return words.kilobytes({
+            size: formatNumber(Math.round(bytes / 1024), { useGrouping: false }),
+        });
+    return words.megabytes({
+        size: formatNumber(bytes / (1024 * 1024), {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+        }),
+    });
 }
 
 /**
@@ -81,8 +97,10 @@ export function messagingItemRows(input: {
             const cover = read?.type === "ready" ? read.cover : null;
             rows.push({
                 id: item.id,
-                title: (read?.type === "ready" ? read.title.trim() : "") || "Untitled artifact",
-                kind: ARTIFACT_KINDS[type],
+                title:
+                    (read?.type === "ready" ? read.title.trim() : "") ||
+                    t().app.attachments.untitledArtifact,
+                kind: artifactKind(type),
                 preview: cover
                     ? picture(cover.preview?.url ?? cover.url, cover.thumbhash)
                     : { type: "icon", icon: ARTIFACT_ICONS[type] },

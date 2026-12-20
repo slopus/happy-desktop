@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { GptLiveControlSocket, GptLiveControlSocketHandlers } from "happy-desktop-state";
 
 /** The browser transports text; the state runtime validates the daemon's closed control contract. */
@@ -30,12 +31,12 @@ export function gptLiveBrowserTransport(
     socket.onmessage = (event: MessageEvent<unknown>) => {
         if (stopped) return;
         if (typeof event.data !== "string") {
-            fail("Voice control sent an unsupported binary frame.");
+            fail(t().app.voice.unsupportedFrame);
             return;
         }
         handlers.messageReceived(event.data);
     };
-    socket.onerror = () => fail("Voice control could not connect. Start a new call to reconnect.");
+    socket.onerror = () => fail(t().app.voice.controlNotConnected);
     socket.onclose = () => {
         if (stopped) return;
         stopped = true;

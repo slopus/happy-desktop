@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     HAPPY_AGENT_SIDEBAR_LIMITS,
     happyAgentSidebarWidgetAccepts,
@@ -51,13 +52,15 @@ export function sidebarLayoutEntriesShared(
         if (!block || !row) continue;
         const mark = {
             icon: "users" as const,
-            label: `Shared by ${nameOf(share.byUserId)}`,
+            label: t().app.sidebar.sharedBy({ name: nameOf(share.byUserId) }),
             ...(share.message ? { detail: share.message } : {}),
         };
         blocks.set(key, [
             {
                 ...row,
-                ...(share.new ? { unread: true, tag: "New", mark } : { mark: row.mark ?? mark }),
+                ...(share.new
+                    ? { unread: true, tag: t().app.sidebar.new, mark }
+                    : { mark: row.mark ?? mark }),
             },
             ...block.slice(1),
         ]);
@@ -96,9 +99,6 @@ export function sidebarLayoutBlocksOf(items: readonly SidebarItem[]): SidebarIte
     return blocks;
 }
 
-/** The control every entry of the layout wears: it leaves the sidebar, and nothing else. */
-export const SIDEBAR_LAYOUT_REMOVE_LABEL = "Remove from sidebar";
-
 /**
  * A row as it stands in the layout: draggable everywhere, and its control the
  * one that takes it out of the sidebar. Leaving a thread, discarding a draft
@@ -109,7 +109,7 @@ function rowArranged(item: SidebarItem): SidebarItem {
     const { reorderable: _fixed, ...rest } = item;
     return {
         ...rest,
-        action: { icon: "close", label: SIDEBAR_LAYOUT_REMOVE_LABEL, reveal: "hover" },
+        action: { icon: "close", label: t().app.sidebar.remove, reveal: "hover" },
     };
 }
 
@@ -231,21 +231,28 @@ export function sidebarLayoutMenuItems(
     return [
         ...(shareable
             ? ([
-                  { kind: "item", id: SIDEBAR_LAYOUT_MENU_SHARE, label: "Share…", icon: "users" },
+                  {
+                      kind: "item",
+                      id: SIDEBAR_LAYOUT_MENU_SHARE,
+                      label: t().app.sidebar.share,
+                      icon: "users",
+                  },
                   { kind: "separator" },
               ] as const)
             : []),
         ...(widget
-            ? ([{ kind: "item", id: MENU_UNPIN, label: "Unpin", icon: "pin" }] as const)
+            ? ([
+                  { kind: "item", id: MENU_UNPIN, label: t().app.sidebar.unpin, icon: "pin" },
+              ] as const)
             : ([
-                  { kind: "item", id: MENU_PIN, label: "Pin", icon: "pin" },
-                  { kind: "item", id: MENU_PIN_ICON, label: "Pin as icon", icon: "pin" },
+                  { kind: "item", id: MENU_PIN, label: t().app.sidebar.pin, icon: "pin" },
+                  { kind: "item", id: MENU_PIN_ICON, label: t().app.sidebar.pinIcon, icon: "pin" },
                   ...(avatarPinnable
                       ? ([
                             {
                                 kind: "item",
                                 id: MENU_PIN_AVATAR,
-                                label: "Pin as large avatar",
+                                label: t().app.sidebar.pinAvatar,
                                 icon: "pin",
                             },
                         ] as const)
@@ -258,7 +265,7 @@ export function sidebarLayoutMenuItems(
                   {
                       kind: "item",
                       id: SIDEBAR_LAYOUT_MENU_REMOVE,
-                      label: "Remove from sidebar",
+                      label: t().app.sidebar.remove,
                       icon: "close",
                   },
               ] as const)
@@ -293,19 +300,19 @@ export const SPACE_MENU_REMOVE = "space:remove";
 /** The shown space's own menu: the widgets it can add, and removing it. */
 export function sidebarLayoutSpaceMenuItems(layout: HappyAgentSidebarLayoutSnapshot): MenuItem[] {
     return [
-        { kind: "item", id: SPACE_MENU_LIST_ADD, label: "Add pinned list", icon: "list" },
-        { kind: "item", id: SPACE_MENU_ICONS_ADD, label: "Add pinned icons", icon: "pin" },
+        { kind: "item", id: SPACE_MENU_LIST_ADD, label: t().app.sidebar.addList, icon: "list" },
+        { kind: "item", id: SPACE_MENU_ICONS_ADD, label: t().app.sidebar.addIcons, icon: "pin" },
         {
             kind: "item",
             id: SPACE_MENU_AVATARS_ADD,
-            label: "Add large bot avatars",
+            label: t().app.sidebar.addAvatars,
             icon: "pin",
         },
         { kind: "separator" },
         {
             kind: "item",
             id: SPACE_MENU_REMOVE,
-            label: "Delete space",
+            label: t().app.sidebar.deleteSpace,
             danger: true,
             disabled: layout.spaces.length <= 1,
         },
