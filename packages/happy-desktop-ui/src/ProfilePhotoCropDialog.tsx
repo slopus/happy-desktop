@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Banner } from "./Banner";
 import { Box } from "./Box";
@@ -187,7 +188,7 @@ export function ProfilePhotoCropDialog(props: ProfilePhotoCropDialogProps) {
                                 onClick={props.onCancel}
                                 variant="ghost"
                             >
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button
                                 data-testid="photo-crop-confirm"
@@ -195,26 +196,26 @@ export function ProfilePhotoCropDialog(props: ProfilePhotoCropDialogProps) {
                                 onClick={confirm}
                                 variant="primary"
                             >
-                                Save photo
+                                {t().onboarding.photoCrop.save}
                             </Button>
                         </>
                     }
                     size="small"
-                    title="Crop photo"
+                    title={t().onboarding.photoCrop.title}
                 >
                     <Box className="happy-photo-crop">
                         {props.error ? (
                             <Banner
                                 data-testid="photo-crop-error"
                                 tone="danger"
-                                title="Photo not changed"
+                                title={t().onboarding.photoCrop.notChanged}
                             >
                                 {props.error}
                             </Banner>
                         ) : null}
                         <div
-                            aria-label="Photo crop. Drag or use the arrow keys to move the photo, and plus or minus to zoom."
-                            aria-roledescription="crop area"
+                            aria-label={t().onboarding.photoCrop.stageLabel}
+                            aria-roledescription={t().onboarding.photoCrop.stageRole}
                             className="happy-photo-crop__stage"
                             data-happy-desktop-ui="photo-crop-stage"
                             data-testid="photo-crop-stage"
@@ -259,7 +260,7 @@ export function ProfilePhotoCropDialog(props: ProfilePhotoCropDialogProps) {
                         <Box className="happy-photo-crop__zoom">
                             <Icon name="image" size={14} />
                             <input
-                                aria-label="Zoom"
+                                aria-label={t().onboarding.photoCrop.zoom}
                                 className="happy-photo-crop__slider"
                                 data-happy-desktop-ui="photo-crop-zoom"
                                 data-testid="photo-crop-zoom"

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { TextField } from "./TextField";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
@@ -29,7 +30,7 @@ export function CloudHandleField(props: CloudHandleFieldProps) {
     return (
         <>
             <TextField
-                aria-label="Server handle"
+                aria-label={t().onboarding.cloudHandleField.label}
                 autoFocus={props.autoFocus}
                 className="happy-cloud-connect__handle"
                 disabled={props.disabled}
@@ -37,6 +38,7 @@ export function CloudHandleField(props: CloudHandleFieldProps) {
                 leadingText="@"
                 onSubmit={props.onSubmit}
                 onValueChange={props.onValueChange}
+                // eslint-disable-next-line happy-i18n/no-raw-text -- an example handle, a lowercase identifier in every language.
                 placeholder="acme"
                 readOnly={props.readOnly}
                 size="large"
@@ -44,7 +46,7 @@ export function CloudHandleField(props: CloudHandleFieldProps) {
                     ? {
                           trailing: (
                               <span className="happy-cloud-connect__handle-secured">
-                                  Secured
+                                  {t().onboarding.cloudHandleField.secured}
                                   <Ionicon name="checkmark-circle" size={20} />
                               </span>
                           ),

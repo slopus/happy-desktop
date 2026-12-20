@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { AvatarPlaceholder } from "./AvatarPlaceholder";
 import type { ImageCropRegion } from "./imageCrop";
 import { OnboardingHelp } from "./OnboardingHelp";
@@ -68,6 +69,7 @@ const AVATAR_SIDE = 120;
 export function ProfileSetupScreen(props: ProfileSetupScreenProps) {
     const blocked = props.busy || props.loading === true;
     const name = props.name.trim();
+    const words = t().onboarding.profileSetup;
     const create = () => {
         if (!blocked && name) props.onCreate();
     };
@@ -76,22 +78,20 @@ export function ProfileSetupScreen(props: ProfileSetupScreenProps) {
             action={{
                 busy: props.busy,
                 disabled: !name || props.loading === true,
-                label: "Continue",
+                label: t().common.action.continue,
                 onSelect: create,
             }}
             backdrop={{ appearance: props.appearance, kind: "sky" }}
             className="happy-profile-setup"
             copy={
-                props.serverLabel
-                    ? `This is how your team and agents see you on ${props.serverLabel}.`
-                    : "This is how your team and agents see you."
+                props.serverLabel ? words.copyOnServer({ server: props.serverLabel }) : words.copy
             }
             data-testid="profile-setup-screen"
             help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
             // Centred like the Happy Cloud pages that lead here, so the form
             // sits in the middle of the window rather than under its centre line.
             placement="centered"
-            title="Create your profile"
+            title={words.title}
             transitionKey="profile-setup"
         >
             <ProfileSetupForm {...props} onSubmit={create} />
@@ -197,14 +197,14 @@ function ProfileSetupName(props: ProfileSetupFormProps) {
     return (
         <>
             <TextField
-                aria-label="Name"
+                aria-label={t().common.word.name}
                 autoFocus
                 className="happy-profile-setup__name"
                 disabled={props.busy}
                 fullWidth
                 onSubmit={props.onSubmit}
                 onValueChange={props.onNameChange}
-                placeholder="Your name"
+                placeholder={t().onboarding.profileSetup.namePlaceholder}
                 size="large"
                 value={props.name}
             />

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { HappyAgentPluginImage } from "happy-desktop-state";
 import { useId } from "react";
 import { AssistantMark } from "./AssistantMark";
@@ -43,19 +44,22 @@ export type CloudOnboardingProviderRow = (
     readonly found?: readonly CloudOnboardingDiscoveredItem[];
 };
 
-const ROWS: Readonly<
+function rows(): Readonly<
     Record<CloudOnboardingProvider, { readonly name: string; readonly offer: string }>
-> = {
-    chatgpt: { name: "ChatGPT", offer: "ChatGPT plan or OpenAI API key" },
-    claude: { name: "Claude", offer: "Claude plan or Anthropic API key" },
-    xai: { name: "xAI", offer: "xAI API key for Grok" },
-    bedrock: { name: "Amazon Bedrock", offer: "AWS credentials" },
-    custom: { name: "Custom endpoint", offer: "OpenAI-compatible server" },
-};
+> {
+    const words = t().onboarding.providerRows;
+    return {
+        chatgpt: { name: "ChatGPT", offer: words.chatGptOffer },
+        claude: { name: "Claude", offer: words.claudeOffer },
+        xai: { name: "xAI", offer: words.xaiOffer },
+        bedrock: { name: "Amazon Bedrock", offer: words.bedrockOffer },
+        custom: { name: words.custom, offer: words.customOffer },
+    };
+}
 
 /** The provider's name, as its row and its dialog say it. */
 export function cloudOnboardingProviderName(provider: CloudOnboardingProvider): string {
-    return ROWS[provider].name;
+    return rows()[provider].name;
 }
 
 /** A provider's mark: the vendor's own where there is one, a glyph otherwise. */
@@ -85,9 +89,12 @@ function Account(props: {
 }) {
     const { label, detail, removal } = props.account;
     const suggestion = removal?.kind === "suggestion";
+    const words = t().onboarding.providerRows;
     const action = suggestion
-        ? `Skip importing ${label}`
-        : `Remove ${label} from ${removal?.kind === "team" ? "the team" : "Happy Cloud"}`;
+        ? words.skipImporting({ label })
+        : removal?.kind === "team"
+          ? words.removeFromTeam({ label })
+          : words.removeFromCloud({ label });
     return (
         <div
             className="happy-cloud-provider-account"
@@ -128,6 +135,8 @@ export function CloudOnboardingProviderRows(props: {
 }) {
     const list = props.layout === "list";
     const descriptionPrefix = useId();
+    const words = t().onboarding.providerRows;
+    const providers = rows();
     return (
         <div
             className="happy-cloud-provider-rows"
@@ -135,7 +144,7 @@ export function CloudOnboardingProviderRows(props: {
             data-layout={list ? "list" : undefined}
         >
             {props.rows.map((row) => {
-                const known = row.id === "plugin" ? row : ROWS[row.id];
+                const known = row.id === "plugin" ? row : providers[row.id];
                 const id = row.id === "plugin" ? row.providerId : row.id;
                 const count = row.accounts.filter(
                     (account) => account.removal?.kind !== "suggestion",
@@ -149,7 +158,11 @@ export function CloudOnboardingProviderRows(props: {
                     ),
                 );
                 const action =
-                    row.id === "plugin" ? "Choose models" : connected ? "Add another" : "Connect";
+                    row.id === "plugin"
+                        ? words.chooseModels
+                        : connected
+                          ? words.addAnother
+                          : t().common.action.connect;
                 const line =
                     list && connected
                         ? accountCount(row.accounts.length)
@@ -160,7 +173,7 @@ export function CloudOnboardingProviderRows(props: {
                             aria-describedby={descriptionId}
                             aria-label={
                                 connected && !list
-                                    ? `Add another ${known.name} account`
+                                    ? words.addAnotherNamed({ name: known.name })
                                     : known.name
                             }
                             className="happy-cloud-provider-row"
@@ -191,7 +204,7 @@ export function CloudOnboardingProviderRows(props: {
                                 </span>
                                 {connected && !list ? (
                                     <span className="happy-visually-hidden">
-                                        {accountCount(count)} connected
+                                        {words.connectedCount({ count })}
                                     </span>
                                 ) : null}
                             </span>
@@ -241,7 +254,7 @@ export function CloudOnboardingProviderRows(props: {
 }
 
 function accountCount(count: number): string {
-    return count === 1 ? "1 account" : `${String(count)} accounts`;
+    return t().onboarding.providerRows.accounts({ count });
 }
 
 /** Where a finding on this computer stands, and what its row offers. */
@@ -276,30 +289,31 @@ function DiscoveredEnd(props: {
     onErrorOpen?: (id: string) => void;
 }) {
     const { state, label } = props.item;
+    const words = t().onboarding.providerRows;
     switch (state.kind) {
         case "checking":
-            return <span className="happy-cloud-discovered__status">Checking…</span>;
+            return <span className="happy-cloud-discovered__status">{words.checking}</span>;
         case "importing":
             return (
                 <span className="happy-cloud-discovered__status" role="status">
-                    <Spinner label={`Importing ${label}`} size={14} /> Importing…
+                    <Spinner label={words.importingNamed({ label })} size={14} /> {words.importing}
                 </span>
             );
         case "imported":
             return (
                 <span className="happy-cloud-discovered__status">
-                    <Icon name="check" size={14} /> Imported
+                    <Icon name="check" size={14} /> {words.imported}
                 </span>
             );
         case "duplicate":
-            return <span className="happy-cloud-discovered__status">Already added</span>;
+            return <span className="happy-cloud-discovered__status">{words.alreadyAdded}</span>;
         case "connected":
             return null;
         case "failed":
             return (
                 <button
                     aria-haspopup="dialog"
-                    aria-label={`Why ${label} couldn’t be imported`}
+                    aria-label={words.whyFailed({ label })}
                     className="happy-cloud-discovered__error"
                     data-happy-desktop-ui="cloud-onboarding-found-error"
                     onClick={() => props.onErrorOpen?.(props.item.id)}
@@ -307,19 +321,19 @@ function DiscoveredEnd(props: {
                     type="button"
                 >
                     <Icon name="alert" size={14} />
-                    Error
+                    {words.error}
                 </button>
             );
         case "ready":
             return (
                 <Button
-                    aria-label={`Import ${label}`}
+                    aria-label={words.importNamed({ label })}
                     disabled={state.busy}
                     onClick={state.onImport}
                     size="small"
                     variant="secondary"
                 >
-                    Import
+                    {words.import}
                 </Button>
             );
     }
@@ -372,9 +386,6 @@ export type CloudOnboardingDiscover =
       }
     | { readonly kind: "importing" };
 
-/** What the reader presses to have this computer looked at. */
-export const CLOUD_ONBOARDING_DISCOVER_LABEL = "Find AI sign-ins on this computer";
-
 /** One width for the control whatever it says, so it holds still as it changes. */
 const DISCOVER_WIDTH = 280;
 
@@ -383,16 +394,17 @@ export function CloudOnboardingDiscoverControl(props: {
     readonly discover: CloudOnboardingDiscover | undefined;
 }) {
     const discover = props.discover;
+    const words = t().onboarding.providerRows;
     return (
         <span className="happy-cloud-discover" data-happy-desktop-ui="cloud-onboarding-discover">
             {discover === undefined ? null : discover.kind === "ask" ? (
                 discover.none ? (
                     <>
                         <span className="happy-cloud-discover__none" role="status">
-                            Nothing to import on this computer.
+                            {words.nothingToImport}
                         </span>
                         <Button onClick={discover.onSearch} size="small" variant="ghost">
-                            Look again
+                            {words.lookAgain}
                         </Button>
                     </>
                 ) : (
@@ -402,12 +414,12 @@ export function CloudOnboardingDiscoverControl(props: {
                         variant="secondary"
                         width={DISCOVER_WIDTH}
                     >
-                        {CLOUD_ONBOARDING_DISCOVER_LABEL}
+                        {words.discover}
                     </Button>
                 )
             ) : discover.kind === "searching" ? (
                 <Button icon="search" loading variant="secondary" width={DISCOVER_WIDTH}>
-                    Looking on this computer…
+                    {words.looking}
                 </Button>
             ) : discover.kind === "found" ? (
                 <Button
@@ -417,11 +429,11 @@ export function CloudOnboardingDiscoverControl(props: {
                     variant="secondary"
                     width={DISCOVER_WIDTH}
                 >
-                    Import all AI sign-ins
+                    {words.importAll}
                 </Button>
             ) : (
                 <Button icon="download" loading variant="secondary" width={DISCOVER_WIDTH}>
-                    Importing…
+                    {words.importing}
                 </Button>
             )}
         </span>

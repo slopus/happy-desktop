@@ -1,8 +1,10 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { AssistantMark } from "./AssistantMark";
 import type { CloudOnboardingProviderDialogProps } from "./CloudOnboardingProviderDialog";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icon";
+import { messageParts } from "./messageParts";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
 import { Switch } from "./Switch";
 
@@ -23,19 +25,16 @@ export function chatGptDeviceSetupShown(dialog: CloudOnboardingProviderDialogPro
 
 /** The hash can land at the top of Security. Show the whole path and the exact label. */
 function SecurityExample() {
+    const words = t().onboarding.chatGptDevice;
     return (
-        <div
-            className="happy-device-setup__example"
-            role="img"
-            aria-label="Example of the device code sign-in setting turned on in ChatGPT"
-        >
+        <div className="happy-device-setup__example" role="img" aria-label={words.exampleLabel}>
             <div className="happy-device-setup__path">
                 <AssistantMark name="openai" size={16} /> ChatGPT
-                <Icon name="chevron-right" size={12} /> Security and login
-                <Icon name="chevron-right" size={12} /> App security
+                <Icon name="chevron-right" size={12} /> {words.exampleSecurity}
+                <Icon name="chevron-right" size={12} /> {words.exampleAppSecurity}
             </div>
             <div className="happy-device-setup__setting">
-                <span>Enable device code sign-in for Codex, Excel, PowerPoint, and Word</span>
+                <span>{words.exampleSetting}</span>
                 <Switch checked disabled />
             </div>
         </div>
@@ -48,6 +47,7 @@ export function ChatGptDeviceSetup(props: {
     readonly page: Pick<SetupPageProps, "backdrop" | "steps" | "help" | "identity">;
 }) {
     const { dialog, page } = props;
+    const words = t().onboarding.chatGptDevice;
     const open = (url: string) => {
         if (dialog.onExternalOpen) dialog.onExternalOpen(url);
         else window.open(url, "_blank", "noopener,noreferrer");
@@ -64,7 +64,7 @@ export function ChatGptDeviceSetup(props: {
     const [copyFailed, setCopyFailed] = useState(false);
     const [opened, setOpened] = useState(false);
     const start = {
-        label: dialog.error ? "Get a new code" : "It’s on, get my code",
+        label: dialog.error ? words.newCode : words.itsOn,
         quiet: !visited && !dialog.error,
         onSelect: () => {
             setOpened(false);
@@ -83,28 +83,28 @@ export function ChatGptDeviceSetup(props: {
     };
     const frame = {
         ...page,
-        back: { label: "Back", onSelect: dialog.onClose },
+        back: { label: t().common.action.back, onSelect: dialog.onClose },
         className: "happy-cloud-onboarding happy-cloud-onboarding--wide",
         placement: "stack" as const,
     };
-    const openSettings = { label: "Open ChatGPT settings", onSelect: settings };
-    const providers = { label: "Back to providers", onSelect: dialog.onClose };
+    const openSettings = { label: words.openSettings, onSelect: settings };
+    const providers = { label: words.backToProviders, onSelect: dialog.onClose };
     if (active && !code) {
         // A browser handoff from an existing session cannot be substituted for a device code.
-        const waiting =
-            dialog.waiting ??
-            (opened ? "Checking your sign-in…" : "Getting your code from OpenAI…");
+        const waiting = dialog.waiting ?? (opened ? words.checkingSignIn : words.gettingCode);
         return (
             <SetupPage
                 {...frame}
                 action={
-                    signIn ? providers : { label: "Connecting…", busy: true, onSelect: authorize }
+                    signIn
+                        ? providers
+                        : { label: words.connecting, busy: true, onSelect: authorize }
                 }
-                title={signIn ? "No device code received" : "Connecting to ChatGPT"}
+                title={signIn ? words.noCodeTitle : words.connectingTitle}
                 transitionKey="device-waiting"
             >
                 <span className="happy-device-setup__status" role="status">
-                    {signIn ? "Go back and try again to request a device code." : waiting}
+                    {signIn ? words.noCodeBody : waiting}
                 </span>
             </SetupPage>
         );
@@ -114,12 +114,12 @@ export function ChatGptDeviceSetup(props: {
             <SetupPage
                 {...frame}
                 action={{
-                    label: opened ? "Open OpenAI again" : "Copy code and open OpenAI",
+                    label: opened ? words.openAgain : words.copyAndOpen,
                     onSelect: authorize,
                 }}
-                copy="Enter this code only on OpenAI’s site. Never share it."
+                copy={words.codeCopy}
                 secondary={openSettings}
-                title="Finish signing in with OpenAI"
+                title={words.codeTitle}
                 transitionKey="device-code"
             >
                 <div className="happy-device-setup" data-happy-desktop-ui="chatgpt-device-setup">
@@ -129,27 +129,27 @@ export function ChatGptDeviceSetup(props: {
                     >
                         <span className="happy-cloud-provider-code__value">{code}</span>
                         <CopyButton
-                            caption="Copy"
-                            copiedCaption="Copied"
-                            label="Copy code"
+                            caption={t().common.action.copy}
+                            copiedCaption={t().common.state.copied}
+                            label={words.copyCode}
                             text={code}
                             onCopy={() => setCopyFailed(false)}
                         />
                     </div>
                     <div className="happy-device-setup__copy-link">
                         <CopyButton
-                            caption="Copy link"
-                            copiedCaption="Copied"
-                            label="Copy sign-in link"
+                            caption={t().common.action.copyLink}
+                            copiedCaption={t().common.state.copied}
+                            label={words.copySignInLink}
                             text={signIn.url}
                         />
                     </div>
                     <span className="happy-device-setup__status" role="status">
                         {copyFailed
-                            ? "Copy didn’t work. Type the code above on OpenAI’s site."
+                            ? words.copyFailed
                             : opened
-                              ? "Waiting for OpenAI. Happy will finish automatically once you approve."
-                              : "Paste the code and approve the account you just checked. Happy will finish automatically."}
+                              ? words.waitingApproval
+                              : words.pasteAndApprove}
                     </span>
                 </div>
             </SetupPage>
@@ -159,26 +159,29 @@ export function ChatGptDeviceSetup(props: {
         <SetupPage
             {...frame}
             action={start}
-            copy="If device codes are off, you may have to sign in twice."
-            title="Check one ChatGPT setting"
+            copy={words.checkCopy}
+            title={words.checkTitle}
             transitionKey="device-check"
         >
             <div className="happy-device-setup" data-happy-desktop-ui="chatgpt-device-setup">
                 <ol className="happy-device-setup__instructions">
                     <li>
-                        <strong>Check your ChatGPT account</strong>
-                        <button
-                            type="button"
-                            className="happy-device-setup__link"
-                            onClick={settings}
-                        >
-                            Open ChatGPT settings
-                        </button>{" "}
-                        and switch to the one you want to add to Happy.
+                        <strong>{words.stepAccountTitle}</strong>
+                        {messageParts(words.stepAccountBody, {
+                            link: (
+                                <button
+                                    type="button"
+                                    className="happy-device-setup__link"
+                                    onClick={settings}
+                                >
+                                    {words.openSettings}
+                                </button>
+                            ),
+                        })}
                     </li>
                     <li>
-                        <strong>Scroll down to App security</strong>Turn on device code sign-in,
-                        then come back for your code.
+                        <strong>{words.stepScrollTitle}</strong>
+                        {words.stepScrollBody}
                     </li>
                 </ol>
                 <SecurityExample />

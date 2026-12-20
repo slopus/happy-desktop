@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { happyAgentServiceName, type HappyAgentCloudCredentialKind } from "happy-desktop-state";
 
 /**
@@ -33,12 +34,18 @@ const KINDS = new Set([
 const SEPARATORS = /^[\s·:–—-]+/;
 
 /** What a credential is, said after its name when no plan is known: only a key is said. */
-const KIND_NAMES: Record<HappyAgentCloudCredentialKind, string | undefined> = {
-    oauth: undefined,
-    oauth_token: undefined,
-    api_key: "API key",
-    aws_keys: "AWS keys",
-};
+function kindName(kind: HappyAgentCloudCredentialKind): string | undefined {
+    const words = t().onboarding.cloudAccount;
+    switch (kind) {
+        case "oauth":
+        case "oauth_token":
+            return undefined;
+        case "api_key":
+            return words.apiKey;
+        case "aws_keys":
+            return words.awsKeys;
+    }
+}
 
 function nameless(text: string): boolean {
     const bare = text
@@ -85,5 +92,5 @@ export function happyAgentCloudAccountKind(
     plan: string | null | undefined,
 ): string | undefined {
     if (plan) return `${plan[0]!.toUpperCase()}${plan.slice(1)}`;
-    return KIND_NAMES[kind];
+    return kindName(kind);
 }

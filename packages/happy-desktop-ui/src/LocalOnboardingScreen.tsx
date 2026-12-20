@@ -1,3 +1,4 @@
+import { formatBytes, t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { type AssistantMarkName } from "./AssistantMark";
 import {
@@ -305,7 +306,10 @@ const DAEMON_START_COMMAND = "happy-agent start";
 function downloadProgress(download: LocalOnboardingDownload | undefined): SetupPageProgress {
     if (!download || download.totalBytes <= 0) return { kind: "waiting" };
     return {
-        detail: `${byteSize(download.receivedBytes)} of ${byteSize(download.totalBytes)}`,
+        detail: t().onboarding.local.downloadDetail({
+            received: formatBytes(download.receivedBytes),
+            total: formatBytes(download.totalBytes),
+        }),
         fraction: download.receivedBytes / download.totalBytes,
         kind: "measured",
     };
@@ -318,24 +322,18 @@ function agentSetupProgress(phase: LocalOnboardingAgentSetupPhase): SetupPagePro
 
 /** The whole of setup's status line: what it is doing, as briefly as it can be said. */
 function agentSetupStatus(phase: LocalOnboardingAgentSetupPhase): SetupPageStatus {
+    const words = t().onboarding.local;
     switch (phase.kind) {
         case "preparing":
-            return { label: "Preparing…", progress: { kind: "waiting" } };
+            return { label: words.preparing, progress: { kind: "waiting" } };
         case "downloading":
-            return { label: "Downloading…", progress: downloadProgress(phase.download) };
+            return { label: words.downloading, progress: downloadProgress(phase.download) };
         case "retrying":
-            return { busy: true, label: `${phase.message} Retrying…` };
+            return { busy: true, label: words.retrying({ message: phase.message }) };
         case "ready":
         case "starting":
-            return { label: "Starting…", progress: agentSetupProgress(phase) };
+            return { label: words.starting, progress: agentSetupProgress(phase) };
     }
-}
-
-/** A size as someone would say it, at the one decimal a release is worth. */
-function byteSize(bytes: number): string {
-    if (bytes < 1024) return `${String(bytes)} B`;
-    if (bytes < 1024 * 1024) return `${String(Math.round(bytes / 1024))} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**
@@ -427,29 +425,26 @@ interface MachineSetupProjection {
     readonly title: string;
 }
 
-const SETUP_COPY = "One-time download for this machine.";
-/**
+/*
  * Connect your AI says one thing from the moment it opens, in Happy Cloud's
  * words: the rows are where it stands, so the words above them never change
- * while checks come back.
+ * while checks come back. A Happy Agent that cannot add keys yet says
+ * `t().onboarding.local.aiCopyPlans`.
  */
-const AI_TITLE = "Connect your AI";
-const AI_COPY = "Use a plan you already pay for, or an API key.";
-/** The same words on a Happy Agent that cannot add keys yet. */
-const AI_COPY_PLANS = "Use a plan you already pay for.";
 
 function machineSetupProject(view: LocalOnboardingView): MachineSetupProjection | undefined {
+    const words = t().onboarding.local;
     if (view.kind === "agent-setup")
         return {
-            copy: SETUP_COPY,
+            copy: words.setupCopy,
             status: agentSetupStatus(view.phase),
-            title: "Setting up",
+            title: words.settingUp,
         };
     if (view.kind === "connecting")
         return {
-            copy: SETUP_COPY,
-            status: { label: "Starting…", progress: { kind: "waiting" } },
-            title: "Setting up",
+            copy: words.setupCopy,
+            status: { label: words.starting, progress: { kind: "waiting" } },
+            title: words.settingUp,
         };
     return undefined;
 }
@@ -472,6 +467,7 @@ function machineSetupProject(view: LocalOnboardingView): MachineSetupProjection 
  */
 export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
     const { view } = props;
+    const words = t().onboarding.local;
     const identity = props.node ? <OnboardingNode node={props.node} /> : undefined;
     // Whether Happy is already on the phone, asked before the pairing code.
     const [phoneAppChoice, setPhoneAppChoice] = useState<PhoneAppChoice>();
@@ -565,7 +561,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     ...frame,
                     action: {
                         disabled: !ready,
-                        label: "Continue",
+                        label: t().common.action.continue,
                         onSelect: props.onAssistantsContinue,
                     },
                     // The same centred provider list as Happy Cloud’s AI step.
@@ -573,11 +569,11 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                         "happy-local-onboarding__ai happy-cloud-onboarding happy-cloud-onboarding--wide",
                     copy:
                         view.kind === "provider-authentication" && view.accountsAddable === true
-                            ? AI_COPY
-                            : AI_COPY_PLANS,
+                            ? t().onboarding.cloudOnboarding.aiCopy
+                            : words.aiCopyPlans,
                     "data-testid": "local-onboarding-screen",
                     placement: "stack",
-                    title: AI_TITLE,
+                    title: t().onboarding.cloudOnboarding.aiTitle,
                 }}
                 {...(view.kind === "provider-authentication"
                     ? {
@@ -643,15 +639,19 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
         return (
             <SetupPage
                 {...frame}
-                action={{ label: "Continue", onSelect: props.onAssistantsContinue }}
-                copy="Installed and connected."
+                action={{ label: t().common.action.continue, onSelect: props.onAssistantsContinue }}
+                copy={words.installed}
                 data-testid="local-onboarding-screen"
                 scene="owl"
-                title="Happy Agent is running"
+                title={words.agentRunning}
             >
                 <div className="happy-local-onboarding__facts">
-                    {view.version ? <span>Happy Agent {view.version}</span> : null}
-                    {view.nodeVersion ? <span>Node {view.nodeVersion}</span> : null}
+                    {view.version ? (
+                        <span>{words.agentVersion({ version: view.version })}</span>
+                    ) : null}
+                    {view.nodeVersion ? (
+                        <span>{words.nodeVersion({ version: view.nodeVersion })}</span>
+                    ) : null}
                 </div>
             </SetupPage>
         );
@@ -662,8 +662,8 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 {...frame}
                 data-testid="local-onboarding-screen"
                 scene="snail"
-                status={{ busy: true, label: view.message ?? "Checking…" }}
-                title="Checking this machine"
+                status={{ busy: true, label: view.message ?? words.checking }}
+                title={words.checkingMachine}
             />
         );
 
@@ -671,15 +671,18 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
         return (
             <SetupPage
                 {...frame}
-                copy="Install Node.js to continue."
+                copy={words.installNode}
                 data-testid="local-onboarding-screen"
                 scene="wand"
-                status={{ busy: true, label: "Waiting for Node.js…" }}
-                title="Node.js is required"
+                status={{ busy: true, label: words.waitingNode }}
+                title={words.nodeRequired}
             />
         );
 
-    const skipMobile = { label: "Skip mobile setup", onSelect: props.onHappyMobileSkip };
+    const skipMobile = {
+        label: t().onboarding.desktopMobile.skip,
+        onSelect: props.onHappyMobileSkip,
+    };
 
     if (view.kind === "happy-mobile-checking")
         return (
@@ -688,8 +691,8 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 data-testid="local-onboarding-screen"
                 scene="snail"
                 secondary={skipMobile}
-                status={{ busy: true, label: "Checking…" }}
-                title="Checking Happy Mobile"
+                status={{ busy: true, label: words.checking }}
+                title={words.checkingMobile}
             />
         );
 
@@ -699,7 +702,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 {...frame}
                 action={{
                     busy: view.busy,
-                    label: "Link Mobile App",
+                    label: words.linkMobileApp,
                     onSelect: props.onHappyMobileConnect,
                 }}
                 className="happy-local-onboarding__mobile"
@@ -708,7 +711,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 scene="alien-monster"
                 secondary={skipMobile}
                 {...(view.message ? { status: { label: view.message } } : {})}
-                title="Get Mobile App"
+                title={t().onboarding.desktopMobile.getAppTitle}
             />
         );
 
@@ -721,12 +724,17 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 data-testid="local-onboarding-screen"
                 placement="centered"
                 {...(props.happyMobilePairingOptions.completed
-                    ? { action: { label: "Continue", onSelect: props.onHappyMobileConnect } }
+                    ? {
+                          action: {
+                              label: t().common.action.continue,
+                              onSelect: props.onHappyMobileConnect,
+                          },
+                      }
                     : { secondary: skipMobile })}
                 title={
                     props.happyMobilePairingOptions.completed
-                        ? "Mobile App Linked"
-                        : "Scan This Code"
+                        ? t().onboarding.desktopMobile.linkedTitle
+                        : words.scanThisCode
                 }
             >
                 {props.happyMobilePairingOptions.view}
@@ -739,17 +747,17 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 {...frame}
                 action={{
                     busy: view.retrying,
-                    label: "Try again",
+                    label: t().common.action.tryAgain,
                     onSelect: props.onConnectRetry,
                 }}
                 command={DAEMON_START_COMMAND}
-                copy="Run the command below, then retry."
+                copy={words.runCommand}
                 data-testid="local-onboarding-screen"
                 scene="owl"
                 // Whatever actually refused, verbatim, so a daemon failing for a
                 // nameable reason does not look like a button that does nothing.
                 status={{ label: view.message }}
-                title="Can't reach Happy Agent"
+                title={words.cantReach}
             />
         );
 
@@ -762,8 +770,8 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                           action: {
                               busy: view.update.busy,
                               label: view.update.version
-                                  ? `Update to ${view.update.version}`
-                                  : "Update Happy Agent",
+                                  ? words.updateTo({ version: view.update.version })
+                                  : words.updateAgent,
                               onSelect: props.onAgentUpdate,
                               width: 280,
                           },
@@ -772,13 +780,13 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     : {
                           // Nothing to press: Happy checks for the update by
                           // itself and offers it here as soon as there is one.
-                          status: { busy: true, label: "Waiting for a newer Happy Agent…" },
+                          status: { busy: true, label: words.waitingAgent },
                       })}
                 // What refused, verbatim: it names the version the data needs.
                 copy={view.message}
                 data-testid="local-onboarding-screen"
                 scene="owl"
-                title="Update Happy Agent to continue"
+                title={words.updateTitle}
             />
         );
 

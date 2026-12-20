@@ -1,5 +1,7 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Box } from "./Box";
+import { messageParts } from "./messageParts";
 
 export interface MobileLegacyLinkCodesProps {
     /**
@@ -21,6 +23,7 @@ export interface MobileLegacyLinkCodesProps {
  */
 export function MobileLegacyLinkCodes(props: MobileLegacyLinkCodesProps) {
     const scanned = props.scanned === true;
+    const words = t().onboarding.mobileLinkCodes;
     return (
         <Box
             className="happy-mobile-link-codes"
@@ -29,7 +32,7 @@ export function MobileLegacyLinkCodes(props: MobileLegacyLinkCodesProps) {
         >
             {props.result ?? (
                 <section
-                    aria-label={scanned ? "Check they match" : "Scan with the Happy app"}
+                    aria-label={scanned ? words.checkMatch : words.scanWithAppLabel}
                     className="happy-mobile-link-codes__step"
                 >
                     <Box
@@ -37,16 +40,15 @@ export function MobileLegacyLinkCodes(props: MobileLegacyLinkCodesProps) {
                         data-scanned={scanned ? "" : undefined}
                     >
                         <h3 className="happy-mobile-link-codes__step-title">
-                            {scanned ? (
-                                "Check they match"
-                            ) : (
-                                <>
-                                    Scan with the{" "}
-                                    <strong className="happy-mobile-link-codes__emphasis">
-                                        Happy app
-                                    </strong>
-                                </>
-                            )}
+                            {scanned
+                                ? words.checkMatch
+                                : messageParts(words.scanWithApp, {
+                                      app: (
+                                          <strong className="happy-mobile-link-codes__emphasis">
+                                              {words.happyApp}
+                                          </strong>
+                                      ),
+                                  })}
                         </h3>
                     </Box>
                     <Box className="happy-mobile-link-codes__step-body">{props.pairing}</Box>

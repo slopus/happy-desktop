@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "./Banner";
 import { Box } from "./Box";
 import { Button } from "./Button";
@@ -38,8 +39,6 @@ export interface MobilePairingOptionsProps {
     readonly "data-testid"?: string;
 }
 
-const DIRECT_TITLE = "Direct connection";
-
 /** The code's edge in px. Setup may shrink it to fit a short window (`--happy-qr-code-size`). */
 const CODE_SIZE: Record<MobilePairingOptionsLayout, number> = {
     settings: 224,
@@ -55,9 +54,10 @@ const CODE_SIZE: Record<MobilePairingOptionsLayout, number> = {
  */
 export function MobilePairingOptions(props: MobilePairingOptionsProps) {
     const engaged = mobileDirectPairingEngaged(props.direct);
+    const words = t().onboarding.mobilePairingOptions;
     const setup = props.layout === "setup";
     const unavailable = props.unavailable ? (
-        <Banner tone="warning" title="Happy Agent unavailable">
+        <Banner tone="warning" title={words.unavailableTitle}>
             {props.unavailable}
         </Banner>
     ) : null;
@@ -77,13 +77,13 @@ export function MobilePairingOptions(props: MobilePairingOptionsProps) {
         >
             {props.layout === "settings" && props.onClose ? (
                 <Box className="happy-mobile-pairing-options__header">
-                    <span className="happy-mobile-pairing-options__heading">Connect a phone</span>
+                    <span className="happy-mobile-pairing-options__heading">{words.heading}</span>
                     <Button
                         onClick={props.onClose}
                         size="small"
                         variant={completed ? "primary" : "ghost"}
                     >
-                        {completed ? "Done" : "Close"}
+                        {completed ? t().common.action.done : t().common.action.close}
                     </Button>
                 </Box>
             ) : null}
@@ -91,7 +91,7 @@ export function MobilePairingOptions(props: MobilePairingOptionsProps) {
             <Box className="happy-mobile-pairing-options__slots">
                 {dialog ? unavailable : null}
                 <section
-                    aria-label={DIRECT_TITLE}
+                    aria-label={words.directTitle}
                     className="happy-mobile-pairing-options__slot"
                     data-happy-desktop-ui="mobile-pairing-options-slot"
                     data-method="direct"
@@ -107,8 +107,7 @@ export function MobilePairingOptions(props: MobilePairingOptionsProps) {
                                 ? {
                                       codeAside: (
                                           <span className="happy-mobile-pairing-options__hint">
-                                              On your phone, tap Connect › Local Happy, then scan
-                                              this code.
+                                              {words.scanHint}
                                           </span>
                                       ),
                                   }

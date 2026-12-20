@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "./Button";
 import { ThemeScope } from "./ThemeScope";
@@ -105,7 +106,11 @@ export function CloudOnboardingChatThemes(props: {
     };
     return (
         <div className="happy-chat-themes" data-happy-desktop-ui="cloud-chat-themes">
-            <div aria-label="Theme" className="happy-chat-themes__tiles" role="radiogroup">
+            <div
+                aria-label={t().onboarding.chat.theme}
+                className="happy-chat-themes__tiles"
+                role="radiogroup"
+            >
                 {themes.map((theme) => {
                     const checked = theme.id === chosen.id;
                     return (
@@ -142,7 +147,7 @@ export function CloudOnboardingChatThemes(props: {
                 variant="primary"
                 width={240}
             >
-                {`Use ${chosen.label}`}
+                {t().onboarding.chat.useTheme({ theme: chosen.label })}
             </Button>
         </div>
     );

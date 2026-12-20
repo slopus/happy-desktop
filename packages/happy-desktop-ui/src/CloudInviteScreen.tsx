@@ -1,9 +1,11 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import type {
     HappyCloudInviteClosedCode,
     HappyCloudInvitePreview,
     HappyCloudInviteSnapshot,
 } from "happy-desktop-state";
 import { Avatar } from "./Avatar";
+import { messageParts } from "./messageParts";
 import { SetupRestartContext } from "./SetupRestart";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
@@ -42,19 +44,15 @@ export interface CloudInviteScreenProps {
 }
 
 /** What a refused invitation is called, by Happy Cloud's reason. */
-const CLOSED_TITLES: Record<HappyCloudInviteClosedCode, string> = {
-    invalid: "Invalid invitation",
-    expired: "Invitation expired",
-    revoked: "Invitation revoked",
-    exhausted: "Invitation used up",
-    accepted: "Invitation already accepted",
-};
+function closedTitle(code: HappyCloudInviteClosedCode): string {
+    return t().onboarding.cloudInvite[code];
+}
 
 /** The day an invitation stops working, the way the person's own calendar writes it. */
 function expiryFormat(expiresAt: string): string | undefined {
     const at = new Date(expiresAt);
     if (Number.isNaN(at.getTime())) return undefined;
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(at);
+    return formatDate(at, { dateStyle: "long" });
 }
 
 /** The server an invitation is to, in the square a setup page keeps for its picture. */
@@ -84,7 +82,13 @@ function CloudInviteFacts(props: {
     readonly note?: { readonly label: string; readonly attention?: true };
 }) {
     const { inviter } = props.invite;
+    const words = t().onboarding.cloudInvite;
     const expires = expiryFormat(props.invite.expiresAt);
+    // The name keeps its own span, which a long name ellipsizes; the words around it are the sentence's.
+    const [invitedBefore = "", invitedAfter = ""] = words
+        .invitedYou({ name: "\u0000" })
+        .split("\u0000")
+        .map((piece) => piece.trim());
     return (
         <div className="happy-cloud-invite__facts" data-happy-desktop-ui="cloud-invite-facts">
             <span
@@ -99,14 +103,15 @@ function CloudInviteFacts(props: {
                             size="xs"
                         />
                         <span className="happy-cloud-invite__inviter-name">
+                            {invitedBefore ? <span>{invitedBefore}</span> : null}
                             <span>{inviter.name}</span>
-                            <span>invited you</span>
+                            <span>{invitedAfter}</span>
                         </span>
                     </>
                 )}
             </span>
             <span className="happy-cloud-invite__expiry">
-                {expires === undefined ? null : `Expires ${expires}.`}
+                {expires === undefined ? null : words.expires({ date: expires })}
             </span>
             <p
                 className="happy-cloud-invite__note"
@@ -143,12 +148,13 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
     const view = leaving ? leaving.view : props.view;
     const dismiss = props.onClose;
     const closable = view.kind !== "joining" && !(view.kind === "closed" && view.opening === true);
+    const words = t().onboarding.cloudInvite;
     const frame = {
         backdrop: { appearance: props.appearance, kind: "sky" },
         className: "happy-cloud-connect happy-cloud-invite",
         "data-testid": "cloud-invite",
     } as const satisfies Partial<SetupPageProps>;
-    const leave = { label: "Not now", onSelect: dismiss } as const;
+    const leave = { label: words.notNow, onSelect: dismiss } as const;
     /** The invitation itself: its words stay while its button changes or runs. */
     const invitation = (
         invite: HappyCloudInvitePreview,
@@ -162,7 +168,7 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
             {...(rest.secondary ? { secondary: rest.secondary } : {})}
             art={<CloudInviteServerArt server={invite.server} />}
             copy={`@${invite.server.name}`}
-            title={`Join ${invite.server.displayName ?? invite.server.name}`}
+            title={words.join({ server: invite.server.displayName ?? invite.server.name })}
             transitionKey="invitation"
         >
             <CloudInviteFacts invite={invite} {...(rest.note ? { note: rest.note } : {})} />
@@ -202,7 +208,7 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                 }}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Invitation to Happy Cloud"
+                aria-label={words.label}
             >
                 {(() => {
                     switch (view.kind) {
@@ -211,19 +217,26 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                                 <SetupPage
                                     {...frame}
                                     scene="tickets"
-                                    secondary={{ label: "Cancel", onSelect: dismiss }}
-                                    status={{ busy: true, label: "Asking Happy Cloud…" }}
-                                    title="Opening your invitation"
+                                    secondary={{
+                                        label: t().common.action.cancel,
+                                        onSelect: dismiss,
+                                    }}
+                                    status={{ busy: true, label: words.asking }}
+                                    title={words.opening}
                                     transitionKey="loading"
                                 />
                             );
                         case "offered":
                             return invitation(view.invite, {
                                 action: view.signedIn
-                                    ? { autoFocus: true, label: "Join", onSelect: props.onJoin }
+                                    ? {
+                                          autoFocus: true,
+                                          label: words.joinAction,
+                                          onSelect: props.onJoin,
+                                      }
                                     : {
                                           autoFocus: true,
-                                          label: "Sign in to join",
+                                          label: words.signInToJoin,
                                           onSelect: props.onSignIn,
                                       },
                                 secondary: leave,
@@ -235,17 +248,22 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                             return invitation(view.invite, {
                                 action: {
                                     busy: true,
-                                    label: "Sign in to join",
+                                    label: words.signInToJoin,
                                     onSelect: props.onSignIn,
                                 },
-                                secondary: { label: "Cancel", onSelect: props.onSignInCancel },
-                                note: {
-                                    label: "Sign in or create an account in your browser, then come back here.",
+                                secondary: {
+                                    label: t().common.action.cancel,
+                                    onSelect: props.onSignInCancel,
                                 },
+                                note: { label: words.signInBrowser },
                             });
                         case "joining":
                             return invitation(view.invite, {
-                                action: { busy: true, label: "Join", onSelect: props.onJoin },
+                                action: {
+                                    busy: true,
+                                    label: words.joinAction,
+                                    onSelect: props.onJoin,
+                                },
                             });
                         case "mismatch":
                             return (
@@ -253,21 +271,19 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                                     {...frame}
                                     action={{
                                         autoFocus: true,
-                                        label: "Sign in with another email",
+                                        label: words.otherEmail,
                                         onSelect: props.onAccountSwitch,
                                     }}
                                     art={<CloudInviteServerArt server={view.invite.server} />}
-                                    copy={
-                                        <>
-                                            This invitation was sent to{" "}
+                                    copy={messageParts(words.sentTo, {
+                                        email: (
                                             <strong className="happy-cloud-connect__email">
                                                 {view.emailHint}
                                             </strong>
-                                            . Sign in with that email to join.
-                                        </>
-                                    }
+                                        ),
+                                    })}
                                     secondary={leave}
-                                    title="Use your invited email"
+                                    title={words.mismatchTitle}
                                     transitionKey="mismatch"
                                 />
                             );
@@ -279,17 +295,23 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                                         view.server
                                             ? {
                                                   autoFocus: true,
-                                                  label: `Open ${view.server.displayName}`,
+                                                  label: words.open({
+                                                      server: view.server.displayName,
+                                                  }),
                                                   onSelect: props.onServerOpen,
                                                   ...(view.opening ? { busy: true } : {}),
                                               }
-                                            : { autoFocus: true, label: "Done", onSelect: dismiss }
+                                            : {
+                                                  autoFocus: true,
+                                                  label: t().common.action.done,
+                                                  onSelect: dismiss,
+                                              }
                                     }
                                     // Its server can be opened, or left for later.
                                     {...(view.server && !view.opening ? { secondary: leave } : {})}
                                     copy={view.detail}
                                     scene="tickets"
-                                    title={CLOSED_TITLES[view.code]}
+                                    title={closedTitle(view.code)}
                                     transitionKey={`closed-${view.code}`}
                                 />
                             );
@@ -299,13 +321,13 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                                     {...frame}
                                     action={{
                                         autoFocus: true,
-                                        label: "Try again",
+                                        label: t().common.action.tryAgain,
                                         onSelect: props.onRetry,
                                     }}
                                     copy={view.message}
                                     scene="snail"
                                     secondary={leave}
-                                    title="Couldn’t connect"
+                                    title={words.failedTitle}
                                     transitionKey="failed"
                                 />
                             );
@@ -313,10 +335,14 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                             return (
                                 <SetupPage
                                     {...frame}
-                                    action={{ autoFocus: true, label: "Done", onSelect: dismiss }}
-                                    copy="This version of Happy can’t open invitations yet. Update Happy, then open the link again."
+                                    action={{
+                                        autoFocus: true,
+                                        label: t().common.action.done,
+                                        onSelect: dismiss,
+                                    }}
+                                    copy={words.unavailableCopy}
                                     scene="tickets"
-                                    title="Update Happy to join"
+                                    title={words.unavailableTitle}
                                     transitionKey="unavailable"
                                 />
                             );

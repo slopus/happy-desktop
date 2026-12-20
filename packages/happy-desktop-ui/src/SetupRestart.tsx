@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { createContext, use, useState } from "react";
 import { Button } from "./Button";
 import { ConfirmPopover } from "./ConfirmPopover";
@@ -28,23 +29,25 @@ export function SetupRestartCorner(props: { readonly className: string }) {
     return (
         <div className={props.className} data-happy-desktop-ui="setup-restart">
             <Button icon="history" onClick={() => askingSet(true)} size="medium" variant="ghost">
-                Restart
+                {t().onboarding.setup.restart}
             </Button>
             {asking ? (
                 <ModalOverlay onDismiss={() => askingSet(false)}>
                     <ConfirmPopover
-                        confirmLabel="Restart"
+                        confirmLabel={t().onboarding.setup.restart}
                         message={
                             restart.serverName
-                                ? `This disconnects this computer from @${restart.serverName}. Your other servers and local chats stay.`
-                                : "This starts the current setup over. Your other sessions and chats stay."
+                                ? t().onboarding.setup.restartServer({
+                                      server: restart.serverName,
+                                  })
+                                : t().onboarding.setup.restartLocal
                         }
                         onCancel={() => askingSet(false)}
                         onConfirm={() => {
                             askingSet(false);
                             restart.onRestart();
                         }}
-                        title="Start setup over?"
+                        title={t().onboarding.setup.restartTitle}
                         tone="danger"
                     />
                 </ModalOverlay>

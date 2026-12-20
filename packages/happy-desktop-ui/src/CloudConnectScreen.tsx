@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
@@ -5,7 +6,7 @@ import { CloudHandleField } from "./CloudHandleField";
 import { CloudOnboardingChat, type CloudOnboardingChatProps } from "./CloudOnboardingChat";
 import { CloudWaitlist } from "./CloudWaitlist";
 import {
-    CLOUD_ONBOARDING_CHANGE_LATER,
+    cloudOnboardingChangeLater,
     CLOUD_ONBOARDING_PICTURE_SIDE,
     cloudOnboardingStepsBar,
     type CloudOnboardingStep,
@@ -13,6 +14,7 @@ import {
 import { OnboardingMore } from "./OnboardingHelp";
 import { MobileDirectEmoji, MobileDirectEmojiPending } from "./MobileDirectConnection";
 import { Modal } from "./Modal";
+import { messageParts } from "./messageParts";
 import { ModalOverlay } from "./ModalOverlay";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { QRCode } from "./QRCode";
@@ -313,28 +315,30 @@ function countdown(seconds: number): string {
 /** A refusal, with how long is left to wait when Happy Cloud asked for that. */
 function emailHint(error: string | undefined, wait: number | undefined): string | undefined {
     if (error === undefined) return undefined;
-    return wait ? `${error} Try again in ${countdown(wait)}.` : error;
+    return wait ? t().onboarding.cloudConnect.tryAgainIn({ error, time: countdown(wait) }) : error;
 }
 
 function availabilityHint(
     availability: CloudConnectAvailability,
     name: string,
 ): string | undefined {
+    const words = t().onboarding.cloudConnect;
+    const handle = `@${name}`;
     switch (availability) {
         case "idle":
             return undefined;
         case "checking":
-            return "Checking…";
+            return words.checking;
         case "available":
-            return `@${name} is available`;
+            return t().onboarding.handle.available({ handle });
         case "taken":
-            return `@${name} is taken.`;
+            return words.taken({ handle });
         case "reserved":
-            return `@${name} is reserved.`;
+            return words.reserved({ handle });
         case "invalid":
-            return "3–32 lowercase letters, digits or dashes, not starting or ending with a dash.";
+            return words.invalid;
         case "unreachable":
-            return `Couldn’t check @${name}. Check your connection.`;
+            return t().onboarding.handle.unreachable({ handle });
     }
 }
 
@@ -372,12 +376,15 @@ function CloudConnectServerImage(props: {
 }
 
 /** The welcome's ways to sign in, in the order the accounts service's own page lists them. */
-const SIGN_IN_WAYS = [
-    { method: "apple", label: "Sign in with Apple", mark: "logo-apple" },
-    { method: "google", label: "Continue with Google", mark: "logo-google" },
-    { method: "github", label: "Sign in with GitHub", mark: "logo-github" },
-    { method: "email", label: "Continue with email", mark: "mail-outline" },
-] as const;
+function signInWays() {
+    const words = t().onboarding.cloudConnect;
+    return [
+        { method: "apple", label: words.apple, mark: "logo-apple" },
+        { method: "google", label: words.google, mark: "logo-google" },
+        { method: "github", label: words.github, mark: "logo-github" },
+        { method: "email", label: words.email, mark: "mail-outline" },
+    ] as const;
+}
 
 /**
  * The welcome's ways to sign in, the accounts service's own sign-in page's,
@@ -395,15 +402,16 @@ function CloudSignInWays(props: {
     onEmailOpen(): void;
 }) {
     const remembered = props.remembered;
+    const words = t().onboarding.cloudConnect;
     return (
         <>
-            {SIGN_IN_WAYS.map((way, index) => {
+            {signInWays().map((way, index) => {
                 if (way.method === "email" && !props.email) return null;
                 const lastUsed = remembered?.method === way.method;
                 return (
                     <div className="happy-cloud-connect__way" key={way.method}>
                         <Button
-                            aria-description={lastUsed ? "Last used" : undefined}
+                            aria-description={lastUsed ? words.lastUsed : undefined}
                             // eslint-disable-next-line jsx-a11y/no-autofocus -- the welcome asks one thing: how to sign in
                             autoFocus={props.autoFocus && index === 0}
                             className="happy-cloud-connect__way-button"
@@ -424,7 +432,7 @@ function CloudSignInWays(props: {
                         </Button>
                         {lastUsed ? (
                             <span aria-hidden="true" className="happy-cloud-connect__last-used">
-                                Last used
+                                {words.lastUsed}
                             </span>
                         ) : null}
                     </div>
@@ -447,7 +455,7 @@ function CloudDeviceSignInWay(props: { readonly disabled?: boolean; onOpen?(): v
                 className="happy-cloud-connect__or"
                 data-happy-desktop-ui="cloud-connect-or"
             >
-                or
+                {t().onboarding.cloudConnect.or}
             </div>
             <div className="happy-cloud-connect__way">
                 <Button
@@ -459,7 +467,7 @@ function CloudDeviceSignInWay(props: { readonly disabled?: boolean; onOpen?(): v
                     size="large"
                     variant="secondary"
                 >
-                    Continue mobile onboarding
+                    {t().onboarding.cloudConnect.mobileOnboarding}
                 </Button>
             </div>
         </>
@@ -486,13 +494,13 @@ function CloudDeviceCode(props: {
                     className="happy-cloud-connect__device-qr"
                     data={props.code.link}
                     data-testid="cloud-connect-device-qr"
-                    label="Sign-in code for this computer"
+                    label={t().onboarding.cloudConnect.deviceCodeLabel}
                     mark="happy"
                     size={DEVICE_CODE_SIZE}
                 />
             ) : (
                 <span
-                    aria-label="Getting a code…"
+                    aria-label={t().onboarding.cloudConnect.gettingCode}
                     className="happy-cloud-connect__device-qr happy-cloud-connect__device-placeholder"
                     role="status"
                     style={{ width: DEVICE_CODE_SIZE, height: DEVICE_CODE_SIZE }}
@@ -519,45 +527,48 @@ function CloudDeviceEmoji(props: { readonly emoji?: readonly string[] | undefine
  * Happy Cloud introducing itself, the way the first launch introduces Happy:
  * one slide for what it is, then one for each thing the Cloud plan promises.
  */
-const CLOUD_SLIDES: readonly WelcomeSlide[] = [
-    {
-        art: { kind: "cloud" },
-        copy: "A hardened, high-performance control plane for your agents, hosted by Happy.",
-        id: "cloud",
-        title: "Happy Cloud",
-        tag: "Beta",
-    },
-    {
-        art: { kind: "scene", name: "alien-monster" },
-        copy: "Collaborate with your team on tasks and documents, and share a feed.",
-        id: "teams",
-        title: "Built for teams",
-    },
-    {
-        art: { kind: "scene", name: "robot" },
-        copy: "Run any number of agents, unattended. They keep working even with your laptop closed.",
-        id: "scale",
-        title: "Built for lots of agents",
-    },
-    {
-        art: { kind: "scene", name: "closed-lock" },
-        copy: "Decide what every agent can see and do, and keep each one isolated.",
-        id: "permissions",
-        title: "Programmable permissions",
-    },
-    {
-        art: { kind: "scene", name: "sparkles" },
-        copy: "Never locked into someone else's compute. Use ours or yours, and source tokens and RAM from anywhere.",
-        id: "yours",
-        title: "No lock-in",
-    },
-    {
-        art: { kind: "scene", name: "open-hands" },
-        copy: "We share every line of Happy Cloud with select customers and security companies to review.",
-        id: "source",
-        title: "Private open source",
-    },
-];
+function cloudSlides(): readonly WelcomeSlide[] {
+    const words = t().onboarding.cloudConnect;
+    return [
+        {
+            art: { kind: "cloud" },
+            copy: words.slideCloudCopy,
+            id: "cloud",
+            title: "Happy Cloud",
+            tag: words.slideBeta,
+        },
+        {
+            art: { kind: "scene", name: "alien-monster" },
+            copy: words.slideTeamsCopy,
+            id: "teams",
+            title: words.slideTeamsTitle,
+        },
+        {
+            art: { kind: "scene", name: "robot" },
+            copy: words.slideScaleCopy,
+            id: "scale",
+            title: words.slideScaleTitle,
+        },
+        {
+            art: { kind: "scene", name: "closed-lock" },
+            copy: words.slidePermissionsCopy,
+            id: "permissions",
+            title: words.slidePermissionsTitle,
+        },
+        {
+            art: { kind: "scene", name: "sparkles" },
+            copy: words.slideYoursCopy,
+            id: "yours",
+            title: words.slideYoursTitle,
+        },
+        {
+            art: { kind: "scene", name: "open-hands" },
+            copy: words.slideSourceCopy,
+            id: "source",
+            title: words.slideSourceTitle,
+        },
+    ];
+}
 
 /** How long each Cloud slide holds: shorter than the welcome's, as on the phones. */
 const CLOUD_ADVANCE_MS = 12_000;
@@ -600,6 +611,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
     // Over the app, the close button and Esc leave. In a page's place, or in
     // the rail's tab, nothing does: setup's only way out is its Restart.
     const closable = view.start !== true && props.tab !== true;
+    const words = t().onboarding.cloudConnect;
     const frame = {
         backdrop: { appearance: props.appearance, kind: "sky" },
         className: "happy-cloud-connect",
@@ -667,38 +679,43 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     backdrop={{ kind: "sky" }}
                                     // Opened from the start page: Back returns to it.
                                     {...(view.start
-                                        ? { back: { label: "Back", onSelect: dismiss } }
+                                        ? {
+                                              back: {
+                                                  label: t().common.action.back,
+                                                  onSelect: dismiss,
+                                              },
+                                          }
                                         : {})}
                                     decoration={<SetupDrift scenes={CLOUD_DRIFT} />}
                                     className="happy-cloud-connect happy-cloud-connect--welcome"
                                     data-testid="cloud-connect"
                                     onArtPress={props.onLogoPress}
                                     slideAdvanceMs={CLOUD_ADVANCE_MS}
-                                    slides={CLOUD_SLIDES}
+                                    slides={cloudSlides()}
                                 >
                                     {test ? (
                                         <div className="happy-cloud-connect__column">
                                             <TextField
-                                                aria-label="Login"
+                                                aria-label={t().onboarding.cloudWeb.login}
                                                 autoFocus
                                                 className="happy-cloud-connect__handle"
                                                 disabled={test.busy}
                                                 fullWidth
                                                 onSubmit={props.onTestSignIn}
                                                 onValueChange={props.onTestLoginChange}
-                                                placeholder="Login"
+                                                placeholder={t().onboarding.cloudWeb.login}
                                                 size="large"
                                                 value={test.login}
                                             />
                                             <TextField
-                                                aria-label="Password"
+                                                aria-label={t().onboarding.cloudWeb.password}
                                                 autoComplete="off"
                                                 className="happy-cloud-connect__handle"
                                                 disabled={test.busy}
                                                 fullWidth
                                                 onSubmit={props.onTestSignIn}
                                                 onValueChange={props.onTestPasswordChange}
-                                                placeholder="Password"
+                                                placeholder={t().onboarding.cloudWeb.password}
                                                 size="large"
                                                 type="password"
                                                 value={test.password}
@@ -720,7 +737,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                     onClick={props.onTestSignIn}
                                                     variant="secondary"
                                                 >
-                                                    Sign in with a test account
+                                                    {t().onboarding.cloudWeb.testAccount}
                                                 </Button>
                                             </div>
                                         </div>
@@ -732,9 +749,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <SetupPage
                                     {...frame}
-                                    copy="Open Happy on a phone that’s signed in, then scan this code with it."
+                                    copy={words.deviceCodeCopy}
                                     placement="top"
-                                    title="Scan with Happy on your phone"
+                                    title={words.deviceCodeTitle}
                                 >
                                     <CloudDeviceCode {...(view.code ? { code: view.code } : {})} />
                                 </SetupPage>
@@ -743,9 +760,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <SetupPage
                                     {...frame}
-                                    copy="Check your phone shows these four emoji, in this order, then confirm there."
+                                    copy={words.claimedCopy}
                                     placement="top"
-                                    title="Confirm on your phone"
+                                    title={words.claimedTitle}
                                 >
                                     <div
                                         className="happy-cloud-connect__device"
@@ -753,7 +770,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     >
                                         <CloudDeviceEmoji emoji={view.emoji} />
                                         <p className="happy-cloud-connect__hint" role="status">
-                                            Waiting for your phone…
+                                            {words.waitingPhone}
                                         </p>
                                     </div>
                                 </SetupPage>
@@ -764,20 +781,20 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     {...frame}
                                     copy={
                                         view.signedIn
-                                            ? "This computer is signed in with your phone."
-                                            : "Your phone approved signing in on this computer."
+                                            ? words.signedInWithPhone
+                                            : words.phoneApproved
                                     }
                                     placement="top"
                                     status={{
                                         busy: true,
                                         label: view.signedIn
-                                            ? `Opening ${view.serverName}…`
-                                            : "Signing in…",
+                                            ? words.openingServer({ server: view.serverName })
+                                            : words.signingIn,
                                     }}
                                     title={
                                         view.signedIn
-                                            ? `Signed in to ${view.serverName}`
-                                            : `Signing in to ${view.serverName}`
+                                            ? words.signedInTo({ server: view.serverName })
+                                            : words.signingInTo({ server: view.serverName })
                                     }
                                 >
                                     <div className="happy-cloud-connect__column">
@@ -809,26 +826,25 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     {...frame}
                                     action={{
                                         autoFocus: true,
-                                        label: "Get a new code",
+                                        label: words.newCode,
                                         disabled: !props.onDeviceCodeRenew,
                                         onSelect: () => props.onDeviceCodeRenew?.(),
                                     }}
                                     copy={
                                         view.reason === "expired"
-                                            ? "The code ran out before your phone finished. Get a new one to try again."
+                                            ? words.expiredCopy
                                             : view.reason === "cancelled"
-                                              ? "Signing in was cancelled on your phone. Get a new code to try again."
-                                              : (view.message ??
-                                                "Signing in from your phone didn’t work. Get a new code to try again.")
+                                              ? words.cancelledCopy
+                                              : (view.message ?? words.failedCopy)
                                     }
                                     placement="top"
                                     scene="snail"
                                     title={
                                         view.reason === "expired"
-                                            ? "The code expired"
+                                            ? words.expiredTitle
                                             : view.reason === "cancelled"
-                                              ? "Cancelled on your phone"
-                                              : "Couldn’t sign in"
+                                              ? words.cancelledTitle
+                                              : words.failedTitle
                                     }
                                 />
                             );
@@ -836,10 +852,10 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <SetupPage
                                     {...frame}
-                                    copy="Sign in or create an account in your browser, then come back here."
+                                    copy={words.browserCopy}
                                     scene="closed-lock"
-                                    status={{ busy: true, label: "Waiting for your browser…" }}
-                                    title="Signing in"
+                                    status={{ busy: true, label: words.waitingBrowser }}
+                                    title={words.signingInTitle}
                                 />
                             );
                         case "email":
@@ -849,17 +865,17 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     action={{
                                         busy: view.busy,
                                         disabled: view.email.trim() === "" || Boolean(view.wait),
-                                        label: "Send code",
+                                        label: words.sendCode,
                                         onSelect: props.onEmailCodeSend,
                                     }}
-                                    copy="Enter your email and we’ll send you a code to sign in."
+                                    copy={words.emailCopy}
                                     // Every step of signing in wears the lock, its title on one line.
                                     scene="closed-lock"
-                                    title="Continue with email"
+                                    title={words.email}
                                 >
                                     <div className="happy-cloud-connect__column">
                                         <TextField
-                                            aria-label="Email"
+                                            aria-label={words.emailLabel}
                                             autoComplete="email"
                                             autoFocus
                                             className="happy-cloud-connect__handle"
@@ -868,7 +884,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             inputMode="email"
                                             onSubmit={props.onEmailCodeSend}
                                             onValueChange={props.onEmailChange}
-                                            placeholder="you@example.com"
+                                            placeholder={t().onboarding.examples.email}
                                             size="large"
                                             type="email"
                                             value={view.email}
@@ -891,25 +907,23 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     action={{
                                         busy: view.busy,
                                         disabled: view.code.trim() === "" || waiting,
-                                        label: "Sign in",
+                                        label: t().common.action.signIn,
                                         onSelect: props.onEmailCodeVerify,
                                     }}
-                                    copy={
-                                        <>
-                                            Enter the code we sent to{" "}
+                                    copy={messageParts(words.codeSentTo, {
+                                        email: (
                                             <strong className="happy-cloud-connect__email">
                                                 {view.email}
                                             </strong>
-                                            .
-                                        </>
-                                    }
+                                        ),
+                                    })}
                                     // Every step of signing in wears the lock, its title on one line.
                                     scene="closed-lock"
-                                    title="Check your email"
+                                    title={words.checkEmail}
                                 >
                                     <div className="happy-cloud-connect__column">
                                         <TextField
-                                            aria-label="Code"
+                                            aria-label={words.code}
                                             autoComplete="one-time-code"
                                             autoFocus
                                             className="happy-cloud-connect__handle happy-cloud-connect__code"
@@ -919,7 +933,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             name="one-time-code"
                                             onSubmit={props.onEmailCodeVerify}
                                             onValueChange={props.onEmailCodeChange}
-                                            placeholder="Code"
+                                            placeholder={words.code}
                                             size="large"
                                             value={view.code}
                                         />
@@ -929,9 +943,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             role="status"
                                         >
                                             {emailHint(view.error, view.wait) ??
-                                                (view.resent
-                                                    ? "We sent you a new code."
-                                                    : undefined)}
+                                                (view.resent ? words.newCodeSent : undefined)}
                                         </p>
                                         <div className="happy-cloud-connect__links">
                                             <Button
@@ -941,15 +953,17 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                 variant="ghost"
                                             >
                                                 {view.resendIn > 0
-                                                    ? `Resend code in ${countdown(view.resendIn)}`
-                                                    : "Resend code"}
+                                                    ? words.resendIn({
+                                                          time: countdown(view.resendIn),
+                                                      })
+                                                    : words.resend}
                                             </Button>
                                             <Button
                                                 disabled={view.busy}
                                                 onClick={props.onEmailChangeOpen}
                                                 variant="ghost"
                                             >
-                                                Change email
+                                                {words.changeEmail}
                                             </Button>
                                         </div>
                                     </div>
@@ -969,21 +983,21 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         ? {
                                               action: {
                                                   autoFocus: true,
-                                                  label: "Try again",
+                                                  label: t().common.action.tryAgain,
                                                   onSelect: props.onServersRetry,
                                               },
                                           }
                                         : {})}
                                     // An account on no server never lands here: it
                                     // goes straight to creating its first.
-                                    copy="Open a server, join one your account is on, or create your own."
+                                    copy={words.serversCopy}
                                     placement="centered"
                                     {...(view.servers.status === "loading"
-                                        ? { status: { busy: true, label: "Loading your servers…" } }
+                                        ? { status: { busy: true, label: words.loadingServers } }
                                         : view.servers.status === "error"
                                           ? { status: { label: view.servers.message } }
                                           : {})}
-                                    title="Your servers"
+                                    title={words.serversTitle}
                                 >
                                     <div className="happy-cloud-connect__column">
                                         {/* Who is signed in, with the way to another
@@ -1011,7 +1025,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                         <span className="happy-cloud-connect__server-detail">
                                                             {view.account.name
                                                                 ? view.account.email
-                                                                : "Signed in to Happy Cloud"}
+                                                                : words.signedInToCloud}
                                                         </span>
                                                     </span>
                                                 </div>
@@ -1040,9 +1054,15 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                                 </span>
                                                             </span>
                                                             <Button
-                                                                aria-label={`${
-                                                                    server.inApp ? "Open" : "Join"
-                                                                } ${server.displayName}`}
+                                                                aria-label={
+                                                                    server.inApp
+                                                                        ? words.openNamed({
+                                                                              server: server.displayName,
+                                                                          })
+                                                                        : words.joinNamed({
+                                                                              server: server.displayName,
+                                                                          })
+                                                                }
                                                                 autoFocus={index === 0}
                                                                 // One server is connected at a time.
                                                                 disabled={joining && !busy}
@@ -1053,7 +1073,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                                 variant="secondary"
                                                                 width={104}
                                                             >
-                                                                {server.inApp ? "Open" : "Join"}
+                                                                {server.inApp
+                                                                    ? t().common.action.open
+                                                                    : words.join}
                                                             </Button>
                                                         </div>
                                                     );
@@ -1072,7 +1094,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                 onClick={props.onCreateOpen}
                                                 variant="secondary"
                                             >
-                                                Create your own
+                                                {words.createOwn}
                                             </Button>
                                         </div>
                                     </div>
@@ -1121,7 +1143,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     action={{
                                         busy: view.busy,
                                         disabled: view.availability !== "available",
-                                        label: "Create",
+                                        label: t().common.action.create,
                                         onSelect: props.onCreate,
                                     }}
                                     // Back works while the server is made and
@@ -1136,8 +1158,8 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                           ? { crop: picture.crop }
                                                           : {})}
                                                       actionLabels={{
-                                                          add: "Set server avatar",
-                                                          change: "Change server avatar",
+                                                          add: words.setAvatar,
+                                                          change: words.changeAvatar,
                                                       }}
                                                       data-testid="cloud-connect-picture"
                                                       dropHintHidden
@@ -1172,11 +1194,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                               ),
                                           }
                                         : {})}
-                                    copy={`${
-                                        view.back
-                                            ? "Name your team’s new server."
-                                            : "Name your team’s first server."
-                                    } ${CLOUD_ONBOARDING_CHANGE_LATER}`}
+                                    copy={(view.back ? words.nameNew : words.nameFirst)({
+                                        later: cloudOnboardingChangeLater(),
+                                    })}
                                     placement="top"
                                     {...(props.createSteps
                                         ? {
@@ -1186,7 +1206,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                               ),
                                           }
                                         : {})}
-                                    title="Create your server"
+                                    title={words.createTitle}
                                 >
                                     <div className="happy-cloud-connect__column">
                                         <CloudHandleField
@@ -1224,9 +1244,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <SetupPage
                                     {...frame}
-                                    copy="This Happy Cloud server has been suspended. Contact support if you think this is a mistake."
+                                    copy={t().onboarding.cloudServerAccess.bannedCopy}
                                     scene="closed-lock"
-                                    title="This server is unavailable"
+                                    title={t().onboarding.cloudServerAccess.bannedTitle}
                                 />
                             );
                         case "failed":
@@ -1235,12 +1255,12 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     {...frame}
                                     action={{
                                         autoFocus: true,
-                                        label: "Try again",
+                                        label: t().common.action.tryAgain,
                                         onSelect: props.onContinue,
                                     }}
                                     copy={view.message}
                                     scene="snail"
-                                    title="Couldn’t connect"
+                                    title={words.connectFailed}
                                 />
                             );
                     }
@@ -1252,7 +1272,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     <OnboardingMore onExternalOpen={props.onExternalOpen} />
                     {closable ? (
                         <Button
-                            aria-label="Close"
+                            aria-label={t().common.action.close}
                             className="happy-cloud-connect__close"
                             icon="close"
                             iconOnly
@@ -1265,7 +1285,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     <ModalOverlay onDismiss={() => props.onReplacementAnswer?.(false)}>
                         <Modal
                             size="small"
-                            title="Replace saved sign-in?"
+                            title={words.replaceTitle}
                             tone="danger"
                             onClose={() => props.onReplacementAnswer?.(false)}
                             footer={
@@ -1275,21 +1295,21 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         variant="secondary"
                                         onClick={() => props.onReplacementAnswer?.(false)}
                                     >
-                                        Cancel
+                                        {t().common.action.cancel}
                                     </Button>
                                     <Button
                                         variant="danger"
                                         onClick={() => props.onReplacementAnswer?.(true)}
                                     >
-                                        Replace sign-in
+                                        {words.replace}
                                     </Button>
                                 </>
                             }
                         >
-                            Signing in to @{view.replacement.serverName} as{" "}
-                            {view.replacement.accountLabel} will sign out the current account on
-                            this computer and clear its local settings and unsaved drafts for this
-                            server.
+                            {words.replaceBody({
+                                server: view.replacement.serverName,
+                                account: view.replacement.accountLabel,
+                            })}
                         </Modal>
                     </ModalOverlay>
                 ) : null}

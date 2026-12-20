@@ -1,8 +1,10 @@
+import { t } from "happy-desktop-i18n";
 import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
 import { Button } from "./Button";
 import { CloudHandleField, type CloudHandleTone } from "./CloudHandleField";
 import { CopyButton } from "./CopyButton";
 import { LottieScene } from "./LottieScene";
+import { messageParts } from "./messageParts";
 import { SetupPage } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -52,6 +54,8 @@ function availabilityLine(
     props: Pick<CloudWaitlistProps, "availability" | "handle" | "state" | "error">,
 ): { readonly text?: string; readonly tone?: CloudHandleTone } {
     const handle = `@${props.handle}`;
+    const words = t().onboarding.cloudWaitlist;
+    const handleWords = t().onboarding.handle;
     // Reserved, "Secured" in the field says it all; the line stays empty.
     if (props.state === "joined") return {};
     if (props.error !== undefined) return { text: props.error, tone: "problem" };
@@ -59,20 +63,17 @@ function availabilityLine(
         case "idle":
             return {};
         case "checking":
-            return { text: `Checking ${handle}…` };
+            return { text: handleWords.checking({ handle }) };
         case "available":
-            return { text: `${handle} is available`, tone: "positive" };
+            return { text: handleWords.available({ handle }), tone: "positive" };
         case "taken":
-            return { text: `${handle} is taken. Try another.`, tone: "problem" };
+            return { text: words.taken({ handle }), tone: "problem" };
         case "reserved":
-            return { text: `${handle} isn’t available. Try another.`, tone: "problem" };
+            return { text: words.reserved({ handle }), tone: "problem" };
         case "invalid":
-            return { text: "Use 3–32 lowercase letters, digits or hyphens.", tone: "problem" };
+            return { text: words.invalid, tone: "problem" };
         case "unreachable":
-            return {
-                text: `Couldn’t check ${handle}. Check your connection.`,
-                tone: "problem",
-            };
+            return { text: handleWords.unreachable({ handle }), tone: "problem" };
     }
 }
 
@@ -90,12 +91,13 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
     const joined = props.state === "joined";
     const line = availabilityLine(props);
     const local = joined ? props.local : undefined;
+    const words = t().onboarding.cloudWaitlist;
     return (
         <SetupPage
             {...(local
                 ? {
                       action: {
-                          label: "Set up Happy on my machine",
+                          label: words.setUpLocal,
                           onSelect: () => local.onOpen(),
                       },
                   }
@@ -105,30 +107,25 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                         action: {
                             busy: props.state === "reserving",
                             disabled: props.availability !== "available",
-                            label: "Reserve and join waitlist",
+                            label: words.reserve,
                             onSelect: () => props.onReserve?.(),
                         },
                     })}
-            art={<LottieScene name="tickets" replayLabel="Reserve server handle" size={96} />}
+            art={<LottieScene name="tickets" replayLabel={words.title} size={96} />}
             backdrop={{ appearance: props.appearance, kind: "sky" }}
             className={["happy-cloud-waitlist", props.className].filter(Boolean).join(" ")}
             copy={
-                <>
-                    Happy Cloud is in beta, and I’m onboarding teams one at a time.{" "}
-                    {props.email ? (
-                        <>
-                            Reserve your handle and I’ll email you at{" "}
-                            <strong className="happy-cloud-connect__email">{props.email}</strong>{" "}
-                            when it’s your turn.
-                        </>
-                    ) : (
-                        "Reserve your handle and I’ll hold it until it’s your turn."
-                    )}
-                </>
+                props.email
+                    ? messageParts(words.copyEmail, {
+                          email: (
+                              <strong className="happy-cloud-connect__email">{props.email}</strong>
+                          ),
+                      })
+                    : words.copy
             }
             {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}
             placement="top"
-            title={joined ? "You’re on the waitlist!" : "Reserve server handle"}
+            title={joined ? words.joinedTitle : words.title}
             {...(props.transitionKey === undefined ? {} : { transitionKey: props.transitionKey })}
         >
             <div className="happy-cloud-connect__column">
@@ -139,9 +136,7 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                         draggable={false}
                         src={kirillFounder}
                     />
-                    <span className="happy-cloud-waitlist__founder-name">
-                        Kirill, Happy co-founder
-                    </span>
+                    <span className="happy-cloud-waitlist__founder-name">{words.founder}</span>
                 </div>
                 {/* Reserving, the handle is out of reach; reserved, it is
                     settled: read-only, with the check that says so. */}
@@ -160,14 +155,12 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                     the field's empty line and below, so nothing moves. */}
                 {joined ? (
                     <div className="happy-cloud-waitlist__message">
-                        <p className="happy-cloud-waitlist__message-line">
-                            Don’t want to wait your turn? Just message me :D
-                        </p>
+                        <p className="happy-cloud-waitlist__message-line">{words.message}</p>
                         <div className="happy-cloud-waitlist__message-actions">
                             <CopyButton
-                                caption="Email me"
+                                caption={words.emailMe}
                                 className="happy-cloud-waitlist__email"
-                                copiedCaption="Email copied"
+                                copiedCaption={words.emailCopied}
                                 copiedDurationMs={3_000}
                                 glyph={(copied) => (
                                     <Ionicon
@@ -175,11 +168,11 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                                         size={18}
                                     />
                                 )}
-                                label="Copy Kirill’s email address"
+                                label={words.copyEmailLabel}
                                 text={FOUNDER_EMAIL}
                             />
                             <Button
-                                aria-label="Kirill on X"
+                                aria-label={words.onX}
                                 className="happy-cloud-waitlist__social"
                                 iconOnly
                                 onClick={() => props.onExternalOpen?.(FOUNDER_X)}
@@ -189,7 +182,7 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                                 <Ionicon name="logo-x" size={16} />
                             </Button>
                             <Button
-                                aria-label="Happy on Discord"
+                                aria-label={words.onDiscord}
                                 className="happy-cloud-waitlist__social"
                                 iconOnly
                                 onClick={() => props.onExternalOpen?.(DISCORD)}

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { SegmentedProgress, type SegmentedProgressSegment } from "./SegmentedProgress";
 
 /**
@@ -39,19 +40,25 @@ export type OnboardingStepsProps =
           readonly failed?: boolean;
       };
 
-const desktopStages = [
-    { id: "setup", label: "Setup" },
-    { id: "subscriptions", label: "Subscriptions" },
-    { id: "sandbox", label: "Sandbox" },
-    { id: "get-app", label: "Get Mobile App" },
-] as const satisfies readonly {
-    readonly id: OnboardingStage;
-    readonly label: string;
-}[];
-const mobileStages = [
-    { id: "get-app", label: "Get Mobile App" },
-    { id: "connect-phone", label: "Link Mobile App" },
-] as const;
+function desktopStages() {
+    const words = t().onboarding.onboardingSteps;
+    return [
+        { id: "setup", label: words.setup },
+        { id: "subscriptions", label: words.subscriptions },
+        { id: "sandbox", label: words.sandbox },
+        { id: "get-app", label: words.getMobileApp },
+    ] as const satisfies readonly {
+        readonly id: OnboardingStage;
+        readonly label: string;
+    }[];
+}
+function mobileStages() {
+    const words = t().onboarding.onboardingSteps;
+    return [
+        { id: "get-app", label: words.getMobileApp },
+        { id: "connect-phone", label: words.linkMobileApp },
+    ] as const;
+}
 
 function segments(
     stages: readonly { readonly id: string; readonly label: string }[],
@@ -100,7 +107,7 @@ export function OnboardingSteps(props: OnboardingStepsProps) {
     const primary =
         props.scope === "desktop"
             ? segments(
-                  desktopStages.filter(
+                  desktopStages().filter(
                       (stage) =>
                           stage.id !== "sandbox" || props.sandbox || props.stage === "sandbox",
                   ),
@@ -111,11 +118,15 @@ export function OnboardingSteps(props: OnboardingStepsProps) {
                   props.onStageSelect as ((stage: string) => void) | undefined,
                   props.subscriptionProgress,
               )
-            : segments(mobileStages, props.stage, complete, props.failed === true);
+            : segments(mobileStages(), props.stage, complete, props.failed === true);
     return (
         <div className="happy-onboarding-steps" data-happy-desktop-ui="onboarding-steps">
             <SegmentedProgress
-                label={props.scope === "desktop" ? "Onboarding steps" : "Mobile setup steps"}
+                label={
+                    props.scope === "desktop"
+                        ? t().onboarding.onboardingSteps.desktopLabel
+                        : t().onboarding.onboardingSteps.mobileLabel
+                }
                 mode="steps"
                 tone="inverse"
                 segments={primary}

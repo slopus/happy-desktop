@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Box } from "./Box";
 import { Button } from "./Button";
@@ -84,7 +85,7 @@ export function DotEnvDrop(props: DotEnvDropProps) {
                     size="small"
                     variant="ghost"
                 >
-                    Import .env
+                    {t().onboarding.dotEnvDrop.import}
                 </Button>
                 <input
                     aria-hidden="true"
@@ -98,12 +99,14 @@ export function DotEnvDrop(props: DotEnvDropProps) {
                     tabIndex={-1}
                     type="file"
                 />
-                <span className="happy-dot-env-drop__hint">or drop a .env file here</span>
+                <span className="happy-dot-env-drop__hint">
+                    {t().onboarding.dotEnvDrop.dropHint}
+                </span>
             </Box>
             {error ? <span className="happy-dot-env-drop__error">{error}</span> : null}
             {dropping && !props.disabled ? (
                 <Box aria-hidden="true" className="happy-dot-env-drop__veil">
-                    Drop to fill in the variables
+                    {t().onboarding.dotEnvDrop.dropping}
                 </Box>
             ) : null}
         </Box>

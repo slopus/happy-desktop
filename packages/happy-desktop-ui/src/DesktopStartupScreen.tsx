@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { SetupPage } from "./SetupPage";
 import { SetupRestartContext } from "./SetupRestart";
 import { SplashScreen } from "./SplashScreen";
@@ -46,16 +47,17 @@ export function DesktopStartupScreen(props: DesktopStartupScreenProps) {
 }
 
 function DesktopStartupPage(props: DesktopStartupScreenProps) {
+    const words = t().onboarding.desktopStartup;
     if (props.phase === "error")
         return (
             <SetupPage
                 {...(props.onRetry
-                    ? { action: { label: "Try again", onSelect: props.onRetry } }
+                    ? { action: { label: t().common.action.tryAgain, onSelect: props.onRetry } }
                     : {})}
-                copy={props.error ?? "Happy could not start."}
+                copy={props.error ?? words.errorCopy}
                 data-testid="desktop-startup-screen"
                 scene="owl"
-                title="Happy couldn't start"
+                title={words.errorTitle}
             />
         );
 
@@ -69,11 +71,11 @@ function DesktopStartupPage(props: DesktopStartupScreenProps) {
 
     return (
         <SetupPage
-            action={{ label: "Start locally", onSelect: props.onSubmit }}
-            copy="Happy runs on this machine, and can connect to others you own."
+            action={{ label: words.startLocally, onSelect: props.onSubmit }}
+            copy={words.readyCopy}
             data-testid="desktop-startup-screen"
             scene="sparkles"
-            title="Happy runs on this machine"
+            title={words.readyTitle}
         />
     );
 }

@@ -1,3 +1,4 @@
+import { formatPercent, t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { IconTile, type IconTileProps } from "./IconTile";
 import { PoolDial } from "./PoolDial";
@@ -23,8 +24,11 @@ export type CloudPoolSummaryProps = {
  * It stands alone, so wherever usage is summed up can carry it.
  */
 export function CloudPoolSummary(props: CloudPoolSummaryProps) {
+    const words = t().onboarding.cloudPoolSummary;
     const left =
-        props.left === undefined ? "No usage yet" : `${String(Math.round(props.left))}% left`;
+        props.left === undefined
+            ? words.noUsage
+            : words.left({ percent: formatPercent(Math.round(props.left) / 100) });
     return (
         <section
             className={["happy-cloud-pool-summary", props.className].filter(Boolean).join(" ")}
@@ -32,7 +36,7 @@ export function CloudPoolSummary(props: CloudPoolSummaryProps) {
             style={props.style}
         >
             <PoolDial
-                label={`${props.name}: ${left}`}
+                label={words.dialLabel({ name: props.name, left })}
                 measure="left"
                 size="summary"
                 {...(props.left === undefined ? {} : { value: props.left })}

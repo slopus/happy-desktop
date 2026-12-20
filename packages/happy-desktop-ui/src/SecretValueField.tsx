@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useId, useRef, useState, type DragEvent } from "react";
 import { Box } from "./Box";
 import { Button } from "./Button";
@@ -15,7 +16,6 @@ export type SecretValueFieldProps = Omit<TextFieldProps, "type"> & {
 
 /** The largest file read into a value; the form's own limits still apply to its text. */
 const FILE_MAX_BYTES = 1_048_576;
-const FILE_HINT = "Drop the file here, or paste its contents.";
 
 function dragHasFiles(event: DragEvent<HTMLDivElement>): boolean {
     return Array.from(event.dataTransfer.types).includes("Files");
@@ -36,6 +36,7 @@ function dragHasFiles(event: DragEvent<HTMLDivElement>): boolean {
  */
 export function SecretValueField(props: SecretValueFieldProps) {
     const { initialShown, file, ...field } = props;
+    const words = t().onboarding.secretValue;
     const [shown, setShown] = useState(initialShown ?? false);
     const [dropping, setDropping] = useState(false);
     const [fileError, setFileError] = useState<string>();
@@ -56,7 +57,7 @@ export function SecretValueField(props: SecretValueFieldProps) {
     const take = (dropped: File | undefined) => {
         if (dropped === undefined) return;
         if (dropped.size > FILE_MAX_BYTES) {
-            setFileError(`${dropped.name} is too big to be a secret value.`);
+            setFileError(words.tooBig({ name: dropped.name }));
             return;
         }
         void dropped.text().then(
@@ -65,7 +66,7 @@ export function SecretValueField(props: SecretValueFieldProps) {
                 setFileName(dropped.name);
                 field.onValueChange?.(text);
             },
-            () => setFileError(`${dropped.name} could not be read.`),
+            () => setFileError(words.unreadable({ name: dropped.name })),
         );
     };
     const dropProps = {
@@ -93,9 +94,9 @@ export function SecretValueField(props: SecretValueFieldProps) {
     };
     const hint =
         fileName !== undefined
-            ? `Read from ${fileName}.`
+            ? words.readFrom({ name: fileName })
             : file
-              ? [field.hint, FILE_HINT].filter(Boolean).join(" ")
+              ? [field.hint, words.fileHint].filter(Boolean).join(" ")
               : field.hint;
     const error = fileError ?? field.error;
     const message = {
@@ -109,7 +110,7 @@ export function SecretValueField(props: SecretValueFieldProps) {
     const toggle = (size: "small" | "medium") => (
         <Box className="happy-secret-value-field__toggle">
             <Button
-                aria-label={shown ? "Hide value" : "Show value"}
+                aria-label={shown ? words.hide : words.show}
                 aria-pressed={shown}
                 disabled={field.disabled}
                 icon={shown ? "eye-off" : "eye"}

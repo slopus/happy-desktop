@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties, ReactNode } from "react";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
@@ -87,52 +88,57 @@ export type CloudSignInNoticeDialogProps = {
     style?: CSSProperties;
 };
 
-const FAILURES: Record<
+function failures(): Record<
     CloudSignInNoticeFailure,
     { title: string; body: string; retry: string; chiefOfStaff: boolean }
-> = {
-    declined: {
-        body: "Your Happy account wasn’t connected.",
-        chiefOfStaff: false,
-        retry: "Try again",
-        title: "Sign-in was cancelled",
-    },
-    expired: {
-        body: "The sign-in expired before it finished.",
-        chiefOfStaff: true,
-        retry: "Sign in again",
-        title: "Sign-in expired",
-    },
-    failed: {
-        body: "Happy Agent didn’t answer while finishing the sign-in.",
-        chiefOfStaff: true,
-        retry: "Try again",
-        title: "Couldn’t finish signing in",
-    },
-    notWaiting: {
-        body: "Happy Agent wasn’t waiting for this sign-in, so it wasn’t used.",
-        chiefOfStaff: true,
-        retry: "Sign in again",
-        title: "Sign-in wasn’t used",
-    },
-    rejected: {
-        body: "The account service rejected this sign-in.",
-        chiefOfStaff: true,
-        retry: "Try again",
-        title: "Sign-in was rejected",
-    },
-    unavailable: {
-        body: "Happy couldn’t connect. Check your internet connection and try again.",
-        chiefOfStaff: true,
-        retry: "Try again",
-        title: "Couldn’t finish signing in",
-    },
-};
+> {
+    const words = t().onboarding.cloudSignInNotice;
+    const tryAgain = t().common.action.tryAgain;
+    return {
+        declined: {
+            body: words.declinedBody,
+            chiefOfStaff: false,
+            retry: tryAgain,
+            title: words.declinedTitle,
+        },
+        expired: {
+            body: words.expiredBody,
+            chiefOfStaff: true,
+            retry: words.signInAgain,
+            title: words.expiredTitle,
+        },
+        failed: {
+            body: words.failedBody,
+            chiefOfStaff: true,
+            retry: tryAgain,
+            title: words.failedTitle,
+        },
+        notWaiting: {
+            body: words.notWaitingBody,
+            chiefOfStaff: true,
+            retry: words.signInAgain,
+            title: words.notWaitingTitle,
+        },
+        rejected: {
+            body: words.rejectedBody,
+            chiefOfStaff: true,
+            retry: tryAgain,
+            title: words.rejectedTitle,
+        },
+        unavailable: {
+            body: words.unavailableBody,
+            chiefOfStaff: true,
+            retry: tryAgain,
+            title: words.failedTitle,
+        },
+    };
+}
 
 /** "Connected" only from the live status; a saved connection alone is "Added". */
 function connectionWords(team: CloudSignInNoticeTeam): string {
-    if (team.connection === undefined) return "Not added";
-    return team.connection.status === "connected" ? "Connected" : "Added";
+    const words = t().onboarding.cloudSignInNotice;
+    if (team.connection === undefined) return words.notAdded;
+    return team.connection.status === "connected" ? words.connected : words.added;
 }
 
 interface Presentation {
@@ -193,12 +199,17 @@ function paragraph(text: string): ReactNode {
 }
 
 function chiefOfStaffName(props: CloudSignInNoticeDialogProps): string {
-    return props.chiefOfStaff.name ?? "Chief of Staff";
+    return props.chiefOfStaff.name ?? t().onboarding.cloudSignInNotice.chiefOfStaff;
 }
 
 function chiefOfStaffBanner(props: CloudSignInNoticeDialogProps): ReactNode {
     return props.chiefOfStaff.status === "unavailable" ? (
-        <Banner tone="neutral" title={`${chiefOfStaffName(props)} unavailable`}>
+        <Banner
+            tone="neutral"
+            title={t().onboarding.cloudSignInNotice.chiefUnavailable({
+                name: chiefOfStaffName(props),
+            })}
+        >
             {props.chiefOfStaff.reason}
         </Banner>
     ) : null;
@@ -221,7 +232,10 @@ function chiefOfStaffButton(
     );
 }
 
-function closeButton(props: CloudSignInNoticeDialogProps, label = "Close"): ReactNode {
+function closeButton(
+    props: CloudSignInNoticeDialogProps,
+    label = t().common.action.close,
+): ReactNode {
     return (
         <Button onClick={props.onClose} variant="ghost">
             {label}
@@ -231,13 +245,14 @@ function closeButton(props: CloudSignInNoticeDialogProps, label = "Close"): Reac
 
 function present(props: CloudSignInNoticeDialogProps): Presentation {
     const view = props.view;
+    const words = t().onboarding.cloudSignInNotice;
     switch (view.kind) {
         case "completing":
             return {
-                body: paragraph("Confirming your Happy account…"),
+                body: paragraph(words.confirming),
                 footer: closeButton(props),
                 icon: "users",
-                title: "Finishing sign-in",
+                title: words.finishingTitle,
                 tone: "default",
             };
         case "waiting":
@@ -248,19 +263,19 @@ function present(props: CloudSignInNoticeDialogProps): Presentation {
                           <>
                               {closeButton(props)}
                               <Button onClick={props.onSignIn} variant="primary">
-                                  Try again
+                                  {t().common.action.tryAgain}
                               </Button>
                           </>
                       ),
                       icon: "alert",
-                      title: "Couldn’t start sign-in",
+                      title: words.startFailedTitle,
                       tone: "danger",
                   }
                 : {
-                      body: paragraph("Finish signing in to your Happy account in your browser."),
+                      body: paragraph(words.browserBody),
                       footer: closeButton(props),
                       icon: "open-external",
-                      title: "Continue in your browser",
+                      title: words.browserTitle,
                       tone: "default",
                   };
         case "signedIn":
@@ -268,7 +283,7 @@ function present(props: CloudSignInNoticeDialogProps): Presentation {
         case "unmatched":
             return unmatched(props, view);
         case "failed": {
-            const failure = FAILURES[view.reason];
+            const failure = failures()[view.reason];
             return {
                 body: paragraph(failure.body),
                 footer: (
@@ -276,7 +291,7 @@ function present(props: CloudSignInNoticeDialogProps): Presentation {
                         {failure.chiefOfStaff && props.chiefOfStaff.status !== "unavailable"
                             ? chiefOfStaffButton(
                                   props,
-                                  `Ask ${chiefOfStaffName(props)}`,
+                                  words.ask({ name: chiefOfStaffName(props) }),
                                   "secondary",
                               )
                             : closeButton(props)}
@@ -299,9 +314,10 @@ function teamRows(props: CloudSignInNoticeDialogProps, teams: readonly CloudSign
         ...teams.filter((team) => team.connection !== undefined),
     ];
     const chief = props.chiefOfStaff;
+    const words = t().onboarding.cloudSignInNotice;
     return (
         <ul
-            aria-label="Teams"
+            aria-label={words.teams}
             className="cloud-sign-in-notice__teams"
             data-happy-desktop-ui="cloud-sign-in-notice-teams"
         >
@@ -324,16 +340,19 @@ function teamRows(props: CloudSignInNoticeDialogProps, teams: readonly CloudSign
                     </span>
                     {team.connection ? (
                         <Button
-                            aria-label={`Open ${team.connection.label}`}
+                            aria-label={words.openNamed({ name: team.connection.label })}
                             onClick={() => props.onConnectionOpen(team.id)}
                             size="small"
                             variant="secondary"
                         >
-                            Open
+                            {t().common.action.open}
                         </Button>
                     ) : (
                         <Button
-                            aria-label={`Ask ${chiefOfStaffName(props)} to connect ${team.name}`}
+                            aria-label={words.askToConnectNamed({
+                                name: chiefOfStaffName(props),
+                                team: team.name,
+                            })}
                             disabled={chief.status === "unavailable"}
                             loading={chief.status === "pending" && chief.teamId === team.id}
                             onClick={() => props.onTeamConnect(team.id)}
@@ -341,7 +360,7 @@ function teamRows(props: CloudSignInNoticeDialogProps, teams: readonly CloudSign
                             title={chief.status === "unavailable" ? chief.reason : undefined}
                             variant="primary"
                         >
-                            Ask {chiefOfStaffName(props)} to connect
+                            {words.askToConnect({ name: chiefOfStaffName(props) })}
                         </Button>
                     )}
                 </li>
@@ -354,21 +373,22 @@ function signedIn(
     props: CloudSignInNoticeDialogProps,
     view: Extract<CloudSignInNoticeView, { kind: "signedIn" }>,
 ): Presentation {
-    const account = view.email ? `Signed in as ${view.email}.` : "Signed in.";
+    const words = t().onboarding.cloudSignInNotice;
+    const account = view.email ? words.signedInAs({ email: view.email }) : words.signedIn;
     const teams = view.teams;
     if (teams === undefined)
         return {
             body: paragraph(account),
             footer: closeButton(props),
             icon: "check-circle",
-            title: "Signed in",
+            title: words.signedInTitle,
             tone: "default",
         };
     if (teams.status === "loading")
         return {
-            body: paragraph(`${account} Checking your teams…`),
+            body: paragraph(words.checkingTeams({ account })),
             icon: "users",
-            title: "Your teams",
+            title: words.yourTeams,
             tone: "default",
         };
     if (teams.status === "error")
@@ -384,27 +404,31 @@ function signedIn(
                     {closeButton(props)}
                     {props.chiefOfStaff.status === "unavailable" ? (
                         <Button onClick={props.onAccountSettingsOpen} variant="secondary">
-                            Open account settings
+                            {words.openAccountSettings}
                         </Button>
                     ) : (
-                        chiefOfStaffButton(props, `Ask ${chiefOfStaffName(props)}`, "secondary")
+                        chiefOfStaffButton(
+                            props,
+                            words.ask({ name: chiefOfStaffName(props) }),
+                            "secondary",
+                        )
                     )}
                 </>
             ),
             icon: "alert",
-            title: "Couldn’t read your teams",
+            title: words.teamsFailedTitle,
             tone: "danger",
         };
     if (teams.teams.length === 0)
         return {
             body: (
                 <>
-                    {paragraph(`${account} This account isn’t on a Happy team.`)}
+                    {paragraph(words.noTeam({ account }))}
                     {accountSettingsNote(props)}
                 </>
             ),
             icon: "users",
-            title: "Your teams",
+            title: words.yourTeams,
             tone: "default",
         };
     return {
@@ -419,7 +443,7 @@ function signedIn(
             </>
         ),
         icon: "users",
-        title: "Your teams",
+        title: words.yourTeams,
         tone: "default",
     };
 }
@@ -433,7 +457,7 @@ function accountSettingsNote(props: CloudSignInNoticeDialogProps, reason?: strin
         >
             {reason ? <span className="cloud-sign-in-notice__note-text">{reason}</span> : null}
             <Button onClick={props.onAccountSettingsOpen} size="small" variant="ghost">
-                Open account settings
+                {t().onboarding.cloudSignInNotice.openAccountSettings}
             </Button>
         </div>
     );
@@ -444,18 +468,19 @@ function unmatched(
     view: Extract<CloudSignInNoticeView, { kind: "unmatched" }>,
 ): Presentation {
     const account = view.account;
+    const words = t().onboarding.cloudSignInNotice;
     const state =
         account.status === "signedIn"
-            ? `This computer is signed in as ${account.email}.`
+            ? words.computerSignedInAs({ email: account.email })
             : account.status === "signingIn"
-              ? "A sign-in from Happy is still open in your browser."
+              ? words.stillOpen
               : account.status === "unavailable"
-                ? "Happy Agent on this computer isn’t ready to sign in."
+                ? words.agentNotReady
                 : undefined;
     return {
         body: (
             <>
-                {paragraph("Happy received a sign-in it didn’t start, so it wasn’t used.")}
+                {paragraph(words.unmatchedBody)}
                 {state ? paragraph(state) : null}
             </>
         ),
@@ -464,7 +489,7 @@ function unmatched(
                 {closeButton(props)}
                 {account.status === "signedIn" ? (
                     <Button onClick={props.onTeamsCheck} variant="primary">
-                        Check my teams
+                        {words.checkTeams}
                     </Button>
                 ) : (
                     <Button
@@ -472,13 +497,13 @@ function unmatched(
                         onClick={props.onSignIn}
                         variant="primary"
                     >
-                        Sign in again
+                        {words.signInAgain}
                     </Button>
                 )}
             </>
         ),
         icon: "shield",
-        title: "Sign in from Happy",
+        title: words.unmatchedTitle,
         tone: "default",
     };
 }

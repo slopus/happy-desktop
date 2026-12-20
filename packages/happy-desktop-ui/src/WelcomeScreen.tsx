@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Badge } from "./Badge";
@@ -140,24 +141,27 @@ export interface WelcomeScreenProps {
  * A reader who cannot see the glyph gets both from the name; a reader who can
  * still gets the promise of what happens next, which "Theme" never gave them.
  */
-const APPEARANCE_CYCLE: Record<
+function appearanceCycle(): Record<
     "dark" | "light" | "midnight" | "system",
     { readonly next: HappyAgentAppearanceChoice; readonly label: string }
-> = {
-    system: { next: "light", label: "Appearance follows the system. Switch to light." },
-    light: { next: "dark", label: "Appearance is light. Switch to dark." },
-    dark: { next: "system", label: "Appearance is dark. Switch to following the system." },
-    midnight: { next: "system", label: "Appearance is midnight. Switch to following the system." },
-};
+> {
+    const words = t().onboarding.welcome;
+    return {
+        system: { next: "light", label: words.appearanceSystem },
+        light: { next: "dark", label: words.appearanceLight },
+        dark: { next: "system", label: words.appearanceDark },
+        midnight: { next: "system", label: words.appearanceMidnight },
+    };
+}
 
 /** A saved theme is one of the person's own, which the cycle leaves for following the system. */
 function appearanceCycleOf(appearance: HappyAgentAppearanceChoice) {
     return appearance.startsWith("custom:")
         ? {
               next: "system" as const,
-              label: "Appearance is your theme. Switch to following the system.",
+              label: t().onboarding.welcome.appearanceCustom,
           }
-        : APPEARANCE_CYCLE[appearance as keyof typeof APPEARANCE_CYCLE];
+        : appearanceCycle()[appearance as "dark" | "light" | "midnight" | "system"];
 }
 
 /**
@@ -281,7 +285,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                 <div className="happy-welcome-screen__body" data-happy-desktop-ui="welcome-body">
                     <WelcomeDeck
                         advanceMs={local.slideAdvanceMs}
-                        label="Welcome slides"
+                        label={t().onboarding.welcome.slidesLabel}
                         onArtPress={local.onArtPress}
                         slides={local.slides}
                         tint={local.backdrop?.kind === "sky" ? "sky" : "surface"}
@@ -340,7 +344,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                                 onClick={local.onAction}
                                 size="large"
                             >
-                                {local.actionLabel ?? "Go Happy"}
+                                {local.actionLabel ?? t().onboarding.welcome.go}
                             </Button>
                         ) : null}
                         {local.alternateAction && !local.actions ? (
@@ -381,7 +385,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                     {local.menu}
                     {onClose ? (
                         <Button
-                            aria-label="Close"
+                            aria-label={t().common.action.close}
                             className="happy-welcome-screen__close"
                             icon="close"
                             iconOnly

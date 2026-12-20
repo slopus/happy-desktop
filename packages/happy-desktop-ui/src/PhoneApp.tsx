@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { QRCode } from "./QRCode";
 
@@ -27,9 +28,10 @@ function PhoneAppTile(props: { readonly glyph: "app" | "download" }) {
  * phone, or it needs downloading. Neither is preferred, so neither is primary.
  */
 export function PhoneAppChoices(props: { onChoose(choice: PhoneAppChoice): void }) {
+    const words = t().onboarding.phoneApp;
     return (
         <div
-            aria-label="Do you have Happy on your phone?"
+            aria-label={words.question}
             className="happy-phone-app__choices"
             data-happy-desktop-ui="phone-app-choices"
             role="group"
@@ -41,7 +43,7 @@ export function PhoneAppChoices(props: { onChoose(choice: PhoneAppChoice): void 
                 type="button"
             >
                 <PhoneAppTile glyph="app" />
-                <span className="happy-phone-app__choice-label">I have the Happy app already</span>
+                <span className="happy-phone-app__choice-label">{words.installed}</span>
             </button>
             <button
                 className="happy-phone-app__choice"
@@ -50,7 +52,7 @@ export function PhoneAppChoices(props: { onChoose(choice: PhoneAppChoice): void 
                 type="button"
             >
                 <PhoneAppTile glyph="download" />
-                <span className="happy-phone-app__choice-label">I need to download Happy</span>
+                <span className="happy-phone-app__choice-label">{words.download}</span>
             </button>
         </div>
     );
@@ -62,7 +64,9 @@ export function PhoneAppStrong(props: { readonly children: ReactNode }) {
 }
 
 /** The first thing to do on the phone, the same wherever the download code shows. */
-export const PHONE_APP_FIRST_STEP = "Once Happy is installed, open it.";
+export function phoneAppFirstStep(): string {
+    return t().onboarding.phoneApp.firstStep;
+}
 
 /**
  * The download code with what to do once Happy is installed: steps beside
@@ -80,7 +84,7 @@ export function PhoneAppDownload(
             <QRCode
                 data={HAPPY_MOBILE_DOWNLOAD_URL}
                 data-testid="phone-app-download-code"
-                label="Download Happy for your phone"
+                label={t().onboarding.phoneApp.downloadLabel}
                 mark="happy"
                 size={DOWNLOAD_CODE_SIZE}
             />

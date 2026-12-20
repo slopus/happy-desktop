@@ -1,3 +1,5 @@
+import { t } from "happy-desktop-i18n";
+import { messageParts } from "./messageParts";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /*
@@ -15,13 +17,8 @@ export interface ThisComputerRunsAsProps {
     readonly hostOs?: "mac" | "linux" | "windows";
 }
 
-const HERE: Readonly<Record<NonNullable<ThisComputerRunsAsProps["hostOs"]>, string>> = {
-    mac: "this Mac",
-    linux: "this computer",
-    windows: "this PC",
-};
-
 export function ThisComputerRunsAs(props: ThisComputerRunsAsProps) {
+    const words = t().onboarding.thisComputer;
     return (
         <div
             className="happy-this-computer-runs-as"
@@ -33,13 +30,15 @@ export function ThisComputerRunsAs(props: ThisComputerRunsAsProps) {
             </span>
             <span className="happy-this-computer-runs-as__text">
                 <span className="happy-this-computer-runs-as__title">
-                    Commands run as{" "}
-                    <span className="happy-this-computer-runs-as__user">{props.user}</span> on{" "}
-                    {props.hostOs ? HERE[props.hostOs] : "this computer"}
+                    {messageParts(words.runsAs, {
+                        // Linux is called "this computer", as is a host not named.
+                        host: props.hostOs ?? "linux",
+                        user: (
+                            <span className="happy-this-computer-runs-as__user">{props.user}</span>
+                        ),
+                    })}
                 </span>
-                <span className="happy-this-computer-runs-as__detail">
-                    Happy asks before your agents can use your files or open ports.
-                </span>
+                <span className="happy-this-computer-runs-as__detail">{words.detail}</span>
             </span>
         </div>
     );

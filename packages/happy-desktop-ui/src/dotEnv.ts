@@ -1,3 +1,5 @@
+import { t } from "happy-desktop-i18n";
+
 /** One `NAME=value` a `.env` file sets. */
 export interface DotEnvVariable {
     readonly name: string;
@@ -69,8 +71,10 @@ function closingQuote(body: string, quote: string): number {
 
 /** Reads a dropped or picked file as a `.env`; rejects with the reason to show. */
 export async function dotEnvRead(file: File): Promise<DotEnvVariable[]> {
-    if (file.size > DOT_ENV_MAX_BYTES) throw new Error(`${file.name} is too big for a .env file.`);
+    if (file.size > DOT_ENV_MAX_BYTES)
+        throw new Error(t().onboarding.dotEnvDrop.tooBig({ name: file.name }));
     const variables = dotEnvParse(await file.text());
-    if (variables.length === 0) throw new Error(`${file.name} sets no variables.`);
+    if (variables.length === 0)
+        throw new Error(t().onboarding.dotEnvDrop.noVariables({ name: file.name }));
     return variables;
 }

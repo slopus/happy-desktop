@@ -1,3 +1,4 @@
+import { formatList, t } from "happy-desktop-i18n";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ConfirmPopover } from "./ConfirmPopover";
 import { Modal } from "./Modal";
@@ -39,7 +40,8 @@ import { Button } from "./Button";
 import type { ThemeMode } from "./ThemeScope";
 import { Icon } from "./Icon";
 import { LottieScene } from "./LottieScene";
-import { PHONE_APP_FIRST_STEP, PhoneAppDownload, PhoneAppStrong } from "./PhoneApp";
+import { messageParts } from "./messageParts";
+import { phoneAppFirstStep, PhoneAppDownload, PhoneAppStrong } from "./PhoneApp";
 
 /** One step in the bar across the top, in the server's order. */
 export interface CloudOnboardingStep {
@@ -279,7 +281,9 @@ function Hint(props: {
 export const CloudOnboardingHint = Hint;
 
 /** Said on the steps that name the server and the reader: nothing chosen there is final. */
-export const CLOUD_ONBOARDING_CHANGE_LATER = "You can always change this later.";
+export function cloudOnboardingChangeLater(): string {
+    return t().onboarding.cloudOnboarding.changeLater;
+}
 
 /** The picture a step that asks for one draws above its title: a server's or a person's. */
 export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
@@ -291,7 +295,7 @@ function PhoneSignedIn() {
     return (
         <span className="happy-cloud-onboarding__done" data-size="large">
             <Icon name="check" size={18} />
-            Signed in on your phone
+            {t().onboarding.cloudOnboarding.signedInOnPhone}
         </span>
     );
 }
@@ -314,27 +318,27 @@ export function cloudOnboardingStepPage(
     /** The step sells something: its page stacks around the picture, words and body. */
     readonly stack?: true;
 } {
-    const server = serverLabel ?? "your server";
+    const words = t().onboarding.cloudOnboarding;
+    const server = serverLabel ?? words.yourServer;
     switch (view.kind) {
         case "profile":
             return {
-                title: "Create your profile",
+                title: words.profileTitle,
                 // One paragraph, as on Create your server: who sees it, then
                 // that it can change.
-                copy: (
-                    <>
-                        How your team sees you on{" "}
-                        <strong className="happy-cloud-onboarding__copy-strong">{server}</strong>.{" "}
-                        {CLOUD_ONBOARDING_CHANGE_LATER}
-                    </>
-                ),
+                copy: messageParts(words.profileCopy, {
+                    server: (
+                        <strong className="happy-cloud-onboarding__copy-strong">{server}</strong>
+                    ),
+                    later: words.changeLater,
+                }),
                 art: <ProfileSetupPhoto {...view} side={CLOUD_ONBOARDING_PICTURE_SIDE} />,
                 body: <ProfileSetupFields {...view} />,
             };
         case "inference":
             return {
-                title: "Connect your AI",
-                copy: "Use a plan you already pay for, or an API key.",
+                title: words.aiTitle,
+                copy: words.aiCopy,
                 body: (
                     <>
                         <CloudOnboardingProviderRows
@@ -348,11 +352,8 @@ export function cloudOnboardingStepPage(
             };
         case "plugins":
             return {
-                title: "Connect your tools",
-                copy:
-                    view.github || view.loading
-                        ? "Start with GitHub, so agents can work in your team's code."
-                        : "Plugins let agents work in the tools your team already uses.",
+                title: words.toolsTitle,
+                copy: view.github || view.loading ? words.toolsGithub : words.toolsPlugins,
                 body: <CloudOnboardingToolsBody {...view} />,
             };
         case "computer": {
@@ -384,8 +385,8 @@ export function cloudOnboardingStepPage(
         }
         case "teammates":
             return {
-                title: "Invite your team",
-                copy: `Everyone you invite joins ${server} as a member.`,
+                title: words.teamTitle,
+                copy: words.teamCopy({ server }),
                 body: (
                     <div
                         className="happy-cloud-onboarding__invite"
@@ -393,14 +394,14 @@ export function cloudOnboardingStepPage(
                     >
                         <div className="happy-cloud-onboarding__invite-row">
                             <TextField
-                                aria-label="Email"
+                                aria-label={words.email}
                                 autoFocus
                                 className="happy-cloud-onboarding__email"
                                 disabled={view.busy}
                                 fullWidth
                                 onSubmit={view.onInvite}
                                 onValueChange={view.onEmailChange}
-                                placeholder="name@company.com"
+                                placeholder={t().onboarding.examples.workEmail}
                                 size="large"
                                 type="email"
                                 value={view.email}
@@ -413,7 +414,7 @@ export function cloudOnboardingStepPage(
                                 variant="secondary"
                                 width={96}
                             >
-                                Invite
+                                {words.invite}
                             </Button>
                         </div>
                         {/* One row from the first frame: asking for the link
@@ -427,7 +428,7 @@ export function cloudOnboardingStepPage(
                                 <span className="happy-cloud-onboarding__row-text">
                                     <span className="happy-cloud-onboarding__row-title">
                                         <Icon name="link" size={14} />
-                                        Invite link
+                                        {words.inviteLink}
                                     </span>
                                     {view.link ? (
                                         <span
@@ -438,15 +439,15 @@ export function cloudOnboardingStepPage(
                                         </span>
                                     ) : (
                                         <span className="happy-cloud-onboarding__row-detail">
-                                            Anyone with the link can join.
+                                            {words.anyoneWithLink}
                                         </span>
                                     )}
                                 </span>
                                 <span className="happy-cloud-onboarding__row-action">
                                     {view.link ? (
                                         <CopyButton
-                                            caption="Copy"
-                                            label="Copy invite link"
+                                            caption={t().common.action.copy}
+                                            label={words.copyInviteLink}
                                             text={view.link}
                                         />
                                     ) : (
@@ -458,7 +459,7 @@ export function cloudOnboardingStepPage(
                                             variant="secondary"
                                             width={96}
                                         >
-                                            Create link
+                                            {words.createLink}
                                         </Button>
                                     )}
                                 </span>
@@ -509,10 +510,10 @@ export function cloudOnboardingStepPage(
                                                     <Icon name="alert" size={14} />
                                                 )}
                                                 {invite.delivery === "sending"
-                                                    ? "Sending"
+                                                    ? words.sending
                                                     : invite.delivery === "sent"
-                                                      ? "Invited"
-                                                      : "Not sent"}
+                                                      ? words.invited
+                                                      : words.notSent}
                                             </span>
                                         </div>
                                     ))}
@@ -525,8 +526,8 @@ export function cloudOnboardingStepPage(
         case "mobileApp": {
             if (view.registered)
                 return {
-                    title: "Your phone is connected",
-                    copy: "Notifications and your team's chats will follow you.",
+                    title: words.phoneConnectedTitle,
+                    copy: words.phoneConnectedCopy,
                     body: (
                         <div
                             className="happy-cloud-onboarding__stores"
@@ -539,25 +540,23 @@ export function cloudOnboardingStepPage(
             // No code can sign a phone in from here: where to get Happy, and
             // how to sign in to this server on the phone with the same account.
             return {
-                title: "Get Happy on your phone",
-                copy: `Scan to download Happy, then sign in to ${server} with your Happy Cloud account.`,
+                title: words.phoneTitle,
+                copy: words.phoneCopy({ server }),
                 body: (
                     <PhoneAppDownload
                         steps={[
-                            PHONE_APP_FIRST_STEP,
-                            <>
-                                Pick <PhoneAppStrong>Happy Cloud</PhoneAppStrong>.
-                            </>,
-                            view.email ? (
-                                <>
-                                    Sign in with <PhoneAppStrong>{view.email}</PhoneAppStrong>.
-                                </>
-                            ) : (
-                                "Sign in with the same email you use here."
-                            ),
-                            <>
-                                Join <PhoneAppStrong>{server}</PhoneAppStrong>.
-                            </>,
+                            phoneAppFirstStep(),
+                            messageParts(words.phonePick, {
+                                cloud: <PhoneAppStrong>Happy Cloud</PhoneAppStrong>,
+                            }),
+                            view.email
+                                ? messageParts(words.phoneSignInWith, {
+                                      email: <PhoneAppStrong>{view.email}</PhoneAppStrong>,
+                                  })
+                                : words.phoneSameEmail,
+                            messageParts(words.phoneJoin, {
+                                server: <PhoneAppStrong>{server}</PhoneAppStrong>,
+                            }),
                         ]}
                     />
                 ),
@@ -566,13 +565,13 @@ export function cloudOnboardingStepPage(
         case "payment":
             if (view.ask === "method" && view.promotion) return cardOffer(view, view.promotion);
             return {
-                title: view.ask === "method" ? "Add a payment method" : "Add credit for AI",
+                title: view.ask === "method" ? words.methodTitle : words.creditTitle,
                 copy:
                     view.ask === "method"
-                        ? "Optional: with a card or Link on file, adding credit takes one step. Stripe keeps the details."
+                        ? words.methodCopy
                         : view.required
-                          ? `Agents on ${server} run on Happy Inference. Add credit so they can answer.`
-                          : `Agents on ${server} that use Happy Inference spend from the team's credit.`,
+                          ? words.creditRequired({ server })
+                          : words.creditOptional({ server }),
                 body: (
                     <div
                         className="happy-cloud-onboarding__payment"
@@ -581,19 +580,21 @@ export function cloudOnboardingStepPage(
                         <div className="happy-cloud-onboarding__note">
                             <span className="happy-cloud-onboarding__note-title">
                                 <Icon name="lock" size={14} />
-                                {view.ask === "method" ? "Payment method" : "Balance"}
-                                {view.testMode ? <Tag label="Test mode" tone="attention" /> : null}
+                                {view.ask === "method" ? words.paymentMethod : words.balance}
+                                {view.testMode ? (
+                                    <Tag label={words.testMode} tone="attention" />
+                                ) : null}
                             </span>
                             <span className="happy-cloud-onboarding__figure">
                                 {view.ask === "method"
-                                    ? (view.method ?? "Nothing on file yet")
+                                    ? (view.method ?? words.nothingOnFile)
                                     : (view.balance ?? "…")}
                             </span>
                             <p className="happy-cloud-onboarding__note-text">{view.detail}</p>
                         </div>
                         {view.ask === "credit" && view.amounts && view.onAmountSelect ? (
                             <div
-                                aria-label="Amount"
+                                aria-label={words.amount}
                                 className="happy-cloud-onboarding__amounts"
                                 role="radiogroup"
                             >
@@ -614,18 +615,13 @@ export function cloudOnboardingStepPage(
                             </div>
                         ) : null}
                         <Hint
-                            text={
-                                view.error ??
-                                (view.waiting
-                                    ? "Finish in your browser. This page moves on by itself."
-                                    : undefined)
-                            }
+                            text={view.error ?? (view.waiting ? words.finishInBrowser : undefined)}
                         />
                     </div>
                 ),
             };
         case "notice":
-            return NOTICES[view.reason](view.step, view.owners ?? []);
+            return notices()[view.reason](view.step, view.owners ?? []);
     }
 }
 
@@ -637,17 +633,18 @@ function cardOffer(
     view: Extract<CloudOnboardingView, { readonly kind: "payment" }>,
     promotion: CloudOnboardingPromotion,
 ): ReturnType<typeof cloudOnboardingStepPage> {
+    const words = t().onboarding.cloudOnboarding;
     const offer = promotion.offer;
-    const title = offer?.headline ?? "Add a card";
+    const title = offer?.headline ?? words.addCard;
     return {
         title,
         copy: offer
-            ? `${offer.credit} of credit, valid for ${String(offer.expiresInDays)} days. You won’t be charged now.`
-            : "With a card on file, adding credit later takes one step. You won’t be charged now.",
+            ? words.offerCopy({ credit: offer.credit, days: offer.expiresInDays })
+            : words.cardCopy,
         art: (
             <LottieScene
                 name="mirror-ball"
-                replayLabel={`Play the ${title} animation again`}
+                replayLabel={t().onboarding.welcome.replay({ title })}
                 size={CLOUD_ONBOARDING_OFFER_ART_SIDE}
             />
         ),
@@ -658,7 +655,7 @@ function cardOffer(
                 data-happy-desktop-ui="cloud-onboarding-offer"
             >
                 {promotion.perks.length > 0 ? (
-                    <ul aria-label="What the credit buys" className="happy-cloud-onboarding__perks">
+                    <ul aria-label={words.perksLabel} className="happy-cloud-onboarding__perks">
                         {promotion.perks.map((perk) => (
                             <li className="happy-cloud-onboarding__perk" key={perk.title}>
                                 <span
@@ -690,12 +687,12 @@ function cardOffer(
                     {view.error ? (
                         view.error
                     ) : view.waiting ? (
-                        "Finish in your browser. This page moves on by itself."
+                        words.finishInBrowser
                     ) : (
                         <>
                             <Icon name="lock" size={14} />
-                            {view.method ?? "Stripe keeps the card details."}
-                            {view.testMode ? <Tag label="Test mode" tone="attention" /> : null}
+                            {view.method ?? words.stripeKeeps}
+                            {view.testMode ? <Tag label={words.testMode} tone="attention" /> : null}
                         </>
                     )}
                 </span>
@@ -706,12 +703,17 @@ function cardOffer(
 
 /** "Olga", "Olga or Sam", "Olga, Sam or Ana": who the reader is waiting on. */
 function ownersText(owners: readonly string[]): string {
-    if (owners.length === 0) return "An owner of this server";
+    const words = t().onboarding.cloudOnboarding;
+    if (owners.length === 0) return words.anOwner;
     if (owners.length === 1) return owners[0]!;
-    return `${owners.slice(0, -1).join(", ")} or ${owners[owners.length - 1]}`;
+    return words.ownersOr({
+        // A plain list in the language's own separators; "or" before the last is the message's.
+        others: formatList(owners.slice(0, -1), { type: "unit", style: "short" }),
+        last: owners[owners.length - 1]!,
+    });
 }
 
-const NOTICES: Readonly<
+function notices(): Readonly<
     Record<
         Extract<CloudOnboardingView, { readonly kind: "notice" }>["reason"],
         (
@@ -723,38 +725,31 @@ const NOTICES: Readonly<
             readonly body: ReactNode;
         }
     >
-> = {
-    waitForAdmin: (step, owners) => ({
-        title: "Waiting for your admin",
-        copy: `${ownersText(owners)} needs to finish "${step}" before you can start.`,
-        body: (
-            <NoticeMark
-                icon="clock"
-                next={`Let ${owners.length === 1 ? "them" : "an owner"} know you're here. This page moves on by itself once it's done.`}
-            />
-        ),
-    }),
-    update: () => ({
-        title: "Update Happy to continue",
-        copy: "This server asks for a step this version of Happy can't show.",
-        body: (
-            <NoticeMark
-                icon="arrow-down"
-                next="Install the latest Happy, then sign in again. You'll pick up right here."
-            />
-        ),
-    }),
-    unavailable: (step) => ({
-        title: "Almost ready",
-        copy: `This server can't check "${step}" yet.`,
-        body: (
-            <NoticeMark
-                icon="clock"
-                next="There's nothing to do here. This page moves on by itself as soon as it can."
-            />
-        ),
-    }),
-};
+> {
+    const words = t().onboarding.cloudOnboarding;
+    return {
+        waitForAdmin: (step, owners) => ({
+            title: words.waitTitle,
+            copy: words.waitCopy({ owners: ownersText(owners), step }),
+            body: (
+                <NoticeMark
+                    icon="clock"
+                    next={owners.length === 1 ? words.waitNextOne : words.waitNextMany}
+                />
+            ),
+        }),
+        update: () => ({
+            title: words.updateTitle,
+            copy: words.updateCopy,
+            body: <NoticeMark icon="arrow-down" next={words.updateNext} />,
+        }),
+        unavailable: (step) => ({
+            title: words.almostTitle,
+            copy: words.almostCopy({ step }),
+            body: <NoticeMark icon="clock" next={words.almostNext} />,
+        }),
+    };
+}
 
 /** The notice's picture, and what happens next in one quiet line under it. */
 function NoticeMark(props: {
@@ -806,7 +801,7 @@ export function cloudOnboardingStepsBar(
     if (segments.length <= 1) return undefined;
     return (
         <SegmentedProgress
-            label="Setup"
+            label={t().onboarding.cloudOnboarding.stepsLabel}
             mode="steps"
             segments={segments.map((segment) => {
                 const only = segment.parts.length === 1 ? segment.parts[0] : undefined;
@@ -894,7 +889,12 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 {...(props.alternative
                     ? { secondary: props.alternative }
                     : props.skip
-                      ? { secondary: { ...props.skip, label: "Skip for now" } }
+                      ? {
+                            secondary: {
+                                ...props.skip,
+                                label: t().onboarding.cloudOnboarding.skipForNow,
+                            },
+                        }
                       : {})}
                 {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
                 {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
@@ -937,12 +937,12 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                               data-testid="cloud-onboarding-import-failed"
                               footer={
                                   <Button onClick={close} variant="primary">
-                                      Close
+                                      {t().common.action.close}
                                   </Button>
                               }
                               onClose={close}
                               size="medium"
-                              title="Couldn’t import"
+                              title={t().onboarding.cloudOnboarding.importFailed}
                           >
                               {/* What it is and where it was kept, as its row says, then why. */}
                               <div className="happy-cloud-import-failures">
@@ -966,15 +966,19 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                         tone="danger"
                         title={
                             removal.kind === "team"
-                                ? "Remove this team account?"
-                                : "Remove this account?"
+                                ? t().onboarding.cloudOnboarding.removeTeamTitle
+                                : t().onboarding.cloudOnboarding.removeTitle
                         }
                         message={
                             removal.kind === "team"
-                                ? `Everyone on the team will lose access to ${account.label} in Happy.`
-                                : `Happy Cloud will remove ${account.label}. Your provider account stays intact.`
+                                ? t().onboarding.cloudOnboarding.removeTeamMessage({
+                                      account: account.label,
+                                  })
+                                : t().onboarding.cloudOnboarding.removeMessage({
+                                      account: account.label,
+                                  })
                         }
-                        confirmLabel="Remove"
+                        confirmLabel={t().common.action.remove}
                         onCancel={cancel}
                         onConfirm={() => {
                             cancel();
