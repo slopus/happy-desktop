@@ -181,6 +181,8 @@ export default translation<"pl", typeof en>()({
             missingDescription: "Mógł zostać zarchiwizowany albo nie należysz już do niego.",
             emptyTitle: "Brak wiadomości",
             startDm: "To początek Twojej rozmowy: {title}.",
+            created: "Utworzone przez: {name}, {date}.",
+            createdByYou: "Utworzono przez Ciebie, {date}.",
             startChannel:
                 "To początek kanału #{channel}. Wszyscy jego członkowie czytają i piszą tutaj.",
             fileGone: "Tego pliku nie ma już w kanale.",

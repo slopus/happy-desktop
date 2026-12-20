@@ -128,6 +128,8 @@ export default translation<"de", typeof en>()({
             missingDescription: "Er wurde eventuell archiviert, oder du bist nicht mehr dabei.",
             emptyTitle: "Noch keine Nachrichten",
             startDm: "Hier beginnt dein Chat mit {title}.",
+            created: "Erstellt von {name} am {date}.",
+            createdByYou: "Du hast es am {date} erstellt.",
             startChannel: "Hier beginnt #{channel}. Alle Mitglieder lesen und schreiben hier.",
             fileGone: "Diese Datei ist nicht mehr im Kanal.",
             pictureDownloadFailed: "Das Bild konnte nicht heruntergeladen werden.",

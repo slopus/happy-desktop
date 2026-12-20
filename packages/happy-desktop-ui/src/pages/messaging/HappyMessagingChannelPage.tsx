@@ -43,7 +43,12 @@ import {
     messagingConversationEntries,
     messagingConversationReferences,
 } from "./messagingConversation";
-import { t } from "happy-desktop-i18n";
+import { formatDate, t } from "happy-desktop-i18n";
+
+/** The day a channel or direct message was made: "Dec 3, 2026". */
+function createdDate(at: number): string {
+    return formatDate(at, { dateStyle: "medium" });
+}
 
 /** A channel's voice calls, as its page shows them. */
 export interface HappyMessagingChannelCalls {
@@ -366,6 +371,21 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const joinable =
         snapshot.status === "ready" && snapshot.membership === null && channel !== undefined;
     const unavailableChannel = snapshot.status === "missing";
+    // Who made it and when, after the line saying this is its start.
+    const created =
+        channel === undefined || channel.createdAt === 0
+            ? undefined
+            : channel.createdBy === viewerId
+              ? words.createdByYou({ date: createdDate(channel.createdAt) })
+              : words.created({
+                    name:
+                        snapshot.people.get(channel.createdBy)?.name ??
+                        t().surfaces.messaging.someone,
+                    date: createdDate(channel.createdAt),
+                });
+    const start = dm
+        ? words.startDm({ title })
+        : words.startChannel({ channel: channel?.name ?? "" });
     const emptyContent = unavailableChannel ? (
         <EmptyState
             description={words.missingDescription}
@@ -375,9 +395,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
         />
     ) : (
         <EmptyState
-            description={
-                dm ? words.startDm({ title }) : words.startChannel({ channel: channel?.name ?? "" })
-            }
+            description={created === undefined ? start : `${start} ${created}`}
             icon={dm ? "users" : "hash"}
             size="panel"
             title={words.emptyTitle}

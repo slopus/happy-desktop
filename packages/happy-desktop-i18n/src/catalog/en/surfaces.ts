@@ -127,6 +127,8 @@ export default source({
             missingDescription: "It may have been archived, or you're no longer in it.",
             emptyTitle: "No messages yet",
             startDm: "This is the start of your conversation with {title}.",
+            created: "{name} created it on {date}.",
+            createdByYou: "You created it on {date}.",
             startChannel: "This is the start of #{channel}. Everyone in it reads and writes here.",
             fileGone: "This file is no longer in the channel.",
             pictureDownloadFailed: "The picture could not be downloaded.",

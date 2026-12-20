@@ -168,6 +168,8 @@ export default translation<"es", typeof en>()({
             missingDescription: "Puede que se haya archivado o que ya no formes parte de él.",
             emptyTitle: "Aún no hay mensajes",
             startDm: "Este es el inicio de tu conversación con {title}.",
+            created: "Lo creó {name} el {date}.",
+            createdByYou: "Lo creaste el {date}.",
             startChannel:
                 "Este es el inicio de #{channel}. Todos sus miembros leen y escriben aquí.",
             fileGone: "Este archivo ya no está en el canal.",

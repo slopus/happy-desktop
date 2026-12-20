@@ -116,6 +116,8 @@ export default translation<"zh-Hant", typeof en>()({
             missingDescription: "它可能已被封存，或你已不在其中。",
             emptyTitle: "尚無訊息",
             startDm: "這是你與 {title} 對話的開端。",
+            created: "由 {name} 於 {date} 建立。",
+            createdByYou: "由你於 {date} 建立。",
             startChannel: "這是 #{channel} 的開端。頻道裡的每個人都能在這裡閱讀和發言。",
             fileGone: "此檔案已不在頻道中。",
             pictureDownloadFailed: "無法下載圖片。",

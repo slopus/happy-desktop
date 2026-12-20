@@ -168,6 +168,8 @@ export default translation<"ca", typeof en>()({
             missingDescription: "Pot ser que s'hagi arxivat o que ja no en formis part.",
             emptyTitle: "Encara no hi ha missatges",
             startDm: "Aquest és l'inici de la teva conversa amb {title}.",
+            created: "La va crear {name} el {date}.",
+            createdByYou: "La vas crear el {date}.",
             startChannel:
                 "Aquest és l'inici de #{channel}. Tothom qui hi és hi llegeix i hi escriu.",
             fileGone: "Aquest fitxer ja no és al canal.",

@@ -116,6 +116,8 @@ export default translation<"ja", typeof en>()({
             missingDescription: "アーカイブされたか、あなたがもう参加していない可能性があります。",
             emptyTitle: "メッセージはまだありません",
             startDm: "{title}との会話の始まりです。",
+            created: "{date}に{name}が作成しました。",
+            createdByYou: "{date}にあなたが作成しました。",
             startChannel: "#{channel}の始まりです。参加者全員がここで読み書きできます。",
             fileGone: "このファイルはもうチャンネルにありません。",
             pictureDownloadFailed: "画像をダウンロードできませんでした。",

@@ -116,6 +116,8 @@ export default translation<"zh-Hans", typeof en>()({
             missingDescription: "它可能已被归档，或者你已不在其中。",
             emptyTitle: "还没有消息",
             startDm: "这是你与 {title} 对话的开始。",
+            created: "由 {name} 于 {date} 创建。",
+            createdByYou: "由你于 {date} 创建。",
             startChannel: "这是 #{channel} 的开始。频道里的每个人都可以在这里阅读和发言。",
             fileGone: "此文件已不在频道中。",
             pictureDownloadFailed: "无法下载图片。",

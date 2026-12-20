@@ -181,6 +181,8 @@ export default translation<"ru", typeof en>()({
             missingDescription: "Возможно, он в архиве или вы больше в нём не состоите.",
             emptyTitle: "Сообщений пока нет",
             startDm: "Это начало вашей переписки с {title}.",
+            created: "Создано: {name}, {date}.",
+            createdByYou: "Создано вами {date}.",
             startChannel: "Это начало канала #{channel}. Все его участники читают и пишут здесь.",
             fileGone: "Этого файла больше нет в канале.",
             pictureDownloadFailed: "Не удалось скачать изображение.",

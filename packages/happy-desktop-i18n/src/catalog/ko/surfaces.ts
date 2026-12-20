@@ -116,6 +116,8 @@ export default translation<"ko", typeof en>()({
             missingDescription: "보관되었거나 더 이상 참여 중이 아닐 수 있어요.",
             emptyTitle: "아직 메시지가 없어요",
             startDm: "{title}님과의 대화가 여기서 시작돼요.",
+            created: "{name}님이 {date}에 만들었어요.",
+            createdByYou: "{date}에 내가 만들었어요.",
             startChannel:
                 "#{channel} 채널의 시작이에요. 참여한 모든 사람이 여기서 메시지를 읽고 쓸 수 있어요.",
             fileGone: "이 파일은 더 이상 채널에 없어요.",

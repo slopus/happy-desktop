@@ -168,6 +168,8 @@ export default translation<"fr", typeof en>()({
             missingDescription: "Il a peut-être été archivé, ou vous n’en faites plus partie.",
             emptyTitle: "Aucun message pour l’instant",
             startDm: "C’est le début de votre conversation avec {title}.",
+            created: "Créé par {name} le {date}.",
+            createdByYou: "Vous l’avez créé le {date}.",
             startChannel: "C’est le début de #{channel}. Tous ses membres lisent et écrivent ici.",
             fileGone: "Ce fichier n’est plus dans le canal.",
             pictureDownloadFailed: "Impossible de télécharger l’image.",
