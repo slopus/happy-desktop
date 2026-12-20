@@ -105,6 +105,7 @@ export type IconName =
     | "vault"
     | "folder-open"
     | "book"
+    | "memory"
     | "folder"
     | "pin"
     | "pushpin"
@@ -322,6 +323,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     // The team's handbook: the bound book of how work is done here, distinct
     // from one document (`doc`) and from a tray of files (`vault`).
     book: { set: "ionicons", name: "book-outline" },
+    // The team's memory: what agents know, as nodes joined by their links.
+    memory: { set: "ionicons", name: "share-social-outline" },
     // A closed folder: a place pages are kept, as a handbook files them, and
     // moving something into one. Distinct from `folder-open`, which reveals.
     folder: { set: "ionicons", name: "folder-outline" },

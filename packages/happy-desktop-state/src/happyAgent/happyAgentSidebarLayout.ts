@@ -14,6 +14,9 @@ export type HappyAgentSidebarNavItem =
     | "activity"
     | "artifacts"
     | "automations"
+    | "files"
+    | "handbook"
+    | "memory"
     | "pipelines"
     | "widgets";
 
@@ -36,6 +39,9 @@ const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
     "activity",
     "artifacts",
     "automations",
+    "files",
+    "handbook",
+    "memory",
     "pipelines",
     "widgets",
 ];

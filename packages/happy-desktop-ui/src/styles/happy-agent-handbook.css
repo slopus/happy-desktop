@@ -132,22 +132,21 @@
     white-space: nowrap;
 }
 
-.happy-handbook-section__count {
-    flex: none;
-    margin-inline-start: auto;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-}
-
-/* The menu holds its place at rest, so showing it moves nothing. */
-.happy-handbook-section__header .happy-handbook-tree__menu {
-    flex: none;
-    visibility: hidden;
+/* The count stands over its rows' counts: the list's 4px inset and its
+   hairline more than a row's own trailing slot. The menu takes its place
+   under the pointer, as a folder row's does. */
+.happy-handbook-section__trailing {
+    margin-inline: auto 1px;
 }
 
 .happy-handbook-section__header:hover .happy-handbook-tree__menu,
 .happy-handbook-section__header:focus-within .happy-handbook-tree__menu {
     visibility: visible;
+}
+
+.happy-handbook-section__header:hover .happy-handbook-tree__count,
+.happy-handbook-section__header:focus-within .happy-handbook-tree__count {
+    visibility: hidden;
 }
 
 .happy-handbook-section__list,
@@ -1124,4 +1123,75 @@
     flex-direction: column;
     min-width: 0;
     font-size: 13px;
+}
+
+/* ---- Header, as a page of the window ------------------------------------ */
+
+/* `Handbook › folder › title`: the first step leads home, the title is the
+   page's own and ends in an ellipsis rather than pushing the controls. */
+.happy-handbook-crumbs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.happy-handbook-crumbs > .happy-icon-tile {
+    flex: none;
+    margin-inline-end: 2px;
+}
+
+.happy-handbook-crumbs__home {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    appearance: none;
+}
+
+.happy-handbook-crumbs__home:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.happy-handbook-crumbs__home:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 2px;
+}
+
+.happy-handbook-crumbs__step {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-handbook-crumbs__separator {
+    flex: none;
+}
+
+.happy-handbook-crumbs__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+}
+
+.happy-handbook-crumbs__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
 }

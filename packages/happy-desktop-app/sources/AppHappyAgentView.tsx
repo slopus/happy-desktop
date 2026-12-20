@@ -82,6 +82,7 @@ import {
 } from "happy-desktop-ui";
 import { AppWidgetsContext, useConversationWidgets, type AppWidgetsHost } from "./widgetsContext";
 import { HappyAgentWidgetsSurface } from "./views/HappyAgentWidgetsSurface";
+import { AppHandbookTab } from "./views/AppHandbookTab";
 import {
     happyAgentComputeStoreNoop,
     happyAgentPluginsStoreNone,
@@ -1646,8 +1647,24 @@ export interface AppHappyAgentViewProps {
     onArtifactOpen?(happyAgentId: string, artifactId: string): void;
     /** Addresses one plugin of this window's Happy Agent, in Settings › Plugins. */
     onPluginOpen?(pluginId: string): void;
-    /** Addresses Settings › Handbook, or one page in it. */
-    onHandbookOpen?(itemId?: string): void;
+    /** Whether the URL addresses the handbook of the addressed Happy Cloud server. */
+    handbookOpen?: boolean;
+    /** The handbook page the URL opens; its home when none is named. */
+    handbookItemId?: string;
+    /** Addresses one server's handbook, or one page in it. */
+    onHandbookOpen?(happyAgentId: string, itemId?: string): void;
+    /** Whether the URL addresses the memory viewer of the addressed Happy Cloud server. */
+    memoryOpen?: boolean;
+    /** The memory entity the URL selects in that viewer. */
+    memoryEntityId?: string;
+    /** Addresses one server's memory viewer, with one entity selected. */
+    onMemoryOpen?(happyAgentId: string, entityId?: string): void;
+    /** Whether the URL addresses the Files page, every vault of the addressed Happy Cloud server. */
+    filesOpen?: boolean;
+    /** The vault the URL opens on that page. */
+    filesVaultId?: string;
+    /** Addresses one server's Files page, with one vault open. */
+    onFilesOpen?(happyAgentId: string, surfaceId?: string): void;
     /** Whether the URL addresses the addressed Happy Cloud server's pipelines. */
     pipelinesOpen?: boolean;
     /** The pipeline the URL opens, within those pipelines. */
@@ -4136,6 +4153,8 @@ function happyAgentTopSection(
     automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
     automatonOpen: boolean,
     widgetsAvailable: boolean,
+    /** Which of the handbook, memory and files pages the server offers. */
+    places: SidebarPlaces,
 ): SidebarSection {
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
     const refused =
@@ -4162,6 +4181,9 @@ function happyAgentTopSection(
             },
             artifactsSidebarItem(),
             ...(widgetsAvailable ? [widgetsSidebarItem()] : []),
+            ...(places.handbook ? [handbookSidebarItem()] : []),
+            ...(places.memory ? [memorySidebarItem()] : []),
+            ...(places.files ? [filesSidebarItem()] : []),
             ...automataSidebarItems(automata, automatonOpen, happyAgent?.session?.team?.()),
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [pipelinesSidebarItem()]
@@ -4206,6 +4228,9 @@ function sidebarLayoutEntriesOf(
         else if (item.id === ARTIFACTS_ITEM) add("nav:artifacts", [item], false);
         else if (item.id === PIPELINES_ITEM) add("nav:pipelines", [item], false);
         else if (item.id === WIDGETS_ITEM) add("nav:widgets", [item], false);
+        else if (item.id === HANDBOOK_ITEM) add("nav:handbook", [item], false);
+        else if (item.id === MEMORY_ITEM) add("nav:memory", [item], false);
+        else if (item.id === FILES_ITEM) add("nav:files", [item], false);
     }
     const bots = sidebarBots(happyAgent);
     for (const block of sidebarLayoutBlocksOf(
@@ -4798,6 +4823,23 @@ const PIPELINES_ITEM = "pipelines";
 const WIDGETS_ITEM = "widgets";
 
 /**
+ * The rows that open a Happy Cloud server's handbook, what its memory holds,
+ * and every vault it keeps. Each is a page of the window: no space pins it to
+ * start with, and opening one puts it in the recents, where it is pinned or
+ * closed like any other entry.
+ */
+const HANDBOOK_ITEM = "handbook";
+const MEMORY_ITEM = "memory";
+const FILES_ITEM = "files";
+
+/** Which of those pages the addressed server offers. */
+interface SidebarPlaces {
+    readonly handbook: boolean;
+    readonly memory: boolean;
+    readonly files: boolean;
+}
+
+/**
  * The row that opens the reader's feed on the addressed Happy Agent: what
  * happened there, newest change first. It heads the sidebar's first group and,
  * like Artifacts under it, never moves; it counts what the reader has not
@@ -4957,6 +4999,39 @@ function widgetsSidebarItem(): SidebarItem {
         id: WIDGETS_ITEM,
         kind: "project",
         label: t().app.widgetsHost.rowLabel,
+        reorderable: false,
+    };
+}
+
+function handbookSidebarItem(): SidebarItem {
+    return {
+        icon: "book",
+        tint: "orange",
+        id: HANDBOOK_ITEM,
+        kind: "project",
+        label: t().app.handbook.handbook,
+        reorderable: false,
+    };
+}
+
+function memorySidebarItem(): SidebarItem {
+    return {
+        icon: "memory",
+        tint: "indigo",
+        id: MEMORY_ITEM,
+        kind: "project",
+        label: t().app.rows.memory,
+        reorderable: false,
+    };
+}
+
+function filesSidebarItem(): SidebarItem {
+    return {
+        icon: "vault",
+        tint: "blue",
+        id: FILES_ITEM,
+        kind: "project",
+        label: t().app.rows.files,
         reorderable: false,
     };
 }
@@ -5262,6 +5337,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         widgetsStore?.get ?? WIDGETS_SNAPSHOT_NONE,
     );
     const widgetsAvailable = widgetsSnapshot?.availability === "available";
+    // The handbook where the server keeps one; memory and the vaults on Happy Cloud.
+    const sidebarPlaces: SidebarPlaces = {
+        handbook: active?.session?.handbook?.() !== undefined,
+        memory: active?.happyCloud === true && active.session !== undefined,
+        files: active?.session?.surfaces !== undefined && active.happyCloud === true,
+    };
     // A widget's card opens links and copies text, wherever it is drawn.
     const widgetActions = happyAgentWidgetActions(
         genUiInlineHostCreate({
@@ -5455,9 +5536,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     );
     const referenceHandbook: MessageHandbookPages | undefined =
         active && handbookSnapshot
-            ? messageReferenceHandbookPages(handbookSnapshot, (itemId) =>
-                  props.onHandbookOpen?.(itemId),
-              )
+            ? messageReferenceHandbookPages(handbookSnapshot, (itemId) => handbookOpen(itemId))
             : undefined;
     /** Open a Surface's target just as a link to it would. */
     const surfaceTargetOpen = (surface: HappyAgentSurface): void => {
@@ -5858,6 +5937,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         automata,
         false,
         widgetsAvailable,
+        sidebarPlaces,
     );
     const sidebarTeam = active?.session?.team?.();
     const sidebarLayoutEntries =
@@ -5972,6 +6052,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // Opening what someone shared is seeing it.
         if (key) sidebarLayoutStore.itemSeen(key);
     };
+    /**
+     * Opens the handbook, or one page of it, from wherever it was asked for:
+     * like a row's, the opening puts the Handbook tab in this space's recents.
+     */
+    const handbookOpen = (itemId?: string): void => {
+        sidebarLayoutOpened(HANDBOOK_ITEM);
+        props.onHandbookOpen?.(active?.id ?? props.happyAgentId, itemId);
+    };
     const sidebarSectionsBase: SidebarSection[] =
         sidebarLayoutShown && active
             ? [
@@ -6004,6 +6092,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       automata,
                       props.automatonId !== undefined,
                       widgetsAvailable,
+                      sidebarPlaces,
                   ),
                   ...messagingSections(messaging),
                   ...sectionsVoiceFocused(
@@ -6253,35 +6342,41 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ? messagingRowId(props.messagingChannelId)
             : experimental.inbox && props.inboxOpen
               ? INBOX_ITEM
-              : props.widgetsOpen && widgetsAvailable
-                ? props.widgetId !== undefined
-                    ? `widget:${props.widgetId}`
-                    : WIDGETS_ITEM
-                : props.automatonId !== undefined
-                  ? automatonRowId(props.automatonId)
-                  : props.automationsOpen
-                    ? AUTOMATA_ITEM
-                    : props.spacesOpen && spaces
-                      ? props.spaceId
-                          ? spaceRowId(props.spaceId)
-                          : ARTIFACTS_ITEM
-                      : props.artifactsOpen
-                        ? ARTIFACTS_ITEM
-                        : props.pipelinesOpen && pipelinesAvailable
-                          ? PIPELINES_ITEM
-                          : props.feedOpen
-                            ? FEED_ITEM
-                            : props.surfaceId === undefined && props.groupId
-                              ? happyAgentItemId(
-                                    props.happyAgentId,
-                                    activeRowId(
-                                        active?.bots ?? [],
-                                        active === undefined ? [] : tasksShown(active),
-                                        props.groupId,
-                                        props.chatId,
-                                    ),
-                                )
-                              : "";
+              : props.handbookOpen && sidebarPlaces.handbook
+                ? HANDBOOK_ITEM
+                : props.memoryOpen && sidebarPlaces.memory
+                  ? MEMORY_ITEM
+                  : props.filesOpen && sidebarPlaces.files
+                    ? FILES_ITEM
+                    : props.widgetsOpen && widgetsAvailable
+                      ? props.widgetId !== undefined
+                          ? `widget:${props.widgetId}`
+                          : WIDGETS_ITEM
+                      : props.automatonId !== undefined
+                        ? automatonRowId(props.automatonId)
+                        : props.automationsOpen
+                          ? AUTOMATA_ITEM
+                          : props.spacesOpen && spaces
+                            ? props.spaceId
+                                ? spaceRowId(props.spaceId)
+                                : ARTIFACTS_ITEM
+                            : props.artifactsOpen
+                              ? ARTIFACTS_ITEM
+                              : props.pipelinesOpen && pipelinesAvailable
+                                ? PIPELINES_ITEM
+                                : props.feedOpen
+                                  ? FEED_ITEM
+                                  : props.surfaceId === undefined && props.groupId
+                                    ? happyAgentItemId(
+                                          props.happyAgentId,
+                                          activeRowId(
+                                              active?.bots ?? [],
+                                              active === undefined ? [] : tasksShown(active),
+                                              props.groupId,
+                                              props.chatId,
+                                          ),
+                                      )
+                                    : "";
     // An entry taken out of the sidebar closes on screen too, the way closing
     // a tab does: nothing is left to say where it stands. A task or bot goes
     // with every subtask under it, so a reader in one of those leaves as well.
@@ -6354,6 +6449,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         }
         if (id === WIDGETS_ITEM) {
             props.onWidgetsOpen?.(active?.id ?? props.happyAgentId);
+            return;
+        }
+        if (id === HANDBOOK_ITEM) {
+            props.onHandbookOpen?.(active?.id ?? props.happyAgentId);
+            return;
+        }
+        if (id === MEMORY_ITEM) {
+            props.onMemoryOpen?.(active?.id ?? props.happyAgentId);
+            return;
+        }
+        if (id === FILES_ITEM) {
+            props.onFilesOpen?.(active?.id ?? props.happyAgentId);
             return;
         }
         // A widget's card opens it on the Widgets page.
@@ -7431,6 +7538,57 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 </>
             );
 
+        // The team's handbook, a page of the window: its home, or the page the
+        // address names. Each page opened is a step the window's Back returns from.
+        if (props.handbookOpen && active?.session) {
+            const session = active.session;
+            const handbook = session.handbook?.();
+            if (!handbook)
+                return (
+                    <EmptyState
+                        description={t().app.newTabFlow.notOnServer}
+                        icon="book"
+                        size="panel"
+                        title={t().app.handbook.handbook}
+                    />
+                );
+            return (
+                <AppHandbookTab
+                    clock={session.clock}
+                    handbook={handbook}
+                    {...(props.handbookItemId === undefined
+                        ? {}
+                        : { itemId: props.handbookItemId })}
+                    onItemOpen={(itemId) => props.onHandbookOpen?.(active.id, itemId)}
+                    {...(session.surfaces ? { surfaceCatalog: session.surfaces.catalog() } : {})}
+                    {...(session.team ? { team: session.team() } : {})}
+                    workspace={session.workspace}
+                />
+            );
+        }
+
+        // What the server's memory holds, read only.
+        if (props.memoryOpen && active?.session)
+            return (
+                <EmptyState
+                    description={t().app.newTabFlow.memoryDetail}
+                    icon="memory"
+                    size="panel"
+                    title={t().app.rows.memory}
+                />
+            );
+
+        // Every vault on the server the reader can see, in one page.
+        if (props.filesOpen && active?.session)
+            return (
+                <EmptyState
+                    description={t().app.newTabFlow.filesDetail}
+                    icon="vault"
+                    size="panel"
+                    title={t().app.rows.files}
+                />
+            );
+
         // Every widget on the addressed Happy Cloud server. Agents make them:
         // asking for one writes the request into the Chief of Staff's draft,
         // unsent, and opens that conversation.
@@ -7835,6 +7993,26 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       : {}),
                                   ...(props.onFeedOpen
                                       ? { onActivityOpen: () => props.onFeedOpen?.() }
+                                      : {}),
+                                  // The window's own pages: each joins the recents as it opens.
+                                  ...(props.onHandbookOpen && sidebarPlaces.handbook
+                                      ? { onHandbookOpen: () => handbookOpen() }
+                                      : {}),
+                                  ...(props.onMemoryOpen && sidebarPlaces.memory
+                                      ? {
+                                            onMemoryOpen: () => {
+                                                sidebarLayoutOpened(MEMORY_ITEM);
+                                                props.onMemoryOpen?.(active.id);
+                                            },
+                                        }
+                                      : {}),
+                                  ...(props.onFilesOpen && sidebarPlaces.files
+                                      ? {
+                                            onFilesOpen: () => {
+                                                sidebarLayoutOpened(FILES_ITEM);
+                                                props.onFilesOpen?.(active.id);
+                                            },
+                                        }
                                       : {}),
                               },
                           }
@@ -11409,6 +11587,30 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           "feed",
                           "llama",
                           newTabHost.onActivityOpen,
+                      ],
+                      [
+                          "handbook",
+                          t().app.handbook.handbook,
+                          t().app.newTabFlow.handbookDetail,
+                          "book",
+                          "seedling",
+                          newTabHost.onHandbookOpen,
+                      ],
+                      [
+                          "memory",
+                          t().app.rows.memory,
+                          t().app.newTabFlow.memoryDetail,
+                          "memory",
+                          "tree",
+                          newTabHost.onMemoryOpen,
+                      ],
+                      [
+                          "files",
+                          t().app.rows.files,
+                          t().app.newTabFlow.filesDetail,
+                          "vault",
+                          "closed-lock",
+                          newTabHost.onFilesOpen,
                       ],
                   ] as const
               ).map(([id, label, detail, icon, animation, open]) => ({

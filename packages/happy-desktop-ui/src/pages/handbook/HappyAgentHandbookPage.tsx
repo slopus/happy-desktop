@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -35,6 +35,11 @@ import {
 export type { HappyAgentHandbookFolderView, HappyAgentHandbookListRow } from "./handbookTree";
 
 export interface HappyAgentHandbookPageProps {
+    /**
+     * The band over the page where it is a page of the window, such as
+     * `HappyAgentHandbookHeader`; absent where a shell around it names it.
+     */
+    readonly header?: ReactNode;
     readonly status: "loading" | "ready";
     /** Why the list could not be read. */
     readonly error?: string;
@@ -82,13 +87,13 @@ export interface HappyAgentHandbookPageProps {
 
 /**
  * HappyAgentHandbookPage — the team's handbook: how work is done here, filed
- * in folders by team. It has no header of its own: it is a category of
- * Settings, whose header names it, leads back from an open page through
- * `Handbook › title`, and carries `HappyAgentHandbookHeaderActions`.
+ * in folders by team. It is a page of the window, a tab like any other, with
+ * `header` over it: `HappyAgentHandbookHeader`, which names it, leads back
+ * from an open page through `Handbook › title`, and carries
+ * `HappyAgentHandbookHeaderActions`.
  *
- * The home is a search over every page and a tile for each category, holding
- * a small tree of its folders and pages; pages filed nowhere close the grid
- * in an unnamed tile. Opening a page shows it with where it is filed, beside
+ * The home is a search over every page, then a section for the pages filed
+ * nowhere and one for each category, each a list of its folders and pages. Opening a page shows it with where it is filed, beside
  * its history when that is open.
  *
  * People write in the drafts together and nothing reaches agents until
@@ -109,6 +114,7 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
+            {props.header}
             {props.error === undefined && props.failure === undefined ? null : (
                 <div className="happy-handbook__banner">
                     {props.error === undefined ? null : (

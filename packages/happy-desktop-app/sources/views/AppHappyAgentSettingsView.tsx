@@ -191,7 +191,6 @@ import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
 import { AppPoliciesSettings } from "./AppPoliciesSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
-import { AppHandbookSettings } from "./AppHandbookSettings";
 import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
@@ -256,9 +255,6 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly (Omit<
     // its agents do; offered only there.
     { group: "server", icon: "users", id: "members", tone: "orange" },
     { group: "server", icon: "users", id: "teams", tone: "green" },
-    // The team's shared pages, which also hold its agents' instructions there;
-    // offered only where the server keeps a handbook.
-    { group: "server", icon: "book", id: "handbook", tone: "orange" },
     // Who may do what with the server's computers, repositories, vaults,
     // plugins and secrets; offered where the server keeps policies.
     { group: "server", icon: "shield", id: "policies", tone: "purple" },
@@ -318,7 +314,6 @@ function settingsCategoryWords(
         browser: words.browser,
         members: words.members,
         teams: words.teams,
-        handbook: words.handbook,
         policies: words.policies,
         "system-monitor": words.systemMonitor,
         instructions: words.instructions,
@@ -742,10 +737,6 @@ export interface AppHappyAgentSettingsViewProps {
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
     /** Opens one plugin of this window's Happy Agent, where it is set up and connected. */
     onPluginOpen?(pluginId: string): void;
-    /** Opens one page of Settings › Handbook, or its home for none. */
-    onHandbookItemOpen?(itemId?: string): void;
-    /** The page open inside Handbook, when the address names one. */
-    handbookItemId?: string;
     /** The plugin open inside Plugins, when the address names one. */
     pluginId?: string;
     /** Opens one Happy Cloud computer's system monitor inside Settings › Compute. */
@@ -886,8 +877,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     // Subscribing is what starts the read, so the instructions are asked for
     // only while this window is open, and only once however often it is.
     // Happy Cloud lists no Instructions, so nothing reads them there.
-    const handbook = host?.session?.handbook?.();
-    const handbookPresent = handbook !== undefined;
     const instructionsStore = happyCloud ? undefined : host?.session?.instructions;
     const instructions = useSyncExternalStore(
         instructionsStore?.subscribe ?? noSubscribe,
@@ -962,7 +951,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "policies" && host?.session?.policies?.() === undefined) &&
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "devices" && host?.session?.cloudDevices?.() === undefined) &&
-        !(props.section === "handbook" && !handbookPresent) &&
         !(props.section === "system-monitor" && !systemMonitorShown) &&
         !(props.section === "browser" && props.browserDataClear === undefined)
             ? props.section
@@ -988,7 +976,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "plugins" || pluginsStore !== undefined) &&
             (category.id !== "skills" || skills.support === "supported") &&
             (category.id !== "teams" || teamsStore !== undefined) &&
-            (category.id !== "handbook" || handbookPresent) &&
             (category.id !== "system-monitor" || systemMonitorShown) &&
             (category.id !== "browser" || props.browserDataClear !== undefined) &&
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
@@ -1405,14 +1392,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const subpageHeading = teamHeading ?? pluginHeading ?? computerMonitorHeading;
     // A skill's page is a page inside Skills, its files beside the one shown.
     const skillHeading = section === "skills" ? appSkillsHeading(skills, skillsStore) : undefined;
-    // The shell every category stands in. Handbook draws it itself, since its
-    // header names the open page and carries that page's controls.
+    // The shell every category stands in.
     const shell = {
         activeCategoryId: section,
-        // The handbook is a page tree beside its editor; it takes the lane
-        // rather than the column.
-        ...(section === "handbook" ||
-        section === "system-monitor" ||
+        ...(section === "system-monitor" ||
         computerMonitorStore !== undefined ||
         skillHeading !== undefined
             ? { body: "fill" as const }
@@ -2619,29 +2602,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             )}
         </HappyAgentSettingsShell>
     );
-    const content =
-        section === "handbook" && handbook && host?.session ? (
-            <AppHandbookSettings
-                clock={host.session.clock}
-                description={
-                    settingsCategoryWords("handbook")?.description ?? t().app.handbook.handbook
-                }
-                handbook={handbook}
-                {...(props.handbookItemId === undefined ? {} : { itemId: props.handbookItemId })}
-                onItemOpen={(itemId) => props.onHandbookItemOpen?.(itemId)}
-                shell={shell}
-                {...(host.session.surfaces
-                    ? { surfaceCatalog: host.session.surfaces.catalog() }
-                    : {})}
-                {...(host.session.team ? { team: host.session.team() } : {})}
-                workspace={host.session.workspace}
-            />
-        ) : (
-            page
-        );
     return (
         <HappyAgentVersionProvider lastKnownVersion={host?.version}>
-            {content}
+            {page}
         </HappyAgentVersionProvider>
     );
 }

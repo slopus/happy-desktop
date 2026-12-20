@@ -713,32 +713,54 @@ const pipelineRoute = createRoute({
     path: "/pipelines/$happyAgentId/$pipelineId",
 });
 
-/**
- * Where a Happy Cloud server's handbook used to be addressed. The handbook
- * lives in Settings now, so an old address lands on the same page there.
- */
+/** The server's handbook, a page of the window: its home. */
 const handbookRoute = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => workspaceRoute,
     path: "/handbook/$happyAgentId",
-    beforeLoad: () => {
-        throw redirect({
-            params: { section: "handbook" },
-            replace: true,
-            to: "/settings/$section",
-        });
-    },
 });
+
+/** One page of the handbook; each page opened is a step Back returns from. */
 const handbookItemRoute = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => workspaceRoute,
     path: "/handbook/$happyAgentId/$itemId",
-    beforeLoad: ({ params }) => {
-        throw redirect({
-            params: { itemId: params.itemId },
-            replace: true,
-            to: "/settings/handbook/$itemId",
-        });
-    },
 });
+
+/** What the server's memory holds, read only: its graph and its tables. */
+const memoryRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/memory/$happyAgentId",
+});
+
+/** The memory viewer with one entity selected. */
+const memoryEntityRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/memory/$happyAgentId/$entityId",
+});
+
+/** Every vault on the server the reader can see, in one page. */
+const filesRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/files/$happyAgentId",
+});
+
+/** The Files page with one vault open. */
+const filesVaultRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/files/$happyAgentId/$surfaceId",
+});
+
+/** Where the server on screen shows its handbook, or one page of it. */
+function handbookRedirect(context: HappyAgentRouterContext | undefined, itemId?: string): never {
+    const happyAgentId =
+        context?.happyAgents?.get().activeHappyAgentId ?? happyAgentDefaultId(context);
+    throw itemId === undefined
+        ? redirect({ params: { happyAgentId }, replace: true, to: "/handbook/$happyAgentId" })
+        : redirect({
+              params: { happyAgentId, itemId },
+              replace: true,
+              to: "/handbook/$happyAgentId/$itemId",
+          });
+}
 
 /** One run of a pipeline, live, on the server that runs it. */
 const pipelineRunRoute = createRoute({
@@ -898,7 +920,9 @@ const settingsSectionRoute = createRoute({
     component: HappyAgentSettingsRoute,
     getParentRoute: () => rootRoute,
     path: "/settings/$section",
-    beforeLoad: ({ params }) => {
+    beforeLoad: ({ context, params }) => {
+        // The handbook was a category of Settings; it is a page of the window now.
+        if (params.section === "handbook") handbookRedirect(context);
         const moved = HAPPY_AGENT_SETTINGS_MOVED_CATEGORIES[params.section];
         if (moved !== undefined)
             throw redirect({ params: { section: moved }, replace: true, to: "/settings/$section" });
@@ -918,11 +942,11 @@ const settingsPluginRoute = createRoute({
     path: "/settings/plugins/$pluginId",
 });
 
-/** One page of the server's handbook, open inside Settings › Handbook. */
+/** Where one handbook page used to be addressed, inside Settings › Handbook. */
 const settingsHandbookItemRoute = createRoute({
-    component: HappyAgentSettingsRoute,
     getParentRoute: () => rootRoute,
     path: "/settings/handbook/$itemId",
+    beforeLoad: ({ context, params }) => handbookRedirect(context, params.itemId),
 });
 
 /** One Happy Cloud computer's live system monitor, open inside Settings › Compute. */
@@ -961,6 +985,12 @@ const routeTree = rootRoute.addChildren([
         automatonRoute,
         widgetsRoute,
         widgetRoute,
+        handbookRoute,
+        handbookItemRoute,
+        memoryRoute,
+        memoryEntityRoute,
+        filesRoute,
+        filesVaultRoute,
         feedRoute,
         userProfileRoute,
         messagingChannelRoute,
@@ -978,8 +1008,6 @@ const routeTree = rootRoute.addChildren([
     settingsClusterSecretRoute,
     pluginsRoute,
     pluginRoute,
-    handbookRoute,
-    handbookItemRoute,
 ]);
 
 /**
@@ -1089,6 +1117,9 @@ function HappyAgentWorkspaceLayout() {
         automations: matched.has(automationsRoute.id),
         automaton: matched.has(automatonRoute.id),
         widgets: matched.has(widgetsRoute.id) || matched.has(widgetRoute.id),
+        handbook: matched.has(handbookRoute.id) || matched.has(handbookItemRoute.id),
+        memory: matched.has(memoryRoute.id) || matched.has(memoryEntityRoute.id),
+        files: matched.has(filesRoute.id) || matched.has(filesVaultRoute.id),
         messagingChannel: matched.has(messagingChannelRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
@@ -1163,7 +1194,37 @@ function HappyAgentWorkspaceLayout() {
             onPluginOpen={(pluginId) =>
                 void navigate({ params: { pluginId }, to: "/settings/plugins/$pluginId" })
             }
-            onHandbookOpen={(itemId) => void navigate(settingsHandbookTo(itemId))}
+            handbookOpen={shows.handbook}
+            {...(shows.handbook && params.itemId !== undefined
+                ? { handbookItemId: params.itemId }
+                : {})}
+            onHandbookOpen={(happyAgentId, itemId) =>
+                void navigate(handbookTo(happyAgentId, itemId))
+            }
+            memoryOpen={shows.memory}
+            {...(shows.memory && params.entityId !== undefined
+                ? { memoryEntityId: params.entityId }
+                : {})}
+            onMemoryOpen={(happyAgentId, entityId) =>
+                void (entityId === undefined
+                    ? navigate({ params: { happyAgentId }, to: "/memory/$happyAgentId" })
+                    : navigate({
+                          params: { happyAgentId, entityId },
+                          to: "/memory/$happyAgentId/$entityId",
+                      }))
+            }
+            filesOpen={shows.files}
+            {...(shows.files && params.surfaceId !== undefined
+                ? { filesVaultId: params.surfaceId }
+                : {})}
+            onFilesOpen={(happyAgentId, surfaceId) =>
+                void (surfaceId === undefined
+                    ? navigate({ params: { happyAgentId }, to: "/files/$happyAgentId" })
+                    : navigate({
+                          params: { happyAgentId, surfaceId },
+                          to: "/files/$happyAgentId/$surfaceId",
+                      }))
+            }
             onComputerMonitorOpen={(computerId) =>
                 void navigate(settingsComputerMonitorTo(computerId))
             }
@@ -1420,11 +1481,11 @@ function settingsComputerMonitorTo(computerId: string) {
     return { params: { computerId }, to: "/settings/compute/$computerId/monitor" } as const;
 }
 
-/** Where Settings › Handbook opens one page, or its home for none. */
-function settingsHandbookTo(itemId: string | undefined) {
+/** Where one server's handbook opens one page, or its home for none. */
+function handbookTo(happyAgentId: string, itemId: string | undefined) {
     return itemId === undefined
-        ? ({ params: { section: "handbook" }, to: "/settings/$section" } as const)
-        : ({ params: { itemId }, to: "/settings/handbook/$itemId" } as const);
+        ? ({ params: { happyAgentId }, to: "/handbook/$happyAgentId" } as const)
+        : ({ params: { happyAgentId, itemId }, to: "/handbook/$happyAgentId/$itemId" } as const);
 }
 
 /**
@@ -1476,7 +1537,6 @@ function HappyAgentSettingsRoute() {
                     to: "/people/$happyAgentId/$userId",
                 })
             }
-            onHandbookItemOpen={(itemId) => void navigate(settingsHandbookTo(itemId))}
             onComputerMonitorOpen={(computerId) =>
                 void navigate(settingsComputerMonitorTo(computerId))
             }
@@ -1492,19 +1552,16 @@ function HappyAgentSettingsRoute() {
             happyAgents={context.happyAgents}
             platform={context.platform}
             {...(params.pluginId === undefined ? {} : { pluginId: params.pluginId })}
-            {...(params.itemId === undefined ? {} : { handbookItemId: params.itemId })}
             {...(params.computerId === undefined ? {} : { computerMonitorId: params.computerId })}
             {...(params.secretId === undefined ? {} : { clusterSecretId: params.secretId })}
             section={
                 params.pluginId !== undefined
                     ? "plugins"
-                    : params.itemId !== undefined
-                      ? "handbook"
-                      : params.computerId !== undefined
-                        ? "compute"
-                        : params.secretId !== undefined
-                          ? "secrets"
-                          : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
+                    : params.computerId !== undefined
+                      ? "compute"
+                      : params.secretId !== undefined
+                        ? "secrets"
+                        : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
             }
             settings={context.settings}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}
@@ -1738,7 +1795,7 @@ export function happyAgentRouterHappyLinkOpen(
     const handbookItemId = happyAgentHandbookLinkParse(url);
     if (handbookItemId !== undefined) {
         if (session.handbook?.() === undefined) return;
-        void router.navigate(settingsHandbookTo(handbookItemId));
+        void router.navigate(handbookTo(happyAgentId, handbookItemId));
         return;
     }
     // A provider add link and a computer's monitor are settings pages

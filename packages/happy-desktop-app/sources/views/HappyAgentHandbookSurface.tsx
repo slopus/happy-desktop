@@ -26,9 +26,8 @@ import {
     happyAgentHandbookSecurityLocked,
 } from "happy-desktop-state";
 import {
-    HappyAgentHandbookHeaderActions,
+    HappyAgentHandbookHeader,
     HappyAgentHandbookPage,
-    HappyAgentSettingsShell,
     handbookPath,
     handbookTreeOf,
     localAgoTime,
@@ -46,7 +45,6 @@ import {
     type HappyAgentHandbookPerson,
     type HappyAgentHandbookReviewEntry,
     type HappyAgentHandbookReviewSheetProps,
-    type HappyAgentSettingsShellProps,
 } from "happy-desktop-ui";
 import { botFace, taskFace } from "../agentFaces";
 import { messageReferenceEntities } from "../messageReferences";
@@ -167,18 +165,12 @@ function metadataValue(value: string | boolean): string {
  * address opens with its live draft and history, and the apply review. Each
  * part stays current on its own from the server's handbook events.
  *
- * It is Settings › Handbook, so it draws the Settings shell itself: the
- * shell's one header names the handbook on its home, and on an open page the
- * path `Handbook › folders › page` with the page's own controls.
+ * It is a page of the window, a tab like any other: its header names the
+ * handbook on its home, and on an open page the path `Handbook › folders ›
+ * page` with the page's own controls. Every page opened is an address, so
+ * the window's Back and Forward walk them.
  */
 export function HappyAgentHandbookSurface(props: {
-    /** The Settings shell around it, but for what its header says. */
-    readonly shell: Omit<
-        HappyAgentSettingsShellProps,
-        "children" | "title" | "description" | "parent" | "trailing" | "headerInline"
-    >;
-    /** What the header says on the handbook's home. */
-    readonly description: string;
     readonly handbook: HappyAgentHandbookStore;
     /** The page the address opens; the home when none is named. */
     readonly itemId?: string;
@@ -518,61 +510,61 @@ export function HappyAgentHandbookSurface(props: {
             .itemCreate(t().app.references.untitled, folderId === null ? null : asFolder(folderId))
             .then(props.onItemOpen, () => undefined);
     return (
-        <HappyAgentSettingsShell
-            {...props.shell}
-            headerInline="editor"
-            {...(editor && selected
-                ? {
-                      parent: {
-                          label: t().app.handbook.handbook,
-                          onOpen: () => props.onItemOpen(),
-                          // A private page's first step is the reader's private folder.
-                          path: (editor.breadcrumb ?? []).map((label, index) => ({
-                              label,
-                              ...(selected.private && index === 0 ? { icon: "lock" as const } : {}),
-                          })),
-                      },
-                      title: editor.title === "" ? t().app.references.untitled : editor.title,
-                  }
-                : { description: props.description, title: t().app.handbook.handbook })}
-            trailing={
-                <HappyAgentHandbookHeaderActions
+        <HappyAgentHandbookPage
+            header={
+                <HappyAgentHandbookHeader
                     canEdit={canEdit}
                     {...(editor ? { editor } : {})}
                     onFolderCreate={folderCreate}
+                    onHome={() => props.onItemOpen()}
                     onItemCreate={itemCreate}
+                    {...(editor && selected
+                        ? {
+                              page: {
+                                  title: editor.title,
+                                  // A private page's first step is the reader's private folder.
+                                  path: (editor.breadcrumb ?? []).map((label, index) => ({
+                                      label,
+                                      ...(selected.private && index === 0
+                                          ? { icon: "lock" as const }
+                                          : {}),
+                                  })),
+                              },
+                          }
+                        : {
+                              subtitle: t().content.handbook.pages({
+                                  count: snapshot.items.length,
+                              }),
+                          })}
                 />
             }
-        >
-            <HappyAgentHandbookPage
-                canApply={canApply}
-                canEdit={canEdit}
-                {...(editor ? { editor } : {})}
-                {...(snapshot.error === undefined ? {} : { error: snapshot.error.message })}
-                {...(snapshot.failure === undefined ? {} : { failure: snapshot.failure.message })}
-                {...(folderDialog ? { folderDialog } : {})}
-                folders={folders}
-                {...(historyPanel ? { history: historyPanel } : {})}
-                items={items}
-                {...(move ? { move } : {})}
-                onFailureDismiss={handbook.failureDismiss}
-                onFolderCreate={folderCreate}
-                onFolderDelete={(folderId) => handbook.folderDelete(asFolder(folderId))}
-                onFolderEdit={(folderId) => handbook.folderEditOpen(asFolder(folderId))}
-                onFolderMove={(folderId) =>
-                    handbook.moveOpen({ kind: "folder", folderId: asFolder(folderId) })
-                }
-                onHome={() => props.onItemOpen()}
-                onItemCreate={itemCreate}
-                onItemSelect={props.onItemOpen}
-                onSearchChange={handbook.searchUpdate}
-                agentDraftsOnly={snapshot.agentDraftsOnly}
-                onAgentDraftsOnlyChange={handbook.agentDraftsOnlyUpdate}
-                {...(review ? { review } : {})}
-                search={snapshot.search}
-                {...(selected ? { selectedId: selected.id } : {})}
-                status={snapshot.status}
-            />
-        </HappyAgentSettingsShell>
+            canApply={canApply}
+            canEdit={canEdit}
+            {...(editor ? { editor } : {})}
+            {...(snapshot.error === undefined ? {} : { error: snapshot.error.message })}
+            {...(snapshot.failure === undefined ? {} : { failure: snapshot.failure.message })}
+            {...(folderDialog ? { folderDialog } : {})}
+            folders={folders}
+            {...(historyPanel ? { history: historyPanel } : {})}
+            items={items}
+            {...(move ? { move } : {})}
+            onFailureDismiss={handbook.failureDismiss}
+            onFolderCreate={folderCreate}
+            onFolderDelete={(folderId) => handbook.folderDelete(asFolder(folderId))}
+            onFolderEdit={(folderId) => handbook.folderEditOpen(asFolder(folderId))}
+            onFolderMove={(folderId) =>
+                handbook.moveOpen({ kind: "folder", folderId: asFolder(folderId) })
+            }
+            onHome={() => props.onItemOpen()}
+            onItemCreate={itemCreate}
+            onItemSelect={props.onItemOpen}
+            onSearchChange={handbook.searchUpdate}
+            agentDraftsOnly={snapshot.agentDraftsOnly}
+            onAgentDraftsOnlyChange={handbook.agentDraftsOnlyUpdate}
+            {...(review ? { review } : {})}
+            search={snapshot.search}
+            {...(selected ? { selectedId: selected.id } : {})}
+            status={snapshot.status}
+        />
     );
 }
