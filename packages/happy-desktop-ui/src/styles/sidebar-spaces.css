@@ -240,9 +240,17 @@
     }
 }
 
-/* Large avatar tiles: three to a row, the face big over its name. */
+/* Large avatar tiles: three to a row, the face big over its name. A row
+   short of three tiles sits centered, so the tiles wrap in a centered flex
+   row rather than fill grid columns from the left. */
 .happy-sidebar-icon-grid[data-large] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.happy-sidebar-icon-grid[data-large] > .happy-sidebar-icon-grid__cell {
+    flex: 0 0 calc((100% - 12px) / 3);
 }
 
 .happy-sidebar-icon-grid[data-large] .happy-sidebar-icon-grid__tile {
