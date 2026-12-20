@@ -103,7 +103,10 @@ const SIDEBAR: readonly SidebarSection[] = [
         id: "icons",
         layout: "icons",
         acceptsDrops: true,
-        items: [widgetRow("design", "Design work")],
+        items: [
+            widgetRow("design", "Design work"),
+            widgetRow("support", "Support queue by region"),
+        ],
     },
 ];
 

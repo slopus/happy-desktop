@@ -230,6 +230,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                             data-held={held ? "" : undefined}
                             data-happy-desktop-ui="sidebar-icon-grid-tile"
                             data-item-id={item.id}
+                            data-kind={item.kind}
                             onClick={() => {
                                 if (suppressClick.current) {
                                     suppressClick.current = false;
@@ -272,6 +273,11 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                     <span className="happy-sidebar-icon-grid__label">
                                         {item.label}
                                     </span>
+                                </span>
+                            ) : item.kind === "widget" ? (
+                                /* Widgets share one glyph, so their name tells them apart. */
+                                <span aria-hidden="true" className="happy-sidebar-icon-grid__name">
+                                    {item.label}
                                 </span>
                             ) : null}
                             {item.status === "working" ? (

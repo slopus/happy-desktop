@@ -139,6 +139,23 @@
     touch-action: none;
 }
 
+/* A widget tile stacks its glyph over its name, within the same 40px tile. */
+.happy-sidebar-icon-grid__tile[data-kind="widget"] {
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 6px;
+    font-family: inherit;
+}
+
+.happy-sidebar-icon-grid__name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .happy-sidebar-icon-grid__tile:hover {
     background: color-mix(in srgb, var(--text) 10%, transparent);
 }
