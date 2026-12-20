@@ -3,7 +3,7 @@
  *
  * Two groups in one column as wide as the home cards (640px at most): a row of
  * three 56px cards choosing Thread, Channel or DM, then a slot of one fixed
- * height (264px: two rows of places and the home cards) under it holding either the places to go or a finder. The slot's
+ * height (328px: three rows of places and the home cards) under it holding either the places to go or a finder. The slot's
  * height never follows its content, so switching kinds moves nothing on the
  * page: a finder's list scrolls inside it.
  *
@@ -17,7 +17,7 @@
 }
 
 .happy-new-tab {
-    --happy-new-tab-slot-height: 264px;
+    --happy-new-tab-slot-height: 328px;
     display: flex;
     flex: none;
     flex-direction: column;
@@ -146,7 +146,7 @@
     min-height: 0;
 }
 
-/* Six places in two rows of three: the row wraps after every third card,
+/* Nine places in three rows of three: the row wraps after every third card,
    each a third of the row less its share of the two 8px gaps. */
 .happy-new-tab__go-cards {
     flex: none;

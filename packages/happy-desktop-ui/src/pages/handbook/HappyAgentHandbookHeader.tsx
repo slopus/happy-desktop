@@ -69,7 +69,10 @@ export function HappyAgentHandbookHeader(props: HappyAgentHandbookHeaderProps) {
                     </button>
                     {props.page.path.map((step, index) => (
                         // Two folders on one path may share a name; their place tells them apart.
-                        <span className="happy-handbook-crumbs__step" key={`${String(index)}-${step.label}`}>
+                        <span
+                            className="happy-handbook-crumbs__step"
+                            key={`${String(index)}-${step.label}`}
+                        >
                             <Icon
                                 className="happy-handbook-crumbs__separator"
                                 name="chevron-right"
@@ -79,8 +82,16 @@ export function HappyAgentHandbookHeader(props: HappyAgentHandbookHeaderProps) {
                             {step.label}
                         </span>
                     ))}
-                    <Icon className="happy-handbook-crumbs__separator" name="chevron-right" size={12} />
-                    <span aria-current="page" className="happy-handbook-crumbs__title" title={title}>
+                    <Icon
+                        className="happy-handbook-crumbs__separator"
+                        name="chevron-right"
+                        size={12}
+                    />
+                    <span
+                        aria-current="page"
+                        className="happy-handbook-crumbs__title"
+                        title={title}
+                    >
                         {title}
                     </span>
                 </nav>

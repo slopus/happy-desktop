@@ -53,6 +53,12 @@ export interface NewTabHost {
     /** Absent where the server keeps no artifacts: the card is dimmed. */
     readonly onArtifactsOpen?: () => void;
     readonly onActivityOpen?: () => void;
+    /** Absent where the server keeps no handbook: the card is dimmed. */
+    readonly onHandbookOpen?: () => void;
+    /** Absent where the server keeps no memory: the card is dimmed. */
+    readonly onMemoryOpen?: () => void;
+    /** Absent where the server keeps no vaults: the card is dimmed. */
+    readonly onFilesOpen?: () => void;
 }
 
 /** How many recent conversations a finder lists before anything is typed. */

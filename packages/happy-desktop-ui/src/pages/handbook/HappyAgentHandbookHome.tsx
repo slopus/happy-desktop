@@ -260,7 +260,9 @@ function Section(props: {
                 <header className="happy-handbook-section__header">
                     <Ionicon
                         className="happy-handbook-section__icon"
-                        name={folder === null ? "document-text-outline" : handbookCategoryIcon(folder)}
+                        name={
+                            folder === null ? "document-text-outline" : handbookCategoryIcon(folder)
+                        }
                         size={14}
                     />
                     <h2 className="happy-handbook-section__name">
@@ -269,15 +271,18 @@ function Section(props: {
                     {privateRoot ? (
                         <span className="happy-handbook-section__caption">{words.onlyYou}</span>
                     ) : null}
-                    <span
-                        aria-label={words.pages({ count })}
-                        className="happy-handbook-section__count"
-                    >
-                        {count}
+                    {/* The same slot as its rows' counts, so every count stands in one column. */}
+                    <span className="happy-handbook-tree__trailing happy-handbook-section__trailing">
+                        <span
+                            aria-label={words.pages({ count })}
+                            className="happy-handbook-tree__count"
+                        >
+                            {count}
+                        </span>
+                        {folder !== null && organizable(props.actions, folder) ? (
+                            <FolderMenu actions={props.actions} folder={folder} tree={props.tree} />
+                        ) : null}
                     </span>
-                    {folder !== null && organizable(props.actions, folder) ? (
-                        <FolderMenu actions={props.actions} folder={folder} tree={props.tree} />
-                    ) : null}
                 </header>
             ) : null}
             {subfolders.length + items.length === 0 ? (

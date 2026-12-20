@@ -64,11 +64,12 @@ export type HappyAgentRoute =
     | { readonly kind: "plugin"; readonly happyAgentId: string; readonly pluginId: string }
     /** The pipelines a Happy Cloud server runs. */
     | { readonly kind: "pipelines"; readonly happyAgentId: string }
-    /**
-     * Where a Happy Cloud server's handbook used to be addressed, with one item
-     * open when `itemId` names it. It lives in Settings › Handbook now.
-     */
+    /** A Happy Cloud server's handbook, with one item open when `itemId` names it. */
     | { readonly kind: "handbook"; readonly happyAgentId: string; readonly itemId?: string }
+    /** What a Happy Cloud server's memory holds, with one entity selected when `entityId` names it. */
+    | { readonly kind: "memory"; readonly happyAgentId: string; readonly entityId?: string }
+    /** Every vault on a Happy Cloud server, with one open when `surfaceId` names it. */
+    | { readonly kind: "files"; readonly happyAgentId: string; readonly surfaceId?: string }
     /** One pipeline on one server: its graph and history. */
     | { readonly kind: "pipeline"; readonly happyAgentId: string; readonly pipelineId: string }
     /** One run of a pipeline on one server, live. A run is addressed alone, as a child run's parent links to it. */
@@ -88,7 +89,7 @@ export type HappyAgentRoute =
     | { readonly kind: "settingsSection"; readonly section: string }
     /** One plugin of this window's Happy Agent, open inside Settings › Plugins. */
     | { readonly kind: "settingsPlugin"; readonly pluginId: string }
-    /** One page of the server's handbook, open inside Settings › Handbook. */
+    /** Where one handbook page used to be addressed; it opens in the handbook now. */
     | { readonly kind: "settingsHandbookItem"; readonly itemId: string }
     /** One Happy Cloud computer's system monitor, open inside Settings › Compute. */
     | { readonly kind: "settingsComputerMonitor"; readonly computerId: string }
@@ -166,6 +167,14 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return route.itemId === undefined
                 ? `/handbook/${part(route.happyAgentId)}`
                 : `/handbook/${part(route.happyAgentId)}/${part(route.itemId)}`;
+        case "memory":
+            return route.entityId === undefined
+                ? `/memory/${part(route.happyAgentId)}`
+                : `/memory/${part(route.happyAgentId)}/${part(route.entityId)}`;
+        case "files":
+            return route.surfaceId === undefined
+                ? `/files/${part(route.happyAgentId)}`
+                : `/files/${part(route.happyAgentId)}/${part(route.surfaceId)}`;
         case "pipeline":
             return `/pipelines/${part(route.happyAgentId)}/${part(route.pipelineId)}`;
         case "pipelineRun":
@@ -321,6 +330,16 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
             return second === undefined
                 ? { kind: "handbook", happyAgentId: first }
                 : { kind: "handbook", happyAgentId: first, itemId: second };
+        case "memory":
+            if (first === undefined || segments.length > 3) return undefined;
+            return second === undefined
+                ? { kind: "memory", happyAgentId: first }
+                : { kind: "memory", happyAgentId: first, entityId: second };
+        case "files":
+            if (first === undefined || segments.length > 3) return undefined;
+            return second === undefined
+                ? { kind: "files", happyAgentId: first }
+                : { kind: "files", happyAgentId: first, surfaceId: second };
         case "automata":
             if (first === undefined || segments.length > 3) return undefined;
             return second === undefined
@@ -466,6 +485,22 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
             return itemId
                 ? { kind: "handbook", happyAgentId, itemId }
                 : { kind: "handbook", happyAgentId };
+        }
+        case "memory": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const entityId = fieldOf(record, "entityId");
+            if (!happyAgentId) return undefined;
+            return entityId
+                ? { kind: "memory", happyAgentId, entityId }
+                : { kind: "memory", happyAgentId };
+        }
+        case "files": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const surfaceId = fieldOf(record, "surfaceId");
+            if (!happyAgentId) return undefined;
+            return surfaceId
+                ? { kind: "files", happyAgentId, surfaceId }
+                : { kind: "files", happyAgentId };
         }
         case "automations": {
             const happyAgentId = fieldOf(record, "happyAgentId");

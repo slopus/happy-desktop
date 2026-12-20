@@ -1260,6 +1260,10 @@ export {
     type HappyAgentHandbookPageProps,
 } from "./pages/handbook/HappyAgentHandbookPage";
 export {
+    HappyAgentHandbookHeader,
+    type HappyAgentHandbookHeaderProps,
+} from "./pages/handbook/HappyAgentHandbookHeader";
+export {
     HANDBOOK_FOLDER_ICONS,
     handbookPath,
     handbookTreeOf,
