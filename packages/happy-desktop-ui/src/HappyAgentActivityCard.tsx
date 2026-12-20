@@ -11,6 +11,7 @@ import { GenUiIcon } from "./genUi/GenUiIcon";
 import { genUiMessageDocumentParse } from "./genUi/genUiMessageDocument";
 import { genUiIconNames, type GenUiActionType, type GenUiIconName } from "./genUi/genUiRender";
 import { GenUiRenderView, type GenUiActionHandler } from "./genUi/GenUiRenderView";
+import { t } from "happy-desktop-i18n";
 
 /**
  * The tone a status pill is painted in. It always follows the activity's
@@ -49,19 +50,20 @@ export function happyAgentActivityTone(
 
 /** The pill's default words for a state or an outcome. */
 function defaultLabel(condition: Pick<HappyAgentActivityCondition, "state" | "outcome">): string {
+    const words = t().conversation.activityCard;
     switch (condition.state) {
         case "ongoing":
-            return "Ongoing";
+            return words.ongoing;
         case "blocked":
-            return "Blocked";
+            return words.blocked;
         case "paused":
-            return "Paused";
+            return words.paused;
         case "completed":
             return condition.outcome === "success"
-                ? "Succeeded"
+                ? words.succeeded
                 : condition.outcome === "failure"
-                  ? "Failed"
-                  : "Canceled";
+                  ? words.failed
+                  : words.canceled;
     }
 }
 
@@ -109,14 +111,15 @@ export function HappyAgentActivityStatusPill(props: HappyAgentActivityCondition)
 
 /** How long ago `at` was, in the card footer's words. */
 export function happyAgentActivityUpdatedText(at: number, now: number): string {
+    const words = t().conversation.activityCard;
     const seconds = Math.max(0, Math.floor((now - at) / 1000));
-    if (seconds < 30) return "Updated just now";
-    if (seconds < 60) return `Updated ${String(seconds)}s ago`;
+    if (seconds < 30) return words.updatedJustNow;
+    if (seconds < 60) return words.updatedSeconds({ count: seconds });
     const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `Updated ${String(minutes)}m ago`;
+    if (minutes < 60) return words.updatedMinutes({ count: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `Updated ${String(hours)}h ago`;
-    return `Updated ${String(Math.floor(hours / 24))}d ago`;
+    if (hours < 24) return words.updatedHours({ count: hours });
+    return words.updatedDays({ count: Math.floor(hours / 24) });
 }
 
 /** The agent an activity belongs to, as its card's header names it. */
@@ -207,7 +210,9 @@ export function HappyAgentActivityCard(props: HappyAgentActivityCardProps) {
                     <span className="happy-agent-activity-card__caption">{props.caption}</span>
                 ) : props.onAgentOpen ? (
                     <button
-                        aria-label={`Open ${props.agent.name}`}
+                        aria-label={t().conversation.activityCard.openNamed({
+                            name: props.agent.name,
+                        })}
                         className="happy-agent-activity-card__agent"
                         data-happy-desktop-ui="happy-agent-activity-card-agent"
                         onClick={props.onAgentOpen}

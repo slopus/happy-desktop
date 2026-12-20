@@ -4,6 +4,7 @@ import { escapeLayerRef } from "./escapeLayers";
 import { WindowOverlay } from "./WindowOverlay";
 import { commandShortcut, commandShortcutMatches } from "./keyboardShortcut";
 import { Tooltip } from "./Tooltip";
+import { t } from "happy-desktop-i18n";
 
 /** Cmd+O (Ctrl+O off macOS): the peek's thing becomes main. */
 export const PEEK_MAIN_SHORTCUT = commandShortcut("o");
@@ -60,7 +61,7 @@ export function PeekSheet(props: PeekSheetProps) {
             ref={escapeLayerRef("peek", props.onClose)}
         >
             <button
-                aria-label="Close peek"
+                aria-label={t().conversation.peekSheet.closePeek}
                 className="happy-peek-sheet__dim"
                 data-happy-desktop-ui="peek-sheet-dim"
                 onClick={props.onClose}
@@ -81,15 +82,15 @@ export function PeekSheet(props: PeekSheetProps) {
                 {props.children}
             </section>
             <div
-                aria-label="Peek"
+                aria-label={t().conversation.peekSheet.peek}
                 className="happy-peek-sheet__actions"
                 data-happy-desktop-ui="peek-sheet-actions"
                 role="toolbar"
                 aria-orientation="vertical"
             >
-                <Tooltip label="Close" placement="bottom" align="end">
+                <Tooltip label={t().common.action.close} placement="bottom" align="end">
                     <Button
-                        aria-label="Close"
+                        aria-label={t().common.action.close}
                         className="happy-peek-sheet__action"
                         icon="close"
                         iconOnly
@@ -100,12 +101,12 @@ export function PeekSheet(props: PeekSheetProps) {
                 {onMain ? (
                     <Tooltip
                         align="end"
-                        label="Make it main"
+                        label={t().conversation.peekSheet.makeMain}
                         placement="bottom"
                         shortcut={PEEK_MAIN_SHORTCUT}
                     >
                         <Button
-                            aria-label="Make it main"
+                            aria-label={t().conversation.peekSheet.makeMain}
                             className="happy-peek-sheet__action"
                             icon="full-screen"
                             iconOnly
@@ -116,9 +117,13 @@ export function PeekSheet(props: PeekSheetProps) {
                     </Tooltip>
                 ) : null}
                 {props.onSplit ? (
-                    <Tooltip align="end" label="Open in split" placement="bottom">
+                    <Tooltip
+                        align="end"
+                        label={t().conversation.peekSheet.openInSplit}
+                        placement="bottom"
+                    >
                         <Button
-                            aria-label="Open in split"
+                            aria-label={t().conversation.peekSheet.openInSplit}
                             className="happy-peek-sheet__action"
                             icon="panel-expand"
                             iconOnly

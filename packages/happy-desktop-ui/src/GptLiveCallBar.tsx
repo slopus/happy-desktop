@@ -7,6 +7,7 @@ import {
     gptLiveCallClockRun,
     type GptLiveCallLevels,
 } from "./gptLiveCallMotion";
+import { t } from "happy-desktop-i18n";
 
 export type { GptLiveCallLevels } from "./gptLiveCallMotion";
 
@@ -53,7 +54,7 @@ export function GptLiveCallBar(props: GptLiveCallBarProps) {
     if (props.state === "ended")
         return (
             <div
-                aria-label={`Voice call ended: ${props.reason}`}
+                aria-label={t().conversation.gptLive.callEnded({ reason: props.reason })}
                 className="happy-gpt-live-call"
                 data-happy-desktop-ui="gpt-live-call"
                 data-state="ended"
@@ -77,9 +78,9 @@ export function GptLiveCallBar(props: GptLiveCallBarProps) {
                         {props.reason}
                     </span>
                 </Tooltip>
-                <Tooltip label="Close">
+                <Tooltip label={t().common.action.close}>
                     <Button
-                        aria-label="Close"
+                        aria-label={t().common.action.close}
                         className="happy-gpt-live-call__close"
                         iconOnly
                         onClick={props.onClose}
@@ -97,7 +98,7 @@ export function GptLiveCallBar(props: GptLiveCallBarProps) {
     const clock = (active ? props.clock : undefined) ?? Date.now;
     return (
         <div
-            aria-label="Voice call"
+            aria-label={t().conversation.gptLive.voiceCall}
             className="happy-gpt-live-call"
             data-happy-desktop-ui="gpt-live-call"
             data-state={props.state}
@@ -135,7 +136,7 @@ export function GptLiveCallBar(props: GptLiveCallBarProps) {
                     className="happy-gpt-live-call__text happy-gpt-live-call__connecting"
                     data-happy-desktop-ui="gpt-live-call-label"
                 >
-                    Connecting…
+                    {t().conversation.gptLive.connecting}
                 </span>
             ) : (
                 <span

@@ -1,5 +1,6 @@
 import type { CSSProperties, KeyboardEvent } from "react";
 import { Icon, type IconName } from "./Icon";
+import { t } from "happy-desktop-i18n";
 
 /** Who can read a task: everyone it is shared with, or its owner alone. */
 export type TaskAudience = "shared" | "private";
@@ -14,14 +15,17 @@ export type TaskAudienceSwitchProps = {
     style?: CSSProperties;
 };
 
-const MODES: readonly {
+function modes(): readonly {
     readonly value: TaskAudience;
     readonly label: string;
     readonly icon: IconName;
-}[] = [
-    { value: "shared", label: "Shared", icon: "users" },
-    { value: "private", label: "Private", icon: "lock" },
-];
+}[] {
+    const words = t().conversation.taskAudience;
+    return [
+        { value: "shared", label: words.shared, icon: "users" },
+        { value: "private", label: words.private, icon: "lock" },
+    ];
+}
 
 /**
  * C-410 TaskAudienceSwitch — a choice between two named modes for a new
@@ -46,7 +50,7 @@ export function TaskAudienceSwitch(props: TaskAudienceSwitchProps) {
     };
     return (
         <div
-            aria-label="Who can read it"
+            aria-label={t().conversation.taskAudience.label}
             className={["happy-task-audience", props.className].filter(Boolean).join(" ")}
             data-disabled={props.disabled ? "" : undefined}
             data-happy-desktop-ui="task-audience-switch"
@@ -54,7 +58,7 @@ export function TaskAudienceSwitch(props: TaskAudienceSwitchProps) {
             role="radiogroup"
             style={props.style}
         >
-            {MODES.map((mode) => {
+            {modes().map((mode) => {
                 const chosen = mode.value === props.value;
                 return (
                     <button

@@ -5,6 +5,7 @@ import {
     type HappyAgentActivityCondition,
 } from "./HappyAgentActivityCard";
 import { Tooltip } from "./Tooltip";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentActivityHeaderStatusProps {
     /** The conversation's open activities, its own and its subagents', in any order. */
@@ -37,9 +38,13 @@ export function HappyAgentActivityHeaderStatus(props: HappyAgentActivityHeaderSt
     );
     if (lead === undefined) return null;
     const count = open.length;
-    const label = `${happyAgentActivityLabel(lead)}${count > 1 ? `, ${String(count)} activities open` : ""}. Show activity`;
+    const words = t().conversation.activityHeaderStatus;
+    const label =
+        count > 1
+            ? words.labelCount({ status: happyAgentActivityLabel(lead), count })
+            : words.label({ status: happyAgentActivityLabel(lead) });
     return (
-        <Tooltip align="end" label="Show activity" placement="bottom">
+        <Tooltip align="end" label={words.show} placement="bottom">
             <button
                 aria-label={label}
                 className="happy-agent-activity-header-status"

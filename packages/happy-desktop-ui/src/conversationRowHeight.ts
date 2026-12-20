@@ -14,7 +14,7 @@ import { happyCallEntryCardHeight } from "./happyCallGeometry";
 import { MESSAGE_RECEIPT_WIDTH, UNREAD_DIVIDER_HEIGHT } from "./Message";
 import { CONVERSATION_VIDEO_WIDTH, conversationVideoAspect } from "./ConversationInlineVideo";
 import {
-    CONVERSATION_DELETED_MESSAGE,
+    conversationDeletedMessage,
     conversationMessageReferences,
     conversationMessageText,
     conversationMessageTime,
@@ -65,7 +65,7 @@ import {
     type MessageReferences,
 } from "./messageReferences";
 import {
-    MESSAGE_PLAIN_FOLD_LABELS,
+    messagePlainFoldLabels,
     messageBodyFormat,
     type MessageBodyFormat,
 } from "./messagePlainText";
@@ -117,6 +117,7 @@ import {
     type LinkPreviewCardLayout,
     type LinkPreviewContent,
 } from "./linkPreviewLayout";
+import { t } from "happy-desktop-i18n";
 
 /** The same footer geometry for the live row and the room a queued turn will need. */
 export function conversationWorkingStatusHeight(input: {
@@ -625,7 +626,9 @@ const BANNER_LINE = 18;
 /** `.happy-agent-input .happy-banner__content`: the room it keeps before Retry wraps below it. */
 const USER_INPUT_BANNER_TEXT_BASIS = 120;
 /** The title `HappyAgentUserInputPrompt` gives a failed answer's banner. */
-const USER_INPUT_FAILURE_TITLE = "Answer not sent";
+function userInputFailureTitle(): string {
+    return t().conversation.userInputPrompt.notSent;
+}
 /* The card's own 153px, less 1px above its chip and plus 3px above and below
    its footer buttons, which the transcript pads by the chat frame outset. */
 const APPROVAL_CARD_FIXED_CHROME = 153 - 1 + 2 * 3;
@@ -974,8 +977,8 @@ function messageFoldedBodyMeasure(input: MessageRowHeightInput): number {
     );
     if (input.treatment === "agent") return measure;
     const control = Math.max(
-        monoTextNaturalWidth(MESSAGE_PLAIN_FOLD_LABELS.closed, 11, input.textCache),
-        monoTextNaturalWidth(MESSAGE_PLAIN_FOLD_LABELS.open, 11, input.textCache),
+        monoTextNaturalWidth(messagePlainFoldLabels().closed, 11, input.textCache),
+        monoTextNaturalWidth(messagePlainFoldLabels().open, 11, input.textCache),
     );
     const cap =
         input.people !== undefined
@@ -1118,7 +1121,7 @@ function conversationMessageHeightInput(
     const layouts = context.messageLayouts;
     return {
         body: message.deleted
-            ? CONVERSATION_DELETED_MESSAGE
+            ? conversationDeletedMessage()
             : (layouts?.text ?? conversationMessageText(message)),
         bodyFormat: message.bodyFormat ?? messageBodyFormat(message.sender),
         ...(message.sender?.kind === "human" && context.messageExpanded !== undefined
@@ -1668,12 +1671,14 @@ function userInputFailureHeight(
     cache?: MessageTextLayoutCache,
 ): number {
     const inner = width - BANNER_HORIZONTAL_CHROME;
-    const action = failure.retry ? smallButtonWidth("Retry", cache) : 0;
+    const action = failure.retry
+        ? smallButtonWidth(t().conversation.userInputPrompt.retry, cache)
+        : 0;
     const wrapped =
         failure.retry && USER_INPUT_BANNER_TEXT_BASIS + BANNER_ACTION_GAP + action > inner;
     const measure = failure.retry && !wrapped ? inner - BANNER_ACTION_GAP - action : inner;
     const text =
-        uiTextHeight(USER_INPUT_FAILURE_TITLE, 13, BANNER_LINE, measure, cache, 600) +
+        uiTextHeight(userInputFailureTitle(), 13, BANNER_LINE, measure, cache, 600) +
         BANNER_TITLE_GAP +
         uiTextHeight(failure.message, 13, BANNER_LINE, measure, cache);
     if (wrapped) return BANNER_VERTICAL_CHROME + text + BANNER_ACTION_GAP + SMALL_BUTTON_HEIGHT;
@@ -1704,9 +1709,10 @@ function permissionRequestHeight(
 }
 function computeElapsedLabel(elapsedMs: number): string {
     const seconds = Math.round(elapsedMs / 1_000);
-    if (seconds < 60) return `${String(seconds)}s`;
+    const words = t().conversation.duration;
+    if (seconds < 60) return words.seconds({ seconds });
     const minutes = Math.floor(seconds / 60);
-    return `${String(minutes)}m ${String(seconds % 60)}s`;
+    return words.minutesSeconds({ minutes, seconds: seconds % 60 });
 }
 function computeNoticeHeight(
     entry: Extract<ConversationEntry, { kind: "notice"; variant: "compute" }>,
@@ -1716,12 +1722,17 @@ function computeNoticeHeight(
 ): number {
     if (!expanded) return 32;
     const details = [
-        { label: "Provider", value: entry.provider },
-        { label: "Phase", value: entry.phase },
-        { label: "Instance", value: entry.instanceId },
+        { label: t().conversation.computeEvent.provider, value: entry.provider },
+        { label: t().conversation.computeEvent.phase, value: entry.phase },
+        { label: t().conversation.computeEvent.instance, value: entry.instanceId },
         ...(entry.elapsedMs === undefined
             ? []
-            : [{ label: "Elapsed", value: computeElapsedLabel(entry.elapsedMs) }]),
+            : [
+                  {
+                      label: t().conversation.computeEvent.elapsed,
+                      value: computeElapsedLabel(entry.elapsedMs),
+                  },
+              ]),
     ];
     const available = Math.max(1, width - COMPUTE_DETAIL_INSET);
     const rows: { height: number; width: number }[] = [];

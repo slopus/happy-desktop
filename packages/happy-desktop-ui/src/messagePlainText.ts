@@ -1,4 +1,5 @@
 import { type ConversationAuthor } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 
 /**
  * How a message body is read. An agent's reply is Markdown; a person's message
@@ -25,4 +26,7 @@ export function messagePlainTextNormalize(text: string): string {
 }
 
 /** The labels of a compact plain body's fold control, shared with the row-height model. */
-export const MESSAGE_PLAIN_FOLD_LABELS = { closed: "Show full", open: "Show less" } as const;
+export function messagePlainFoldLabels(): { readonly closed: string; readonly open: string } {
+    const words = t().conversation.messageReferences;
+    return { closed: words.showFull, open: words.showLess };
+}

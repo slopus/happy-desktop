@@ -20,6 +20,7 @@ import { localClockTime } from "./localTime";
 import { renderMessageMarkdown } from "./MessageMarkdown";
 import { reducedMotionGet } from "./reducedMotion";
 import { SecretValueField } from "./SecretValueField";
+import { t } from "happy-desktop-i18n";
 
 /*
  * GenUI Forms on desktop: everything a chat waits on a person for, in one
@@ -34,26 +35,6 @@ export type GenUiFormTone = "security" | "development" | "general";
 const TONE_ICON = { security: "shield" } as const satisfies Partial<
     Record<GenUiFormTone, IconName>
 >;
-
-const PLATFORM_LABEL: Record<HappyAgentFormPlatform, string> = {
-    desktop: "Desktop",
-    ios: "iPhone",
-    android: "Android",
-    web: "Web",
-    unknown: "another device",
-};
-
-/** How the transcript says each way a form ended, before who and when. */
-const OUTCOME_VERB: Record<HappyAgentFormOutcome, string> = {
-    approved: "Approved",
-    denied: "Denied",
-    applied: "Applied",
-    dismissed: "Dismissed",
-    answered: "Answered",
-    expired: "Expired",
-    canceled: "Canceled",
-    superseded: "Replaced",
-};
 
 /** Outcomes that said no. */
 const REFUSALS: ReadonlySet<HappyAgentFormOutcome> = new Set(["denied", "dismissed"]);
@@ -77,26 +58,32 @@ export function genUiFormCountdownText(remainingMs: number): string {
     if (seconds < 600)
         return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`;
     const minutes = Math.ceil(seconds / 60);
-    if (minutes < 120) return `${String(minutes)} min`;
-    return `${String(Math.round(minutes / 60))} h`;
+    const words = t().conversation.formTray;
+    if (minutes < 120) return words.minutes({ count: minutes });
+    return words.hours({ count: Math.round(minutes / 60) });
 }
 
-/** What running out does, said before the time left. */
-function timeoutText(form: HappyAgentForm): string {
-    if (form.onTimeout?.action === "deny") return "Denies automatically in";
-    if (form.onTimeout?.action === "default") return "Uses the default answer in";
-    return "Closes in";
+/** What running out does, with the time left. */
+function timeoutText(form: HappyAgentForm, time: string): string {
+    const words = t().conversation.formTray;
+    if (form.onTimeout?.action === "deny") return words.deniesIn({ time });
+    if (form.onTimeout?.action === "default") return words.defaultIn({ time });
+    return words.closesIn({ time });
 }
 
 /** How a settled form ended, in a few words, from the server's record. */
 export function genUiFormOutcomeText(form: HappyAgentForm): string {
     const response = form.response;
+    const words = t().conversation.formTray;
     if (form.status === "answered" && response?.by === "person") {
         return [
-            `${OUTCOME_VERB[form.outcome ?? "answered"]} by ${response.answeredBy?.name ?? "someone"}`,
+            words.outcomeBy({
+                outcome: form.outcome ?? "answered",
+                name: response.answeredBy?.name ?? words.someone,
+            }),
             localClockTime(response.answeredAt),
             response.device
-                ? (response.device.name ?? PLATFORM_LABEL[response.device.platform])
+                ? (response.device.name ?? words.platform[response.device.platform])
                 : undefined,
         ]
             .filter(Boolean)
@@ -105,22 +92,22 @@ export function genUiFormOutcomeText(form: HappyAgentForm): string {
     // An expired form's `response.action` is what its time running out answered.
     if (form.status === "expired" || response?.by === "timeout")
         return response?.action === "deny"
-            ? "Expired, denied automatically"
+            ? words.expiredDenied
             : response
-              ? "Expired, default answer used"
-              : "Expired with no answer";
-    if (form.status === "answered") return "Settled by Happy";
-    if (form.status === "superseded")
-        return form.resolution?.reason ?? "Replaced by a newer request";
-    if (form.status === "canceled") return form.resolution?.reason ?? "Canceled, no answer needed";
-    return "Waiting";
+              ? words.expiredDefault
+              : words.expiredNoAnswer;
+    if (form.status === "answered") return words.settledByHappy;
+    if (form.status === "superseded") return form.resolution?.reason ?? words.replaced;
+    if (form.status === "canceled") return form.resolution?.reason ?? words.canceled;
+    return words.waiting;
 }
 
 /** Who may answer a form the reader cannot. */
 function audienceText(form: HappyAgentForm): string {
-    if (form.audience.kind === "permission") return "Waiting for someone who may answer this";
-    if (form.audience.kind === "users") return "Waiting for the people it asks";
-    return "Waiting for the chat’s owner";
+    const words = t().conversation.formTray;
+    if (form.audience.kind === "permission") return words.waitingPermission;
+    if (form.audience.kind === "users") return words.waitingUsers;
+    return words.waitingOwner;
 }
 
 /** Settles the form's answer; resolves once recorded, rejects with the reason to show. */
@@ -141,8 +128,8 @@ function FormLabel(props: { form: HappyAgentForm }) {
     const form = props.form;
     const words = [
         form.topLabel,
-        form.severity === "critical" ? "Critical" : undefined,
-        form.urgency === "urgent" ? "Urgent" : undefined,
+        form.severity === "critical" ? t().conversation.formTray.critical : undefined,
+        form.urgency === "urgent" ? t().conversation.formTray.urgent : undefined,
     ].filter(Boolean);
     return (
         <span className="happy-genui-form__label">
@@ -174,7 +161,7 @@ function FormFoot(props: { form: HappyAgentForm; now: number }) {
                     className="happy-genui-form__countdown"
                     data-soon={remaining < 10_000 ? "" : undefined}
                     role="timer"
-                    title={`${timeoutText(form)} ${genUiFormCountdownText(remaining)}`}
+                    title={timeoutText(form, genUiFormCountdownText(remaining))}
                 >
                     <Icon name="clock" size={12} />
                     {genUiFormCountdownText(remaining)}
@@ -309,14 +296,16 @@ export function GenUiFormCard(props: GenUiFormCardProps) {
                             onClick={() => setChangesShown(!changesShown)}
                             type="button"
                         >
-                            {changesShown ? "Hide changes" : "Show changes"}
+                            {changesShown
+                                ? t().conversation.formTray.hideChanges
+                                : t().conversation.formTray.showChanges}
                             <Icon name={changesShown ? "chevron-up" : "chevron-down"} size={12} />
                         </button>
                     ) : null}
                     {form.kind === "secret" ? (
                         <SecretValueField
                             disabled={!writable || local.sending !== undefined}
-                            label="Value"
+                            label={t().conversation.formTray.value}
                             onValueChange={setSecret}
                             size="small"
                             value={secret}
@@ -563,7 +552,7 @@ export function GenUiFormTray(props: GenUiFormTrayProps) {
         forms.length > 1 ? (
             <span className="happy-genui-form-tray__pager">
                 <Button
-                    aria-label="Previous request"
+                    aria-label={t().conversation.formTray.previous}
                     disabled={index === 0}
                     icon="chevron-left"
                     iconOnly
@@ -572,10 +561,10 @@ export function GenUiFormTray(props: GenUiFormTrayProps) {
                     variant="ghost"
                 />
                 <span aria-live="polite" className="happy-genui-form-tray__position">
-                    {`${String(index + 1)} of ${String(forms.length)}`}
+                    {t().conversation.formTray.position({ index: index + 1, total: forms.length })}
                 </span>
                 <Button
-                    aria-label="Next request"
+                    aria-label={t().conversation.formTray.next}
                     disabled={index === forms.length - 1}
                     icon="chevron-right"
                     iconOnly
@@ -677,20 +666,21 @@ export function GenUiFormRecord(props: GenUiFormRecordProps) {
                     ? "denied"
                     : "approved"
                 : "closed";
+    const words = t().conversation.formTray;
     const text =
         status === "pending"
-            ? "Waiting above the message box"
+            ? words.waitingAbove
             : form
               ? genUiFormOutcomeText(form)
               : (ref.outcome ??
                 (status === "expired"
-                    ? "Expired"
+                    ? words.expired
                     : status === "canceled"
-                      ? "Canceled"
-                      : "Replaced by a newer request"));
+                      ? words.canceledShort
+                      : words.replaced));
     return (
         <div
-            aria-label={`Asked: ${ref.title}. ${text}`}
+            aria-label={words.askedOutcome({ title: ref.title, outcome: text })}
             className={["happy-genui-form-record", props.className].filter(Boolean).join(" ")}
             data-category={form ? genUiFormTone(form) : undefined}
             data-answered-at={form?.response?.answeredAt}
@@ -701,9 +691,11 @@ export function GenUiFormRecord(props: GenUiFormRecordProps) {
             role="note"
             style={props.style}
             title={[
-                `Asked: ${ref.title}`,
+                words.asked({ title: ref.title }),
                 text,
-                form?.response?.device ? `App ${form.response.device.appVersion}` : "",
+                form?.response?.device
+                    ? words.appVersion({ version: form.response.device.appVersion })
+                    : "",
             ]
                 .filter(Boolean)
                 .join("\n")}
@@ -722,7 +714,9 @@ export function GenUiFormRecord(props: GenUiFormRecordProps) {
                     size={14}
                 />
             </span>
-            <span className="happy-genui-form-record__title">Asked: {ref.title}</span>
+            <span className="happy-genui-form-record__title">
+                {words.asked({ title: ref.title })}
+            </span>
             <span className="happy-genui-form-record__outcome">{text}</span>
         </div>
     );

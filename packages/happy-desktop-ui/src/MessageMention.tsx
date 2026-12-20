@@ -3,6 +3,7 @@ import { Avatar } from "./Avatar";
 import type { MessageReferenceView } from "./messageReferences";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { WindowOverlay, WindowOverlayHostContext } from "./WindowOverlay";
+import { t } from "happy-desktop-i18n";
 
 /** How long the pointer rests on a tag before the card behind it opens. */
 const CARD_DELAY = 350;
@@ -101,11 +102,13 @@ export function MessageMention(props: {
                             <span className="happy-mention-card__name">
                                 {person.name}
                                 {person.self ? (
-                                    <span className="happy-mention-card__you"> (you)</span>
+                                    <span className="happy-mention-card__you">
+                                        {t().conversation.mention.you}
+                                    </span>
                                 ) : null}
                             </span>
                             <span className="happy-mention-card__role">
-                                {person.role ?? "Teammate"}
+                                {person.role ?? t().conversation.mention.teammate}
                             </span>
                         </span>
                     </span>

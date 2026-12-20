@@ -3,6 +3,7 @@ import type { ConversationAttachment } from "happy-desktop-state";
 import { Icon } from "./Icon";
 import { mediaPictureArrived, mediaPictureHeld } from "./mediaPicture";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
+import { t } from "happy-desktop-i18n";
 
 type Linked = Extract<ConversationAttachment, { kind: "linked" }>;
 
@@ -50,7 +51,7 @@ export function ConversationInlineVideo({
                 </video>
             ) : (
                 <button
-                    aria-label={`Play ${attachment.name}`}
+                    aria-label={t().conversation.media.play({ name: attachment.name })}
                     onClick={() => setPlaying(true)}
                     type="button"
                     style={hash ? { backgroundImage: `url(${hash})` } : undefined}

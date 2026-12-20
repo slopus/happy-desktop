@@ -19,6 +19,7 @@ import {
     PreviewSection,
     resultWords,
 } from "./toolCallPreviewKnown";
+import { t } from "happy-desktop-i18n";
 
 export interface ToolCallPreviewProps {
     readonly tool: ConversationToolCall;
@@ -60,32 +61,33 @@ function diffLines(file: ConversationFileDiff): DiffLine[] {
 }
 
 function statusLabel(tool: ConversationToolCall): string {
-    if (tool.status === "awaitingApproval") return "Awaiting approval";
-    if (tool.status === "running") return "Running";
-    if (tool.status === "stopped") return "Stopped";
-    return tool.failed || tool.status === "failed" ? "Failed" : "Completed";
+    const words = t().conversation.toolPreview.status;
+    if (tool.status === "awaitingApproval") return words.awaitingApproval;
+    if (tool.status === "running") return words.running;
+    if (tool.status === "stopped") return words.stopped;
+    return tool.failed || tool.status === "failed" ? words.failed : words.completed;
 }
 
 function presentationTitle(
     presentation: ConversationActivityPresentation | undefined,
-): "File edit" | "Terminal" | "Sub-agent spawn" | "Presented files" | "Artifact" | "Tool call" {
-    if (presentation?.type === "agentSpawn") return "Sub-agent spawn";
-    if (presentation?.type === "media") return "Presented files";
-    if (presentation?.type === "artifact") return "Artifact";
-    if (presentation?.type === "fileDiff") return "File edit";
+): "fileEdit" | "terminal" | "agentSpawn" | "media" | "artifact" | "toolCall" {
+    if (presentation?.type === "agentSpawn") return "agentSpawn";
+    if (presentation?.type === "media") return "media";
+    if (presentation?.type === "artifact") return "artifact";
+    if (presentation?.type === "fileDiff") return "fileEdit";
     if (
         presentation?.type === "execCommand" ||
         presentation?.type === "backgroundTerminalInteraction"
     )
-        return "Terminal";
-    return "Tool call";
+        return "terminal";
+    return "toolCall";
 }
 
 function presentationIcon(title: ReturnType<typeof presentationTitle>): IconName {
-    if (title === "Terminal") return "terminal";
-    if (title === "File edit" || title === "Presented files") return "doc";
-    if (title === "Artifact") return "package";
-    if (title === "Sub-agent spawn") return "agents";
+    if (title === "terminal") return "terminal";
+    if (title === "fileEdit" || title === "media") return "doc";
+    if (title === "artifact") return "package";
+    if (title === "agentSpawn") return "agents";
     return "zap";
 }
 
@@ -102,7 +104,13 @@ function ResultSection(props: { tool: ConversationToolCall; shown?: string }) {
     if (words !== undefined && words === props.shown) return null;
     if (words) {
         return (
-            <PreviewSection label={failed ? "Failure" : "Result"}>
+            <PreviewSection
+                label={
+                    failed
+                        ? t().conversation.toolPreview.failure
+                        : t().conversation.toolPreview.result
+                }
+            >
                 <pre
                     className="happy-tool-call-preview__result"
                     data-failed={failed ? "" : undefined}
@@ -113,7 +121,15 @@ function ResultSection(props: { tool: ConversationToolCall; shown?: string }) {
         );
     }
     if (tool.result === undefined) return null;
-    return <JsonFields failed={failed} label={failed ? "Failure" : "Result"} value={tool.result} />;
+    return (
+        <JsonFields
+            failed={failed}
+            label={
+                failed ? t().conversation.toolPreview.failure : t().conversation.toolPreview.result
+            }
+            value={tool.result}
+        />
+    );
 }
 
 /**
@@ -143,14 +159,15 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
               ? presentation.input
               : undefined;
     const known = presentation === undefined ? knownToolPreview(tool) : undefined;
-    const generic = known === undefined && title === "Tool call";
-    const heading = known?.title ?? (generic ? humanizeToolKey(tool.toolName) : title);
+    const words = t().conversation.toolPreview;
+    const generic = known === undefined && title === "toolCall";
+    const heading = known?.title ?? (generic ? humanizeToolKey(tool.toolName) : words.title[title]);
     const detail =
         presentation?.type === "agentSpawn"
-            ? (presentation.model?.name ?? "Model unresolved")
+            ? (presentation.model?.name ?? words.modelUnresolved)
             : (tool.summary ??
               known?.detail ??
-              (generic ? "Tool call" : humanizeToolKey(tool.toolName)));
+              (generic ? words.title.toolCall : humanizeToolKey(tool.toolName)));
     return (
         <section
             className="happy-tool-call-preview"
@@ -188,7 +205,7 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                                 <>
                                     <section className="happy-tool-call-preview__section">
                                         <span className="happy-tool-call-preview__label">
-                                            Provider ID
+                                            {words.providerId}
                                         </span>
                                         <pre className="happy-tool-call-preview__arguments">
                                             {presentation.model.providerId}
@@ -196,7 +213,7 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                                     </section>
                                     <section className="happy-tool-call-preview__section">
                                         <span className="happy-tool-call-preview__label">
-                                            Model ID
+                                            {words.modelId}
                                         </span>
                                         <pre className="happy-tool-call-preview__arguments">
                                             {presentation.model.modelId}
@@ -206,7 +223,9 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                             ) : null}
                             {presentation.agentId ? (
                                 <section className="happy-tool-call-preview__section">
-                                    <span className="happy-tool-call-preview__label">Agent ID</span>
+                                    <span className="happy-tool-call-preview__label">
+                                        {words.agentId}
+                                    </span>
                                     <pre className="happy-tool-call-preview__arguments">
                                         {presentation.agentId}
                                     </pre>
@@ -216,7 +235,7 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                     ) : null}
                     {command !== undefined ? (
                         <section className="happy-tool-call-preview__section">
-                            <span className="happy-tool-call-preview__label">Command</span>
+                            <span className="happy-tool-call-preview__label">{words.command}</span>
                             <pre className="happy-tool-call-preview__command">{command}</pre>
                         </section>
                     ) : null}
@@ -226,7 +245,7 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                             viewportClassName="happy-tool-call-preview__terminal-viewport"
                         >
                             <pre className="happy-tool-call-preview__terminal-content">
-                                {terminalBody || "(no output)"}
+                                {terminalBody || words.noOutput}
                             </pre>
                         </ScrollArea>
                     ) : null}
@@ -251,7 +270,7 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                         : null}
                     {presentation?.type === "media" ? (
                         <section className="happy-tool-call-preview__section">
-                            <span className="happy-tool-call-preview__label">Files</span>
+                            <span className="happy-tool-call-preview__label">{words.files}</span>
                             <ConversationMedia
                                 items={presentation.items}
                                 {...(mediaLayout ? { layout: mediaLayout } : {})}
@@ -260,26 +279,33 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                     ) : null}
                     {presentation?.type === "artifact" ? (
                         <section className="happy-tool-call-preview__section">
-                            <span className="happy-tool-call-preview__label">Published</span>
+                            <span className="happy-tool-call-preview__label">
+                                {words.published}
+                            </span>
                             <ResultCard
-                                detail={`${happyAgentArtifactTypeLabel(presentation.artifactType)} · Version ${String(presentation.version)}`}
+                                detail={words.typeVersion({
+                                    type: happyAgentArtifactTypeLabel(presentation.artifactType),
+                                    version: String(presentation.version),
+                                })}
                                 glyph={
                                     <ArtifactTypeGlyph size={20} type={presentation.artifactType} />
                                 }
-                                title={presentation.title || "Untitled artifact"}
+                                title={presentation.title || words.untitledArtifact}
                             />
                         </section>
                     ) : null}
                     {presentation?.type === "exploration" ? (
                         <section className="happy-tool-call-preview__section">
-                            <span className="happy-tool-call-preview__label">Operations</span>
+                            <span className="happy-tool-call-preview__label">
+                                {words.operations}
+                            </span>
                             <div className="happy-tool-call-preview__operations">
                                 {presentation.operations.map((operation, index) => (
                                     <div
                                         className="happy-tool-call-preview__operation"
                                         key={`${operation.kind}:${index}`}
                                     >
-                                        <span>{humanizeToolKey(operation.kind)}</span>
+                                        <span>{words.operation[operation.kind]}</span>
                                         <code>
                                             {operation.kind === "list"
                                                 ? operation.target
@@ -295,7 +321,7 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                     {known === undefined &&
                     (presentation === undefined || presentation.type === "agentSpawn") ? (
                         <JsonFields
-                            label="Arguments"
+                            label={words.arguments}
                             // The heading already reads the call's description.
                             skip={tool.summaryKind === "description" ? ["description"] : []}
                             value={tool.arguments}

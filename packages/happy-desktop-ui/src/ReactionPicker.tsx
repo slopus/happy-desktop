@@ -3,6 +3,7 @@ import { EmojiPicker } from "./EmojiPicker";
 import { escapeLayerRef } from "./escapeLayers";
 import { REACTION_EMOJI_QUICK, reactionEmojiCatalog } from "./reactionEmoji";
 import { WindowOverlay } from "./WindowOverlay";
+import { t } from "happy-desktop-i18n";
 
 export interface ReactionPickerProps {
     /** Where it was asked for, in viewport pixels: its top left, pushed back inside the window. */
@@ -49,7 +50,7 @@ export function ReactionPicker(props: ReactionPickerProps) {
     return (
         <WindowOverlay>
             <button
-                aria-label="Close emoji picker"
+                aria-label={t().conversation.reactionPicker.close}
                 className="happy-context-menu__backdrop"
                 data-happy-desktop-ui="reaction-picker-backdrop"
                 onClick={(event) => {
@@ -67,7 +68,7 @@ export function ReactionPicker(props: ReactionPickerProps) {
             />
             {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- only keeps the picker's own clicks from reaching the row it opened over, through the portal */}
             <div
-                aria-label="Add reaction"
+                aria-label={t().conversation.reactionPicker.addReaction}
                 className="happy-reaction-picker"
                 data-happy-desktop-ui="reaction-picker"
                 onClick={(event) => event.stopPropagation()}
@@ -107,7 +108,7 @@ function ReactionPickerCatalog(props: { readonly onSelect: (emoji: string) => vo
                 onSelect={props.onSelect}
                 query={query}
                 recent={[...REACTION_EMOJI_QUICK]}
-                recentLabel="Quick reactions"
+                recentLabel={t().conversation.reactionPicker.quickReactions}
             />
         </div>
     );

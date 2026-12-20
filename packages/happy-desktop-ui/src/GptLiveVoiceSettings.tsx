@@ -7,15 +7,12 @@ import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
 import { HappyAgentSettingsSection } from "./pages/settings/HappyAgentSettingsShell";
 import { HappyAgentSettingsStatus } from "./pages/settings/HappyAgentSettingsStatus";
+import { t } from "happy-desktop-i18n";
 
 /** How quickly the voice controller answers, slowest first. */
 export type GptLiveVoiceSpeed = "regular" | "fast" | "ultrafast";
 
-const SPEEDS: readonly { value: GptLiveVoiceSpeed; label: string }[] = [
-    { value: "regular", label: "Regular" },
-    { value: "fast", label: "Fast" },
-    { value: "ultrafast", label: "Ultrafast" },
-];
+const SPEEDS: readonly GptLiveVoiceSpeed[] = ["regular", "fast", "ultrafast"];
 
 export interface GptLiveVoiceSettingsProps {
     /** Set until the machine has answered, so nothing is shown that it did not say. */
@@ -61,19 +58,20 @@ export interface GptLiveVoiceSettingsProps {
  * starts, so a change here applies from the next call.
  */
 export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
+    const words = t().conversation.gptLive;
     if (props.loading)
         return (
-            <HappyAgentSettingsSection rows="cards" title="Voice controller">
+            <HappyAgentSettingsSection rows="cards" title={words.voiceController}>
                 <div className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>Reading voice settings…</span>
+                    <span>{words.readingSettings}</span>
                 </div>
             </HappyAgentSettingsSection>
         );
     if (props.unavailable)
         return (
-            <HappyAgentSettingsSection rows="cards" title="Voice controller">
-                <Banner tone="warning" title="Voice settings unavailable">
+            <HappyAgentSettingsSection rows="cards" title={words.voiceController}>
+                <Banner tone="warning" title={words.settingsUnavailable}>
                     {props.unavailable}
                 </Banner>
             </HappyAgentSettingsSection>
@@ -84,54 +82,51 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
             data-happy-desktop-ui="gpt-live-voice-settings"
         >
             <HappyAgentSettingsSection
-                description="Changes apply from the next call."
-                title="Voice controller"
+                description={words.changesApplyNextCall}
+                title={words.voiceController}
             >
                 <FormRow
                     control={
                         props.controller ? <ComposerModelControl {...props.controller} /> : null
                     }
-                    description={props.controllerNotice ?? "The model voice hands your requests to"}
-                    label="Model"
+                    description={props.controllerNotice ?? words.controllerDescription}
+                    label={words.model}
                 />
                 {props.speed ? (
                     <FormRow
                         control={
                             <SegmentedControl
-                                aria-label="Speed"
+                                aria-label={words.speedLabel}
                                 disabled={props.saving}
                                 onChange={(value) =>
                                     props.onSpeedChange(value as GptLiveVoiceSpeed)
                                 }
                                 segments={SPEEDS.map((speed) => ({
-                                    ...speed,
-                                    disabled: !props.speeds.includes(speed.value),
-                                    ...(props.speeds.includes(speed.value)
+                                    value: speed,
+                                    label: words.speed[speed],
+                                    disabled: !props.speeds.includes(speed),
+                                    ...(props.speeds.includes(speed)
                                         ? {}
-                                        : { title: "Not offered on this account" }),
+                                        : { title: words.speedNotOffered }),
                                 }))}
                                 size="small"
                                 value={props.speed}
                             />
                         }
-                        description={
-                            props.speedDefault
-                                ? "The fastest your plan offers. Faster answers cost more."
-                                : "Faster answers cost more."
-                        }
-                        label="Speed"
+                        description={props.speedDefault ? words.speedDefault : words.speedCost}
+                        label={words.speedLabel}
                     />
                 ) : null}
             </HappyAgentSettingsSection>
             <HappyAgentSettingsSection
-                description="What voice is told when a call starts. Changes apply from the next call."
+                description={words.promptDescription}
                 rows="cards"
-                title="Voice prompt"
+                title={words.voicePrompt}
             >
                 <div className="happy-gpt-live-voice-settings__prompt">
                     <div className="happy-gpt-live-voice-settings__prompt-head">
                         <HappyAgentSettingsStatus
-                            label={props.promptCustom ? "Custom" : "Default"}
+                            label={props.promptCustom ? words.custom : words.default}
                             variant={props.promptCustom ? "accent" : "neutral"}
                         />
                         <div className="happy-gpt-live-voice-settings__prompt-tools">
@@ -141,7 +136,7 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                                 size="small"
                                 variant="ghost"
                             >
-                                Copy default
+                                {words.copyDefault}
                             </Button>
                             <Button
                                 disabled={!props.promptCustom || props.saving}
@@ -150,12 +145,12 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                                 size="small"
                                 variant="ghost"
                             >
-                                Reset saved prompt
+                                {words.resetPrompt}
                             </Button>
                         </div>
                     </div>
                     <TextField
-                        aria-label="Voice prompt"
+                        aria-label={words.voicePrompt}
                         fullWidth
                         multiline
                         onValueChange={props.onPromptChange}
@@ -163,12 +158,12 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                         value={props.prompt}
                     />
                     {props.saveError ? (
-                        <Banner tone="danger" title="Not saved">
+                        <Banner tone="danger" title={t().common.state.notSaved}>
                             {props.saveError}
                         </Banner>
                     ) : null}
                     {props.promptRestartError ? (
-                        <Banner tone="danger" title="Call not restarted">
+                        <Banner tone="danger" title={words.callNotRestarted}>
                             {props.promptRestartError}
                         </Banner>
                     ) : null}
@@ -182,8 +177,8 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                                 variant="secondary"
                             >
                                 {props.promptRestart === "restarting"
-                                    ? "Restarting call…"
-                                    : "Restart call to apply changes"}
+                                    ? words.restartingCall
+                                    : words.restartCall}
                             </Button>
                         </div>
                     ) : null}
@@ -195,7 +190,7 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                                 size="small"
                                 variant="secondary"
                             >
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button
                                 loading={props.saving}
@@ -203,7 +198,7 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                                 size="small"
                                 variant="primary"
                             >
-                                Save
+                                {t().common.action.save}
                             </Button>
                         </div>
                     ) : null}

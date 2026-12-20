@@ -49,6 +49,7 @@ import { EmojiPicker, type EmojiItem } from "./EmojiPicker";
 import { Icon, type IconName } from "./Icon";
 import { commandModifier, commandModifierHeld } from "./keyboardShortcut";
 import { focusUnlessWritingElsewhere, useFocusOnType } from "./useFocusOnType";
+import { t } from "happy-desktop-i18n";
 /* ---- ContextChips ----------------------------------------------------- */
 export type ContextKind = "file" | "run";
 export type ContextItem = {
@@ -116,7 +117,7 @@ export function ContextChips(props: ContextChipsProps) {
                     ) : null}
                     {!props.readOnly && props.onRemove ? (
                         <button
-                            aria-label={`Remove ${item.label}`}
+                            aria-label={t().conversation.composer.removeNamed({ name: item.label })}
                             className="happy-context-chips__remove"
                             data-happy-desktop-ui="context-chips-remove"
                             onClick={() => props.onRemove?.(item.id)}
@@ -242,7 +243,7 @@ export function MentionPicker(props: MentionPickerProps) {
     );
     return (
         <div
-            aria-label={props.label ?? "Mentions"}
+            aria-label={props.label ?? t().conversation.composer.mentions}
             className={["happy-mention-picker", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="mention-picker"
             data-testid={props["data-testid"]}
@@ -253,7 +254,7 @@ export function MentionPicker(props: MentionPickerProps) {
                 className="happy-mention-picker__header"
                 data-happy-desktop-ui="mention-picker-header"
             >
-                {props.label ?? "Mentions"}
+                {props.label ?? t().conversation.composer.mentions}
             </div>
             {candidates().length > 0 ? (
                 candidates().map(row)
@@ -262,7 +263,7 @@ export function MentionPicker(props: MentionPickerProps) {
                     className="happy-mention-picker__empty"
                     data-happy-desktop-ui="mention-picker-empty"
                 >
-                    No mentions match “{props.query}”
+                    {t().conversation.composer.noMentions({ query: props.query })}
                 </div>
             )}
         </div>
@@ -1541,7 +1542,7 @@ export function Composer(props: ComposerProps) {
                     >
                         {hasAttachmentAction() ? (
                             <Button
-                                aria-label="Attach file"
+                                aria-label={t().conversation.composer.attachFile}
                                 disabled={busy}
                                 icon="plus"
                                 iconOnly
@@ -1552,7 +1553,7 @@ export function Composer(props: ComposerProps) {
                         ) : null}
                         {mentionsSupported() && !compact ? (
                             <Button
-                                aria-label="Mention someone"
+                                aria-label={t().conversation.composer.mention}
                                 disabled={busy}
                                 icon="at"
                                 iconOnly
@@ -1565,7 +1566,7 @@ export function Composer(props: ComposerProps) {
                             <Button
                                 aria-expanded={emojiOpen ? "true" : "false"}
                                 aria-haspopup="dialog"
-                                aria-label="Add emoji"
+                                aria-label={t().conversation.composer.addEmoji}
                                 disabled={busy}
                                 icon="smile"
                                 iconOnly
@@ -1614,7 +1615,7 @@ export function Composer(props: ComposerProps) {
                             >
                                 {props.running ? (
                                     <Button
-                                        aria-label="Stop the agent"
+                                        aria-label={t().conversation.composer.stopAgent}
                                         className="happy-composer__send happy-composer__stop"
                                         data-action="stop"
                                         icon="stop"
@@ -1627,7 +1628,7 @@ export function Composer(props: ComposerProps) {
                                     <Button
                                         aria-expanded={stopConfirmOpen}
                                         aria-haspopup="dialog"
-                                        aria-label="Stop subagents"
+                                        aria-label={t().conversation.composer.stopSubagents}
                                         className="happy-composer__send happy-composer__stop"
                                         data-action="stop"
                                         icon="stop"
@@ -1647,14 +1648,14 @@ export function Composer(props: ComposerProps) {
                                         data-happy-desktop-ui="composer-stop-popover"
                                     >
                                         <ConfirmPopover
-                                            confirmLabel="Stop subagents"
-                                            message="Agents this chat started will stop their current work. Nothing is archived."
+                                            confirmLabel={t().conversation.composer.stopSubagents}
+                                            message={t().conversation.composer.stopSubagentsMessage}
                                             onCancel={() => stopConfirmClose("stop")}
                                             onConfirm={() => {
                                                 stopConfirmClose("draft");
                                                 props.onSubagentsStop?.();
                                             }}
-                                            title="Stop all subagents?"
+                                            title={t().conversation.composer.stopSubagentsTitle}
                                             tone="danger"
                                         />
                                     </div>
@@ -1662,7 +1663,7 @@ export function Composer(props: ComposerProps) {
                             </div>
                         ) : (
                             <Button
-                                aria-label="Send message"
+                                aria-label={t().conversation.composer.send}
                                 className="happy-composer__send"
                                 disabled={!canSend()}
                                 icon="arrow-up"
@@ -1704,7 +1705,7 @@ export function Composer(props: ComposerProps) {
                 ) : null}
                 {emojiOpen && !busy ? (
                     <div
-                        aria-label="Choose emoji"
+                        aria-label={t().conversation.composer.chooseEmoji}
                         className="happy-composer__popover happy-composer__popover--emoji"
                         data-happy-desktop-ui="composer-emoji-popover"
                         onKeyDown={(event) => {

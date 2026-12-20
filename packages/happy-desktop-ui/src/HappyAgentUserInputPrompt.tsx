@@ -6,6 +6,7 @@ import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
 import { renderMessageMarkdown } from "./MessageMarkdown";
 import { ShimmerText } from "./ShimmerText";
+import { formatList, t } from "happy-desktop-i18n";
 
 export type HappyAgentUserInputAnswerMap = Record<string, string[]>;
 
@@ -81,6 +82,7 @@ function toggleValue(current: readonly string[], value: string, multiSelect: boo
  */
 export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps) {
     const { request } = props;
+    const words = t().conversation.userInputPrompt;
     const questionPrefix = useId();
     const [ownAnswers, setOwnAnswers] = useState<HappyAgentUserInputAnswerMap>({});
     const resolved = props.resolvedAnswers !== undefined;
@@ -136,20 +138,19 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                        reply, then quotes it on that same line. An answer to an
                        offered question that no option names is the person's own
                        message below, and the frozen form stays as it was. */
-                    const reply = selected
-                        .filter(
-                            (answer) => !question.options.some((option) => option.label === answer),
-                        )
-                        .join(", ");
+                    const reply = selected.filter(
+                        (answer) => !question.options.some((option) => option.label === answer),
+                    );
+                    const replyText = formatList(reply, { type: "unit", style: "short" });
                     const replyLine =
                         question.options.length > 0
                             ? undefined
                             : !resolved
-                              ? { text: "Waiting for your reply", placeholder: true }
-                              : reply
-                                ? { text: reply, placeholder: false }
+                              ? { text: words.waitingForReply, placeholder: true }
+                              : replyText
+                                ? { text: replyText, placeholder: false }
                                 : {
-                                      text: question.required ? "No answer" : "Skipped",
+                                      text: question.required ? words.noAnswer : words.skipped,
                                       placeholder: true,
                                   };
                     return (
@@ -240,7 +241,7 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                                     >
                                         <span
                                             className="happy-agent-input__answer-label"
-                                            title={replyLine.placeholder ? undefined : reply}
+                                            title={replyLine.placeholder ? undefined : replyText}
                                         >
                                             {replyLine.text}
                                         </span>
@@ -257,7 +258,7 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                         ? {}
                         : {
                               action: {
-                                  label: "Retry",
+                                  label: words.retry,
                                   onClick: () =>
                                       props.onAnswer?.(
                                           request.requestId,
@@ -273,7 +274,7 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                           })}
                     data-testid="happy-agent-user-input-error"
                     tone="danger"
-                    title="Answer not sent"
+                    title={words.notSent}
                 >
                     {props.error.message}
                 </Banner>
@@ -299,23 +300,21 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                             resolved
                                 ? undefined
                                 : (props.submitDisabledReason ??
-                                  (props.onAnswer === undefined
-                                      ? "Answers are unavailable"
-                                      : undefined))
+                                  (props.onAnswer === undefined ? words.unavailable : undefined))
                         }
                         variant="secondary"
                     >
                         {/* As wide as "Submitted" from the start, so answering moves nothing. */}
                         <span className="happy-agent-input__submit-label">
                             {resolved ? (
-                                "Submitted"
+                                words.submitted
                             ) : props.pending ? (
-                                <ShimmerText tone="inherit">Submit</ShimmerText>
+                                <ShimmerText tone="inherit">{words.submit}</ShimmerText>
                             ) : (
-                                "Submit"
+                                words.submit
                             )}
                             <span aria-hidden className="happy-agent-input__submit-reserve">
-                                Submitted
+                                {words.submitted}
                             </span>
                         </span>
                     </Button>

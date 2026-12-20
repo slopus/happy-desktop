@@ -1,4 +1,5 @@
 import { type CSSProperties } from "react";
+import { formatNumber, formatPercent, t } from "happy-desktop-i18n";
 
 export interface ContextMeterProps {
     readonly className?: string;
@@ -91,11 +92,19 @@ function contextMeterAnimate(node: HTMLElement | null, fraction: number): void {
 
 function tokensFormat(tokens: number): string {
     if (tokens < 1000) return String(Math.max(0, Math.round(tokens)));
+    const words = t().conversation.count;
     const thousands = tokens / 1000;
     if (thousands < 1000)
-        return `${thousands < 100 ? thousands.toFixed(1).replace(/\.0$/, "") : String(Math.round(thousands))}k`;
+        return words.thousands({
+            value: formatNumber(thousands < 100 ? thousands : Math.round(thousands), {
+                maximumFractionDigits: 1,
+                useGrouping: false,
+            }),
+        });
     const millions = thousands / 1000;
-    return `${millions.toFixed(1).replace(/\.0$/, "")}M`;
+    return words.millions({
+        value: formatNumber(millions, { maximumFractionDigits: 1, useGrouping: false }),
+    });
 }
 
 /**
@@ -127,16 +136,17 @@ export function ContextMeter(props: ContextMeterProps) {
             : fraction >= compactFraction * (1 - WARNING_MARGIN)
               ? "compact"
               : "ample";
+    const words = t().conversation.contextMeter;
     const compactNote =
         props.compactTokens === undefined
             ? ""
-            : ` \u00b7 compacts at ${tokensFormat(props.compactTokens)}`;
+            : words.compactsAt({ tokens: tokensFormat(props.compactTokens) });
     return (
         <div
             aria-label={
                 measured
-                    ? `${tokensFormat(used)} of ${tokensFormat(total)} context tokens used${props.approximate ? ", approximate" : ""}${compactNote}`
-                    : `Context measurement pending for a ${tokensFormat(total)} token window${compactNote}`
+                    ? `${words.used({ used: tokensFormat(used), total: tokensFormat(total) })}${props.approximate ? words.approximateComma : ""}${compactNote}`
+                    : words.pending({ total: tokensFormat(total), note: compactNote })
             }
             className={["happy-context-meter", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="context-meter"
@@ -149,13 +159,15 @@ export function ContextMeter(props: ContextMeterProps) {
             style={props.style}
             title={
                 measured
-                    ? `${tokensFormat(used)} of ${tokensFormat(total)} context tokens used${props.approximate ? " (approximate)" : ""}${compactNote}${tone === "critical" ? " — the next turn compacts the conversation" : tone === "compact" ? " — compaction is close; compact now to choose the moment" : ""}`
-                    : `Waiting for the first context measurement (${tokensFormat(total)} token window${compactNote})`
+                    ? `${words.used({ used: tokensFormat(used), total: tokensFormat(total) })}${props.approximate ? words.approximateParen : ""}${compactNote}${tone === "critical" ? words.criticalNote : tone === "compact" ? words.compactNote : ""}`
+                    : words.waiting({ total: tokensFormat(total), note: compactNote })
             }
         >
             <span aria-hidden="true" className="happy-context-meter__readout">
                 <span className="happy-context-meter__percent">
-                    {measured ? `${props.approximate ? "~" : ""}${String(percent)}%` : "—"}
+                    {measured
+                        ? `${props.approximate ? "~" : ""}${formatPercent(percent / 100)}`
+                        : "—"}
                 </span>
                 <span className="happy-context-meter__tokens">
                     {measured ? tokensFormat(used) : "—"}/{tokensFormat(total)}

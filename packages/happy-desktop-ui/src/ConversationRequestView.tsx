@@ -6,6 +6,7 @@ import {
     type HappyAgentUserInputAnswerMap,
     type HappyAgentUserInputPromptVariant,
 } from "./HappyAgentUserInputPrompt";
+import { t } from "happy-desktop-i18n";
 
 export type ConversationRequestDecision = "approve" | "deny";
 
@@ -128,27 +129,28 @@ function resolutionOf(_request: GateRequest): ApprovalResolution {
 }
 
 function approvalRequestOf(request: GateRequest): ApprovalRequest {
+    const words = t().conversation.requestView;
     if (request.kind === "permissionReview")
         return {
             action: request.tool.display ?? request.tool.toolName,
-            agent: "Agent",
-            impact: `${request.review.risk} risk`,
-            initials: "AG",
+            agent: words.agent,
+            impact: t().conversation.risk.impact({ risk: request.review.risk }),
+            initials: words.initials,
             reason: request.review.reason,
             resources: [request.tool.toolName],
             title: request.review.action,
             tone: request.review.risk === "high" ? "rose" : "amber",
-            typeLabel: "Permission",
+            typeLabel: words.permission,
         };
     return {
         action: request.tool.display ?? request.tool.toolName,
-        agent: "Agent",
-        impact: `${request.review.risk} risk`,
-        initials: "AG",
+        agent: words.agent,
+        impact: t().conversation.risk.impact({ risk: request.review.risk }),
+        initials: words.initials,
         reason: request.review.reason,
         resources: [request.tool.toolName],
         title: request.review.action,
         tone: request.review.risk === "high" ? "rose" : "amber",
-        typeLabel: "Permission",
+        typeLabel: words.permission,
     };
 }

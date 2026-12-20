@@ -4,6 +4,7 @@ import { FilePathLabel } from "./FilePathLabel";
 import { Icon } from "./Icon";
 import type { ImageViewerLoadedImage } from "./ImageViewer";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
+import { formatPercent, t } from "happy-desktop-i18n";
 
 export type ComposerAttachmentPreviewKind = "comments" | "file" | "image" | "video";
 
@@ -141,7 +142,11 @@ export function ComposerAttachmentPreviews(props: ComposerAttachmentPreviewsProp
                                                 path={note.path}
                                             />
                                             <span className="happy-composer-attachments__note-place">
-                                                {note.stale ? `${note.place} · moved` : note.place}
+                                                {note.stale
+                                                    ? t().conversation.composerAttachments.moved({
+                                                          place: note.place,
+                                                      })
+                                                    : note.place}
                                             </span>
                                         </div>
                                         <div className="happy-composer-attachments__note-text">
@@ -178,11 +183,13 @@ export function ComposerAttachmentPreviews(props: ComposerAttachmentPreviewsProp
                                 } as CSSProperties
                             }
                         >
-                            {`${String(Math.round(item.progress * 100))}%`}
+                            {formatPercent(item.progress)}
                         </span>
                     ) : item.failed && props.onRetry && !props.readOnly ? (
                         <button
-                            aria-label={`Retry ${item.name}`}
+                            aria-label={t().conversation.composerAttachments.retry({
+                                name: item.name,
+                            })}
                             className="happy-composer-attachments__failed happy-composer-attachments__retry"
                             data-happy-desktop-ui="composer-attachment-retry"
                             onClick={() => props.onRetry?.(item.id)}
@@ -203,7 +210,9 @@ export function ComposerAttachmentPreviews(props: ComposerAttachmentPreviewsProp
                     item.url &&
                     props.onOpen ? (
                         <button
-                            aria-label={`Preview ${item.name}`}
+                            aria-label={t().conversation.composerAttachments.preview({
+                                name: item.name,
+                            })}
                             className="happy-composer-attachments__open"
                             data-happy-desktop-ui="composer-attachment-open"
                             onClick={() => {

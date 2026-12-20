@@ -1,6 +1,7 @@
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
+import { t } from "happy-desktop-i18n";
 
 export type GptLivePhoneProps =
     | {
@@ -33,9 +34,12 @@ export type GptLivePhoneStatus = GptLivePhoneProps["status"];
 export function GptLivePhone(props: GptLivePhoneProps) {
     if (!("onEnd" in props))
         return (
-            <Tooltip className="happy-gpt-live-slot" label={props.message ?? "Start voice call"}>
+            <Tooltip
+                className="happy-gpt-live-slot"
+                label={props.message ?? t().conversation.gptLive.startCall}
+            >
                 <Button
-                    aria-label="Start voice call"
+                    aria-label={t().conversation.gptLive.startCall}
                     className="happy-gpt-live-phone"
                     data-status={props.status}
                     iconOnly
@@ -49,8 +53,9 @@ export function GptLivePhone(props: GptLivePhoneProps) {
                 </Button>
             </Tooltip>
         );
-    const muteLabel = props.muted ? "Unmute microphone" : "Mute microphone";
-    const endLabel = props.status === "active" ? "End voice call" : "Cancel voice call";
+    const words = t().conversation.gptLive;
+    const muteLabel = props.muted ? words.unmute : words.mute;
+    const endLabel = props.status === "active" ? words.endCall : words.cancelCall;
     return (
         <>
             <Tooltip className="happy-gpt-live-slot" label={muteLabel}>

@@ -1,6 +1,7 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import { Spinner } from "./Spinner";
+import { t } from "happy-desktop-i18n";
 
 export type CompactActivityRowProps = {
     readonly icon: IconName;
@@ -49,7 +50,12 @@ export function CompactActivityRow(props: CompactActivityRowProps) {
                 ) : props.preparing ? (
                     <Spinner
                         frame={props.spinnerFrame}
-                        label={props.preparingLabel ?? `${props.verb ?? "Row"} is preparing`}
+                        label={
+                            props.preparingLabel ??
+                            t().conversation.compactActivityRow.preparing({
+                                verb: props.verb ?? t().conversation.compactActivityRow.row,
+                            })
+                        }
                         size={glyphSize}
                         tone="muted"
                         variant="circle"

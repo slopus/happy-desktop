@@ -13,6 +13,7 @@ import {
 import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
 import { useMessageListRevealHold } from "./messageListRevealHold";
 import { usePeekLink, type PeekLink } from "./peekLinks";
+import { t } from "happy-desktop-i18n";
 
 /** The height a page that failed to load reserves for the line saying so. */
 const INLINE_PAGE_FAILURE_HEIGHT = 24;
@@ -133,7 +134,8 @@ function InlinePageLine(props: InlinePageProps) {
                     {opener ? (
                         <button
                             aria-label={
-                                props.openAriaLabel ?? `Open ${props.title} beside the chat`
+                                props.openAriaLabel ??
+                                t().conversation.inlinePage.openBeside({ title: props.title })
                             }
                             className="happy-inline-page__opener"
                             disabled={props.openDisabled}
@@ -154,7 +156,8 @@ function InlinePageLine(props: InlinePageProps) {
                     {props.onOpenSide ? (
                         <Button
                             aria-label={
-                                props.openAriaLabel ?? `Open ${props.title} beside the chat`
+                                props.openAriaLabel ??
+                                t().conversation.inlinePage.openBeside({ title: props.title })
                             }
                             data-happy-desktop-ui="inline-page-open"
                             disabled={props.openDisabled}

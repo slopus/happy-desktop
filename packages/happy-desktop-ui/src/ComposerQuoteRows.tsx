@@ -3,6 +3,7 @@ import type { ComposerMessageQuote } from "happy-desktop-state";
 import { Button } from "./Button";
 import { QuoteSourcesContext } from "./quoteSources";
 import { Octicon } from "./vectorIcons/VectorIcon";
+import { t } from "happy-desktop-i18n";
 
 export type ComposerQuoteRowsProps = {
     quotes: readonly ComposerMessageQuote[];
@@ -32,7 +33,7 @@ export function ComposerQuoteRows(props: ComposerQuoteRowsProps) {
     >(undefined);
     return (
         <div
-            aria-label="Quotes"
+            aria-label={t().conversation.composerQuoteRows.label}
             className="happy-composer-quote-rows"
             data-happy-desktop-ui="composer-quote-rows"
             ref={(node) => {
@@ -79,7 +80,14 @@ export function ComposerQuoteRows(props: ComposerQuoteRowsProps) {
                             role="listitem"
                         >
                             <button
-                                aria-label={`Quote: ${excerpt}${reply ? `. Reply: ${reply}` : ""}`}
+                                aria-label={
+                                    reply
+                                        ? t().conversation.composerQuoteRows.quoteWithReply({
+                                              excerpt,
+                                              reply,
+                                          })
+                                        : t().conversation.composerQuoteRows.quote({ excerpt })
+                                }
                                 className="happy-composer-quote-rows__open"
                                 disabled={props.readOnly || !props.onEdit}
                                 onClick={(event) =>
@@ -110,7 +118,7 @@ export function ComposerQuoteRows(props: ComposerQuoteRowsProps) {
                             </button>
                             {away?.quoteId === quote.id ? (
                                 <Button
-                                    aria-label="Show the quoted passage"
+                                    aria-label={t().conversation.composerQuoteRows.showSource}
                                     className="happy-composer-quote-rows__source"
                                     icon={away.where === "above" ? "arrow-up" : "arrow-down"}
                                     iconOnly
@@ -119,13 +127,13 @@ export function ComposerQuoteRows(props: ComposerQuoteRowsProps) {
                                         setAway(undefined);
                                     }}
                                     size="small"
-                                    title="Show in chat"
+                                    title={t().conversation.composerQuoteRows.showInChat}
                                     variant="ghost"
                                 />
                             ) : null}
                             {props.readOnly || !props.onRemove ? null : (
                                 <Button
-                                    aria-label="Remove quote"
+                                    aria-label={t().conversation.composerQuoteRows.remove}
                                     icon="close"
                                     iconOnly
                                     onClick={() => props.onRemove?.(quote.id)}

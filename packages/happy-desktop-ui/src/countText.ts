@@ -1,3 +1,5 @@
+import { formatList, formatNumber, t } from "happy-desktop-i18n";
+
 /**
  * A count as it is read in a dense row: exact while it is small enough to read
  * as a number, abbreviated once it is only a magnitude.
@@ -29,9 +31,11 @@ export function compactCount(value: number): string {
         // Rounded to a tenth. 4950 and up round to `5k`, which is written the
         // way every other whole thousand is rather than as `5.0k`.
         const thousands = Math.round(count / 100) / 10;
-        return `${String(thousands)}k`;
+        return t().conversation.count.thousands({ value: formatNumber(thousands) });
     }
-    return `${String(Math.round(count / 1_000))}k`;
+    return t().conversation.count.thousands({
+        value: formatNumber(Math.round(count / 1_000), { useGrouping: false }),
+    });
 }
 
 /**
@@ -46,10 +50,10 @@ export function compactCount(value: number): string {
  * dropped and the reader would be told "plus four point two k" instead.
  */
 export function changeCountLabel(added: number, deleted: number): string {
-    return [
-        added > 0 ? `${String(added)} lines added` : undefined,
-        deleted > 0 ? `${String(deleted)} lines deleted` : undefined,
-    ]
-        .filter(Boolean)
-        .join(", ");
+    const words = t().conversation.count;
+    const parts = [
+        added > 0 ? words.linesAdded({ count: added }) : undefined,
+        deleted > 0 ? words.linesDeleted({ count: deleted }) : undefined,
+    ].filter((part): part is string => part !== undefined);
+    return formatList(parts, { type: "unit", style: "short" });
 }

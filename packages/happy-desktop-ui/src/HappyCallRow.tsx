@@ -16,13 +16,14 @@ import {
     type HappyCallTone,
 } from "./HappyCallCard";
 import { happyCallEntryBand } from "./happyCallGeometry";
-import { HAPPY_CALL_PLAYBACK_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
+import { happyCallPlaybackNotice, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 import { Icon, type IconName } from "./Icon";
 import { Message, type MessagePeer } from "./Message";
 import type { ConversationMessagePeople } from "./conversationRowHeight";
 import { gptLiveCallClockRun, gptLiveCallDurationFormat } from "./gptLiveCallMotion";
 import { personNameTone } from "./personHue";
 import { initialsOf } from "./pages/surfaces/surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 /** The one recording this window is playing, as a call row shows it. */
 export interface HappyCallRowPlayback {
@@ -52,29 +53,33 @@ export const HappyCallRowActionsContext = createContext<HappyCallRowActions | un
 
 /** A call's length as the card's meta line says it: `45 s`, `12 min`, `1 h 5 min`. */
 export function happyCallLengthText(milliseconds: number): string {
+    const words = t().conversation.call;
     const seconds = Math.max(0, Math.round(milliseconds / 1000));
-    if (seconds < 60) return `${String(seconds)} s`;
+    if (seconds < 60) return words.lengthSeconds({ count: seconds });
     const minutes = Math.round(seconds / 60);
-    if (minutes < 60) return `${String(minutes)} min`;
+    if (minutes < 60) return words.lengthMinutes({ count: minutes });
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
-    return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
+    return rest === 0
+        ? words.lengthHours({ count: hours })
+        : words.lengthHoursMinutes({ hours, minutes: rest });
 }
 
 function headOf(
     entry: ConversationCallEntry,
     own: boolean,
 ): { readonly title: string; readonly icon: IconName; readonly tone: HappyCallTone } {
+    const words = t().conversation.call;
     if (entry.status === "ringing")
-        return { title: own ? "Calling…" : "Incoming call", icon: "call", tone: "live" };
-    if (entry.status === "active") return { title: "Call in progress", icon: "call", tone: "live" };
+        return { title: own ? words.calling : words.incoming, icon: "call", tone: "live" };
+    if (entry.status === "active") return { title: words.inProgress, icon: "call", tone: "live" };
     if (entry.outcome === "missed")
-        return { title: "Missed call", icon: "call-end", tone: "failed" };
+        return { title: words.missed, icon: "call-end", tone: "failed" };
     if (entry.outcome === "declined")
-        return { title: "Call declined", icon: "call-end", tone: "failed" };
+        return { title: words.declined, icon: "call-end", tone: "failed" };
     if (entry.outcome === "notConnected")
-        return { title: "Call didn't connect", icon: "call-end", tone: "failed" };
-    return { title: "Voice call", icon: "call", tone: "ended" };
+        return { title: words.notConnected, icon: "call-end", tone: "failed" };
+    return { title: words.voiceCall, icon: "call", tone: "ended" };
 }
 
 export interface HappyCallEntryCardProps {
@@ -110,7 +115,7 @@ export function HappyCallEntryCard(props: HappyCallEntryCardProps) {
                     }
                     role="timer"
                 />
-                {props.time ? ` · Started ${props.time}` : null}
+                {props.time ? t().conversation.call.started({ time: props.time }) : null}
             </>
         ) : entry.outcome === "connected" && entry.durationMs !== null ? (
             [props.time, happyCallLengthText(entry.durationMs)].filter(Boolean).join(" · ")
@@ -123,7 +128,7 @@ export function HappyCallEntryCard(props: HappyCallEntryCardProps) {
             <>
                 <HappyCallRecordingBadge />
                 <span className="happy-call-card__note">
-                    {join ? HAPPY_CALL_PLAYBACK_NOTICE : "You're in this call."}
+                    {join ? happyCallPlaybackNotice() : t().conversation.call.youreIn}
                 </span>
                 {join ? (
                     <Button
@@ -133,7 +138,7 @@ export function HappyCallEntryCard(props: HappyCallEntryCardProps) {
                         size="small"
                         variant="success"
                     >
-                        Join
+                        {t().conversation.call.join}
                     </Button>
                 ) : null}
             </>
@@ -223,8 +228,8 @@ function HappyCallRecordingBand(props: {
                 </HappyCallSlot>
                 <span className="happy-call-card__note">
                     {recording.status === "recording"
-                        ? "Saving recording…"
-                        : "Preparing recording…"}
+                        ? t().conversation.call.savingRecording
+                        : t().conversation.call.preparingRecording}
                 </span>
             </>
         );
@@ -234,7 +239,9 @@ function HappyCallRecordingBand(props: {
                 <HappyCallSlot tone="failed">
                     <Icon name="alert" size={16} />
                 </HappyCallSlot>
-                <span className="happy-call-card__note">Recording unavailable</span>
+                <span className="happy-call-card__note">
+                    {t().conversation.call.recordingUnavailable}
+                </span>
             </>
         );
     const totalMs = recording.durationMs;
@@ -242,7 +249,9 @@ function HappyCallRecordingBand(props: {
     const failure =
         actions?.playbackFailure?.callId === entry.id ? actions.playbackFailure.message : undefined;
     const playing = playback?.status === "playing" || playback?.status === "loading";
-    const label = playing ? "Pause recording" : "Play recording";
+    const label = playing
+        ? t().conversation.call.pauseRecording
+        : t().conversation.call.playRecording;
     const seek = (positionMs: number): void =>
         actions?.onSeek(entry.id, Math.min(totalMs, Math.max(0, positionMs)));
     const scrubStart = (event: PointerEvent<HTMLElement>): void => {
@@ -322,7 +331,7 @@ function HappyCallRecordingBand(props: {
                 >
                     <span
                         aria-disabled={actions === undefined ? true : undefined}
-                        aria-label="Recording position"
+                        aria-label={t().conversation.call.recordingPosition}
                         aria-valuemax={Math.round(totalMs)}
                         aria-valuemin={0}
                         aria-valuenow={0}

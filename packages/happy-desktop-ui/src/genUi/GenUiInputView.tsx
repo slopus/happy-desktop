@@ -14,6 +14,7 @@ import type {
     GenUiTextInput,
     GenUiToggleInput,
 } from "./genUiRender";
+import { t } from "happy-desktop-i18n";
 
 /*
  * The `input` primitive (FORMS.md): one answer of the card's form. Every
@@ -241,7 +242,7 @@ function SelectInputView(props: { input: GenUiSelectInput; form: GenUiFormView }
                         value: option.value,
                         label: option.label,
                     }))}
-                    placeholder="Choose…"
+                    placeholder={t().conversation.genUiInput.choose}
                     value={draft.selected[0] ?? ""}
                 />
             );
@@ -385,7 +386,9 @@ function SelectInputView(props: { input: GenUiSelectInput; form: GenUiFormView }
                         onValueChange={(text) =>
                             otherPick(text.trim() !== "" || draft.otherPicked, text)
                         }
-                        placeholder={other.placeholder ?? "Your answer"}
+                        placeholder={
+                            other.placeholder ?? t().conversation.genUiInput.otherPlaceholder
+                        }
                         disabled={disabled}
                         size="small"
                         value={draft.otherText}

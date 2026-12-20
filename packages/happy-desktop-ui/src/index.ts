@@ -65,7 +65,7 @@ export {
 } from "./HappyCallMicrophoneNotice";
 export { HappyCallIncoming, type HappyCallIncomingProps } from "./HappyCallIncoming";
 export { HappyCallJoinBanner, type HappyCallJoinBannerProps } from "./HappyCallJoinBanner";
-export { HAPPY_CALL_RECORDED_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
+export { happyCallRecordedNotice, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 export {
     HappyCallEntryCard,
     HappyCallRow,

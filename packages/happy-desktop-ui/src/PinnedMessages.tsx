@@ -3,6 +3,7 @@ import { escapeLayerRef } from "./escapeLayers";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 import { WindowOverlay } from "./WindowOverlay";
+import { t } from "happy-desktop-i18n";
 
 /** One pinned message as its list shows it. */
 export interface PinnedMessage {
@@ -39,7 +40,7 @@ const VIEWPORT_MARGIN = 8;
 export function PinnedMessages(props: PinnedMessagesProps) {
     const [open, setOpen] = useState<{ readonly right: number; readonly top: number }>();
     const count = props.pins.length;
-    const label = `${String(count)} pinned ${count === 1 ? "message" : "messages"}`;
+    const label = t().conversation.pinnedMessages.count({ count });
     const close = () => setOpen(undefined);
     return (
         <>
@@ -67,7 +68,7 @@ export function PinnedMessages(props: PinnedMessagesProps) {
             {open !== undefined ? (
                 <WindowOverlay>
                     <button
-                        aria-label="Close pinned messages"
+                        aria-label={t().conversation.pinnedMessages.close}
                         className="happy-context-menu__backdrop"
                         data-happy-desktop-ui="pinned-messages-backdrop"
                         onClick={close}
@@ -76,7 +77,7 @@ export function PinnedMessages(props: PinnedMessagesProps) {
                         type="button"
                     />
                     <div
-                        aria-label="Pinned messages"
+                        aria-label={t().conversation.pinnedMessages.label}
                         className="happy-pinned-messages__list"
                         data-happy-desktop-ui="pinned-messages"
                         role="dialog"
@@ -85,7 +86,7 @@ export function PinnedMessages(props: PinnedMessagesProps) {
                         <div className="happy-pinned-messages__heading">{label}</div>
                         {count === 0 ? (
                             <div className="happy-pinned-messages__empty">
-                                Nothing is pinned here yet. Pin a message from its menu.
+                                {t().conversation.pinnedMessages.empty}
                             </div>
                         ) : (
                             <ol className="happy-pinned-messages__items">
@@ -113,7 +114,7 @@ export function PinnedMessages(props: PinnedMessagesProps) {
                                                 </span>
                                             </span>
                                             <span className="happy-pinned-messages__text">
-                                                {pin.text || "No text"}
+                                                {pin.text || t().conversation.pinnedMessages.noText}
                                             </span>
                                         </button>
                                         {props.onUnpin || props.onMove ? (
@@ -121,7 +122,10 @@ export function PinnedMessages(props: PinnedMessagesProps) {
                                                 {props.onMove ? (
                                                     <>
                                                         <button
-                                                            aria-label="Move up"
+                                                            aria-label={
+                                                                t().conversation.pinnedMessages
+                                                                    .moveUp
+                                                            }
                                                             className="happy-pinned-messages__action"
                                                             disabled={index === 0}
                                                             onClick={() =>
@@ -138,7 +142,10 @@ export function PinnedMessages(props: PinnedMessagesProps) {
                                                             <Icon name="chevron-up" size={12} />
                                                         </button>
                                                         <button
-                                                            aria-label="Move down"
+                                                            aria-label={
+                                                                t().conversation.pinnedMessages
+                                                                    .moveDown
+                                                            }
                                                             className="happy-pinned-messages__action"
                                                             disabled={index === count - 1}
                                                             onClick={() =>
@@ -156,7 +163,9 @@ export function PinnedMessages(props: PinnedMessagesProps) {
                                                 ) : null}
                                                 {props.onUnpin ? (
                                                     <button
-                                                        aria-label="Unpin"
+                                                        aria-label={
+                                                            t().conversation.pinnedMessages.unpin
+                                                        }
                                                         className="happy-pinned-messages__action"
                                                         data-happy-desktop-ui="pinned-message-unpin"
                                                         onClick={() =>

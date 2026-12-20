@@ -15,6 +15,7 @@ import { Icon } from "./Icon";
 import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
+import { t } from "happy-desktop-i18n";
 
 /** Without the owner's clock a reset time always carries its date. */
 const NO_CLOCK: ConversationFailureClock = {};
@@ -145,7 +146,9 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                                             </code>
                                             <CopyButton
                                                 className="happy-conversation-failure-card__copy"
-                                                label={`Copy ${segment.text}`}
+                                                label={t().conversation.failureCard.copyNamed({
+                                                    text: segment.text,
+                                                })}
                                                 text={segment.text}
                                             />
                                         </span>
@@ -175,7 +178,7 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                                         }}
                                         type="button"
                                     >
-                                        <span>Details</span>
+                                        <span>{t().conversation.failureCard.details}</span>
                                         <Icon
                                             name={detailsOpen ? "chevron-down" : "chevron-right"}
                                             size={12}
@@ -183,10 +186,10 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                                     </button>
                                     {detailsOpen ? (
                                         <CopyButton
-                                            caption="Copy"
+                                            caption={t().conversation.failureCard.copy}
                                             className="happy-conversation-failure-card__request-copy"
-                                            copiedCaption="Copied"
-                                            label="Copy details"
+                                            copiedCaption={t().conversation.failureCard.copied}
+                                            label={t().conversation.failureCard.copyDetails}
                                             text={conversationFailureDetailsText(details)}
                                         />
                                     ) : null}

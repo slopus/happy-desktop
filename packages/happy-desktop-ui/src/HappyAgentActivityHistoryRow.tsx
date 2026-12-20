@@ -1,6 +1,7 @@
 import type { HappyAgentActivityOutcome, HappyAgentActivityStatus } from "happy-desktop-state";
 import { happyAgentActivityLabel, happyAgentActivityTone } from "./HappyAgentActivityCard";
 import { Icon, type IconName } from "./Icon";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentActivityHistoryRowProps {
     title: string;
@@ -51,7 +52,7 @@ export function HappyAgentActivityHistoryRow(props: HappyAgentActivityHistoryRow
             </span>
             <span className="happy-agent-activity-history__text">
                 <span className="happy-agent-activity-history__title">
-                    {props.title || "Untitled"}
+                    {props.title || t().conversation.activityHistoryRow.untitled}
                 </span>
                 <span className="happy-agent-activity-history__summary">
                     {happyAgentActivityOutcomeText(props)}

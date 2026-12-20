@@ -1,4 +1,5 @@
 import { Icon } from "./Icon";
+import { t } from "happy-desktop-i18n";
 
 export type ComposerAttachmentRemoveButtonProps = {
     name: string;
@@ -13,7 +14,7 @@ export type ComposerAttachmentRemoveButtonProps = {
 export function ComposerAttachmentRemoveButton(props: ComposerAttachmentRemoveButtonProps) {
     return (
         <button
-            aria-label={`Remove ${props.name}`}
+            aria-label={t().conversation.composerAttachments.remove({ name: props.name })}
             className="happy-composer-attachment-remove"
             data-happy-desktop-ui="composer-attachment-remove"
             onClick={props.onRemove}

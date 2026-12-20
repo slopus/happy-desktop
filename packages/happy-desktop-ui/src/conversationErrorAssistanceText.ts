@@ -1,4 +1,5 @@
 import type { ConversationErrorAssistance } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 
 /** Shared by the card and its exact virtual-row text geometry. */
 export function conversationErrorAssistanceText(assistance: ConversationErrorAssistance): {
@@ -6,23 +7,24 @@ export function conversationErrorAssistanceText(assistance: ConversationErrorAss
     readonly detail?: string;
     readonly disabled: boolean;
 } {
-    const name = assistance.chiefName ?? "Chief of Staff";
+    const words = t().conversation.errorAssistance;
+    const name = assistance.chiefName ?? words.chiefOfStaff;
     switch (assistance.status) {
         case "ready":
-            return { label: `Ask ${name}`, disabled: false };
+            return { label: words.ask({ name }), disabled: false };
         case "pending":
-            return { label: `Preparing ${name} draft…`, disabled: true };
+            return { label: words.preparing({ name }), disabled: true };
         case "prepared":
-            return { label: `Draft prepared in ${name}`, disabled: true };
+            return { label: words.prepared({ name }), disabled: true };
         case "failed":
             return {
-                label: `Ask ${name}`,
-                detail: `Could not prepare the draft: ${assistance.reason}`,
+                label: words.ask({ name }),
+                detail: words.failed({ reason: assistance.reason }),
                 disabled: false,
             };
         case "unavailable":
             return {
-                label: `Ask ${name}`,
+                label: words.ask({ name }),
                 detail: assistance.reason,
                 disabled: true,
             };

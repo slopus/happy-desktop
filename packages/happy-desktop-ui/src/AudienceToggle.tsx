@@ -1,4 +1,5 @@
 import { type CSSProperties } from "react";
+import { t } from "happy-desktop-i18n";
 
 export type AudienceValue = "people" | "agents";
 export type AudienceToggleProps = {
@@ -15,11 +16,10 @@ export type AudienceToggleProps = {
  * host-owned audience.
  */
 export function AudienceToggle(props: AudienceToggleProps) {
+    const words = t().conversation.audienceToggle;
     return (
         <button
-            aria-label={
-                props.value === "people" ? "Switch to talk to agents" : "Switch to talk to people"
-            }
+            aria-label={props.value === "people" ? words.switchToAgents : words.switchToPeople}
             aria-pressed={props.value === "people"}
             className={["happy-audience-toggle", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="audience-toggle"
@@ -28,10 +28,10 @@ export function AudienceToggle(props: AudienceToggleProps) {
             disabled={props.disabled}
             onClick={() => props.onChange?.(props.value === "people" ? "agents" : "people")}
             style={props.style}
-            title={`Shift+Tab switches to talk to ${props.value === "people" ? "agents" : "people"}`}
+            title={props.value === "people" ? words.shortcutToAgents : words.shortcutToPeople}
             type="button"
         >
-            <span>{props.value === "people" ? "Talk to people" : "Talk to agents"}</span>
+            <span>{props.value === "people" ? words.talkToPeople : words.talkToAgents}</span>
         </button>
     );
 }

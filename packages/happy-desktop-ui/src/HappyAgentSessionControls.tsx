@@ -8,6 +8,7 @@ import type {
 } from "happy-desktop-state";
 import { Icon } from "./Icon";
 import { Menu, type MenuItem } from "./Menu";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Separator between provider and model in a menu option id. A space is safe: it is
@@ -168,7 +169,11 @@ export function HappyAgentControlMenu(props: HappyAgentControlMenuProps) {
                 <button
                     aria-expanded={expanded ? "true" : "false"}
                     aria-haspopup="menu"
-                    aria-label={props.label === undefined ? "More options" : `${props.label}…`}
+                    aria-label={
+                        props.label === undefined
+                            ? t().conversation.sessionControls.moreOptions
+                            : t().conversation.sessionControls.labelMore({ label: props.label })
+                    }
                     className="happy-agent-control__trigger happy-agent-control__trigger--menu"
                     data-happy-desktop-ui="happy-agent-control-menu-trigger"
                     disabled={props.disabled}
@@ -261,18 +266,13 @@ export type HappyAgentSessionControlsProps = {
     style?: CSSProperties;
 };
 
-const PERMISSION_LABELS: Record<HappyAgentPermissionMode, string> = {
-    auto: "Auto",
-    full_access: "Full access",
-};
-
 function currentModelName(menus: HappyAgentMenusSnapshot): string {
     return menus.currentOption?.name ?? menus.currentModelId;
 }
 
 function currentEffortLabel(menus: HappyAgentMenusSnapshot): string {
     const current = menus.effortOptions.find((option) => option.current);
-    return current?.label ?? menus.currentEffort ?? "Default";
+    return current?.label ?? menus.currentEffort ?? t().conversation.sessionControls.defaultEffort;
 }
 
 /**
@@ -284,6 +284,7 @@ function currentEffortLabel(menus: HappyAgentMenusSnapshot): string {
  */
 export function HappyAgentSessionControls(props: HappyAgentSessionControlsProps) {
     const { menus } = props;
+    const words = t().conversation.sessionControls;
 
     const modelItems: MenuItem[] = (menus?.modelOptions ?? []).map((option) => ({
         kind: "item",
@@ -296,7 +297,7 @@ export function HappyAgentSessionControls(props: HappyAgentSessionControlsProps)
     const effortItems: MenuItem[] = (menus?.effortOptions ?? []).map((option) => ({
         kind: "item",
         id: option.level,
-        label: option.isDefault ? `${option.label} (default)` : option.label,
+        label: option.isDefault ? words.effortDefault({ label: option.label }) : option.label,
         icon: option.current ? "check" : undefined,
     }));
 
@@ -316,7 +317,7 @@ export function HappyAgentSessionControls(props: HappyAgentSessionControlsProps)
 
     const currentTierLabel =
         menus?.serviceTierOptions.find((option) => option.current)?.label ??
-        (menus ? "Unavailable" : "…");
+        (menus ? words.unavailable : "…");
 
     const control = (field: HappyAgentSessionControlField) => {
         if (field === "model")
@@ -326,7 +327,7 @@ export function HappyAgentSessionControls(props: HappyAgentSessionControlsProps)
                     disabled={props.disabled || !menus}
                     items={modelItems}
                     key={field}
-                    label="Model"
+                    label={words.model}
                     menuAlign={props.menuAlign}
                     menuPlacement={props.menuPlacement}
                     variant={props.variant}
@@ -345,7 +346,7 @@ export function HappyAgentSessionControls(props: HappyAgentSessionControlsProps)
                     disabled={props.disabled || !menus}
                     items={effortItems}
                     key={field}
-                    label="Effort"
+                    label={words.effort}
                     menuAlign={props.menuAlign}
                     menuPlacement={props.menuPlacement}
                     variant={props.variant}
@@ -365,7 +366,7 @@ export function HappyAgentSessionControls(props: HappyAgentSessionControlsProps)
                     variant={props.variant}
                     menuWidth={200}
                     onSelect={(id) => props.onPermissionModeChange(id as HappyAgentPermissionMode)}
-                    value={menus ? PERMISSION_LABELS[menus.currentPermissionMode] : "…"}
+                    value={menus ? words.permission[menus.currentPermissionMode] : "…"}
                 />
             );
         // Only show a choice when the agent supplies more than the default option.
@@ -376,7 +377,7 @@ export function HappyAgentSessionControls(props: HappyAgentSessionControlsProps)
                 disabled={props.disabled || !menus}
                 items={serviceTierItems}
                 key={field}
-                label={props.variant === "ghost" ? undefined : "Speed"}
+                label={props.variant === "ghost" ? undefined : words.speed}
                 menuAlign={props.menuAlign}
                 menuPlacement={props.menuPlacement}
                 variant={props.variant}

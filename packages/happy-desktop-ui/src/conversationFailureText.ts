@@ -8,6 +8,7 @@ import type {
 import { conversationErrorAssistanceText } from "./conversationErrorAssistanceText";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
 import { localMoment, type LocalTimeZone } from "./localTime";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Everything a failure card says, written here from the failure's kind and
@@ -32,8 +33,25 @@ export interface ConversationFailureClock {
 
 const text = (value: string): ConversationFailureSegment => ({ kind: "text", text: value });
 
-function until(resetsAt: number | null, clock: ConversationFailureClock): string {
-    return resetsAt === null ? "" : ` until ${localMoment(resetsAt, clock.now, clock.zone)}`;
+/** Marks where a message's command goes, to be cut out as its own copyable run. */
+const COMMAND_MARK = "\u0000";
+
+/** A message holding a command, as prose around the command's own run. */
+function withCommand(
+    message: (command: string) => string,
+    command: string,
+    leading = "",
+): readonly ConversationFailureSegment[] {
+    const [before = "", after = ""] = message(COMMAND_MARK).split(COMMAND_MARK);
+    return [
+        text(`${leading}${before}`),
+        { kind: "code", text: command },
+        ...(after.length > 0 ? [text(after)] : []),
+    ];
+}
+
+function resetTime(resetsAt: number, clock: ConversationFailureClock): string {
+    return localMoment(resetsAt, clock.now, clock.zone);
 }
 
 /** One sentence for an account a pool set aside, after the sentence before it. */
@@ -42,25 +60,37 @@ function poolMemberMessage(
     clock: ConversationFailureClock,
 ): readonly ConversationFailureSegment[] {
     const name = member.provider.label;
+    const words = t().conversation.failure.member;
     switch (member.reason) {
         case "signin_missing":
             return member.command === null
-                ? [text(` ${name} isn't signed in.`)]
-                : [
-                      text(` ${name} isn't signed in: run `),
-                      { kind: "code", text: member.command },
-                      text("."),
-                  ];
+                ? [text(` ${words.signinMissing({ name })}`)]
+                : withCommand(
+                      (command) => words.signinMissingRun({ name, command }),
+                      member.command,
+                      " ",
+                  );
         case "usage_limit":
-            return [text(` ${name} is out of usage${until(member.resetsAt, clock)}.`)];
+            return [
+                text(
+                    ` ${
+                        member.resetsAt === null
+                            ? words.usageLimit({ name })
+                            : words.usageLimitUntil({
+                                  name,
+                                  time: resetTime(member.resetsAt, clock),
+                              })
+                    }`,
+                ),
+            ];
         case "rate_limited":
-            return [text(` ${name} is rate-limited.`)];
+            return [text(` ${words.rateLimited({ name })}`)];
         case "provider_unavailable":
-            return [text(` ${name} is overloaded.`)];
+            return [text(` ${words.overloaded({ name })}`)];
         case "network":
-            return [text(` ${name} couldn't be reached.`)];
+            return [text(` ${words.network({ name })}`)];
         case "other":
-            return [text(` ${name} couldn't be used.`)];
+            return [text(` ${words.other({ name })}`)];
     }
 }
 
@@ -69,25 +99,27 @@ export function conversationFailureMessage(
     failure: ConversationFailure,
     clock: ConversationFailureClock,
 ): readonly ConversationFailureSegment[] {
+    const words = t().conversation.failure;
     switch (failure.kind) {
-        case "signin_missing":
-            return failure.command === null || failure.product === null
-                ? [
-                      text(
-                          `${failure.provider.label} couldn't authenticate. Check its sign-in settings, then retry.`,
-                      ),
-                  ]
-                : [
-                      text(`${failure.product} isn't signed in. Run `),
-                      { kind: "code", text: failure.command },
-                      text(", then retry."),
-                  ];
+        case "signin_missing": {
+            const product = failure.product;
+            return failure.command === null || product === null
+                ? [text(words.couldNotAuthenticate({ provider: failure.provider.label }))]
+                : withCommand(
+                      (command) => words.notSignedInRun({ product, command }),
+                      failure.command,
+                  );
+        }
         case "usage_limit":
-            if (failure.creditsSpent)
-                return [text("This server's Happy credits have run out. Add credit, then retry.")];
+            if (failure.creditsSpent) return [text(words.creditsSpent)];
             return [
                 text(
-                    `${failure.provider.vendorName} usage limit reached${until(failure.resetsAt, clock)}.`,
+                    failure.resetsAt === null
+                        ? words.usageLimit({ vendor: failure.provider.vendorName })
+                        : words.usageLimitUntil({
+                              vendor: failure.provider.vendorName,
+                              time: resetTime(failure.resetsAt, clock),
+                          }),
                 ),
             ];
         case "no_account_available":
@@ -96,41 +128,30 @@ export function conversationFailureMessage(
             return failure.members === undefined || failure.members.length === 0
                 ? [
                       text(
-                          `Every account in “${failure.poolName}” is out of usage${until(failure.resetsAt, clock)}.`,
+                          failure.resetsAt === null
+                              ? words.poolOutOfUsage({ pool: failure.poolName })
+                              : words.poolOutOfUsageUntil({
+                                    pool: failure.poolName,
+                                    time: resetTime(failure.resetsAt, clock),
+                                }),
                       ),
                   ]
                 : [
-                      text(`No account in “${failure.poolName}” can take this turn.`),
+                      text(words.poolNoAccount({ pool: failure.poolName })),
                       ...failure.members.flatMap((member) => poolMemberMessage(member, clock)),
                   ];
         case "rate_limited":
-            return [text(`${failure.provider.vendorName} is rate-limited. Try again in a minute.`)];
+            return [text(words.rateLimited({ vendor: failure.provider.vendorName }))];
         case "provider_unavailable":
-            return [
-                text(
-                    `${failure.provider.vendorName} is overloaded right now. Try again in a moment.`,
-                ),
-            ];
+            return [text(words.overloaded({ vendor: failure.provider.vendorName }))];
         case "network":
-            return [
-                text(
-                    `Couldn't reach ${failure.provider.vendorName}. Check your connection, then retry.`,
-                ),
-            ];
+            return [text(words.network({ vendor: failure.provider.vendorName }))];
         case "context_too_long":
-            return [
-                text(
-                    `This conversation is too long for ${failure.modelName ?? failure.modelId}, even after a reset.`,
-                ),
-            ];
+            return [text(words.contextTooLong({ model: failure.modelName ?? failure.modelId }))];
         case "provider_disabled":
-            return [
-                text(
-                    `${failure.provider.label} is turned off. Turn it on in Settings, then retry.`,
-                ),
-            ];
+            return [text(words.providerDisabled({ provider: failure.provider.label }))];
         case "internal":
-            return [text(`Something went wrong: ${failure.detail}`)];
+            return [text(words.internal({ detail: failure.detail }))];
         // The server writes this sentence from what the endpoint answered.
         case "provider_error":
         case "unknown":
@@ -153,13 +174,14 @@ export function conversationFailureDetails(
     failure: ConversationFailure,
 ): readonly ConversationFailureDetail[] | undefined {
     if (failure.kind !== "provider_error" || failure.request === undefined) return undefined;
+    const words = t().conversation.failure;
     return [
-        { label: "Endpoint URL", value: failure.request.url },
-        { label: "Model sent", value: failure.request.model },
+        { label: words.endpointUrl, value: failure.request.url },
+        { label: words.modelSent, value: failure.request.model },
         ...(failure.status === null
             ? []
-            : [{ label: "HTTP status", value: String(failure.status) }]),
-        ...(failure.code === null ? [] : [{ label: "Error code", value: failure.code }]),
+            : [{ label: words.httpStatus, value: String(failure.status) }]),
+        ...(failure.code === null ? [] : [{ label: words.errorCode, value: failure.code }]),
     ];
 }
 
@@ -167,15 +189,16 @@ export function conversationFailureDetails(
 export function conversationFailureDetailsText(
     details: readonly ConversationFailureDetail[],
 ): string {
-    return details.map((detail) => `${detail.label}: ${detail.value}`).join("\n");
+    const words = t().conversation.failure;
+    return details
+        .map((detail) => words.detailLine({ label: detail.label, value: detail.value }))
+        .join("\n");
 }
 
 /** The action on the message line: New chat once a reset has already failed, otherwise Retry. */
 export function conversationFailureLineAction(failure: ConversationFailure): "retry" | "newChat" {
     return failure.kind === "context_too_long" ? "newChat" : "retry";
 }
-
-const LINE_ACTION_LABEL = { retry: "Retry", newChat: "New chat" } as const;
 
 /** "account · model", as a switch target names itself. */
 export function conversationFailureTargetLabel(target: {
@@ -188,12 +211,14 @@ export function conversationFailureTargetLabel(target: {
 
 /** What the split button's main segment does, in full: its tooltip. */
 export function conversationFailureSwitchLabel(target: ConversationSwitchTarget): string {
-    return `Switch to ${conversationFailureTargetLabel(target)} and continue`;
+    return t().conversation.failure.switchAndContinue({
+        target: conversationFailureTargetLabel(target),
+    });
 }
 
 /** The split button's main segment as it reads on the message line: the account alone. */
 export function conversationFailureSwitchShortLabel(target: ConversationSwitchTarget): string {
-    return `Switch to ${target.providerLabel}`;
+    return t().conversation.failure.switchTo({ target: target.providerLabel });
 }
 
 /**
@@ -229,11 +254,13 @@ export function conversationFailureResolutionText(
 ): string {
     switch (resolution.action) {
         case "retried":
-            return "Retried";
+            return t().conversation.failure.retried;
         case "switched":
-            return `Switched to ${conversationFailureTargetLabel(resolution)}`;
+            return t().conversation.failure.switchedTo({
+                target: conversationFailureTargetLabel(resolution),
+            });
         case "handled":
-            return "Handled";
+            return t().conversation.failure.handled;
     }
 }
 
@@ -284,11 +311,11 @@ export function conversationFailureCardLayout(
             : undefined;
     const action = conversationFailureLineAction(failure);
     const lineAction = (action === "retry" ? options.actions.retry : options.actions.newChat)
-        ? { label: LINE_ACTION_LABEL[action] }
+        ? { label: t().conversation.failure[action] }
         : undefined;
     const billing =
         options.actions.billing && failure.kind === "usage_limit" && failure.creditsSpent
-            ? { label: "Billing" }
+            ? { label: t().conversation.failure.billing }
             : undefined;
     return {
         ...(lineAction ? { lineAction } : {}),
@@ -300,17 +327,18 @@ export function conversationFailureCardLayout(
 
 /** The working line while the provider retries on its own, or after a context reset. */
 export function conversationRetryingLabel(retrying: ConversationRetrying): string {
-    const count = `(${String(retrying.attempt)}/${String(retrying.maxAttempts)})`;
+    const words = t().conversation.failure.retrying;
+    const count = { attempt: retrying.attempt, max: retrying.maxAttempts };
     switch (retrying.kind) {
         case "context_too_long":
-            return "Context full — resetting, then retrying…";
+            return words.contextFull;
         case "provider_unavailable":
-            return `${retrying.vendorName} is overloaded — retrying ${count}…`;
+            return words.overloaded({ vendor: retrying.vendorName, ...count });
         case "rate_limited":
-            return `${retrying.vendorName} is rate-limited — retrying ${count}…`;
+            return words.rateLimited({ vendor: retrying.vendorName, ...count });
         case "network":
-            return `Couldn't reach ${retrying.vendorName} — retrying ${count}…`;
+            return words.network({ vendor: retrying.vendorName, ...count });
         default:
-            return `${retrying.vendorName} — retrying ${count}…`;
+            return words.other({ vendor: retrying.vendorName, ...count });
     }
 }

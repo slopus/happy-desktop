@@ -4,6 +4,7 @@ import type {
     HappyAgentGenUiFormDraft,
 } from "happy-desktop-state";
 import type { GenUiInput, GenUiRenderNode, GenUiSelectInput } from "./genUiRender";
+import { t } from "happy-desktop-i18n";
 
 /*
  * The form a render document holds (FORMS.md): every `input` in it, what each
@@ -136,48 +137,51 @@ export function genUiFormCheck(
     input: GenUiInput,
     draft: HappyAgentGenUiFormDraft,
 ): string | undefined {
+    const words = t().conversation.genUiForm;
     if (input.kind === "toggle")
-        return input.required && !(draft.kind === "toggle" && draft.on) ? "Required" : undefined;
+        return input.required && !(draft.kind === "toggle" && draft.on)
+            ? words.required
+            : undefined;
     if (input.kind === "select") {
         if (draft.kind !== "select") return undefined;
-        if (draft.otherPicked && draft.otherText.trim() === "") return "Write your answer";
+        if (draft.otherPicked && draft.otherText.trim() === "") return words.writeAnswer;
         const picked = draft.selected.length + (draft.otherPicked ? 1 : 0);
-        if (input.required && picked === 0) return "Pick one";
+        if (input.required && picked === 0) return words.pickOne;
         if (input.multiple && picked > 0) {
             if (input.min !== undefined && picked < input.min)
-                return `Pick at least ${String(input.min)}`;
+                return words.pickAtLeast({ count: String(input.min) });
             if (input.max !== undefined && picked > input.max)
-                return `Pick at most ${String(input.max)}`;
+                return words.pickAtMost({ count: String(input.max) });
         }
         return undefined;
     }
     const value = draft.kind === "text" ? draft.text : "";
-    if (value.trim() === "") return input.required ? "Required" : undefined;
+    if (value.trim() === "") return input.required ? words.required : undefined;
     const length = [...value].length;
     if (input.minLength !== undefined && length < input.minLength)
-        return `At least ${String(input.minLength)} characters`;
+        return words.minCharacters({ count: String(input.minLength) });
     const maxLength = input.maxLength ?? 20_000;
-    if (length > maxLength) return `At most ${String(maxLength)} characters`;
+    if (length > maxLength) return words.maxCharacters({ count: String(maxLength) });
     switch (input.kind) {
         case "email":
-            return EMAIL.test(value.trim()) ? undefined : "Enter an email address";
+            return EMAIL.test(value.trim()) ? undefined : words.email;
         case "url": {
             const url = URL.parse(value.trim());
             return url && (url.protocol === "https:" || url.protocol === "http:")
                 ? undefined
-                : "Enter a web address";
+                : words.webAddress;
         }
         case "number": {
-            if (!NUMBER.test(value.trim())) return "Enter a number";
+            if (!NUMBER.test(value.trim())) return words.number;
             const number = Number(value.trim());
             if (input.min !== undefined && number < input.min)
-                return `At least ${String(input.min)}`;
+                return words.atLeast({ value: String(input.min) });
             if (input.max !== undefined && number > input.max)
-                return `At most ${String(input.max)}`;
+                return words.atMost({ value: String(input.max) });
             return undefined;
         }
         case "date":
-            return dateValid(value.trim()) ? undefined : "Pick a date";
+            return dateValid(value.trim()) ? undefined : words.date;
         default:
             return undefined;
     }

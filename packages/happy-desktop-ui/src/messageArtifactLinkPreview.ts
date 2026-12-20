@@ -5,6 +5,7 @@ import {
     type MessageArtifactPreview,
     type MessageReferences,
 } from "./messageReferences";
+import { t } from "happy-desktop-i18n";
 
 /** The artifact a message's card shows, and the card's words and picture for it. */
 export interface MessageArtifactLinkPreview {
@@ -51,7 +52,7 @@ export function messageArtifactLinkPreview(
         preview: {
             url,
             kind: "artifact",
-            title: artifact.title.trim() || "Untitled artifact",
+            title: artifact.title.trim() || t().conversation.messageReferences.untitledArtifact,
             ...(artifact.summary === undefined ? {} : { description: artifact.summary }),
             artifactType: artifact.artifactType,
             ...(artifact.background === undefined ? {} : { background: artifact.background }),

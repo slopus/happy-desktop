@@ -4,6 +4,7 @@ import { Avatar, type ToneName } from "./Avatar";
 import { Badge } from "./Badge";
 import { Icon, type IconName } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
+import { t } from "happy-desktop-i18n";
 export type DeskRun = {
     agent: string;
     detail?: string;
@@ -49,7 +50,8 @@ export function AgentDesk(props: AgentDeskProps) {
         "style",
         "title",
     ]);
-    const runningLabel = () => local.runningLabel ?? `${local.running.length} RUNNING`;
+    const runningLabel = () =>
+        local.runningLabel ?? t().conversation.agentDesk.running({ count: local.running.length });
     return (
         <div
             {...rest}
@@ -60,7 +62,7 @@ export function AgentDesk(props: AgentDeskProps) {
             <header className="happy-agent-desk__header" data-happy-desktop-ui="agent-desk-header">
                 <Icon className="happy-agent-desk__spark" name="spark" size={16} />
                 <span className="happy-agent-desk__title" data-happy-desktop-ui="agent-desk-title">
-                    {local.title ?? "Agent desk"}
+                    {local.title ?? t().conversation.agentDesk.title}
                 </span>
                 <Badge
                     className="happy-agent-desk__count"
@@ -143,7 +145,7 @@ export function AgentDesk(props: AgentDeskProps) {
                                 data-happy-desktop-ui="agent-desk-section-label"
                                 data-section="queued"
                             >
-                                Queued
+                                {t().conversation.agentDesk.queued}
                             </div>
                             {(local.queued ?? []).map((item) => (
                                 <button
@@ -183,7 +185,7 @@ export function AgentDesk(props: AgentDeskProps) {
                                 data-happy-desktop-ui="agent-desk-section-label"
                                 data-section="done"
                             >
-                                Done today
+                                {t().conversation.agentDesk.doneToday}
                             </div>
                             {(local.done ?? []).map((item) => (
                                 <button

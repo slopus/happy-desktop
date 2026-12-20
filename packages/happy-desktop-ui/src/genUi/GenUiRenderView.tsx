@@ -47,6 +47,7 @@ import type {
     GenUiTone,
     GenUiViewerItem,
 } from "./genUiRender";
+import { t } from "happy-desktop-i18n";
 
 /*
  * GenUiRenderView draws a Gen UI render document: fifteen primitives whose
@@ -194,7 +195,6 @@ function keyRow(node: GenUiBox): boolean {
     );
 }
 
-const NOT_SUPPORTED = "Not supported yet";
 /** The mark a plugin or secret button leads with, so its outcome takes the same slot. */
 const ACTION_GLYPHS: Partial<Record<GenUiActionType, GenUiIconName>> = {
     plugin: "link",
@@ -202,12 +202,17 @@ const ACTION_GLYPHS: Partial<Record<GenUiActionType, GenUiIconName>> = {
     cluster_secret: "lock",
 };
 /** What a button that runs on the server's answer says when it is refused without one. */
-const APPROVAL_REFUSED: Partial<Record<GenUiActionType, string>> = {
-    handbook_apply: "The change couldn’t be applied.",
-    compute_approval: "Your answer couldn’t be sent.",
-};
+function approvalRefused(type: GenUiActionType): string | undefined {
+    const words = t().conversation.genUiRender.approvalRefused;
+    if (type === "handbook_apply") return words.handbookApply;
+    if (type === "compute_approval") return words.computeApproval;
+    return undefined;
+}
 /** What a decided `compute_approval` button says in place of its label. */
-const COMPUTE_DECISION_LABEL = { approved: "Approved", denied: "Denied" } as const;
+function computeDecisionLabel(decision: "approved" | "denied"): string {
+    const words = t().conversation.genUiRender;
+    return decision === "approved" ? words.approved : words.denied;
+}
 /** The one group a join card's answers share, apart from any the document names. */
 const COMPUTE_ANSWER_GROUP = "\u0000compute_approval";
 const NONE_SETTLED: ReadonlySet<string> = new Set();
@@ -303,7 +308,7 @@ function useActivation(
             },
             (error: unknown) => {
                 if (group !== undefined) host.unpick(group, elementKey);
-                const refused = APPROVAL_REFUSED[action.type];
+                const refused = approvalRefused(action.type);
                 if (refused !== undefined)
                     setRefusal(error instanceof Error ? error.message : refused);
                 setPress("idle");
@@ -482,12 +487,6 @@ function noteHolderOf(root: GenUiRenderNode | undefined, first: string | undefin
     if (root) visit(root);
     return actions ? "actions" : first;
 }
-
-const FORM_CLOSED_NOTES = {
-    submitted: "This form was answered.",
-    expired: "This form expired.",
-    cancelled: "This form was cancelled.",
-} as const;
 
 /* A divided row that is itself a pressable item gives its padding to the press. */
 function pressRole(node: GenUiRenderNode | undefined) {
@@ -673,7 +672,11 @@ function ScrollView(props: { node: GenUiScroll }) {
     const arrow = (side: "start" | "end") => (
         <span className="gen-ui-scroll__arrow" data-side={side}>
             <Button
-                aria-label={side === "start" ? "Previous" : "Next"}
+                aria-label={
+                    side === "start"
+                        ? t().conversation.genUiRender.previous
+                        : t().conversation.genUiRender.next
+                }
                 iconOnly
                 onClick={() => page(side === "start" ? -1 : 1)}
                 size="small"
@@ -730,7 +733,7 @@ function ButtonView(props: { node: GenUiButton }) {
     const { press, run, disabled, chosen, supported, result, failure, refusal, refusalClear } =
         useActivation(node.key, node.action, node.group);
     const chip = node.variant === "chip";
-    const refused = node.action && APPROVAL_REFUSED[node.action.type];
+    const refused = node.action && approvalRefused(node.action.type);
     /* A join card's answer says why it was refused in a dialog, so nothing on the card moves. */
     const answer = node.action?.type === "compute_approval" ? node.action : undefined;
     const approval = refused !== undefined && answer === undefined;
@@ -744,11 +747,11 @@ function ButtonView(props: { node: GenUiButton }) {
     const answerGlyph: GenUiIconName | undefined = answer && (answer.approve ? "check" : "x");
     const decided = answer !== undefined && result?.type === "success";
     const decision = decided ? result.approval?.state : undefined;
-    const label = decision ? COMPUTE_DECISION_LABEL[decision] : node.label;
+    const label = decision ? computeDecisionLabel(decision) : node.label;
     const reserve = answer
         ? decision
             ? node.label
-            : COMPUTE_DECISION_LABEL[answer.approve ? "approved" : "denied"]
+            : computeDecisionLabel(answer.approve ? "approved" : "denied")
         : undefined;
     const failed = press === "idle" && (failure !== undefined || error !== undefined);
     const done = press === "done" || chosen || (result?.type === "success" && press === "idle");
@@ -768,7 +771,7 @@ function ButtonView(props: { node: GenUiButton }) {
             data-gen-ui-key={node.key}
             data-picked={chosen ? "" : undefined}
             data-press={press}
-            aria-label={failed ? `${label}, failed` : undefined}
+            aria-label={failed ? t().conversation.genUiRender.labelFailed({ label }) : undefined}
             disabled={disabled || press !== "idle"}
             onClick={run}
             size={chip ? "small" : "medium"}
@@ -779,7 +782,13 @@ function ButtonView(props: { node: GenUiButton }) {
                       ? { backgroundColor: genUiInk(node.tone) }
                       : { color: genUiText(node.tone) }
             }
-            title={!supported ? NOT_SUPPORTED : !approval && failed ? failure?.message : undefined}
+            title={
+                !supported
+                    ? t().conversation.genUiRender.notSupported
+                    : !approval && failed
+                      ? failure?.message
+                      : undefined
+            }
             variant={buttonVariants[node.variant]}
             working={press === "pending"}
         >
@@ -811,12 +820,12 @@ function ButtonView(props: { node: GenUiButton }) {
                         <Modal
                             footer={
                                 <Button onClick={refusalClear} variant="primary">
-                                    OK
+                                    {t().conversation.genUiRender.ok}
                                 </Button>
                             }
                             onClose={refusalClear}
                             size="small"
-                            title="Your answer wasn’t sent"
+                            title={t().conversation.genUiRender.answerNotSent}
                         >
                             <p className="gen-ui-answer-refusal" role="alert">
                                 {refusal}
@@ -875,7 +884,7 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
             data-press={press}
             disabled={disabled}
             onClick={run}
-            title={supported ? failure?.message : NOT_SUPPORTED}
+            title={supported ? failure?.message : t().conversation.genUiRender.notSupported}
             type="button"
         >
             <PressMarkContext value={marked}>
@@ -883,7 +892,9 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
                     <Node key={child.key} node={child} />
                 ))}
             </PressMarkContext>
-            {failure ? <span className="happy-visually-hidden">Failed</span> : null}
+            {failure ? (
+                <span className="happy-visually-hidden">{t().conversation.genUiRender.failed}</span>
+            ) : null}
         </button>
     );
 }
@@ -1040,13 +1051,13 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
                 <div className="gen-ui-code" data-happy-desktop-ui="gen-ui-code">
                     <div className="gen-ui-code__header">
                         <span className="gen-ui-code__title">
-                            {node.title ?? node.language ?? "Code"}
+                            {node.title ?? node.language ?? t().conversation.genUiRender.code}
                         </span>
                         <CopyButton
                             glyph={(copied) => (
                                 <GenUiIcon name={copied ? "check" : "copy"} size={14} />
                             )}
-                            label="Copy code"
+                            label={t().conversation.genUiRender.copyCode}
                             text={node.text}
                         />
                     </div>
@@ -1093,7 +1104,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
         formHost === undefined
             ? undefined
             : formHost.state !== "open"
-              ? { text: FORM_CLOSED_NOTES[formHost.state], tone: "muted" }
+              ? { text: t().conversation.genUiRender.formClosed[formHost.state], tone: "muted" }
               : formHost.state === "open" && formHost.local.failure !== undefined
                 ? { text: formHost.local.failure, tone: "danger" }
                 : formHost.state === "open" && !formHost.writable && formHost.unavailable

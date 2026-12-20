@@ -15,6 +15,7 @@ import {
 } from "./quoteSources";
 import { Octicon } from "./vectorIcons/VectorIcon";
 import { WindowOverlay } from "./WindowOverlay";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Quotes the selected passage straight into its reply editor: Command-Shift-.
@@ -397,11 +398,18 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
                         quoteOverlayPlace(node, staged.anchor, "above");
                         return escapeLayerRegister(node, "menu", () => stagedSet(null));
                     }}
-                    title={refusal ?? `Quote and reply (${MESSAGE_QUOTE_SHORTCUT.caps})`}
+                    title={
+                        refusal ??
+                        t().conversation.quoteSelection.quoteAndReply({
+                            shortcut: MESSAGE_QUOTE_SHORTCUT.caps,
+                        })
+                    }
                     type="button"
                 >
                     <Octicon name="quote" size={14} />
-                    <span className="happy-quote-pill__label">Quote</span>
+                    <span className="happy-quote-pill__label">
+                        {t().conversation.quoteSelection.quote}
+                    </span>
                 </button>
             </WindowOverlay>
         </>

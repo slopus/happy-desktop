@@ -3,6 +3,7 @@ import { type CSSProperties } from "react";
 import { Icon, type IconName } from "./Icon";
 import { agentTraceMetaStats, agentTraceMetaTitle } from "./agentTraceMeta";
 import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
+import { t } from "happy-desktop-i18n";
 export type AgentTraceRowKind =
     | "reasoning"
     | "response"
@@ -105,10 +106,13 @@ export function AgentTraceRow(props: AgentTraceRowProps) {
             aria-label={
                 local.label ??
                 (meta() && stats()
-                    ? `${linkLabel()}, ${stats()}`
+                    ? t().conversation.agentTrace.rowLabelWithStats({
+                          label: linkLabel(),
+                          stats: stats() ?? "",
+                      })
                     : meta()
                       ? linkLabel()
-                      : "Agent activity")
+                      : t().conversation.agentTrace.rowLabel)
             }
             className={["happy-agent-trace-row", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="agent-trace-row"
@@ -150,7 +154,11 @@ export function AgentTraceRow(props: AgentTraceRowProps) {
                 data-happy-desktop-ui="agent-trace-row-title"
             >
                 <span data-happy-desktop-ui="agent-trace-row-title-label">
-                    {meta() ? linkLabel() : running() ? (local.title ?? "Working") : linkLabel()}
+                    {meta()
+                        ? linkLabel()
+                        : running()
+                          ? (local.title ?? t().conversation.agentTrace.working)
+                          : linkLabel()}
                 </span>
             </span>
             {meta() && stats() ? (
@@ -183,7 +191,7 @@ export function AgentTraceRow(props: AgentTraceRowProps) {
                     className="happy-agent-trace-row__count"
                     data-happy-desktop-ui="agent-trace-row-count"
                 >
-                    {`${local.entryCount} steps`}
+                    {t().conversation.agentTrace.steps({ count: local.entryCount })}
                 </span>
             ) : null}
         </button>

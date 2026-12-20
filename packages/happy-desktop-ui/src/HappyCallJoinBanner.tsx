@@ -1,7 +1,8 @@
 import { Button } from "./Button";
 import { HappyCallCard, HappyCallFaces, HappyCallGlyph } from "./HappyCallCard";
-import { HAPPY_CALL_PLAYBACK_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
+import { happyCallPlaybackNotice, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 import { gptLiveCallClockRun } from "./gptLiveCallMotion";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyCallJoinBannerProps {
     /** Who is in the call now. */
@@ -30,9 +31,10 @@ export interface HappyCallJoinBannerProps {
 export function HappyCallJoinBanner(props: HappyCallJoinBannerProps) {
     const clock = props.clock ?? Date.now;
     const count = props.people.length;
+    const words = t().conversation.call;
     return (
         <HappyCallCard
-            aria-label="Call in progress"
+            aria-label={words.inProgress}
             lead={<HappyCallGlyph icon="call" tone="live" />}
             meta={
                 <>
@@ -47,18 +49,14 @@ export function HappyCallJoinBanner(props: HappyCallJoinBannerProps) {
                     {" · "}
                     <span data-happy-desktop-ui="call-recorded-notice">
                         {props.joined
-                            ? "You're in this call."
+                            ? words.youreIn
                             : props.busy
-                              ? "Joining ends your current call."
-                              : HAPPY_CALL_PLAYBACK_NOTICE}
+                              ? words.joiningEnds
+                              : happyCallPlaybackNotice()}
                     </span>
                 </>
             }
-            title={
-                count === 1
-                    ? "Call in progress · 1 person"
-                    : `Call in progress · ${String(count)} people`
-            }
+            title={words.inProgressPeople({ count })}
             trailing={
                 <>
                     <HappyCallFaces people={props.people} />
@@ -71,7 +69,7 @@ export function HappyCallJoinBanner(props: HappyCallJoinBannerProps) {
                             size="small"
                             variant="success"
                         >
-                            Join
+                            {words.join}
                         </Button>
                     )}
                 </>

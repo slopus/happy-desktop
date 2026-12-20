@@ -9,6 +9,7 @@ import { SIDEBAR_ROW_GAP, SIDEBAR_ROW_HEIGHT } from "./Sidebar";
 import { Spinner } from "./Spinner";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { t } from "happy-desktop-i18n";
 
 /** What fills a row's 20px leading lane. */
 export type WorkFloatyMark =
@@ -135,7 +136,7 @@ export function WorkFloaty(props: WorkFloatyProps) {
     );
     return (
         <aside
-            aria-label="Work activity"
+            aria-label={t().conversation.workFloaty.label}
             className="happy-work-floaty"
             data-happy-desktop-ui="work-floaty"
             data-placement={props.placement ?? "inline"}

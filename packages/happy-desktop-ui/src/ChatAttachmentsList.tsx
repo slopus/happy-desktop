@@ -4,6 +4,7 @@ import { MediaImageTile } from "./ConversationMedia";
 import { Icon, type IconName } from "./Icon";
 import { localAgoTime, type LocalTimeZone } from "./localTime";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
+import { t } from "happy-desktop-i18n";
 
 /** What leads an attachment's row: its own picture, or its kind's glyph. */
 export type ChatAttachmentPreview =
@@ -73,7 +74,7 @@ export function ChatAttachmentsList(props: ChatAttachmentsListProps) {
     if (props.rows.length === 0) return null;
     return (
         <section
-            aria-label="Sent in this chat"
+            aria-label={t().conversation.chatAttachmentsList.label}
             className={[
                 "happy-agent-activity__section happy-chat-attachments-list",
                 props.className,

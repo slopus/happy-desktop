@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Button } from "./Button";
+import { t } from "happy-desktop-i18n";
 
 export type InvalidMessageLineProps = {
     /** Opens the bug report for this message; absent, the line only says what happened. */
@@ -23,11 +24,11 @@ export function InvalidMessageLine(props: InvalidMessageLineProps) {
             style={props.style}
         >
             <span className="happy-invalid-message__text">
-                Hey, this message failed to display.
+                {t().conversation.invalidMessage.text}
             </span>
             {props.onReport === undefined ? null : (
                 <Button icon="bug" onClick={props.onReport} size="small" variant="ghost">
-                    Report bug
+                    {t().conversation.invalidMessage.report}
                 </Button>
             )}
         </div>

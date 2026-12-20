@@ -47,6 +47,7 @@ import {
 } from "./messageReferences";
 import { ScrollArea } from "./Scrollbar";
 import { ShimmerText } from "./ShimmerText";
+import { t } from "happy-desktop-i18n";
 
 // react-markdown reparses the document when this plugin list changes identity.
 // Keep the product's fixed GFM configuration stable across streaming/store
@@ -537,7 +538,7 @@ const DocumentImage = ({ alt, src }: ComponentPropsWithoutRef<"img"> & ExtraProp
         return (
             <>
                 <button
-                    aria-label={`Open ${label} full screen`}
+                    aria-label={t().conversation.markdownDocument.openFullScreen({ label })}
                     className="happy-markdown-document__picture-open"
                     data-happy-desktop-ui="markdown-document-picture-open"
                     onClick={() => setFullScreen(true)}

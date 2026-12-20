@@ -54,6 +54,7 @@ import {
 } from "./messageTextLayout";
 import { ScrollArea } from "./Scrollbar";
 import { ShimmerText } from "./ShimmerText";
+import { t } from "happy-desktop-i18n";
 
 // Keep unchanged streamed message bodies from re-running react-markdown's
 // parser when an unrelated conversation notification reaches the parent.
@@ -121,27 +122,30 @@ const LINK_MENU_PANEL: LinkOpenPlacement = "panel";
  */
 const MarkdownLinkDefaultContext = createContext<LinkOpenPlacement | undefined>(undefined);
 const FILE_MENU_REVEAL = "reveal";
-const FILE_MENU_REVEAL_ITEM: MenuItem = {
-    kind: "item",
-    id: FILE_MENU_REVEAL,
-    label: "Show in Finder",
-    icon: "folder-open",
-};
+function fileMenuRevealItem(): MenuItem {
+    return {
+        kind: "item",
+        id: FILE_MENU_REVEAL,
+        label: t().conversation.messageMarkdown.showInFinder,
+        icon: "folder-open",
+    };
+}
 function linkMenuItems(defaultPlacement: LinkOpenPlacement | undefined): MenuItem[] {
+    const words = t().conversation.messageMarkdown;
     const detail = (placement: LinkOpenPlacement) =>
-        placement === defaultPlacement ? { detail: "Default" } : {};
+        placement === defaultPlacement ? { detail: words.default } : {};
     return [
         {
             kind: "item",
             id: LINK_MENU_BROWSER,
-            label: "Open in browser",
+            label: words.openInBrowser,
             icon: "open-external",
             ...detail(LINK_MENU_BROWSER),
         },
         {
             kind: "item",
             id: LINK_MENU_PANEL,
-            label: "Open in side panel",
+            label: words.openInSidePanel,
             icon: "panel-expand",
             ...detail(LINK_MENU_PANEL),
         },
@@ -460,7 +464,7 @@ const MarkdownLink = ({
             >
                 {handbookPage.page.private ? (
                     <Icon
-                        aria-label="Private"
+                        aria-label={t().conversation.messageMarkdown.private}
                         className="happy-message__md-handbook-lock"
                         name="lock"
                         size={12}
@@ -522,7 +526,7 @@ const MarkdownLink = ({
                     data-testid="message-md-file-menu"
                     href={href}
                     items={[
-                        ...(revealFile === undefined ? [] : [FILE_MENU_REVEAL_ITEM]),
+                        ...(revealFile === undefined ? [] : [fileMenuRevealItem()]),
                         ...(downloadFile === undefined ? [] : [FILE_SAVE_MENU_ITEM]),
                     ]}
                     onClose={() => setMenuAt(undefined)}
@@ -764,7 +768,7 @@ const MarkdownPre = ({
             </ScrollArea>
             <CopyButton
                 className="happy-message__code-copy"
-                label="Copy code"
+                label={t().conversation.messageMarkdown.copyCode}
                 text={fence?.text ?? ""}
             />
         </div>
@@ -805,7 +809,7 @@ const MarkdownBlockquote = ({
             <MarkdownQuoteContext.Provider value>{children}</MarkdownQuoteContext.Provider>
             <CopyButton
                 className="happy-message__quote-copy"
-                label="Copy quote"
+                label={t().conversation.messageMarkdown.copyQuote}
                 text={() => markdownQuoteText(source, node)}
             />
         </blockquote>

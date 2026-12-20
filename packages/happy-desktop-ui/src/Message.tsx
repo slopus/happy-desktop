@@ -40,7 +40,7 @@ import { MediaFlow } from "./MediaFlow";
 import type { PersonNameTone } from "./personHue";
 import type { QuoteSources } from "./quoteSources";
 import {
-    MESSAGE_PLAIN_FOLD_LABELS,
+    messagePlainFoldLabels,
     messagePlainTextNormalize,
     type MessageBodyFormat,
 } from "./messagePlainText";
@@ -67,6 +67,7 @@ import { ShimmerText } from "./ShimmerText";
 import { AgentTraceRow } from "./AgentTraceRow";
 import { MessageListRowWidthContext } from "./messageListRowWidth";
 import { useMessageArrival, type MessageArrival } from "./messageArrival";
+import { t } from "happy-desktop-i18n";
 export type MessageSegment =
     | {
           kind: "text";
@@ -143,7 +144,9 @@ export function MessageMediaItem(props: {
         />
     ) : (
         <span
-            aria-label={`Loading ${props.image.alt ?? "image"}`}
+            aria-label={t().conversation.message.loadingImage({
+                name: props.image.alt ?? t().conversation.message.image,
+            })}
             className="happy-message__media-loading"
             data-happy-desktop-ui="message-media-loading"
             role="status"
@@ -170,7 +173,11 @@ export function MessageMediaItem(props: {
     return props.onOpen ? (
         <button
             {...shared}
-            aria-label={props.image.alt ? `Open ${props.image.alt}` : "Open image"}
+            aria-label={
+                props.image.alt
+                    ? t().conversation.message.openNamed({ name: props.image.alt })
+                    : t().conversation.message.openImage
+            }
             data-interactive=""
             onClick={() => props.onOpen?.(props.image.id)}
             type="button"
@@ -630,7 +637,7 @@ export function Message(props: MessageProps) {
     /* The leading incoming message owns the author line. Grouped follow-ups keep
        their hover metadata inline after the body instead of repeating identity. */
     const showIncomingMeta = () => !local.own && !grouped() && !peerIncoming;
-    const authorActionLabel = () => `View ${local.author}’s profile`;
+    const authorActionLabel = () => t().conversation.message.viewProfile({ name: local.author });
     /* Among people the standing fact rides the name's own line, after it. */
     const peerNote =
         peerIncoming && local.contextNote ? (
@@ -910,7 +917,7 @@ export function Message(props: MessageProps) {
                         variant="meta"
                         toggles
                         open={local.bodyFold.expanded}
-                        toggleLabels={MESSAGE_PLAIN_FOLD_LABELS}
+                        toggleLabels={messagePlainFoldLabels()}
                         disclosureHold={
                             local.bodyFold.expanded ? "row-start-or-control" : "row-start"
                         }
@@ -939,7 +946,7 @@ export function Message(props: MessageProps) {
                 ) : null}
                 {local.generationStatus === "failed" ? (
                     <span
-                        aria-label="Generation failed"
+                        aria-label={t().conversation.message.generationFailed}
                         className="happy-message__generation-marker"
                         data-empty={!local.body ? "" : undefined}
                         data-generation-marker="failed"
@@ -1059,7 +1066,7 @@ export function Message(props: MessageProps) {
             {local.pinned ? (
                 // Set in the row's leading padding, so being pinned never moves a line.
                 <span
-                    aria-label="Pinned"
+                    aria-label={t().conversation.message.pinned}
                     className="happy-message__pin"
                     data-happy-desktop-ui="message-pin"
                     role="img"
@@ -1230,7 +1237,7 @@ export function Message(props: MessageProps) {
                         ))}
                         {local.onReactionAdd ? (
                             <button
-                                aria-label="Add reaction"
+                                aria-label={t().conversation.message.addReaction}
                                 className="happy-reaction-chip happy-reaction-chip--add"
                                 data-happy-desktop-ui="reaction-chip-add"
                                 onClick={(event) => {
@@ -4596,7 +4603,7 @@ export function MessageList(props: MessageListProps) {
                             props.jumpToEnd ? (
                                 <div className="happy-message-list__jump" hidden ref={jump}>
                                     <Button
-                                        aria-label="Jump to latest"
+                                        aria-label={t().conversation.message.jumpToLatest}
                                         iconOnly
                                         onClick={jumpToEnd}
                                         size="small"
@@ -4732,7 +4739,7 @@ export function UnreadDivider(props: {
     /** Among people: a pill like a day's, with no rule across the transcript. */
     pill?: boolean;
 }) {
-    const label = props.label ?? "New messages";
+    const label = props.label ?? t().conversation.message.newMessages;
     return (
         <div
             aria-label={label}
@@ -4831,13 +4838,6 @@ export function SystemNotice(props: {
     );
 }
 
-const MESSAGE_RECEIPT_WORDS: Readonly<Record<MessageReceiptState, string>> = {
-    sending: "Sending",
-    sent: "Sent",
-    agent: "Read by the agent",
-    people: "Read",
-};
-
 /**
  * The ticks after an own bubble's time. Drawn, they say the message is on
  * screen; pointed at, they ask who read it and say so in their tooltip.
@@ -4850,7 +4850,7 @@ function MessageReceiptTicks(props: {
     const onShown = receipt?.onShown;
     const ticks = (
         <span
-            aria-label={state === undefined ? undefined : MESSAGE_RECEIPT_WORDS[state]}
+            aria-label={state === undefined ? undefined : t().conversation.message.receipt[state]}
             className="happy-message__receipt"
             data-happy-desktop-ui="message-receipt"
             data-receipt-state={state}

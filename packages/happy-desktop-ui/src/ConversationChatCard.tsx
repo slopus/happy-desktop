@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode
 import { ComposerAttachmentContext } from "./Composer";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
+import { t } from "happy-desktop-i18n";
 
 /** Where the card stands in the surface it floats over, and how large it is. */
 type ConversationChatCardPlacement = {
@@ -242,7 +243,7 @@ export function ConversationChatCard(props: ConversationChatCardProps) {
                         className="happy-conversation-chat-card__activity"
                         data-happy-desktop-ui="conversation-chat-card-activity"
                     >
-                        Working…
+                        {t().conversation.chatCard.working}
                     </span>
                 ) : props.reply ? (
                     <span
@@ -256,12 +257,20 @@ export function ConversationChatCard(props: ConversationChatCardProps) {
                 )}
                 <Tooltip
                     className="happy-conversation-chat-card__tip"
-                    label={open ? "Hide history" : "Show history"}
+                    label={
+                        open
+                            ? t().conversation.chatCard.hideHistory
+                            : t().conversation.chatCard.showHistory
+                    }
                     placement="top"
                 >
                     <button
                         aria-expanded={open}
-                        aria-label={open ? "Hide chat history" : "Show chat history"}
+                        aria-label={
+                            open
+                                ? t().conversation.chatCard.hideChatHistory
+                                : t().conversation.chatCard.showChatHistory
+                        }
                         className="happy-conversation-chat-card__control"
                         data-happy-desktop-ui="conversation-chat-card-fold"
                         onClick={() => setOpen(!open)}

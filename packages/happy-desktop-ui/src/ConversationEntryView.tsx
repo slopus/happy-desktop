@@ -79,7 +79,7 @@ import { personNameTone } from "./personHue";
 import { ContextMenu } from "./ContextMenu";
 import type { MenuItem } from "./Menu";
 import {
-    CONVERSATION_DELETED_MESSAGE,
+    conversationDeletedMessage,
     conversationMessageReferences,
     conversationMessageText,
     conversationMessageTime,
@@ -100,6 +100,7 @@ import {
 } from "./FileMenu";
 import { SYSTEM_NOTIFICATION_LABEL } from "./systemNotification";
 import { happyAgentCloudAccountNoticeText } from "./happyAgentCloudAccountNotice";
+import { formatBytes, formatList, formatTime, t } from "happy-desktop-i18n";
 
 /** A failure card's live state and actions, supplied by the conversation that owns it. */
 export type ConversationEntryFailureProps = ConversationFailureActions & {
@@ -369,10 +370,15 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const fileActions = useContext(ConversationFileActionsContext);
     const fileMenu = useFileMenu();
     if (entry.kind === "historyGap")
-        return <UnreadDivider className="happy-unread-divider--gap" label="Newer messages" />;
+        return (
+            <UnreadDivider
+                className="happy-unread-divider--gap"
+                label={t().conversation.entryView.newerMessages}
+            />
+        );
     if (entry.kind === "unreadDivider")
         return props.separators === "pill" ? (
-            <UnreadDivider label="Unread messages" pill />
+            <UnreadDivider label={t().conversation.entryView.unreadMessages} pill />
         ) : (
             <UnreadDivider />
         );
@@ -806,7 +812,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     <ContextMenu
                         x={menu.x}
                         y={menu.y}
-                        items={actions.map((action) => MESSAGE_ACTIONS[action])}
+                        items={actions.map((action) => messageActions()[action])}
                         onClose={() => setMenu(undefined)}
                         onSelect={(id) => {
                             setMenu(undefined);
@@ -852,12 +858,12 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         entry.source === "server" && entry.pendingSend !== true && entry.delivery === "sent";
     const reactionSet = sent && !message.deleted ? props.onReactionSet : undefined;
     const menuItems: readonly MenuItem[] = [
-        ...(reactionSet ? [MESSAGE_REACTION_ADD] : []),
+        ...(reactionSet ? [messageReactionAdd()] : []),
         ...(sent && !message.deleted && props.onPinSet
-            ? [props.pinned === true ? MESSAGE_UNPIN : MESSAGE_PIN]
+            ? [props.pinned === true ? messageUnpin() : messagePin()]
             : []),
-        ...(actions ?? []).map((action) => MESSAGE_ACTIONS[action]),
-        ...(linkCopy !== undefined && sent ? [MESSAGE_LINK_COPY] : []),
+        ...(actions ?? []).map((action) => messageActions()[action]),
+        ...(linkCopy !== undefined && sent ? [messageLinkCopy()] : []),
     ];
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
@@ -996,7 +1002,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     ? { quoteSource: { sources: props.quoteSources, messageId: receiptMessageId } }
                     : {})}
                 agentBubble={agent && props.agentMessages === "bubbles"}
-                author={author?.displayName ?? "Unknown"}
+                author={author?.displayName ?? t().conversation.entryView.unknownAuthor}
                 {...(author ? authorAvatar(author) : {})}
                 {...((userId) =>
                     userId !== undefined && props.onPersonOpen
@@ -1042,11 +1048,11 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 data-greeting-starter={entry.greetingStarter ? "true" : undefined}
                 emptyText={
                     message.deleted
-                        ? CONVERSATION_DELETED_MESSAGE
+                        ? conversationDeletedMessage()
                         : traceCollapsible &&
                             props.traceOpen !== true &&
                             message.text.trim().length === 0
-                          ? "(no text)"
+                          ? t().conversation.entryView.noText
                           : undefined
                 }
                 // The sibling error card owns failed-turn presentation. Rendering
@@ -1167,8 +1173,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         <CopyButton
                             label={
                                 (props.ownRunMessageCount ?? 1) > 1
-                                    ? "Copy messages"
-                                    : "Copy message"
+                                    ? t().conversation.entryView.copyMessages
+                                    : t().conversation.entryView.copyMessage
                             }
                             text={props.ownRunText}
                         />
@@ -1189,7 +1195,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         />
                     ) : (
                         <FileAttachment
-                            aria-label={`Open ${attachment.name}`}
+                            aria-label={t().conversation.entryView.openNamed({
+                                name: attachment.name,
+                            })}
                             key={attachment.id}
                             kind={linkedAttachmentFileKind(attachment.attachmentKind)}
                             name={attachment.name}
@@ -1238,16 +1246,16 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     onClose={() => setMenu(undefined)}
                     onSelect={(id) => {
                         setMenu(undefined);
-                        if (id === MESSAGE_LINK_COPY.id) {
+                        if (id === "messageLinkCopy") {
                             linkCopy?.(entry);
                             return;
                         }
-                        if (id === MESSAGE_REACTION_ADD.id) {
+                        if (id === "messageReactionAdd") {
                             setReactionPicker(menu);
                             return;
                         }
-                        if (id === MESSAGE_PIN.id || id === MESSAGE_UNPIN.id) {
-                            props.onPinSet?.(entry, id === MESSAGE_PIN.id);
+                        if (id === "messagePin" || id === "messageUnpin") {
+                            props.onPinSet?.(entry, id === "messagePin");
                             return;
                         }
                         const action = actions?.find((candidate) => candidate === id);
@@ -1259,12 +1267,26 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     );
 }
 
-const MESSAGE_ACTIONS = {
-    markUnread: { kind: "item", id: "markUnread", icon: "unread", label: "Mark unread from here" },
-    edit: { kind: "item", id: "edit", icon: "edit", label: "Edit message" },
-    delete: { kind: "item", id: "delete", icon: "trash", label: "Delete message", danger: true },
-    agentOpen: { kind: "item", id: "agentOpen", icon: "chat", label: "Open my Happy conversation" },
-} as const satisfies Record<ConversationMessageAction, MenuItem>;
+function messageActions() {
+    const words = t().conversation.entryView;
+    return {
+        markUnread: { kind: "item", id: "markUnread", icon: "unread", label: words.markUnread },
+        edit: { kind: "item", id: "edit", icon: "edit", label: words.editMessage },
+        delete: {
+            kind: "item",
+            id: "delete",
+            icon: "trash",
+            label: words.deleteMessage,
+            danger: true,
+        },
+        agentOpen: {
+            kind: "item",
+            id: "agentOpen",
+            icon: "chat",
+            label: words.agentOpen,
+        },
+    } as const satisfies Record<ConversationMessageAction, MenuItem>;
+}
 
 /**
  * Who reacted, for the chip's tooltip: "You, Alex and Mia", or with more than
@@ -1275,37 +1297,45 @@ function reactionReactorsLabel(reaction: ConversationReaction): string | undefin
     if (names.length === 0) return undefined;
     const others = Math.max(0, reaction.count - names.length);
     const parts =
-        others > 0 ? [...names, `${String(others)} ${others === 1 ? "other" : "others"}`] : names;
-    return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)!}`;
+        others > 0 ? [...names, t().conversation.entryView.others({ count: others })] : names;
+    return formatList(parts);
 }
 
-const MESSAGE_REACTION_ADD = {
-    kind: "item",
-    id: "messageReactionAdd",
-    icon: "smile",
-    label: "Add reaction",
-} as const satisfies MenuItem;
+function messageReactionAdd() {
+    return {
+        kind: "item",
+        id: "messageReactionAdd",
+        icon: "smile",
+        label: t().conversation.entryView.addReaction,
+    } as const satisfies MenuItem;
+}
 
-const MESSAGE_PIN = {
-    kind: "item",
-    id: "messagePin",
-    icon: "pushpin",
-    label: "Pin to conversation",
-} as const satisfies MenuItem;
+function messagePin() {
+    return {
+        kind: "item",
+        id: "messagePin",
+        icon: "pushpin",
+        label: t().conversation.entryView.pin,
+    } as const satisfies MenuItem;
+}
 
-const MESSAGE_UNPIN = {
-    kind: "item",
-    id: "messageUnpin",
-    icon: "pushpin",
-    label: "Unpin",
-} as const satisfies MenuItem;
+function messageUnpin() {
+    return {
+        kind: "item",
+        id: "messageUnpin",
+        icon: "pushpin",
+        label: t().conversation.entryView.unpin,
+    } as const satisfies MenuItem;
+}
 
-const MESSAGE_LINK_COPY = {
-    kind: "item",
-    id: "messageLinkCopy",
-    icon: "link",
-    label: "Copy link",
-} as const satisfies MenuItem;
+function messageLinkCopy() {
+    return {
+        kind: "item",
+        id: "messageLinkCopy",
+        icon: "link",
+        label: t().conversation.entryView.copyLink,
+    } as const satisfies MenuItem;
+}
 
 /**
  * Projects message attachments into the renderable image list. Inline images
@@ -1319,7 +1349,7 @@ function imagesOf(attachments: readonly ConversationAttachment[]): readonly Mess
             images.push({
                 id: attachment.id,
                 url: `data:${attachment.mediaType};base64,${attachment.data}`,
-                alt: "Attached image",
+                alt: t().conversation.entryView.attachedImage,
                 ...(attachment.width !== undefined ? { width: attachment.width } : {}),
                 ...(attachment.height !== undefined ? { height: attachment.height } : {}),
             });
@@ -1372,27 +1402,19 @@ function linkedAttachmentFileKind(
 }
 
 function fileSizeFormat(bytes: number): string {
-    if (bytes < 1024) return `${String(bytes)} B`;
-    if (bytes < 1024 * 1024) return `${String(Math.round(bytes / 102.4) / 10)} KB`;
-    return `${String(Math.round(bytes / (102.4 * 1024)) / 10)} MB`;
+    return formatBytes(bytes, { base: 1024 });
 }
 
 /**
- * The clock every transcript row is stamped with. Building one of these is the
- * expensive part of formatting a time, and every row in view rebuilt two of them
- * on every frame of a live turn, so the formatter is made once and the rows
- * share it. `conversationRowHeight` keeps its own copy of this same shape, and
- * the two must stay identical or a row is measured against a width it does not
- * print.
+ * The clock every transcript row is stamped with: `formatTime`'s cached
+ * formatter, so a live turn does not rebuild one per row per frame.
+ * `conversationRowHeight` stamps with this same shape, and the two must stay
+ * identical or a row is measured against a width it does not print.
  */
-const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-});
 
 function eventTime(value: number | undefined): string | undefined {
     if (value === undefined || !Number.isFinite(value)) return undefined;
-    return MESSAGE_TIME_FORMATTER.format(value);
+    return formatTime(value, { hour: "numeric", minute: "2-digit" });
 }
 
 /**

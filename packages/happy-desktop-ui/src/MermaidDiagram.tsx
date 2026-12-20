@@ -5,6 +5,7 @@ import { mermaidDiagramRender } from "./mermaidDiagramRender";
 import { ModalOverlay } from "./ModalOverlay";
 import { ScrollArea } from "./Scrollbar";
 import { safeSvgElementCreate } from "./safeSvg";
+import { t } from "happy-desktop-i18n";
 
 export type MermaidDiagramProps = {
     className?: string;
@@ -66,7 +67,7 @@ export function MermaidDiagram(props: MermaidDiagramProps) {
         "variant",
     ]);
     const enabled = local.enabled ?? true;
-    const label = local.label ?? "Mermaid diagram";
+    const label = local.label ?? t().conversation.mermaid.diagram;
     const variant = local.variant ?? "document";
     const [opened, setOpened] = useState<string | null>(null);
     const open = (canvas: HTMLElement) => {
@@ -124,12 +125,15 @@ export function MermaidDiagram(props: MermaidDiagramProps) {
                 className="happy-mermaid-diagram__fallback"
                 viewportClassName="happy-mermaid-diagram__fallback-viewport"
             >
-                <pre aria-label="Mermaid source" className="happy-mermaid-diagram__source">
+                <pre
+                    aria-label={t().conversation.mermaid.source}
+                    className="happy-mermaid-diagram__source"
+                >
                     <code>{local.source}</code>
                 </pre>
             </ScrollArea>
             <div
-                aria-label={`Open ${label} full screen`}
+                aria-label={t().conversation.mermaid.openFullScreen({ label })}
                 className="happy-mermaid-diagram__canvas"
                 onClick={(event) => open(event.currentTarget)}
                 onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
