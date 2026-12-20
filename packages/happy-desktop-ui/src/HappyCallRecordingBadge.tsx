@@ -1,4 +1,5 @@
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { t } from "happy-desktop-i18n";
 
 /**
  * HappyCallRecordingBadge — says a call is being recorded: a red dot and the
@@ -16,14 +17,17 @@ export function HappyCallRecordingBadge(props: { readonly className?: string }) 
             <span className="happy-call-recording__dot">
                 <Ionicon name="ellipse" size={8} />
             </span>
-            <span className="happy-call-recording__label">Recording</span>
+            <span className="happy-call-recording__label">{t().conversation.call.recording}</span>
         </span>
     );
 }
 
 /** The line said before anyone joins a call. */
-export const HAPPY_CALL_RECORDED_NOTICE =
-    "Calls are recorded. Everyone in the call can play it back.";
+export function happyCallRecordedNotice(): string {
+    return t().conversation.call.recordedNotice;
+}
 
 /** That line's second half, said beside the Recording badge, which says the first. */
-export const HAPPY_CALL_PLAYBACK_NOTICE = "Everyone in the call can play it back.";
+export function happyCallPlaybackNotice(): string {
+    return t().conversation.call.playbackNotice;
+}

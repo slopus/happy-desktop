@@ -4,6 +4,7 @@ import { FormRow } from "./FormRow";
 import { Select } from "./Select";
 import { Switch } from "./Switch";
 import { HappyAgentSettingsSection } from "./pages/settings/HappyAgentSettingsShell";
+import { t } from "happy-desktop-i18n";
 
 export interface GptLiveSettingsProps {
     enabled: boolean;
@@ -31,11 +32,11 @@ export function GptLiveSettings(props: GptLiveSettingsProps) {
     );
     return (
         <div ref={accountsMount} className="happy-gpt-live-settings">
-            <HappyAgentSettingsSection title="Calls">
+            <HappyAgentSettingsSection title={t().conversation.gptLive.calls}>
                 <FormRow
                     control={
                         <Switch
-                            aria-label="Enable GPT-Live voice"
+                            aria-label={t().conversation.gptLive.enable}
                             checked={props.enabled}
                             disabled={props.callsUnavailable !== undefined}
                             id={switchId}
@@ -43,22 +44,24 @@ export function GptLiveSettings(props: GptLiveSettingsProps) {
                             size="small"
                         />
                     }
-                    description={props.callsUnavailable ?? "Adds a phone beside Settings."}
+                    description={
+                        props.callsUnavailable ?? t().conversation.gptLive.enableDescription
+                    }
                     htmlFor={switchId}
-                    label="Voice calls"
+                    label={t().conversation.gptLive.voiceCalls}
                 />
                 {props.enabled || props.accountsVisible ? (
                     <FormRow
-                        label="Account"
+                        label={t().conversation.gptLive.account}
                         description={
                             props.accounts?.find((account) => account.id === props.accountId)
                                 ?.kind === "api"
-                                ? "Billed to your OpenAI API account."
+                                ? t().conversation.gptLive.billedToApi
                                 : undefined
                         }
                         control={
                             <Select
-                                aria-label="Voice account"
+                                aria-label={t().conversation.gptLive.voiceAccount}
                                 value={props.accountId}
                                 onValueChange={props.onAccountSelect}
                                 options={(props.accounts ?? []).map((account) => ({
@@ -66,7 +69,9 @@ export function GptLiveSettings(props: GptLiveSettingsProps) {
                                     label: account.label,
                                 }))}
                                 placeholder={
-                                    props.checking ? "Checking accounts…" : "Choose an account"
+                                    props.checking
+                                        ? t().conversation.gptLive.checkingAccounts
+                                        : t().conversation.gptLive.chooseAccount
                                 }
                                 disabled={props.checking}
                                 size="small"

@@ -2,6 +2,7 @@ import { Button } from "./Button";
 import { LottieScene } from "./LottieScene";
 import { SegmentedProgress, type SegmentedProgressSegment } from "./SegmentedProgress";
 import { Octicon } from "./vectorIcons/VectorIcon";
+import { t } from "happy-desktop-i18n";
 
 /** The steps an update runs through, in the order it runs them. */
 export type AgentUpdateStep = "draining" | "stopping" | "starting" | "reconnecting";
@@ -81,20 +82,8 @@ export interface AgentUpdateCardProps {
     readonly "data-testid"?: string;
 }
 
-/** What an agent is doing, named the way a status is named. */
-const STAGE_WORDS: Record<AgentUpdateCardAgent["stage"], string> = {
-    compaction: "Compacting history",
-    inference: "Thinking",
-    settlement: "Finishing up",
-    tools: "Running a tool",
-};
-
-const STEPS: readonly { readonly id: AgentUpdateStep; readonly label: string }[] = [
-    { id: "draining", label: "Finishing work" },
-    { id: "stopping", label: "Shutting down" },
-    { id: "starting", label: "Starting" },
-    { id: "reconnecting", label: "Reconnecting" },
-];
+/** The steps of an update, in order; each is named by `t().conversation.agentUpdateCard.step`. */
+const STEPS: readonly AgentUpdateStep[] = ["draining", "stopping", "starting", "reconnecting"];
 
 /** Every card has exactly this many detail lines, filled or not. */
 const DETAIL_LINES = 3;
@@ -105,11 +94,11 @@ const DETAIL_LINES = 3;
  * run again after the restart; a read-only tool is, and a reply being written
  * picks up from what was saved.
  */
-const RESTART_COST = "stops tools";
-
 const RESTART_LINE = { kind: "restart" } as const;
 /** The narrow card's cost of "Restart now", on its own line under the action. */
-const RESTART_COST_LINE = { kind: "text", text: "Stops running tools" } as const;
+function restartCostLine() {
+    return { kind: "text", text: t().conversation.agentUpdateCard.restartCostLine } as const;
+}
 
 type Line =
     | { readonly kind: "empty" }
@@ -155,7 +144,9 @@ export function AgentUpdateCard(props: AgentUpdateCardProps) {
             line={line}
             onChiefOfStaffAsk={props.onChiefOfStaffAsk}
             chiefOfStaffPending={props.chiefOfStaffPending === true}
-            chiefOfStaffName={props.chiefOfStaffName ?? "Chief of Staff"}
+            chiefOfStaffName={
+                props.chiefOfStaffName ?? t().conversation.agentUpdateCard.chiefOfStaff
+            }
             onRestartNow={props.onRestartNow}
             restartNowPending={props.restartNowPending === true}
             onRetry={props.onRetry}
@@ -175,7 +166,7 @@ export function AgentUpdateCard(props: AgentUpdateCardProps) {
                     <LottieScene
                         loop={!settled}
                         name="snail"
-                        replayLabel="Play the snail again"
+                        replayLabel={t().conversation.agentUpdateCard.replaySnail}
                         size={56}
                     />
                 </span>
@@ -214,7 +205,7 @@ export function AgentUpdateCard(props: AgentUpdateCardProps) {
                                 ].map(detail)}
                             </span>
                             <span className="happy-agent-update-card__lines" data-form="narrow">
-                                {[drainSummaryNarrow(view), RESTART_LINE, RESTART_COST_LINE].map(
+                                {[drainSummaryNarrow(view), RESTART_LINE, restartCostLine()].map(
                                     detail,
                                 )}
                             </span>
@@ -225,7 +216,11 @@ export function AgentUpdateCard(props: AgentUpdateCardProps) {
                 </span>
             </div>
             <Button
-                aria-label={settled ? "Dismiss" : "Hide update progress"}
+                aria-label={
+                    settled
+                        ? t().conversation.agentUpdateCard.dismiss
+                        : t().conversation.agentUpdateCard.hideProgress
+                }
                 className="happy-agent-update-card__collapse"
                 icon="chevron-down"
                 iconOnly
@@ -236,7 +231,7 @@ export function AgentUpdateCard(props: AgentUpdateCardProps) {
             <span className="happy-agent-update-card__footer">
                 <SegmentedProgress
                     className="happy-agent-update-card__bar"
-                    label="Update progress"
+                    label={t().conversation.agentUpdateCard.progress}
                     labels="hidden"
                     segments={segments(view)}
                 />
@@ -266,13 +261,14 @@ function DetailLine(props: {
     restartNowPending: boolean;
 }) {
     const { line } = props;
+    const words = t().conversation.agentUpdateCard;
     switch (line.kind) {
         case "restart":
             return (
                 <span
                     className="happy-agent-update-card__line"
                     data-happy-desktop-ui="agent-update-card-line"
-                    title="Restart without waiting. Running commands and file edits are stopped and not run again."
+                    title={words.restartNowTitle}
                 >
                     <button
                         className="happy-agent-update-card__action"
@@ -281,9 +277,9 @@ function DetailLine(props: {
                         onClick={props.onRestartNow}
                         type="button"
                     >
-                        {props.restartNowPending ? "Restarting…" : "Restart now"}
+                        {props.restartNowPending ? words.restarting : words.restartNow}
                     </button>
-                    <span className="happy-agent-update-card__text happy-agent-update-card__restart-cost">{`· ${RESTART_COST}`}</span>
+                    <span className="happy-agent-update-card__text happy-agent-update-card__restart-cost">{`· ${words.restartCost}`}</span>
                 </span>
             );
         case "empty":
@@ -303,7 +299,7 @@ function DetailLine(props: {
                     data-detail={line.kind}
                     tabIndex={line.kind === "error" ? 0 : undefined}
                     role={line.kind === "error" ? "region" : undefined}
-                    aria-label={line.kind === "error" ? "Restart or update error" : undefined}
+                    aria-label={line.kind === "error" ? words.errorLabel : undefined}
                     title={line.text}
                 >
                     <span className="happy-agent-update-card__text">{line.text}</span>
@@ -312,9 +308,9 @@ function DetailLine(props: {
         case "agent": {
             // Only the name is shown, so it gets the whole row; the stage is
             // still read out to a screen reader.
-            const name = line.agent.name ?? "Agent";
-            const status = STAGE_WORDS[line.agent.stage];
-            const words = (
+            const name = line.agent.name ?? words.agent;
+            const status = words.stage[line.agent.stage];
+            const nameText = (
                 <span className="happy-agent-update-card__agent-name" title={name}>
                     {name}
                 </span>
@@ -326,13 +322,13 @@ function DetailLine(props: {
                 >
                     {line.agent.onSelect ? (
                         <button
-                            aria-label={`Open ${name} — ${status}`}
+                            aria-label={words.openAgent({ name, status })}
                             className="happy-agent-update-card__agent"
                             data-happy-desktop-ui="agent-update-card-agent"
                             onClick={line.agent.onSelect}
                             type="button"
                         >
-                            {words}
+                            {nameText}
                             <Octicon
                                 className="happy-agent-update-card__agent-go"
                                 name="arrow-up-right"
@@ -344,7 +340,7 @@ function DetailLine(props: {
                             className="happy-agent-update-card__agent"
                             data-happy-desktop-ui="agent-update-card-agent"
                         >
-                            {words}
+                            {nameText}
                         </span>
                     )}
                 </span>
@@ -360,7 +356,7 @@ function DetailLine(props: {
                         className="happy-agent-update-card__text"
                         data-happy-desktop-ui="agent-update-card-more"
                     >
-                        {`+${String(line.count)} more`}
+                        {words.more({ count: line.count })}
                     </span>
                 </span>
             );
@@ -377,17 +373,15 @@ function DetailLine(props: {
                             onClick={props.onRetry}
                             type="button"
                         >
-                            Try again
+                            {words.tryAgain}
                         </button>
                     ) : null}
                     {line.previousRunning ? (
                         <span
                             className="happy-agent-update-card__text happy-agent-update-card__note"
-                            title="The previous version is still running."
+                            title={words.previousRunningTitle}
                         >
-                            {props.onRetry
-                                ? "· old version still running"
-                                : "Old version still running"}
+                            {props.onRetry ? words.oldVersionRunningAfter : words.oldVersionRunning}
                         </span>
                     ) : null}
                 </span>
@@ -407,7 +401,7 @@ function DetailLine(props: {
                             onClick={props.onChiefOfStaffAsk}
                             type="button"
                         >
-                            Ask {props.chiefOfStaffName}
+                            {words.ask({ name: props.chiefOfStaffName })}
                         </button>
                     ) : null}
                 </span>
@@ -416,19 +410,17 @@ function DetailLine(props: {
 }
 
 function title(view: AgentUpdateCardView): string {
+    const words = t().conversation.agentUpdateCard;
     switch (view.kind) {
         case "draining":
-            return "Finishing work";
         case "stopping":
-            return "Shutting down";
         case "starting":
-            return "Starting";
         case "reconnecting":
-            return "Reconnecting";
+            return words.step[view.kind];
         case "done":
-            return view.reason === "restart" ? "Restarted" : "Updated";
+            return view.reason === "restart" ? words.restarted : words.updated;
         case "failed":
-            return view.reason === "restart" ? "Restart failed" : "Update failed";
+            return view.reason === "restart" ? words.restartFailed : words.updateFailed;
     }
 }
 
@@ -444,13 +436,14 @@ function slots(filled: readonly Line[], count: number): readonly Line[] {
 function drainSummaryNarrow(view: Extract<AgentUpdateCardView, { kind: "draining" }>): Line {
     const total = Math.max(view.agentCount, view.agents.length);
     const only = view.agents.length === 1 && total === 1 ? view.agents[0] : undefined;
+    const words = t().conversation.agentUpdateCard;
     if (total === 0)
         return {
             kind: "text",
-            text: view.operationCount === 0 ? "Nothing new starts." : "Background only.",
+            text: view.operationCount === 0 ? words.nothingNewStarts : words.backgroundOnly,
         };
     if (only) return { agent: only, kind: "agent" };
-    return { kind: "text", text: `${String(total)} ${total === 1 ? "agent" : "agents"} working` };
+    return { kind: "text", text: words.agentsWorking({ count: total }) };
 }
 
 /** What a drain is waiting on, in `count` lines; past that the last one counts the rest. */
@@ -466,7 +459,9 @@ function drainLines(
                 // Internal work has no name worth reading, so it is said once
                 // rather than counted.
                 text:
-                    view.operationCount === 0 ? "Nothing new is started." : "Background work only.",
+                    view.operationCount === 0
+                        ? t().conversation.agentUpdateCard.nothingNewStarted
+                        : t().conversation.agentUpdateCard.backgroundWorkOnly,
             },
         ];
     // Everything fits only when every waiting agent was listed; past that the
@@ -481,27 +476,28 @@ function drainLines(
 }
 
 function linesFilled(view: AgentUpdateCardView): readonly Line[] {
+    const words = t().conversation.agentUpdateCard;
     switch (view.kind) {
         case "draining":
             return drainLines(view, DETAIL_LINES);
         case "stopping":
             return view.killed
                 ? [
-                      { kind: "text", text: "Tools stopped." },
-                      { kind: "text", text: "Edits, commands not rerun." },
+                      { kind: "text", text: words.toolsStopped },
+                      { kind: "text", text: words.notRerun },
                   ]
                 : [
-                      { kind: "text", text: "All work is done." },
-                      { kind: "text", text: "Nothing was lost." },
+                      { kind: "text", text: words.allWorkDone },
+                      { kind: "text", text: words.nothingLost },
                   ];
         case "starting":
-            return [{ kind: "text", text: "Your work is kept." }];
+            return [{ kind: "text", text: words.workKept }];
         case "reconnecting":
-            return [{ kind: "text", text: "Restoring sessions." }];
+            return [{ kind: "text", text: words.restoringSessions }];
         case "done":
             return view.tookMs === undefined
                 ? []
-                : [{ kind: "text", text: `Took ${durationText(view.tookMs)}` }];
+                : [{ kind: "text", text: words.took({ duration: durationText(view.tookMs) }) }];
         case "failed":
             return [
                 { kind: "error", text: view.message },
@@ -522,8 +518,9 @@ function segments(view: AgentUpdateCardView): readonly SegmentedProgressSegment[
         view.kind === "done"
             ? STEPS.length
             : view.kind === "failed"
-              ? STEPS.findIndex((step) => step.id === view.failedAt)
-              : STEPS.findIndex((step) => step.id === view.kind);
+              ? STEPS.indexOf(view.failedAt)
+              : STEPS.indexOf(view.kind);
+    const words = t().conversation.agentUpdateCard.step;
     return STEPS.map((step, index) => {
         const state =
             index < at
@@ -536,8 +533,8 @@ function segments(view: AgentUpdateCardView): readonly SegmentedProgressSegment[
         const fraction =
             state === "running" && view.kind === "draining" ? view.fraction : undefined;
         return {
-            id: step.id,
-            label: step.label,
+            id: step,
+            label: words[step],
             state,
             ...(fraction === undefined ? {} : { fraction }),
         };
@@ -556,8 +553,9 @@ function clockText(ms: number): string {
 /** "42s", "1m 42s", "1h 3m": the measured time, to the second under an hour. */
 function durationText(ms: number): string {
     const seconds = Math.max(1, Math.round(ms / 1000));
-    if (seconds < 60) return `${String(seconds)}s`;
+    const words = t().conversation.duration;
+    if (seconds < 60) return words.seconds({ seconds });
     const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `${String(minutes)}m ${String(seconds % 60)}s`;
-    return `${String(Math.floor(minutes / 60))}h ${String(minutes % 60)}m`;
+    if (minutes < 60) return words.minutesSeconds({ minutes, seconds: seconds % 60 });
+    return words.hoursMinutes({ hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }

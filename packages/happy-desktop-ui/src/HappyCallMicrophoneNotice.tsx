@@ -1,5 +1,6 @@
 import { Button } from "./Button";
 import { HappyCallCard, HappyCallCardSection, HappyCallGlyph } from "./HappyCallCard";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyCallMicrophoneNoticeProps {
     /** Why the microphone is unavailable, as the call's media said. */
@@ -29,28 +30,28 @@ export function HappyCallMicrophoneNotice(props: HappyCallMicrophoneNoticeProps)
             size="small"
             variant="secondary"
         >
-            Try again
+            {t().conversation.call.tryAgain}
         </Button>
     );
     return (
         <div className="happy-call-float" data-happy-desktop-ui="call-microphone-notice">
             <HappyCallCard
-                aria-label="Microphone unavailable"
+                aria-label={t().conversation.call.micUnavailable}
                 lead={<HappyCallGlyph icon="mic-off" tone="warning" />}
                 meta={props.reason}
                 role="status"
-                title="Microphone unavailable"
+                title={t().conversation.call.micUnavailable}
                 variant="floating"
             >
                 <HappyCallCardSection>
-                    <span className="happy-call-card__note">You can still hear everyone.</span>
+                    <span className="happy-call-card__note">{t().conversation.call.stillHear}</span>
                     {props.onSettingsOpen ? null : retry}
                 </HappyCallCardSection>
                 {props.onSettingsOpen ? (
                     <HappyCallCardSection>
                         <span className="happy-call-card__actions">
                             <Button onClick={props.onSettingsOpen} size="small" variant="secondary">
-                                Open Settings
+                                {t().conversation.call.openSettings}
                             </Button>
                             {retry}
                         </span>

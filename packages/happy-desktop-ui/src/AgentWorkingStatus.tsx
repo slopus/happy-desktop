@@ -6,6 +6,7 @@ import { ShimmerText } from "./ShimmerText";
 import { Spinner } from "./Spinner";
 import { TypedText } from "./TypedText";
 import { WaitRing, waitFinishDateLabel, waitRemainingLabel } from "./WaitRing";
+import { t } from "happy-desktop-i18n";
 
 export type AgentWorkingPhase =
     | "waiting"
@@ -71,20 +72,13 @@ export interface AgentWaitStatus {
 /** Fixed virtualized row height, including the status's 4px leading clearance. */
 export const AGENT_WORKING_STATUS_ROW_HEIGHT = 36;
 
-const PHASE_LABELS: Readonly<Record<AgentWorkingPhase, string>> = {
-    waiting: "Waiting for model",
-    working: "Working",
-    thinking: "Thinking",
-    generatingTools: "Generating tools",
-    callingTools: "Calling tools",
-    texting: "Texting",
-    delegating: "Working in subagents",
-};
-
 /** The phase word a scheduled wait shows in place of "Thinking". */
 function waitLabel(wait: AgentWaitStatus): string {
     const remaining = wait.dueAt - wait.now;
-    return remaining > 0 ? `Wait for ${waitRemainingLabel(remaining)}` : "Wait ending";
+    const words = t().conversation.agentWorkingStatus;
+    return remaining > 0
+        ? words.waitFor({ remaining: waitRemainingLabel(remaining) })
+        : words.waitEnding;
 }
 
 /** Live footer for one active agent turn: loader, elapsed clock, and phase. */
@@ -102,7 +96,8 @@ export function AgentWorkingStatus(props: AgentWorkingStatusProps) {
         "wait",
         "waiting",
     ]);
-    const label = local.label ?? PHASE_LABELS[local.phase ?? "working"];
+    const words = t().conversation.agentWorkingStatus;
+    const label = local.label ?? words.phase[local.phase ?? "working"];
     return (
         <div
             aria-hidden={local.active === false ? "true" : undefined}
@@ -129,7 +124,7 @@ export function AgentWorkingStatus(props: AgentWorkingStatusProps) {
                             className="happy-agent-working-status__phase"
                             data-happy-desktop-ui="agent-working-status-phase"
                         >
-                            Waiting for answer
+                            {words.waitingForAnswer}
                         </span>
                     </>
                 ) : (
@@ -180,7 +175,7 @@ export function AgentWorkingStatus(props: AgentWorkingStatusProps) {
                             <span
                                 className="happy-agent-working-status__phase"
                                 data-happy-desktop-ui="agent-working-status-phase"
-                                title={`Until ${waitFinishDateLabel(local.wait.dueAt)}`}
+                                title={words.until({ date: waitFinishDateLabel(local.wait.dueAt) })}
                             >
                                 {waitLabel(local.wait)}
                             </span>
@@ -189,7 +184,7 @@ export function AgentWorkingStatus(props: AgentWorkingStatusProps) {
                                 className="happy-agent-working-status__phase"
                                 data-happy-desktop-ui="agent-working-status-phase"
                             >
-                                Waiting
+                                {words.waiting}
                             </span>
                         ) : (
                             <span

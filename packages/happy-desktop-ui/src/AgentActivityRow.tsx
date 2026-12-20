@@ -38,6 +38,7 @@ import { agentIdSegments, agentIdsNamed } from "./agentIdNames";
 import { TypedText } from "./TypedText";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
 import { usePeekLink } from "./peekLinks";
+import { formatList, formatNumber, t } from "happy-desktop-i18n";
 
 /**
  * Which live labels type when their value changes. This affects animation
@@ -185,20 +186,21 @@ function mcpResultRows(display: string, budget: number): { rows: string[]; omitt
 
 /** Friendly tool label — mirrors the TUI `humanizeToolName` mapping (A3). */
 function humanizeToolName(name: string): string {
+    const words = t().conversation.activityRow.toolName;
     const explicit: Record<string, string> = {
-        Agent: "Subagent",
-        compact: "Context compaction",
-        create_artifact: "artifact",
-        edit_artifact_files: "artifact files",
-        update_artifact: "artifact",
-        show_page: "page",
-        TaskInput: "Terminal input",
-        TaskList: "Task list",
-        TaskOutput: "Background output",
-        spawn_agent: "Start subagent",
-        wait_agent: "Wait for subagents",
-        workflow: "Workflow",
-        write_stdin: "Terminal input",
+        Agent: words.subagent,
+        compact: words.contextCompaction,
+        create_artifact: words.artifact,
+        edit_artifact_files: words.artifactFiles,
+        update_artifact: words.artifact,
+        show_page: words.page,
+        TaskInput: words.terminalInput,
+        TaskList: words.taskList,
+        TaskOutput: words.backgroundOutput,
+        spawn_agent: words.startSubagent,
+        wait_agent: words.waitForSubagents,
+        workflow: words.workflow,
+        write_stdin: words.terminalInput,
     };
     if (explicit[name]) return explicit[name]!;
     if (name.startsWith("mcp__")) {
@@ -223,14 +225,20 @@ const TERMINAL_INPUT_TOOL = /stdin|terminal_?input|taskinput/;
 const ARTIFACT_TOOL = /^(create_artifact|edit_artifact_files|update_artifact|show_page)$/;
 
 /** Tools that start or message another agent, by the noun their row leads with. */
-const DELEGATION_TOOL_NOUN: Readonly<Record<string, string>> = {
-    create_agent: "Agent",
-    create_subtask: "Subtask",
-    create_task: "Task",
-    send_agent_message: "Message",
-    send_bot_message: "Message",
-    send_task_message: "Message",
+const DELEGATION_TOOL_NOUN: Readonly<Record<string, "agent" | "subtask" | "task" | "message">> = {
+    create_agent: "agent",
+    create_subtask: "subtask",
+    create_task: "task",
+    send_agent_message: "message",
+    send_bot_message: "message",
+    send_task_message: "message",
 };
+
+/** The word a delegation tool's row leads with. */
+function delegationNoun(noun: "agent" | "subtask" | "task" | "message"): string {
+    const words = t().conversation.activityRow;
+    return noun === "message" ? words.verb.message : words.noun[noun];
+}
 
 /** Active/done verb for a tool by name + status (A2/A3). */
 function toolVerb(
@@ -238,32 +246,33 @@ function toolVerb(
     status: ConversationActivityStatus,
     presentation?: ConversationActivityPresentation,
 ): string {
+    const words = t().conversation.activityRow.verb;
     if (presentation?.type === "agentSpawn") {
-        if (status === "awaitingApproval") return "Awaiting approval to spawn";
-        if (status === "failed") return "Failed to spawn";
-        if (status === "stopped") return "Stopped spawning";
-        return status === "running" ? "Spawning" : "Spawned";
+        if (status === "awaitingApproval") return words.awaitingApprovalToSpawn;
+        if (status === "failed") return words.failedToSpawn;
+        if (status === "stopped") return words.stoppedSpawning;
+        return status === "running" ? words.spawning : words.spawned;
     }
-    if (status === "awaitingApproval") return "Awaiting approval";
-    if (status === "stopped") return "Stopped";
+    if (status === "awaitingApproval") return words.awaitingApproval;
+    if (status === "stopped") return words.stopped;
     const active = status === "running";
     const lower = name.toLowerCase();
     // A checkout says how it went, in the server's terms: one queued for the
     // next command has not been checked out yet.
     if (presentation?.type === "checkout") {
-        if (status === "failed" || presentation.status === "failed") return "Failed to check out";
-        if (active) return "Checking out";
-        return presentation.status === "ready" ? "Checked out" : "Will check out";
+        if (status === "failed" || presentation.status === "failed") return words.failedToCheckOut;
+        if (active) return words.checkingOut;
+        return presentation.status === "ready" ? words.checkedOut : words.willCheckOut;
     }
     if (presentation?.type === "compaction") {
-        return status === "failed" ? "Failed" : active ? "Compacting" : "Compacted";
+        return status === "failed" ? words.failed : active ? words.compacting : words.compacted;
     }
-    if (presentation?.type === "search") return active ? "Searching" : "Searched";
-    if (presentation?.type === "gen_ui") return active ? "Showing" : "Showed";
+    if (presentation?.type === "search") return active ? words.searching : words.searched;
+    if (presentation?.type === "gen_ui") return active ? words.showing : words.showed;
     /* A read that turned out to be a picture still says it read it; every
        other call that presents files is named by what it presented. */
     if (presentation?.type === "media")
-        return /(read|view)/.test(lower) ? "Read" : mediaNoun(presentation.items);
+        return /(read|view)/.test(lower) ? words.read : mediaNoun(presentation.items);
     // An artifact's tools say what they did to it in their own words: the
     // generic family below would read `edit_artifact_files` as an edit of a
     // file called "Edit artifact files".
@@ -272,39 +281,43 @@ function toolVerb(
         presentation?.type === "page" ||
         ARTIFACT_TOOL.test(lower)
     ) {
-        if (status === "failed") return "Failed";
+        if (status === "failed") return words.failed;
         if (presentation?.type === "page" || lower === "show_page")
-            return active ? "Showing" : "Showed";
-        if (lower === "edit_artifact_files") return active ? "Opening" : "Opened";
-        if (lower === "create_artifact") return active ? "Creating" : "Created";
-        return active ? "Updating" : "Updated";
+            return active ? words.showing : words.showed;
+        if (lower === "edit_artifact_files") return active ? words.opening : words.opened;
+        if (lower === "create_artifact") return active ? words.creating : words.created;
+        return active ? words.updating : words.updated;
     }
-    if (presentation?.type === "exploration") return active ? "Exploring" : "Explored";
+    if (presentation?.type === "exploration") return active ? words.exploring : words.explored;
     // Typing into a terminal that is already running is not the same act as
     // starting one, and it is certainly not editing a file: `write_stdin` would
     // otherwise fall through to the write/edit family below and claim to have
     // edited something called "Write stdin".
     if (presentation?.type === "backgroundTerminalInteraction" || TERMINAL_INPUT_TOOL.test(lower))
-        return active ? "Typing" : "Typed";
+        return active ? words.typing : words.typed;
     // Waiting ends when a child sends input. That expected wake-up is projected
     // as success; the verb describes the wait rather than a generic tool use.
     const still = toolCallStillGlyph(name);
-    if (lower === "wait_agent" || still === "clock") return active ? "Waiting" : "Waited";
-    if (still === "question") return active ? "Asking" : "Asked";
+    if (lower === "wait_agent" || still === "clock") return active ? words.waiting : words.waited;
+    if (still === "question") return active ? words.asking : words.asked;
     if (presentation?.type === "execCommand" || /(bash|exec|shell|command|run)/.test(lower))
-        return lower === "powershell" ? "PowerShell" : lower === "bash" ? "Bash" : "Shell";
+        return lower === "powershell" ? "PowerShell" : lower === "bash" ? "Bash" : words.shell;
     // Starting or messaging another agent is named like a command is: by what
     // it is, with the call's own words on it beside.
     const delegation = DELEGATION_TOOL_NOUN[lower];
-    if (delegation) return status === "failed" ? "Failed" : delegation;
-    if (/(grep|find|glob|^ls$|list|search)/.test(lower)) return active ? "Exploring" : "Explored";
-    if (/(read|view|cat|open)/.test(lower)) return active ? "Reading" : "Read";
-    if (/(write|edit|patch|update|apply)/.test(lower)) return active ? "Editing" : "Edited";
-    return active ? "Tool" : "Used";
+    if (delegation) return status === "failed" ? words.failed : delegationNoun(delegation);
+    if (/(grep|find|glob|^ls$|list|search)/.test(lower))
+        return active ? words.exploring : words.explored;
+    if (/(read|view|cat|open)/.test(lower)) return active ? words.reading : words.read;
+    if (/(write|edit|patch|update|apply)/.test(lower)) return active ? words.editing : words.edited;
+    return active ? words.tool : words.used;
 }
 
-/** What `toolVerb` calls a tool it has no word for. */
-const GENERIC_VERBS: ReadonlySet<string> = new Set(["Tool", "Used"]);
+/** Whether `toolVerb` gave the word for a tool it has no word for. */
+function genericVerb(verb: string): boolean {
+    const words = t().conversation.activityRow.verb;
+    return verb === words.tool || verb === words.used;
+}
 
 /**
  * The kind of step an activity was, in the word its focused row leads with
@@ -319,38 +332,22 @@ export function agentActivityKindName(activity: ConversationActivity): string | 
     const tool = activity.tool;
     if (tool.plugin !== undefined) return tool.plugin.name;
     const verb = toolVerbFocused(toolVerb(tool.toolName, "success", tool.presentation));
-    return GENERIC_VERBS.has(verb) ? humanizeToolName(tool.toolName) : verb;
+    return genericVerb(verb) ? humanizeToolName(tool.toolName) : verb;
 }
 
 /** Turns the lifecycle word into the stable action label used by focused rows. */
 function toolVerbFocused(verb: string): string {
-    switch (verb) {
-        case "Exploring":
-        case "Explored":
-            return "Explore";
-        case "Typing":
-        case "Typed":
-            return "Type";
-        case "Reading":
-            return "Read";
-        case "Editing":
-        case "Edited":
-            return "Edit";
-        case "Waiting":
-        case "Waited":
-            return "Wait";
-        case "Asking":
-        case "Asked":
-            return "Ask";
-        case "Used":
-            return "Tool";
-        case "Created":
-            return "Create";
-        case "Updated":
-            return "Update";
-        default:
-            return verb;
-    }
+    const words = t().conversation.activityRow.verb;
+    if (verb === words.exploring || verb === words.explored) return words.explore;
+    if (verb === words.typing || verb === words.typed) return words.type;
+    if (verb === words.reading) return words.read;
+    if (verb === words.editing || verb === words.edited) return words.edit;
+    if (verb === words.waiting || verb === words.waited) return words.wait;
+    if (verb === words.asking || verb === words.asked) return words.ask;
+    if (verb === words.used) return words.tool;
+    if (verb === words.created) return words.create;
+    if (verb === words.updated) return words.update;
+    return verb;
 }
 
 /**
@@ -456,23 +453,27 @@ function explorationSummary(
 ): string {
     const operations = presentation.operations;
     if (operations.every((operation) => operation.kind === "read")) {
-        return [
-            ...new Set(
-                operations.flatMap((operation) =>
-                    operation.kind === "read" ? [operation.name] : [],
+        return formatList(
+            [
+                ...new Set(
+                    operations.flatMap((operation) =>
+                        operation.kind === "read" ? [operation.name] : [],
+                    ),
                 ),
-            ),
-        ].join(", ");
+            ],
+            { type: "unit", style: "short" },
+        );
     }
+    const words = t().conversation.activityRow.exploration;
     return operations
         .map((operation) => {
-            if (operation.kind === "list") return `List ${operation.target}`;
-            if (operation.kind === "read") return `Read ${operation.name}`;
+            if (operation.kind === "list") return words.list({ target: operation.target });
+            if (operation.kind === "read") return words.read({ name: operation.name });
             const detail =
                 operation.query !== undefined && operation.path !== undefined
-                    ? `${operation.query} in ${operation.path}`
+                    ? words.queryIn({ query: operation.query, path: operation.path })
                     : (operation.query ?? operation.path ?? operation.command);
-            return `Search ${detail}`;
+            return words.search({ detail });
         })
         .join(" · ");
 }
@@ -482,19 +483,30 @@ function compactionSummary(
 ): string {
     const before = presentation.tokensBefore;
     const after = presentation.tokensAfter;
+    const words = t().conversation.activityRow.compaction;
     if (before === undefined) {
-        return after === undefined ? "context" : `context to ${contextTokenCount(after)} tokens`;
+        return after === undefined
+            ? words.context
+            : words.contextTo({ after: contextTokenCount(after) });
     }
     return after === undefined
-        ? `context from ${contextTokenCount(before)} tokens`
-        : `context ${contextTokenCount(before)} → ${contextTokenCount(after)} tokens`;
+        ? words.contextFrom({ before: contextTokenCount(before) })
+        : words.contextChange({
+              before: contextTokenCount(before),
+              after: contextTokenCount(after),
+          });
 }
 
 /** Context occupancy keeps one useful decimal deeper into the thousands than a file count. */
 function contextTokenCount(tokens: number): string {
     if (tokens < 1_000) return String(Math.max(0, Math.round(tokens)));
     const thousands = tokens / 1_000;
-    return `${thousands < 100 ? thousands.toFixed(1).replace(/\.0$/, "") : String(Math.round(thousands))}k`;
+    return t().conversation.count.thousands({
+        value: formatNumber(thousands < 100 ? thousands : Math.round(thousands), {
+            maximumFractionDigits: 1,
+            useGrouping: false,
+        }),
+    });
 }
 
 /**
@@ -506,16 +518,17 @@ function mediaNoun(
 ): string {
     const kinds = new Set(items.map((item) => item.kind));
     const plural = items.length > 1;
-    if (kinds.size !== 1) return "Files";
+    const words = t().conversation.activityRow.noun;
+    if (kinds.size !== 1) return words.files;
     switch (items[0]?.kind) {
         case "image":
-            return plural ? "Images" : "Image";
+            return plural ? words.images : words.image;
         case "video":
-            return plural ? "Videos" : "Video";
+            return plural ? words.videos : words.video;
         case "document":
-            return plural ? "Documents" : "Document";
+            return plural ? words.documents : words.document;
         default:
-            return plural ? "Files" : "File";
+            return plural ? words.files : words.file;
     }
 }
 
@@ -527,9 +540,10 @@ function statusTone(status: ConversationActivityStatus): "success" | "warning" |
 }
 
 function diffVerb(kind: ConversationFileDiff["kind"]): string {
-    if (kind === "add") return "Added";
-    if (kind === "delete") return "Deleted";
-    return "Edited";
+    const words = t().conversation.activityRow.verb;
+    if (kind === "add") return words.added;
+    if (kind === "delete") return words.deleted;
+    return words.edited;
 }
 
 /**
@@ -550,7 +564,12 @@ function terminalInputSummary(input: string): string {
         );
     if (visible.length === 0) return "";
     const lines = visible.split("\n");
-    return lines.length > 1 ? `${lines[0]!} … +${String(lines.length - 1)} lines` : lines[0]!;
+    return lines.length > 1
+        ? t().conversation.activityRow.terminalInputMore({
+              first: lines[0]!,
+              count: lines.length - 1,
+          })
+        : lines[0]!;
 }
 
 function fileName(path: string): string {
@@ -569,38 +588,42 @@ function argumentString(
     return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
 }
 
+/** A tool's done and active verbs, by their names in the catalog. */
+type VerbPair = readonly [ActivityVerb, ActivityVerb];
+type ActivityVerb = keyof ReturnType<typeof t>["conversation"]["activityRow"]["verb"];
+
 /** The tools that write into an artifact, and what each did. Their `path` is a file of the artifact. */
-const ARTIFACT_FILE_VERBS: Readonly<Record<string, readonly [string, string]>> = {
-    write_artifact_file: ["Wrote", "Writing"],
-    edit_artifact_file: ["Edited", "Editing"],
-    edit_artifact_files: ["Edited", "Editing"],
-    update_artifact: ["Updated", "Updating"],
+const ARTIFACT_FILE_VERBS: Readonly<Record<string, VerbPair>> = {
+    write_artifact_file: ["wrote", "writing"],
+    edit_artifact_file: ["edited", "editing"],
+    edit_artifact_files: ["edited", "editing"],
+    update_artifact: ["updated", "updating"],
 };
 
-const SPACE_VERBS: Readonly<Record<string, readonly [string, string]>> = {
-    create_space: ["Created", "Creating"],
-    save_space_draft: ["Saved a draft of", "Saving a draft of"],
-    publish_space: ["Published", "Publishing"],
-    share_space: ["Shared", "Sharing"],
-    discard_space_draft: ["Discarded the draft of", "Discarding the draft of"],
-    fork_space: ["Forked", "Forking"],
-    read_space: ["Read", "Reading"],
-    join_space: ["Joined", "Joining"],
-    leave_space: ["Left", "Leaving"],
+const SPACE_VERBS: Readonly<Record<string, VerbPair>> = {
+    create_space: ["created", "creating"],
+    save_space_draft: ["savedDraftOf", "savingDraftOf"],
+    publish_space: ["published", "publishing"],
+    share_space: ["shared", "sharing"],
+    discard_space_draft: ["discardedDraftOf", "discardingDraftOf"],
+    fork_space: ["forked", "forking"],
+    read_space: ["read", "reading"],
+    join_space: ["joined", "joining"],
+    leave_space: ["left", "leaving"],
 };
 
 /** File tools whose result arrives as a diff; until it does, their own path says what they touch. */
-const FILE_WRITE_VERBS: Readonly<Record<string, readonly [string, string]>> = {
-    edit: ["Edited", "Editing"],
-    multiedit: ["Edited", "Editing"],
-    edit_file: ["Edited", "Editing"],
-    notebookedit: ["Edited", "Editing"],
-    write: ["Wrote", "Writing"],
-    write_file: ["Wrote", "Writing"],
+const FILE_WRITE_VERBS: Readonly<Record<string, VerbPair>> = {
+    edit: ["edited", "editing"],
+    multiedit: ["edited", "editing"],
+    edit_file: ["edited", "editing"],
+    notebookedit: ["edited", "editing"],
+    write: ["wrote", "writing"],
+    write_file: ["wrote", "writing"],
 };
 
 /** What an artifact type is called in a sentence about it; nothing for one with no common name. */
-const ARTIFACT_NOUN: Readonly<Record<string, string>> = {
+const ARTIFACT_NOUN: Readonly<Record<string, "preview" | "document" | "image" | "video">> = {
     html: "preview",
     markdown: "document",
     image: "image",
@@ -624,8 +647,9 @@ function toolAction(
     // A checkout names its repository and branch, whatever the call called itself.
     if (presentation?.type === "checkout") return undefined;
     const running = tool.status === "running";
-    const said = (done: string, active: string, subject: string) => ({
-        verb: running ? active : done,
+    const words = t().conversation.activityRow;
+    const said = (done: ActivityVerb, active: ActivityVerb, subject: string) => ({
+        verb: words.verb[running ? active : done],
         subject,
     });
     const lower = tool.toolName.toLowerCase();
@@ -648,15 +672,16 @@ function toolAction(
                 ),
             ),
         ];
-        if (names.length > 0) return said("Read", "Reading", names.join(", "));
+        if (names.length > 0)
+            return said("read", "reading", formatList(names, { type: "unit", style: "short" }));
     }
     if (presentation === undefined && /^(read|read_file|view)$/.test(lower)) {
         const file = argumentFilePath(tool.arguments);
-        return said("Read", "Reading", file === undefined ? "a file" : fileName(file));
+        return said("read", "reading", file === undefined ? words.subject.aFile : fileName(file));
     }
     if (presentation === undefined && lower === "create_artifact") {
         const title = argumentString(tool.arguments, "title");
-        return said("Created", "Creating", title ?? "an artifact");
+        return said("created", "creating", title ?? words.subject.anArtifact);
     }
     const spaceVerb = SPACE_VERBS[lower];
     if (spaceVerb) {
@@ -664,20 +689,24 @@ function toolAction(
             presentation?.type === "space" && "title" in presentation.space
                 ? presentation.space.title.trim()
                 : argumentString(tool.arguments, "title");
-        return said(spaceVerb[0], spaceVerb[1], title || "a Space");
+        return said(spaceVerb[0], spaceVerb[1], title || words.subject.aSpace);
     }
     // An edit or a command still being written, before its diff or output
     // arrives, says what it is about from what its arguments hold so far.
     const fileVerb = presentation === undefined ? FILE_WRITE_VERBS[lower] : undefined;
     if (fileVerb !== undefined) {
         const file = argumentFilePath(tool.arguments);
-        return said(fileVerb[0], fileVerb[1], file === undefined ? "a file" : fileName(file));
+        return said(
+            fileVerb[0],
+            fileVerb[1],
+            file === undefined ? words.subject.aFile : fileName(file),
+        );
     }
     if (presentation === undefined && /^(bash|exec_command|shell)$/.test(lower)) {
         const description = argumentString(tool.arguments, "description");
         if (description !== undefined) return { verb: "", subject: description };
         const command = argumentString(tool.arguments, "command");
-        return said("Ran", "Running", command === undefined ? "a command" : command);
+        return said("ran", "running", command === undefined ? words.subject.aCommand : command);
     }
     if (presentation?.type === "artifact" && lower === "create_artifact") {
         const noun = ARTIFACT_NOUN[presentation.artifactType];
@@ -688,9 +717,13 @@ function toolAction(
                 ? view.label.trim()
                 : presentation.title.trim();
         return said(
-            "Created",
-            "Creating",
-            !title ? "an artifact" : noun === undefined ? title : `the ${title} ${noun}`,
+            "created",
+            "creating",
+            !title
+                ? words.subject.anArtifact
+                : noun === undefined
+                  ? title
+                  : words.subject.artifactNamed({ noun, title }),
         );
     }
     const artifactVerb = presentation === undefined ? ARTIFACT_FILE_VERBS[lower] : undefined;
@@ -700,19 +733,24 @@ function toolAction(
         return said(
             artifactVerb[0],
             artifactVerb[1],
-            view?.type === "link" && view.label.trim() ? view.label.trim() : "an artifact",
+            view?.type === "link" && view.label.trim()
+                ? view.label.trim()
+                : words.subject.anArtifact,
         );
     }
-    if (lower === "list_teammates") return said("Checked", "Checking", "who's on the team");
+    if (lower === "list_teammates")
+        return said("checked", "checking", words.subject.whoIsOnTheTeam);
     if (lower === "notify_teammate") {
         const id = argumentString(tool.arguments, "userId");
         const label =
             id === undefined ? undefined : references?.view({ kind: "user", id }).label.trim();
         const name = label?.replace(/^@/, "");
         return said(
-            "Told",
-            "Telling",
-            name === undefined || name.length === 0 || name === "…" ? "a teammate" : name,
+            "told",
+            "telling",
+            name === undefined || name.length === 0 || name === "…"
+                ? words.subject.aTeammate
+                : name,
         );
     }
     return undefined;
@@ -755,19 +793,22 @@ function waitSubject(tool: ConversationToolCall): string | undefined {
     const args = tool.arguments;
     if (typeof args !== "object" || args === null || Array.isArray(args)) return undefined;
     const fields = args as Record<string, ConversationJson>;
+    const words = t().conversation.activityRow.subject;
     if (tool.toolName === "wait_until") {
         const at = fields.at;
-        return typeof at === "string" || typeof at === "number" ? `until ${at}` : undefined;
+        return typeof at === "string" || typeof at === "number"
+            ? words.until({ at: String(at) })
+            : undefined;
     }
     if (typeof fields.duration === "string" && fields.duration.trim().length > 0)
-        return `for ${fields.duration.trim()}`;
+        return words.forDuration({ duration: fields.duration.trim() });
     const parts = (["days", "hours", "minutes", "seconds"] as const).flatMap((unit) => {
         const count = fields[unit];
-        return typeof count === "number" && count > 0
-            ? [`${count} ${count === 1 ? unit.slice(0, -1) : unit}`]
-            : [];
+        return typeof count === "number" && count > 0 ? [words[unit]({ count })] : [];
     });
-    return parts.length > 0 ? `for ${parts.join(" ")}` : undefined;
+    return parts.length > 0
+        ? words.forDuration({ duration: formatList(parts, { type: "unit", style: "narrow" }) })
+        : undefined;
 }
 
 function argumentFilePath(argumentsValue: ConversationToolCall["arguments"]): string | undefined {
@@ -861,7 +902,9 @@ function jsonPresent(value: ConversationJson): boolean {
 function boundedJson(value: ConversationJson): string | undefined {
     if (!jsonPresent(value)) return undefined;
     const text = JSON.stringify(value, null, 2);
-    return text.length > JSON_BUDGET ? `${text.slice(0, JSON_BUDGET)}\n… truncated` : text;
+    return text.length > JSON_BUDGET
+        ? `${text.slice(0, JSON_BUDGET)}\n${t().conversation.activityRow.truncated}`
+        : text;
 }
 
 function ChildRow(props: {
@@ -896,12 +939,13 @@ function ChildRow(props: {
 
 function PermissionReviewRow(props: { review: ConversationActivityReview }) {
     const { review } = props;
+    const words = t().conversation.activityRow;
     const title =
         review.decision === "allow"
-            ? "Approved"
+            ? words.review.approved
             : review.decision === "deny"
-              ? "Denied"
-              : "Awaiting approval";
+              ? words.review.denied
+              : words.verb.awaitingApproval;
     return (
         <div className="happy-agent-activity__review" data-happy-desktop-ui="agent-activity-review">
             <span aria-hidden="true" className="happy-agent-activity__child-marker">
@@ -920,7 +964,9 @@ function PermissionReviewRow(props: { review: ConversationActivityReview }) {
                     data-risk={review.risk}
                     data-happy-desktop-ui="agent-activity-review-risk"
                 >
-                    Risk: {review.risk}
+                    {words.review.risk({
+                        risk: t().conversation.risk.level({ risk: review.risk }),
+                    })}
                 </span>
             </span>
         </div>
@@ -1010,6 +1056,7 @@ function AgentToolActivity(props: {
     let primaryText: string;
     let stats: { added: number; deleted: number } | undefined;
     let verb: string;
+    const words = t().conversation.activityRow;
     /** The row's one word is the tool's own name, said as plain words rather than typed out. */
     let named = false;
     if (mcp) {
@@ -1026,7 +1073,10 @@ function AgentToolActivity(props: {
     } else if (presentation?.type === "agentSpawn") {
         verb = toolVerb(tool.toolName, tool.failed ? "failed" : tool.status, presentation);
         primaryText =
-            summary ?? (presentation.model ? `${presentation.model.name} sub-agent` : "sub-agent");
+            summary ??
+            (presentation.model
+                ? words.subject.modelSubAgent({ model: presentation.model.name })
+                : words.subject.subAgent);
     } else if (presentation?.type === "compaction") {
         verb = toolVerb(tool.toolName, tool.status, presentation);
         primaryText = compactionSummary(presentation);
@@ -1035,13 +1085,16 @@ function AgentToolActivity(props: {
         primaryText = presentation.query;
     } else if (presentation?.type === "media") {
         verb = toolVerb(tool.toolName, tool.status, presentation);
-        primaryText = presentation.items.map((item) => item.name).join(", ");
+        primaryText = formatList(
+            presentation.items.map((item) => item.name),
+            { type: "unit", style: "short" },
+        );
     } else if (presentation?.type === "artifact") {
         verb = toolVerb(tool.toolName, tool.status, presentation);
-        primaryText = presentation.shows === "latest" ? presentation.title : "artifact";
+        primaryText = presentation.shows === "latest" ? presentation.title : words.subject.artifact;
     } else if (presentation?.type === "gen_ui") {
         verb = toolVerb(tool.toolName, tool.status, presentation);
-        primaryText = "UI";
+        primaryText = words.subject.ui;
     } else if (presentation?.type === "checkout") {
         verb = toolVerb(tool.toolName, tool.failed ? "failed" : tool.status, presentation);
         primaryText = `${presentation.repository} · ${presentation.branch}`;
@@ -1060,13 +1113,13 @@ function AgentToolActivity(props: {
             (presentation.omittedFiles ?? 0);
         verb =
             fileCount > 1
-                ? "Edited"
+                ? words.verb.edited
                 : first
                   ? diffVerb(first.kind)
                   : toolVerb(tool.toolName, tool.status, presentation);
         primaryText =
             fileCount > 1
-                ? `${String(fileCount)} files`
+                ? words.subject.files({ count: fileCount })
                 : first
                   ? fileName(first.path)
                   : humanizeToolName(tool.toolName);
@@ -1093,7 +1146,7 @@ function AgentToolActivity(props: {
     } else if (
         summary === undefined &&
         stillGlyph === undefined &&
-        GENERIC_VERBS.has(toolVerb(tool.toolName, tool.status, presentation))
+        genericVerb(toolVerb(tool.toolName, tool.status, presentation))
     ) {
         /* A tool the row knows nothing about is named by what it is, in the
            row's own words: "Discover work", not "Tool" over its name in code. */
@@ -1104,9 +1157,9 @@ function AgentToolActivity(props: {
         verb = toolVerb(tool.toolName, tool.status, presentation);
         primaryText =
             tool.toolName.toLowerCase() === "wait_agent"
-                ? "for subagents"
+                ? words.subject.forSubagents
                 : stillGlyph === "question"
-                  ? "a question"
+                  ? words.subject.aQuestion
                   : ((stillGlyph === "clock" ? waitSubject(tool) : undefined) ??
                     summary ??
                     humanizeToolName(tool.toolName));
@@ -1122,11 +1175,11 @@ function AgentToolActivity(props: {
         primaryText = summary;
         verb =
             tool.status === "stopped"
-                ? "Stopped"
+                ? words.verb.stopped
                 : tool.failed || tool.status === "failed"
-                  ? "Failed"
+                  ? words.verb.failed
                   : tool.status === "awaitingApproval"
-                    ? "Awaiting approval"
+                    ? words.verb.awaitingApproval
                     : "";
     }
     // A plugin's call leads with the plugin, then what the call did:
@@ -1135,11 +1188,11 @@ function AgentToolActivity(props: {
         primaryText = summary ?? tool.plugin.title ?? "";
         verb =
             tool.status === "stopped"
-                ? "Stopped"
+                ? words.verb.stopped
                 : tool.failed || tool.status === "failed"
-                  ? "Failed"
+                  ? words.verb.failed
                   : tool.status === "awaitingApproval"
-                    ? "Awaiting approval"
+                    ? words.verb.awaitingApproval
                     : tool.plugin.name;
     }
     /* Said in the call's own words rather than its raw input. */
@@ -1157,11 +1210,13 @@ function AgentToolActivity(props: {
        went to, rather than the summary's first words. */
     const brief = tool.brief;
     if (brief !== undefined && presentation === undefined && !tool.failed) {
-        verb = "Message";
+        verb = words.verb.message;
         primaryText =
             brief.toAgentId === undefined
                 ? ""
-                : `to ${agentIdsNamed(brief.toAgentId, props.references)}`;
+                : words.subject.toAgent({
+                      name: agentIdsNamed(brief.toAgentId, props.references),
+                  });
     }
     /* A line that arrives brings its verb, its subject, and what an edit
        changed in as one run: each starts where the one before it ends. */
@@ -1254,10 +1309,10 @@ function AgentToolActivity(props: {
     // call collapses to a single "Interrupted." row, matching the TUI.
     const mcpResult = mcp
         ? tool.failure?.kind === "interrupted"
-            ? { rows: ["Interrupted."], omitted: 0 }
+            ? { rows: [words.interrupted], omitted: 0 }
             : tool.display && tool.display.trim().length > 0
               ? mcpResultRows(tool.display, MCP_RESULT_ROWS)
-              : { rows: ["(empty result)"], omitted: 0 }
+              : { rows: [words.emptyResult], omitted: 0 }
         : undefined;
 
     const genericResult =
@@ -1265,7 +1320,7 @@ function AgentToolActivity(props: {
             ? undefined
             : tool.display !== undefined && tool.display.length > 0
               ? tool.display
-              : "(empty result)";
+              : words.emptyResult;
 
     const header = (
         <>
@@ -1289,7 +1344,9 @@ function AgentToolActivity(props: {
             >
                 {spinning ? (
                     <Spinner
-                        label={`${tool.plugin?.name ?? humanizeToolName(tool.toolName)} is running`}
+                        label={words.isRunning({
+                            name: tool.plugin?.name ?? humanizeToolName(tool.toolName),
+                        })}
                         size={12}
                         tone="muted"
                         variant="circle"
@@ -1432,7 +1489,11 @@ function AgentToolActivity(props: {
                     {singleLine && (spawnedOpen || props.onSelect) ? (
                         // A spawned agent opens itself, wherever its row is drawn.
                         <button
-                            aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
+                            aria-label={
+                                spawnedOpen && spawned
+                                    ? words.openNamed({ name: spawned.name })
+                                    : undefined
+                            }
                             className="happy-agent-activity__header"
                             data-happy-desktop-ui="agent-activity-header"
                             data-opens={spawnedOpen ? "agent" : undefined}
@@ -1453,7 +1514,11 @@ function AgentToolActivity(props: {
                     ) : (
                         <button
                             aria-expanded={hasBody ? (expanded ? "true" : "false") : undefined}
-                            aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
+                            aria-label={
+                                spawnedOpen && spawned
+                                    ? words.openNamed({ name: spawned.name })
+                                    : undefined
+                            }
                             className="happy-agent-activity__header"
                             data-happy-desktop-ui="agent-activity-header"
                             data-opens={spawnedOpen ? "agent" : undefined}
@@ -1472,7 +1537,7 @@ function AgentToolActivity(props: {
                        action is one: the header is itself a button in every
                        variant that opens something. */
                         <button
-                            aria-label={`Open ${fileName(filePath)}`}
+                            aria-label={words.openNamed({ name: fileName(filePath) })}
                             className="happy-agent-activity__open"
                             data-happy-desktop-ui="agent-activity-open"
                             data-path={filePath}
@@ -1491,7 +1556,7 @@ function AgentToolActivity(props: {
                     {focused ? null : (
                         <CopyButton
                             data-happy-desktop-ui="agent-activity-copy"
-                            label="Copy tool detail"
+                            label={words.copyToolDetail}
                             text={copyText}
                         />
                     )}
@@ -1571,7 +1636,9 @@ function AgentToolActivity(props: {
                             {row || "\u00a0"}
                         </ChildRow>
                     ))}
-                    {mcpResult.omitted > 0 ? <ChildRow>… {mcpResult.omitted} more</ChildRow> : null}
+                    {mcpResult.omitted > 0 ? (
+                        <ChildRow>{words.moreRows({ count: mcpResult.omitted })}</ChildRow>
+                    ) : null}
                 </div>
             ) : null}
 
@@ -1609,13 +1676,17 @@ function AgentToolActivity(props: {
                                               />
                                               {file.omittedLines ? (
                                                   <ChildRow>
-                                                      … {file.omittedLines} more lines
+                                                      {words.moreLines({
+                                                          count: file.omittedLines,
+                                                      })}
                                                   </ChildRow>
                                               ) : null}
                                           </div>
                                       ))}
                                       {omittedFiles > 0 ? (
-                                          <ChildRow>… {omittedFiles} more files</ChildRow>
+                                          <ChildRow>
+                                              {words.moreFiles({ count: omittedFiles })}
+                                          </ChildRow>
                                       ) : null}
                                   </>
                               );
@@ -1652,7 +1723,9 @@ function AgentToolActivity(props: {
                                               {line || "\u00a0"}
                                               {execOutput.omitted > 0 && index === headCount - 1 ? (
                                                   <div className="happy-agent-activity__output-elide">
-                                                      … +{execOutput.omitted} lines
+                                                      {words.omittedLines({
+                                                          count: execOutput.omitted,
+                                                      })}
                                                   </div>
                                               ) : null}
                                           </div>
@@ -1729,7 +1802,7 @@ function ArtifactTitleRow(props: {
     const view = references?.view(reference);
     const title =
         view === undefined || (view.type === "link" && view.reading === true)
-            ? presentation.title || "Untitled artifact"
+            ? presentation.title || t().conversation.activityRow.untitledArtifact
             : view.label;
     const glyph = <ArtifactTypeGlyph size={18} type={presentation.artifactType} />;
     return (
@@ -1797,7 +1870,9 @@ function AgentReasoningActivity(props: {
                     className="happy-agent-activity__verb"
                     data-happy-desktop-ui="agent-activity-verb"
                 >
-                    {props.streaming ? "Thinking" : "Thought"}
+                    {props.streaming
+                        ? t().conversation.activityRow.verb.thinking
+                        : t().conversation.activityRow.verb.thought}
                 </span>
                 <ScrollingText
                     className="happy-agent-activity__text"
@@ -1877,7 +1952,9 @@ function AgentBrief(props: {
                         }
                         type="button"
                     >
-                        {props.expanded ? "Hide full message" : "Show full message"}
+                        {props.expanded
+                            ? t().conversation.activityRow.hideFullMessage
+                            : t().conversation.activityRow.showFullMessage}
                         <Icon name={props.expanded ? "chevron-down" : "chevron-right"} size={12} />
                     </button>
                 </span>
@@ -1931,14 +2008,15 @@ function AgentMessageActivity(props: {
     /* A summed-up message names its sender on its line and shows the summary
        beneath it, with the whole message one click away there. */
     const brief = props.textShort !== undefined && hasBody ? props.textShort : undefined;
+    const words = t().conversation.activityRow;
     const verb =
         props.textShort === undefined || brief !== undefined
-            ? "Message"
+            ? words.verb.message
             : // A line that names its sender already says who it is from, and an
               // agent's note to itself has no one else to name.
               props.self || props.textShort.includes(props.agentId)
               ? null
-              : `${props.agentName ?? agentIdShort(props.agentId)} replied`;
+              : words.replied({ name: props.agentName ?? agentIdShort(props.agentId) });
     const opens = hasBody && brief === undefined;
     return (
         <div
@@ -1984,9 +2062,11 @@ function AgentMessageActivity(props: {
                 >
                     {props.textShort === undefined || brief !== undefined ? (
                         props.self ? (
-                            "to itself"
+                            words.toItself
                         ) : (
-                            `from ${props.agentName ?? agentIdShort(props.agentId)}`
+                            words.fromAgent({
+                                name: props.agentName ?? agentIdShort(props.agentId),
+                            })
                         )
                     ) : (
                         <AgentMessageExplanation
@@ -2130,11 +2210,12 @@ function AgentShellActivity(props: {
         props.onExpandedChange,
     );
     const failed = !props.running && (props.timedOut || (props.exitCode ?? 0) !== 0);
+    const words = t().conversation.activityRow;
     const status = props.running
-        ? "Running"
+        ? words.shellRunning
         : props.timedOut
-          ? "Timed out"
-          : `Exit ${props.exitCode ?? "?"}`;
+          ? words.shellTimedOut
+          : words.shellExit({ code: String(props.exitCode ?? "?") });
     const hasBody = props.output.trim().length > 0;
     return (
         <div
@@ -2169,7 +2250,7 @@ function AgentShellActivity(props: {
                     className="happy-agent-activity__verb"
                     data-happy-desktop-ui="agent-activity-verb"
                 >
-                    Bash
+                    {words.bash}
                 </span>
                 <ScrollingText
                     className="happy-agent-activity__text"

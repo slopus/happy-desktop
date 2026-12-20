@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { SURFACE_HEADER_HEIGHT } from "./InfoPanel";
 import { ScrollArea } from "./Scrollbar";
 import { Toolbar } from "./Toolbar";
+import { t } from "happy-desktop-i18n";
 export type AgentTracePanelStatus = "pending" | "running" | "complete" | "failed";
 export interface AgentTracePanelEntry {
     readonly id: string;
@@ -37,12 +38,15 @@ export interface AgentTracePanelProps {
     readonly closeLabel?: string;
 }
 type StatusBadge = { variant: BadgeVariant; label: string };
-const STATUS_BADGES: Record<AgentTracePanelStatus, StatusBadge> = {
-    pending: { variant: "neutral", label: "PENDING" },
-    running: { variant: "accent", label: "RUNNING" },
-    complete: { variant: "success", label: "COMPLETE" },
-    failed: { variant: "danger", label: "FAILED" },
-};
+function statusBadges(): Record<AgentTracePanelStatus, StatusBadge> {
+    const words = t().conversation.agentTrace;
+    return {
+        pending: { variant: "neutral", label: words.pending },
+        running: { variant: "accent", label: words.running },
+        complete: { variant: "success", label: words.complete },
+        failed: { variant: "danger", label: words.failed },
+    };
+}
 /**
  * HH:MM:SS in UTC via plain epoch math (no Intl, no local time zone), so the
  * same epoch renders one deterministic string in every engine and test run.
@@ -76,7 +80,7 @@ export function AgentTracePanel(props: AgentTracePanelProps) {
         "onClose",
         "closeLabel",
     ]);
-    const badge = () => STATUS_BADGES[local.status];
+    const badge = () => statusBadges()[local.status];
     return (
         <section
             className={["happy-agent-trace-panel", local.className].filter(Boolean).join(" ")}
@@ -99,7 +103,7 @@ export function AgentTracePanel(props: AgentTracePanelProps) {
                         />
                         {local.onClose ? (
                             <Button
-                                aria-label={local.closeLabel ?? "Close trace"}
+                                aria-label={local.closeLabel ?? t().conversation.agentTrace.close}
                                 icon="close"
                                 iconOnly
                                 onClick={() => local.onClose?.()}
@@ -121,7 +125,7 @@ export function AgentTracePanel(props: AgentTracePanelProps) {
                         data-happy-desktop-ui="agent-trace-panel-state"
                         data-state="loading"
                     >
-                        Loading activity…
+                        {t().conversation.agentTrace.loading}
                     </div>
                 ) : local.error !== undefined ? (
                     <div
@@ -137,7 +141,7 @@ export function AgentTracePanel(props: AgentTracePanelProps) {
                         data-happy-desktop-ui="agent-trace-panel-state"
                         data-state="empty"
                     >
-                        No activity yet
+                        {t().conversation.agentTrace.empty}
                     </div>
                 ) : (
                     <div

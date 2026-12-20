@@ -3,6 +3,7 @@ import { type CSSProperties, type HTMLAttributes } from "react";
 import { CodeBlock } from "./CodeBlock";
 import { compactCount, changeCountLabel } from "./countText";
 import { ScrollArea } from "./Scrollbar";
+import { t } from "happy-desktop-i18n";
 export type DiffLineKind = "add" | "del" | "context" | "meta";
 export type DiffLine = {
     kind: DiffLineKind;
@@ -91,7 +92,7 @@ export function DiffSnippet(props: DiffSnippetProps) {
                             className="happy-diff-snippet__tag"
                             data-happy-desktop-ui="diff-snippet-tag"
                         >
-                            New
+                            {t().conversation.diffSnippet.new}
                         </span>
                     ) : null}
                     {/* A side that changed nothing is left unsaid: "+0" is a

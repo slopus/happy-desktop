@@ -2,6 +2,7 @@ import { useCallback, type CSSProperties } from "react";
 import type { ComposerCommand } from "happy-desktop-state";
 import { Icon, type IconName } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
+import { t } from "happy-desktop-i18n";
 
 export type CommandPickerItem = {
     id: string;
@@ -43,7 +44,7 @@ export function CommandPicker(props: CommandPickerProps) {
     }, []);
     return (
         <div
-            aria-label={props.label ?? "Commands"}
+            aria-label={props.label ?? t().conversation.commandPicker.label}
             className={["happy-command-picker", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="command-picker"
             data-testid={props["data-testid"]}
@@ -65,7 +66,7 @@ export function CommandPicker(props: CommandPickerProps) {
                         className="happy-command-picker__header"
                         data-happy-desktop-ui="command-picker-header"
                     >
-                        {props.label ?? "Commands"}
+                        {props.label ?? t().conversation.commandPicker.label}
                     </div>
                     {props.items.map((item) => {
                         const active = item.id === props.activeId;
@@ -116,26 +117,30 @@ type CommandMeta = { description: string; icon: IconName };
  * How each Happy Agent session command reads in the picker. A command the composer offers
  * but this table does not know still appears, wearing its own label.
  */
-const COMMAND_META: Record<string, CommandMeta> = {
-    model: { description: "Choose the model and provider", icon: "spark" },
-    effort: { description: "Change the reasoning level", icon: "zap" },
-    permissions: { description: "Choose filesystem and shell access", icon: "shield" },
-    fast: { description: "Toggle fastest inference", icon: "zap" },
-    usage: { description: "Token usage for the session", icon: "clock" },
-    tasks: { description: "Show the session task list", icon: "tasks" },
-    agents: { description: "Monitor delegated subagents", icon: "users" },
-    goal: { description: "Show the persistent goal", icon: "star" },
-    ps: { description: "List running background terminals", icon: "terminal" },
-    compact: { description: "Summarize older messages to free context", icon: "filter" },
-    abort: { description: "Stop the current response", icon: "close" },
-};
+function commandMeta(): Record<string, CommandMeta> {
+    const words = t().conversation.commandPicker.command;
+    return {
+        model: { description: words.model, icon: "spark" },
+        effort: { description: words.effort, icon: "zap" },
+        permissions: { description: words.permissions, icon: "shield" },
+        fast: { description: words.fast, icon: "zap" },
+        usage: { description: words.usage, icon: "clock" },
+        tasks: { description: words.tasks, icon: "tasks" },
+        agents: { description: words.agents, icon: "users" },
+        goal: { description: words.goal, icon: "star" },
+        ps: { description: words.ps, icon: "terminal" },
+        compact: { description: words.compact, icon: "filter" },
+        abort: { description: words.abort, icon: "close" },
+    };
+}
 
 /** Presents the composer's supported commands as picker rows, in the order given. */
 export function commandPickerItems(
     commands: readonly ComposerCommand[],
 ): readonly CommandPickerItem[] {
+    const metas = commandMeta();
     return commands.map((command) => {
-        const meta = COMMAND_META[command.id];
+        const meta = metas[command.id];
         return {
             id: command.id,
             slash: command.label.startsWith("/") ? command.label : `/${command.id}`,

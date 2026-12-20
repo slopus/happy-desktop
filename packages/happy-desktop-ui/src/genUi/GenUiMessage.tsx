@@ -26,6 +26,7 @@ import {
 import type { GenUiActionType } from "./genUiRender";
 import { genUiMessageDocumentParse, genUiMessageLinkSafe } from "./genUiMessageDocument";
 import type { GenUiActionHandler } from "./GenUiRenderView";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Direct-message actions need no artifact authority; a `plugin` only opens its
@@ -80,7 +81,9 @@ export interface GenUiMessageForms {
 }
 
 /* What an open form says where it cannot be answered from this window. */
-const FORMS_UNSERVED = "This server can’t take answers from Happy yet.";
+function formsUnserved(): string {
+    return t().conversation.genUiMessage.formsUnserved;
+}
 const NO_OP = () => undefined;
 
 /** A card's form as the renderer takes it: the call's state, joined with this window's. */
@@ -100,8 +103,8 @@ function formHostOf(
         errorsUpdate: forms ? (errors) => forms.errorsUpdate(call, errors) : NO_OP,
         submit: forms
             ? (element, answers) => forms.submit(call, element, answers)
-            : () => Promise.reject(new Error(FORMS_UNSERVED)),
-        ...(forms ? {} : { unavailable: FORMS_UNSERVED }),
+            : () => Promise.reject(new Error(formsUnserved())),
+        ...(forms ? {} : { unavailable: formsUnserved() }),
     };
 }
 

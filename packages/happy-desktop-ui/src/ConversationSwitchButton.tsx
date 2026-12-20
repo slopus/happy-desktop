@@ -17,6 +17,7 @@ import {
     conversationFailureTargetLabel,
 } from "./conversationFailureText";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
+import { t } from "happy-desktop-i18n";
 
 export interface ConversationSwitchButtonProps {
     /**
@@ -166,7 +167,7 @@ export function ConversationSwitchButton(props: ConversationSwitchButtonProps) {
                 aria-controls={open ? menuId : undefined}
                 aria-expanded={open}
                 aria-haspopup="menu"
-                aria-label="Choose another account"
+                aria-label={t().conversation.switchButton.chooseAnother}
                 className="happy-conversation-switch__menu"
                 data-open={open ? "" : undefined}
                 iconOnly
@@ -187,7 +188,7 @@ export function ConversationSwitchButton(props: ConversationSwitchButtonProps) {
             {open ? (
                 <WindowOverlay>
                     <button
-                        aria-label="Close menu"
+                        aria-label={t().conversation.switchButton.closeMenu}
                         className="happy-conversation-switch__backdrop"
                         onClick={() => close(true)}
                         ref={escapeLayerRef("menu", () => close(true))}
@@ -206,7 +207,7 @@ export function ConversationSwitchButton(props: ConversationSwitchButtonProps) {
                         }}
                     >
                         <div
-                            aria-label="Switch to"
+                            aria-label={t().conversation.switchButton.switchTo}
                             className="happy-composer-model-control__popup happy-conversation-switch__popup"
                             data-happy-desktop-ui="conversation-switch-popup"
                             id={menuId}

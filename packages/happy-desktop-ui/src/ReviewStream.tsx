@@ -13,6 +13,7 @@ import { ReviewComment } from "./ReviewComment";
 import { SegmentedControl } from "./SegmentedControl";
 import { ReviewStreamFileActions } from "./ReviewStreamFileActions";
 import type { ChangedFileDiffCommentSide } from "./ChangedFileDiff";
+import { formatList, t } from "happy-desktop-i18n";
 
 /** One changed file, as the stream needs it: both sides and where it came from. */
 export type ReviewStreamFile = {
@@ -395,8 +396,8 @@ export function ReviewStream(props: ReviewStreamProps) {
     );
 
     const author = {
-        authorInitials: props.commentAuthorInitials ?? "Y",
-        authorName: props.commentAuthorName ?? "You",
+        authorInitials: props.commentAuthorInitials ?? t().conversation.reviewStream.youInitial,
+        authorName: props.commentAuthorName ?? t().conversation.reviewStream.you,
     };
 
     // Which file the reader is currently inside. A stream is one scroll through
@@ -649,7 +650,7 @@ export function ReviewStream(props: ReviewStreamProps) {
 
     return (
         <section
-            aria-label="Changes in this workspace"
+            aria-label={t().conversation.reviewStream.label}
             className={["happy-review-stream", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="review-stream"
             data-testid={props["data-testid"]}
@@ -662,20 +663,24 @@ export function ReviewStream(props: ReviewStreamProps) {
                             props.total ?? props.files.length,
                             props.files.length,
                         );
-                        const counted =
-                            total === 1 ? "1 changed file" : `${String(total)} changed files`;
+                        const counted = t().conversation.reviewStream.changedFiles({
+                            count: total,
+                        });
                         // One file at a time says which one, because the count
                         // on its own would read as a stream that lost the rest.
                         return props.singleFile === undefined
                             ? counted
-                            : `File ${String(props.singleFile.index)} of ${String(total)}`;
+                            : t().conversation.reviewStream.fileOf({
+                                  index: props.singleFile.index,
+                                  total,
+                              });
                     })()}
                 </span>
                 <span className="happy-review-stream__bar-end">
                     {props.singleFile === undefined ? null : (
                         <span className="happy-review-stream__steps">
                             <Button
-                                aria-label="Previous file"
+                                aria-label={t().conversation.reviewStream.previousFile}
                                 // The same chevron as the step forward, painted
                                 // the other way round: one step at both ends of
                                 // the change, the way the panel affordance is
@@ -690,7 +695,7 @@ export function ReviewStream(props: ReviewStreamProps) {
                                 variant="ghost"
                             />
                             <Button
-                                aria-label="Next file"
+                                aria-label={t().conversation.reviewStream.nextFile}
                                 data-testid="review-stream-next-file"
                                 disabled={
                                     props.singleFile.index >=
@@ -706,7 +711,7 @@ export function ReviewStream(props: ReviewStreamProps) {
                     )}
                     <span className="happy-review-stream__steps">
                         <Button
-                            aria-label="Previous change"
+                            aria-label={t().conversation.reviewStream.previousChange}
                             data-testid="review-stream-previous-change"
                             icon="chevron-up"
                             iconOnly
@@ -715,7 +720,7 @@ export function ReviewStream(props: ReviewStreamProps) {
                             variant="ghost"
                         />
                         <Button
-                            aria-label="Next change"
+                            aria-label={t().conversation.reviewStream.nextChange}
                             data-testid="review-stream-next-change"
                             icon="chevron-down"
                             iconOnly
@@ -726,7 +731,7 @@ export function ReviewStream(props: ReviewStreamProps) {
                     </span>
                     {readingPath === undefined ? null : (
                         <Button
-                            aria-label="Back to the top of this file"
+                            aria-label={t().conversation.reviewStream.backToTop}
                             data-testid="review-stream-reading-locate"
                             icon="locate"
                             iconOnly
@@ -744,7 +749,11 @@ export function ReviewStream(props: ReviewStreamProps) {
                     )}
                     {props.onFilesCollapsedSet === undefined ? null : (
                         <Button
-                            aria-label={allCollapsed ? "Open every file" : "Close every file"}
+                            aria-label={
+                                allCollapsed
+                                    ? t().conversation.reviewStream.openEvery
+                                    : t().conversation.reviewStream.closeEvery
+                            }
                             data-testid="review-stream-collapse-all"
                             icon={allCollapsed ? "unfold" : "fold"}
                             iconOnly
@@ -755,14 +764,14 @@ export function ReviewStream(props: ReviewStreamProps) {
                     )}
                     {props.onViewChange === undefined ? null : (
                         <SegmentedControl
-                            aria-label="How every diff in this review is drawn"
+                            aria-label={t().conversation.reviewStream.viewLabel}
                             data-testid="review-stream-view"
                             onChange={(value) =>
                                 props.onViewChange?.(value === "split" ? "split" : "unified")
                             }
                             segments={[
-                                { value: "unified", label: "Unified" },
-                                { value: "split", label: "Split" },
+                                { value: "unified", label: t().conversation.reviewStream.unified },
+                                { value: "split", label: t().conversation.reviewStream.split },
                             ]}
                             size="compact"
                             value={props.view === "split" ? "split" : "unified"}
@@ -775,7 +784,9 @@ export function ReviewStream(props: ReviewStreamProps) {
                             size="small"
                             variant="ghost"
                         >
-                            {props.wrap === true ? "Wrap" : "No wrap"}
+                            {props.wrap === true
+                                ? t().conversation.reviewStream.wrap
+                                : t().conversation.reviewStream.noWrap}
                         </Button>
                     )}
                 </span>
@@ -788,8 +799,7 @@ export function ReviewStream(props: ReviewStreamProps) {
                     icon="file-diff"
                     tone="info"
                 >
-                    This change is too large to read in one scroll, so its files are shown one at a
-                    time.
+                    {t().conversation.reviewStream.tooLarge}
                 </Banner>
             )}
 
@@ -800,15 +810,18 @@ export function ReviewStream(props: ReviewStreamProps) {
                     icon="alert"
                     {...(props.onFailuresRetry === undefined
                         ? {}
-                        : { action: { label: "Try again", onClick: props.onFailuresRetry } })}
-                    title={
-                        props.failures.length === 1
-                            ? "One file could not be read"
-                            : `${String(props.failures.length)} files could not be read`
-                    }
+                        : {
+                              action: {
+                                  label: t().conversation.reviewStream.tryAgain,
+                                  onClick: props.onFailuresRetry,
+                              },
+                          })}
+                    title={t().conversation.reviewStream.failures({
+                        count: props.failures.length,
+                    })}
                     tone="warning"
                 >
-                    {props.failures.join(", ")}
+                    {formatList(props.failures, { type: "unit", style: "short" })}
                 </Banner>
             )}
 

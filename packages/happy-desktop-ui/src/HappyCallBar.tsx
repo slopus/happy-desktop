@@ -6,6 +6,7 @@ import { Tooltip } from "./Tooltip";
 import { HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 import { gptLiveCallClockRun } from "./gptLiveCallMotion";
 import { initialsOf } from "./pages/surfaces/surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 /** Someone in the call, as its bar shows them. */
 export interface HappyCallPerson {
@@ -40,13 +41,6 @@ export interface HappyCallBarProps {
 /** How many faces the bar shows before it only counts the rest. */
 const FACES = 3;
 
-const STATE_WORDS = {
-    starting: "Joining…",
-    ringing: "Ringing…",
-    connecting: "Connecting…",
-    reconnecting: "Reconnecting…",
-} as const;
-
 /**
  * HappyCallBar — the window's Happy call, wherever the reader is: a one-row
  * card standing over the status bar, so the call has the sidebar's whole
@@ -73,7 +67,7 @@ export function HappyCallBar(props: HappyCallBarProps) {
                 />
             )
         ) : (
-            <span className="happy-call-bar__time">{STATE_WORDS[props.state]}</span>
+            <span className="happy-call-bar__time">{t().conversation.call.state[props.state]}</span>
         );
     const content = (
         <>
@@ -85,7 +79,11 @@ export function HappyCallBar(props: HappyCallBarProps) {
                             data-connected={person.connected ? "" : undefined}
                             data-speaking={person.speaking ? "" : undefined}
                             key={person.id}
-                            title={person.self ? `${person.name} (you)` : person.name}
+                            title={
+                                person.self
+                                    ? t().conversation.call.you({ name: person.name })
+                                    : person.name
+                            }
                         >
                             <Avatar
                                 initials={initialsOf(person.name)}
@@ -109,7 +107,7 @@ export function HappyCallBar(props: HappyCallBarProps) {
             </span>
         </>
     );
-    const label = `Call in ${props.title}, recorded`;
+    const label = t().conversation.call.callInRecorded({ title: props.title });
     return (
         <div
             className="happy-call-float happy-call-bar-card"
@@ -179,12 +177,13 @@ export interface HappyCallControlsProps {
 export function HappyCallControls(props: HappyCallControlsProps) {
     const unavailable = props.microphone === "unavailable";
     const muted = props.muted || unavailable;
+    const words = t().conversation.call;
     const muteLabel = unavailable
-        ? "Microphone unavailable. Try again"
+        ? words.micUnavailableRetry
         : props.muted
-          ? "Unmute microphone"
-          : "Mute microphone";
-    const leaveLabel = props.connecting ? "Cancel call" : "Leave call";
+          ? words.unmute
+          : words.mute;
+    const leaveLabel = props.connecting ? words.cancelCall : words.leaveCall;
     return (
         <>
             <Tooltip className="happy-gpt-live-slot" label={muteLabel}>

@@ -42,6 +42,7 @@ import {
 } from "./happyAgentCloudAccountName";
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
+import { formatPercent, t } from "happy-desktop-i18n";
 
 /**
  * The picker section a provider's model is listed in. A server that groups its
@@ -69,7 +70,9 @@ function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
         efforts: option.efforts.map((effort) => ({
             id: effort.level,
             label: effort.label,
-            ...(effort.level === "xhigh" ? { shortLabel: "Extra" } : {}),
+            ...(effort.level === "xhigh"
+                ? { shortLabel: t().conversation.modelControl.effortExtra }
+                : {}),
         })),
         effort: option.rememberedEffort ?? option.defaultEffort,
         ...(option.ultrafast ? { ultrafast: true } : {}),
@@ -94,8 +97,7 @@ function accountNoticeOf(
     )
         return {
             kind: "retired",
-            explanation:
-                "The AI provider Happy Cloud supplied for this chat is no longer available. Choose a model from a connected provider to continue.",
+            explanation: t().conversation.modelControl.retiredExplanation,
         };
     if (menus.currentAccount === "available" || ask === undefined) return undefined;
     const request: HappyAgentChiefOfStaffRequest = {
@@ -110,8 +112,8 @@ function accountNoticeOf(
         kind: "unavailable",
         explanation:
             menus.currentAccount === "disabled"
-                ? `The ${accountName} account is switched off, so nothing is sent to it.`
-                : `The ${accountName} account is no longer configured on this Happy Agent.`,
+                ? t().conversation.modelControl.disabledExplanation({ name: accountName })
+                : t().conversation.modelControl.missingExplanation({ name: accountName }),
         request: happyAgentChiefOfStaffRequestText(request),
         onAsk: () => ask(request),
     };
@@ -352,7 +354,7 @@ function usageWindow(
         usedPercent: window.usedPercent,
         ...(window.resetsAt === undefined
             ? {}
-            : { resets: `${lapsed ? "reset" : "resets"} ${localDayTime(window.resetsAt, now)}` }),
+            : { resets: windowResets(lapsed, localDayTime(window.resetsAt, now)) }),
         ...(window.capturedAt === undefined ? {} : { capturedAt: window.capturedAt }),
         ...(lapsed ? { lapsed: true } : blocking.includes(window) ? { blocking: true } : {}),
     };
@@ -422,9 +424,10 @@ export function happyAgentComposerModelUsageProject(
         const signedOut = entry.signIn === "signed_out";
         if (!hasPlan && !entry.refreshing && refreshError === undefined && !signedOut) continue;
         const blocking = hasPlan ? blockingWindows(reading) : [];
-        const week = hasPlan ? usageWindow("Week", reading.weekly, blocking, now) : undefined;
+        const words = t().conversation.modelControl;
+        const week = hasPlan ? usageWindow(words.week, reading.weekly, blocking, now) : undefined;
         const session = hasPlan
-            ? usageWindow("Session", reading.fiveHour, blocking, now)
+            ? usageWindow(words.session, reading.fiveHour, blocking, now)
             : undefined;
         const limit = hasPlan ? accountLimit(reading, blocking, now) : undefined;
         usage.set(entry.providerId, {
@@ -457,11 +460,16 @@ export interface HappyAgentComposerModelCloudUsage {
 const CLOUD_PICKER_WINDOWS: readonly {
     readonly id: HappyAgentCloudUsageWindowId;
     readonly kind: "week" | "session";
-    readonly label: string;
 }[] = [
-    { id: "weekly", kind: "week", label: "Week" },
-    { id: "fiveHour", kind: "session", label: "Session" },
+    { id: "weekly", kind: "week" },
+    { id: "fiveHour", kind: "session" },
 ];
+
+/** When a window starts over, or that it already has. */
+function windowResets(lapsed: boolean, time: string): string {
+    const words = t().conversation.modelControl;
+    return lapsed ? words.reset({ time }) : words.resets({ time });
+}
 
 /** Whether an account is counted in its pool: on, signed in, and read. */
 function cloudCounted(
@@ -483,13 +491,11 @@ function cloudAccountUsage(
         if (window === undefined) continue;
         const lapsed = window.resetsAt !== null && window.resetsAt <= now;
         windows[shown.kind] = {
-            label: shown.label,
+            label: t().conversation.modelControl[shown.kind],
             usedPercent: window.utilization,
             ...(window.resetsAt === null
                 ? {}
-                : {
-                      resets: `${lapsed ? "reset" : "resets"} ${localDayTime(window.resetsAt, now)}`,
-                  }),
+                : { resets: windowResets(lapsed, localDayTime(window.resetsAt, now)) }),
             ...(lapsed ? { lapsed: true } : {}),
         };
     }
@@ -548,7 +554,7 @@ export function happyAgentComposerModelCloudProject(
                     id: credential.id,
                     label:
                         happyAgentCloudAccountName(credential.label, credential.vendor) ??
-                        "Unlabeled",
+                        t().conversation.modelControl.unlabeled,
                     ...(kind ? { kind } : {}),
                 };
             }),
@@ -561,7 +567,10 @@ export function happyAgentComposerModelCloudProject(
         if (!pool) continue;
         pools.set(connection.id, {
             value: pool.utilization,
-            detail: `Pool: ${String(Math.round(pool.utilization))}% used · ${happyAgentCloudPoolDetail(pool)}`,
+            detail: t().conversation.modelControl.poolDetail({
+                percent: formatPercent(pool.utilization / 100),
+                detail: happyAgentCloudPoolDetail(pool),
+            }),
         });
         const counted = credentials.flatMap((credential) => {
             const read = reads.get(credential.id);
@@ -583,10 +592,14 @@ export function happyAgentComposerModelCloudProject(
                 ),
             );
             windows[shown.kind] = {
-                label: shown.label,
+                label: t().conversation.modelControl[shown.kind],
                 usedPercent: window.utilization,
                 ...(Number.isFinite(next)
-                    ? { resets: `next reset ${localDayTime(next, now)}` }
+                    ? {
+                          resets: t().conversation.modelControl.nextReset({
+                              time: localDayTime(next, now),
+                          }),
+                      }
                     : {}),
             };
         }

@@ -5,6 +5,7 @@ import { Badge, type BadgeVariant } from "./Badge";
 import { Button, type ButtonVariant } from "./Button";
 import { compactCount, changeCountLabel } from "./countText";
 import { Icon } from "./Icon";
+import { t } from "happy-desktop-i18n";
 export type AgentRunStatus = "queued" | "working" | "review" | "complete";
 export type AgentRunStep = {
     label: string;
@@ -43,18 +44,21 @@ export type AgentRunCardProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     run: AgentRun;
     style?: CSSProperties;
 };
-const statusBadges: Record<
+function statusBadges(): Record<
     AgentRunStatus,
     {
         label: string;
         variant: BadgeVariant;
     }
-> = {
-    complete: { label: "COMPLETED", variant: "success" },
-    queued: { label: "QUEUED", variant: "neutral" },
-    review: { label: "NEEDS REVIEW", variant: "success" },
-    working: { label: "RUNNING", variant: "warning" },
-};
+> {
+    const words = t().conversation.agentRunCard;
+    return {
+        complete: { label: words.completed, variant: "success" },
+        queued: { label: words.queued, variant: "neutral" },
+        review: { label: words.needsReview, variant: "success" },
+        working: { label: words.running, variant: "warning" },
+    };
+}
 function clampProgress(progress: number | undefined) {
     return Math.min(100, Math.max(0, progress ?? 0));
 }
@@ -70,13 +74,17 @@ export function AgentRunCard(props: AgentRunCardProps) {
         "run",
         "style",
     ]);
-    const badge = () => statusBadges[local.run.status];
+    const badge = () => statusBadges()[local.run.status];
     const detail = () => {
         const stats = local.run.stats;
         if (!stats) return "";
         return [
-            stats.files === undefined ? undefined : `${String(stats.files)} files`,
-            stats.steps === undefined ? undefined : `${String(stats.steps)} steps`,
+            stats.files === undefined
+                ? undefined
+                : t().conversation.agentRunCard.files({ count: stats.files }),
+            stats.steps === undefined
+                ? undefined
+                : t().conversation.agentRunCard.steps({ count: stats.steps }),
             stats.note,
         ]
             .filter(Boolean)
@@ -131,7 +139,7 @@ export function AgentRunCard(props: AgentRunCardProps) {
                         className="happy-agent-run-card__kind"
                         data-happy-desktop-ui="agent-run-card-kind"
                     >
-                        · run
+                        {t().conversation.agentRunCard.run}
                     </span>
                 </span>
                 {local.run.status === "complete" ? (
@@ -146,7 +154,11 @@ export function AgentRunCard(props: AgentRunCardProps) {
                 <Badge label={badge().label} variant={badge().variant} />
                 <button
                     aria-expanded={local.expanded ? "true" : "false"}
-                    aria-label={local.expanded ? "Collapse run details" : "Expand run details"}
+                    aria-label={
+                        local.expanded
+                            ? t().conversation.agentRunCard.collapse
+                            : t().conversation.agentRunCard.expand
+                    }
                     className="happy-agent-run-card__toggle"
                     data-happy-desktop-ui="agent-run-card-toggle"
                     onClick={() => local.onExpandedChange(!local.expanded)}

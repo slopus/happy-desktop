@@ -1,6 +1,7 @@
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties } from "react";
 import { TextField } from "./TextField";
+import { t } from "happy-desktop-i18n";
 export type EmojiItem = {
     id: string;
     char?: string;
@@ -125,7 +126,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
                     fullWidth
                     leadingIcon="search"
                     onValueChange={(value) => local.onQueryChange?.(value)}
-                    placeholder={local.searchPlaceholder ?? "Search emoji"}
+                    placeholder={local.searchPlaceholder ?? t().conversation.emojiPicker.search}
                     size="small"
                     type="search"
                     value={local.query ?? ""}
@@ -141,7 +142,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
                         className="happy-emoji-picker__label"
                         data-happy-desktop-ui="emoji-picker-recent-label"
                     >
-                        {local.recentLabel ?? "Recently used"}
+                        {local.recentLabel ?? t().conversation.emojiPicker.recent}
                     </div>
                     <div
                         className="happy-emoji-picker__grid"
@@ -164,7 +165,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
                         className="happy-emoji-picker__label"
                         data-happy-desktop-ui="emoji-picker-all-label"
                     >
-                        {local.allLabel ?? "All emoji"}
+                        {local.allLabel ?? t().conversation.emojiPicker.all}
                     </div>
                 ) : null}
                 {local.emoji.length > 0 ? (
@@ -188,7 +189,7 @@ export function EmojiPicker(props: EmojiPickerProps) {
                         className="happy-emoji-picker__empty"
                         data-happy-desktop-ui="emoji-picker-empty"
                     >
-                        {local.emptyLabel ?? "No emoji found"}
+                        {local.emptyLabel ?? t().conversation.emojiPicker.empty}
                     </div>
                 )}
             </section>

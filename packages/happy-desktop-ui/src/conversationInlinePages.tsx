@@ -9,6 +9,7 @@ import type { InlinePageProps } from "./InlinePage";
 import type { InlinePageGeometry } from "./inlinePageFit";
 import { ArtifactTypeGlyph } from "./pages/artifacts/artifactPresentation";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { t } from "happy-desktop-i18n";
 
 /**
  * What a transcript needs from its owner to show artifacts in a reply: the
@@ -62,12 +63,24 @@ export function conversationInlinePage(
         const open = pages.spaceOpen;
         if (!open) return undefined;
         const { space } = presentation;
-        const title = "title" in space ? space.title.trim() || "Untitled Space" : "Space";
-        const action = space.preview ? "Preview" : "Open";
+        const words = t().conversation.inlinePages;
+        const title = "title" in space ? space.title.trim() || words.untitledSpace : words.space;
+        const action = space.preview ? words.preview : words.open;
         const meta =
             "joined" in space
-                ? [space.joined === null ? "Membership" : space.joined ? "Joined" : "Left"]
-                : ["Space", `${space.preview ? "Draft" : "Published"} v${String(space.version)}`];
+                ? [
+                      space.joined === null
+                          ? words.membership
+                          : space.joined
+                            ? words.joined
+                            : words.left,
+                  ]
+                : [
+                      words.space,
+                      space.preview
+                          ? words.draftVersion({ version: String(space.version) })
+                          : words.publishedVersion({ version: String(space.version) }),
+                  ];
         const glyph = <Ionicon name="layers-outline" size={20} />;
         const geometry: InlinePageGeometry = {
             placement: "card",
@@ -84,7 +97,7 @@ export function conversationInlinePage(
                     glyph,
                     meta,
                     openLabel: action,
-                    openAriaLabel: `${action} ${title}`,
+                    openAriaLabel: words.actionTitle({ action, title }),
                     onOpen: () => open(space.spaceId, space.preview),
                     "data-testid": "conversation-inline-space",
                 },
@@ -109,7 +122,8 @@ export function conversationInlinePage(
             preview: thumbnail !== null,
             ...(entry.shownAlone ? { alone: true } : {}),
         };
-        const title = artifact?.title || presentation.title || "Untitled artifact";
+        const words = t().conversation.inlinePages;
+        const title = artifact?.title || presentation.title || words.untitledArtifact;
         // A call that recorded one version names it, and opens that version,
         // once it is no longer the latest; a call that follows the artifact
         // always opens its latest.
@@ -122,15 +136,15 @@ export function conversationInlinePage(
                 : undefined;
         const status = gone
             ? held?.type === "missing"
-                ? "Unavailable"
-                : "Deleted"
+                ? words.unavailable
+                : words.deleted
             : app
-              ? "App"
+              ? words.app
               : undefined;
         const meta = [
             happyAgentArtifactTypeLabel(type),
             ...(status === undefined ? [] : [status]),
-            ...(recorded === undefined ? [] : [`Opens version ${String(recorded)}`]),
+            ...(recorded === undefined ? [] : [words.opensVersion({ version: String(recorded) })]),
         ];
         const openSide = gone ? undefined : () => pages.artifactOpen(artifactId, recorded);
         const glyph = live ? (

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { HappyAgentActivityCard, type HappyAgentActivityCardProps } from "./HappyAgentActivityCard";
+import { t } from "happy-desktop-i18n";
 
 /** An activity in a group, open or completed, by its stable id. */
 export type HappyAgentActivityGroupCard = HappyAgentActivityCardProps & { readonly id: string };
@@ -40,7 +41,10 @@ function CardGroup(props: {
             className="happy-agent-activity-groups__group"
             data-happy-desktop-ui={`happy-agent-activity-groups-${props.part}`}
         >
-            <GroupHeading detail={`${String(props.cards.length)} open`} label={props.label} />
+            <GroupHeading
+                detail={t().conversation.activityGroups.open({ count: props.cards.length })}
+                label={props.label}
+            />
             <div className="happy-agent-activity-groups__cards">
                 {props.cards.map(({ id, ...card }) => (
                     <HappyAgentActivityCard key={id} {...card} />
@@ -64,21 +68,24 @@ export function HappyAgentActivityGroups(props: HappyAgentActivityGroupsProps) {
         props.history.length === 0
     )
         return null;
-    const finished = `${String(props.history.length)}${props.historyHasMore ? "+" : ""} finished`;
+    const words = t().conversation.activityGroups;
+    const finished = props.historyHasMore
+        ? words.finishedMore({ count: props.history.length })
+        : words.finished({ count: props.history.length });
     return (
         <div
             className="happy-agent-activity-groups"
             data-happy-desktop-ui="happy-agent-activity-groups"
         >
             {props.previews}
-            <CardGroup cards={props.own} label="This agent" part="own" />
-            <CardGroup cards={props.subagents} label="Subagents" part="subagents" />
+            <CardGroup cards={props.own} label={words.thisAgent} part="own" />
+            <CardGroup cards={props.subagents} label={words.subagents} part="subagents" />
             {props.history.length === 0 ? null : (
                 <section
                     className="happy-agent-activity-groups__group"
                     data-happy-desktop-ui="happy-agent-activity-groups-history"
                 >
-                    <GroupHeading detail={finished} label="History" />
+                    <GroupHeading detail={finished} label={words.history} />
                     <div className="happy-agent-activity-groups__cards">
                         {props.history.map(({ id, ...card }) => (
                             <HappyAgentActivityCard key={id} {...card} />
@@ -92,7 +99,7 @@ export function HappyAgentActivityGroups(props: HappyAgentActivityGroupsProps) {
                                 size="small"
                                 variant="ghost"
                             >
-                                Show older
+                                {words.showOlder}
                             </Button>
                         </div>
                     ) : null}

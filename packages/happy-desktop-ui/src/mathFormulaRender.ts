@@ -1,4 +1,5 @@
 import katex from "katex";
+import { t } from "happy-desktop-i18n";
 
 /**
  * One TeX formula, typeset by KaTeX, or the reason it could not be.
@@ -46,7 +47,7 @@ export function mathFormulaRender(source: string, display: boolean): MathFormula
     } catch (error) {
         value = {
             kind: "failed",
-            message: error instanceof Error ? error.message : "This formula could not be typeset.",
+            message: error instanceof Error ? error.message : t().conversation.math.failed,
         };
     }
     if (renders.size >= RENDER_CAPACITY) renders.delete(renders.keys().next().value!);

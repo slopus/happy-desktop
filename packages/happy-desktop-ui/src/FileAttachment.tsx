@@ -1,6 +1,7 @@
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type MouseEvent } from "react";
 import { Icon, type IconName } from "./Icon";
+import { t } from "happy-desktop-i18n";
 export type FileAttachmentKind = "file" | "photo" | "video" | "gif" | "audio" | "archive";
 export type FileAttachmentVariant = "compact" | "chat";
 export type FileAttachmentProps = {
@@ -60,14 +61,7 @@ export function FileAttachment(props: FileAttachmentProps) {
     const typeLabel = () => {
         const extension = local.name.match(/\.([a-z0-9]{1,8})$/i)?.[1];
         if (extension) return extension.toUpperCase();
-        return {
-            archive: "Archive",
-            audio: "Audio",
-            file: "File",
-            gif: "GIF",
-            photo: "Image",
-            video: "Video",
-        }[kind()];
+        return t().conversation.fileAttachment.kind[kind()];
     };
     const tile = (size: 16 | 20) => (
         <span className="happy-file-attachment__icon" data-happy-desktop-ui="file-attachment-icon">
@@ -131,7 +125,7 @@ export function FileAttachment(props: FileAttachmentProps) {
                     </span>
                     {local.onOpen ? (
                         <span className="happy-file-attachment__meta-hover">
-                            Download {typeLabel()}
+                            {t().conversation.fileAttachment.download({ type: typeLabel() })}
                         </span>
                     ) : null}
                 </span>
@@ -152,7 +146,10 @@ export function FileAttachment(props: FileAttachmentProps) {
     return local.onOpen ? (
         ((onOpen) => (
             <button
-                aria-label={local["aria-label"] ?? `Open ${local.name}`}
+                aria-label={
+                    local["aria-label"] ??
+                    t().conversation.fileAttachment.open({ name: local.name })
+                }
                 className={className}
                 data-actions-visible={local.actionsVisible ? "" : undefined}
                 data-kind={kind()}

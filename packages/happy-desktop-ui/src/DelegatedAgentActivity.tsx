@@ -4,6 +4,7 @@ import { elapsedTimeFormat } from "./elapsedTimeFormat";
 import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
 import { usePeekLink } from "./peekLinks";
+import { formatList, formatLocale, t } from "happy-desktop-i18n";
 
 export type DelegatedAgentActivityProps = {
     child: DelegatedAgentSummary;
@@ -25,19 +26,6 @@ export type DelegatedAgentActivityProps = {
     style?: CSSProperties;
 };
 
-const STATUS_LABELS: Record<DelegatedAgentSummary["status"], string> = {
-    idle: "Idle",
-    queued: "Queued",
-    running: "Running",
-    completed: "Completed",
-    aborted: "Stopped",
-    suspended: "Suspended",
-    error: "Failed",
-    archived: "Closed",
-};
-
-const TOKENS = new Intl.NumberFormat("en-US");
-
 function taskLabel(child: DelegatedAgentSummary): string {
     return child.taskName ?? child.description;
 }
@@ -54,7 +42,7 @@ function childElapsed(child: DelegatedAgentSummary, now: number | undefined): nu
 
 /** Compact visible state label used in the row's facts line. */
 function statusLabel(status: DelegatedAgentSummary["status"]): string {
-    return STATUS_LABELS[status].toLocaleLowerCase("en-US");
+    return t().conversation.delegatedAgent.status[status].toLocaleLowerCase(formatLocale());
 }
 
 /**
@@ -67,9 +55,10 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
     const child = props.child;
     const preparing = child.status === "idle" || child.status === "queued";
     const elapsed = childElapsed(child, props.now);
+    const words = t().conversation.delegatedAgent;
     const status =
         child.status === "completed"
-            ? (props.completedLabel ?? STATUS_LABELS.completed).toLocaleLowerCase("en-US")
+            ? (props.completedLabel ?? words.status.completed).toLocaleLowerCase(formatLocale())
             : statusLabel(child.status);
     const label = taskLabel(child);
     // The child's chat peeks where the host peeks, from the transcript and
@@ -81,14 +70,17 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
     );
     const className = ["happy-delegated-agent", props.className].filter(Boolean).join(" ");
     const accessibleFacts = [
-        `model ${child.modelId}`,
+        words.model({ model: child.modelId }),
         child.status === "completed"
-            ? (props.completedLabel ?? STATUS_LABELS.completed)
-            : STATUS_LABELS[child.status],
+            ? (props.completedLabel ?? words.status.completed)
+            : words.status[child.status],
         ...(elapsed === undefined ? [] : [elapsedTimeFormat(elapsed)]),
-        ...(child.totalTokens === undefined ? [] : [`${TOKENS.format(child.totalTokens)} tokens`]),
+        ...(child.totalTokens === undefined ? [] : [words.tokens({ count: child.totalTokens })]),
     ];
-    const accessibleLabel = `${props.onSelect ? "Open delegated task" : "Delegated task"} ${label}, ${accessibleFacts.join(", ")}`;
+    const facts = formatList(accessibleFacts, { type: "unit", style: "short" });
+    const accessibleLabel = props.onSelect
+        ? words.openLabel({ task: label, facts })
+        : words.label({ task: label, facts });
     // In a panel listing the glyph is drawn at the size of its neighbours' marks.
     const glyphSize = props.placement === "panel" ? 16 : 12;
     const rowContent = (
@@ -101,7 +93,7 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
                 {preparing ? (
                     <Spinner
                         frame={props.spinnerFrame}
-                        label={`Preparing ${label}`}
+                        label={words.preparing({ task: label })}
                         size={glyphSize}
                         tone="muted"
                         variant="circle"
@@ -112,7 +104,7 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
             </span>
             <span className="happy-delegated-agent__content">
                 <span className="happy-delegated-agent__primary">
-                    <span className="happy-delegated-agent__verb">Agent</span>
+                    <span className="happy-delegated-agent__verb">{words.agent}</span>
                     <span className="happy-delegated-agent__arguments">
                         <span className="happy-delegated-agent__task">{label}</span>
                         <span aria-hidden="true">·</span>
@@ -130,7 +122,7 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
                     {child.totalTokens === undefined ? null : (
                         <>
                             <span aria-hidden="true">·</span>
-                            <span>{TOKENS.format(child.totalTokens)} tokens</span>
+                            <span>{words.tokens({ count: child.totalTokens })}</span>
                         </>
                     )}
                 </span>

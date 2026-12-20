@@ -1,7 +1,11 @@
 import { happyReferencePlaceholder, type ConversationMessageProjection } from "happy-desktop-state";
 import type { MessageReferences } from "./messageReferences";
+import { formatTime, t } from "happy-desktop-i18n";
 
-export const CONVERSATION_DELETED_MESSAGE = "This message was deleted";
+/** What a deleted message shows in its place. */
+export function conversationDeletedMessage(): string {
+    return t().conversation.messagePresentation.deleted;
+}
 
 /**
  * The text a message shows. The message keeps its whitespace as sent; leading
@@ -12,15 +16,15 @@ export function conversationMessageText(message: ConversationMessageProjection):
     return message.text.trim();
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-
 export function conversationMessageTime(
     message: ConversationMessageProjection,
 ): string | undefined {
     const date = new Date(message.createdAt);
     if (!Number.isFinite(date.getTime())) return undefined;
-    const time = timeFormat.format(date);
-    return message.edited && !message.deleted ? `(edited) ${time}` : time;
+    const time = formatTime(date, { hour: "numeric", minute: "2-digit" });
+    return message.edited && !message.deleted
+        ? t().conversation.messagePresentation.edited({ time })
+        : time;
 }
 
 /** A rich-text link is not necessarily a mention. Both layout and paint resolve the same tags. */

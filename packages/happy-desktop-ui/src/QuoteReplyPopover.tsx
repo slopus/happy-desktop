@@ -8,6 +8,7 @@ import {
 } from "./quoteOverlayPlacement";
 import { Octicon } from "./vectorIcons/VectorIcon";
 import { WindowOverlay } from "./WindowOverlay";
+import { t } from "happy-desktop-i18n";
 
 export type QuoteReplyPopoverProps = {
     /** The passage, or the quote row, the popover opens beside, in viewport pixels. */
@@ -98,7 +99,11 @@ export function QuoteReplyPopover(props: QuoteReplyPopoverProps) {
     return (
         <WindowOverlay>
             <div
-                aria-label={props.mode === "add" ? "Reply to quote" : "Edit quote"}
+                aria-label={
+                    props.mode === "add"
+                        ? t().conversation.quoteReply.replyToQuote
+                        : t().conversation.quoteReply.editQuote
+                }
                 className="happy-quote-reply"
                 data-happy-desktop-ui="quote-reply-popover"
                 data-happy-quote-overlay=""
@@ -137,7 +142,7 @@ export function QuoteReplyPopover(props: QuoteReplyPopoverProps) {
                 ) : null}
                 <div className="happy-quote-reply__field" data-happy-desktop-ui="quote-reply-field">
                     <textarea
-                        aria-label="Reply"
+                        aria-label={t().conversation.quoteReply.reply}
                         className="happy-quote-reply__textarea"
                         defaultValue={initial}
                         onInput={(event) => {
@@ -157,13 +162,13 @@ export function QuoteReplyPopover(props: QuoteReplyPopoverProps) {
                             event.preventDefault();
                             submit();
                         }}
-                        placeholder="Add an optional reply…"
+                        placeholder={t().conversation.quoteReply.placeholder}
                         ref={fieldRef}
                         rows={1}
                     />
                     {props.mode === "add" ? (
                         <Button onClick={submit} size="small" variant="primary">
-                            Quote
+                            {t().conversation.quoteReply.quote}
                         </Button>
                     ) : null}
                 </div>
@@ -189,7 +194,7 @@ export function QuoteReplyPopover(props: QuoteReplyPopoverProps) {
                                     size="small"
                                     variant="ghost"
                                 >
-                                    Show in chat
+                                    {t().conversation.quoteReply.showInChat}
                                 </Button>
                             ) : null}
                             {props.onDelete ? (
@@ -199,16 +204,16 @@ export function QuoteReplyPopover(props: QuoteReplyPopoverProps) {
                                     size="small"
                                     variant="ghost"
                                 >
-                                    Delete
+                                    {t().common.action.delete}
                                 </Button>
                             ) : null}
                         </div>
                         <div className="happy-quote-reply__action-group">
                             <Button onClick={props.onCancel} size="small" variant="ghost">
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button onClick={submit} size="small" variant="primary">
-                                Save
+                                {t().common.action.save}
                             </Button>
                         </div>
                     </div>

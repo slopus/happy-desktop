@@ -14,6 +14,7 @@ import { ScrollArea } from "./Scrollbar";
 import { Tooltip } from "./Tooltip";
 import { UsageRing, usageRingTone } from "./UsageRing";
 import { Octicon } from "./vectorIcons/VectorIcon";
+import { formatDate, formatPercent, formatTime, t } from "happy-desktop-i18n";
 
 export type ComposerModelEffort = {
     id: string;
@@ -469,7 +470,11 @@ function Check() {
 /** The lightning beside a model the account can run Ultrafast. */
 function Ultrafast() {
     return (
-        <span aria-label="Ultrafast" className="happy-composer-model-control__speed" role="img">
+        <span
+            aria-label={t().conversation.modelControl.ultrafast}
+            className="happy-composer-model-control__speed"
+            role="img"
+        >
             <Icon name="zap" size={12} />
         </span>
     );
@@ -514,8 +519,6 @@ function usageLeft(window: ComposerModelUsageWindow) {
 /** Which of an account's windows a reading is, by the field it came from. */
 type UsageWindowKind = "week" | "session";
 
-const USAGE_WINDOW_NAMES: Record<UsageWindowKind, string> = { week: "Weekly", session: "Session" };
-
 /**
  * The one window an account warns about, on the closed pill and on its
  * service's header alike: the week when it is low, otherwise the session, and
@@ -526,6 +529,7 @@ function usageWarning(usage: ComposerModelAccountUsage | undefined) {
     // A spent account whose reset passed unread is not counted on: its window
     // warns with the empty ring of a number not known, never as having room.
     const limit = usage?.limit;
+    const words = t().conversation.modelControl;
     if (limit?.state === "unconfirmed") {
         const kind = usage?.week?.lapsed ? "week" : usage?.session?.lapsed ? "session" : undefined;
         const window = kind === undefined ? undefined : usage?.[kind];
@@ -535,7 +539,7 @@ function usageWarning(usage: ComposerModelAccountUsage | undefined) {
                 window,
                 left: undefined,
                 tone: "ample" as const,
-                label: `${USAGE_WINDOW_NAMES[kind]} limit reset ${limit.reset} · not confirmed yet`,
+                label: words.limitResetUnconfirmed({ kind, reset: limit.reset }),
             };
     }
     const candidates = (["week", "session"] as const).flatMap((kind) => {
@@ -548,14 +552,15 @@ function usageWarning(usage: ComposerModelAccountUsage | undefined) {
     });
     const warning = candidates[0];
     if (warning === undefined) return undefined;
-    const name = `${USAGE_WINDOW_NAMES[warning.kind]} limit`;
-    const resets = warning.window.resets ? ` · ${warning.window.resets}` : "";
+    const name = words.limitName({ kind: warning.kind });
+    const text =
+        warning.window.blocking === true
+            ? words.limitReached({ name })
+            : words.limitLeft({ name, percent: formatPercent(warning.left / 100) });
+    const resets = warning.window.resets;
     return {
         ...warning,
-        label:
-            warning.window.blocking === true
-                ? `${name} reached${resets}`
-                : `${name} · ${String(warning.left)}% left${resets}`,
+        label: resets ? words.withResets({ text, resets }) : text,
     };
 }
 
@@ -569,8 +574,8 @@ function usageWarning(usage: ComposerModelAccountUsage | undefined) {
 function UsageGauge(props: {
     window: ComposerModelUsageWindow;
     blocked: boolean;
-    /** What follows the number, such as "% left". */
-    unit: string;
+    /** The number as it reads, such as "62% left". */
+    text(left: number): string;
     /** The number is not current, whatever the window says. */
     unknown?: boolean;
     title?: string;
@@ -587,7 +592,7 @@ function UsageGauge(props: {
             title={props.title}
         >
             <span className="happy-composer-model-control__usage-value">
-                {unknown ? "—" : `${String(left)}${props.unit}`}
+                {unknown ? "—" : props.text(left)}
             </span>
             <UsageRing left={unknown ? undefined : left} tone={tone} />
         </span>
@@ -604,13 +609,14 @@ function UsageGauge(props: {
  */
 export function ComposerModelAccountGauge(props: { usage: ComposerModelAccountUsage | undefined }) {
     const usage = props.usage;
+    const words = t().conversation.modelControl;
     if (usage?.signedOut)
         return (
             <span
                 className="happy-composer-model-control__signed-out"
                 data-happy-desktop-ui="composer-model-control-signed-out"
             >
-                Signed out
+                {words.signedOut}
             </span>
         );
     if (usage?.paused)
@@ -619,7 +625,7 @@ export function ComposerModelAccountGauge(props: { usage: ComposerModelAccountUs
                 className="happy-composer-model-control__paused"
                 data-happy-desktop-ui="composer-model-control-paused"
             >
-                Paused
+                {words.paused}
             </span>
         );
     const window = usage?.week ?? usage?.session;
@@ -631,13 +637,16 @@ export function ComposerModelAccountGauge(props: { usage: ComposerModelAccountUs
             blocked={usage.limit?.state === "blocked"}
             title={
                 unconfirmed
-                    ? "Limit reset, not confirmed yet"
+                    ? words.limitResetNotConfirmed
                     : window.lapsed
-                      ? `${window.label}: started over, not read since`
-                      : `${window.label}: ${String(usageLeft(window))}% left`
+                      ? words.windowStartedOver({ window: window.label })
+                      : words.windowLeft({
+                            window: window.label,
+                            percent: formatPercent(usageLeft(window) / 100),
+                        })
             }
             // The week goes unsaid, as it nearly always is; a session alone is named.
-            unit={usage.week ? "%" : "% session"}
+            text={usage.week ? percentText : percentSessionText}
             unknown={unconfirmed}
             window={window}
         />
@@ -743,7 +752,7 @@ export function ComposerModelAccountUsageDetails(props: {
                     className="happy-composer-model-control__usage-unknown"
                     data-happy-desktop-ui="composer-model-control-usage-unknown"
                 >
-                    Usage unknown
+                    {t().conversation.modelControl.usageUnknown}
                 </span>
             )}
             {usage && props.now !== undefined ? (
@@ -798,7 +807,7 @@ function UsageLine(props: { window: ComposerModelUsageWindow; primary?: boolean 
         >
             <span className="happy-composer-model-control__usage-label">{window.label}</span>
             <span className="happy-composer-model-control__usage-resets">{window.resets}</span>
-            <UsageGauge blocked={window.blocking === true} unit="% left" window={window} />
+            <UsageGauge blocked={window.blocking === true} text={percentLeftText} window={window} />
         </div>
     );
 }
@@ -821,7 +830,7 @@ function HeaderUsage(props: { usage: ComposerModelAccountUsage | undefined }) {
             <Tooltip label={warning.label} placement="bottom">
                 <UsageGauge
                     blocked={warning.window.blocking === true}
-                    unit={warning.kind === "week" ? "%" : "% session"}
+                    text={warning.kind === "week" ? percentText : percentSessionText}
                     window={warning.window}
                 />
             </Tooltip>
@@ -832,21 +841,39 @@ function HeaderUsage(props: { usage: ComposerModelAccountUsage | undefined }) {
 /** A reading this much older than its account's newest window says when it is from. */
 const USAGE_WINDOW_STALE_MS = 10 * 60_000;
 
+/** A gauge's number alone: "62%". */
+function percentText(left: number) {
+    return formatPercent(left / 100);
+}
+
+/** A session's number, named: "62% session". */
+function percentSessionText(left: number) {
+    return t().conversation.modelControl.percentSession({ percent: formatPercent(left / 100) });
+}
+
+/** A window's number under the account list: "62% left". */
+function percentLeftText(left: number) {
+    return t().conversation.modelControl.percentLeft({ percent: formatPercent(left / 100) });
+}
+
 function clockTime(at: number, now: number) {
-    const date = new Date(at);
-    const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const time = formatTime(at);
     return now - at < 20 * 60 * 60_000
         ? time
-        : `${date.toLocaleDateString([], { weekday: "short" })} ${time}`;
+        : t().conversation.modelControl.dayTime({
+              day: formatDate(at, { weekday: "short" }),
+              time,
+          });
 }
 
 function usageAge(at: number, now: number) {
+    const words = t().conversation.modelControl;
     const minutes = Math.floor((now - at) / 60_000);
-    if (minutes < 1) return "just now";
-    if (minutes < 60) return `${String(minutes)} min ago`;
+    if (minutes < 1) return words.justNow;
+    if (minutes < 60) return words.minutesAgo({ count: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 20) return `${String(hours)} hr ago`;
-    return `at ${clockTime(at, now)}`;
+    if (hours < 20) return words.hoursAgo({ count: hours });
+    return words.atTime({ time: clockTime(at, now) });
 }
 
 /** The caption's lines, or `undefined` when it has nothing to say. */
@@ -862,18 +889,19 @@ function usageFreshnessLines(usage: ComposerModelAccountUsage, now: number) {
         (window) =>
             window.capturedAt !== undefined && newest - window.capturedAt > USAGE_WINDOW_STALE_MS,
     );
+    const words = t().conversation.modelControl;
     const updated = usage.refreshing
-        ? "Updating…"
+        ? words.updating
         : usage.refreshError !== undefined
           ? usage.updatedAt === undefined
-              ? "Couldn't refresh"
-              : `Updated ${clockTime(usage.updatedAt, now)} · couldn't refresh`
+              ? words.couldNotRefresh
+              : words.updatedCouldNotRefresh({ time: clockTime(usage.updatedAt, now) })
           : usage.updatedAt === undefined
             ? undefined
-            : `Updated ${usageAge(usage.updatedAt, now)}`;
+            : words.updated({ age: usageAge(usage.updatedAt, now) });
     const retry =
         !usage.refreshing && usage.retryAt !== undefined && usage.retryAt > now
-            ? `Next check ${clockTime(usage.retryAt, now)}`
+            ? words.nextCheck({ time: clockTime(usage.retryAt, now) })
             : undefined;
     if (
         updated === undefined &&
@@ -895,8 +923,9 @@ function usageFreshnessLines(usage: ComposerModelAccountUsage, now: number) {
 
 /** The line a spent account leads its caption with: when it lifts, or that it lifted unconfirmed. */
 function limitText(limit: ComposerModelAccountLimit) {
-    if (limit.state === "unconfirmed") return `Reset ${limit.reset} · not confirmed yet`;
-    return limit.resets ? `Limit resets ${limit.resets}` : "Limit reached";
+    const words = t().conversation.modelControl;
+    if (limit.state === "unconfirmed") return words.resetNotConfirmed({ reset: limit.reset });
+    return limit.resets ? words.limitResets({ resets: limit.resets }) : words.limitReachedPlain;
 }
 
 /**
@@ -923,7 +952,7 @@ function UsageFreshness(props: { usage: ComposerModelAccountUsage; now: number }
                     className="happy-composer-model-control__usage-limit"
                     data-happy-desktop-ui="composer-model-control-usage-signed-out"
                 >
-                    Signed out
+                    {t().conversation.modelControl.signedOut}
                 </span>
             ) : usage.paused ? (
                 <span
@@ -931,7 +960,7 @@ function UsageFreshness(props: { usage: ComposerModelAccountUsage; now: number }
                     data-happy-desktop-ui="composer-model-control-usage-paused"
                     data-state="paused"
                 >
-                    Paused
+                    {t().conversation.modelControl.paused}
                 </span>
             ) : usage.limit ? (
                 <span
@@ -966,7 +995,10 @@ function UsageFreshness(props: { usage: ComposerModelAccountUsage; now: number }
                     data-happy-desktop-ui="composer-model-control-usage-window-age"
                     key={window.label}
                 >
-                    {`${window.label} as of ${clockTime(window.capturedAt ?? 0, now)}`}
+                    {t().conversation.modelControl.windowAsOf({
+                        window: window.label,
+                        time: clockTime(window.capturedAt ?? 0, now),
+                    })}
                 </span>
             ))}
         </div>
@@ -988,16 +1020,19 @@ function AccountsRecheck(props: { reading: boolean; onRecheck(): Promise<void> }
         pending: false,
     });
     const busy = request.pending || props.reading;
+    const words = t().conversation.modelControl;
     return (
         <>
             <div
                 className="happy-composer-model-control__service-header happy-composer-model-control__recheck"
                 data-happy-desktop-ui="composer-model-control-accounts-recheck"
             >
-                <span className="happy-composer-model-control__service-name">All accounts</span>
+                <span className="happy-composer-model-control__service-name">
+                    {words.allAccounts}
+                </span>
                 <Button
                     aria-busy={busy}
-                    aria-label="Re-check all accounts"
+                    aria-label={words.recheckAll}
                     className="happy-composer-model-control__recheck-button"
                     data-busy={busy ? "" : undefined}
                     data-menu-item="account"
@@ -1010,12 +1045,12 @@ function AccountsRecheck(props: { reading: boolean; onRecheck(): Promise<void> }
                             (error: unknown) =>
                                 setRequest({
                                     pending: false,
-                                    error: failureMessage(error, "Could not re-check accounts."),
+                                    error: failureMessage(error, words.recheckFailed),
                                 }),
                         );
                     }}
                     size="small"
-                    title="Re-check all accounts"
+                    title={words.recheckAll}
                     variant="ghost"
                 >
                     <Octicon name="sync" size={14} />
@@ -1044,11 +1079,12 @@ function AccountNotice(props: {
     const notice = props.notice;
     const [open, setOpen] = useState(props.open ?? false);
     const [ask, setAsk] = useState<{ pending: boolean; error?: string }>({ pending: false });
+    const words = t().conversation.modelControl;
     if (notice.kind === "hidden")
         return (
-            <Tooltip label="Hidden account" open={props.open}>
+            <Tooltip label={words.hiddenAccount} open={props.open}>
                 <span
-                    aria-label="Hidden account"
+                    aria-label={words.hiddenAccount}
                     className="happy-composer-model-control__notice"
                     data-happy-desktop-ui="composer-model-control-notice"
                     data-kind="hidden"
@@ -1059,8 +1095,7 @@ function AccountNotice(props: {
             </Tooltip>
         );
     const onAsk = notice.kind === "unavailable" ? notice.onAsk : undefined;
-    const label =
-        notice.kind === "retired" ? "Provider no longer available" : "Account unavailable";
+    const label = notice.kind === "retired" ? words.providerRetired : words.accountUnavailable;
     return (
         <div
             className="happy-composer-model-control__notice-anchor"
@@ -1129,7 +1164,9 @@ function AccountNotice(props: {
                                                         pending: false,
                                                         error: failureMessage(
                                                             error,
-                                                            `Could not ask ${props.chiefOfStaffName}.`,
+                                                            words.askFailed({
+                                                                name: props.chiefOfStaffName,
+                                                            }),
                                                         ),
                                                     }),
                                             );
@@ -1137,7 +1174,7 @@ function AccountNotice(props: {
                                         size="small"
                                         variant="primary"
                                     >
-                                        Ask {props.chiefOfStaffName}
+                                        {words.ask({ name: props.chiefOfStaffName })}
                                     </Button>
                                     {ask.error ? (
                                         <span
@@ -1268,8 +1305,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const [manage, setManage] = useState<{ pending: boolean; error?: string }>({
         pending: false,
     });
+    const words = t().conversation.modelControl;
     const modelLabel = !hasModels
-        ? "Models not configured"
+        ? words.modelsNotConfigured
         : (selectedModel?.label ?? selection?.model ?? "");
     const effortCurrent = selectedRow ? effortIndex(selectedRow) : -1;
     const effortLabel = selectedRow?.model.efforts[effortCurrent]?.label;
@@ -1449,7 +1487,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     );
     /** An account says that it is one: the service's own is its default, any other is its id. */
     const accountName = (account: ComposerModelAccount) =>
-        account.default ? "Default account" : account.label;
+        account.default ? words.defaultAccount : account.label;
     /** The pool behind a service's current account: the service's own, or as the usage feed reads it. */
     const poolOf = (service: ComposerModelService) =>
         service.pool ?? liveUsage?.pools?.get(accountOf(service));
@@ -1493,13 +1531,16 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const accountSummary = (service: ComposerModelService) => {
         const account = service.accounts.find((candidate) => candidate.id === accountOf(service));
         if (account === undefined) return accountOf(service);
-        return account.default ? "default account" : account.label;
+        return account.default ? words.defaultAccountLower : account.label;
     };
     /** What the header's button is called: its account, then the window it warns of. */
     const headerLabel = (service: ComposerModelService) => {
         const warning = usageWarning(liveUsage?.accounts.get(accountOf(service)));
-        const account = `${service.label} account: ${accountSummary(service)}`;
-        return warning ? `${account}, ${warning.label}` : account;
+        const account = words.serviceAccount({
+            service: service.label,
+            account: accountSummary(service),
+        });
+        return warning ? words.headerLabelWarning({ account, warning: warning.label }) : account;
     };
 
     const renderRow = (row: Row) => (
@@ -1622,7 +1663,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         const pinned = pinnedOf(service);
         return (
             <div
-                aria-label={`${service.label} account`}
+                aria-label={words.serviceAccountMenu({ service: service.label })}
                 className="happy-composer-model-control__popup happy-composer-model-control__accounts"
                 data-happy-desktop-ui="composer-model-control-accounts"
                 data-popup=""
@@ -1638,7 +1679,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                             className="happy-composer-model-control__routed-note"
                             data-happy-desktop-ui="composer-model-control-routed-note"
                         >
-                            Falls back to another account if refused
+                            {words.fallsBack}
                         </span>
                     ) : null}
                     {service.accounts.map((account) => {
@@ -1660,7 +1701,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                     >
                                         <span className="happy-composer-model-control__option-main">
                                             <span className="happy-composer-model-control__name">
-                                                Any account
+                                                {words.anyAccount}
                                             </span>
                                             {current && pinned === undefined ? <Check /> : null}
                                         </span>
@@ -1705,7 +1746,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                 )}
                                 {membersOf(account).length === 0 ? null : (
                                     <div
-                                        aria-label={`${accountName(account)} accounts`}
+                                        aria-label={words.poolAccounts({
+                                            name: accountName(account),
+                                        })}
                                         className="happy-composer-model-control__members"
                                         data-happy-desktop-ui="composer-model-control-members"
                                         role="group"
@@ -1736,7 +1779,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                             ? {
                                   title:
                                       shownMember === undefined
-                                          ? "Any account · all accounts, on average"
+                                          ? words.anyAccountAverage
                                           : shownMember.label,
                               }
                             : {})}
@@ -1756,7 +1799,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const accountsService = props.services.find((service) => service.id === accounts);
     const renderEfforts = (row: Row) => (
         <div
-            aria-label="Select effort"
+            aria-label={words.selectEffort}
             className="happy-composer-model-control__list-panel happy-composer-model-control__efforts"
             data-happy-desktop-ui="composer-model-control-efforts"
             ref={placeList}
@@ -1813,7 +1856,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         >
             {props.accountNotice ? (
                 <AccountNotice
-                    chiefOfStaffName={props.chiefOfStaffName ?? "Chief of Staff"}
+                    chiefOfStaffName={props.chiefOfStaffName ?? words.chiefOfStaff}
                     notice={props.accountNotice}
                     open={preview?.accountNoticeOpen}
                 />
@@ -1823,7 +1866,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 aria-haspopup={hasModels ? "dialog" : undefined}
                 aria-label={
                     hasModels
-                        ? `Model: ${modelLabel}.${effortLabel ? ` Effort: ${effortLabel}.` : ""}${warning ? ` ${warning.label}.` : ""}`
+                        ? `${words.triggerModel({ model: modelLabel })}${effortLabel ? words.triggerEffort({ effort: effortLabel }) : ""}${warning ? words.triggerWarning({ warning: warning.label }) : ""}`
                         : modelLabel
                 }
                 className="happy-composer-model-control__trigger"
@@ -1861,7 +1904,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
             </button>
             {hasModels && open ? (
                 <div
-                    aria-label="Model configuration"
+                    aria-label={words.configuration}
                     className="happy-composer-model-control__menu"
                     data-happy-desktop-ui="composer-model-control-menu"
                     role="dialog"
@@ -1899,7 +1942,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                     ) : null}
                     <Setting
                         kind="model"
-                        label="Model"
+                        label={words.model}
                         onClick={() => panelToggle("model")}
                         open={panel === "model"}
                         value={modelLabel}
@@ -1907,7 +1950,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                     {selectedRow && effortLabel ? (
                         <Setting
                             kind="effort"
-                            label="Effort"
+                            label={words.effort}
                             onClick={() => panelToggle("effort")}
                             onKeyDown={(event) => {
                                 const direction = arrowStep(event);
@@ -1923,7 +1966,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                     ) : null}
                     {panel === "model" ? (
                         <div
-                            aria-label="Select model"
+                            aria-label={words.selectModel}
                             className="happy-composer-model-control__list-panel happy-composer-model-control__models"
                             data-happy-desktop-ui="composer-model-control-models"
                             onPointerDown={(event) => {
@@ -2028,7 +2071,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                                             {routedOf(service) ? (
                                                                 <span className="happy-composer-model-control__account-name">
                                                                     {pinnedOf(service)?.label ??
-                                                                        "Any account"}
+                                                                        words.anyAccount}
                                                                 </span>
                                                             ) : showAccountName ? (
                                                                 <span className="happy-composer-model-control__account-name">
@@ -2083,7 +2126,11 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                                         pending: false,
                                                         error: failureMessage(
                                                             error,
-                                                            `Could not open ${props.chiefOfStaffName ?? "Chief of Staff"}.`,
+                                                            words.openFailed({
+                                                                name:
+                                                                    props.chiefOfStaffName ??
+                                                                    words.chiefOfStaff,
+                                                            }),
                                                         ),
                                                     }),
                                             );
@@ -2091,7 +2138,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                         type="button"
                                     >
                                         <span className="happy-composer-model-control__name">
-                                            Manage accounts
+                                            {words.manageAccounts}
                                         </span>
                                     </button>
                                     {manage.error ? (

@@ -4,6 +4,7 @@ import { Avatar, type ToneName } from "./Avatar";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { t } from "happy-desktop-i18n";
 export type ApprovalResolution = "approved" | "denied" | "pending";
 export type ApprovalRequest = {
     /** Mono action line, e.g. "edit config/releases/onboarding.json". */
@@ -64,7 +65,9 @@ export function ApprovalCard(props: ApprovalCardProps) {
                         className="happy-desktop-approval-card__banner-label"
                         data-happy-desktop-ui="approval-card-banner-label"
                     >
-                        {approved() ? "Approved" : "Denied"}
+                        {approved()
+                            ? t().conversation.approvalCard.approved
+                            : t().conversation.approvalCard.denied}
                     </span>
                 </div>
             ) : null}
@@ -136,7 +139,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
                             className="happy-desktop-approval-card__detail-label"
                             data-happy-desktop-ui="approval-card-detail-label"
                         >
-                            Impact
+                            {t().conversation.approvalCard.impact}
                         </span>
                         <p
                             className="happy-desktop-approval-card__impact"
@@ -148,7 +151,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
                             className="happy-desktop-approval-card__detail-label"
                             data-happy-desktop-ui="approval-card-detail-label"
                         >
-                            Resources
+                            {t().conversation.approvalCard.resources}
                         </span>
                         <div
                             className="happy-desktop-approval-card__resources"
@@ -174,7 +177,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
                             onClick={() => local.onResolutionChange("approved")}
                             size="small"
                         >
-                            Approve
+                            {t().conversation.approvalCard.approve}
                         </Button>
                         <Button
                             data-action="deny"
@@ -183,7 +186,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
                             size="small"
                             variant="secondary"
                         >
-                            Request changes
+                            {t().conversation.approvalCard.requestChanges}
                         </Button>
                     </>
                 ) : (
@@ -197,8 +200,12 @@ export function ApprovalCard(props: ApprovalCardProps) {
                             data-happy-desktop-ui="approval-card-state-label"
                         >
                             {approved()
-                                ? `Approved — ${local.request.agent} can proceed`
-                                : `Denied — ${local.request.agent} will hold this change`}
+                                ? t().conversation.approvalCard.approvedState({
+                                      agent: local.request.agent,
+                                  })
+                                : t().conversation.approvalCard.deniedState({
+                                      agent: local.request.agent,
+                                  })}
                         </span>
                     </span>
                 )}
@@ -213,7 +220,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
                         className="happy-desktop-approval-card__toggle-label"
                         data-happy-desktop-ui="approval-card-toggle-label"
                     >
-                        Details
+                        {t().conversation.approvalCard.details}
                     </span>
                     <Icon name="chevron-down" size={14} />
                 </button>

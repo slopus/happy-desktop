@@ -9,6 +9,7 @@ import type {
 import { elapsedTimeFormat } from "./elapsedTimeFormat";
 import { Icon } from "./Icon";
 import type { MessageReferences } from "./messageReferences";
+import { t } from "happy-desktop-i18n";
 
 export type AgentToolSectionProps = {
     /** The run of calls, whether it is still going, and how long it took. */
@@ -45,8 +46,9 @@ const KINDS_NAMED = 4;
  */
 function sectionKinds(members: readonly ConversationToolSectionEntry[]): readonly string[] {
     const counts = new Map<string, number>();
+    const words = t().conversation.agentToolSection;
     for (const member of members) {
-        const name = agentActivityKindName(member.activity) ?? "Tool";
+        const name = agentActivityKindName(member.activity) ?? words.tool;
         counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     /* `sort` is stable, so kinds that ran equally often keep their first order. */
@@ -54,8 +56,8 @@ function sectionKinds(members: readonly ConversationToolSectionEntry[]): readonl
     const named = kinds.length > KINDS_NAMED ? kinds.slice(0, KINDS_NAMED - 1) : kinds;
     const rest = kinds.slice(named.length).reduce((total, kind) => total + kind[1], 0);
     return [
-        ...named.map(([name, count]) => (count > 1 ? `${name} ${String(count)}` : name)),
-        ...(rest > 0 ? [`+${String(rest)} more`] : []),
+        ...named.map(([name, count]) => (count > 1 ? words.kindCount({ name, count }) : name)),
+        ...(rest > 0 ? [words.more({ count: rest })] : []),
     ];
 }
 

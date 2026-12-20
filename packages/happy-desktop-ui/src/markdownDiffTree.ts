@@ -9,6 +9,7 @@ import type {
     MarkdownDiffRoot,
     MarkdownDiffStatus,
 } from "./markdownDiffModel";
+import { t } from "happy-desktop-i18n";
 
 type MarkdownData = NonNullable<MarkdownDiffFlow["data"]>;
 type MarkdownProperties = NonNullable<MarkdownData["hProperties"]>;
@@ -176,7 +177,13 @@ function blockTree(
                         ...inlineTree(block.inline, block.status),
                         ...(block.depth === block.depthBefore
                             ? []
-                            : [noteNode(`was H${String(block.depthBefore)}`)]),
+                            : [
+                                  noteNode(
+                                      t().conversation.markdownDiff2.wasHeading({
+                                          depth: String(block.depthBefore),
+                                      }),
+                                  ),
+                              ]),
                     ],
                     ...withProperties(properties),
                 },
@@ -292,7 +299,11 @@ function itemTree(
         item.checked !== item.checkedBefore
     ) {
         const lead = children[0];
-        const note = noteNode(item.checkedBefore ? "was checked" : "was unchecked");
+        const note = noteNode(
+            item.checkedBefore
+                ? t().conversation.markdownDiff2.wasChecked
+                : t().conversation.markdownDiff2.wasUnchecked,
+        );
         if (lead?.type === "paragraph")
             children[0] = { ...lead, children: [...lead.children, note] };
         else children.unshift({ type: "paragraph", children: [note] });

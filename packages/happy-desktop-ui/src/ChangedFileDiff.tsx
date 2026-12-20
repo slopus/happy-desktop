@@ -9,6 +9,7 @@ import { ScrollArea } from "./Scrollbar";
 import { PIERRE_DIFF_HEADER_CSS, PIERRE_PANE_CSS } from "./pierreCodeSurface";
 import { ReviewComment } from "./ReviewComment";
 import { SegmentedControl } from "./SegmentedControl";
+import { t } from "happy-desktop-i18n";
 
 /**
  * How a changed file is being looked at.
@@ -35,13 +36,6 @@ export const CHANGED_FILE_DIFF_MODES: readonly ChangedFileDiffMode[] = [
     "unified",
     "split",
 ];
-
-const MODE_LABELS: Record<ChangedFileDiffMode, string> = {
-    rendered: "Rendered",
-    file: "File",
-    unified: "Unified",
-    split: "Split",
-};
 
 export type ChangedFileDiffProps = {
     appearance: "dark" | "light";
@@ -207,7 +201,7 @@ export function ChangedFileDiff(props: ChangedFileDiffProps) {
     });
     const segments = offered.map((candidate) => ({
         value: candidate,
-        label: MODE_LABELS[candidate],
+        label: t().conversation.changedFileDiff.mode[candidate],
     }));
     const commenting = props.onCommentDraftOpen !== undefined;
     const mode = changedFileDiffModeResolve(props.mode, offered);
@@ -378,7 +372,7 @@ export function ChangedFileDiff(props: ChangedFileDiffProps) {
     }, [commenting, draftLine, draftSide, props.comments]);
     return (
         <section
-            aria-label={`Changes in ${props.path}`}
+            aria-label={t().conversation.changedFileDiff.changesIn({ path: props.path })}
             className={["happy-changed-file-diff", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="changed-file-diff"
             data-mode={mode}
@@ -390,7 +384,7 @@ export function ChangedFileDiff(props: ChangedFileDiffProps) {
                 data-happy-desktop-ui="changed-file-diff-bar"
             >
                 <SegmentedControl
-                    aria-label="How this changed file is shown"
+                    aria-label={t().conversation.changedFileDiff.modeLabel}
                     onChange={(value) => props.onModeChange?.(value as ChangedFileDiffMode)}
                     segments={segments}
                     size="compact"
@@ -403,7 +397,7 @@ export function ChangedFileDiff(props: ChangedFileDiffProps) {
                     {mode === "unified" || mode === "split" ? (
                         <span className="happy-changed-file-diff__steps">
                             <Button
-                                aria-label="Previous change"
+                                aria-label={t().conversation.changedFileDiff.previousChange}
                                 data-testid="changed-file-diff-previous-change"
                                 icon="chevron-up"
                                 iconOnly
@@ -412,7 +406,7 @@ export function ChangedFileDiff(props: ChangedFileDiffProps) {
                                 variant="ghost"
                             />
                             <Button
-                                aria-label="Next change"
+                                aria-label={t().conversation.changedFileDiff.nextChange}
                                 data-testid="changed-file-diff-next-change"
                                 icon="chevron-down"
                                 iconOnly
@@ -428,12 +422,12 @@ export function ChangedFileDiff(props: ChangedFileDiffProps) {
                         lines to wrap. */}
                     {props.onWrapChange !== undefined ? (
                         <SegmentedControl
-                            aria-label="Whether long lines wrap"
+                            aria-label={t().conversation.changedFileDiff.wrapLabel}
                             data-testid="changed-file-diff-wrap"
                             onChange={(value) => props.onWrapChange?.(value === "wrap")}
                             segments={[
-                                { value: "wrap", label: "Wrap" },
-                                { value: "scroll", label: "No wrap" },
+                                { value: "wrap", label: t().conversation.changedFileDiff.wrap },
+                                { value: "scroll", label: t().conversation.changedFileDiff.noWrap },
                             ]}
                             size="compact"
                             value={props.wrap === true ? "wrap" : "scroll"}
@@ -501,8 +495,12 @@ export function ChangedFileDiff(props: ChangedFileDiffProps) {
                                           // fits an avatar and what an
                                           // initial is; the whole word is
                                           // for the line beside it.
-                                          authorInitials: props.commentAuthorInitials ?? "Y",
-                                          authorName: props.commentAuthorName ?? "You",
+                                          authorInitials:
+                                              props.commentAuthorInitials ??
+                                              t().conversation.changedFileDiff.youInitial,
+                                          authorName:
+                                              props.commentAuthorName ??
+                                              t().conversation.changedFileDiff.you,
                                       };
                                       // The draft's characters are read here
                                       // rather than carried through the

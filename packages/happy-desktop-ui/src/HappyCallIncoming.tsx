@@ -1,8 +1,9 @@
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { HappyCallCard, HappyCallCardSection } from "./HappyCallCard";
-import { HAPPY_CALL_PLAYBACK_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
+import { happyCallPlaybackNotice, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 import { initialsOf } from "./pages/surfaces/surfacePresentation";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyCallIncomingProps {
     /** Who is calling. */
@@ -27,7 +28,7 @@ export function HappyCallIncoming(props: HappyCallIncomingProps) {
     return (
         <div className="happy-call-float" data-happy-desktop-ui="call-incoming">
             <HappyCallCard
-                aria-label={`${caller.name} is calling`}
+                aria-label={t().conversation.call.isCalling({ name: caller.name })}
                 lead={
                     <Avatar
                         initials={initialsOf(caller.name)}
@@ -36,7 +37,11 @@ export function HappyCallIncoming(props: HappyCallIncomingProps) {
                         {...(caller.imageUrl ? { imageUrl: caller.imageUrl } : {})}
                     />
                 }
-                meta={props.title ? `Calling you in ${props.title}` : "Calling you"}
+                meta={
+                    props.title
+                        ? t().conversation.call.callingYouIn({ title: props.title })
+                        : t().conversation.call.callingYou
+                }
                 role="alertdialog"
                 title={caller.name}
                 variant="floating"
@@ -48,8 +53,8 @@ export function HappyCallIncoming(props: HappyCallIncomingProps) {
                         data-happy-desktop-ui="call-recorded-notice"
                     >
                         {props.busy
-                            ? "Answering ends your current call."
-                            : HAPPY_CALL_PLAYBACK_NOTICE}
+                            ? t().conversation.call.answeringEnds
+                            : happyCallPlaybackNotice()}
                     </span>
                 </HappyCallCardSection>
                 <HappyCallCardSection>
@@ -60,7 +65,7 @@ export function HappyCallIncoming(props: HappyCallIncomingProps) {
                             size="small"
                             variant="danger"
                         >
-                            Decline
+                            {t().conversation.call.decline}
                         </Button>
                         <Button
                             icon="call"
@@ -70,7 +75,7 @@ export function HappyCallIncoming(props: HappyCallIncomingProps) {
                             size="small"
                             variant="success"
                         >
-                            Accept
+                            {t().conversation.call.accept}
                         </Button>
                     </span>
                 </HappyCallCardSection>

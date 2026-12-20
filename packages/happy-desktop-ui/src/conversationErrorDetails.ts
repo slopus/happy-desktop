@@ -1,32 +1,39 @@
 import type { ConversationError } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 
 /** The card and exact row geometry share these execution/source labels. */
 export function conversationErrorDetails(error: ConversationError | undefined): readonly string[] {
     if (!error) return [];
     const details: string[] = [];
+    const words = t().conversation.errorDetails;
     if (error.mode) {
         const mode = error.mode;
         details.push(
-            `Provider: ${mode.providerId}${mode.providerType ? ` (${mode.providerType})` : ""}`,
+            mode.providerType
+                ? words.providerWithType({ provider: mode.providerId, type: mode.providerType })
+                : words.provider({ provider: mode.providerId }),
         );
         if (mode.account)
             details.push(
-                `Account: ${mode.account.label ? `${mode.account.label} (${mode.account.id})` : mode.account.id}`,
+                mode.account.label
+                    ? words.accountWithId({ label: mode.account.label, id: mode.account.id })
+                    : words.account({ account: mode.account.id }),
             );
-        details.push(`Model: ${error.modelName ?? mode.modelId}`);
+        details.push(words.model({ model: error.modelName ?? mode.modelId }));
     }
     const source = error.credentialSource;
     if (source) {
-        const label =
+        const location = source.location;
+        details.push(
             source.kind === "native_login"
-                ? "Native sign-in"
+                ? words.nativeSignIn({ location })
                 : source.kind === "configuration"
-                  ? "Configuration"
+                  ? words.configuration({ location })
                   : source.kind === "environment"
-                    ? "Environment"
-                    : "Credential source";
-        details.push(`${label}: ${source.location}`);
-        if (source.host !== null) details.push(`Host: ${source.host}`);
+                    ? words.environment({ location })
+                    : words.credentialSource({ location }),
+        );
+        if (source.host !== null) details.push(words.host({ host: source.host }));
     }
     return details;
 }

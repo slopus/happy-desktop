@@ -132,6 +132,7 @@ import {
     mediaVideoFramesSubscribe,
     mediaVideoFramesVersion,
 } from "./mediaVideoFrames";
+import { t } from "happy-desktop-i18n";
 
 /** The transcript's first row: what it shows, and how tall it is at a row width. */
 /** How a conversation draws its agent's messages. */
@@ -1275,10 +1276,10 @@ export function ConversationView(props: ConversationViewProps) {
                                 ? undefined
                                 : "happy-conversation__loading-delayed"
                         }
-                        description="Reading its transcript."
+                        description={t().conversation.conversationView.loadingDescription}
                         icon="chat"
                         size="panel"
-                        title="Loading conversation…"
+                        title={t().conversation.conversationView.loading}
                     />
                 </ScrollArea>
             ) : props.entries.length === 0 && props.leadingHeader === undefined ? (
@@ -1293,10 +1294,10 @@ export function ConversationView(props: ConversationViewProps) {
                             // A conversation with nothing in it is something small
                             // about to come out, so that is what it looks like.
                             animation="hatching-chick"
-                            description="Send a message to start working in this conversation."
+                            description={t().conversation.conversationView.emptyDescription}
                             icon="chat"
                             size="panel"
-                            title="Nothing here yet"
+                            title={t().conversation.conversationView.empty}
                         />
                     )}
                 </ScrollArea>

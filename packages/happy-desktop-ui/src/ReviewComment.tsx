@@ -3,6 +3,7 @@ import { type CSSProperties } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { TextField } from "./TextField";
+import { t } from "happy-desktop-i18n";
 
 /** Which column of a diff a note is attached to. */
 export type ReviewCommentSide = "deletions" | "additions";
@@ -49,8 +50,9 @@ export type ReviewCommentProps = {
  * line, so it says so rather than claiming line zero.
  */
 export function reviewCommentPlace(lineNumber: number, side: ReviewCommentSide): string {
-    if (lineNumber === 0) return "this file";
-    return `line ${side === "deletions" ? "L" : "R"}${String(lineNumber)}`;
+    const words = t().conversation.reviewComment;
+    if (lineNumber === 0) return words.thisFile;
+    return words.line({ line: `${side === "deletions" ? "L" : "R"}${String(lineNumber)}` });
 }
 
 /**
@@ -106,12 +108,12 @@ export function ReviewComment(props: ReviewCommentProps) {
                         several of them needs to know which line each is about
                         without tracing it back up the column. */}
                     {local.stale
-                        ? `Local comment on ${place}, before the file changed`
-                        : `Local comment on ${place}`}
+                        ? t().conversation.reviewComment.localStale({ place })
+                        : t().conversation.reviewComment.local({ place })}
                 </span>
                 {local.onRemove ? (
                     <Button
-                        aria-label="Remove this comment"
+                        aria-label={t().conversation.reviewComment.remove}
                         icon="close"
                         iconOnly
                         onClick={() => local.onRemove?.()}
@@ -123,18 +125,18 @@ export function ReviewComment(props: ReviewCommentProps) {
             {writing ? (
                 <>
                     <TextField
-                        aria-label={`Comment on ${place}`}
+                        aria-label={t().conversation.reviewComment.commentOn({ place })}
                         autoFocus
                         className="happy-review-comment__field"
                         multiline
                         onValueChange={(value) => local.onDraftChange?.(value)}
-                        placeholder="Request a change"
+                        placeholder={t().conversation.reviewComment.placeholder}
                         rows={2}
                         value={local.draft ?? ""}
                     />
                     <div className="happy-review-comment__actions">
                         <Button onClick={() => local.onCancel?.()} size="small" variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             /* Empty is not a comment. The control stays visible
@@ -145,7 +147,7 @@ export function ReviewComment(props: ReviewCommentProps) {
                             size="small"
                             variant="secondary"
                         >
-                            Comment
+                            {t().conversation.reviewComment.comment}
                         </Button>
                     </div>
                 </>

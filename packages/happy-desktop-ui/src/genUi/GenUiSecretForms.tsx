@@ -25,6 +25,7 @@ import {
     type HappyAgentSecretVariableDraft,
 } from "../pages/settings/HappyAgentSecretCreateDialog";
 import type { GenUiClusterSecretPrefill, GenUiSecretPrefill } from "./genUiRender";
+import { t } from "happy-desktop-i18n";
 
 /** Where a `cluster_secret` form is opened and saved, as the application reads it. */
 export interface GenUiClusterSecretHost {
@@ -116,17 +117,19 @@ export function GenUiSecretFormView(props: { readonly open: GenUiSecretFormOpen 
                 (open.opened.form.temporary
                     ? !open.opened.form.owners.includes("me")
                     : open.opened.form.owners.length === 0)
-              ? "Your role can’t add secrets to this cluster."
+              ? t().conversation.genUiSecretForms.roleCannotAdd
               : undefined;
     if (error !== undefined)
         return (
             <ModalOverlay onDismiss={() => finish(false)}>
                 <Modal
-                    footer={<Button onClick={() => finish(false)}>Close</Button>}
+                    footer={
+                        <Button onClick={() => finish(false)}>{t().common.action.close}</Button>
+                    }
                     icon="lock"
                     onClose={() => finish(false)}
                     size="small"
-                    title="This form can’t open"
+                    title={t().conversation.genUiSecretForms.cannotOpen}
                 >
                     {error}
                 </Modal>
@@ -152,20 +155,31 @@ function ClusterSecretForm(props: {
             return (
                 <ModalOverlay onDismiss={() => finish(false)}>
                     <Modal
-                        footer={<Button onClick={() => finish(false)}>Close</Button>}
+                        footer={
+                            <Button onClick={() => finish(false)}>{t().common.action.close}</Button>
+                        }
                         icon="lock"
                         onClose={() => finish(false)}
                         size="small"
-                        title={owner === "team" ? "Already a team secret" : "Already personal"}
+                        title={
+                            owner === "team"
+                                ? t().conversation.genUiSecretForms.alreadyTeam
+                                : t().conversation.genUiSecretForms.alreadyPersonal
+                        }
                     >
-                        {secret.name} is already{" "}
-                        {owner === "team" ? "shared with the team" : "yours alone"}.
+                        {owner === "team"
+                            ? t().conversation.genUiSecretForms.alreadyTeamBody({
+                                  name: secret.name,
+                              })
+                            : t().conversation.genUiSecretForms.alreadyPersonalBody({
+                                  name: secret.name,
+                              })}
                     </Modal>
                 </ModalOverlay>
             );
         return (
             <HappyAgentClusterSecretMoveDialog
-                intro="The agent asked to change only who this secret belongs to."
+                intro={t().conversation.genUiSecretForms.ownerChangeIntro}
                 name={secret.name}
                 onClose={() => finish(false)}
                 onMove={async () => {
@@ -342,9 +356,17 @@ function SecretForm(props: {
                 });
             }}
             onVariableValueChange={(id, value) => variableChange(id, { value })}
-            submitLabel={secret ? "Save secret" : "Create secret"}
+            submitLabel={
+                secret
+                    ? t().conversation.genUiSecretForms.save
+                    : t().conversation.genUiSecretForms.create
+            }
             submitting={submitting}
-            title={secret ? `Change ${secret.id}` : "Add a secret"}
+            title={
+                secret
+                    ? t().conversation.genUiSecretForms.changeTitle({ id: secret.id })
+                    : t().conversation.genUiSecretForms.addTitle
+            }
             valuesRequired
         />
     );

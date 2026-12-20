@@ -1,3 +1,5 @@
+import { t } from "happy-desktop-i18n";
+
 /** Where a question prompt is shown: the transcript card or a flat list. */
 export type HappyAgentUserInputPromptVariant = "card" | "flat";
 
@@ -17,13 +19,14 @@ export function userInputRuleText(
     },
     variant: HappyAgentUserInputPromptVariant,
 ): string {
+    const words = t().conversation.userInputRule;
     const count =
         question.options.length === 0
             ? variant === "card"
-                ? "Reply in the message box"
-                : "Open chat to reply"
+                ? words.replyInMessageBox
+                : words.openChatToReply
             : question.multiSelect
-              ? "Choose any"
-              : "Choose one";
-    return question.required ? count : `${count} · optional`;
+              ? words.chooseAny
+              : words.chooseOne;
+    return question.required ? count : words.optional({ rule: count });
 }

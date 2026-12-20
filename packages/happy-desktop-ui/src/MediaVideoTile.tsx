@@ -8,6 +8,7 @@ import {
 } from "react";
 import { mediaVideoFrameRecord } from "./mediaVideoFrames";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { t } from "happy-desktop-i18n";
 
 export type MediaVideoTileProps = {
     className?: string;
@@ -280,7 +281,11 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
             {/* The frame is the play button: a click anywhere on the recording
                 is the oldest control in the medium. */}
             <button
-                aria-label={playing ? `Pause ${props.name}` : `Play ${props.name}`}
+                aria-label={
+                    playing
+                        ? t().conversation.videoTile.pause({ name: props.name })
+                        : t().conversation.videoTile.play({ name: props.name })
+                }
                 className="happy-media-video-tile__surface"
                 data-happy-desktop-ui="media-video-tile-surface"
                 onClick={toggle}
@@ -301,7 +306,7 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
                     <span className="happy-media-video-tile__corner">
                         {props.onOpen ? (
                             <button
-                                aria-label={`Open ${props.name}`}
+                                aria-label={t().conversation.videoTile.open({ name: props.name })}
                                 className="happy-media-video-tile__control"
                                 data-happy-desktop-ui="media-video-tile-open"
                                 onClick={() => {
@@ -316,7 +321,11 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
                     </span>
                     <span className="happy-media-video-tile__corner">
                         <button
-                            aria-label={playback.muted ? "Unmute" : "Mute"}
+                            aria-label={
+                                playback.muted
+                                    ? t().conversation.videoTile.unmute
+                                    : t().conversation.videoTile.mute
+                            }
                             aria-pressed={playback.muted}
                             className="happy-media-video-tile__control"
                             data-happy-desktop-ui="media-video-tile-mute"
@@ -350,11 +359,14 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
                         {timeFormat(playback.second)}
                     </span>
                     <span
-                        aria-label={`Position in ${props.name}`}
+                        aria-label={t().conversation.videoTile.position({ name: props.name })}
                         aria-valuemax={known ? Math.floor(playback.duration) : 0}
                         aria-valuemin={0}
                         aria-valuenow={playback.second}
-                        aria-valuetext={`${timeFormat(playback.second)} of ${timeFormat(playback.duration)}`}
+                        aria-valuetext={t().conversation.videoTile.positionValue({
+                            current: timeFormat(playback.second),
+                            duration: timeFormat(playback.duration),
+                        })}
                         className="happy-media-video-tile__timeline"
                         data-happy-desktop-ui="media-video-tile-timeline"
                         onKeyDown={seekKey}

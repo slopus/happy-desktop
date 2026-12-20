@@ -4,6 +4,7 @@ import { CodeBlock } from "./CodeBlock";
 import { DiffSnippet, type DiffLine } from "./DiffSnippet";
 import type { IconName } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
+import { formatNumber, t } from "happy-desktop-i18n";
 
 type JsonRecord = { readonly [key: string]: ConversationJson };
 
@@ -32,10 +33,6 @@ function text(fields: JsonRecord | undefined, key: string): string | undefined {
 function count(fields: JsonRecord | undefined, key: string): number | undefined {
     const value = fields?.[key];
     return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-function plural(value: number, one: string, many: string): string {
-    return `${String(value)} ${value === 1 ? one : many}`;
 }
 
 export function humanizeToolKey(name: string): string {
@@ -102,7 +99,7 @@ function Terminal(props: { text: string }) {
             viewportClassName="happy-tool-call-preview__terminal-viewport"
         >
             <pre className="happy-tool-call-preview__terminal-content">
-                {props.text || "(no output)"}
+                {props.text || t().conversation.toolKnown.noOutput}
             </pre>
         </ScrollArea>
     );
@@ -180,7 +177,7 @@ function failureText(tool: ConversationToolCall): string | undefined {
 function Failure(props: { tool: ConversationToolCall }) {
     const message = failureText(props.tool);
     return message === undefined ? null : (
-        <PreviewSection label="Failure">
+        <PreviewSection label={t().conversation.toolKnown.failure}>
             <Mono failed text={message} />
         </PreviewSection>
     );
@@ -196,12 +193,19 @@ const SEARCH_TOOLS = new Set(["Glob", "Grep", "grep", "find", "ls"]);
 
 function seconds(value: number | undefined): string | undefined {
     if (value === undefined) return undefined;
-    return value < 10 ? `${value.toFixed(1)}s` : `${String(Math.round(value))}s`;
+    return t().conversation.toolKnown.seconds({
+        seconds: formatNumber(value < 10 ? value : Math.round(value), {
+            minimumFractionDigits: value < 10 ? 1 : 0,
+            maximumFractionDigits: value < 10 ? 1 : 0,
+        }),
+    });
 }
 
 function exitLabel(fields: JsonRecord | undefined): string | undefined {
     const code = fields?.exitCode ?? fields?.exit_code;
-    return typeof code === "number" ? `Exit ${String(code)}` : undefined;
+    return typeof code === "number"
+        ? t().conversation.toolKnown.exit({ code: String(code) })
+        : undefined;
 }
 
 function shellPreview(tool: ConversationToolCall, args: JsonRecord | undefined): KnownToolPreview {
@@ -211,41 +215,42 @@ function shellPreview(tool: ConversationToolCall, args: JsonRecord | undefined):
     const stderr = text(result, "stderr");
     const secrets = args?.secrets;
     const shellId = text(result, "bash_id") ?? text(result, "session_id");
+    const words = t().conversation.toolKnown;
     return {
-        title: "Terminal",
+        title: words.terminal,
         icon: "terminal",
         fills: true,
         body: (
             <>
                 {command === undefined ? null : (
-                    <PreviewSection label="Command">
+                    <PreviewSection label={words.command}>
                         <pre className="happy-tool-call-preview__command">{command}</pre>
                     </PreviewSection>
                 )}
                 <Meta
                     items={[
-                        tool.elevated && "Full access",
-                        args?.run_in_background === true && "Background",
-                        args?.tty === true && "TTY",
+                        tool.elevated && words.fullAccess,
+                        args?.run_in_background === true && words.background,
+                        args?.tty === true && words.tty,
                         Array.isArray(secrets) &&
                             secrets.length > 0 &&
-                            plural(secrets.length, "secret", "secrets"),
+                            words.secrets({ count: secrets.length }),
                         exitLabel(result),
                         seconds(count(result, "wallTimeSeconds")),
-                        shellId !== undefined && `Still running · shell ${shellId}`,
-                        result?.truncated === true && "Output truncated",
+                        shellId !== undefined && words.stillRunning({ shell: shellId }),
+                        result?.truncated === true && words.outputTruncated,
                     ]}
                 />
                 {tool.status === "running" && stdout === undefined ? null : (
                     <Terminal text={stdout ?? ""} />
                 )}
                 {stderr ? (
-                    <PreviewSection label="Errors">
+                    <PreviewSection label={words.errors}>
                         <Mono failed text={stderr} />
                     </PreviewSection>
                 ) : null}
                 {text(result, "ended") === undefined ? null : (
-                    <PreviewSection label="Ended">
+                    <PreviewSection label={words.ended}>
                         <Mono text={text(result, "ended")!} />
                     </PreviewSection>
                 )}
@@ -263,21 +268,22 @@ function shellSessionPreview(
     const shellId = args?.bash_id ?? args?.session_id ?? args?.shell_id;
     const typed = text(args, "input") ?? text(args, "chars");
     const output = text(result, "output") ?? text(result, "stdout") ?? resultWords(tool.result);
+    const words = t().conversation.toolKnown;
     return {
-        title: input ? "Terminal input" : "Terminal output",
+        title: input ? words.terminalInput : words.terminalOutput,
         icon: "terminal",
         fills: true,
         body: (
             <>
                 {text(result, "command") === undefined ? null : (
-                    <PreviewSection label="Command">
+                    <PreviewSection label={words.command}>
                         <pre className="happy-tool-call-preview__command">
                             {text(result, "command")}
                         </pre>
                     </PreviewSection>
                 )}
                 {input && typed !== undefined ? (
-                    <PreviewSection label="Input">
+                    <PreviewSection label={words.input}>
                         <Mono text={typed} />
                     </PreviewSection>
                 ) : null}
@@ -285,11 +291,14 @@ function shellSessionPreview(
                     items={[
                         shellId !== undefined &&
                             shellId !== null &&
-                            `Shell ${typeof shellId === "string" ? shellId : JSON.stringify(shellId)}`,
+                            words.shell({
+                                shell:
+                                    typeof shellId === "string" ? shellId : JSON.stringify(shellId),
+                            }),
                         text(result, "status") !== undefined &&
                             humanizeToolKey(text(result, "status")!),
                         exitLabel(result),
-                        result?.truncated === true && "Output truncated",
+                        result?.truncated === true && words.outputTruncated,
                     ]}
                 />
                 {output === undefined ? null : <Terminal text={output} />}
@@ -303,12 +312,15 @@ function lineRange(args: JsonRecord | undefined, result: JsonRecord | undefined)
     const returned = count(result, "returned_lines");
     const total = count(result, "total_lines");
     const limit = count(args, "limit");
+    const words = t().conversation.toolKnown;
     if (start !== undefined && returned !== undefined && returned > 0)
-        return `Lines ${String(start)}–${String(start + returned - 1)}${total === undefined ? "" : ` of ${String(total)}`}`;
+        return total === undefined
+            ? words.lines({ start, end: start + returned - 1 })
+            : words.linesOf({ start, end: start + returned - 1, total });
     if (start !== undefined && limit !== undefined)
-        return `Lines ${String(start)}–${String(start + limit - 1)}`;
-    if (start !== undefined) return `From line ${String(start)}`;
-    if (total !== undefined) return plural(total, "line", "lines");
+        return words.lines({ start, end: start + limit - 1 });
+    if (start !== undefined) return words.fromLine({ start });
+    if (total !== undefined) return words.lineCount({ count: total });
     return undefined;
 }
 
@@ -333,24 +345,25 @@ function readPreview(tool: ConversationToolCall, args: JsonRecord | undefined): 
         text(result, "text") ??
         text(result, "caption") ??
         resultWords(tool.result);
+    const words = t().conversation.toolKnown;
     return {
-        title: "Read file",
+        title: words.readFile,
         ...(path === undefined ? {} : { detail: baseName(path) }),
         icon: "doc",
         fills: false,
         body: (
             <>
                 {path === undefined ? null : (
-                    <PreviewSection label="File">
+                    <PreviewSection label={words.file}>
                         <Mono text={path} />
                     </PreviewSection>
                 )}
                 <Meta
-                    items={[lineRange(args, result), result?.truncated === true && "Truncated"]}
+                    items={[lineRange(args, result), result?.truncated === true && words.truncated]}
                 />
                 {content === undefined || tool.failed ? null : (
-                    <PreviewSection label="Content">
-                        <Mono text={content || "(empty file)"} />
+                    <PreviewSection label={words.content}>
+                        <Mono text={content || words.emptyFile} />
                     </PreviewSection>
                 )}
             </>
@@ -360,11 +373,12 @@ function readPreview(tool: ConversationToolCall, args: JsonRecord | undefined): 
 
 function writePreview(tool: ConversationToolCall, args: JsonRecord | undefined): KnownToolPreview {
     const result = record(tool.result);
-    const path = filePath(args) ?? text(result, "path") ?? "file";
+    const words = t().conversation.toolKnown;
+    const path = filePath(args) ?? text(result, "path") ?? words.fileFallback;
     const content = text(args, "content");
     const characters = count(result, "characters");
     return {
-        title: "Write file",
+        title: words.writeFile,
         detail: baseName(path),
         icon: "doc",
         fills: false,
@@ -373,15 +387,15 @@ function writePreview(tool: ConversationToolCall, args: JsonRecord | undefined):
                 <Meta
                     items={[
                         result?.created === true
-                            ? "Created"
+                            ? words.created
                             : result?.created === false
-                              ? "Replaced"
+                              ? words.replaced
                               : undefined,
-                        characters !== undefined && plural(characters, "character", "characters"),
+                        characters !== undefined && words.characters({ count: characters }),
                     ]}
                 />
                 {content === undefined ? (
-                    <PreviewSection label="File">
+                    <PreviewSection label={words.file}>
                         <Mono text={path} />
                     </PreviewSection>
                 ) : (
@@ -412,11 +426,12 @@ function editPreview(
     const newText = text(args, "new_string") ?? text(args, "newText");
     if (oldText === undefined || newText === undefined) return undefined;
     const result = record(tool.result);
-    const path = filePath(args) ?? text(result, "path") ?? "file";
+    const words = t().conversation.toolKnown;
+    const path = filePath(args) ?? text(result, "path") ?? words.fileFallback;
     const replacements = count(result, "replacements");
     const lines = editLines(oldText, newText);
     return {
-        title: "Edit file",
+        title: words.editFile,
         detail: baseName(path),
         icon: "edit",
         fills: false,
@@ -424,9 +439,8 @@ function editPreview(
             <>
                 <Meta
                     items={[
-                        args?.replace_all === true && "Every occurrence",
-                        replacements !== undefined &&
-                            plural(replacements, "replacement", "replacements"),
+                        args?.replace_all === true && words.everyOccurrence,
+                        replacements !== undefined && words.replacements({ count: replacements }),
                     ]}
                 />
                 <DiffSnippet
@@ -443,12 +457,15 @@ function editPreview(
     };
 }
 
-const SEARCH_ARGUMENT_LABELS: readonly (readonly [string, string])[] = [
-    ["path", "In"],
-    ["glob", "Files"],
-    ["type", "File type"],
-    ["output_mode", "Show"],
-];
+function searchArgumentLabels(): readonly (readonly [string, string])[] {
+    const words = t().conversation.toolKnown;
+    return [
+        ["path", words.searchIn],
+        ["glob", words.searchFiles],
+        ["type", words.fileType],
+        ["output_mode", words.show],
+    ];
+}
 
 function searchPreview(tool: ConversationToolCall, args: JsonRecord | undefined): KnownToolPreview {
     const result = record(tool.result);
@@ -456,20 +473,22 @@ function searchPreview(tool: ConversationToolCall, args: JsonRecord | undefined)
     const files = count(result, "numFiles") ?? count(result, "matched_files");
     const matches = count(result, "match_count");
     const pattern = text(args, "pattern");
+    const words = t().conversation.toolKnown;
     return {
-        title: tool.toolName === "Glob" || tool.toolName === "find" ? "Find files" : "Search",
+        title:
+            tool.toolName === "Glob" || tool.toolName === "find" ? words.findFiles : words.search,
         ...(pattern === undefined ? {} : { detail: pattern }),
         icon: "search",
         fills: false,
         body: (
             <>
                 {pattern === undefined ? null : (
-                    <PreviewSection label="Pattern">
+                    <PreviewSection label={words.pattern}>
                         <Mono text={pattern} />
                     </PreviewSection>
                 )}
                 <Facts
-                    rows={SEARCH_ARGUMENT_LABELS.flatMap(([key, label]) => {
+                    rows={searchArgumentLabels().flatMap(([key, label]) => {
                         const value = args?.[key];
                         return value === undefined || value === null || value === ""
                             ? []
@@ -478,13 +497,13 @@ function searchPreview(tool: ConversationToolCall, args: JsonRecord | undefined)
                 />
                 <Meta
                     items={[
-                        files !== undefined && plural(files, "file", "files"),
-                        matches !== undefined && plural(matches, "match", "matches"),
-                        result?.truncated === true && "Truncated",
+                        files !== undefined && words.files({ count: files }),
+                        matches !== undefined && words.matches({ count: matches }),
+                        result?.truncated === true && words.truncated,
                     ]}
                 />
                 {found === undefined || tool.failed ? null : (
-                    <PreviewSection label="Found">
+                    <PreviewSection label={words.found}>
                         <Mono text={found} />
                     </PreviewSection>
                 )}
@@ -498,33 +517,34 @@ function pythonPreview(tool: ConversationToolCall, args: JsonRecord | undefined)
     const code = text(args, "code");
     const output = text(result, "output");
     const error = text(result, "error");
+    const words = t().conversation.toolKnown;
     return {
-        title: "Python",
+        title: words.python,
         icon: "code",
         fills: false,
         body: (
             <>
                 {code === undefined ? null : (
-                    <PreviewSection label="Code">
+                    <PreviewSection label={words.code}>
                         <CodeBlock lang="python" text={code} wrap />
                     </PreviewSection>
                 )}
                 <Meta
                     items={[
-                        args?.network === true && "Network",
-                        (args?.elevated === true || tool.elevated) && "Elevated",
+                        args?.network === true && words.network,
+                        (args?.elevated === true || tool.elevated) && words.elevated,
                         Array.isArray(args?.secrets) &&
                             args.secrets.length > 0 &&
-                            plural(args.secrets.length, "secret", "secrets"),
+                            words.secrets({ count: args.secrets.length }),
                     ]}
                 />
                 {output ? (
-                    <PreviewSection label="Output">
+                    <PreviewSection label={words.output}>
                         <Mono text={output} />
                     </PreviewSection>
                 ) : null}
                 {error && !tool.failed ? (
-                    <PreviewSection label="Error">
+                    <PreviewSection label={words.error}>
                         <Mono failed text={error} />
                     </PreviewSection>
                 ) : null}
@@ -540,22 +560,23 @@ function webPreview(
     const query = text(args, "query");
     const url = text(args, "url");
     if (query === undefined && url === undefined) return undefined;
-    const words = resultWords(tool.result);
+    const found = resultWords(tool.result);
+    const words = t().conversation.toolKnown;
     return {
-        title: url === undefined ? "Web search" : "Fetch page",
+        title: url === undefined ? words.webSearch : words.fetchPage,
         icon: "globe",
         fills: false,
         body: (
             <>
-                <PreviewSection label={url === undefined ? "Query" : "Page"}>
+                <PreviewSection label={url === undefined ? words.query : words.page}>
                     <Mono text={url ?? query!} />
                 </PreviewSection>
-                {tool.failed ? null : words !== undefined ? (
-                    <PreviewSection label="Result">
-                        <Mono text={words} />
+                {tool.failed ? null : found !== undefined ? (
+                    <PreviewSection label={words.result}>
+                        <Mono text={found} />
                     </PreviewSection>
                 ) : tool.result === undefined ? null : (
-                    <JsonFields label="Result" value={tool.result} />
+                    <JsonFields label={words.result} value={tool.result} />
                 )}
             </>
         ),

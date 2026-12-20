@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Button } from "./Button";
 import { ConfirmPopover } from "./ConfirmPopover";
-import { HAPPY_CALL_RECORDED_NOTICE } from "./HappyCallRecordingBadge";
+import { happyCallRecordedNotice } from "./HappyCallRecordingBadge";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
+import { t } from "happy-desktop-i18n";
 
 export interface HappyCallButtonProps {
     /**
@@ -29,11 +30,12 @@ export interface HappyCallButtonProps {
  */
 export function HappyCallButton(props: HappyCallButtonProps) {
     const [asking, setAsking] = useState(props.defaultAsking === true);
+    const words = t().conversation.call;
     if (props.state === "joined")
         return (
-            <Tooltip label="Leave call">
+            <Tooltip label={words.leaveCall}>
                 <Button
-                    aria-label="Leave call"
+                    aria-label={words.leaveCall}
                     className="happy-call-button"
                     data-state="joined"
                     iconOnly
@@ -46,7 +48,7 @@ export function HappyCallButton(props: HappyCallButtonProps) {
             </Tooltip>
         );
     const join = props.state === "inProgress";
-    const label = props.unavailable ?? (join ? "Join call" : "Start call");
+    const label = props.unavailable ?? (join ? words.joinCall : words.startCall);
     return (
         <span
             className="happy-call-button__anchor"
@@ -74,19 +76,19 @@ export function HappyCallButton(props: HappyCallButtonProps) {
             {asking ? (
                 <ConfirmPopover
                     className="happy-call-button__ask"
-                    confirmLabel={join ? "Join call" : "Start call"}
+                    confirmLabel={join ? words.joinCall : words.startCall}
                     initialFocus="confirm"
                     message={
                         props.busy
-                            ? `This ends your current call. ${HAPPY_CALL_RECORDED_NOTICE}`
-                            : HAPPY_CALL_RECORDED_NOTICE
+                            ? words.endsCurrent({ notice: happyCallRecordedNotice() })
+                            : happyCallRecordedNotice()
                     }
                     onCancel={() => setAsking(false)}
                     onConfirm={() => {
                         setAsking(false);
                         props.onStart();
                     }}
-                    title={join ? "Join the call?" : "Start a call?"}
+                    title={join ? words.joinTitle : words.startTitle}
                 />
             ) : null}
         </span>

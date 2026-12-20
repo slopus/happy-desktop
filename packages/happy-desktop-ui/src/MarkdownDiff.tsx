@@ -22,6 +22,7 @@ import {
     markdownFileUrlTransform,
     type MarkdownDocumentReferences,
 } from "./MarkdownDocument";
+import { t } from "happy-desktop-i18n";
 
 export type MarkdownDiffProps = {
     className?: string;
@@ -139,7 +140,7 @@ function DiffFold(props: { count: number; first: number }) {
                 size="small"
                 variant="ghost"
             >
-                {`Show ${String(props.count)} unchanged blocks`}
+                {t().conversation.markdownDiff.showUnchanged({ count: props.count })}
             </Button>
         </div>
     );

@@ -33,6 +33,7 @@ import {
     type QuoteEditorRequest,
 } from "./quoteSources";
 import { WindowOverlay } from "./WindowOverlay";
+import { formatBytes, formatPercent, t } from "happy-desktop-i18n";
 
 export type ConversationDockProps = {
     className?: string;
@@ -134,10 +135,7 @@ function attachmentPreviewsOf(
             return {
                 id: attachment.id,
                 kind: "comments" as const,
-                name:
-                    attachment.comments.length === 1
-                        ? "1 comment"
-                        : `${String(attachment.comments.length)} comments`,
+                name: t().conversation.dock.comments({ count: attachment.comments.length }),
                 notes: attachment.comments.map((comment, index) => ({
                     id: `${comment.path}:${String(comment.lineNumber)}:${String(index)}`,
                     path: comment.path,
@@ -161,7 +159,9 @@ function attachmentPreviewsOf(
             name: attachment.name,
             ...(compression?.status === "running"
                 ? {
-                      detail: `Compressing… ${String(Math.round(compression.progress * 100))}%`,
+                      detail: t().conversation.dock.compressing({
+                          percent: formatPercent(compression.progress),
+                      }),
                       progress: compression.progress,
                   }
                 : compression?.status === "failed"
@@ -177,9 +177,10 @@ function attachmentPreviewsOf(
 }
 
 function attachmentSizeFormat(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return formatBytes(bytes, {
+        base: 1024,
+        maximumFractionDigits: bytes < 1024 * 1024 ? 0 : 1,
+    });
 }
 
 /** The glyph and the words beside a candidate's name, for what it names. */
@@ -197,13 +198,13 @@ function mentionSubjectOf(subject: ComposerMentionSubject): {
             };
         case "person":
             // A person wears their photo, or their initials, as everywhere else.
-            return { description: "Teammate" };
+            return { description: t().conversation.dock.teammate };
         case "agent":
             switch (subject.owner) {
                 case "bot":
-                    return { icon: "agents", description: "Bot" };
+                    return { icon: "agents", description: t().conversation.dock.bot };
                 case "task":
-                    return { icon: "tasks", description: "Task" };
+                    return { icon: "tasks", description: t().conversation.dock.task };
                 case "conversation":
                     return { icon: "chat" };
             }
@@ -401,7 +402,9 @@ export function ConversationDock(props: ConversationDockProps) {
                 actions={
                     attachmentRemoveEnabled ? (
                         <Button
-                            aria-label={`Remove ${previewAttachment.name} from draft`}
+                            aria-label={t().conversation.dock.removeFromDraft({
+                                name: previewAttachment.name,
+                            })}
                             icon="trash"
                             iconOnly
                             onClick={() => attachmentRemove(previewAttachment.id)}
@@ -414,7 +417,7 @@ export function ConversationDock(props: ConversationDockProps) {
                 caption={previewAttachment.name}
                 detail={previewAttachment.detail}
                 loadedImage={preview?.loadedImage}
-                navigationLabel="attachment"
+                navigationLabel={t().conversation.dock.attachment}
                 imageThumbnail={
                     previewAttachment.kind === "image" ? { url: previewAttachment.url } : undefined
                 }
@@ -448,11 +451,11 @@ export function ConversationDock(props: ConversationDockProps) {
                     action={
                         props.disabled || props.submitDisabled
                             ? undefined
-                            : { label: "Retry", onClick: composerSend }
+                            : { label: t().conversation.dock.retry, onClick: composerSend }
                     }
                     data-testid="conversation-submission-error"
                     tone="danger"
-                    title="Message not sent"
+                    title={t().conversation.dock.notSent}
                 >
                     {composer.submission.error.message}
                 </Banner>
@@ -512,7 +515,7 @@ export function ConversationDock(props: ConversationDockProps) {
                     {...(props.composerFocusKey === undefined
                         ? {}
                         : { focusKey: props.composerFocusKey })}
-                    hint="Enter to send"
+                    hint={t().conversation.dock.hint}
                     {...(composer.capabilities.mentions
                         ? {
                               mentions: mentionsOf(composer),
@@ -548,7 +551,7 @@ export function ConversationDock(props: ConversationDockProps) {
                         : {})}
                     {...(attachmentRemoveEnabled ? { onQuoteRemove: quoteRemove } : {})}
                     pending={composer.submission.status === "pending"}
-                    placeholder={props.composerPlaceholder ?? "Message the agent…"}
+                    placeholder={props.composerPlaceholder ?? t().conversation.dock.placeholder}
                     running={props.running}
                     subagentsRunning={props.subagentsRunning}
                     sendEnabled={sendEnabled}
@@ -616,7 +619,9 @@ export function ConversationDock(props: ConversationDockProps) {
                             {...((notice) => (notice ? { notice } : {}))(
                                 quoteRefusal ??
                                     (quoteAdding.capture.clipped
-                                        ? `Only the first ${COMPOSER_QUOTE_MAX_LENGTH.toLocaleString()} characters are quoted.`
+                                        ? t().conversation.dock.quoteClipped({
+                                              count: COMPOSER_QUOTE_MAX_LENGTH,
+                                          })
                                         : undefined),
                             )}
                             onCancel={() => quoteEditorClose(true)}

@@ -4,6 +4,7 @@ import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icon";
 import { ScrollingText } from "./ScrollingText";
 import { Ionicon, type IoniconName } from "./vectorIcons/VectorIcon";
+import { formatPercent, t } from "happy-desktop-i18n";
 
 export interface ConversationComputeEventProps {
     readonly className?: string;
@@ -40,27 +41,27 @@ export interface ConversationComputeEventProps {
 const STATES: Record<
     ConversationComputeState,
     {
-        readonly label: string;
         readonly glyph: IoniconName;
         readonly tone: "busy" | "done" | "idle" | "error";
     }
 > = {
-    unprovisioned: { label: "Compute not started", glyph: "cube-outline", tone: "idle" },
-    provisioning: { label: "Preparing compute", glyph: "hourglass-outline", tone: "busy" },
-    ready: { label: "Compute ready", glyph: "checkmark-circle-outline", tone: "done" },
+    unprovisioned: { glyph: "cube-outline", tone: "idle" },
+    provisioning: { glyph: "hourglass-outline", tone: "busy" },
+    ready: { glyph: "checkmark-circle-outline", tone: "done" },
     /* No machine can be had at all — a different thing from one that broke on
        the way up, and the only one of these a reader cannot wait out. */
-    unavailable: { label: "Compute unavailable", glyph: "cloud-offline-outline", tone: "error" },
-    stopped: { label: "Compute stopped", glyph: "stop-circle-outline", tone: "idle" },
-    failed: { label: "Compute failed", glyph: "alert-circle-outline", tone: "error" },
+    unavailable: { glyph: "cloud-offline-outline", tone: "error" },
+    stopped: { glyph: "stop-circle-outline", tone: "idle" },
+    failed: { glyph: "alert-circle-outline", tone: "error" },
 };
 
 /** A duration a reader can read at a glance, from Happy Agent's millisecond measure. */
 function elapsedLabel(elapsedMs: number): string {
     const seconds = Math.round(elapsedMs / 1_000);
-    if (seconds < 60) return `${String(seconds)}s`;
+    const words = t().conversation.duration;
+    if (seconds < 60) return words.seconds({ seconds });
     const minutes = Math.floor(seconds / 60);
-    return `${String(minutes)}m ${String(seconds % 60)}s`;
+    return words.minutesSeconds({ minutes, seconds: seconds % 60 });
 }
 
 /**
@@ -86,8 +87,7 @@ export function ConversationComputeEvent(props: ConversationComputeEventProps) {
         props.onExpandedChange?.(next);
     };
     const state = STATES[props.state];
-    const progress =
-        props.percent === undefined ? undefined : `${String(Math.round(props.percent))}%`;
+    const progress = props.percent === undefined ? undefined : formatPercent(props.percent / 100);
     const elapsed = props.elapsedMs === undefined ? undefined : elapsedLabel(props.elapsedMs);
     return (
         <div
@@ -113,7 +113,7 @@ export function ConversationComputeEvent(props: ConversationComputeEventProps) {
                     className="happy-conversation-compute__label"
                     data-happy-desktop-ui="conversation-compute-label"
                 >
-                    {state.label}
+                    {t().conversation.computeEvent.state[props.state]}
                 </span>
                 {/* The provider's sentence scrolls sideways rather than ending in
                     an ellipsis: a failure a reader cannot finish reading is not a
@@ -148,11 +148,13 @@ export function ConversationComputeEvent(props: ConversationComputeEventProps) {
                     type="button"
                 >
                     <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
-                    {open ? "Hide details" : "Details"}
+                    {open
+                        ? t().conversation.computeEvent.hideDetails
+                        : t().conversation.computeEvent.details}
                 </button>
                 <CopyButton
                     data-happy-desktop-ui="conversation-compute-copy"
-                    label="Copy compute event"
+                    label={t().conversation.computeEvent.copy}
                     text={props.text}
                 />
             </div>
@@ -161,11 +163,23 @@ export function ConversationComputeEvent(props: ConversationComputeEventProps) {
                     className="happy-conversation-compute__details"
                     data-happy-desktop-ui="conversation-compute-details"
                 >
-                    <ComputeDetail label="Provider" value={props.provider} />
-                    <ComputeDetail label="Phase" value={props.phase} />
-                    <ComputeDetail label="Instance" value={props.instanceId} />
+                    <ComputeDetail
+                        label={t().conversation.computeEvent.provider}
+                        value={props.provider}
+                    />
+                    <ComputeDetail
+                        label={t().conversation.computeEvent.phase}
+                        value={props.phase}
+                    />
+                    <ComputeDetail
+                        label={t().conversation.computeEvent.instance}
+                        value={props.instanceId}
+                    />
                     {elapsed === undefined ? null : (
-                        <ComputeDetail label="Elapsed" value={elapsed} />
+                        <ComputeDetail
+                            label={t().conversation.computeEvent.elapsed}
+                            value={elapsed}
+                        />
                     )}
                 </div>
             ) : null}

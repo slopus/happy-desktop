@@ -1,3 +1,5 @@
+import { t } from "happy-desktop-i18n";
+
 /*
  * Gen UI render documents: what the daemon compiles a model's Gen UI document
  * into, and the only form a client draws. A render document is a flat map of
@@ -1390,7 +1392,7 @@ function input(key: string, props: Json): GenUiInput | undefined {
         const otherPlaceholder = text(otherSource?.placeholder);
         const other = otherSource
             ? {
-                  label: text(otherSource.label) ?? "Other",
+                  label: text(otherSource.label) ?? t().conversation.genUiMessage.otherOption,
                   ...(otherPlaceholder === undefined ? {} : { placeholder: otherPlaceholder }),
               }
             : undefined;

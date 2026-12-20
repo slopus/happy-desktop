@@ -1,4 +1,5 @@
 import { Icon } from "./Icon";
+import { t } from "happy-desktop-i18n";
 export type AutomatedTagProps = {
     className?: string;
     /**
@@ -20,7 +21,7 @@ export type AutomatedTagProps = {
 export function AutomatedTag(props: AutomatedTagProps) {
     return (
         <span
-            aria-label={props["aria-label"] ?? "Posted automatically on the author’s behalf"}
+            aria-label={props["aria-label"] ?? t().conversation.automatedTag.description}
             className={["happy-automated-tag", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="automated-tag"
             role="note"
@@ -37,7 +38,7 @@ export function AutomatedTag(props: AutomatedTagProps) {
                 className="happy-automated-tag__label"
                 data-happy-desktop-ui="automated-tag-label"
             >
-                Automated
+                {t().conversation.automatedTag.label}
             </span>
         </span>
     );

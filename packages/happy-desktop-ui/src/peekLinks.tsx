@@ -10,6 +10,7 @@ import { commandModifier } from "./keyboardShortcut";
 import { FILE_SAVE_MENU_ITEM } from "./FileMenu";
 import { FileDownloadContext, LinkContextMenu } from "./LinkContextMenu";
 import type { MenuItem } from "./Menu";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Something a transcript shows that opens an artifact or document, a file, or
@@ -58,7 +59,10 @@ export const PEEK_ENABLED: boolean = false;
 const PEEK_MENU_PEEK = "peek";
 const PEEK_MENU_SPLIT = "split";
 const PEEK_MENU_MAIN = "main";
-const COMMAND_CLICK = commandModifier === "Meta" ? "⌘-click" : "Ctrl-click";
+function commandClick(): string {
+    const words = t().conversation.peekLinks;
+    return commandModifier === "Meta" ? words.commandClick : words.ctrlClick;
+}
 
 /** What Copy link writes for a link, as the transcript wrote it. */
 function peekLinkHref(link: PeekLink): string {
@@ -73,15 +77,16 @@ function peekLinkHref(link: PeekLink): string {
  * plain click stands for says so.
  */
 function peekMenuItems(split: boolean, main: boolean): MenuItem[] {
+    const words = t().conversation.peekLinks;
     return [
         ...(PEEK_ENABLED
             ? [
                   {
                       kind: "item",
                       id: PEEK_MENU_PEEK,
-                      label: "Peek",
+                      label: words.peek,
                       icon: "eye",
-                      detail: "Click",
+                      detail: words.click,
                   } as const,
               ]
             : []),
@@ -90,9 +95,9 @@ function peekMenuItems(split: boolean, main: boolean): MenuItem[] {
                   {
                       kind: "item",
                       id: PEEK_MENU_SPLIT,
-                      label: "Open in split",
+                      label: words.openInSplit,
                       icon: "panel-expand",
-                      detail: PEEK_ENABLED ? COMMAND_CLICK : "Click",
+                      detail: PEEK_ENABLED ? commandClick() : words.click,
                   } as const,
               ]
             : []),
@@ -101,10 +106,10 @@ function peekMenuItems(split: boolean, main: boolean): MenuItem[] {
                   {
                       kind: "item",
                       id: PEEK_MENU_MAIN,
-                      label: "Open as main",
+                      label: words.openAsMain,
                       icon: "full-screen",
                       // No key: Cmd+O acts on an open peek, not on the link the menu is for.
-                      ...(PEEK_ENABLED || split ? {} : { detail: "Click" }),
+                      ...(PEEK_ENABLED || split ? {} : { detail: words.click }),
                   } as const,
               ]
             : []),

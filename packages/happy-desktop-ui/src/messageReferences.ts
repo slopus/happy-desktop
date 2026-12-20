@@ -31,6 +31,7 @@ import {
     type HappyReference,
     type HappySettingsPage,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 
 /**
  * How one Happy reference in a message reads right now.
@@ -154,7 +155,9 @@ export interface MessageReferences {
 }
 
 /** What a link to one message reads as when its writer gave it no words. */
-const MESSAGE_LINK_WORDS = "a message";
+function messageLinkFallback(): string {
+    return t().conversation.messageReferences.aMessage;
+}
 
 /** A Space link has no live title lookup. Keep the writer's words, including in plain messages. */
 function spaceLink(href: string | undefined, written: string) {
@@ -164,7 +167,11 @@ function spaceLink(href: string | undefined, written: string) {
     return {
         href,
         target,
-        label: labelPlain(written) || (target.preview ? "Preview Space" : "Open Space"),
+        label:
+            labelPlain(written) ||
+            (target.preview
+                ? t().conversation.messageReferences.previewSpace
+                : t().conversation.messageReferences.openSpace),
     };
 }
 
@@ -180,7 +187,9 @@ export function messageSpaceLinkMatches(text: string) {
 }
 
 /** What a handbook link reads as until the handbook has been read. */
-const HANDBOOK_READING = "a handbook page";
+function handbookReading(): string {
+    return t().conversation.messageReferences.aHandbookPage;
+}
 
 /**
  * The words a handbook page link reads as: its title, or a stand-in while the
@@ -193,9 +202,9 @@ function handbookWords(
 ): string | undefined {
     const page = references?.handbook?.page(itemId);
     if (page === undefined)
-        return references?.handbook === undefined ? undefined : HANDBOOK_READING;
+        return references?.handbook === undefined ? undefined : handbookReading();
     if (page === null) return undefined;
-    return page.title.trim() || "Untitled";
+    return page.title.trim() || t().conversation.messageReferences.untitled;
 }
 
 /**
@@ -310,7 +319,7 @@ function linkWords(
         case "file":
             return label || link.file.path;
         case "settings":
-            return label || "Settings";
+            return label || t().conversation.messageReferences.settings;
         case undefined:
             return undefined;
     }
@@ -431,7 +440,7 @@ function unlistedSettingsLink(match: HappyLinkMatch): string | undefined {
             happyAgentComputerMonitorPageOf(href) === undefined)
     )
         return undefined;
-    const label = labelEscape(match.label) || "Settings";
+    const label = labelEscape(match.label) || t().conversation.messageReferences.settings;
     return match.display === "button" ? `[${label}](${href} "button")` : `[${label}](${href})`;
 }
 
@@ -583,7 +592,7 @@ export function messageReferencesResolve(
                     messageHref !== undefined &&
                     happyMessageLinkParse(messageHref) !== undefined
                 ) {
-                    const label = labelEscape(labelPlain(match.label) || MESSAGE_LINK_WORDS);
+                    const label = labelEscape(labelPlain(match.label) || messageLinkFallback());
                     return references?.messageLinkOpen ? `[${label}](${messageHref})` : label;
                 }
                 return (
@@ -610,7 +619,8 @@ export function messageReferencesResolve(
             // A settings page has no live title: it reads as its label, and
             // the surface decides whether it opens. A button keeps its title.
             if (link.type === "settings") {
-                const label = labelEscape(match.label) || "Settings";
+                const label =
+                    labelEscape(match.label) || t().conversation.messageReferences.settings;
                 const href = formatHappySettingsUrl(link.page);
                 return match.display === "button"
                     ? `[${label}](${href} "button")`
@@ -704,7 +714,7 @@ export function messagePlainTextSegments(
         written: string,
     ) => {
         if (href !== undefined && happyMessageLinkParse(href) !== undefined) {
-            const label = labelPlain(written) || MESSAGE_LINK_WORDS;
+            const label = labelPlain(written) || messageLinkFallback();
             if (references?.messageLinkOpen)
                 segments.push({ type: "reference", href, label, reference: { kind: "message" } });
             else wordsAdd(label);
@@ -779,7 +789,7 @@ export function messagePlainTextSegments(
                 segment.link?.type === "reference" ? segment.link.reference : undefined,
             ),
             unlistedSettingsLink(segment) !== undefined
-                ? labelPlain(segment.label) || "Settings"
+                ? labelPlain(segment.label) || t().conversation.messageReferences.settings
                 : handbook !== undefined
                   ? handbookWords(handbook.id, references)
                   : linkWords(segment.link, segment.label, references),

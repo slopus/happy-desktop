@@ -8,6 +8,7 @@ import {
 import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
 import { usePeekLink, type PeekLink } from "./peekLinks";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
+import { t } from "happy-desktop-i18n";
 
 /** The picture a card leads with: where its bytes are, its ThumbHash until they land, and how it sits. */
 export interface ConversationArtifactCardPreview {
@@ -77,7 +78,9 @@ export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
                 {props.version === undefined ? null : (
                     <span
                         className="happy-artifact-card__version"
-                        title={`Version ${String(props.version)}`}
+                        title={t().conversation.artifactCard.version({
+                            version: String(props.version),
+                        })}
                     >
                         v{props.version}
                     </span>
@@ -168,7 +171,10 @@ export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
         <>
             <button
                 {...shared}
-                aria-label={props.openAriaLabel ?? `Open ${props.title} beside the chat`}
+                aria-label={
+                    props.openAriaLabel ??
+                    t().conversation.artifactCard.openBeside({ title: props.title })
+                }
                 onClick={(event) => {
                     disclosureAnchor?.(event.currentTarget);
                     if (peek) peek.onClick(event);

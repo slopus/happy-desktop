@@ -1,6 +1,7 @@
 import { Button } from "./Button";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icon";
+import { t } from "happy-desktop-i18n";
 
 export type ReviewStreamFileActionsProps = {
     readonly path: string;
@@ -36,12 +37,16 @@ export function ReviewStreamFileActions(props: ReviewStreamFileActionsProps) {
                 <CopyButton
                     className="happy-review-file-actions__copy"
                     data-testid="review-stream-file-copy"
-                    label="Copy path"
+                    label={t().conversation.reviewFileActions.copyPath}
                     text={props.path}
                 />
                 {props.onCollapsedToggle === undefined ? null : (
                     <Button
-                        aria-label={props.collapsed ? "Open this file" : "Close this file"}
+                        aria-label={
+                            props.collapsed
+                                ? t().conversation.reviewFileActions.open
+                                : t().conversation.reviewFileActions.close
+                        }
                         data-testid="review-stream-file-collapse"
                         icon={props.collapsed ? "chevron-right" : "chevron-down"}
                         iconOnly
@@ -52,7 +57,7 @@ export function ReviewStreamFileActions(props: ReviewStreamFileActionsProps) {
                 )}
                 {props.onOpen === undefined ? null : (
                     <Button
-                        aria-label="Open this file on its own"
+                        aria-label={t().conversation.reviewFileActions.openAlone}
                         data-testid="review-stream-file-open"
                         icon="open-external"
                         iconOnly
@@ -72,7 +77,9 @@ export function ReviewStreamFileActions(props: ReviewStreamFileActionsProps) {
                     type="button"
                 >
                     {props.viewed ? <Icon name="check" size={14} /> : null}
-                    {props.viewed ? "Viewed" : "Mark as viewed"}
+                    {props.viewed
+                        ? t().conversation.reviewFileActions.viewed
+                        : t().conversation.reviewFileActions.markViewed}
                 </button>
             )}
         </span>

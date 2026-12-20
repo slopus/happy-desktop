@@ -4,6 +4,7 @@ import {
     type GenUiRenderDocument,
     type GenUiRenderNode,
 } from "./genUiRender";
+import { t } from "happy-desktop-i18n";
 
 /**
  * Direct messages can open public HTTPS links, never credentials, and Happy
@@ -52,7 +53,7 @@ export function genUiMessageDocumentParseText(source: string): GenUiRenderDocume
 }
 
 function fallback(text?: string): GenUiRenderDocument {
-    return { fallback: text || "This UI could not be displayed.", viewers: new Map() };
+    return { fallback: text || t().conversation.genUiMessage.unreadable, viewers: new Map() };
 }
 
 function messageDocument(document: GenUiRenderDocument): GenUiRenderDocument {

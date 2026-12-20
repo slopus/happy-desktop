@@ -24,6 +24,7 @@ import { ConversationFileActionsContext, conversationMediaMenu, useFileMenu } fr
 import { Icon } from "./Icon";
 import { ResultCard } from "./ResultCard";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
+import { t } from "happy-desktop-i18n";
 
 /** The `object-fit` a picture is drawn with. */
 export type MediaImageFit = "contain" | "cover" | "fill" | "none" | "scale-down";
@@ -170,7 +171,12 @@ export function MediaImageTile(props: MediaImageTileProps) {
                 : { ...props.style, width: `${props.width}px`, height: `${props.height}px` },
     } as const;
     return props.onOpen ? (
-        <button {...shared} aria-label={`Open ${props.alt}`} onClick={props.onOpen} type="button">
+        <button
+            {...shared}
+            aria-label={t().conversation.media.open({ name: props.alt })}
+            onClick={props.onOpen}
+            type="button"
+        >
             {content}
         </button>
     ) : (
@@ -224,14 +230,16 @@ export type ConversationMediaProps = {
 
 /** What kind of file a presented item is, in a word, from its declared media type. */
 function mediaTypeLabel(item: ConversationMediaItem): string {
-    if (item.mimeType === "application/pdf") return "PDF";
-    if (item.kind === "document") return "Document";
+    const words = t().conversation.media;
+    if (item.mimeType === "application/pdf") return words.pdf;
+    if (item.kind === "document") return words.document;
     const [family, subtype] = item.mimeType.split("/");
-    if (family === "image") return "Image";
-    if (family === "video") return "Video";
-    if (family === "audio") return "Audio";
-    if (family === "text" && subtype) return subtype === "plain" ? "Text" : subtype.toUpperCase();
-    return "File";
+    if (family === "image") return words.image;
+    if (family === "video") return words.video;
+    if (family === "audio") return words.audio;
+    if (family === "text" && subtype)
+        return subtype === "plain" ? words.text : subtype.toUpperCase();
+    return words.file;
 }
 
 /**

@@ -14,6 +14,7 @@ import { changeCountLabel } from "./countText";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
 import { Icon } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
+import { t } from "happy-desktop-i18n";
 
 /** Where a cloud conversation's shell, file and git tools run. */
 export type HappyAgentActivityCompute =
@@ -85,19 +86,6 @@ export type HappyAgentActivityPanelProps = {
     style?: CSSProperties;
 };
 
-const GOAL_STATUS_LABELS: Record<HappyAgentGoalStatus, string> = {
-    active: "Active",
-    blocked: "Blocked",
-    complete: "Done",
-    paused: "Paused",
-};
-
-const TASK_STATUS_LABELS: Record<HappyAgentTaskStatus, string> = {
-    pending: "Pending",
-    in_progress: "In progress",
-    completed: "Done",
-};
-
 function priorityOrdered<T>(items: readonly T[], priority: (item: T) => number): readonly T[] {
     return items
         .map((item, index) => ({ item, index }))
@@ -139,8 +127,11 @@ function newestFirst<T>(items: readonly T[], at: (item: T) => number): readonly 
 }
 
 function processOutcome(process: HappyAgentBackgroundProcess): string {
-    if (process.status === "running") return "running";
-    return process.exitCode === undefined ? "ended" : `exit ${String(process.exitCode)}`;
+    const words = t().conversation.activityPanel;
+    if (process.status === "running") return words.running;
+    return process.exitCode === undefined
+        ? words.ended
+        : words.exit({ code: String(process.exitCode) });
 }
 
 /** A section's heading, for what a host leads the panel with. */
@@ -166,23 +157,25 @@ function SectionHeading(props: { count?: number; label: string }) {
 
 function GoalSection(props: { goal: HappyAgentGoal }) {
     const { goal } = props;
+    const words = t().conversation.activityPanel;
+    const status = words.goalStatus[goal.status];
     return (
         <section
             className="happy-agent-activity__section"
             data-happy-desktop-ui="happy-agent-activity-goal"
         >
-            <SectionHeading label="Goal" />
+            <SectionHeading label={words.goal} />
             <div
                 className="happy-agent-activity__list"
                 data-happy-desktop-ui="happy-agent-activity-list"
             >
                 <CompactActivityRow
                     arguments={[goal.objective]}
-                    accessibleLabel={`Goal ${goal.objective}, ${GOAL_STATUS_LABELS[goal.status]}`}
+                    accessibleLabel={words.goalLabel({ objective: goal.objective, status })}
                     icon="tasks"
-                    meta={[GOAL_STATUS_LABELS[goal.status]]}
+                    meta={[status]}
                     placement="panel"
-                    verb="Goal"
+                    verb={words.goal}
                 />
             </div>
         </section>
@@ -192,6 +185,8 @@ function GoalSection(props: { goal: HappyAgentGoal }) {
 function TaskRow(props: { task: HappyAgentTodo }) {
     const { task } = props;
     const label = task.status === "in_progress" && task.activeForm ? task.activeForm : task.subject;
+    const words = t().conversation.activityPanel;
+    const status = words.taskStatus[task.status];
     return (
         <li
             className="happy-agent-activity__task"
@@ -199,11 +194,11 @@ function TaskRow(props: { task: HappyAgentTodo }) {
         >
             <CompactActivityRow
                 arguments={[label]}
-                accessibleLabel={`Task ${label}, ${TASK_STATUS_LABELS[task.status]}`}
+                accessibleLabel={words.taskLabel({ task: label, status })}
                 icon="tasks"
-                meta={[TASK_STATUS_LABELS[task.status]]}
+                meta={[status]}
                 placement="panel"
-                verb="Task"
+                verb={words.task}
             />
         </li>
     );
@@ -235,7 +230,7 @@ function SubagentRow(props: {
                         ? {}
                         : { totalTokens: subagent.totalTokens }),
                 }}
-                completedLabel="Done"
+                completedLabel={t().conversation.activityPanel.done}
                 now={now}
                 onSelect={props.onSelect}
                 placement="panel"
@@ -249,6 +244,7 @@ function BackgroundProcessRow(props: {
     onStop?: (processId: number) => void;
 }) {
     const { process } = props;
+    const words = t().conversation.activityPanel;
     return (
         <li
             className="happy-agent-activity__process"
@@ -256,7 +252,10 @@ function BackgroundProcessRow(props: {
         >
             <CompactActivityRow
                 arguments={[process.command]}
-                accessibleLabel={`Terminal ${process.command}, ${processOutcome(process)}`}
+                accessibleLabel={words.terminalLabel({
+                    command: process.command,
+                    outcome: processOutcome(process),
+                })}
                 icon="terminal"
                 meta={[processOutcome(process), ...(process.cwd === "" ? [] : [process.cwd])]}
                 placement="panel"
@@ -271,51 +270,54 @@ function BackgroundProcessRow(props: {
                                 size="small"
                                 variant="ghost"
                             >
-                                Stop
+                                {words.stop}
                             </Button>
                         </span>
                     ) : undefined
                 }
-                verb="Terminal"
+                verb={words.terminal}
             />
         </li>
     );
 }
 
 function computeLabel(compute: HappyAgentActivityCompute): string {
-    if (compute.kind === "none")
-        return "No computer is joined. The agent joins one when the work needs it.";
-    return `Runs on ${compute.label}${compute.online === false ? ", offline" : ""}`;
+    const words = t().conversation.activityPanel;
+    if (compute.kind === "none") return words.noComputer;
+    return compute.online === false
+        ? words.runsOnOffline({ computer: compute.label })
+        : words.runsOn({ computer: compute.label });
 }
 
 function ComputeSection(props: { compute: HappyAgentActivityCompute; onOpen?: () => void }) {
     const { compute } = props;
+    const words = t().conversation.activityPanel;
     return (
         <section
             className="happy-agent-activity__section"
             data-happy-desktop-ui="happy-agent-activity-compute"
         >
-            <SectionHeading label="Compute" />
+            <SectionHeading label={words.compute} />
             <div
                 className="happy-agent-activity__list"
                 data-happy-desktop-ui="happy-agent-activity-list"
             >
                 <CompactActivityRow
-                    arguments={[compute.kind === "none" ? "None" : compute.label]}
+                    arguments={[compute.kind === "none" ? words.none : compute.label]}
                     accessibleLabel={computeLabel(compute)}
                     {...(props.onOpen ? { onClick: props.onOpen } : {})}
                     icon="terminal"
                     meta={[
                         compute.kind === "none"
-                            ? "joined when the work needs it"
+                            ? words.joinedWhenNeeded
                             : compute.online === undefined
-                              ? "runs the agent's tools"
+                              ? words.runsTools
                               : compute.online
-                                ? "online"
-                                : "offline",
+                                ? words.online
+                                : words.offline,
                     ]}
                     placement="panel"
-                    verb="Computer"
+                    verb={words.computer}
                 />
             </div>
         </section>
@@ -323,13 +325,17 @@ function ComputeSection(props: { compute: HappyAgentActivityCompute; onOpen?: ()
 }
 
 function repositoryLabel(repository: HappyAgentActivityRepository): string {
-    const where = `Works in ${repository.name}, branch ${repository.branch}`;
-    const access = repository.readOnly ? ", read-only" : "";
-    const checkout = repository.checkout === "pending" ? ", checking out" : "";
+    const words = t().conversation.activityPanel;
+    const where = words.worksIn({ name: repository.name, branch: repository.branch });
+    const access = repository.readOnly ? words.readOnlySuffix : "";
+    const checkout = repository.checkout === "pending" ? words.checkingOutSuffix : "";
     const changes = repository.changes;
     if (!changes || changes.files === 0) return `${where}${access}${checkout}`;
-    const files = `${String(changes.files)} ${changes.files === 1 ? "file" : "files"} changed`;
-    return `${where}${access}${checkout}. ${files}, ${changeCountLabel(changes.added, changes.deleted)}`;
+    return words.withChanges({
+        where: `${where}${access}${checkout}`,
+        files: words.filesChanged({ count: changes.files }),
+        lines: changeCountLabel(changes.added, changes.deleted),
+    });
 }
 
 function RepositoryRow(props: {
@@ -338,6 +344,7 @@ function RepositoryRow(props: {
 }) {
     const { repository, onOpen } = props;
     const changes = repository.changes;
+    const words = t().conversation.activityPanel;
     return (
         <li
             className="happy-agent-activity__repository"
@@ -351,8 +358,8 @@ function RepositoryRow(props: {
                 icon={repository.readOnly ? "lock" : "repository"}
                 meta={[
                     repository.branch,
-                    ...(repository.checkout === "pending" ? ["checking out"] : []),
-                    ...(repository.readOnly ? ["read-only"] : []),
+                    ...(repository.checkout === "pending" ? [words.checkingOut] : []),
+                    ...(repository.readOnly ? [words.readOnly] : []),
                 ]}
                 placement="panel"
                 trailing={
@@ -362,7 +369,7 @@ function RepositoryRow(props: {
                         <ChangeStats added={changes.added} deleted={changes.deleted} />
                     ) : undefined
                 }
-                verb="Repository"
+                verb={words.repository}
             />
         </li>
     );
@@ -378,7 +385,10 @@ function RepositorySection(props: {
             className="happy-agent-activity__section"
             data-happy-desktop-ui="happy-agent-activity-repositories"
         >
-            <SectionHeading count={props.repositories.length} label="Repositories" />
+            <SectionHeading
+                count={props.repositories.length}
+                label={t().conversation.activityPanel.repositories}
+            />
             <ul
                 className="happy-agent-activity__list"
                 data-happy-desktop-ui="happy-agent-activity-list"
@@ -406,7 +416,10 @@ function AgentSection(props: {
             className="happy-agent-activity__section"
             data-happy-desktop-ui="happy-agent-activity-subagents"
         >
-            <SectionHeading count={props.agents.length} label="Agents" />
+            <SectionHeading
+                count={props.agents.length}
+                label={t().conversation.activityPanel.agents}
+            />
             <ul
                 className="happy-agent-activity__list"
                 data-happy-desktop-ui="happy-agent-activity-list"
@@ -434,7 +447,10 @@ function TerminalSection(props: {
             className="happy-agent-activity__section"
             data-happy-desktop-ui="happy-agent-activity-processes"
         >
-            <SectionHeading count={props.processes.length} label="Terminals" />
+            <SectionHeading
+                count={props.processes.length}
+                label={t().conversation.activityPanel.terminals}
+            />
             <ul
                 className="happy-agent-activity__list"
                 data-happy-desktop-ui="happy-agent-activity-list"
@@ -520,7 +536,7 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                     className="happy-agent-activity__empty"
                     data-happy-desktop-ui="happy-agent-activity-empty"
                 >
-                    Nothing has happened in this chat yet.
+                    {t().conversation.activityPanel.empty}
                 </p>
             ) : (
                 <>
@@ -529,7 +545,9 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                             className="happy-agent-activity__group"
                             data-happy-desktop-ui="happy-agent-activity-running"
                         >
-                            <h2 className="happy-agent-activity__group-heading">Running</h2>
+                            <h2 className="happy-agent-activity__group-heading">
+                                {t().conversation.activityPanel.runningHeading}
+                            </h2>
                             <div className="happy-agent-activity__group-content">
                                 <AgentSection
                                     agents={runningSubagents}
@@ -551,7 +569,10 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                             className="happy-agent-activity__section"
                             data-happy-desktop-ui="happy-agent-activity-tasks"
                         >
-                            <SectionHeading count={tasks.length} label="Tasks" />
+                            <SectionHeading
+                                count={tasks.length}
+                                label={t().conversation.activityPanel.tasks}
+                            />
                             <ul
                                 className="happy-agent-activity__list"
                                 data-happy-desktop-ui="happy-agent-activity-list"
@@ -569,7 +590,7 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                             data-happy-desktop-ui="happy-agent-activity-finished"
                         >
                             <summary className="happy-agent-activity__fold-summary">
-                                <span>Finished</span>
+                                <span>{t().conversation.activityPanel.finished}</span>
                                 <span className="happy-agent-activity__count">
                                     {finishedSubagents.length + exitedProcesses.length}
                                 </span>
