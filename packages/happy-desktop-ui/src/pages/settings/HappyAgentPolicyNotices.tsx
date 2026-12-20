@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { HappyAgentPolicy, HappyAgentPolicyStatus } from "happy-desktop-state";
 import { Badge } from "../../Badge";
 import { Box } from "../../Box";
@@ -36,15 +37,16 @@ export function happyAgentPolicyActionViews(
 
 /** The words one decided action wears. */
 export function happyAgentPolicyActionText(view: HappyAgentPolicyActionView): string {
+    const words = t().settingsAccess.policyNotice;
     switch (view.state) {
         case "denied":
             return view.message
-                ? `Policy: ${view.action} denied — ${view.message}`
-                : `Policy: ${view.action} denied`;
+                ? words.deniedWithMessage({ action: view.action, message: view.message })
+                : words.denied({ action: view.action });
         case "on_use":
-            return `Policy: ${view.action} checked when used`;
+            return words.onUse({ action: view.action });
         case "allowed":
-            return `Policy: ${view.action} allowed`;
+            return words.allowed({ action: view.action });
     }
 }
 
@@ -116,9 +118,7 @@ export function HappyAgentPolicySection(props: HappyAgentPolicySectionProps) {
             data-happy-desktop-ui="happy-agent-policy-section"
         >
             <span className="happy-agent-policies__heading">
-                {props.policies.length === 1
-                    ? "1 policy applies"
-                    : `${String(props.policies.length)} policies apply`}
+                {t().settingsAccess.policyNotice.applies({ count: props.policies.length })}
             </span>
             {props.policies.map((policy) => (
                 <HappyAgentPolicyCard
@@ -140,6 +140,7 @@ export function HappyAgentPolicyCard(props: {
     readonly names: ReadonlyMap<string, string>;
     onOpen?: () => void;
 }) {
+    const words = t().settingsAccess.policyNotice;
     const policy = props.policy;
     return (
         <Box className="happy-agent-policies__card" data-happy-desktop-ui="happy-agent-policy-card">
@@ -148,7 +149,7 @@ export function HappyAgentPolicyCard(props: {
                 <HappyAgentPolicyTags policy={policy} />
                 {props.onOpen ? (
                     <Button onClick={props.onOpen} size="small" variant="ghost">
-                        Open
+                        {t().common.action.open}
                     </Button>
                 ) : null}
             </Box>
@@ -156,9 +157,9 @@ export function HappyAgentPolicyCard(props: {
                 {[
                     // The card sits on one object's own page, so its kind goes without saying.
                     "all" in policy.targets
-                        ? "Covers every one of its kind"
+                        ? words.coversKind
                         : happyAgentPolicyTargetsText(policy.targets, props.names, []),
-                    policy.enabled ? undefined : "Off",
+                    policy.enabled ? undefined : t().common.state.off,
                 ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -178,15 +179,16 @@ export function HappyAgentPolicyCard(props: {
 
 /** A policy's mode and format, as the two pills every listing shows. */
 export function HappyAgentPolicyTags(props: { readonly policy: HappyAgentPolicy }) {
+    const words = t().settingsAccess.policyNotice;
     const policy = props.policy;
     return (
         <span className="happy-agent-policies__tags">
             <Badge
-                label={policy.mode === "deny" ? "Deny" : "Allow"}
+                label={policy.mode === "deny" ? words.deny : words.allow}
                 variant={policy.mode === "deny" ? "danger" : "success"}
             />
             <Badge
-                label={policy.body.format === "code" ? "Code" : "Rules"}
+                label={policy.body.format === "code" ? words.code : words.rules}
                 variant={policy.body.format === "code" ? "accent" : "outline"}
             />
         </span>

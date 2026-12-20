@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import {
@@ -47,19 +48,20 @@ function statusOf(state: HappyAgentThisComputerSettingsState): {
     readonly label: string;
     readonly variant: "neutral" | "success" | "warning" | "danger";
 } {
+    const words = t().settingsAccess.thisComputer;
     switch (state.kind) {
         case "off":
-            return { label: "Not set up", variant: "neutral" };
+            return { label: words.notSetUp, variant: "neutral" };
         case "working":
             return { label: state.label, variant: "neutral" };
         case "connecting":
-            return { label: "Connecting", variant: "warning" };
+            return { label: words.connecting, variant: "warning" };
         case "connected":
-            return { label: "Connected", variant: "success" };
+            return { label: words.connected, variant: "success" };
         case "revoked":
-            return { label: "Removed", variant: "warning" };
+            return { label: words.removed, variant: "warning" };
         case "failed":
-            return { label: "Stopped", variant: "danger" };
+            return { label: words.stopped, variant: "danger" };
     }
 }
 
@@ -70,15 +72,16 @@ function statusOf(state: HappyAgentThisComputerSettingsState): {
  * a new look, which keeps nothing, and imports what they choose from it.
  */
 export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSettingsProps) {
+    const words = t().settingsAccess.thisComputer;
     const { state } = props;
     const status = statusOf(state);
     const action =
         state.kind === "off"
-            ? "Set up"
+            ? words.setUp
             : state.kind === "revoked"
-              ? "Set up again"
+              ? words.setUpAgain
               : state.kind === "failed"
-                ? "Try again"
+                ? t().common.action.tryAgain
                 : undefined;
     const note =
         state.kind === "failed"
@@ -86,13 +89,10 @@ export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSett
             : state.kind === "connecting"
               ? state.detail
               : state.kind === "revoked"
-                ? "This server removed this computer."
+                ? words.removedNote
                 : props.error;
     return (
-        <HappyAgentSettingsSection
-            description="Happy asks for permission the first time a server needs this computer. Review or reset access in the Happy menu under Computer access."
-            title="This computer"
-        >
+        <HappyAgentSettingsSection description={words.description} title={words.title}>
             <Box
                 className="happy-agent-this-computer"
                 data-happy-desktop-ui="happy-agent-this-computer"
@@ -116,7 +116,7 @@ export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSett
                             size="small"
                             variant="ghost"
                         >
-                            Look for AI sign-ins
+                            {words.search}
                         </Button>
                     ) : null}
                 </Box>

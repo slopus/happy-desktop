@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -110,11 +111,13 @@ function HappyAgentComputeConcurrency(props: {
     onConcurrencyChange: (value: string) => void;
     onSubmit: () => void;
 }) {
+    const words = t().settingsAccess.compute;
     const ceiling = props.maxConcurrency;
+    const typed = Number(props.concurrency.trim());
     return (
         <Box className="happy-agent-compute__concurrency">
             <span className="happy-agent-compute__field-label" id="happy-agent-compute-concurrency">
-                Agents at once
+                {words.agentsAtOnceTitle}
             </span>
             <Box
                 aria-labelledby="happy-agent-compute-concurrency"
@@ -132,11 +135,9 @@ function HappyAgentComputeConcurrency(props: {
                 >
                     <span aria-hidden="true" className="happy-agent-compute__radio" />
                     <span className="happy-agent-compute__option-text">
-                        <span className="happy-agent-compute__option-label">No limit</span>
+                        <span className="happy-agent-compute__option-label">{words.noLimit}</span>
                         <span className="happy-agent-compute__option-description">
-                            {ceiling === null
-                                ? "Any number of agents can work on it at the same time."
-                                : `Its operator set a ceiling of ${String(ceiling)} ${ceiling === 1 ? "agent" : "agents"} at once.`}
+                            {ceiling === null ? words.anyNumber : words.ceiling({ count: ceiling })}
                         </span>
                     </span>
                 </button>
@@ -151,10 +152,10 @@ function HappyAgentComputeConcurrency(props: {
                         type="button"
                     >
                         <span aria-hidden="true" className="happy-agent-compute__radio" />
-                        <span className="happy-agent-compute__option-label">Limit to</span>
+                        <span className="happy-agent-compute__option-label">{words.limitTo}</span>
                     </button>
                     <TextField
-                        aria-label="Most agents at once"
+                        aria-label={words.mostAgents}
                         className="happy-agent-compute__limit-field"
                         disabled={props.disabled || !props.limited}
                         inputMode="numeric"
@@ -164,7 +165,15 @@ function HappyAgentComputeConcurrency(props: {
                         value={props.concurrency}
                     />
                     <span className="happy-agent-compute__limit-unit">
-                        {props.concurrency.trim() === "1" ? "agent at once" : "agents at once"}
+                        {words.agentsAtOnceUnit({
+                            // Only exactly "1" reads as one; anything else typed, as many.
+                            count:
+                                props.concurrency.trim() === "1"
+                                    ? 1
+                                    : Number.isInteger(typed) && typed !== 1
+                                      ? typed
+                                      : 0,
+                        })}
                     </span>
                 </Box>
             </Box>
@@ -173,29 +182,17 @@ function HappyAgentComputeConcurrency(props: {
 }
 
 /** Each access's name and the sentence that says what it means. */
-const ACCESSES: Readonly<
-    Record<HappyAgentComputeAccessName, { readonly label: string; readonly description: string }>
-> = {
-    shared: {
-        label: "Shared",
-        description:
-            "For the whole server. Any member's agents can work on it, each in its own workspace.",
-    },
-    private: {
-        label: "Private",
-        description: "Just for you. Only your agents can work on it, and you approve each one.",
-    },
-};
+function accessInfo(access: HappyAgentComputeAccessName): {
+    readonly label: string;
+    readonly description: string;
+} {
+    const words = t().settingsAccess.compute;
+    return access === "shared"
+        ? { label: words.shared, description: words.sharedDescription }
+        : { label: words.private, description: words.privateDescription };
+}
 
 const ACCESS_ORDER: readonly HappyAgentComputeAccessName[] = ["shared", "private"];
-
-const STATUS_TEXT = {
-    online: "Online",
-    full: "Full",
-    offline: "Offline",
-    draining: "Draining",
-    enrolling: "Joining",
-} as const;
 
 const OS_GLYPH = {
     macos: "logo-apple",
@@ -213,29 +210,32 @@ const OS_TONE = {
 } as const;
 
 function ownerText(owner: NonNullable<HappyAgentComputeMachineRow["owner"]>): string {
-    if (owner.kind === "reader") return "Yours";
-    return owner.name ? `${owner.name}'s` : "A member's";
+    const words = t().settingsAccess.compute;
+    if (owner.kind === "reader") return words.yours;
+    return owner.name ? words.ownerNamed({ name: owner.name }) : words.ownerMember;
 }
 
 function agentsText(machine: HappyAgentComputeMachineRow): string {
-    if (machine.concurrency === 0)
-        return `${String(machine.agentCount)} ${machine.agentCount === 1 ? "agent" : "agents"} · Unlimited`;
-    return `${String(machine.agentCount)} of ${String(machine.concurrency)} ${
-        machine.concurrency === 1 ? "agent" : "agents"
-    }`;
+    const words = t().settingsAccess.compute;
+    if (machine.concurrency === 0) return words.agentsUnlimited({ count: machine.agentCount });
+    return words.agentsOf({ agents: machine.agentCount, count: machine.concurrency });
 }
 
 /** What a machine's access means, said of its owner where it is someone else's. */
 function accessText(machine: HappyAgentComputeMachineRow): string {
     if (machine.access === "shared" || machine.owner?.kind !== "member")
-        return ACCESSES[machine.access].description;
-    const owner = machine.owner.name ?? "one member";
-    return `Just for ${owner}. Only their agents can work on it, and they approve each one.`;
+        return accessInfo(machine.access).description;
+    const words = t().settingsAccess.compute;
+    return machine.owner.name
+        ? words.memberDescription({ name: machine.owner.name })
+        : words.memberDescriptionUnnamed;
 }
 
 function boundaryText(boundary: { readonly reason: string | null }): string {
-    const reason = boundary.reason ? `${boundary.reason.replace(/\.$/, "")}. ` : "";
-    return `${reason}Only commands with full access run on this computer.`;
+    const words = t().settingsAccess.compute;
+    return boundary.reason
+        ? words.boundaryReason({ reason: boundary.reason.replace(/\.$/, "") })
+        : words.boundary;
 }
 
 function HappyAgentComputeTags(props: { readonly machine: HappyAgentComputeMachineRow }) {
@@ -243,7 +243,7 @@ function HappyAgentComputeTags(props: { readonly machine: HappyAgentComputeMachi
     return (
         <>
             <span className="happy-agent-compute__tag" data-access={machine.access}>
-                {ACCESSES[machine.access].label}
+                {accessInfo(machine.access).label}
             </span>
             {machine.owner ? (
                 <span className="happy-agent-compute__tag" data-owner={machine.owner.kind}>
@@ -260,6 +260,7 @@ function HappyAgentComputeMachineItem(props: {
     onOpen: (machineId: string) => void;
     onMonitorOpen?: (machineId: string) => void;
 }) {
+    const words = t().settingsAccess.compute;
     const onMonitorOpen = props.onMonitorOpen;
     const machine = props.machine;
     return (
@@ -285,25 +286,25 @@ function HappyAgentComputeMachineItem(props: {
                         className="happy-agent-compute__warning"
                         title={boundaryText(machine.boundary)}
                     >
-                        {`Only full-access commands run here.${
-                            machine.boundary.reason ? ` ${machine.boundary.reason}` : ""
-                        }`}
+                        {machine.boundary.reason
+                            ? words.fullAccessOnlyReason({ reason: machine.boundary.reason })
+                            : words.fullAccessOnly}
                     </span>
                 ) : null}
             </span>
             <span className="happy-agent-compute__row-actions">
                 {onMonitorOpen ? (
                     <Button onClick={() => onMonitorOpen(machine.id)} size="small" variant="ghost">
-                        Monitor
+                        {words.monitor}
                     </Button>
                 ) : null}
                 <Button onClick={() => props.onOpen(machine.id)} size="small" variant="ghost">
-                    {machine.manageable ? "Manage" : "Details"}
+                    {machine.manageable ? words.manage : t().settingsAccess.policies.details}
                 </Button>
             </span>
             <span className="happy-agent-compute__status" data-status={machine.status}>
                 <span className="happy-agent-compute__dot" />
-                {STATUS_TEXT[machine.status]}
+                {words.status({ status: machine.status })}
             </span>
         </Box>
     );
@@ -317,9 +318,10 @@ function HappyAgentComputeMachineItem(props: {
  * the server rents them, the sandboxes agents rent by the minute.
  */
 export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps) {
+    const words = t().settingsAccess.compute;
     if (props.error)
         return (
-            <Banner tone="danger" title="Compute unavailable">
+            <Banner tone="danger" title={words.unavailable}>
                 {props.error}
             </Banner>
         );
@@ -327,7 +329,7 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
         return (
             <Box className="happy-agent-settings__pending">
                 <Spinner size={16} />
-                <span>Reading the compute…</span>
+                <span>{words.reading}</span>
             </Box>
         );
     if (props.machines.length === 0 && props.requests.length === 0 && !props.sandboxes)
@@ -339,26 +341,26 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                         : {
                               action: {
                                   icon: "plus",
-                                  label: "Add computer",
+                                  label: words.addComputer,
                                   onClick: props.onMachineAdd,
                               },
                           })}
                     description={
                         props.add === "any"
-                            ? "Add a computer so agents have somewhere to run."
+                            ? words.emptyAny
                             : props.add === "private"
-                              ? "No computer has joined this server yet. You can add a private one of your own."
-                              : "No computer has joined this server yet, and your role can't add one."
+                              ? words.emptyPrivate
+                              : words.emptyNone
                     }
                     icon="terminal"
-                    title="No compute yet"
+                    title={words.empty}
                 />
             </Box>
         );
     return (
         <>
             {props.actionError ? (
-                <Banner tone="danger" title="That didn't go through">
+                <Banner tone="danger" title={t().common.state.failed}>
                     {props.actionError}
                 </Banner>
             ) : props.actionNotice ? (
@@ -366,8 +368,8 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
             ) : null}
             {props.requests.length > 0 ? (
                 <HappyAgentSettingsSection
-                    description="Your agents are asking to join your private computers. An approved agent can use the computer until it leaves."
-                    title="Join requests"
+                    description={words.requestsDescription}
+                    title={words.requests}
                 >
                     <Box
                         className="happy-agent-compute__list"
@@ -385,7 +387,10 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                                         {request.agent}
                                     </span>
                                     <span className="happy-agent-compute__meta" data-wrap="">
-                                        {`Wants to join ${request.machine} · ${request.when}`}
+                                        {words.wantsToJoin({
+                                            machine: request.machine,
+                                            when: request.when,
+                                        })}
                                     </span>
                                 </span>
                                 <span className="happy-agent-compute__row-actions">
@@ -396,7 +401,7 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                                         size="small"
                                         variant="ghost"
                                     >
-                                        Deny
+                                        {words.deny}
                                     </Button>
                                     <Button
                                         disabled={request.answering === "deny"}
@@ -404,7 +409,7 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                                         onClick={() => props.onRequestAnswer(request.key, true)}
                                         size="small"
                                     >
-                                        Approve
+                                        {words.approve}
                                     </Button>
                                 </span>
                             </Box>
@@ -415,16 +420,16 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
             <HappyAgentSettingsSection
                 description={
                     props.add === "any"
-                        ? "Agents choose a computer and join it. A shared computer is for the whole server, a private one only for its owner's agents."
+                        ? words.computersAny
                         : props.add === "private"
-                          ? "Agents choose a computer and join it. You can add a private computer of your own."
-                          : "Agents choose a computer and join it. Your role can see them but not add one."
+                          ? words.computersPrivate
+                          : words.computersNone
                 }
-                title="Computers"
+                title={words.computers}
             >
                 <Box className="happy-agent-compute__list" data-happy-desktop-ui="compute-machines">
                     {props.machines.length === 0 ? (
-                        <Box className="happy-agent-compute__none">No computer has joined yet.</Box>
+                        <Box className="happy-agent-compute__none">{words.noComputers}</Box>
                     ) : (
                         props.machines.map((machine) => (
                             <HappyAgentComputeMachineItem
@@ -446,7 +451,7 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                             size="small"
                             variant="secondary"
                         >
-                            Add computer
+                            {words.addComputer}
                         </Button>
                     </Box>
                 )}
@@ -503,6 +508,7 @@ export interface HappyAgentComputeMachineDialogProps {
  * manage it, its name, description and how many agents it takes at once.
  */
 export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDialogProps) {
+    const words = t().settingsAccess.compute;
     const machine = props.machine;
     const close = (): void => {
         if (!props.saving) props.onClose();
@@ -514,14 +520,14 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                     machine.manageable ? (
                         <>
                             <Button disabled={props.saving} onClick={close} variant="ghost">
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button loading={props.saving} onClick={props.onSave}>
-                                Save
+                                {t().common.action.save}
                             </Button>
                         </>
                     ) : (
-                        <Button onClick={close}>Done</Button>
+                        <Button onClick={close}>{t().common.action.done}</Button>
                     )
                 }
                 icon="terminal"
@@ -534,11 +540,11 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                     data-happy-desktop-ui="compute-machine-detail"
                 >
                     {props.error ? (
-                        <Banner tone="danger" title="Not saved">
+                        <Banner tone="danger" title={words.notSaved}>
                             {props.error}
                         </Banner>
                     ) : props.actionError ? (
-                        <Banner tone="danger" title="That didn't go through">
+                        <Banner tone="danger" title={t().common.state.failed}>
                             {props.actionError}
                         </Banner>
                     ) : null}
@@ -550,7 +556,7 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                                 data-status={machine.status}
                             >
                                 <span className="happy-agent-compute__dot" />
-                                {STATUS_TEXT[machine.status]}
+                                {words.status({ status: machine.status })}
                             </span>
                         </span>
                         <span className="happy-agent-compute__meta" data-wrap="">
@@ -566,7 +572,7 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                         ) : null}
                     </Box>
                     {machine.boundary ? (
-                        <Banner tone="warning" title="Restricted commands can't run here">
+                        <Banner tone="warning" title={words.restricted}>
                             {boundaryText(machine.boundary)}
                         </Banner>
                     ) : null}
@@ -579,17 +585,20 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                     <Box className="happy-agent-compute__agents">
                         <span className="happy-agent-compute__heading">
                             {machine.concurrency === 0
-                                ? `Agents · ${String(machine.agentCount)} · Unlimited`
-                                : `Agents · ${String(machine.agentCount)} of ${String(machine.concurrency)}`}
+                                ? words.agentsHeadingUnlimited({
+                                      agents: String(machine.agentCount),
+                                  })
+                                : words.agentsHeading({
+                                      agents: String(machine.agentCount),
+                                      limit: String(machine.concurrency),
+                                  })}
                         </span>
                         <Box
                             className="happy-agent-compute__list"
                             data-happy-desktop-ui="compute-machine-agents"
                         >
                             {props.agents.length === 0 ? (
-                                <Box className="happy-agent-compute__none">
-                                    No agent is on this computer.
-                                </Box>
+                                <Box className="happy-agent-compute__none">{words.noAgents}</Box>
                             ) : (
                                 props.agents.map((agent) => (
                                     <Box
@@ -607,7 +616,7 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                                                 size="small"
                                                 variant="ghost"
                                             >
-                                                Remove
+                                                {t().common.action.remove}
                                             </Button>
                                         ) : null}
                                     </Box>
@@ -620,7 +629,7 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                             <TextField
                                 disabled={props.saving}
                                 fullWidth
-                                label="Name"
+                                label={t().common.word.name}
                                 onSubmit={props.onSave}
                                 onValueChange={props.onNameChange}
                                 value={props.draft.name}
@@ -628,8 +637,8 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                             <TextField
                                 disabled={props.saving}
                                 fullWidth
-                                hint="What agents read about this computer when they choose one."
-                                label="Description"
+                                hint={words.descriptionHint}
+                                label={t().common.word.description}
                                 multiline
                                 onValueChange={props.onDescriptionChange}
                                 rows={3}
@@ -647,10 +656,10 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                             <Box className="happy-agent-compute__danger">
                                 <span className="happy-agent-compute__text">
                                     <span className="happy-agent-compute__name">
-                                        Delete this computer
+                                        {words.deleteTitle}
                                     </span>
                                     <span className="happy-agent-compute__meta" data-wrap="">
-                                        It is disconnected right away, and agents on it lose it.
+                                        {words.deleteHint}
                                     </span>
                                 </span>
                                 <Button
@@ -659,7 +668,7 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                                     size="small"
                                     variant="danger"
                                 >
-                                    Delete…
+                                    {words.deleteEllipsis}
                                 </Button>
                             </Box>
                         </>
@@ -688,6 +697,7 @@ export interface HappyAgentComputeMachineDeleteDialogProps {
 export function HappyAgentComputeMachineDeleteDialog(
     props: HappyAgentComputeMachineDeleteDialogProps,
 ) {
+    const words = t().settingsAccess.compute;
     const close = props.deleting ? undefined : props.onClose;
     return (
         <ModalOverlay onDismiss={close}>
@@ -695,17 +705,17 @@ export function HappyAgentComputeMachineDeleteDialog(
                 footer={
                     <>
                         <Button disabled={props.deleting} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button loading={props.deleting} onClick={props.onDelete} variant="danger">
-                            Delete computer
+                            {words.deleteComputer}
                         </Button>
                     </>
                 }
                 icon="trash"
                 onClose={close}
                 size="small"
-                title={`Delete ${props.name}?`}
+                title={words.deleteConfirm({ name: props.name })}
                 tone="danger"
             >
                 <Box
@@ -713,15 +723,11 @@ export function HappyAgentComputeMachineDeleteDialog(
                     data-happy-desktop-ui="compute-machine-delete"
                 >
                     {props.error ? (
-                        <Banner tone="danger" title="Not deleted">
+                        <Banner tone="danger" title={words.notDeleted}>
                             {props.error}
                         </Banner>
                     ) : null}
-                    <p className="happy-agent-compute__note">
-                        It is disconnected right away. Agents using it lose access to its files,
-                        terminals and tools, and are told on their next turn. To use this machine
-                        again, install it again with a new join command.
-                    </p>
+                    <p className="happy-agent-compute__note">{words.deleteBody}</p>
                 </Box>
             </Modal>
         </ModalOverlay>
@@ -788,9 +794,9 @@ function HappyAgentComputeCommand(props: {
             <Box className="happy-agent-compute__command-head">
                 <span>{props.label}</span>
                 <CopyButton
-                    caption="Copy"
+                    caption={t().common.action.copy}
                     className="happy-agent-compute__copy"
-                    copiedCaption="Copied"
+                    copiedCaption={t().common.state.copied}
                     label={props.copyLabel}
                     text={props.text}
                 />
@@ -806,7 +812,7 @@ function unixSystemsText(systems: readonly HappyAgentComputeSystemName[]): strin
     const macos = systems.includes("macos");
     if (linux && !macos) return "Linux";
     if (macos && !linux) return "macOS";
-    return "macOS and Linux";
+    return t().settingsAccess.compute.unixBoth;
 }
 
 function HappyAgentComputeInstall(props: { readonly install: HappyAgentComputeInstallView }) {
@@ -814,53 +820,53 @@ function HappyAgentComputeInstall(props: { readonly install: HappyAgentComputeIn
     const commands = install.commands;
     const unix = unixSystemsText(install.systems);
     const windows = install.systems.length === 0 || install.systems.includes("windows");
+    const words = t().settingsAccess.compute;
     const taking =
         install.concurrency === 0
-            ? "taking any number of agents at once"
-            : `taking up to ${String(install.concurrency)} ${install.concurrency === 1 ? "agent" : "agents"} at once`;
-    const joins =
-        install.access === "shared"
-            ? `joins the computer for the whole server, ${taking}`
-            : `joins the computer as yours, ${taking}`;
+            ? words.takingAny
+            : words.takingUpTo({ count: install.concurrency });
+    const expires = install.expires;
     // Without a published installer, the supervisor is set up by hand with the address and token.
     const what =
         commands === null
-            ? `This server publishes no install command. Set up the Happy supervisor on the computer${install.access === "private" ? " under your own account" : ""} and give it this server address and join token; it ${joins}. The token works once. ${install.expires}.`
+            ? install.access === "private"
+                ? words.installManualPrivate({ taking, expires })
+                : words.installManualShared({ taking, expires })
             : install.access === "shared"
-              ? `Run this on the computer. It installs the Happy supervisor with sudo and ${joins}. The command works once. ${install.expires}.`
-              : `Run this on your own computer, signed in as yourself. It needs no sudo: the Happy supervisor runs on your own account and ${joins}. The command works once. ${install.expires}.`;
+              ? words.installShared({ taking, expires })
+              : words.installPrivate({ taking, expires });
     return (
         <>
             <p className="happy-agent-compute__note">{what}</p>
             {install.notice ? (
-                <Banner tone="info" title="Not every system yet">
+                <Banner tone="info" title={words.notEverySystem}>
                     {install.notice}
                 </Banner>
             ) : null}
             {commands === null ? (
                 <>
                     <HappyAgentComputeCommand
-                        copyLabel="Copy server address"
-                        label="Server"
+                        copyLabel={words.copyServerAddress}
+                        label={words.server}
                         text={install.clusterUrl}
                     />
                     <HappyAgentComputeCommand
-                        copyLabel="Copy join token"
-                        label="Join token"
+                        copyLabel={words.copyJoinToken}
+                        label={words.joinToken}
                         text={install.token}
                     />
                 </>
             ) : (
                 <>
                     <HappyAgentComputeCommand
-                        copyLabel={`Copy ${unix} command`}
+                        copyLabel={words.copySystemCommand({ system: unix })}
                         label={unix}
                         text={commands.unix}
                     />
                     {windows ? (
                         <HappyAgentComputeCommand
-                            copyLabel="Copy Windows command"
-                            label="Windows (PowerShell)"
+                            copyLabel={t().settingsAccess.tunnels.copyWindowsCommand}
+                            label={t().settingsAccess.tunnels.windows}
                             text={commands.windows}
                         />
                     ) : null}
@@ -872,6 +878,7 @@ function HappyAgentComputeInstall(props: { readonly install: HappyAgentComputeIn
 
 /** Adds a machine: who it is for and how many agents it takes, then the one-time command that installs it. */
 export function HappyAgentComputeMachineAddDialog(props: HappyAgentComputeMachineAddDialogProps) {
+    const words = t().settingsAccess.compute;
     const stage = props.stage;
     const busy = stage.step === "form" && stage.creating;
     return (
@@ -883,14 +890,14 @@ export function HappyAgentComputeMachineAddDialog(props: HappyAgentComputeMachin
             <Modal
                 footer={
                     stage.step === "install" ? (
-                        <Button onClick={props.onClose}>Done</Button>
+                        <Button onClick={props.onClose}>{t().common.action.done}</Button>
                     ) : (
                         <>
                             <Button disabled={busy} onClick={props.onClose} variant="ghost">
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button loading={busy} onClick={props.onCreate}>
-                                Create install command
+                                {words.createInstall}
                             </Button>
                         </>
                     )
@@ -898,7 +905,7 @@ export function HappyAgentComputeMachineAddDialog(props: HappyAgentComputeMachin
                 icon="terminal"
                 onClose={busy ? undefined : props.onClose}
                 size="large"
-                title="Add a computer"
+                title={words.addTitle}
             >
                 <Box
                     className="happy-agent-compute__form"
@@ -909,12 +916,12 @@ export function HappyAgentComputeMachineAddDialog(props: HappyAgentComputeMachin
                     ) : (
                         <>
                             {stage.error ? (
-                                <Banner tone="danger" title="No install command">
+                                <Banner tone="danger" title={words.noInstall}>
                                     {stage.error}
                                 </Banner>
                             ) : null}
                             <Box
-                                aria-label="Who it is for"
+                                aria-label={words.whoFor}
                                 className="happy-agent-compute__options"
                                 role="radiogroup"
                             >
@@ -939,16 +946,16 @@ export function HappyAgentComputeMachineAddDialog(props: HappyAgentComputeMachin
                                             <span className="happy-agent-compute__option-text">
                                                 <span className="happy-agent-compute__option-line">
                                                     <span className="happy-agent-compute__option-label">
-                                                        {ACCESSES[access].label}
+                                                        {accessInfo(access).label}
                                                     </span>
                                                     {locked ? (
                                                         <span className="happy-agent-compute__option-lock">
-                                                            Needs admin permission
+                                                            {words.needsAdmin}
                                                         </span>
                                                     ) : null}
                                                 </span>
                                                 <span className="happy-agent-compute__option-description">
-                                                    {ACCESSES[access].description}
+                                                    {accessInfo(access).description}
                                                 </span>
                                             </span>
                                         </button>

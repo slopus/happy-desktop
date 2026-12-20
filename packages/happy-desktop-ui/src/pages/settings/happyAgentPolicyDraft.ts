@@ -14,6 +14,7 @@ import {
     type HappyAgentPolicyRule,
     type HappyAgentPolicyTargets,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 
 /** What a kind is called, as the server names it; a kind it does not list wears its own name. */
 export function happyAgentPolicyKindLabel(
@@ -42,16 +43,24 @@ export function happyAgentPolicyDraftKindChange(
     };
 }
 
-/** What each mode does, in one line under the choice. */
+/** What each mode does, in one line under the choice, read in the window's language. */
 export const HAPPY_AGENT_POLICY_MODE_TEXT: Readonly<Record<HappyAgentPolicyMode, string>> = {
-    allow: "A grant: nothing is allowed unless an allow policy grants it.",
-    deny: "A refusal: whatever it covers is refused, even where an allow policy grants it.",
+    get allow() {
+        return t().settingsAccess.policyDraft.modeAllow;
+    },
+    get deny() {
+        return t().settingsAccess.policyDraft.modeDeny;
+    },
 };
 
-/** What each format is, in one line under the choice. */
+/** What each format is, in one line under the choice, read in the window's language. */
 export const HAPPY_AGENT_POLICY_FORMAT_TEXT: Readonly<Record<HappyAgentPolicyFormat, string>> = {
-    rules: "Rules the server reads while answering, so it can hide an object or say what you may do with it.",
-    code: "A Python program the server runs on each operation. It decides when the object is used.",
+    get rules() {
+        return t().settingsAccess.policyDraft.formatRules;
+    },
+    get code() {
+        return t().settingsAccess.policyDraft.formatCode;
+    },
 };
 
 /** One `not` clause inside a draft rule, with the key its row keeps. */
@@ -187,21 +196,20 @@ export function happyAgentPolicyDraftBody(
 
 /** Why a draft cannot be saved yet, in the words the form shows; nothing when it can. */
 export function happyAgentPolicyDraftRefusal(draft: HappyAgentPolicyDraft): string | undefined {
+    const words = t().settingsAccess.policyDraft;
     const description = draft.description.trim();
-    if (description.length === 0) return "Say what this policy is for.";
-    if (description.length > 500) return "A description is at most 500 characters.";
-    if (happyAgentPolicyDraftTargets(draft) === undefined)
-        return "Pick what this policy covers, or cover every one of them.";
+    if (description.length === 0) return words.refusalNoDescription;
+    if (description.length > 500) return words.refusalDescriptionLong({ max: 500 });
+    if (happyAgentPolicyDraftTargets(draft) === undefined) return words.refusalNoTargets;
     if (!draft.allTargets && draft.targetIds.length > 64)
-        return "A policy covers at most 64 objects. Cover every one of them instead.";
+        return words.refusalTooManyTargets({ max: 64 });
     if (draft.format === "code" && happyAgentPolicyKindRulesOnly(draft.kind))
-        return "Policies of this kind are written as rules.";
+        return words.refusalRulesOnly;
     if (draft.mode === "deny" && happyAgentPolicyKindAllowOnly(draft.kind))
-        return "Who changes policies is said by allow policies alone.";
-    if (draft.format === "code" && draft.code.trim().length === 0)
-        return "Write the program this policy runs.";
+        return words.refusalAllowOnly;
+    if (draft.format === "code" && draft.code.trim().length === 0) return words.refusalNoCode;
     if (draft.format === "rules" && happyAgentPolicyDraftBody(draft) === undefined)
-        return "The rules JSON can't be read. Fix it, or go back to the rule editor.";
+        return words.refusalBadJson;
     return undefined;
 }
 
@@ -217,17 +225,17 @@ function clauseParse(
     entry: Record<string, unknown>,
     at: string,
 ): HappyAgentPolicyClause | { readonly error: string } {
+    const words = t().settingsAccess.policyDraft;
     const lists = new Map<string, readonly string[]>();
     for (const [name, field] of Object.entries(entry)) {
         if (name !== "teams" && name !== "users" && !happyAgentPolicyConditionIs(name)) continue;
         if (!Array.isArray(field) || field.some((item: unknown) => typeof item !== "string"))
-            return { error: `${at}"${name}" is a list of strings.` };
+            return { error: `${at}${words.jsonFieldStrings({ name })}` };
         lists.set(name, field as readonly string[]);
     }
     const actors = entry.actors ?? "any";
     const actor = ACTORS.find((known) => known === actors);
-    if (actor === undefined)
-        return { error: `${at}"actors" is "any", "people", "agents" or "chief_of_staff".` };
+    if (actor === undefined) return { error: `${at}${words.jsonActors}` };
     const teams = lists.get("teams") ?? [];
     const users = lists.get("users") ?? [];
     lists.delete("teams");
@@ -253,29 +261,30 @@ export function happyAgentPolicyRulesParse(
     }
     const document = typeof parsed === "object" && parsed !== null ? parsed : undefined;
     const rules = (document as { readonly rules?: unknown } | undefined)?.rules;
-    if (!Array.isArray(rules)) return { error: 'The document needs a "rules" array.' };
+    const words = t().settingsAccess.policyDraft;
+    if (!Array.isArray(rules)) return { error: words.jsonNeedsRules };
     const read: HappyAgentPolicyDraftRule[] = [];
     for (const entry of rules) {
         const rule = objectOf(entry);
-        if (rule === undefined) return { error: "Every rule is an object." };
+        if (rule === undefined) return { error: words.jsonRuleObject };
         const who = clauseParse(rule, "");
         if ("error" in who) return who;
         const actions = rule.actions ?? [];
         if (!Array.isArray(actions) || actions.some((item: unknown) => typeof item !== "string"))
-            return { error: '"actions" is a list of strings.' };
+            return { error: words.jsonFieldStrings({ name: "actions" }) };
         const not = rule.not ?? [];
-        if (!Array.isArray(not)) return { error: '"not" is a list of clauses.' };
+        if (!Array.isArray(not)) return { error: words.jsonNotClauses };
         const clauses: HappyAgentPolicyDraftClause[] = [];
         for (const item of not) {
             const clause = objectOf(item);
-            if (clause === undefined) return { error: 'Every clause of "not" is an object.' };
+            if (clause === undefined) return { error: words.jsonClauseObject };
             const parsed = clauseParse(clause, '"not": ');
             if ("error" in parsed) return parsed;
             clauses.push({ ...parsed, key: rowKey() });
         }
         const message = rule.message;
         if (message !== undefined && typeof message !== "string")
-            return { error: '"message" is a string.' };
+            return { error: words.jsonMessageString };
         read.push({
             ...who,
             key: rowKey(),
@@ -301,22 +310,27 @@ export function happyAgentPolicyTargetsText(
     names: ReadonlyMap<string, string>,
     kinds: readonly HappyAgentPolicyKindInfo[],
 ): string {
+    const words = t().settingsAccess;
     if ("all" in targets)
-        return `All ${happyAgentPolicyKindLabel(kinds, targets.kind).toLowerCase()}`;
+        return words.policyDraft.targetsAll({
+            kind: happyAgentPolicyKindLabel(kinds, targets.kind).toLowerCase(),
+        });
     const listed = targets.ids.slice(0, 3).map((id) => names.get(id) ?? id);
     const rest = targets.ids.length - listed.length;
-    return rest > 0 ? `${listed.join(", ")} and ${String(rest)} more` : listed.join(", ");
+    const joined = listed.join(words.list.separator);
+    return rest > 0 ? words.list.andMore({ names: joined, count: rest }) : joined;
 }
 
 /** One line saying what a rules policy says, for a row that does not show the rules. */
 export function happyAgentPolicySummary(policy: HappyAgentPolicy): string {
+    const words = t().settingsAccess.policyDraft;
     if (policy.body.format === "code") {
         const lines = policy.body.code.trim().split("\n").length;
-        return lines === 1 ? "Python · 1 line" : `Python · ${String(lines)} lines`;
+        return words.summaryPython({ count: lines });
     }
     const rules = policy.body.rules;
     const actions = new Set(rules.flatMap((rule) => rule.actions));
     const named = [...actions].join(", ");
-    const count = rules.length === 1 ? "1 rule" : `${String(rules.length)} rules`;
+    const count = words.summaryRules({ count: rules.length });
     return named === "" ? count : `${count} · ${named}`;
 }

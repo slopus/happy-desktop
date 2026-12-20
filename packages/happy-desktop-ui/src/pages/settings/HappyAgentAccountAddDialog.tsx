@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { HappyAgentPluginImage } from "happy-desktop-state";
 import { useState } from "react";
 import { Banner } from "../../Banner";
@@ -38,6 +39,7 @@ export interface HappyAgentAccountAddDialogProps {
  * top is set once for the tallest step.
  */
 export function HappyAgentAccountAddDialog(props: HappyAgentAccountAddDialogProps) {
+    const words = t().settingsAccess.accountAdd;
     const provider = props.provider;
     const closeAll = () => {
         provider?.onClose();
@@ -72,7 +74,7 @@ export function HappyAgentAccountAddDialog(props: HappyAgentAccountAddDialogProp
                           leading: (
                               <span className="happy-agent-account-add__leading">
                                   <Button
-                                      aria-label="Back to providers"
+                                      aria-label={words.backToProviders}
                                       disabled={form?.locked === true}
                                       icon="chevron-left"
                                       iconOnly
@@ -102,7 +104,7 @@ export function HappyAgentAccountAddDialog(props: HappyAgentAccountAddDialogProp
                     : { icon: "plus" as const })}
                 onClose={close}
                 size="medium"
-                title={provider ? cloudOnboardingProviderName(provider.provider) : "Add account"}
+                title={provider ? cloudOnboardingProviderName(provider.provider) : words.title}
             >
                 {provider && form ? (
                     form.body
@@ -149,6 +151,7 @@ export interface HappyAgentPluginProviderDialogProps {
 
 /** A plugin supplies access for the team. Only model choices are sent to the server. */
 export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDialogProps) {
+    const words = t().settingsAccess.pluginProvider;
     const [removing, setRemoving] = useState(false);
     const close = () => {
         if (!props.saving) props.onClose();
@@ -157,10 +160,10 @@ export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDi
     const footer = removing ? (
         <>
             <Button disabled={props.saving} onClick={() => setRemoving(false)} variant="secondary">
-                Cancel
+                {t().common.action.cancel}
             </Button>
             <Button loading={props.saving} onClick={props.onRemove} variant="danger">
-                Remove provider
+                {words.remove}
             </Button>
         </>
     ) : (
@@ -171,11 +174,11 @@ export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDi
                     onClick={() => setRemoving(true)}
                     variant="secondary"
                 >
-                    Remove provider…
+                    {words.removeEllipsis}
                 </Button>
             ) : null}
             <Button disabled={!props.modelIds.length} loading={props.saving} onClick={props.onSave}>
-                {props.onRemove ? "Save" : "Add provider"}
+                {props.onRemove ? t().common.action.save : words.add}
             </Button>
         </>
     );
@@ -194,18 +197,14 @@ export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDi
                       : { icon: "spark" as const })}
                 onClose={close}
                 size="medium"
-                title={removing ? `Remove ${props.name}?` : props.name}
+                title={removing ? words.removeTitle({ name: props.name }) : props.name}
             >
                 {removing ? (
-                    <span className="happy-cloud-provider-note">
-                        Everyone on this server will lose access to these models. The plugin will
-                        stay installed.
-                    </span>
+                    <span className="happy-cloud-provider-note">{words.removeNote}</span>
                 ) : (
                     <>
                         <span className="happy-cloud-provider-note">
-                            Choose models for everyone on this server. The {props.pluginName} plugin
-                            manages access. Usage is billed to the server’s Happy credits.
+                            {words.chooseNote({ plugin: props.pluginName })}
                         </span>
                         {props.models.map((model) => (
                             <Checkbox
@@ -219,7 +218,7 @@ export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDi
                     </>
                 )}
                 {props.error ? (
-                    <Banner tone="danger" title="Models not changed">
+                    <Banner tone="danger" title={words.failed}>
                         {props.error}
                     </Banner>
                 ) : null}

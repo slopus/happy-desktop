@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Button } from "../../Button";
 import { Modal } from "../../Modal";
@@ -5,26 +6,25 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { PluginToolGroupGlyph } from "../plugins/PluginToolGroupGlyph";
 
 /** The two kinds of computer, each a glyph on its own tile and a few plain words. */
-const KINDS = [
-    {
-        id: "private",
-        icon: "laptop-outline",
-        tile: 2,
-        title: "Private computers",
-        description:
-            "Only your agents can use these. When one asks, approving it also covers the agents it creates.",
-    },
-    {
-        id: "team",
-        icon: "people-outline",
-        tile: 0,
-        title: "Team computers",
-        description:
-            "Shared by the team and set up by admins. Agents with access can join without asking each time.",
-    },
-] as const;
-
-const ASK_NOTE = "Your Chief of Staff can help you set up a team computer.";
+function kinds() {
+    const words = t().settingsAccess.teamComputers;
+    return [
+        {
+            id: "private",
+            icon: "laptop-outline",
+            tile: 2,
+            title: words.privateTitle,
+            description: words.privateDescription,
+        },
+        {
+            id: "team",
+            icon: "people-outline",
+            tile: 0,
+            title: words.teamTitle,
+            description: words.teamDescription,
+        },
+    ] as const;
+}
 
 /**
  * What team and private computers are, in the plugin store's words and tiles,
@@ -37,6 +37,7 @@ export function HappyAgentTeamComputersDialog(props: {
     /** Drafts the request in the Chief of Staff and opens it; rejects with why it couldn't. */
     readonly onAsk?: () => Promise<void>;
 }) {
+    const words = t().settingsAccess.teamComputers;
     const [asking, setAsking] = useState(false);
     const [error, setError] = useState<string>();
     const onAsk = props.onAsk;
@@ -51,11 +52,7 @@ export function HappyAgentTeamComputersDialog(props: {
             },
             (refusal: unknown) => {
                 setAsking(false);
-                setError(
-                    refusal instanceof Error
-                        ? refusal.message
-                        : "Chief of Staff couldn’t be opened.",
-                );
+                setError(refusal instanceof Error ? refusal.message : words.askFailed);
             },
         );
     };
@@ -68,20 +65,20 @@ export function HappyAgentTeamComputersDialog(props: {
                     ? {
                           footer: (
                               <Button loading={asking} onClick={ask} variant="primary">
-                                  Ask Chief of Staff
+                                  {words.ask}
                               </Button>
                           ),
                       }
                     : {})}
                 onClose={props.onClose}
                 size="medium"
-                title="Private and team computers"
+                title={words.title}
             >
                 <div
                     className="happy-team-computers__kinds"
                     data-happy-desktop-ui="happy-team-computers"
                 >
-                    {KINDS.map((kind) => (
+                    {kinds().map((kind) => (
                         <section className="happy-team-computers__kind" key={kind.id}>
                             <PluginToolGroupGlyph icon={kind.icon} index={kind.tile} />
                             <div className="happy-team-computers__text">
@@ -99,7 +96,7 @@ export function HappyAgentTeamComputersDialog(props: {
                         data-tone={error ? "danger" : undefined}
                         role={error ? "alert" : undefined}
                     >
-                        {error ?? ASK_NOTE}
+                        {error ?? words.askNote}
                     </p>
                 ) : null}
             </Modal>

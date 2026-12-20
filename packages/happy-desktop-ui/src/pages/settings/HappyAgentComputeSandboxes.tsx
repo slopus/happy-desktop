@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -105,47 +106,44 @@ export interface HappyAgentComputeSandboxesProps {
     onBillingOpen?: () => void;
 }
 
-const STATE_TEXT: Readonly<Record<HappyAgentComputeSandboxState, string>> = {
-    provisioning: "Starting",
-    running: "Running",
-    suspended: "Suspended",
-    stopped: "Stopped",
-    failed: "Failed",
-};
-
 const HOUR = 60;
 
-/** The idle limits offered; a value set some other way is listed beside them. */
-const IDLE_PRESETS: readonly { readonly minutes: number; readonly label: string }[] = [
-    { minutes: 5, label: "5 minutes" },
-    { minutes: 15, label: "15 minutes" },
-    { minutes: 30, label: "30 minutes" },
-    { minutes: HOUR, label: "1 hour (default)" },
-    { minutes: 2 * HOUR, label: "2 hours" },
-    { minutes: 4 * HOUR, label: "4 hours" },
-    { minutes: 8 * HOUR, label: "8 hours" },
-    { minutes: 24 * HOUR, label: "24 hours" },
-];
+/** The idle limits offered, in minutes; a value set some other way is listed beside them. */
+const IDLE_PRESETS: readonly number[] = [5, 15, 30, HOUR, 2 * HOUR, 4 * HOUR, 8 * HOUR, 24 * HOUR];
 
-function plural(count: number, unit: string): string {
-    return `${String(count)} ${unit}${count === 1 ? "" : "s"}`;
+/** The idle limit the server starts with, marked in the list. */
+const IDLE_DEFAULT = HOUR;
+
+function idleLabel(minutes: number): string {
+    const words = t().settingsAccess.secretExpiry;
+    if (minutes === IDLE_DEFAULT) return t().settingsAccess.sandboxes.idleDefault;
+    return minutes % HOUR === 0
+        ? words.hours({ count: minutes / HOUR })
+        : words.minutes({ count: minutes });
 }
 
 function idleOptions(minutes: number): { value: string; label: string }[] {
     const presets = IDLE_PRESETS.map((preset) => ({
-        value: String(preset.minutes),
-        label: preset.label,
+        value: String(preset),
+        label: idleLabel(preset),
     }));
-    if (IDLE_PRESETS.some((preset) => preset.minutes === minutes)) return presets;
-    const at = IDLE_PRESETS.findIndex((preset) => preset.minutes > minutes);
+    if (IDLE_PRESETS.includes(minutes)) return presets;
+    const at = IDLE_PRESETS.findIndex((preset) => preset > minutes);
+    const words = t().settingsAccess.secretExpiry;
     const current = {
         value: String(minutes),
-        label: minutes % HOUR === 0 ? plural(minutes / HOUR, "hour") : plural(minutes, "minute"),
+        label:
+            minutes % HOUR === 0
+                ? words.hours({ count: minutes / HOUR })
+                : words.minutes({ count: minutes }),
     };
     return at === -1
         ? [...presets, current]
         : [...presets.slice(0, at), current, ...presets.slice(at)];
 }
+
+/** Stands in for the agent's link while its sentence is split around it. */
+const AGENT_SLOT = "\u0000";
 
 /** A sandbox as a Compute row: its name and tier, what it is doing and costing, and its actions. */
 function HappyAgentComputeSandboxItem(props: {
@@ -155,9 +153,12 @@ function HappyAgentComputeSandboxItem(props: {
     onStop: (sandboxId: string) => void;
     onAgentOpen: (agentId: string) => void;
 }) {
+    const words = t().settingsAccess.sandboxes;
     const sandbox = props.sandbox;
     const agent = sandbox.agent;
     const busy = sandbox.pending !== undefined;
+    // The agent's title is a link inside the sentence, wherever the language puts it.
+    const [madeForBefore, madeForAfter] = words.madeFor({ agent: AGENT_SLOT }).split(AGENT_SLOT);
     return (
         <Box
             className="happy-agent-compute__row"
@@ -179,7 +180,7 @@ function HappyAgentComputeSandboxItem(props: {
                         {(sandbox.idle || sandbox.runEnds) && agent ? " · " : null}
                         {agent ? (
                             <>
-                                {"Made for "}
+                                {madeForBefore}
                                 {agent.openable ? (
                                     <button
                                         className="happy-agent-compute__link"
@@ -192,6 +193,7 @@ function HappyAgentComputeSandboxItem(props: {
                                 ) : (
                                     agent.title
                                 )}
+                                {madeForAfter}
                             </>
                         ) : null}
                     </span>
@@ -206,7 +208,7 @@ function HappyAgentComputeSandboxItem(props: {
                         size="small"
                         variant="ghost"
                     >
-                        Suspend
+                        {words.suspend}
                     </Button>
                 ) : null}
                 {sandbox.resume ? (
@@ -217,7 +219,7 @@ function HappyAgentComputeSandboxItem(props: {
                         size="small"
                         variant="ghost"
                     >
-                        Resume
+                        {words.resume}
                     </Button>
                 ) : null}
                 {sandbox.stop ? (
@@ -227,13 +229,13 @@ function HappyAgentComputeSandboxItem(props: {
                         size="small"
                         variant="ghost"
                     >
-                        Stop
+                        {t().common.action.stop}
                     </Button>
                 ) : null}
             </span>
             <span className="happy-agent-compute__status" data-status={sandbox.state}>
                 <span className="happy-agent-compute__dot" />
-                {STATE_TEXT[sandbox.state]}
+                {words.state({ state: sandbox.state })}
             </span>
         </Box>
     );
@@ -248,6 +250,7 @@ function HappyAgentComputeSandboxItem(props: {
  * list of those left is shown, with a note.
  */
 export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProps) {
+    const words = t().settingsAccess.sandboxes;
     const idle = props.idleLimit;
     const billing = props.onBillingOpen;
     return (
@@ -264,12 +267,8 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                 <Banner tone="info">{props.actionNotice}</Banner>
             ) : null}
             <HappyAgentSettingsSection
-                description={
-                    props.offered
-                        ? "Computers agents rent by the minute when they need a machine of their own, paid from this server's Happy credits. Agents create them; you can suspend, resume or stop any of them."
-                        : "Sandboxes are no longer offered on this server, so agents can't create new ones. You can still suspend or stop the ones left."
-                }
-                title="Sandboxes"
+                description={props.offered ? words.description : words.descriptionWithdrawn}
+                title={words.title}
             >
                 <Box
                     className="happy-agent-compute__list"
@@ -280,13 +279,10 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                     ) : props.loading ? (
                         <Box className="happy-agent-compute__none happy-agent-settings__pending">
                             <Spinner size={14} />
-                            <span>Reading the sandboxes…</span>
+                            <span>{words.reading}</span>
                         </Box>
                     ) : props.sandboxes.length === 0 ? (
-                        <Box className="happy-agent-compute__none">
-                            No sandboxes yet. Agents create one when they need a computer of their
-                            own.
-                        </Box>
+                        <Box className="happy-agent-compute__none">{words.empty}</Box>
                     ) : (
                         props.sandboxes.map((sandbox) => (
                             <HappyAgentComputeSandboxItem
@@ -303,7 +299,7 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                 {billing ? (
                     <Box className="happy-agent-compute__actions">
                         <Button onClick={billing} size="small" variant="secondary">
-                            Happy credits
+                            {words.credits}
                         </Button>
                     </Box>
                 ) : null}
@@ -311,13 +307,11 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
             {props.loading || props.error || !props.offered ? null : (
                 <>
                     <HappyAgentSettingsSection
-                        description="Billed per minute a sandbox is starting or running, and per minute while suspended where a tier has a suspended price."
-                        title="Sandbox tiers and prices"
+                        description={words.tiersDescription}
+                        title={words.tiersTitle}
                     >
                         {props.tiers.length === 0 ? (
-                            <Box className="happy-agent-compute__none">
-                                No sandbox tiers are offered on this server.
-                            </Box>
+                            <Box className="happy-agent-compute__none">{words.noTiers}</Box>
                         ) : (
                             props.tiers.map((tier) => (
                                 <FormRow
@@ -340,8 +334,8 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                                         </span>
                                     }
                                     description={[tier.machine, tier.idle, tier.maxRun]
-                                        .filter(Boolean)
-                                        .map((part) => `${part}.`)
+                                        .filter((part): part is string => Boolean(part))
+                                        .map((part) => words.sentence({ text: part }))
                                         .join(" ")}
                                     icon={
                                         <IconTile
@@ -357,14 +351,14 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                             ))
                         )}
                     </HappyAgentSettingsSection>
-                    <HappyAgentSettingsSection title="Sandbox idle limit">
+                    <HappyAgentSettingsSection title={words.idleTitle}>
                         <FormRow
                             control={
                                 <Box className="happy-agent-settings__pending">
                                     {idle.saving ? <Spinner size={14} /> : null}
                                     <Box width={220}>
                                         <Select
-                                            aria-label="Suspend idle sandboxes after"
+                                            aria-label={words.idleLabel}
                                             disabled={!idle.editable}
                                             fullWidth
                                             id="happy-agent-settings-sandbox-idle"
@@ -380,15 +374,15 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                             }
                             description={
                                 idle.editable
-                                    ? "A sandbox no agent has run a command on for this long is suspended, or shut down where its tier can't suspend."
-                                    : "A sandbox no agent has run a command on for this long is suspended, or shut down where its tier can't suspend. Only members who can manage computers can change it."
+                                    ? words.idleDescription
+                                    : words.idleDescriptionReadOnly
                             }
                             htmlFor="happy-agent-settings-sandbox-idle"
-                            label="Suspend idle sandboxes after"
+                            label={words.idleLabel}
                         />
                     </HappyAgentSettingsSection>
                     {idle.error ? (
-                        <Banner tone="danger" title="Idle limit not saved">
+                        <Banner tone="danger" title={words.idleNotSaved}>
                             {idle.error}
                         </Banner>
                     ) : null}
@@ -408,6 +402,7 @@ export interface HappyAgentComputeSandboxStopDialogProps {
 
 /** Confirms stopping a sandbox, and says its machine and disk are deleted. */
 export function HappyAgentComputeSandboxStopDialog(props: HappyAgentComputeSandboxStopDialogProps) {
+    const words = t().settingsAccess.sandboxes;
     const close = props.stopping ? undefined : props.onClose;
     return (
         <ModalOverlay onDismiss={close}>
@@ -415,30 +410,26 @@ export function HappyAgentComputeSandboxStopDialog(props: HappyAgentComputeSandb
                 footer={
                     <>
                         <Button disabled={props.stopping} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button loading={props.stopping} onClick={props.onConfirm} variant="danger">
-                            Stop sandbox
+                            {words.stopSandbox}
                         </Button>
                     </>
                 }
                 icon="stop"
                 onClose={close}
                 size="small"
-                title={`Stop ${props.name}?`}
+                title={words.stopConfirm({ name: props.name })}
                 tone="danger"
             >
                 <Box className="happy-agent-compute__form" data-happy-desktop-ui="sandbox-stop">
                     {props.error ? (
-                        <Banner tone="danger" title="Not stopped">
+                        <Banner tone="danger" title={words.notStopped}>
                             {props.error}
                         </Banner>
                     ) : null}
-                    <p className="happy-agent-compute__note">
-                        {
-                            "Its machine and its disk are deleted, with every file on it. This can't be undone. Agents using it lose it, and billing for it ends."
-                        }
-                    </p>
+                    <p className="happy-agent-compute__note">{words.stopBody}</p>
                 </Box>
             </Modal>
         </ModalOverlay>

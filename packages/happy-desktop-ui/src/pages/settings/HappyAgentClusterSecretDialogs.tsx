@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useRef, useState, type ReactNode } from "react";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
@@ -72,18 +73,39 @@ import {
     type HappyAgentClusterSecretPublicDraft,
 } from "./happyAgentClusterSecretChange";
 
-const OWNER_TEXT: Record<HappyAgentClusterSecretOwner, string> = { team: "Team", me: "Personal" };
-const OWNER_HINT: Record<HappyAgentClusterSecretOwner, string> = {
-    team: "The whole team can use it. Agents get it only through a grant.",
-    me: "Yours alone. Only runs you start can use it, and nobody else sees it.",
-};
+function ownerText(owner: HappyAgentClusterSecretOwner): string {
+    const words = t().settingsAccess.clusterSecrets;
+    return owner === "team" ? words.team : words.personal;
+}
+
+function ownerHint(owner: HappyAgentClusterSecretOwner): string {
+    const words = t().settingsAccess.secretForm;
+    return owner === "team" ? words.ownerHintTeam : words.ownerHintMe;
+}
+
 /** Why the reader's role can't pick an owner, said beside the switch. */
-const OWNER_REFUSED: Record<HappyAgentClusterSecretOwner, string> = {
-    team: "Your role can’t add team secrets. Ask a server owner for “Manage secrets”.",
-    me: "Your role can’t keep personal secrets.",
-};
-const VALUES_HIDDEN =
-    "Values are sent once and can’t be read back, by you or anyone else. They never appear in this list.";
+function ownerRefused(owner: HappyAgentClusterSecretOwner): string {
+    const words = t().settingsAccess.clusterSecrets;
+    return owner === "team" ? words.moveNoTeam : words.moveNoPersonal;
+}
+
+/**
+ * Example values the fields show while empty: host names, user names and keys,
+ * the same in every language.
+ */
+const EXAMPLES = {
+    host: "api.stripe.com",
+    sshHosts: "bastion.acme.dev, *.prod.acme.dev",
+    gitServer: "gitlab.com",
+    tokenUsername: "oauth2",
+    passwordUsername: "deploy",
+    repos: "acme/infra/*",
+    knownHosts: "git.acme.dev ssh-ed25519 AAAA…",
+    header: "Authorization",
+    privateKey: "-----BEGIN OPENSSH PRIVATE KEY-----",
+    variable: "SENTRY_DSN",
+    totpKey: "JBSW Y3DP EHPK 3PXP",
+} as const;
 
 function messageOf(reason: unknown): string {
     return reason instanceof Error ? reason.message : String(reason);
@@ -156,6 +178,7 @@ export function HappyAgentClusterSecretCreateDialog(
                 },
             );
     };
+    const words = t().settingsAccess.secretForm;
     const disabled = submitting || props.unavailable !== undefined;
     return (
         <ModalOverlay onDismiss={close}>
@@ -164,7 +187,7 @@ export function HappyAgentClusterSecretCreateDialog(
                     draft === undefined ? (
                         <>
                             <Button onClick={props.onClose} variant="ghost">
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button
                                 disabled={props.unavailable !== undefined}
@@ -172,7 +195,7 @@ export function HappyAgentClusterSecretCreateDialog(
                                     change(happyAgentClusterSecretDraftCreate(type, ownerFor(type)))
                                 }
                             >
-                                Continue
+                                {t().common.action.continue}
                             </Button>
                         </>
                     ) : (
@@ -186,14 +209,14 @@ export function HappyAgentClusterSecretCreateDialog(
                                 }}
                                 variant="ghost"
                             >
-                                Back
+                                {t().common.action.back}
                             </Button>
                             <Button
                                 disabled={props.unavailable !== undefined}
                                 loading={submitting}
                                 onClick={submit}
                             >
-                                Create secret
+                                {t().settingsAccess.secretCreate.create}
                             </Button>
                         </>
                     )
@@ -201,7 +224,11 @@ export function HappyAgentClusterSecretCreateDialog(
                 icon={draft ? HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT[draft.shape.type].icon : "lock"}
                 onClose={submitting ? undefined : props.onClose}
                 size="large"
-                title={draft ? NEW_TITLE[draft.shape.type] : "New secret"}
+                title={
+                    draft
+                        ? words.newTitle({ type: draft.shape.type })
+                        : t().settingsAccess.secrets.newSecret
+                }
             >
                 <Box
                     className="happy-agent-cluster-secret-form"
@@ -209,13 +236,16 @@ export function HappyAgentClusterSecretCreateDialog(
                 >
                     <SecretInstructions instructions={props.instructions} />
                     {props.unavailable ? (
-                        <Banner tone="neutral" title="Happy Cloud unavailable">
+                        <Banner
+                            tone="neutral"
+                            title={t().settingsAccess.secretForm.cloudUnavailable}
+                        >
                             {props.unavailable}
                         </Banner>
                     ) : null}
                     {draft === undefined ? (
                         <Box
-                            aria-label="Type"
+                            aria-label={t().settingsAccess.secretField.type}
                             className="happy-agent-cluster-secret-types"
                             role="radiogroup"
                         >
@@ -258,7 +288,7 @@ export function HappyAgentClusterSecretCreateDialog(
                     ) : (
                         <>
                             {error ? (
-                                <Banner tone="danger" title="Secret not created">
+                                <Banner tone="danger" title={words.notCreated}>
                                     {error}
                                 </Banner>
                             ) : null}
@@ -266,15 +296,17 @@ export function HappyAgentClusterSecretCreateDialog(
                                 <Banner
                                     icon="clock"
                                     tone="info"
-                                    title={`Kept for ${happyAgentClusterSecretLifetimeText(props.temporary.expiresIn)}`}
+                                    title={words.keptFor({
+                                        duration: happyAgentClusterSecretLifetimeText(
+                                            props.temporary.expiresIn,
+                                        ),
+                                    })}
                                 >
-                                    Only the agent that asked, and the subagents it shares it with,
-                                    can use it. It’s deleted after that.
+                                    {words.temporaryBody}
                                 </Banner>
                             ) : props.ownersOnly ? (
                                 <span className="happy-agent-cluster-secret-form__hint">
-                                    Only server owners can manage it. It won’t be granted to this
-                                    agent.
+                                    {words.ownersOnly}
                                 </span>
                             ) : (
                                 <OwnerField
@@ -289,23 +321,23 @@ export function HappyAgentClusterSecretCreateDialog(
                                 disabled={disabled}
                                 error={attempted ? errors.get("name") : undefined}
                                 fullWidth
-                                label="Name"
+                                label={t().common.word.name}
                                 onSubmit={submit}
                                 onValueChange={(name) => change({ ...draft, name })}
-                                placeholder={NAME_PLACEHOLDER[draft.shape.type]}
+                                placeholder={words.namePlaceholder({ type: draft.shape.type })}
                                 value={draft.name}
                             />
                             <TextField
                                 disabled={disabled}
                                 error={attempted ? errors.get("description") : undefined}
                                 fullWidth
-                                label="Description"
+                                label={t().common.word.description}
                                 onSubmit={submit}
                                 onValueChange={(description) => change({ ...draft, description })}
                                 placeholder={
                                     draft.shape.type === "totp"
-                                        ? "Which account, such as Work account"
-                                        : "Optional"
+                                        ? words.totpDescriptionPlaceholder
+                                        : t().common.state.optional
                                 }
                                 value={draft.description}
                             />
@@ -314,10 +346,10 @@ export function HappyAgentClusterSecretCreateDialog(
                                     disabled={disabled}
                                     hint={
                                         draft.lifetime === "never"
-                                            ? "Kept until someone deletes it."
-                                            : "Deleted for everyone when the time is up."
+                                            ? words.keptUntilDeleted
+                                            : words.deletedWhenUp
                                     }
-                                    label="Expires"
+                                    label={words.expires}
                                     onValueChange={(value) =>
                                         change({ ...draft, lifetime: lifetimeOf(value) })
                                     }
@@ -325,9 +357,14 @@ export function HappyAgentClusterSecretCreateDialog(
                                         (lifetime) => ({
                                             value: lifetime.value,
                                             label:
-                                                lifetime.value === "never"
-                                                    ? "Never"
-                                                    : `After ${lifetime.label}`,
+                                                lifetime.milliseconds === undefined
+                                                    ? words.never
+                                                    : words.after({
+                                                          duration:
+                                                              happyAgentClusterSecretLifetimeText(
+                                                                  lifetime.milliseconds / 1_000,
+                                                              ),
+                                                      }),
                                         }),
                                     )}
                                     size="small"
@@ -344,7 +381,7 @@ export function HappyAgentClusterSecretCreateDialog(
                                 onSubmit={submit}
                             />
                             <span className="happy-agent-cluster-secret-form__hint">
-                                {VALUES_HIDDEN}
+                                {words.valuesHidden}
                             </span>
                         </>
                     )}
@@ -372,37 +409,38 @@ function OwnerField(props: {
     onChange(draft: HappyAgentClusterSecretCreateDraft): void;
 }) {
     const { draft } = props;
+    const words = t().settingsAccess.secretForm;
     const refused = OWNER_CHOICES.find((owner) => !props.owners.includes(owner));
     return (
         <Box
             className="happy-agent-cluster-secret-form__field"
             data-happy-desktop-ui="happy-agent-cluster-secret-owner"
         >
-            <span className="happy-agent-cluster-secret-form__label">Who it’s for</span>
+            <span className="happy-agent-cluster-secret-form__label">{words.owner}</span>
             <SegmentedControl
-                aria-label="Who it’s for"
+                aria-label={words.owner}
                 disabled={props.disabled}
                 onChange={(value) =>
                     props.onChange({ ...draft, owner: value === "me" ? "me" : "team" })
                 }
                 segments={OWNER_CHOICES.map((value) => ({
                     value,
-                    label: OWNER_TEXT[value],
+                    label: ownerText(value),
                     icon: value === "team" ? "users" : "lock",
                     ...(props.owners.includes(value)
                         ? {}
-                        : { disabled: true, title: OWNER_REFUSED[value] }),
+                        : { disabled: true, title: ownerRefused(value) }),
                 }))}
                 size="small"
                 value={draft.owner}
             />
-            <span className="happy-agent-cluster-secret-form__hint">{OWNER_HINT[draft.owner]}</span>
+            <span className="happy-agent-cluster-secret-form__hint">{ownerHint(draft.owner)}</span>
             {refused ? (
                 <span
                     className="happy-agent-cluster-secret-form__hint"
                     data-happy-desktop-ui="happy-agent-cluster-secret-owner-refused"
                 >
-                    {OWNER_REFUSED[refused]}
+                    {ownerRefused(refused)}
                 </span>
             ) : null}
         </Box>
@@ -410,22 +448,6 @@ function OwnerField(props: {
 }
 
 const OWNER_CHOICES: readonly HappyAgentClusterSecretOwner[] = ["team", "me"];
-
-const NEW_TITLE: Record<HappyAgentClusterSecretType, string> = {
-    endpoint: "New endpoint",
-    git_credential: "New git credential",
-    ssh_key: "New SSH key",
-    environment: "New environment",
-    totp: "New 2FA code",
-};
-
-const NAME_PLACEHOLDER: Record<HappyAgentClusterSecretType, string> = {
-    endpoint: "Stripe API",
-    git_credential: "GitLab deploy token",
-    ssh_key: "Bastion",
-    environment: "Sentry",
-    totp: "GitHub",
-};
 
 interface ShapeFieldsProps {
     readonly initialShown?: boolean;
@@ -445,6 +467,8 @@ interface ShapeFieldsProps {
 
 /** The metadata and value fields of one type's form, for adding a secret or changing one. */
 function ShapeFields(props: ShapeFieldsProps) {
+    const words = t().settingsAccess.secretForm;
+    const field = t().settingsAccess.secretField;
     const { draft, disabled } = props;
     const shape = draft.shape;
     const error = (key: string) => (props.attempted ? props.errors.get(key) : undefined);
@@ -487,12 +511,10 @@ function ShapeFields(props: ShapeFieldsProps) {
                 <>
                     <fieldset className="happy-agent-cluster-secret-form__group">
                         <legend>
-                            Targets
-                            {aside("Targets")}
+                            {field.targets}
+                            {aside(field.targets)}
                         </legend>
-                        <p>
-                            Requests to these hosts get the headers below. A path limits it further.
-                        </p>
+                        <p>{words.targetsNote}</p>
                         {shape.targets.map((target) => (
                             <Box className="happy-agent-cluster-secret-form__row" key={target.id}>
                                 <TextField
@@ -500,7 +522,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                                     disabled={fixedTargets}
                                     error={error(`target.${String(target.id)}.host`)}
                                     fullWidth
-                                    label="Host"
+                                    label={words.host}
                                     onSubmit={props.onSubmit}
                                     onValueChange={(host) =>
                                         props.onChange({
@@ -515,7 +537,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                                             },
                                         })
                                     }
-                                    placeholder="api.stripe.com"
+                                    placeholder={EXAMPLES.host}
                                     value={target.host}
                                 />
                                 <TextField
@@ -523,7 +545,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                                     disabled={fixedTargets}
                                     error={error(`target.${String(target.id)}.path`)}
                                     fullWidth
-                                    label="Path"
+                                    label={words.path}
                                     onSubmit={props.onSubmit}
                                     onValueChange={(path) =>
                                         props.onChange({
@@ -538,12 +560,14 @@ function ShapeFields(props: ShapeFieldsProps) {
                                             },
                                         })
                                     }
-                                    placeholder="Any"
+                                    placeholder={words.pathAny}
                                     value={target.path}
                                 />
                                 <RemoveButton
                                     disabled={fixedTargets || shape.targets.length === 1}
-                                    label={`Remove ${target.host || "target"}`}
+                                    label={words.remove({
+                                        name: target.host || words.targetFallback,
+                                    })}
                                     onRemove={() =>
                                         props.onChange({
                                             ...draft,
@@ -560,7 +584,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                         ))}
                         <AddButton
                             disabled={fixedTargets || shape.targets.length >= 16}
-                            label="Add host"
+                            label={words.addHost}
                             onAdd={() =>
                                 props.onChange({
                                     ...draft,
@@ -575,21 +599,21 @@ function ShapeFields(props: ShapeFieldsProps) {
                                 })
                             }
                         />
-                        {diff("Targets")}
+                        {diff(field.targets)}
                     </fieldset>
                     {valueFields === null ? null : (
                         <fieldset className="happy-agent-cluster-secret-form__group">
                             <legend>
-                                Headers
-                                {aside("Headers")}
+                                {field.headers}
+                                {aside(field.headers)}
                             </legend>
-                            <p>The proxy sets each header to its prefix followed by the value.</p>
+                            <p>{words.headersNote}</p>
                             {valueFields}
-                            {diff("Headers")}
+                            {diff(field.headers)}
                         </fieldset>
                     )}
                     <UsesField
-                        change={props.change?.("Used by")}
+                        change={props.change?.(field.usedBy)}
                         disabled={disabled}
                         fixed="egress"
                         mcp={shape.mcp}
@@ -607,27 +631,27 @@ function ShapeFields(props: ShapeFieldsProps) {
                         disabled={disabled}
                         error={error("hosts")}
                         fullWidth
-                        hint="Separate hosts with commas. *.prod.acme.dev matches its subdomains."
-                        label="Hosts"
-                        labelAside={aside("Hosts")}
+                        hint={words.hostsHint}
+                        label={field.hosts}
+                        labelAside={aside(field.hosts)}
                         onSubmit={props.onSubmit}
                         onValueChange={(hosts) =>
                             props.onChange({ ...draft, shape: { ...shape, hosts } })
                         }
-                        placeholder="bastion.acme.dev, *.prod.acme.dev"
+                        placeholder={EXAMPLES.sshHosts}
                         value={shape.hosts}
                     />
-                    {diff("Hosts")}
+                    {diff(field.hosts)}
                     {valueFields}
                     <KnownHostsField
-                        change={props.change?.("Known hosts")}
+                        change={props.change?.(field.knownHosts)}
                         disabled={disabled}
                         onChange={(knownHosts) =>
                             props.onChange({ ...draft, shape: { ...shape, knownHosts } })
                         }
                         value={shape.knownHosts}
                     />
-                    {diff("Known hosts")}
+                    {diff(field.knownHosts)}
                 </>
             );
         case "git_credential":
@@ -638,24 +662,24 @@ function ShapeFields(props: ShapeFieldsProps) {
                         disabled={disabled}
                         error={error("server")}
                         fullWidth
-                        hint="One server. The credential works nowhere else."
-                        label="Server"
-                        labelAside={aside("Server")}
+                        hint={words.serverHint}
+                        label={field.server}
+                        labelAside={aside(field.server)}
                         onSubmit={props.onSubmit}
                         onValueChange={(server) =>
                             props.onChange({ ...draft, shape: { ...shape, server } })
                         }
-                        placeholder="gitlab.com"
+                        placeholder={EXAMPLES.gitServer}
                         value={shape.server}
                     />
-                    {diff("Server")}
+                    {diff(field.server)}
                     <Box className="happy-agent-cluster-secret-form__field">
                         <span className="happy-agent-cluster-secret-form__label">
-                            Method
-                            {aside("Method")}
+                            {field.method}
+                            {aside(field.method)}
                         </span>
                         <SegmentedControl
-                            aria-label="Method"
+                            aria-label={field.method}
                             disabled={disabled}
                             onChange={(next) => {
                                 const method = GIT_METHODS.find((candidate) => candidate === next);
@@ -670,41 +694,41 @@ function ShapeFields(props: ShapeFieldsProps) {
                                 });
                             }}
                             segments={[
-                                { value: "token", label: "Token" },
-                                { value: "password", label: "Password" },
-                                { value: "ssh_key", label: "SSH key" },
+                                { value: "token", label: words.token },
+                                { value: "password", label: words.password },
+                                { value: "ssh_key", label: t().settingsAccess.secretType.sshKey },
                             ]}
                             size="small"
                             value={shape.method}
                         />
                     </Box>
-                    {diff("Method")}
+                    {diff(field.method)}
                     {shape.method === "ssh_key" ? null : (
                         <TextField
                             autoComplete="off"
                             disabled={disabled}
                             error={error("username")}
                             fullWidth
-                            hint={
-                                shape.method === "token"
-                                    ? "Optional. Without one, the token is sent as a bearer token."
-                                    : undefined
-                            }
-                            label="Username"
-                            labelAside={aside("Username")}
+                            hint={shape.method === "token" ? words.usernameTokenHint : undefined}
+                            label={field.username}
+                            labelAside={aside(field.username)}
                             onSubmit={props.onSubmit}
                             onValueChange={(username) =>
                                 props.onChange({ ...draft, shape: { ...shape, username } })
                             }
-                            placeholder={shape.method === "token" ? "oauth2" : "deploy"}
+                            placeholder={
+                                shape.method === "token"
+                                    ? EXAMPLES.tokenUsername
+                                    : EXAMPLES.passwordUsername
+                            }
                             value={shape.username}
                         />
                     )}
-                    {diff("Username")}
+                    {diff(field.username)}
                     {valueFields}
                     {shape.method === "ssh_key" ? (
                         <KnownHostsField
-                            change={props.change?.("Known hosts")}
+                            change={props.change?.(field.knownHosts)}
                             disabled={disabled}
                             onChange={(knownHosts) =>
                                 props.onChange({ ...draft, shape: { ...shape, knownHosts } })
@@ -712,26 +736,26 @@ function ShapeFields(props: ShapeFieldsProps) {
                             value={shape.knownHosts}
                         />
                     ) : null}
-                    {diff("Known hosts")}
+                    {diff(field.knownHosts)}
                     <TextField
                         autoComplete="off"
                         disabled={disabled}
                         fullWidth
-                        hint="Separate with commas. Empty means every repository on the server."
-                        label="Repositories"
-                        labelAside={aside("Repositories")}
+                        hint={words.reposHint}
+                        label={field.repositories}
+                        labelAside={aside(field.repositories)}
                         onSubmit={props.onSubmit}
                         onValueChange={(repos) =>
                             props.onChange({ ...draft, shape: { ...shape, repos } })
                         }
-                        placeholder="acme/infra/*"
+                        placeholder={EXAMPLES.repos}
                         value={shape.repos}
                     />
-                    {diff("Repositories")}
+                    {diff(field.repositories)}
                     <fieldset className="happy-agent-cluster-secret-form__group">
                         <legend>
-                            Operations
-                            {aside("Operations")}
+                            {field.operations}
+                            {aside(field.operations)}
                         </legend>
                         <Box className="happy-agent-cluster-secret-form__checks">
                             {GIT_OPERATIONS.map((operation) => (
@@ -739,7 +763,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                                     checked={shape.operations.includes(operation)}
                                     disabled={disabled}
                                     key={operation}
-                                    label={GIT_OPERATION_TEXT[operation]}
+                                    label={operation === "read" ? words.read : words.write}
                                     onChange={(checked) =>
                                         props.onChange({
                                             ...draft,
@@ -761,7 +785,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                                 {error("operations")}
                             </span>
                         ) : null}
-                        {diff("Operations")}
+                        {diff(field.operations)}
                     </fieldset>
                 </>
             );
@@ -770,15 +794,15 @@ function ShapeFields(props: ShapeFieldsProps) {
                 <>
                     <fieldset className="happy-agent-cluster-secret-form__group">
                         <legend>
-                            Variables
-                            {aside("Variables")}
+                            {field.variables}
+                            {aside(field.variables)}
                         </legend>
-                        <p>The names agents and MCP servers receive, with their values.</p>
+                        <p>{words.variablesNote}</p>
                         {valueFields}
-                        {diff("Variables")}
+                        {diff(field.variables)}
                     </fieldset>
                     <UsesField
-                        change={props.change?.("Used by")}
+                        change={props.change?.(field.usedBy)}
                         disabled={disabled}
                         fixed="environment"
                         mcp={shape.mcp}
@@ -799,17 +823,13 @@ function ShapeFields(props: ShapeFieldsProps) {
                         className="happy-agent-cluster-secret-form__group"
                         data-happy-desktop-ui="happy-agent-cluster-secret-totp-advanced"
                     >
-                        <legend>Advanced</legend>
-                        <p>
-                            {linked
-                                ? "Read from the setup link."
-                                : "Most sites use these. Change them only if the site says to."}
-                        </p>
+                        <legend>{words.advanced}</legend>
+                        <p>{linked ? words.advancedLinked : words.advancedNote}</p>
                         <Box className="happy-agent-cluster-secret-form__settings">
                             <Select
                                 disabled={disabled || linked}
                                 fullWidth
-                                label="Algorithm"
+                                label={field.algorithm}
                                 onValueChange={(next) => {
                                     const algorithm = TOTP_ALGORITHMS.find(
                                         (candidate) => candidate === next,
@@ -830,7 +850,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                             <Select
                                 disabled={disabled || linked}
                                 fullWidth
-                                label="Digits"
+                                label={field.digits}
                                 onValueChange={(next) => {
                                     const digits = TOTP_DIGITS.find(
                                         (candidate) => String(candidate) === next,
@@ -849,7 +869,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                                 disabled={disabled || linked}
                                 error={error("period")}
                                 fullWidth
-                                label="Seconds per code"
+                                label={words.secondsPerCode}
                                 onValueChange={(period) =>
                                     props.onChange({ ...draft, shape: { ...shape, period } })
                                 }
@@ -861,9 +881,9 @@ function ShapeFields(props: ShapeFieldsProps) {
                                 value={shape.period}
                             />
                         </Box>
-                        {diff("Algorithm")}
-                        {diff("Digits")}
-                        {diff("Period")}
+                        {diff(field.algorithm)}
+                        {diff(field.digits)}
+                        {diff(field.period)}
                     </fieldset>
                 </>
             );
@@ -885,10 +905,6 @@ function totpPeriods(current: string): readonly string[] {
 
 const GIT_METHODS: readonly HappyAgentClusterGitMethod[] = ["token", "password", "ssh_key"];
 const GIT_OPERATIONS: readonly HappyAgentClusterGitOperation[] = ["read", "write"];
-const GIT_OPERATION_TEXT: Record<HappyAgentClusterGitOperation, string> = {
-    read: "Read",
-    write: "Write",
-};
 
 /** Pinned host keys, one `known_hosts` line each. */
 function KnownHostsField(props: {
@@ -903,12 +919,12 @@ function KnownHostsField(props: {
             autoComplete="off"
             disabled={props.disabled}
             fullWidth
-            hint="One known_hosts line each. Empty uses the built-in keys of GitHub, GitLab and Bitbucket; any other server needs one."
-            label="Known hosts"
+            hint={t().settingsAccess.secretForm.knownHostsHint}
+            label={t().settingsAccess.secretField.knownHosts}
             labelAside={<Modified change={props.change} />}
             multiline
             onValueChange={props.onChange}
-            placeholder="git.acme.dev ssh-ed25519 AAAA…"
+            placeholder={EXAMPLES.knownHosts}
             rows={3}
             value={props.value}
         />
@@ -960,7 +976,7 @@ function Modified(props: { readonly change: HappyAgentClusterSecretFieldChange |
             className="happy-agent-cluster-secret-form__modified"
             data-shown={shown}
         >
-            <Badge label="Modified" variant="warning" />
+            <Badge label={t().settingsAccess.secretForm.modified} variant="warning" />
         </span>
     );
 }
@@ -976,7 +992,7 @@ function UsesField(props: {
     return (
         <fieldset className="happy-agent-cluster-secret-form__group">
             <legend>
-                Used by
+                {t().settingsAccess.secretField.usedBy}
                 <Modified change={props.change} />
             </legend>
             <Box className="happy-agent-cluster-secret-form__checks">
@@ -1050,6 +1066,7 @@ interface ValueFieldsProps {
 
 /** The write-only value fields, by the shape the value takes. */
 function ValueFields(props: ValueFieldsProps) {
+    const words = t().settingsAccess.secretForm;
     const { value, disabled } = props;
     const error = (key: string) => (props.attempted ? props.errors.get(key) : undefined);
     switch (value.kind) {
@@ -1071,12 +1088,16 @@ function ValueFields(props: ValueFieldsProps) {
                                 disabled={disabled}
                                 error={error(`header.${String(header.id)}.value`)}
                                 fullWidth
-                                hint={header.prefix ? `Sent after “${header.prefix}”.` : undefined}
+                                hint={
+                                    header.prefix
+                                        ? words.sentAfter({ prefix: header.prefix })
+                                        : undefined
+                                }
                                 key={header.id}
-                                label={`${header.name} value`}
+                                label={words.headerValue({ name: header.name })}
                                 onSubmit={props.onSubmit}
                                 onValueChange={(next) => update({ value: next })}
-                                placeholder="Enter the new value"
+                                placeholder={words.enterNewValue}
                                 value={header.value}
                             />
                         ) : (
@@ -1086,10 +1107,10 @@ function ValueFields(props: ValueFieldsProps) {
                                     disabled={disabled}
                                     error={error(`header.${String(header.id)}.name`)}
                                     fullWidth
-                                    label="Header"
+                                    label={words.header}
                                     onSubmit={props.onSubmit}
                                     onValueChange={(name) => update({ name })}
-                                    placeholder="Authorization"
+                                    placeholder={EXAMPLES.header}
                                     value={header.name}
                                 />
                                 <TextField
@@ -1097,10 +1118,10 @@ function ValueFields(props: ValueFieldsProps) {
                                     disabled={disabled}
                                     error={error(`header.${String(header.id)}.prefix`)}
                                     fullWidth
-                                    label="Prefix"
+                                    label={words.prefix}
                                     onSubmit={props.onSubmit}
                                     onValueChange={(prefix) => update({ prefix })}
-                                    placeholder="None"
+                                    placeholder={t().common.state.none}
                                     value={header.prefix}
                                 />
                                 <SecretValueField
@@ -1109,15 +1130,17 @@ function ValueFields(props: ValueFieldsProps) {
                                     disabled={disabled}
                                     error={error(`header.${String(header.id)}.value`)}
                                     fullWidth
-                                    label="Value"
+                                    label={words.value}
                                     onSubmit={props.onSubmit}
                                     onValueChange={(next) => update({ value: next })}
-                                    placeholder="Enter value"
+                                    placeholder={t().settingsAccess.secretCreate.enterValue}
                                     value={header.value}
                                 />
                                 <RemoveButton
                                     disabled={disabled || value.headers.length === 1}
-                                    label={`Remove ${header.name || "header"}`}
+                                    label={words.remove({
+                                        name: header.name || words.headerFallback,
+                                    })}
                                     onRemove={() =>
                                         props.onChange({
                                             ...value,
@@ -1133,7 +1156,7 @@ function ValueFields(props: ValueFieldsProps) {
                     {props.fixedHeaders ? null : (
                         <AddButton
                             disabled={disabled || value.headers.length >= 8}
-                            label="Add header"
+                            label={words.addHeader}
                             onAdd={() =>
                                 props.onChange(
                                     {
@@ -1159,10 +1182,10 @@ function ValueFields(props: ValueFieldsProps) {
                         disabled={disabled}
                         error={error("privateKey")}
                         fullWidth
-                        label="Private key"
+                        label={words.privateKey}
                         multiline
                         onValueChange={(privateKey) => props.onChange({ ...value, privateKey })}
-                        placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                        placeholder={EXAMPLES.privateKey}
                         rows={5}
                         value={value.privateKey}
                     />
@@ -1171,11 +1194,11 @@ function ValueFields(props: ValueFieldsProps) {
                         autoComplete="new-password"
                         disabled={disabled}
                         fullWidth
-                        hint="Only if the key has one."
-                        label="Passphrase"
+                        hint={words.passphraseHint}
+                        label={words.passphrase}
                         onSubmit={props.onSubmit}
                         onValueChange={(passphrase) => props.onChange({ ...value, passphrase })}
-                        placeholder="Optional"
+                        placeholder={t().common.state.optional}
                         value={value.passphrase}
                     />
                 </>
@@ -1188,10 +1211,10 @@ function ValueFields(props: ValueFieldsProps) {
                     disabled={disabled}
                     error={error("password")}
                     fullWidth
-                    label="Password"
+                    label={words.password}
                     onSubmit={props.onSubmit}
                     onValueChange={(password) => props.onChange({ ...value, password })}
-                    placeholder="Enter password"
+                    placeholder={words.enterPassword}
                     value={value.password}
                 />
             );
@@ -1203,10 +1226,10 @@ function ValueFields(props: ValueFieldsProps) {
                     disabled={disabled}
                     error={error("token")}
                     fullWidth
-                    label="Token"
+                    label={words.token}
                     onSubmit={props.onSubmit}
                     onValueChange={(token) => props.onChange({ ...value, token })}
-                    placeholder="Enter token"
+                    placeholder={words.enterToken}
                     value={value.token}
                 />
             );
@@ -1216,7 +1239,7 @@ function ValueFields(props: ValueFieldsProps) {
                     actions={
                         <AddButton
                             disabled={disabled || value.variables.length >= VARIABLES_MAX}
-                            label="Add variable"
+                            label={t().settingsAccess.secretCreate.addVariable}
                             onAdd={() =>
                                 props.onChange(
                                     {
@@ -1252,10 +1275,10 @@ function ValueFields(props: ValueFieldsProps) {
                                     disabled={disabled}
                                     error={error(`variable.${String(variable.id)}.name`)}
                                     fullWidth
-                                    label="Variable name"
+                                    label={t().settingsAccess.secretCreate.variableName}
                                     onSubmit={props.onSubmit}
                                     onValueChange={(name) => update({ name })}
-                                    placeholder="SENTRY_DSN"
+                                    placeholder={EXAMPLES.variable}
                                     value={variable.name}
                                 />
                                 <SecretValueField
@@ -1265,16 +1288,22 @@ function ValueFields(props: ValueFieldsProps) {
                                     error={error(`variable.${String(variable.id)}.value`)}
                                     fullWidth
                                     file={variable.file === true}
-                                    label="Value"
+                                    label={words.value}
                                     multiline
                                     onValueChange={(next) => update({ value: next })}
-                                    placeholder={variable.file ? "Drop a file" : "Enter value"}
+                                    placeholder={
+                                        variable.file
+                                            ? t().settingsAccess.secretCreate.dropFile
+                                            : t().settingsAccess.secretCreate.enterValue
+                                    }
                                     rows={1}
                                     value={variable.value}
                                 />
                                 <RemoveButton
                                     disabled={disabled || value.variables.length === 1}
-                                    label={`Remove ${variable.name || "variable"}`}
+                                    label={words.remove({
+                                        name: variable.name || words.variableFallback,
+                                    })}
                                     onRemove={() =>
                                         props.onChange({
                                             ...value,
@@ -1299,14 +1328,13 @@ function ValueFields(props: ValueFieldsProps) {
                     fullWidth
                     hint={
                         happyAgentClusterTotpIsLink(value.key)
-                            ? "A setup link. The site, account and code settings come from it."
-                            : (props.keptHint ??
-                              "The key the site shows when you can’t scan its QR code, or the otpauth:// link inside the code.")
+                            ? words.totpLinkHint
+                            : (props.keptHint ?? words.totpKeyHint)
                     }
-                    label="Setup key or link"
+                    label={words.totpKey}
                     onSubmit={props.onSubmit}
                     onValueChange={(key) => props.onChange({ ...value, key })}
-                    placeholder="JBSW Y3DP EHPK 3PXP"
+                    placeholder={EXAMPLES.totpKey}
                     value={value.key}
                 />
             );
@@ -1377,8 +1405,12 @@ export interface HappyAgentClusterSecretOwnerMove {
 
 /** The button that moves a secret to `owner`. */
 export const HAPPY_AGENT_CLUSTER_SECRET_MOVE_TEXT: Record<HappyAgentClusterSecretOwner, string> = {
-    team: "Move to Team",
-    me: "Move to Personal",
+    get team() {
+        return t().settingsAccess.secretEdit.move({ owner: "team" });
+    },
+    get me() {
+        return t().settingsAccess.secretEdit.move({ owner: "me" });
+    },
 };
 
 /**
@@ -1482,6 +1514,8 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
         },
     );
     const changeOf = (label: string) => shownChanges.find((change) => change.label === label);
+    const words = t().settingsAccess.secretEdit;
+    const field = t().settingsAccess.secretField;
     /*
      * Opened on an agent's proposal, the form starts with its first change in
      * the middle of the view when it would be below the fold. Once, in the
@@ -1556,19 +1590,19 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                     manage ? (
                         <>
                             <Button disabled={saving} onClick={props.onClose} variant="ghost">
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button
                                 disabled={props.unavailable !== undefined}
                                 loading={saving}
                                 onClick={save}
                             >
-                                Save
+                                {t().common.action.save}
                             </Button>
                         </>
                     ) : (
                         <Button onClick={props.onClose} variant="ghost">
-                            Done
+                            {t().common.action.done}
                         </Button>
                     )
                 }
@@ -1584,17 +1618,20 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                 >
                     <SecretInstructions instructions={props.instructions} />
                     {props.unavailable ? (
-                        <Banner tone="neutral" title="Happy Cloud unavailable">
+                        <Banner
+                            tone="neutral"
+                            title={t().settingsAccess.secretForm.cloudUnavailable}
+                        >
                             {props.unavailable}
                         </Banner>
                     ) : null}
                     {error ? (
-                        <Banner tone="danger" title="Not saved">
+                        <Banner tone="danger" title={words.notSaved}>
                             {error}
                         </Banner>
                     ) : changedMeanwhile && manage ? (
-                        <Banner tone="neutral" title="Changed since you opened it">
-                            Someone changed this secret. Saving shows you their change first.
+                        <Banner tone="neutral" title={words.changedTitle}>
+                            {words.changedBody}
                         </Banner>
                     ) : null}
                     <Box
@@ -1630,25 +1667,25 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 disabled={disabled}
                                 error={attempted ? errors.get("name") : undefined}
                                 fullWidth
-                                label="Name"
-                                labelAside={<Modified change={changeOf("Name")} />}
+                                label={field.name}
+                                labelAside={<Modified change={changeOf(field.name)} />}
                                 onSubmit={save}
                                 onValueChange={(name) => edit({ ...form, name })}
                                 value={form.name}
                             />
-                            <FieldChange change={changeOf("Name")} />
+                            <FieldChange change={changeOf(field.name)} />
                             <TextField
                                 disabled={disabled}
                                 error={attempted ? errors.get("description") : undefined}
                                 fullWidth
-                                label="Description"
-                                labelAside={<Modified change={changeOf("Description")} />}
+                                label={field.description}
+                                labelAside={<Modified change={changeOf(field.description)} />}
                                 onSubmit={save}
                                 onValueChange={(description) => edit({ ...form, description })}
-                                placeholder="Optional"
+                                placeholder={t().common.state.optional}
                                 value={form.description}
                             />
-                            <FieldChange change={changeOf("Description")} />
+                            <FieldChange change={changeOf(field.description)} />
                             <ShapeFields
                                 attempted={attempted}
                                 change={changeOf}
@@ -1668,8 +1705,10 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                             errors={errors}
                                             keptHint={
                                                 next.needsValue === undefined
-                                                    ? "Leave it empty to keep the current key. The key is never shown again."
-                                                    : `Changing ${next.needsValue.toLowerCase()} needs the key again.`
+                                                    ? words.keepKeyHint
+                                                    : words.changingNeedsKey({
+                                                          field: next.needsValue.toLowerCase(),
+                                                      })
                                             }
                                             nextId={form.nextId}
                                             onChange={(value) => edit({ ...form, value })}
@@ -1712,7 +1751,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                                         size="small"
                                                         variant="ghost"
                                                     >
-                                                        Keep the current value
+                                                        {words.keepValue}
                                                     </Button>
                                                 </Box>
                                             ) : null}
@@ -1728,7 +1767,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                                 size="small"
                                                 variant="secondary"
                                             >
-                                                Replace value
+                                                {words.replaceValue}
                                             </Button>
                                             <span className="happy-agent-cluster-secret-form__hint">
                                                 {keptNames(next.public)}
@@ -1746,13 +1785,15 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                         >
                             <Box className="happy-agent-cluster-secret-form__danger-text">
                                 <span className="happy-agent-cluster-secret-form__label">
-                                    {secret.owner === "me" ? "Personal secret" : "Team secret"}
+                                    {secret.owner === "me"
+                                        ? words.personalSecret
+                                        : words.teamSecret}
                                 </span>
                                 <span className="happy-agent-cluster-secret-form__hint">
                                     {props.ownerMove.unavailable ??
                                         (props.ownerMove.owner === "team"
-                                            ? "Share it with the whole team. Its values stay as they are; nothing is retyped."
-                                            : "Make it yours alone. Its values stay; only your runs can use it.")}
+                                            ? words.moveToTeamHint
+                                            : words.moveToMeHint)}
                                 </span>
                             </Box>
                             <Button
@@ -1762,7 +1803,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 size="small"
                                 variant="secondary"
                             >
-                                {HAPPY_AGENT_CLUSTER_SECRET_MOVE_TEXT[props.ownerMove.owner]}…
+                                {words.moveEllipsis({ owner: props.ownerMove.owner })}
                             </Button>
                         </Box>
                     ) : null}
@@ -1770,12 +1811,12 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                         <Box className="happy-agent-cluster-secret-form__danger">
                             <Box className="happy-agent-cluster-secret-form__danger-text">
                                 <span className="happy-agent-cluster-secret-form__label">
-                                    Delete this secret
+                                    {words.deleteTitle}
                                 </span>
                                 <span className="happy-agent-cluster-secret-form__hint">
                                     {secret.scope === "agent"
-                                        ? "The agent and every subagent it shared it with lose it."
-                                        : "Every agent it was given to loses it."}
+                                        ? words.deleteAgentHint
+                                        : words.deleteHint}
                                 </span>
                             </Box>
                             <Button
@@ -1784,7 +1825,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 size="small"
                                 variant="danger"
                             >
-                                Delete…
+                                {words.deleteEllipsis}
                             </Button>
                         </Box>
                     ) : null}
@@ -1812,20 +1853,24 @@ function firstChangeCenter(form: HTMLElement) {
 
 /** The read-only facts of a secret, as label and text pairs. */
 /** What a manager sees as facts rather than fields: who and what, never the form's fields. */
-const CONTEXT_FACTS: ReadonlySet<string> = new Set([
-    "Type",
-    "Owner",
-    "Visible to",
-    "Shared with",
-    "Agents",
-    "Not shown",
-    "Expires",
-    "Tunnel",
-    "Fingerprint",
-    "Issuer",
-    "Account",
-    "You can",
-]);
+function contextFacts(): ReadonlySet<string> {
+    const words = t().settingsAccess.secretFacts;
+    const field = t().settingsAccess.secretField;
+    return new Set([
+        field.type,
+        words.owner,
+        words.visibleTo,
+        words.sharedWith,
+        words.agents,
+        words.notShown,
+        words.expires,
+        field.tunnel,
+        words.fingerprint,
+        field.issuer,
+        field.account,
+        words.youCan,
+    ]);
+}
 
 function secretFacts(
     secret: HappyAgentClusterSecretRow,
@@ -1833,15 +1878,17 @@ function secretFacts(
     /** A manager edits the rest in the form below. */
     manage: boolean,
 ): readonly (readonly [string, string])[] {
+    const words = t().settingsAccess.secretFacts;
     const facts = allFacts(secret, now);
     if (!manage) return facts;
+    const context = contextFacts();
     const method = secret.type === "git_credential" ? secret.public.method : undefined;
     return [
-        ...facts.filter(([label]) => CONTEXT_FACTS.has(label) && label !== "You can"),
+        ...facts.filter(([label]) => context.has(label) && label !== words.youCan),
         ...(method?.kind === "ssh_key"
-            ? [["Fingerprint", method.fingerprint] as const satisfies readonly [string, string]]
+            ? [[words.fingerprint, method.fingerprint] as const satisfies readonly [string, string]]
             : []),
-        ...facts.filter(([label]) => label === "You can"),
+        ...facts.filter(([label]) => label === words.youCan),
     ];
 }
 
@@ -1859,21 +1906,23 @@ function allFacts(
     secret: HappyAgentClusterSecretRow,
     now: number | undefined,
 ): readonly (readonly [string, string])[] {
+    const words = t().settingsAccess.secretFacts;
+    const field = t().settingsAccess.secretField;
     const facts: [string, string][] = [
-        ["Type", HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT[secret.type].label],
-        ["Owner", happyAgentClusterSecretOwnerText(secret)],
-        ["Visible to", visibleText(secret)],
+        [field.type, HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT[secret.type].label],
+        [words.owner, happyAgentClusterSecretOwnerText(secret)],
+        [words.visibleTo, visibleText(secret)],
         ...reachFacts(secret),
     ];
     if (secret.expiresAt !== undefined && now !== undefined)
-        facts.push(["Expires", happyAgentClusterSecretExpiryText(secret.expiresAt, now)]);
+        facts.push([words.expires, happyAgentClusterSecretExpiryText(secret.expiresAt, now)]);
     if (!secret.access.manage && secret.description)
-        facts.push(["Description", secret.description]);
+        facts.push([field.description, secret.description]);
     switch (secret.type) {
         case "endpoint":
             facts.push(
                 [
-                    "Targets",
+                    field.targets,
                     secret.public.targets
                         .map((target) =>
                             [
@@ -1890,9 +1939,9 @@ function allFacts(
                         .join("; "),
                 ],
                 [
-                    "Headers",
+                    field.headers,
                     secret.public.algorithm.kind === "none"
-                        ? "None; requests are sent as they are"
+                        ? words.headersNone
                         : secret.public.algorithm.headers
                               .map((header) =>
                                   header.prefix
@@ -1905,70 +1954,82 @@ function allFacts(
             if (secret.public.via) {
                 const upstream = secret.public.via.tunnel.upstream;
                 facts.push([
-                    "Tunnel",
-                    `To ${upstream.scheme}://${upstream.host}:${String(upstream.port)}, in Settings › Tunnels`,
+                    field.tunnel,
+                    words.tunnelTo({
+                        url: `${upstream.scheme}://${upstream.host}:${String(upstream.port)}`,
+                    }),
                 ]);
             }
             break;
         case "ssh_key":
             facts.push(
-                ["Hosts", secret.public.hosts.join(", ")],
-                ["Fingerprint", secret.public.fingerprint],
+                [field.hosts, secret.public.hosts.join(", ")],
+                [words.fingerprint, secret.public.fingerprint],
             );
             break;
         case "git_credential": {
             const method = secret.public.method;
             facts.push(
                 [
-                    "Server",
+                    field.server,
                     secret.public.port === undefined
                         ? secret.public.server
                         : `${secret.public.server}:${String(secret.public.port)}`,
                 ],
                 [
-                    "Method",
+                    field.method,
                     method.kind === "ssh_key"
-                        ? `SSH key ${method.fingerprint}`
+                        ? words.methodSshKey({ fingerprint: method.fingerprint })
                         : method.kind === "password"
-                          ? `Password for ${method.username}`
+                          ? words.methodPassword({ username: method.username })
                           : method.username
-                            ? `Token for ${method.username}`
-                            : "Bearer token",
+                            ? words.methodToken({ username: method.username })
+                            : words.methodBearer,
                 ],
                 [
-                    "Repositories",
+                    field.repositories,
                     secret.public.repos?.length
                         ? secret.public.repos.join(", ")
-                        : "Every repository",
+                        : t().settingsAccess.secretChange.everyRepository,
                 ],
                 [
-                    "Operations",
+                    field.operations,
                     secret.public.operations
-                        .map((operation) => GIT_OPERATION_TEXT[operation])
-                        .join(", "),
+                        .map((operation) =>
+                            operation === "read"
+                                ? t().settingsAccess.secretForm.read
+                                : t().settingsAccess.secretForm.write,
+                        )
+                        .join(t().settingsAccess.list.separator),
                 ],
             );
             break;
         }
         case "environment":
-            facts.push(["Variables", secret.public.variables.join(", ")]);
+            facts.push([field.variables, secret.public.variables.join(", ")]);
             break;
         case "totp":
-            if (secret.public.issuer) facts.push(["Issuer", secret.public.issuer]);
-            if (secret.public.account) facts.push(["Account", secret.public.account]);
-            facts.push(["Codes", happyAgentClusterTotpSettingsText(secret.public)]);
+            if (secret.public.issuer) facts.push([field.issuer, secret.public.issuer]);
+            if (secret.public.account) facts.push([field.account, secret.public.account]);
+            facts.push([words.codes, happyAgentClusterTotpSettingsText(secret.public)]);
             break;
     }
     facts.push(
-        ["Used by", secret.uses.map((use) => HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[use]).join(", ")],
-        ["You can", accessText(secret.access)],
+        [
+            field.usedBy,
+            secret.uses
+                .map((use) => HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[use])
+                .join(t().settingsAccess.list.separator),
+        ],
+        [words.youCan, accessText(secret.access)],
     );
     return facts;
 }
 
 function visibleText(secret: HappyAgentClusterSecretRow): string {
-    if (secret.scope === "agent") return "The owning agent and the subagents it shares it with";
-    return secret.owner === "me" ? "Only you" : "Everyone in the cluster, by each role’s rule";
+    const words = t().settingsAccess.secretFacts;
+    if (secret.scope === "agent") return words.visibleAgent;
+    return secret.owner === "me" ? words.visibleMe : words.visibleEveryone;
 }
 
 /**
@@ -1976,35 +2037,39 @@ function visibleText(secret: HappyAgentClusterSecretRow): string {
  * global secret's agent grants.
  */
 function reachFacts(secret: HappyAgentClusterSecretRow): [string, string][] {
+    const words = t().settingsAccess.secretFacts;
+    const separator = t().settingsAccess.list.separator;
     const { reach } = secret;
     const names = (via: "grant" | "share") =>
         reach.agents.filter((agent) => agent.via === via).map(agentName);
     if (secret.scope === "agent") {
         const shared = names("share");
-        return [["Shared with", shared.length > 0 ? shared.join(", ") : "No subagents"]];
+        return [[words.sharedWith, shared.length > 0 ? shared.join(separator) : words.noSubagents]];
     }
     const granted = names("grant");
     return [
-        ["Agents", granted.length > 0 ? granted.join(", ") : "None yet"],
+        [words.agents, granted.length > 0 ? granted.join(separator) : words.noneYet],
         ...(reach.hidden > 0
-            ? [
-                  [
-                      "Not shown",
-                      `${String(reach.hidden)} ${reach.hidden === 1 ? "grant" : "grants"} in Surfaces you can’t see`,
-                  ] as [string, string],
-              ]
+            ? [[words.notShown, words.hiddenGrants({ count: reach.hidden })] as [string, string]]
             : []),
     ];
 }
 
 export function accessText(access: HappyAgentClusterSecretRow["access"]): string {
+    const words = t().settingsAccess.secretFacts;
     const can = [
-        access.use ? "use it in your runs" : undefined,
-        access.manage ? "change and delete it" : access.delete ? "delete it" : undefined,
-        access.attach ? "give it to agents" : undefined,
+        access.use ? words.canUse : undefined,
+        access.manage ? words.canManage : access.delete ? words.canDelete : undefined,
+        access.attach ? words.canAttach : undefined,
     ].filter((item) => item !== undefined);
-    if (can.length === 0) return "See it, but not use it";
-    const text = can.length === 1 ? can[0]! : `${can.slice(0, -1).join(", ")} and ${can.at(-1)!}`;
+    if (can.length === 0) return words.canSee;
+    const text =
+        can.length === 1
+            ? can[0]!
+            : t().settingsAccess.list.and({
+                  first: can.slice(0, -1).join(t().settingsAccess.list.separator),
+                  last: can.at(-1)!,
+              });
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -2021,6 +2086,7 @@ export interface HappyAgentClusterSecretDeleteDialogProps {
 export function HappyAgentClusterSecretDeleteDialog(
     props: HappyAgentClusterSecretDeleteDialogProps,
 ) {
+    const words = t().settingsAccess.secretEdit;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
     const submit = () => {
@@ -2045,16 +2111,16 @@ export function HappyAgentClusterSecretDeleteDialog(
                 footer={
                     <>
                         <Button disabled={busy} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button loading={busy} onClick={submit} variant="danger">
-                            Delete secret
+                            {words.deleteSecret}
                         </Button>
                     </>
                 }
                 onClose={busy ? undefined : props.onClose}
                 size="small"
-                title={`Delete ${props.name}?`}
+                title={words.deleteConfirm({ name: props.name })}
                 tone="danger"
             >
                 <Box
@@ -2062,12 +2128,10 @@ export function HappyAgentClusterSecretDeleteDialog(
                     data-happy-desktop-ui="happy-agent-cluster-secret-delete"
                 >
                     <p className="happy-agent-cluster-secret-form__hint">
-                        {props.agent
-                            ? "The agent and every subagent it shared it with lose it at once. This can’t be undone."
-                            : "Every agent it was given to loses it at once. This can’t be undone."}
+                        {props.agent ? words.deleteAgentBody : words.deleteBody}
                     </p>
                     {error ? (
-                        <Banner tone="danger" title="Not deleted">
+                        <Banner tone="danger" title={words.notDeleted}>
                             {error}
                         </Banner>
                     ) : null}
@@ -2106,6 +2170,7 @@ export function HappyAgentClusterSecretMoveDialog(props: HappyAgentClusterSecret
                 },
             );
     };
+    const words = t().settingsAccess.secretEdit;
     const toTeam = props.owner === "team";
     return (
         <ModalOverlay
@@ -2117,7 +2182,7 @@ export function HappyAgentClusterSecretMoveDialog(props: HappyAgentClusterSecret
                 footer={
                     <>
                         <Button disabled={busy} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button loading={busy} onClick={submit}>
                             {HAPPY_AGENT_CLUSTER_SECRET_MOVE_TEXT[props.owner]}
@@ -2127,14 +2192,14 @@ export function HappyAgentClusterSecretMoveDialog(props: HappyAgentClusterSecret
                 icon={toTeam ? "users" : "lock"}
                 onClose={busy ? undefined : props.onClose}
                 size="small"
-                title={toTeam ? "Move to Team?" : "Make it personal?"}
+                title={toTeam ? words.moveToTeamConfirm : words.makePersonalConfirm}
             >
                 <Box
                     className="happy-agent-cluster-secret-form"
                     data-happy-desktop-ui="happy-agent-cluster-secret-move-confirm"
                 >
                     {error ? (
-                        <Banner tone="danger" title="Not moved">
+                        <Banner tone="danger" title={words.notMoved}>
                             {error}
                         </Banner>
                     ) : null}
@@ -2143,9 +2208,7 @@ export function HappyAgentClusterSecretMoveDialog(props: HappyAgentClusterSecret
                     ) : null}
                     <span className="happy-agent-cluster-secret-form__label">{props.name}</span>
                     <p className="happy-agent-cluster-secret-form__hint">
-                        {toTeam
-                            ? "Everyone on the team can use it, and every member’s runs get it. Its values stay as they are, and agents it was given to keep it."
-                            : "Only you can see it, and only runs you start get it. Its values stay as they are, and agents it was given to keep it."}
+                        {toTeam ? words.moveToTeamBody : words.makePersonalBody}
                     </p>
                 </Box>
             </Modal>

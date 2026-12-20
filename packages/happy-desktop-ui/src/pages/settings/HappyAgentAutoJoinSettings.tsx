@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useId } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -27,7 +28,8 @@ export function HappyAgentAutoJoinSettings(
 ) {
     const id = useId();
     // What the banners call the preference; the Surface one is autojoin.
-    const Noun = { task: "Task", Surface: "Autojoin" }[props.entity];
+    const words = t().settingsAccess.autoJoin;
+    const entity = props.entity;
     return (
         // Rows only: HappyAgentConnectionSettingsSection names the connection
         // and says once when it is unreachable; `unavailable` only disables here.
@@ -35,19 +37,18 @@ export function HappyAgentAutoJoinSettings(
             {props.error || props.saveError || props.status === "unsupported" ? (
                 <Box className="happy-agent-settings__notices">
                     {props.error ? (
-                        <Banner tone="danger" title={`${Noun} settings unavailable`}>
+                        <Banner tone="danger" title={words.unavailable({ entity })}>
                             {props.error}
                         </Banner>
                     ) : null}
                     {props.saveError ? (
-                        <Banner tone="danger" title={`${Noun} preference not saved`}>
+                        <Banner tone="danger" title={words.notSaved({ entity })}>
                             {props.saveError}
                         </Banner>
                     ) : null}
                     {props.status === "unsupported" ? (
-                        <Banner tone="neutral" title={`${Noun} settings unavailable`}>
-                            {props.unsupportedMessage ??
-                                "This connection does not provide user settings."}
+                        <Banner tone="neutral" title={words.unavailable({ entity })}>
+                            {props.unsupportedMessage ?? words.unsupported}
                         </Banner>
                     ) : null}
                 </Box>
@@ -57,14 +58,14 @@ export function HappyAgentAutoJoinSettings(
                     props.status === "loading" ? (
                         <Box className="happy-agent-settings__pending">
                             <Spinner size={16} />
-                            <span>Reading preference…</span>
+                            <span>{words.reading}</span>
                         </Box>
                     ) : (
                         <Box className="happy-agent-settings__pending">
                             {props.saving ? (
                                 <>
                                     <Spinner size={16} />
-                                    <span role="status">Saving…</span>
+                                    <span role="status">{t().common.state.saving}</span>
                                 </>
                             ) : null}
                             <Switch
