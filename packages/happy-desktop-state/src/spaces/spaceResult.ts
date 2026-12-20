@@ -3,7 +3,14 @@ import { happyAgentSpaceIdValid, type HappyAgentSpaceLink } from "./spaceLink.js
 /** The destination and the facts a Space call recorded for its chat card. */
 export type HappyAgentSpaceResult =
     | (HappyAgentSpaceLink & { readonly title: string; readonly version: number })
-    | { readonly spaceId: string; readonly preview: false; readonly joined: boolean | null };
+    | { readonly spaceId: string; readonly preview: false; readonly joined: boolean | null }
+    /** A Space an agent posted to a channel: the live Space, under the title it was posted with. */
+    | {
+          readonly spaceId: string;
+          readonly preview: false;
+          readonly title: string;
+          readonly version: null;
+      };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);

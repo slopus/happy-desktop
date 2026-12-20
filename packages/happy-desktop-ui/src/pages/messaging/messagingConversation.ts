@@ -1,6 +1,11 @@
 import {
+    happyMessagingAuthorName,
+    HAPPY_MESSAGING_AGENT_NAME,
     happyReferencePlaceholder,
     type ConversationAttachment,
+    type ConversationAuthor,
+    type ConversationGenUiImage,
+    type ConversationMessageReplyTo,
     type ConversationCallEntry,
     type ConversationCallOutcome,
     type ConversationCallPerson,
@@ -11,13 +16,15 @@ import {
     type HappyCallRecordingState,
     type ConversationMessageAction,
     type ConversationReaction,
+    type HappyMessagingAgent,
     type HappyMessagingChannelSnapshot,
+    type HappyMessagingEmbed,
     type HappyMessagingFile,
     type HappyMessagingMessage,
     type HappyReactionShown,
     type HappyMessagingService,
 } from "happy-desktop-state";
-import type { MessageReferences } from "../../messageReferences";
+import { messageReferencesPlainText, type MessageReferences } from "../../messageReferences";
 import type { HappyMessagingMediaSource } from "./HappyMessagingAttachments";
 
 const MESSAGE_ACTIONS = ["markUnread"] as const satisfies readonly ConversationMessageAction[];
@@ -25,6 +32,11 @@ const OWN_ACTIONS = [
     "markUnread",
     "edit",
     "delete",
+] as const satisfies readonly ConversationMessageAction[];
+/* An agent's message is not edited by hand; the reader's own agent's opens its conversation. */
+const OWN_AGENT_ACTIONS = [
+    "markUnread",
+    "agentOpen",
 ] as const satisfies readonly ConversationMessageAction[];
 /* Nobody writes a service message, so nobody edits one; a channel's admins may remove it. */
 const SERVICE_ADMIN_ACTIONS = ["delete"] as const satisfies readonly ConversationMessageAction[];
@@ -42,6 +54,8 @@ export function messagingConversationReferences(
     onPersonOpen?: (userId: string) => void,
 ): MessageReferences {
     return {
+        // A channel's `@happy` summons its writer's agent, and reads as a tag.
+        agentMention: true,
         ...(server?.instanceId === undefined ? {} : { instanceId: server.instanceId }),
         ...(server?.webOrigin === undefined ? {} : { webOrigin: server.webOrigin }),
         ...(server?.spaceOpen ? { spaceOpen: server.spaceOpen } : {}),
@@ -152,7 +166,132 @@ type ChannelTranscript = Pick<
          */
         readonly calls?: readonly ConversationCallEntry[];
         readonly callsAll?: boolean;
+        /** What the links in a message that is answered read as, in the line naming it. */
+        readonly references?: MessageReferences;
     };
+
+/** The `@happy` agent a message was posted by, as its author line names it. */
+function agentAuthorOf(agent: HappyMessagingAgent): ConversationAuthor {
+    return {
+        id: agent.agentId,
+        username: "happy",
+        kind: "agent",
+        // Every member's agent is Happy, and wears the Happy mark.
+        agentRole: "default",
+        displayName: HAPPY_MESSAGING_AGENT_NAME,
+    };
+}
+
+/** How long the words of a message that is answered may run on its line before it is cut. */
+const REPLY_EXCERPT_LIMIT = 160;
+
+/** The line over a message that answers another: who wrote it and how it begins. */
+function replyToOf(
+    replyToId: HappyMessagingMessage["replyToId"],
+    replied: HappyMessagingMessage | undefined,
+    snapshot: ChannelTranscript,
+): ConversationMessageReplyTo | undefined {
+    if (replyToId === null) return undefined;
+    if (replied === undefined)
+        // Older than the history held: it is still there to be taken to.
+        return { messageId: replyToId, authorName: "Earlier message", excerpt: "" };
+    const words =
+        replied.status === "deleted"
+            ? "Deleted message"
+            : messageReferencesPlainText(replied.text, snapshot.references)
+                  .replace(/\s+/gu, " ")
+                  .trim()
+                  .slice(0, REPLY_EXCERPT_LIMIT);
+    return {
+        messageId: replied.id,
+        authorName: happyMessagingAuthorName(replied, snapshot.people),
+        excerpt:
+            words ||
+            (replied.attachments.length > 0
+                ? "Attachment"
+                : replied.embeds.length > 0
+                  ? "Card"
+                  : ""),
+    };
+}
+
+/**
+ * What an agent's message shows after its words: each artifact, Space, and
+ * card it posted as a row of its own, drawn as the agent's conversation draws
+ * what a call made, alone and without the call's line. A card's pictures are
+ * the channel's files; its actions and forms do nothing here.
+ */
+function embedEntries(
+    message: HappyMessagingMessage,
+    source: HappyMessagingMediaSource | undefined,
+): readonly ConversationEntry[] {
+    return message.embeds.map(
+        (embed, index): ConversationEntry => ({
+            kind: "agentActivity",
+            id: `${message.id}:embed:${String(index)}`,
+            sequence: String(message.seq),
+            occurredAt: message.createdAt,
+            shownAlone: true,
+            activity: {
+                kind: "tool",
+                tool: {
+                    toolCallId: `${message.id}:embed:${String(index)}`,
+                    toolName: "channel_reply",
+                    arguments: null,
+                    status: "success",
+                    failed: false,
+                    presentation: embedPresentation(embed, source),
+                },
+            },
+        }),
+    );
+}
+
+function embedPresentation(
+    embed: HappyMessagingEmbed,
+    source: HappyMessagingMediaSource | undefined,
+) {
+    switch (embed.type) {
+        case "artifact":
+            return {
+                type: "artifact" as const,
+                artifactId: embed.artifactId,
+                version: embed.version ?? 0,
+                artifactType: embed.artifactType,
+                title: embed.title,
+                shows: embed.version === null ? ("latest" as const) : ("version" as const),
+            };
+        case "space":
+            return {
+                type: "space" as const,
+                space: {
+                    spaceId: embed.spaceId,
+                    preview: false as const,
+                    title: embed.title,
+                    version: null,
+                },
+            };
+        case "genui":
+            return {
+                type: "gen_ui" as const,
+                document: embed.document,
+                images: embed.media.flatMap((media): ConversationGenUiImage[] => {
+                    const url = source?.(media.digest);
+                    return url === undefined
+                        ? []
+                        : [
+                              {
+                                  file: `media/${String(media.index)}`,
+                                  url,
+                                  width: media.width,
+                                  height: media.height,
+                                  thumbhash: "",
+                              },
+                          ];
+                }),
+            };
+    }
+}
 
 /** How a call's recording reads in its row, from what the server said of it. */
 function callRecordingOf(state: HappyCallRecordingState | undefined): ConversationCallRecording {
@@ -283,6 +422,11 @@ const projected = new WeakMap<
         readonly people: ChannelTranscript["people"];
         readonly viewerId: string | undefined;
         readonly source: HappyMessagingMediaSource | undefined;
+        /** The message it answers, as held when it was made, and how its links read. */
+        readonly replied: HappyMessagingMessage | undefined;
+        readonly references: MessageReferences | undefined;
+        /** What it posted besides, each a row after it. */
+        readonly embeds: readonly ConversationEntry[];
     }
 >();
 
@@ -352,6 +496,8 @@ export function messagingConversationEntries(
     };
     let divided = false;
     const admin = snapshot.membership?.role === "admin";
+    /* The messages held, by ID, for the lines naming what a message answers. */
+    const byId = new Map(snapshot.messages.map((message) => [message.id, message]));
     const calls = snapshot.calls ?? [];
     let callAt = 0;
     const first = snapshot.messages[0];
@@ -386,7 +532,8 @@ export function messagingConversationEntries(
             });
             continue;
         }
-        const own = message.authorUserId === snapshot.viewerId;
+        // An agent's message is the agent's, even the reader's own agent's.
+        const own = message.agent === null && message.authorUserId === snapshot.viewerId;
         dayDivide(message.createdAt, String(message.seq));
         if (
             !divided &&
@@ -405,29 +552,52 @@ export function messagingConversationEntries(
         // A message, its reactions, and the people and media it names unchanged
         // keep the entry they made, so a change to one row leaves every other.
         const shown = deleted ? undefined : snapshot.reactions?.get(message.id);
+        const replied = message.replyToId === null ? undefined : byId.get(message.replyToId);
         const held = projected.get(message);
         if (
             held !== undefined &&
             held.reactions === shown &&
             held.people === snapshot.people &&
             held.viewerId === snapshot.viewerId &&
-            held.source === source
+            held.source === source &&
+            held.replied === replied &&
+            held.references === snapshot.references
         ) {
-            entries.push(held.entry);
+            entries.push(held.entry, ...held.embeds);
             continue;
         }
+        const agent = message.agent;
+        const replyTo = deleted ? undefined : replyToOf(message.replyToId, replied, snapshot);
         const entry: ConversationEntry = {
             kind: "message",
             source: "server",
             delivery: "sent",
-            ...(deleted ? {} : { actions: own ? OWN_ACTIONS : MESSAGE_ACTIONS }),
+            ...(deleted
+                ? {}
+                : {
+                      actions:
+                          agent !== null
+                              ? agent.ownerUserId === snapshot.viewerId
+                                  ? OWN_AGENT_ACTIONS
+                                  : MESSAGE_ACTIONS
+                              : own
+                                ? OWN_ACTIONS
+                                : MESSAGE_ACTIONS,
+                  }),
+            // Whose agent it is, under its name: every member's is "Happy".
+            ...(agent === null
+                ? {}
+                : {
+                      contextNote: `for ${snapshot.people.get(agent.ownerUserId)?.name ?? "someone"}`,
+                  }),
+            ...(replyTo === undefined ? {} : { replyTo }),
             message: {
                 id: message.id,
                 chatId: snapshot.channelId,
                 sequence: String(message.seq),
                 changePts: message.version,
                 createdAt: new Date(message.createdAt).toISOString(),
-                sender: author(message.authorUserId),
+                sender: agent === null ? author(message.authorUserId) : agentAuthorOf(agent),
                 text: deleted ? "" : message.text,
                 bodyFormat: "markdown",
                 mentionUserIds: message.mentions,
@@ -442,14 +612,18 @@ export function messagingConversationEntries(
                       : {}),
             },
         };
+        const embeds = embedEntries(message, source);
         projected.set(message, {
             entry,
             reactions: shown,
             people: snapshot.people,
             viewerId: snapshot.viewerId,
             source,
+            replied,
+            references: snapshot.references,
+            embeds,
         });
-        entries.push(entry);
+        entries.push(entry, ...embeds);
     }
     callsUpTo(Number.POSITIVE_INFINITY);
     const viewer = snapshot.viewerId === undefined ? undefined : author(snapshot.viewerId);

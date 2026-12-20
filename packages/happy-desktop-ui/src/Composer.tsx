@@ -17,6 +17,7 @@ import {
 } from "react";
 import { AudienceToggle, type AudienceValue } from "./AudienceToggle";
 import { CommandPicker, type CommandPickerItem } from "./CommandPicker";
+import { happyLogoBlackUrl } from "./assets";
 import { Avatar, type ToneName } from "./Avatar";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
@@ -134,6 +135,8 @@ export type Mentionable = {
     description?: string;
     /** A glyph for what it is, in place of the initials. */
     icon?: IconName;
+    /** The Happy agent itself: it wears the Happy mark, as its messages do. */
+    brand?: boolean;
     id: string;
     /** Their profile photo, for a person who has one. */
     imageUrl?: string;
@@ -199,7 +202,8 @@ export function MentionPicker(props: MentionPickerProps) {
                 </span>
             ) : (
                 <Avatar
-                    imageUrl={mention.imageUrl}
+                    imageTheme={mention.brand ? "brand" : undefined}
+                    imageUrl={mention.brand ? happyLogoBlackUrl : mention.imageUrl}
                     initials={mention.initials}
                     size="xs"
                     tone={mention.tone}

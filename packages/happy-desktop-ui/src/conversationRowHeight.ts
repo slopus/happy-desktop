@@ -1105,7 +1105,7 @@ function conversationMessageHeightInput(
     timeOnCard = false,
 ): MessageRowHeightInput {
     const message = entry.message;
-    const agent = message.sender?.kind === "agent";
+    const agent = message.sender?.kind === "agent" && people === undefined;
     const own = message.sender !== undefined && message.sender.id === context.viewerId;
     const trace = message.agentTrace;
     const traceCollapsible =
@@ -1196,7 +1196,12 @@ export function conversationMessagePeople(
         const others = context.people === "group" && entry.startedBy.userId !== context.viewerId;
         return PEOPLE_ROWS[1 | 2 | (others ? 4 | 32 : 0) | (context.people === "group" ? 8 : 0)];
     }
-    const stands = conversationPeopleRun(entries, index);
+    /* In a conversation among people, an agent there answers as one of them. */
+    const stands = conversationPeopleRun(
+        entries,
+        index,
+        context.people === "group" || context.people === "direct",
+    );
     if (entry?.kind !== "message" || stands === undefined) return undefined;
     const run = context.underStatus ? { opens: true, closes: stands.closes } : stands;
     const theirs = entry.message.sender?.id !== context.viewerId;
@@ -2131,7 +2136,9 @@ export function conversationRowHeight(
             ? UNREAD_DIVIDER_HEIGHT
             : PEOPLE_SEPARATOR_HEIGHT;
     const message = entry.message;
-    const agent = message.sender?.kind === "agent";
+    const people = conversationMessagePeople(entries, index, context);
+    /* Among people an agent answers in a person's bubble (`conversationPeopleRun`). */
+    const agent = message.sender?.kind === "agent" && people === undefined;
     const own = message.sender !== undefined && message.sender.id === context.viewerId;
     const grouped = conversationMessageGrouped(entries, index);
     const treatment: MessageTreatment = agent
@@ -2162,10 +2169,14 @@ export function conversationRowHeight(
     const closedByStatus =
         context.surface === "conversation" &&
         conversationMessageClosedByStatus(entries, index, context.liveStatus);
-    const people = conversationMessagePeople(entries, index, context);
     /* A fact about someone else's message stands over the bubble opening their run. */
     const contextNoted =
-        !own && entry.contextNote !== undefined && (people ? people.opens : !grouped);
+        !own &&
+        entry.contextNote !== undefined &&
+        /* A named run carries the note on its name's line (`.happy-message__peer-note`). */
+        (people ? people.opens && !people.named : !grouped);
+    /* The message it answers takes a line over its words, on every row that answers one. */
+    const replyLined = entry.replyTo !== undefined && message.deleted !== true;
     /* The column the row's pictures and files are laid out in. */
     const mediaWidth =
         width - (people?.lane ? PEOPLE_FACE_LANE : 0) - (agent ? 0 : agentOwnLane(context, own));
@@ -2194,6 +2205,7 @@ export function conversationRowHeight(
             ? ""
             : `people:${people.opens ? "o" : ""}${people.closes ? "c" : ""}${people.named ? "n" : ""}${people.lane ? "l" : ""}${people.leads ? "L" : ""}`,
         contextNoted ? "note" : "",
+        replyLined ? "reply" : "",
         linkPreviewSignature(context.linkPreview),
         message.reactions
             .map((reaction) => `${reaction.emoji ?? reaction.key}${String(reaction.count)}`)
@@ -2281,6 +2293,7 @@ export function conversationRowHeight(
                 (cards - 1) * ATTACHMENT_CARD_GAP +
                 videos;
         if (contextNoted) height += 21;
+        if (replyLined) height += MESSAGE_REPLY_TO_HEIGHT;
         if (message.reactions.length > 0)
             height += messageReactionsHeight(
                 message.reactions.map((reaction) => reaction.count),
@@ -2290,6 +2303,9 @@ export function conversationRowHeight(
         return height;
     });
 }
+
+/** `.happy-message__reply-to`: its 16px line and the 5px under it, as the context note's. */
+const MESSAGE_REPLY_TO_HEIGHT = 21;
 
 /** `.happy-message__reactions`: its top margin, and the gap between chips and between lines. */
 const REACTIONS_MARGIN_TOP = 6;

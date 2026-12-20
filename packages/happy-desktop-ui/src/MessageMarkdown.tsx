@@ -34,6 +34,7 @@ import { FILE_REFERENCE_LINK_ATTRIBUTE } from "./messageFileReferences";
 import { MESSAGE_MARKDOWN_REMARK_PLUGINS, type MessageMarkdownAst } from "./messageMarkdownAst";
 import { messageInlineLayoutKey } from "./conversationInlineLayouts";
 import { MessageMention } from "./MessageMention";
+import { rehypeAgentMentions } from "./messageAgentMentions";
 import {
     messageFileLinkFromHref,
     messageHandbookPageFromHref,
@@ -289,11 +290,15 @@ function remarkInlineLayouts() {
         }
     };
 }
+/* Kept as one list, so the memoized renderer sees the same plugins each time. */
+const AGENT_MENTION_REHYPE_PLUGINS = [rehypeAgentMentions];
 function SizedMarkdown({ children }: { children: string }) {
     const cache = useContext(MarkdownLayoutCacheContext);
+    const agentMention = useContext(MarkdownReferencesContext)?.agentMention === true;
     return (
         <MemoMarkdown
             components={markdownComponents}
+            {...(agentMention ? { rehypePlugins: AGENT_MENTION_REHYPE_PLUGINS } : {})}
             urlTransform={messageUrlTransform}
             remarkPlugins={[
                 ...MESSAGE_MARKDOWN_REMARK_PLUGINS,

@@ -18,8 +18,12 @@ export type ComposerMentionSubject =
     | { readonly kind: "file" }
     /** A Surface: a document, todo list, calendar, chat among people, and so on. */
     | { readonly kind: "surface"; readonly type: HappyAgentSurfaceType }
-    /** A chat with an agent: a bot's, a task's, or a project's conversation. */
-    | { readonly kind: "agent"; readonly owner: "bot" | "task" | "conversation" }
+    /**
+     * A chat with an agent: a bot's, a task's, or a project's conversation;
+     * or, in a channel, the reader's own @happy agent there, which choosing
+     * summons.
+     */
+    | { readonly kind: "agent"; readonly owner: "bot" | "task" | "conversation" | "channel" }
     /** Someone on the team; mentioning them in a task's chat brings them into it. */
     | { readonly kind: "person"; readonly imageUrl?: string };
 

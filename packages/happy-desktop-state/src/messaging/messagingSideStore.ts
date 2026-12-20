@@ -144,15 +144,18 @@ export function happyMessagingChannelItems(
                 file: message.attachments[index]!,
                 at: message.createdAt,
             });
-        if (!message.text.includes("happy")) continue;
         const linked: HappyAgentArtifactId[] = [];
-        for (const segment of parseHappyLinks(message.text))
-            if (
-                segment.type === "link" &&
-                segment.link?.type === "reference" &&
-                segment.link.reference.kind === "artifact"
-            )
-                linked.push(segment.link.reference.id as HappyAgentArtifactId);
+        if (message.text.includes("happy"))
+            for (const segment of parseHappyLinks(message.text))
+                if (
+                    segment.type === "link" &&
+                    segment.link?.type === "reference" &&
+                    segment.link.reference.kind === "artifact"
+                )
+                    linked.push(segment.link.reference.id as HappyAgentArtifactId);
+        // An agent's message shows what it posted after its words, as it is read.
+        for (const embed of message.embeds)
+            if (embed.type === "artifact") linked.push(embed.artifactId);
         for (let index = linked.length - 1; index >= 0; index -= 1) {
             const id = `artifact:${linked[index]!}`;
             if (seen.has(id)) continue;

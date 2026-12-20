@@ -109,7 +109,9 @@ export type HappyAgentPendingEventType =
     /** GenUI Forms (happy-cluster branch `genui-forms-api`), before the published protocol names them. */
     | "form.created"
     | "form.updated"
-    | "form.resolved";
+    | "form.resolved"
+    /** A member's @happy agent started or stopped answering in a channel (happy-cluster branch `channel-agents`). */
+    | "messaging.agent_working";
 
 /** One connection's transport input. Following it never opens another request or SSE stream. */
 export interface HappyAgentSync {

@@ -1,11 +1,14 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
+    HAPPY_MESSAGING_AGENT_CANDIDATE,
+    HAPPY_MESSAGING_AGENT_NAME,
     happyMessagingChannelTitle,
     type HappyCall,
     type HappyCallId,
     type HappyCallRecordingState,
     type ComposerSnapshot,
     type ConversationMessageEntry,
+    type HappyMessagingAgentWorking,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
     type HappyMessagingMessageId,
@@ -21,6 +24,7 @@ import {
     type ConversationMediaLightboxItem,
 } from "../../ConversationMediaLightbox";
 import { ConversationView, type ConversationViewProps } from "../../ConversationView";
+import type { ConversationInlinePages } from "../../conversationInlinePages";
 import { EmptyState } from "../../EmptyState";
 import { HappyCallRowActionsContext, type HappyCallRowActions } from "../../HappyCallRow";
 import { ConversationFileActionsContext, type ConversationFileActions } from "../../FileMenu";
@@ -98,6 +102,18 @@ export interface HappyMessagingChannelPageProps {
     receipts?: ConversationViewProps["receipts"];
     /** Who else is writing here, as one sentence over the composer; see `ConversationDock`. */
     typing?: string;
+    /**
+     * Where the artifacts and Spaces the members' @happy agents post are
+     * shown and opened from; absent, they are left out of the transcript.
+     */
+    inlinePages?: ConversationInlinePages;
+    /**
+     * Opens the conversation of the reader's own @happy agent here, offered
+     * on that agent's messages; absent, it is not offered.
+     */
+    onAgentOpen?: (agentId: string) => void;
+    /** Takes the reader to a message, as the line naming the one a reply answers does. */
+    onMessageReveal?: (messageId: HappyMessagingMessageId) => void;
     /** Lets the reader pin a message for the channel, or unpin it. */
     onPinSet?: (messageId: HappyMessagingMessageId, pinned: boolean) => void;
     /** Something said over the composer besides the channel's own, such as a pin that failed. */
@@ -178,6 +194,11 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const callsHeld = props.calls?.calls;
     const recordings = props.calls?.recordings;
     const callsAll = props.calls?.all ?? false;
+    const references = useMemo(
+        () =>
+            messagingConversationReferences(people, viewerId, props.references, props.onPersonOpen),
+        [people, viewerId, props.references, props.onPersonOpen],
+    );
     const callEntries = useMemo(
         () =>
             callsHeld && recordings
@@ -198,6 +219,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     unreadFromSeq,
                     membership,
                     reactions,
+                    references,
                     ...(callEntries
                         ? { calls: callEntries, callsAll: callsAll && snapshot.older === "none" }
                         : {}),
@@ -212,6 +234,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             unreadFromSeq,
             membership,
             reactions,
+            references,
             mediaSource,
             callEntries,
             callsAll,
@@ -270,11 +293,6 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                   index: openIndex,
                   total: photos.length,
               };
-    const references = useMemo(
-        () =>
-            messagingConversationReferences(people, viewerId, props.references, props.onPersonOpen),
-        [people, viewerId, props.references, props.onPersonOpen],
-    );
     const dm = channel?.kind === "dm";
     /* With one other person there is nobody to tell apart: no names, no faces. */
     const direct = dm && (channel.dmUserIds?.filter((id) => id !== viewerId).length ?? 0) <= 1;
@@ -293,6 +311,14 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
         text: editing === undefined ? snapshot.draft : editing.text,
     };
     const draftAttachments = editing === undefined ? snapshot.draftAttachments : [];
+    // Who is typing, then which members' agents are thinking, in one line over the composer.
+    const thinking = agentsThinkingSentence(channel?.agentsWorking ?? [], people);
+    const typing =
+        props.typing === undefined
+            ? thinking
+            : thinking === undefined
+              ? props.typing
+              : `${props.typing} ${thinking}`;
     const pendingAttachments = draftAttachments.some((attachment) => attachment.status !== "ready");
     const callBanner = props.calls?.banner;
     const aboveComposer =
@@ -395,6 +421,21 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         emptyContent={emptyContent}
                         loading={snapshot.status === "loading" && entries.length === 0}
                         people={direct ? "direct" : "group"}
+                        // Members' @happy agents answer in bubbles, as a person does.
+                        agentMessages="bubbles"
+                        {...(props.inlinePages ? { inlinePages: props.inlinePages } : {})}
+                        {...(props.onMessageReveal
+                            ? {
+                                  onReplyToOpen: (messageId: string) => {
+                                      const message = messages.find(
+                                          (held) => held.id === messageId,
+                                      );
+                                      props.onMessageReveal?.(
+                                          message?.id ?? (messageId as HappyMessagingMessageId),
+                                      );
+                                  },
+                              }
+                            : {})}
                         viewerId={viewerId}
                         references={references}
                         scrollPosition={props.initialScrollPosition}
@@ -448,7 +489,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                             const message = messages.find((entry) => entry.id === id);
                             if (!message) return;
                             if (action === "markUnread") props.onMessageUnreadMark(message.id);
-                            else if (action === "edit") props.onMessageEditStart(message.id);
+                            else if (action === "agentOpen") {
+                                if (message.agent) props.onAgentOpen?.(message.agent.agentId);
+                            } else if (action === "edit") props.onMessageEditStart(message.id);
                             else setDeleting(message.id);
                         }}
                         onImageOpen={(_messageId, attachmentId) => {
@@ -542,9 +585,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                               : `Message #${channel.name ?? ""}`
                                     }
                                     data-testid="happy-messaging-dock"
-                                    {...(props.typing === undefined
-                                        ? {}
-                                        : { typing: props.typing })}
+                                    {...(typing === undefined ? {} : { typing })}
                                     composerHasAttachments={draftAttachments.length > 0}
                                     composerAttachmentPreviews={happyMessagingDraftPreviews(
                                         draftAttachments,
@@ -555,9 +596,11 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     {...(editing === undefined
                                         ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
                                         : {})}
-                                    onComposerMentionSelect={(mention) =>
-                                        props.onMentionSelect(mention.id)
-                                    }
+                                    onComposerMentionSelect={(mention) => {
+                                        // Happy is summoned by its words, and names nobody.
+                                        if (mention.id !== HAPPY_MESSAGING_AGENT_CANDIDATE.id)
+                                            props.onMentionSelect(mention.id);
+                                    }}
                                     onComposerSend={
                                         editing === undefined
                                             ? props.onDraftSubmit
@@ -612,6 +655,32 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             )}
         </div>
     );
+}
+
+/** "Ada", "Ada and Remy", "Ada, Remy and 2 others". */
+function namesOf(names: readonly string[]): string {
+    if (names.length <= 1) return names[0] ?? "";
+    if (names.length === 2) return `${names[0]!} and ${names[1]!}`;
+    if (names.length === 3) return `${names[0]!}, ${names[1]!} and ${names[2]!}`;
+    return `${names[0]!}, ${names[1]!} and ${String(names.length - 2)} others`;
+}
+
+/**
+ * "Happy (for Ada) is thinking…": the members whose @happy agents are at work
+ * here, each once, in the order they started; `undefined` when none is.
+ */
+function agentsThinkingSentence(
+    working: readonly HappyMessagingAgentWorking[],
+    people: HappyMessagingChannelSnapshot["people"],
+): string | undefined {
+    const owners = [
+        ...new Set(
+            [...working].sort((a, b) => a.since - b.since).map((agent) => agent.ownerUserId),
+        ),
+    ];
+    if (owners.length === 0) return undefined;
+    const names = owners.map((userId) => people.get(userId)?.name ?? "someone");
+    return `${HAPPY_MESSAGING_AGENT_NAME} (for ${namesOf(names)}) is thinking…`;
 }
 
 /** What a picture link's picture is saved as: the last part of its address. */

@@ -730,7 +730,22 @@ export interface ConversationRequestOption {
     readonly description: string;
 }
 
-export type ConversationMessageAction = "markUnread" | "edit" | "delete";
+/**
+ * What a message's menu offers. `agentOpen` is on the messages of the reader's
+ * own @happy agent in a channel, and opens that agent's conversation.
+ */
+export type ConversationMessageAction = "markUnread" | "edit" | "delete" | "agentOpen";
+
+/**
+ * The message a message answers, as the line over it names it: who wrote it
+ * and how it begins, already in the words the surface says.
+ */
+export interface ConversationMessageReplyTo {
+    readonly messageId: string;
+    readonly authorName: string;
+    /** Its words on one line, or what stands for them, such as that it was deleted. */
+    readonly excerpt: string;
+}
 
 export interface ConversationMessageEntry {
     readonly kind: "message";
@@ -752,6 +767,8 @@ export interface ConversationMessageEntry {
      * never a wire value.
      */
     readonly contextNote?: string;
+    /** The message it answers, drawn as a line over its words that takes the reader there. */
+    readonly replyTo?: ConversationMessageReplyTo;
     /** The durable message an agent's text came from, when the Happy Agent served it. */
     readonly messageId?: string;
     /** The run that produced it, when the Happy Agent served it. */

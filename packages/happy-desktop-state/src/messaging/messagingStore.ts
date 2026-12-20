@@ -189,6 +189,7 @@ export interface HappyMessagingStoreDeps {
      * A message from another person arrived in a channel or direct message
      * that notifies the reader: every message where it notifies of all, only
      * one naming the reader where it notifies of mentions, none where muted.
+     * The reader's own @happy agent answering them notifies as a mention does.
      * Told once per read of the list that found it, never for the first read.
      */
     readonly messageArrived?: (channelId: HappyMessagingChannelId) => void;
@@ -905,8 +906,11 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             for (const message of messages)
                 if (
                     message.service === null &&
-                    message.authorUserId !== viewerId &&
-                    (notify === "all" || message.mentions.includes(viewerId))
+                    // The reader's own agent answering them is news to them.
+                    (message.authorUserId !== viewerId || message.agent !== null) &&
+                    (notify === "all" ||
+                        message.mentions.includes(viewerId) ||
+                        message.agent?.ownerUserId === viewerId)
                 )
                     seq = Math.max(seq, message.seq);
             if (seq > 0) arrivalTell(channelId, seq);
