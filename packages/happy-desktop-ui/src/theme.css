@@ -299,6 +299,9 @@
     --happy-tile-pink: #ff2d55;
     /* iOS's system grey, for a solid settings tile (IconTile); no fill pair. */
     --happy-tile-gray: #8e8e93;
+    /* The hue of one class on the Memory page: a tile hue, set per class by
+       its `data-tone`; grey for an entity of no class. */
+    --happy-memory-tone: var(--happy-tile-gray);
     --happy-mention-tint: rgb(26 127 153 / 0.16);
     /* A mention of the reader themselves, and the words of a mention in a
        sent message, which are not drawn by a textarea and can take a colour. */

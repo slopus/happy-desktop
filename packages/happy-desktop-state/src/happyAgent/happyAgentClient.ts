@@ -355,6 +355,8 @@ import { happyAgentActivitiesCreate } from "../activities/activities.js";
 import type { HappyAgentActivities } from "../activities/activityTypes.js";
 import { happyAgentWidgetsCreate } from "../widgets/widgets.js";
 import type { HappyAgentWidgets } from "../widgets/widgetTypes.js";
+import { happyAgentMemoryCreate } from "../memory/memoryStores.js";
+import type { HappyAgentMemory } from "../memory/memoryTypes.js";
 import { happyAgentPreviewsCreate } from "../previews/previews.js";
 import type { HappyAgentPreviews } from "../previews/previewTypes.js";
 import { happyAgentAutomataCreate } from "../automata/automata.js";
@@ -747,6 +749,13 @@ export interface HappyAgentWorkspaceClient {
      * does not say `capabilities.widgets` says so through its availability.
      */
     widgets(): HappyAgentWidgets | undefined;
+    /**
+     * The team's memory on a Happy Cloud server, read-only: its graph and each
+     * entity's page, live through `memory.changed`. Undefined anywhere but
+     * Happy Cloud. A memory route refused because the person's account has not
+     * installed Memory makes it unavailable in `featureAvailability()`.
+     */
+    teamMemory(): HappyAgentMemory | undefined;
     /**
      * Computer previews on a Happy Cloud server: the web pages and screen
      * streams agents opened on their computers. Undefined anywhere but Happy
@@ -1483,6 +1492,15 @@ export function happyAgentWorkspaceClientCreate(
             idCreate: () => globalThis.crypto.randomUUID(),
         }));
     };
+    let teamMemory: HappyAgentMemory | undefined;
+    const teamMemoryOf = (): HappyAgentMemory | undefined => {
+        const request = deps.cloudRequest;
+        if (!request) return undefined;
+        return (teamMemory ??= happyAgentMemoryCreate({
+            request: featureAvailabilityOf(request).writer.requestWatch(request),
+            sync: deps.connection.sync,
+        }));
+    };
     let previews: HappyAgentPreviews | undefined;
     const previewsOf = (): HappyAgentPreviews | undefined => {
         const request = deps.cloudRequest;
@@ -1870,6 +1888,10 @@ export function happyAgentWorkspaceClientCreate(
         widgets() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             return widgetsOf();
+        },
+        teamMemory() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            return teamMemoryOf();
         },
         previews() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2992,6 +3014,8 @@ export function happyAgentWorkspaceClientCreate(
             handbookStore?.[Symbol.dispose]();
             activities?.[Symbol.dispose]();
             widgets?.[Symbol.dispose]();
+            teamMemory?.[Symbol.dispose]();
+            teamMemory = undefined;
             previews?.[Symbol.dispose]();
             automata?.[Symbol.dispose]();
             handbookStore = undefined;
