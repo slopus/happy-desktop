@@ -195,6 +195,7 @@ export default translation<"zh-Hans", typeof en>()({
             archive: "无法归档“{name}”。{error}",
             picture: "无法更改“{name}”的图片。{error}",
         }),
+        icon: "无法更改“{name}”的图标。{error}",
     },
     feed: {
         mentioned: "{name} 提到了你",
@@ -289,6 +290,8 @@ export default translation<"zh-Hans", typeof en>()({
         renameBot: "重命名机器人",
         changePicture: "更改图片…",
         removePicture: "移除图片",
+        changeIcon: "更改图标…",
+        removeIcon: "移除图标",
         botSettings: "机器人设置…",
         archiveBot: "归档机器人",
         newSession: "新建会话",

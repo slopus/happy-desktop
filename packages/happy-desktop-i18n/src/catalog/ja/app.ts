@@ -204,6 +204,7 @@ export default translation<"ja", typeof en>()({
             archive: "「{name}」をアーカイブできませんでした。{error}",
             picture: "「{name}」の画像を変更できませんでした。{error}",
         }),
+        icon: "「{name}」のアイコンを変更できませんでした。{error}",
     },
     feed: {
         mentioned: "{name} があなたをメンションしました",
@@ -301,6 +302,8 @@ export default translation<"ja", typeof en>()({
         renameBot: "ボット名を変更",
         changePicture: "画像を変更…",
         removePicture: "画像を削除",
+        changeIcon: "アイコンを変更…",
+        removeIcon: "アイコンを削除",
         botSettings: "ボットの設定…",
         archiveBot: "ボットをアーカイブ",
         newSession: "新規セッション",

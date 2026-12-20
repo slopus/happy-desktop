@@ -36,12 +36,12 @@ export function openedSpaceSections(navigation: SpaceNavigation): SidebarSection
             acceptsDrops: false,
             items: navigation.opened.map(({ spaceId }) => {
                 const label = navigation.titles.get(spaceId) || t().app.spaces.space;
+                const imageUrl = navigation.avatars.get(spaceId);
                 return {
                     id: spaceRowId(spaceId),
                     label,
                     kind: "project",
-                    icon: "space",
-                    tint: "indigo",
+                    ...(imageUrl ? { imageUrl } : { icon: "space", tint: "indigo" }),
                     reorderable: false,
                     action: {
                         icon: "close",
@@ -182,6 +182,11 @@ function Management(
 function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore }) {
     const { store } = props;
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const navigation = useSyncExternalStore(
+        props.spaces.subscribe,
+        props.spaces.get,
+        props.spaces.get,
+    );
     const space = viewer.space;
     const shares = props.shares;
     const link = space
@@ -189,6 +194,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
         : undefined;
     return (
         <HappyAgentSpaceViewer
+            imageUrl={space ? navigation.avatars.get(space.id) : undefined}
             viewer={viewer}
             trailing={
                 <>

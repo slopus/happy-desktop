@@ -6,6 +6,7 @@ import { agentSchema } from "./agents.js";
 import {
     computeSchema,
     cuid2Schema,
+    entityAvatarSchema,
     mutationIdSchema,
     Nullable,
     resourceVersionSchema,
@@ -30,10 +31,15 @@ export const taskFolderNameSchema = Type.String({
 });
 export type TaskFolderName = Static<typeof taskFolderNameSchema>;
 
-/** A task and its one independently versioned agent. Tasks have no avatar and no order. */
+/** A task and its one independently versioned agent. Tasks have no order. */
 export const taskSchema = Type.Object({
     /** The task's one agent, embedded in full for list rendering. */
     agent: agentSchema,
+    /**
+     * The task's own picture, `null` for none; absent from servers without
+     * `capabilities.entityAvatars`. Its bytes are served by `GET /v0/tasks/:taskId/avatar`.
+     */
+    avatar: Type.Optional(Nullable(entityAvatarSchema)),
     archivedAt: Nullable(timestampSchema),
     /**
      * When the archive began while the task's agent cleans up after itself, with `status`

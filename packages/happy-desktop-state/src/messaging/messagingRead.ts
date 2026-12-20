@@ -1,5 +1,6 @@
 import { happyAgentArtifactTypeProject } from "../artifacts/artifactProject.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
+import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
 import type {
     HappyMessagingAgent,
@@ -76,7 +77,11 @@ function versionOf(value: unknown): string | undefined {
     return typeof value === "string" && value !== "" ? value : undefined;
 }
 
-export function messagingChannelRead(value: unknown): HappyMessagingChannel | undefined {
+export function messagingChannelRead(
+    value: unknown,
+    /** Where the server serves channel icons from. */
+    endpoint: string,
+): HappyMessagingChannel | undefined {
     const channel = messagingRecordOf(value);
     if (channel === undefined || typeof channel.id !== "string") return undefined;
     const kind = channel.kind === "channel" || channel.kind === "dm" ? channel.kind : undefined;
@@ -103,12 +108,33 @@ export function messagingChannelRead(value: unknown): HappyMessagingChannel | un
         lastMessageAt: timeOrNullOf(channel.lastMessageAt) ?? null,
         memberCount: countOf(channel.memberCount),
         isDefault: channel.isDefault === true,
+        avatar:
+            kind === "channel" ? avatarRead(channel.id as string, channel.avatar, endpoint) : null,
         // A server without channel agents says nothing, and has none at work.
         agentsWorking: messagingListOf(channel.agentsWorking).flatMap((entry) => {
             const working = agentWorkingRead(entry);
             return working ? [working] : [];
         }),
         version,
+    };
+}
+
+/** A channel's own icon; a server without them says nothing, and a channel then has none. */
+function avatarRead(
+    channelId: string,
+    value: unknown,
+    endpoint: string,
+): HappyMessagingChannel["avatar"] {
+    const avatar = messagingRecordOf(value);
+    if (avatar?.kind !== "image" || typeof avatar.thumbhash !== "string" || avatar.thumbhash === "")
+        return null;
+    return {
+        url: happyAgentImageUrl(
+            endpoint,
+            `/v0/messaging/channels/${encodeURIComponent(channelId)}/avatar`,
+            avatar.thumbhash,
+        ),
+        thumbhash: avatar.thumbhash,
     };
 }
 
@@ -168,9 +194,12 @@ export function messagingReadStateRead(value: unknown): HappyMessagingReadState 
     };
 }
 
-export function messagingJoinedRead(value: unknown): HappyMessagingJoinedChannel | undefined {
+export function messagingJoinedRead(
+    value: unknown,
+    endpoint: string,
+): HappyMessagingJoinedChannel | undefined {
     const joined = messagingRecordOf(value);
-    const channel = messagingChannelRead(joined?.channel);
+    const channel = messagingChannelRead(joined?.channel, endpoint);
     const membership = messagingMembershipRead(joined?.membership);
     const read = messagingReadStateRead(joined?.read);
     if (channel === undefined || membership === undefined || read === undefined) return undefined;

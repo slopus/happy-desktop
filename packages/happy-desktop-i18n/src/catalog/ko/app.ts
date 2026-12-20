@@ -198,6 +198,7 @@ export default translation<"ko", typeof en>()({
             archive: "‘{name}’을(를) 보관하지 못했어요. {error}",
             picture: "‘{name}’의 사진을 바꾸지 못했어요. {error}",
         }),
+        icon: "‘{name}’의 아이콘을 바꾸지 못했어요. {error}",
     },
     feed: {
         mentioned: "{name}님이 나를 멘션했어요",
@@ -294,6 +295,8 @@ export default translation<"ko", typeof en>()({
         renameBot: "봇 이름 바꾸기",
         changePicture: "사진 변경…",
         removePicture: "사진 삭제",
+        changeIcon: "아이콘 변경…",
+        removeIcon: "아이콘 삭제",
         botSettings: "봇 설정…",
         archiveBot: "봇 보관",
         newSession: "새 세션",

@@ -1232,6 +1232,13 @@ export interface AppHappyAgentSession {
     readonly sidebarLayoutOffered?: () => boolean | undefined;
     /** Sharing a Happy Space or an automaton with people, on a server that can. */
     readonly shares?: () => import("happy-desktop-state").HappyAgentSharesStore | undefined;
+    /**
+     * Changing the icon of a task, a Happy Space, a channel, or an artifact,
+     * on a server that keeps them.
+     */
+    readonly entityAvatars?: () =>
+        | import("happy-desktop-state").HappyAgentEntityAvatarsStore
+        | undefined;
     /** Whether the reader shares their read receipts, kept with their account. */
     readonly receiptsSettings?: () => import("happy-desktop-state").HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages, on a server that keeps them. */
@@ -2161,6 +2168,29 @@ const ROW_MENU_BOT_RENAME_ASK = "bot-rename-ask";
 const ROW_MENU_SESSION_CREATE = "session-create";
 /** Takes a task off the reader's own list; it carries on for everyone else. */
 const ROW_MENU_LEAVE = "leave";
+/**
+ * Gives a task, a Happy Space, or a channel an icon of its own, or takes it
+ * away, on a server that keeps them (`HappyAgentEntityAvatarsStore`).
+ */
+const ROW_MENU_ICON_CHANGE = "icon-change";
+const ROW_MENU_ICON_REMOVE = "icon-remove";
+
+/** What a row offers about its own icon: a new one, and taking away the one it wears. */
+function iconMenuItems(set: boolean): MenuItem[] {
+    return [
+        { kind: "item", id: ROW_MENU_ICON_CHANGE, label: t().app.menu.changeIcon, icon: "image" },
+        ...(set
+            ? ([
+                  {
+                      kind: "item",
+                      id: ROW_MENU_ICON_REMOVE,
+                      label: t().app.menu.removeIcon,
+                      icon: "close",
+                  },
+              ] as const)
+            : []),
+    ];
+}
 /** Mutes or unmutes a bot: its unread stops counting anywhere but its own row. */
 const ROW_MENU_MUTE = "mute";
 /** Takes a bot out of the sidebar; the Bots heading lists it to bring it back. */
@@ -2308,6 +2338,11 @@ export function rowMenuItems(
     botAttention: ((bot: HappyAgentBot) => HappyAgentBotAttention) | undefined,
     /** Whether this server keeps its Chief of Staff for good, as Happy Cloud does. */
     chiefOfStaffKept: boolean,
+    /**
+     * Whether a task may be given an icon of its own here. Offered to anyone in
+     * it; the server refuses whoever may not, and says why.
+     */
+    taskIconOffered = false,
 ): MenuItem[] {
     // A subtask's title is the daemon's to write, so archiving is all its row
     // offers. The task stops and leaves its bot; its history and its worktree
@@ -2361,6 +2396,7 @@ export function rowMenuItems(
                       },
                   ] as const)
                 : []),
+            ...(taskIconOffered ? iconMenuItems(task.avatar !== undefined) : []),
             { kind: "item", id: ROW_MENU_LEAVE, label: t().app.menu.leaveTask, icon: "close" },
             ...(task.canArchive
                 ? ([
@@ -4205,7 +4241,19 @@ function sidebarLayoutEntriesOf(
             navigation.titles.get(key.slice("space:".length)) ||
             shared.get(key)?.title ||
             t().app.spaces.space;
-        add(key, [{ id: key, label, kind: "project", icon: "space", tint: "indigo" }], false);
+        const imageUrl = navigation.avatars.get(key.slice("space:".length));
+        add(
+            key,
+            [
+                {
+                    id: key,
+                    label,
+                    kind: "project",
+                    ...(imageUrl ? { imageUrl } : { icon: "space", tint: "indigo" }),
+                },
+            ],
+            false,
+        );
     }
     // Automata join recents once opened, each a row of its own.
     for (const item of automataSidebarItems(automata, true, happyAgent.session?.team?.()).slice(1))
@@ -4752,6 +4800,8 @@ const FEED_ITEM = "feed";
 
 /** A subscription to nothing, for a hook whose store is absent. */
 const SUBSCRIBE_NONE = (): (() => void) => () => undefined;
+const ENTITY_AVATARS_NONE: import("happy-desktop-state").HappyAgentEntityAvatarsSnapshot = {};
+const entityAvatarsNone = () => ENTITY_AVATARS_NONE;
 const WIDGETS_SNAPSHOT_NONE = () => undefined;
 /** A widget's sidebar menu entry that deletes it for everyone, after a confirmation. */
 const SIDEBAR_WIDGET_MENU_DELETE = "widget:delete";
@@ -5328,6 +5378,35 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         messagingStore.get,
         messagingStore.get,
     );
+    // Icons people give their tasks, Happy Spaces and channels, on a server
+    // that keeps them; the refused change is said under the sidebar.
+    const entityAvatars = active?.session?.entityAvatars?.();
+    const entityAvatarsSnapshot = useSyncExternalStore(
+        entityAvatars?.subscribe ?? SUBSCRIBE_NONE,
+        entityAvatars?.get ?? entityAvatarsNone,
+        entityAvatars?.get ?? entityAvatarsNone,
+    );
+    /** Picks a picture for what the target names and sends it, or takes its icon away. */
+    const entityIconChange = (
+        store: import("happy-desktop-state").HappyAgentEntityAvatarsStore,
+        target: import("happy-desktop-state").HappyAgentEntityAvatarTarget,
+        change: "change" | "remove",
+    ): void => {
+        if (change === "remove") store.avatarRemove(target);
+        else filePick(PICTURE_PICKER_ACCEPT, (file) => store.avatarChoose(target, file));
+    };
+    const messagingIconChange = (
+        channelId: HappyMessagingChannelId,
+        change: "change" | "remove",
+    ): void => {
+        const entry = messagingEntries.find((candidate) => candidate.channel.id === channelId);
+        if (!entityAvatars || entry?.channel.kind !== "channel") return;
+        entityIconChange(
+            entityAvatars,
+            { kind: "channel", channelId, name: `#${entry.channel.name ?? ""}` },
+            change,
+        );
+    };
     // Voice calls in the server's channels and direct messages, where it has
     // them and its `voice_calls` flag is on (`messaging.voiceCalls`). Turned
     // off mid-call, the store stays until that call ends, while
@@ -5658,11 +5737,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         />
                     ) : null}
                     <SidebarErrorNotice
-                        message={mutationFailure?.message ?? sidebarLayout.failure?.message}
+                        message={
+                            mutationFailure?.message ??
+                            (entityAvatarsSnapshot.failure
+                                ? t().app.failures.icon({
+                                      name: entityAvatarsSnapshot.failure.name,
+                                      error: entityAvatarsSnapshot.failure.error.message,
+                                  })
+                                : undefined) ??
+                            sidebarLayout.failure?.message
+                        }
                         onDismiss={() =>
                             mutationFailure
                                 ? mutationFailure.dismiss()
-                                : sidebarLayoutStore.failureDismiss()
+                                : entityAvatarsSnapshot.failure
+                                  ? entityAvatars?.failureDismiss()
+                                  : sidebarLayoutStore.failureDismiss()
                         }
                     />
                     {announcement && !mutationFailure ? (
@@ -5957,9 +6047,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   formRequestsSnapshot.summaries.get(rowFormsAgentId(active, automata, rowId)),
               )
             : sidebarSectionsCounted;
+    /** The Happy Space a sidebar row stands for, by its id as the old or new sidebar draws it. */
+    const spaceIdOfRow = (rowId: string): string | undefined => {
+        const key = sidebarLayoutKeyOf(rowId) ?? rowId;
+        return key.startsWith("space:") ? key.slice("space:".length) : undefined;
+    };
     const rowMenuItemsOf = (item: SidebarItem): MenuItem[] => {
         const entry = messagingEntryOf(item.id);
-        if (entry) return messagingMenuItems(entry);
+        if (entry)
+            return messagingMenuItems(
+                entry,
+                false,
+                entityAvatars !== undefined &&
+                    (messaging.owner || entry.membership.role === "admin"),
+            );
+        // A Happy Space is offered an icon of its own; the server refuses
+        // whoever may not change it, and says why.
+        const spaceId = spaceIdOfRow(item.id);
+        if (spaceId !== undefined)
+            return entityAvatars ? iconMenuItems(navigation.avatars.has(spaceId)) : [];
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
         if (!happyAgent) return [];
@@ -5984,10 +6090,26 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     ? (bot) => happyAgentBotAttention(attention, happyAgent.id, bot.id)
                     : undefined,
                 happyAgent.happyCloud === true,
+                happyAgent.session?.entityAvatars?.() !== undefined,
             ),
         );
     };
     const rowMenuSelect = (item: SidebarItem, actionId: string): void => {
+        const spaceId = spaceIdOfRow(item.id);
+        if (
+            spaceId !== undefined &&
+            entityAvatars &&
+            (actionId === ROW_MENU_ICON_CHANGE || actionId === ROW_MENU_ICON_REMOVE)
+        )
+            return entityIconChange(
+                entityAvatars,
+                {
+                    kind: "space",
+                    spaceId,
+                    name: navigation.titles.get(spaceId) || t().app.spaces.space,
+                },
+                actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
+            );
         const entry = messagingEntryOf(item.id);
         if (entry)
             return messagingMenuSelect(
@@ -5995,6 +6117,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 entry.channel.id,
                 actionId,
                 messagingSettingsOpen,
+                messagingIconChange,
             );
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
@@ -6051,6 +6174,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 void workspace.taskLeave(task.id).catch(() => undefined);
             if (actionId === ROW_MENU_ARCHIVE && task.canArchive)
                 void workspace.taskArchive(task.id).catch(() => undefined);
+            const icons = happyAgent.session?.entityAvatars?.();
+            if (icons && (actionId === ROW_MENU_ICON_CHANGE || actionId === ROW_MENU_ICON_REMOVE))
+                entityIconChange(
+                    icons,
+                    { kind: "task", taskId: task.id, name: task.name },
+                    actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
+                );
             return;
         }
         const bot = happyAgent.bots.find((candidate) => candidate.workspaceId === row.id);
@@ -6956,9 +7086,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : {})}
                     entry={entry}
+                    iconOffered={
+                        entityAvatars !== undefined &&
+                        (messaging.owner || entry?.membership.role === "admin")
+                    }
                     label={title}
                     onMenuSelect={(action) =>
-                        messagingMenuSelect(messagingStore, id, action, messagingSettingsOpen)
+                        messagingMenuSelect(
+                            messagingStore,
+                            id,
+                            action,
+                            messagingSettingsOpen,
+                            messagingIconChange,
+                        )
                     }
                     {...(props.onHappyLinkOpen
                         ? {
@@ -8720,6 +8860,7 @@ function HappyAgentCommandPalette(
                       id: entry.spaceId,
                       title: props.spaces?.titles.get(entry.spaceId) || t().app.spaces.space,
                       preview: entry.preview,
+                      imageUrl: props.spaces?.avatars.get(entry.spaceId),
                   })),
               }
             : {}),
@@ -9433,6 +9574,35 @@ function HappyAgentArtifactCatalogSurface(props: {
     );
 }
 
+/**
+ * The `…` menu's icon items for the artifact a viewer shows, where the server
+ * keeps entities' own icons and the artifact is still there to wear one.
+ */
+function artifactIconProps(
+    artifacts: import("happy-desktop-state").HappyAgentArtifacts,
+    viewer: import("happy-desktop-state").HappyAgentArtifactViewerSnapshot,
+): {
+    readonly icon?: { readonly set: boolean; onChange(): void; onRemove(): void };
+} {
+    const icons = artifacts.icons();
+    if (!icons || viewer.artifact.type !== "ready") return {};
+    const artifact = viewer.artifact.value;
+    if (artifact.status !== "active") return {};
+    const target = {
+        kind: "artifact" as const,
+        artifactId: artifact.id,
+        name: artifact.title || t().content.untitled,
+    };
+    return {
+        icon: {
+            set: artifact.image !== null,
+            onChange: () =>
+                filePick(PICTURE_PICKER_ACCEPT, (file) => icons.avatarChoose(target, file)),
+            onRemove: () => icons.avatarRemove(target),
+        },
+    };
+}
+
 function HappyAgentArtifactViewerSurface(props: {
     artifacts: HappyAgentArtifacts;
     /** Where a screenshot or recording of a page goes; absent, it is saved to disk. */
@@ -9486,6 +9656,7 @@ function HappyAgentArtifactViewerSurface(props: {
             onDeletionCancel={store.deletionCancel}
             onDeletionConfirm={store.deletionConfirm}
             onDeletionRequest={store.deletionRequest}
+            {...artifactIconProps(props.artifacts, shown)}
             onFileDownload={(link) => {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
                     () => undefined,
@@ -10109,6 +10280,7 @@ type GenUiMachineForms = Omit<GenUiMessageForms, "writable">;
 const EMPTY_SPACE_NAVIGATION: import("happy-desktop-state").SpaceNavigation = {
     opened: [],
     titles: new Map(),
+    avatars: new Map(),
     shareable: new Set(),
 };
 const spaceNavigationNone = () => EMPTY_SPACE_NAVIGATION;
@@ -10328,6 +10500,7 @@ function HappyAgentArtifactPanelViewerSurface(props: {
             onDeletionCancel={store.deletionCancel}
             onDeletionConfirm={store.deletionConfirm}
             onDeletionRequest={store.deletionRequest}
+            {...artifactIconProps(props.artifacts, shown)}
             onFileDownload={(link) => {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
                     () => undefined,
@@ -10664,6 +10837,7 @@ function HappyAgentArtifactTabSurface(props: {
             onDeletionCancel={store.deletionCancel}
             onDeletionConfirm={store.deletionConfirm}
             onDeletionRequest={store.deletionRequest}
+            {...artifactIconProps(props.artifacts, shown)}
             onFileDownload={(link) => {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
                     () => undefined,

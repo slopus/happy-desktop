@@ -105,7 +105,9 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
                                     .map((word) => word.charAt(0))
                                     .join(""),
                             }
-                    : { icon: channel.visibility === "private" ? "lock" : "hash" }),
+                    : channel.avatar
+                      ? { imageUrl: channel.avatar.url }
+                      : { icon: channel.visibility === "private" ? "lock" : "hash" }),
                 reorderable: false,
                 unread: happyMessagingUnread(read),
                 ...(read.unread > 0 ? { badge: read.unread, badgeTone: "unread" } : {}),
@@ -170,6 +172,10 @@ function levels(): readonly { id: HappyMessagingNotifyLevel; label: string }[] {
     ];
 }
 
+/** A channel's menu actions that change or take away its own icon. */
+export const MESSAGING_MENU_ICON_CHANGE = "icon-change";
+export const MESSAGING_MENU_ICON_REMOVE = "icon-remove";
+
 /** The parts of a channel's settings its menu opens, by the menu action that opens each. */
 const settingsViews = {
     settings: "about",
@@ -186,6 +192,11 @@ export function messagingMenuItems(
     entry: HappyMessagingJoinedChannel,
     /** The reader's own Happy has a conversation for this channel. */
     agent = false,
+    /**
+     * Whether a channel may be given an icon of its own here: by whoever may
+     * change its settings, its admins and the server's owners.
+     */
+    iconOffered = false,
 ): MenuItem[] {
     const words = t().app.messaging;
     return [
@@ -205,6 +216,26 @@ export function messagingMenuItems(
                   { kind: "item", id: "settings", label: words.channelSettings, icon: "settings" },
                   { kind: "item", id: "members", label: words.members, icon: "users" },
                   { kind: "item", id: "members-add", label: words.addPeople, icon: "plus" },
+                  ...(iconOffered
+                      ? ([
+                            {
+                                kind: "item",
+                                id: MESSAGING_MENU_ICON_CHANGE,
+                                label: t().app.menu.changeIcon,
+                                icon: "image",
+                            },
+                            ...(entry.channel.avatar
+                                ? ([
+                                      {
+                                          kind: "item",
+                                          id: MESSAGING_MENU_ICON_REMOVE,
+                                          label: t().app.menu.removeIcon,
+                                          icon: "close",
+                                      },
+                                  ] satisfies MenuItem[])
+                                : []),
+                        ] satisfies MenuItem[])
+                      : []),
                   { kind: "separator" },
               ] satisfies MenuItem[])
             : []),
@@ -240,8 +271,16 @@ export function messagingMenuSelect(
     action: string,
     /** Shows the channel with one part of its settings open. */
     onSettingsOpen: (channelId: HappyMessagingChannelId, view: HappyMessagingSettingsView) => void,
+    /** Picks a new icon for the channel, or takes its icon away; absent where icons are not kept. */
+    onIcon?: (channelId: HappyMessagingChannelId, change: "change" | "remove") => void,
 ): void {
     switch (action) {
+        case MESSAGING_MENU_ICON_CHANGE:
+            onIcon?.(channelId, "change");
+            break;
+        case MESSAGING_MENU_ICON_REMOVE:
+            onIcon?.(channelId, "remove");
+            break;
         case "settings":
         case "members":
         case "members-add":
@@ -353,6 +392,8 @@ export function HappyMessagingPane(props: {
     /** Who else is looking at it right now, before its people. */
     viewers?: ReactNode;
     onMenuSelect: (action: string) => void;
+    /** Whether its menu offers a new icon for a channel, as `messagingMenuItems` says. */
+    iconOffered?: boolean;
     /** Opens the conversation of the reader's own Happy in this channel. */
     onAgentOpen?: (agentId: string) => void;
     children: ReactNode;
@@ -362,9 +403,9 @@ export function HappyMessagingPane(props: {
     const face =
         channel?.kind === "dm" && others.length === 1 && others[0]
             ? props.snapshot.people.get(others[0])?.imageUrl
-            : undefined;
+            : (channel?.avatar?.url ?? undefined);
     const tab: TabItem =
-        channel?.kind === "channel" && channel.visibility === "private"
+        channel?.kind === "channel" && channel.visibility === "private" && face === undefined
             ? { id: "channel", label: channel.name ?? "", icon: "lock", closable: false }
             : {
                   id: "channel",
@@ -395,6 +436,7 @@ export function HappyMessagingPane(props: {
                     ? messagingMenuItems(
                           entry,
                           props.onAgentOpen !== undefined && !!props.store?.get().ownAgentId,
+                          props.iconOffered === true,
                       )
                     : []
             }

@@ -89,6 +89,7 @@ const channel = {
     memberCount: 4,
     isDefault: false,
     agentsWorking: [],
+    avatar: null,
     version: "1",
 } satisfies HappyMessagingChannel;
 

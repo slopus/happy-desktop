@@ -1293,6 +1293,18 @@ export function projectTasks(
                 owner: ownerOf(task),
                 // A host that predates owners leaving never says; its owners are all in.
                 ownerLeftAt: task.ownerLeftAt ?? null,
+                ...(task.avatar == null
+                    ? {}
+                    : {
+                          avatar: {
+                              url: happyAgentImageUrl(
+                                  endpoint,
+                                  `/v0/tasks/${encodeURIComponent(task.id)}/avatar`,
+                                  task.avatar.thumbhash,
+                              ),
+                              thumbhash: task.avatar.thumbhash,
+                          },
+                      }),
                 session: taskSessionUnread(
                     projectAgent(
                         task.agent,

@@ -432,6 +432,7 @@ export * from "./happyAgent/happyAgentSidebarSettingsStore.js";
 export * from "./happyAgent/happyAgentSidebarLayout.js";
 export * from "./happyAgent/happyAgentSidebarLayoutStore.js";
 export * from "./happyAgent/happyAgentSharesStore.js";
+export * from "./happyAgent/happyAgentEntityAvatarsStore.js";
 export * from "./pins/messagePinsStore.js";
 export * from "./receipts/receiptsStore.js";
 export * from "./happyAgent/happyAgentReceiptsSettingsStore.js";

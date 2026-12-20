@@ -1,3 +1,4 @@
+import type { HappyAgentEntityAvatarsStore } from "../happyAgent/happyAgentEntityAvatarsStore.js";
 import type { HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
@@ -119,6 +120,12 @@ export interface HappyAgentArtifacts {
      */
     creation(): HappyAgentArtifactCreationStore;
     /**
+     * Changing an artifact's own icon, the picture beside its title; undefined
+     * without `capabilities.entityAvatars`. The artifact's update brings the
+     * new icon back to every viewer.
+     */
+    icons(): HappyAgentEntityAvatarsStore | undefined;
+    /**
      * Reads whether an artifact is a live page, and the address it shows: the
      * numbered version's when `version` names one, else the latest's. Resolves
      * `undefined` for an artifact that is not live, is deleted, or cannot be
@@ -171,6 +178,8 @@ export interface HappyAgentArtifactsDeps {
     readonly memoryAccess?: HappyAgentArtifactMemoryAccessClient;
     /** The team, for who a mention names. */
     readonly team?: () => HappyAgentTeamRoster;
+    /** Icon changes, on a server that keeps entities' own icons. */
+    readonly icons?: () => HappyAgentEntityAvatarsStore | undefined;
 }
 
 /**
@@ -429,6 +438,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
             }
             return store;
         },
+        icons: () => deps.icons?.(),
         creation() {
             return (creation ??= inert(
                 happyAgentArtifactCreationStoreCreate({ create: collaborativeCreate }),

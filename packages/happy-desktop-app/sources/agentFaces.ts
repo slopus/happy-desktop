@@ -17,12 +17,14 @@ export function botFace(bot: HappyAgentBot): Pick<AgentFace, "imageUrl" | "place
 }
 
 /**
- * A task's face, as its row wears it and the phone draws it: in a team its
- * owner's face; a task nobody owns, or any task on a standalone machine, the
- * placeholder its own id picks. Once the owner has left the task it keeps
- * their face, drawn in black and white, until they rejoin.
+ * A task's face, as its row wears it and the phone draws it: the icon a
+ * person or an agent put on it; else in a team its owner's face; a task nobody
+ * owns, or any task on a standalone machine, the placeholder its own id picks.
+ * Once the owner has left a task without an icon it keeps their face, drawn in
+ * black and white, until they rejoin.
  */
 export function taskFace(task: HappyAgentTask): AgentFace {
+    if (task.avatar) return { initials: "", imageUrl: task.avatar.url };
     return {
         initials: "",
         placeholderSeed: task.id,

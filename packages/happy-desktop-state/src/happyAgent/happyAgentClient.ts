@@ -2,6 +2,10 @@ import {
     happyAgentSharesStoreCreate,
     type HappyAgentSharesStore,
 } from "./happyAgentSharesStore.js";
+import {
+    happyAgentEntityAvatarsStoreCreate,
+    type HappyAgentEntityAvatarsStore,
+} from "./happyAgentEntityAvatarsStore.js";
 import { UserError } from "../types.js";
 import type { HappyAgentProviderCredentialsApi } from "./happyAgentProviderCredentials.js";
 import type {
@@ -659,6 +663,11 @@ export interface HappyAgentWorkspaceClient {
      * undefined without `capabilities.shares`.
      */
     shares(): HappyAgentSharesStore | undefined;
+    /**
+     * Changing the icon of a task, a Happy Space, a channel, or an artifact;
+     * undefined without `capabilities.entityAvatars`.
+     */
+    entityAvatars(): HappyAgentEntityAvatarsStore | undefined;
     /** Whether the reader shares their read receipts, kept with their account (`receipts.send`). */
     receiptsSettings(): HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages; absent on a server without pins. */
@@ -1408,6 +1417,7 @@ export function happyAgentWorkspaceClientCreate(
     const messagingOf = (request: HappyCloudRequest) =>
         (messaging ??= happyMessagingStoreCreate({
             request,
+            endpoint: deps.client.endpoint,
             sync: deps.connection.sync,
             team: () => deps.connection.team(),
             ...(deps.messagingMessageArrived
@@ -1430,6 +1440,7 @@ export function happyAgentWorkspaceClientCreate(
     let sidebarSettingsStore: HappyAgentSidebarSettingsStore | undefined;
     let sidebarLayoutStore: HappyAgentSidebarLayoutStore | undefined;
     let sharesStore: HappyAgentSharesStore | undefined;
+    let entityAvatarsStore: HappyAgentEntityAvatarsStore | undefined;
     let receiptsSettingsStore: HappyAgentReceiptsSettingsStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
@@ -1816,6 +1827,7 @@ export function happyAgentWorkspaceClientCreate(
             artifacts ??= happyAgentArtifactsCreate({
                 client: deps.client,
                 sync: deps.connection.sync,
+                icons: () => (disposed ? undefined : workspace.entityAvatars()),
                 historyArtifacts: deps.connection.historyArtifacts,
                 ...(deps.artifactDocumentInline
                     ? { documentInline: deps.artifactDocumentInline }
@@ -2315,7 +2327,11 @@ export function happyAgentWorkspaceClientCreate(
                 !happyAgentHealthCapability(deps.connection.sync.health(), "spaces")
             )
                 return undefined;
-            return (spaces ??= happyAgentSpacesCreate(deps.spaceTransport, deps.connection.sync));
+            return (spaces ??= happyAgentSpacesCreate(
+                deps.spaceTransport,
+                deps.connection.sync,
+                deps.client.endpoint,
+            ));
         },
         handbook() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2452,6 +2468,7 @@ export function happyAgentWorkspaceClientCreate(
                 store = happyMessagingChannelStoreCreate({
                     channelId,
                     request,
+                    endpoint: deps.client.endpoint,
                     sync: deps.connection.sync,
                     team: () => deps.connection.team(),
                     list: messagingOf(request).writer,
@@ -2681,6 +2698,21 @@ export function happyAgentWorkspaceClientCreate(
                 idCreate: () => globalThis.crypto.randomUUID(),
             });
             return sharesStore;
+        },
+        entityAvatars() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (
+                !request ||
+                !happyAgentHealthCapability(deps.connection.sync.health(), "entityAvatars")
+            )
+                return undefined;
+            entityAvatarsStore ??= happyAgentEntityAvatarsStoreCreate({
+                request,
+                client: deps.client,
+                connectActions: deps.connection,
+            });
+            return entityAvatarsStore;
         },
         receiptsSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -3000,6 +3032,8 @@ export function happyAgentWorkspaceClientCreate(
             sidebarLayoutStore = undefined;
             sharesStore?.[Symbol.dispose]();
             sharesStore = undefined;
+            entityAvatarsStore?.[Symbol.dispose]();
+            entityAvatarsStore = undefined;
             receiptsSettingsStore?.[Symbol.dispose]();
             receiptsSettingsStore = undefined;
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();

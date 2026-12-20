@@ -24,6 +24,16 @@ const space = Type.Object({
     sharing: Type.Optional(sharing),
     /** Whether the reader may share it with other people (`POST /v0/shares`); absent, they may not. */
     canShare: Type.Optional(Type.Boolean()),
+    /**
+     * Its own icon, `null` for none; absent from servers without `capabilities.entityAvatars`.
+     * Its bytes are served by `GET /v0/spaces/:spaceId/avatar`.
+     */
+    avatar: Type.Optional(
+        Type.Union([
+            Type.Object({ kind: Type.Literal("image"), thumbhash: Type.String({ minLength: 1 }) }),
+            Type.Null(),
+        ]),
+    ),
     forkedFrom: Type.Union([
         Type.Object({ spaceId: Type.String(), version: revision }),
         Type.Null(),

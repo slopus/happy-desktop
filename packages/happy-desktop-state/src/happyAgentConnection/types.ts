@@ -989,6 +989,8 @@ export interface TaskGroup {
      * they are a member of it.
      */
     ownerLeftAt: number | null;
+    /** Present when the task has a picture of its own; the bytes are fetched separately. */
+    avatar?: { url: string; thumbhash: string };
     /** The task's one conversation. */
     session: GroupSession;
     /** Active, user-interactive child tasks in the daemon's explicit tree order. */
@@ -1037,6 +1039,8 @@ export type MutationAction =
     | "archive_bot"
     | "set_bot_avatar"
     | "delete_bot_avatar"
+    | "set_task_avatar"
+    | "delete_task_avatar"
     | "update_bot"
     | "create_workspace"
     | "archive_workspace"
@@ -1468,8 +1472,8 @@ export interface HappyAgentConnection {
     sessionModeSaveWait(mutationId: MutationId): Promise<void>;
     /** Waits for the host to take a task or group rename or a bot update, rejecting when it refuses. */
     renameWait(mutationId: MutationId): Promise<void>;
-    /** Waits for the host to take a bot's new or removed picture, rejecting when it refuses. */
-    botAvatarWait(mutationId: MutationId): Promise<void>;
+    /** Waits for the host to take a bot's or task's new or removed picture, rejecting when it refuses. */
+    avatarWait(mutationId: MutationId): Promise<void>;
     /** `messageId` is the newest message the reader has on screen; the read goes no further. */
     markSessionRead(sessionId: string, messageId?: string): MutationId;
     sendMessage(
@@ -1601,6 +1605,10 @@ export interface HappyAgentConnection {
     startHomeCard(cardId: string, title: string, mode?: CreateTaskMode): TaskCreationRequest;
     /** Renames a task for everyone, guarded by its version; ends automatic naming. */
     renameTask(taskId: string, name: string): MutationId;
+    /** Puts a picture on a task for everyone, guarded by its version. Wait on it with `avatarWait`. */
+    setTaskAvatar(taskId: string, image: HappyAgentAvatarImage): MutationId;
+    /** Takes a task's picture away, guarded by its version as `setTaskAvatar` is. */
+    deleteTaskAvatar(taskId: string): MutationId;
     /**
      * Makes the caller's own task private, for good once it is published, or
      * takes an unpublished draft back out of private. A published task's

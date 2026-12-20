@@ -794,7 +794,7 @@ export interface HappyAgentSessionListDeps {
         | "renameWait"
         | "setBotAvatar"
         | "deleteBotAvatar"
-        | "botAvatarWait"
+        | "avatarWait"
         | "updateBot"
         | "setEffort"
         | "setPermissionMode"
@@ -1557,7 +1557,7 @@ export function happyAgentSessionListStoreCreate(
      * rejection path's (`mutationRejected`) to report.
      */
     const botAvatarAwait = (botId: HappyAgentBotId, mutationId: string): void => {
-        deps.connectActions.botAvatarWait(mutationId).then(
+        deps.connectActions.avatarWait(mutationId).then(
             () => {
                 if (disposed || botAvatarIntents.get(botId)?.mutationId !== mutationId) return;
                 botAvatarIntents.delete(botId);

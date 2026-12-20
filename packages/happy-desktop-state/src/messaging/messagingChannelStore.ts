@@ -276,6 +276,8 @@ export interface HappyMessagingChannelStore {
 export interface HappyMessagingChannelStoreDeps {
     readonly channelId: HappyMessagingChannelId;
     readonly request: HappyCloudRequest;
+    /** Where the server serves channel icons from. */
+    readonly endpoint: string;
     readonly sync: HappyAgentSync;
     /** The people on the server, as the connection holds them, and which one the reader is. */
     readonly team: () => HappyAgentTeamRoster;
@@ -1004,7 +1006,7 @@ export function happyMessagingChannelStoreCreate(
             .then((read) => {
                 if (signal.aborted || disposed) return;
                 readSucceeded();
-                const channel = messagingChannelRead(read?.answer?.channel);
+                const channel = messagingChannelRead(read?.answer?.channel, deps.endpoint);
                 if (read === undefined || channel === undefined || channel.archivedAt !== null)
                     return missing();
                 const membership = messagingMembershipRead(read.answer?.membership) ?? null;
@@ -1524,7 +1526,7 @@ export function happyMessagingChannelStoreCreate(
                 { "if-match": channel.version },
             ),
         );
-        const next = messagingChannelRead(messagingRecordOf(answer)?.channel);
+        const next = messagingChannelRead(messagingRecordOf(answer)?.channel, deps.endpoint);
         if (disposed || next === undefined) return;
         if (next.archivedAt !== null) return missing();
         deps.list?.channelReceived(next);
@@ -1767,7 +1769,10 @@ export function happyMessagingChannelStoreCreate(
             if (disposed || snapshot.membership !== null) return;
             let joined;
             try {
-                joined = messagingJoinedRead(await deps.request("POST", `${path}/join`));
+                joined = messagingJoinedRead(
+                    await deps.request("POST", `${path}/join`),
+                    deps.endpoint,
+                );
             } catch (error) {
                 const refused = happyMessagingRefusal(error);
                 if (!disposed) publish({ failure: refused });

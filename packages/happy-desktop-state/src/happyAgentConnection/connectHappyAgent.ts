@@ -714,7 +714,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const sendAcceptance = new Map<string, Promise<void>>();
     const modeSaveOutcomes = new Map<string, Promise<void>>();
     const renameOutcomes = new Map<string, Promise<void>>();
-    const botAvatarOutcomes = new Map<string, Promise<void>>();
+    const avatarOutcomes = new Map<string, Promise<void>>();
     const sendAcceptanceCreate = (id: string) => {
         let resolve!: () => void;
         let reject!: (error: Error) => void;
@@ -5395,11 +5395,16 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             while (renameOutcomes.size > 256)
                 renameOutcomes.delete(renameOutcomes.keys().next().value!);
         }
-        if (action === "set_bot_avatar" || action === "delete_bot_avatar") {
-            botAvatarOutcomes.set(mutationId, completed);
+        if (
+            action === "set_bot_avatar" ||
+            action === "delete_bot_avatar" ||
+            action === "set_task_avatar" ||
+            action === "delete_task_avatar"
+        ) {
+            avatarOutcomes.set(mutationId, completed);
             void completed.catch(() => undefined);
-            while (botAvatarOutcomes.size > 256)
-                botAvatarOutcomes.delete(botAvatarOutcomes.keys().next().value!);
+            while (avatarOutcomes.size > 256)
+                avatarOutcomes.delete(avatarOutcomes.keys().next().value!);
         }
         const creationOutcomes =
             action === "create_session"
@@ -7269,9 +7274,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             renameOutcomes.delete(mutationId);
             return outcome ?? Promise.reject(new Error("This rename is no longer tracked."));
         },
-        botAvatarWait(mutationId) {
-            const outcome = botAvatarOutcomes.get(mutationId);
-            botAvatarOutcomes.delete(mutationId);
+        avatarWait(mutationId) {
+            const outcome = avatarOutcomes.get(mutationId);
+            avatarOutcomes.delete(mutationId);
             return (
                 outcome ?? Promise.reject(new Error("This picture change is no longer tracked."))
             );
@@ -8010,6 +8015,43 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 `task:${taskId}`,
             );
         },
+        setTaskAvatar(taskId, image) {
+            return mutation(
+                "set_task_avatar",
+                nextId(),
+                () => {
+                    const task = taskOf(taskId);
+                    if (task === undefined) throw new Error("The task is not loaded.");
+                    return client.setTaskAvatar(
+                        taskId,
+                        { contentType: image.contentType, data: image.data },
+                        { ifMatch: task.version, signal: deadlineSignal() },
+                    );
+                },
+                taskResponseAdopt,
+                undefined,
+                undefined,
+                `task:${taskId}`,
+            );
+        },
+        deleteTaskAvatar(taskId) {
+            return mutation(
+                "delete_task_avatar",
+                nextId(),
+                () => {
+                    const task = taskOf(taskId);
+                    if (task === undefined) throw new Error("The task is not loaded.");
+                    return client.deleteTaskAvatar(taskId, {
+                        ifMatch: task.version,
+                        signal: deadlineSignal(),
+                    });
+                },
+                taskResponseAdopt,
+                undefined,
+                undefined,
+                `task:${taskId}`,
+            );
+        },
         setTaskPrivate(taskId, isPrivate) {
             return taskPrivacyUpdate(taskId, { private: isPrivate });
         },
@@ -8198,7 +8240,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             mutationQueues.clear();
             modeSaveOutcomes.clear();
             renameOutcomes.clear();
-            botAvatarOutcomes.clear();
+            avatarOutcomes.clear();
             sessionCreations.clear();
             sessionMutationCounts.clear();
             processOwners.clear();

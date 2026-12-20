@@ -183,6 +183,8 @@ export interface HappyMessagingStoreWriter {
 export interface HappyMessagingStoreDeps {
     /** The server's own routes, over the connection's transport. */
     readonly request: HappyCloudRequest;
+    /** Where the server serves channel icons from. */
+    readonly endpoint: string;
     readonly sync: HappyAgentSync;
     /** The people on the server, as the connection holds them, and which one the reader is. */
     readonly team: () => HappyAgentTeamRoster;
@@ -444,7 +446,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         const answer = messagingRecordOf(await deps.request("GET", CHANNELS_PATH));
         const read: HappyMessagingJoinedChannel[] = [];
         for (const entry of messagingListOf(answer?.channels)) {
-            const channel = messagingJoinedRead(entry);
+            const channel = messagingJoinedRead(entry, deps.endpoint);
             if (channel) read.push(channel);
         }
         return read;
@@ -562,7 +564,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         if (snapshot.dialog?.kind === kind) dialogUpdate({ kind, saving: true });
         let entry: HappyMessagingJoinedChannel | undefined;
         try {
-            entry = messagingJoinedRead(await send());
+            entry = messagingJoinedRead(await send(), deps.endpoint);
             if (entry === undefined) throw new UserError(t().desktop.messaging.noChannel);
         } catch (error) {
             const refusal = happyMessagingRefusal(error);
@@ -587,7 +589,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 if (disposed || dialog?.kind !== "browse") return;
                 const channels = messagingListOf(messagingRecordOf(answer)?.channels)
                     .flatMap((value) => {
-                        const channel = messagingChannelRead(value);
+                        const channel = messagingChannelRead(value, deps.endpoint);
                         return channel && !joined.has(channel.id) ? [channel] : [];
                     })
                     .sort((left, right) => (left.name ?? "").localeCompare(right.name ?? ""));
@@ -764,6 +766,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             try {
                 entry = messagingJoinedRead(
                     await deps.request("POST", `${happyMessagingChannelPath(channelId)}/join`),
+                    deps.endpoint,
                 );
                 if (entry === undefined) throw new UserError(t().desktop.messaging.noChannel);
             } catch (error) {

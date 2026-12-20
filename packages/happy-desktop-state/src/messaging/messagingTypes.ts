@@ -63,6 +63,11 @@ export interface HappyMessagingChannel {
     readonly isDefault: boolean;
     /** The members' @happy agents answering someone here right now; empty on a server without them. */
     readonly agentsWorking: readonly HappyMessagingAgentWorking[];
+    /**
+     * The channel's own icon, which a person or an agent put on it; `null` for
+     * none, and always for a direct message, which wears its people's faces.
+     */
+    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
     readonly version: string;
 }
 

@@ -195,6 +195,7 @@ export default translation<"zh-Hant", typeof en>()({
             archive: "無法封存「{name}」。{error}",
             picture: "無法變更「{name}」的圖片。{error}",
         }),
+        icon: "無法變更「{name}」的圖示。{error}",
     },
     feed: {
         mentioned: "{name} 提及了你",
@@ -289,6 +290,8 @@ export default translation<"zh-Hant", typeof en>()({
         renameBot: "重新命名機器人",
         changePicture: "更換圖片…",
         removePicture: "移除圖片",
+        changeIcon: "更換圖示…",
+        removeIcon: "移除圖示",
         botSettings: "機器人設定…",
         archiveBot: "封存機器人",
         newSession: "新增工作階段",

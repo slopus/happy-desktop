@@ -214,6 +214,7 @@ export default translation<"fr", typeof en>()({
             archive: "Impossible d’archiver «\u00a0{name}\u00a0». {error}",
             picture: "Impossible de modifier la photo de «\u00a0{name}\u00a0». {error}",
         }),
+        icon: "Impossible de modifier l’icône de «\u00a0{name}\u00a0». {error}",
     },
     feed: {
         mentioned: "{name} vous mentionne",
@@ -341,6 +342,8 @@ export default translation<"fr", typeof en>()({
         renameBot: "Renommer le bot",
         changePicture: "Changer la photo…",
         removePicture: "Retirer la photo",
+        changeIcon: "Changer l’icône…",
+        removeIcon: "Retirer l’icône",
         botSettings: "Réglages du bot…",
         archiveBot: "Archiver le bot",
         newSession: "Nouvelle session",

@@ -225,6 +225,7 @@ export default translation<"ru", typeof en>()({
             archive: "Не удалось архивировать «{name}». {error}",
             picture: "Не удалось изменить изображение «{name}». {error}",
         }),
+        icon: "Не удалось изменить значок «{name}». {error}",
     },
     feed: {
         mentioned: "{name} упоминает вас",
@@ -357,6 +358,8 @@ export default translation<"ru", typeof en>()({
         renameBot: "Переименовать бота",
         changePicture: "Изменить изображение…",
         removePicture: "Удалить изображение",
+        changeIcon: "Изменить значок…",
+        removeIcon: "Удалить значок",
         botSettings: "Настройки бота…",
         archiveBot: "Архивировать бота",
         newSession: "Новый сеанс",

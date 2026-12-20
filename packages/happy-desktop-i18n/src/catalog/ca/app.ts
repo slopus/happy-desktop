@@ -210,6 +210,7 @@ export default translation<"ca", typeof en>()({
             archive: "No s'ha pogut arxivar «{name}». {error}",
             picture: "No s'ha pogut canviar la imatge de «{name}». {error}",
         }),
+        icon: "No s'ha pogut canviar la icona de «{name}». {error}",
     },
     feed: {
         mentioned: "{name} t'ha mencionat",
@@ -336,6 +337,8 @@ export default translation<"ca", typeof en>()({
         renameBot: "Canvia el nom del bot",
         changePicture: "Canvia la imatge…",
         removePicture: "Elimina la imatge",
+        changeIcon: "Canvia la icona…",
+        removeIcon: "Elimina la icona",
         botSettings: "Configuració del bot…",
         archiveBot: "Arxiva el bot",
         newSession: "Sessió nova",

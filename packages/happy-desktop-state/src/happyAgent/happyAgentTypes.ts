@@ -148,8 +148,8 @@ export interface HappyAgentBotCreating {
 }
 
 /**
- * Who a team task belongs to. A task has no face of its own, so in a team its
- * row wears this person's. Every field is optional: a team task may name
+ * Who a team task belongs to. A task without a picture of its own wears, in a
+ * team, this person's face. Every field is optional: a team task may name
  * nobody, and a named owner may have no picture or not have been read yet.
  */
 export interface HappyAgentTaskOwner {
@@ -162,7 +162,7 @@ export interface HappyAgentTaskOwner {
 
 /**
  * A task: one piece of work with one permanent conversation, like a bot, but
- * with no avatar of its own, an owner, and a place in each member's own list.
+ * with an owner and a place in each member's own list.
  *
  * The workspace is what the conversation is addressed through, so `workspaceId`
  * is the group id a route names — a task is opened the way a bot is. Unlike a
@@ -188,6 +188,11 @@ export interface HappyAgentTask {
      * they rejoin.
      */
     readonly ownerLeftAt: number | null;
+    /**
+     * The task's own picture, which a person or an agent put on it. It is the
+     * task's face in place of its owner's wherever the task is drawn.
+     */
+    readonly avatar?: { readonly url: string; readonly thumbhash: string };
     readonly path: string;
     readonly displayPath: string;
     readonly createdAt: number;

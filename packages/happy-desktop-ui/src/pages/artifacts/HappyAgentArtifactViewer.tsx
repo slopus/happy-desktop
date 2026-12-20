@@ -181,6 +181,15 @@ export interface HappyAgentArtifactViewerProps {
      * takes the answer back; how it stands is the snapshot's `memoryAccess`.
      * Absent, nothing is asked or shown.
      */
+    /**
+     * Changes or takes away the artifact's own icon, offered in its `…` menu
+     * where the server keeps them. `set` says it wears one now.
+     */
+    icon?: {
+        readonly set: boolean;
+        readonly onChange: () => void;
+        readonly onRemove: () => void;
+    };
     memoryAccess?: {
         readonly onAllow: () => void;
         readonly onDecline: () => void;
@@ -440,6 +449,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     ? { onLiveOpen: () => onLiveOpen(live) }
                                     : {})}
                                 {...(memoryToggle ? { memory: memoryToggle } : {})}
+                                {...(props.icon ? { icon: props.icon } : {})}
                                 onDelete={props.onDeletionRequest}
                                 pane={{
                                     chrome: props.pane,
@@ -511,6 +521,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                                 ? { onLiveOpen: () => onLiveOpen(live) }
                                                 : {})}
                                             {...(memoryToggle ? { memory: memoryToggle } : {})}
+                                            {...(props.icon ? { icon: props.icon } : {})}
                                             onDelete={props.onDeletionRequest}
                                         />
                                     ) : null}
@@ -673,6 +684,8 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
 const MORE_LINK = "artifact-link";
 const MORE_HISTORY = "artifact-history";
 const MORE_RENAME = "artifact-rename";
+const MORE_ICON_CHANGE = "artifact-icon-change";
+const MORE_ICON_REMOVE = "artifact-icon-remove";
 const MORE_LIVE_OPEN = "artifact-live-open";
 const MORE_MEMORY = "artifact-memory";
 const MORE_DELETE = "artifact-delete";
@@ -699,6 +712,12 @@ function ArtifactLinkAndMore(props: {
         readonly busy: boolean;
         readonly onToggle: () => void;
     };
+    /** Changes or takes away the artifact's own icon. */
+    readonly icon?: {
+        readonly set: boolean;
+        readonly onChange: () => void;
+        readonly onRemove: () => void;
+    };
     readonly deleting: boolean;
     readonly onDelete: () => void;
     /**
@@ -721,6 +740,7 @@ function ArtifactLinkAndMore(props: {
     const rename = props.rename;
     const onLiveOpen = props.onLiveOpen;
     const memory = props.memory;
+    const icon = props.icon;
     const items: MenuItem[] = [
         ...(link
             ? [
@@ -755,6 +775,26 @@ function ArtifactLinkAndMore(props: {
                   },
               ]
             : []),
+        ...(icon
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: MORE_ICON_CHANGE,
+                      label: t().app.menu.changeIcon,
+                      icon: "image" as const,
+                  },
+                  ...(icon.set
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: MORE_ICON_REMOVE,
+                                label: t().app.menu.removeIcon,
+                                icon: "close" as const,
+                            },
+                        ]
+                      : []),
+              ]
+            : []),
         ...(onLiveOpen
             ? [
                   {
@@ -778,7 +818,7 @@ function ArtifactLinkAndMore(props: {
                   },
               ]
             : []),
-        ...(link || history || rename || onLiveOpen || memory
+        ...(link || history || rename || icon || onLiveOpen || memory
             ? [{ kind: "separator" as const }]
             : []),
         {
@@ -794,6 +834,8 @@ function ArtifactLinkAndMore(props: {
         if (id === MORE_LINK) link?.copy();
         else if (id === MORE_HISTORY) history?.onToggle();
         else if (id === MORE_RENAME) rename?.onOpen();
+        else if (id === MORE_ICON_CHANGE) icon?.onChange();
+        else if (id === MORE_ICON_REMOVE) icon?.onRemove();
         else if (id === MORE_LIVE_OPEN) onLiveOpen?.();
         else if (id === MORE_MEMORY) memory?.onToggle();
         else if (id === MORE_DELETE) props.onDelete();

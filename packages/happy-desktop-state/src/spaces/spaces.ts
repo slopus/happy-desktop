@@ -9,6 +9,7 @@ import type { SpaceResponse } from "./spaceApp.js";
 import { spaceCatalogStoreCreate, type HappyAgentSpaceCatalogStore } from "./spaceCatalogStore.js";
 import { spaceFollowCreate } from "./spaceFollow.js";
 import { spacePath, spaceRead, type HappyAgentSpace } from "./spaceRead.js";
+import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { spaceViewerStoreCreate, type HappyAgentSpaceViewerStore } from "./spaceViewerStore.js";
 
 export interface SpaceTransport {
@@ -19,6 +20,8 @@ export interface SpaceNavigation {
     /** Only Spaces opened full-page on this connection. Membership is unrelated. */
     readonly opened: readonly HappyAgentSpaceLink[];
     readonly titles: ReadonlyMap<string, string>;
+    /** The opened Spaces that wear an icon of their own, as the address of its picture. */
+    readonly avatars: ReadonlyMap<string, string>;
     /** The opened Spaces the reader may share (`canShare`), as last read. */
     readonly shareable: ReadonlySet<string>;
 }
@@ -37,34 +40,56 @@ export interface HappyAgentSpaces {
 export function happyAgentSpacesCreate(
     transport: SpaceTransport,
     sync: HappyAgentSync,
+    /** Where the server serves Space icons from. */
+    endpoint: string,
 ): HappyAgentSpaces {
     let catalog: HappyAgentSpaceCatalogStore | undefined;
     const viewers = new Map<string, HappyAgentSpaceViewerStore>();
     const state = createStore<SpaceNavigation>()(() => ({
         opened: [],
         titles: new Map(),
+        avatars: new Map(),
         shareable: new Set(),
     }));
-    /** Keeps what a read said of an opened Space: its title, and whether it can be shared. */
+    /** Keeps what a read said of an opened Space: its title, its icon, and whether it can be shared. */
     const detailKeep = (id: string, space: HappyAgentSpace): void => {
-        const { opened, titles, shareable } = state.getState();
+        const { opened, titles, avatars, shareable } = state.getState();
         if (!opened.some((entry) => entry.spaceId === id)) return;
         const canShare = space.canShare === true;
-        if (titles.get(id) === space.title && shareable.has(id) === canShare) return;
+        const avatar =
+            space.avatar == null
+                ? undefined
+                : happyAgentImageUrl(endpoint, `/${spacePath(id)}/avatar`, space.avatar.thumbhash);
+        if (
+            titles.get(id) === space.title &&
+            avatars.get(id) === avatar &&
+            shareable.has(id) === canShare
+        )
+            return;
         const nextShareable = new Set(shareable);
         if (canShare) nextShareable.add(id);
         else nextShareable.delete(id);
-        state.setState({ titles: new Map(titles).set(id, space.title), shareable: nextShareable });
+        const nextAvatars = new Map(avatars);
+        if (avatar === undefined) nextAvatars.delete(id);
+        else nextAvatars.set(id, avatar);
+        state.setState({
+            titles: new Map(titles).set(id, space.title),
+            avatars: nextAvatars,
+            shareable: nextShareable,
+        });
     };
     const shortcutRemove = (id: string) => {
-        const { opened, titles, shareable } = state.getState();
+        const { opened, titles, avatars, shareable } = state.getState();
         if (!opened.some((entry) => entry.spaceId === id)) return;
         const nextTitles = new Map(titles);
         nextTitles.delete(id);
+        const nextAvatars = new Map(avatars);
+        nextAvatars.delete(id);
         const nextShareable = new Set(shareable);
         nextShareable.delete(id);
         state.setState({
             titles: nextTitles,
+            avatars: nextAvatars,
             shareable: nextShareable,
             opened: opened.filter((entry) => entry.spaceId !== id),
         });
@@ -141,7 +166,12 @@ export function happyAgentSpacesCreate(
             catalog?.[Symbol.dispose]();
             for (const store of viewers.values()) store[Symbol.dispose]();
             viewers.clear();
-            state.setState({ opened: [], titles: new Map(), shareable: new Set() });
+            state.setState({
+                opened: [],
+                titles: new Map(),
+                avatars: new Map(),
+                shareable: new Set(),
+            });
         },
     };
 }

@@ -211,6 +211,7 @@ export default translation<"it", typeof en>()({
             archive: "Impossibile archiviare “{name}”. {error}",
             picture: "Impossibile cambiare l'immagine di “{name}”. {error}",
         }),
+        icon: "Impossibile cambiare l'icona di “{name}”. {error}",
     },
     feed: {
         mentioned: "Menzione da {name}",
@@ -337,6 +338,8 @@ export default translation<"it", typeof en>()({
         renameBot: "Rinomina bot",
         changePicture: "Cambia immagine…",
         removePicture: "Rimuovi immagine",
+        changeIcon: "Cambia icona…",
+        removeIcon: "Rimuovi icona",
         botSettings: "Impostazioni del bot…",
         archiveBot: "Archivia bot",
         newSession: "Nuova sessione",

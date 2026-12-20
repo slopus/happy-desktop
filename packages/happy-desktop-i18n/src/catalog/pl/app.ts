@@ -225,6 +225,7 @@ export default translation<"pl", typeof en>()({
             archive: "Nie udało się zarchiwizować „{name}”. {error}",
             picture: "Nie udało się zmienić obrazu „{name}”. {error}",
         }),
+        icon: "Nie udało się zmienić ikony „{name}”. {error}",
     },
     feed: {
         mentioned: "{name} wspomina o tobie",
@@ -357,6 +358,8 @@ export default translation<"pl", typeof en>()({
         renameBot: "Zmień nazwę bota",
         changePicture: "Zmień obraz…",
         removePicture: "Usuń obraz",
+        changeIcon: "Zmień ikonę…",
+        removeIcon: "Usuń ikonę",
         botSettings: "Ustawienia bota…",
         archiveBot: "Archiwizuj bota",
         newSession: "Nowa sesja",

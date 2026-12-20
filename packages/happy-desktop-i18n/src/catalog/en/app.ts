@@ -197,6 +197,7 @@ export default source({
             archive: "Could not archive “{name}”. {error}",
             picture: "Could not change the picture of “{name}”. {error}",
         }),
+        icon: "Could not change the icon of “{name}”. {error}",
     },
     feed: {
         mentioned: "{name} mentioned you",
@@ -293,6 +294,8 @@ export default source({
         renameBot: "Rename bot",
         changePicture: "Change picture…",
         removePicture: "Remove picture",
+        changeIcon: "Change icon…",
+        removeIcon: "Remove icon",
         botSettings: "Bot settings…",
         archiveBot: "Archive bot",
         newSession: "New session",

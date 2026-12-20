@@ -238,6 +238,7 @@ const channel = {
     memberCount: 3,
     isDefault: false,
     agentsWorking: [],
+    avatar: null,
     version: "1",
 } satisfies HappyMessagingChannel;
 const texts: readonly (readonly [string, string])[] = [

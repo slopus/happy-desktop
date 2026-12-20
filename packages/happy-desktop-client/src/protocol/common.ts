@@ -19,6 +19,17 @@ export function Nullable<T extends TSchema>(schema: T) {
     return Type.Union([schema, Type.Null()]);
 }
 
+/**
+ * A picture a person or agent put on a task, a Happy Space, or a channel. Its bytes are served by
+ * the entity's own `/avatar` route; the ThumbHash stands in until they arrive.
+ */
+export const entityAvatarSchema = Type.Object({
+    kind: Type.Literal("image"),
+    source: Type.Union([Type.Literal("user"), Type.Literal("generated")]),
+    thumbhash: Type.String(),
+});
+export type EntityAvatar = Static<typeof entityAvatarSchema>;
+
 /** A CUID2 identifier: opaque, URL-safe, and never ordered by the client. */
 export const cuid2Schema = Type.String();
 export type Cuid2 = Static<typeof cuid2Schema>;

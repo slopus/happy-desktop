@@ -492,13 +492,20 @@ export interface HappyAgentSpaceViewerProps {
     readonly children?: ReactNode;
     /** Controls at the header's trailing edge, such as who else is here and Share. */
     readonly trailing?: ReactNode;
+    /** The Space's own icon, which its header wears in place of the Spaces glyph. */
+    readonly imageUrl?: string | undefined;
 }
 
 /**
  * A running Space is a page like any other: the shell's sidebar and its toggle
  * stay, the header names the Space, and the app fills everything under it.
  */
-export function HappyAgentSpaceViewer({ viewer, children, trailing }: HappyAgentSpaceViewerProps) {
+export function HappyAgentSpaceViewer({
+    viewer,
+    children,
+    trailing,
+    imageUrl,
+}: HappyAgentSpaceViewerProps) {
     const version = viewer.page?.number;
     const words = t().content.spaces;
     return (
@@ -508,7 +515,13 @@ export function HappyAgentSpaceViewer({ viewer, children, trailing }: HappyAgent
         >
             <ArtifactHeader
                 className="happy-space-window__header"
-                mark={<Icon name="space" size={16} />}
+                mark={
+                    imageUrl ? (
+                        <Avatar imageUrl={imageUrl} initials="" size="xs" type="agent" />
+                    ) : (
+                        <Icon name="space" size={16} />
+                    )
+                }
                 title={viewer.space?.title || viewer.page?.title || words.space}
                 {...(viewer.preview
                     ? {

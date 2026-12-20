@@ -2159,6 +2159,44 @@ export class HappyAgentClient {
         });
     }
 
+    /** `GET /v0/tasks/:taskId/avatar` — the picture bytes; `null` when unchanged. */
+    async getTaskAvatar(
+        taskId: Cuid2,
+        options: ConditionalRequestOptions = {},
+    ): Promise<BinaryContent | null> {
+        return await this.#binary({
+            method: "GET",
+            path: `v0/tasks/${encodeURIComponent(taskId)}/avatar`,
+            ifNoneMatch: options.ifNoneMatch,
+            signal: options.signal,
+        });
+    }
+
+    /** `PUT /v0/tasks/:taskId/avatar` — the limit is 8 MB. */
+    async setTaskAvatar(
+        taskId: Cuid2,
+        image: ImageUpload,
+        options: VersionedRequestOptions,
+    ): Promise<TaskResponse> {
+        return await this.#json({
+            method: "PUT",
+            path: `v0/tasks/${encodeURIComponent(taskId)}/avatar`,
+            binary: image,
+            ifMatch: options.ifMatch,
+            signal: options.signal,
+        });
+    }
+
+    /** `DELETE /v0/tasks/:taskId/avatar` */
+    async deleteTaskAvatar(taskId: Cuid2, options: VersionedRequestOptions): Promise<TaskResponse> {
+        return await this.#json({
+            method: "DELETE",
+            path: `v0/tasks/${encodeURIComponent(taskId)}/avatar`,
+            ifMatch: options.ifMatch,
+            signal: options.signal,
+        });
+    }
+
     /**
      * `PATCH /v0/tasks/:taskId` — the owner makes the task private, or takes an unpublished draft
      * back out of private, and sets or clears a private task's self-destruct timer.

@@ -406,6 +406,8 @@ export interface CommandPaletteInput extends CommandPaletteContext {
         readonly id: string;
         readonly title: string;
         readonly preview: boolean;
+        /** Its own icon's picture, when it wears one. */
+        readonly imageUrl?: string | undefined;
     }[];
     readonly themeMode: ThemeMode;
     readonly themeModes?: readonly ThemeMode[];
@@ -725,12 +727,13 @@ function initialsOf(name: string): string {
 }
 
 /**
- * A task's face, as its sidebar row wears it: in a team the owner's photo,
+ * A task's face, as its sidebar row wears it: its own icon; in a team the owner's photo,
  * else the owner's placeholder; a task nobody owns, or any task on a
  * standalone machine, the placeholder its own id picks. Black and white once
  * the owner has left it.
  */
 function taskGlyph(task: HappyAgentTask): CommandPaletteGlyph {
+    if (task.avatar) return { kind: "avatar", initials: "", imageUrl: task.avatar.url };
     const owner = task.owner;
     return {
         kind: "avatar",
@@ -1217,6 +1220,7 @@ function messagingGlyph(
             ...(person?.imageUrl ? { imageUrl: person.imageUrl } : { placeholderSeed: other }),
         };
     }
+    if (channel.avatar) return { kind: "avatar", initials: "", imageUrl: channel.avatar.url };
     return {
         kind: "icon",
         name: channel.kind === "dm" ? "users" : channel.visibility === "private" ? "lock" : "hash",
@@ -1342,7 +1346,9 @@ function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
                 id: `space:${space.id}`,
                 title: space.title,
                 meta: t().app.spaces.space,
-                glyph: { kind: "icon", name: "space" },
+                glyph: space.imageUrl
+                    ? { kind: "avatar", initials: "", imageUrl: space.imageUrl }
+                    : { kind: "icon", name: "space" },
                 command: {
                     kind: "spaceOpen",
                     happyAgentId: input.happyAgentId,
@@ -2008,7 +2014,9 @@ function remoteRow(
         // The desktop has no page of its own for a skill, so none is offered.
         case "skill":
             return undefined;
-        case "space":
+        case "space": {
+            // One this window opened wears the icon its sidebar row does.
+            const imageUrl = input.spaces?.find((space) => space.id === hit.spaceId)?.imageUrl;
             return {
                 row: {
                     kind: "command",
@@ -2020,7 +2028,9 @@ function remoteRow(
                             : hit.joined
                               ? words.spaceJoined
                               : t().app.spaces.space,
-                    glyph: { kind: "icon", name: "space" },
+                    glyph: imageUrl
+                        ? { kind: "avatar", initials: "", imageUrl }
+                        : { kind: "icon", name: "space" },
                     command: {
                         kind: "spaceOpen",
                         happyAgentId,
@@ -2029,6 +2039,7 @@ function remoteRow(
                     },
                 },
             };
+        }
         case "artifact": {
             const type = artifactTypeOf(hit.artifactType);
             return {

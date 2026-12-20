@@ -8,7 +8,8 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * GenUI Forms as one tray of everything a chat waits on (`genuiForms`),
  * the account's devices, agents' live activities, computer owners' decisions on
  * inline join cards, voice calls in Happy Messaging, private tasks, computer previews, and the
- * server's home cards, and widgets: named live Gen UI cards the whole server sees.
+ * server's home cards, widgets: named live Gen UI cards the whole server sees, and icons of
+ * their own on tasks, Happy Spaces, channels, and artifacts (`entityAvatars`).
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
@@ -52,7 +53,8 @@ export type HappyAgentHealthCapabilityName =
     | "shares"
     | "previews"
     | "homeCards"
-    | "widgets";
+    | "widgets"
+    | "entityAvatars";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(
