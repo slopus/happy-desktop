@@ -1,3 +1,4 @@
+import { t, formatNumber } from "happy-desktop-i18n";
 import { useRef, type CSSProperties } from "react";
 import { Avatar } from "./Avatar";
 import { Banner } from "./Banner";
@@ -54,24 +55,32 @@ export type HappyAgentBotSettingsDialogProps = {
 const PICTURE_ACCEPT = "image/png,image/jpeg,image/webp";
 
 /** What the dialog says about whose settings these are. */
-const SUBJECT_WORDS = {
-    bot: {
-        title: "Bot settings",
-        reach: "Saved changes reach everyone's conversation with this bot at its next turn.",
-        placeholder: "What this bot is for, and how it should work.",
-    },
-    automaton: {
-        title: "Automaton settings",
-        reach: "Saved changes apply from its next run. It can rewrite them itself.",
-        placeholder: "What this automaton is for, and how it should work.",
-    },
-} as const satisfies Record<
+function subjectWords(): Record<
     HappyAgentBotSettingsSubject,
     { title: string; reach: string; placeholder: string }
->;
+> {
+    const words = t().shell.botSettings;
+    return {
+        bot: { title: words.botTitle, reach: words.botReach, placeholder: words.botPlaceholder },
+        automaton: {
+            title: words.automatonTitle,
+            reach: words.automatonReach,
+            placeholder: words.automatonPlaceholder,
+        },
+    };
+}
 
 function bytesLabel(bytes: number): string {
-    return bytes < 1024 ? `${String(bytes)} B` : `${(bytes / 1024).toFixed(1)} KB`;
+    const words = t().shell.units;
+    return bytes < 1024
+        ? words.bytes({ size: formatNumber(bytes, { useGrouping: false }) })
+        : words.kilobytes({
+              size: formatNumber(bytes / 1024, {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                  useGrouping: false,
+              }),
+          });
 }
 
 /**
@@ -92,7 +101,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
     const submitting = props.submitting === true;
     const oversize = props.instructionsBytes > props.instructionsMaximumBytes;
     const committable = props.nameDraft.trim().length > 0 && !oversize;
-    const words = SUBJECT_WORDS[props.subject ?? "bot"];
+    const words = subjectWords()[props.subject ?? "bot"];
     const onAvatarChoose = props.onAvatarChoose;
     return (
         <ModalOverlay onDismiss={() => props.onClose()}>
@@ -102,7 +111,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                 footer={
                     <>
                         <Button onClick={() => props.onClose()} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             data-testid="happy-agent-bot-settings-save"
@@ -115,7 +124,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                             title={props.submitDisabledReason}
                             variant="primary"
                         >
-                            {submitting ? "Saving…" : "Save"}
+                            {submitting ? t().common.state.saving : t().common.action.save}
                         </Button>
                     </>
                 }
@@ -130,7 +139,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                     data-happy-desktop-ui="happy-agent-bot-settings"
                 >
                     {props.error ? (
-                        <Banner tone="danger" title="Not saved">
+                        <Banner tone="danger" title={t().common.state.notSaved}>
                             {props.error}
                         </Banner>
                     ) : null}
@@ -163,7 +172,9 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                                     size="small"
                                     variant="secondary"
                                 >
-                                    {props.imageUrl ? "Replace picture" : "Choose picture"}
+                                    {props.imageUrl
+                                        ? t().shell.botSettings.replacePicture
+                                        : t().shell.botSettings.choosePicture}
                                 </Button>
                                 <input
                                     accept={PICTURE_ACCEPT}
@@ -188,7 +199,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                                 size="small"
                                 variant="ghost"
                             >
-                                Remove picture
+                                {t().shell.botSettings.removePicture}
                             </Button>
                         )}
                     </div>
@@ -196,7 +207,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                         data-testid="happy-agent-bot-settings-name"
                         disabled={submitting}
                         fullWidth
-                        label="Name"
+                        label={t().common.word.name}
                         onValueChange={props.onNameChange}
                         value={props.nameDraft}
                     />
@@ -204,16 +215,18 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                         data-testid="happy-agent-bot-settings-instructions"
                         disabled={submitting}
                         fullWidth
-                        hint={`${words.reach} ${bytesLabel(props.instructionsBytes)} of ${bytesLabel(props.instructionsMaximumBytes)}.`}
-                        label="Instructions"
+                        hint={t().shell.botSettings.instructionsHint({
+                            reach: words.reach,
+                            used: bytesLabel(props.instructionsBytes),
+                            maximum: bytesLabel(props.instructionsMaximumBytes),
+                        })}
+                        label={t().shell.botSettings.instructions}
                         multiline
                         onValueChange={props.onInstructionsChange}
                         placeholder={words.placeholder}
                         rows={10}
                         value={props.instructions}
-                        {...(oversize
-                            ? { error: "Too long to keep. Shorten the instructions." }
-                            : {})}
+                        {...(oversize ? { error: t().shell.botSettings.tooLong } : {})}
                     />
                 </div>
             </Modal>

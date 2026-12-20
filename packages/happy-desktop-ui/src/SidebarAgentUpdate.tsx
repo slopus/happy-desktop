@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { AgentUpdateCard, type AgentUpdateCardProps } from "./AgentUpdateCard";
 import { Button } from "./Button";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -32,7 +33,9 @@ export type SidebarAgentUpdateProps = AgentUpdateCardProps & {
 export function SidebarAgentUpdate(props: SidebarAgentUpdateProps) {
     const { expanded, hidden, onToggle, ...card } = props;
     const running = card.view.kind !== "done" && card.view.kind !== "failed";
-    const label = expanded ? "Hide update progress" : "Show update progress";
+    const label = expanded
+        ? t().shell.agentUpdate.hideProgress
+        : t().shell.agentUpdate.showProgress;
     return (
         <div
             className="happy-sidebar-agent-update"
@@ -47,7 +50,7 @@ export function SidebarAgentUpdate(props: SidebarAgentUpdateProps) {
                 iconOnly
                 onClick={onToggle}
                 size="small"
-                title={running ? "Updating Happy Agent" : label}
+                title={running ? t().shell.agentUpdate.updating : label}
                 variant="ghost"
             >
                 <Ionicon

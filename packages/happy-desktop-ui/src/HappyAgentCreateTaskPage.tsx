@@ -1,9 +1,10 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { HomeCards, type HomeCardsProps } from "./HomeCards";
 import { LottieScene } from "./LottieScene";
 import { SegmentedControl } from "./SegmentedControl";
-import { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
+import { taskSelfDestructChoices, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 import magicWandStill from "./assets/animations/stills/magic-wand-start.webp?inline";
 
 /**
@@ -71,34 +72,37 @@ export type HappyAgentCreateTaskPageProps = {
  * Props only, and every state is directly renderable: fresh, one the machine
  * refused, one whose Happy Agent is away, a bug report, and a private thread.
  */
-const PURPOSES = {
-    task: {
-        scene: "magic-wand",
-        motion: { play: "on-hover", rest: "start", still: magicWandStill },
-        replayLabel: "Play the magic wand",
-        title: "Create a new thread",
-        lede: "A task is one piece of work, big or small. It can reach across several projects and hand parts off to subtasks.",
-    },
-    bugReport: {
-        scene: "crow-eating-worm",
-        motion: {},
-        replayLabel: "Play the crow again",
-        title: "Create a bug report",
-        lede: "Your report helps us reproduce what is different about your setup. Happy is young and changing fast, so bugs come before features.",
-    },
-    private: {
-        scene: "monkey-hear-no-evil",
-        motion: {},
-        replayLabel: "Play the monkey again",
-        title: "Create a private thread",
-        lede: "Only you can read it. It stays out of memory, and you can set it to delete itself.",
-    },
-} as const;
+function purposes() {
+    const words = t().shell.createTask;
+    return {
+        task: {
+            scene: "magic-wand",
+            motion: { play: "on-hover", rest: "start", still: magicWandStill },
+            replayLabel: words.taskReplay,
+            title: words.taskTitle,
+            lede: words.taskLede,
+        },
+        bugReport: {
+            scene: "crow-eating-worm",
+            motion: {},
+            replayLabel: words.bugReplay,
+            title: words.bugTitle,
+            lede: words.bugLede,
+        },
+        private: {
+            scene: "monkey-hear-no-evil",
+            motion: {},
+            replayLabel: words.privateReplay,
+            title: words.privateTitle,
+            lede: words.privateLede,
+        },
+    } as const;
+}
 
 export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
     const privacy = props.privacy;
     const purpose =
-        PURPOSES[
+        purposes()[
             props.purpose === "bugReport"
                 ? "bugReport"
                 : privacy?.private === true
@@ -161,15 +165,15 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
                     inert={!privacy.private}
                 >
                     <span className="happy-agent-create-task__timer-label">
-                        Delete itself after
+                        {t().shell.privateTask.deleteAfter}
                     </span>
                     <SegmentedControl
-                        aria-label="Delete itself after"
+                        aria-label={t().shell.privateTask.deleteAfter}
                         {...(privacy.disabled ? { disabled: true } : {})}
                         onChange={(value) =>
                             privacy.onSelfDestructChange(value as TaskSelfDestructChoice)
                         }
-                        segments={TASK_SELF_DESTRUCT_CHOICES.map((choice) => ({
+                        segments={taskSelfDestructChoices().map((choice) => ({
                             value: choice.value,
                             label: choice.label,
                         }))}

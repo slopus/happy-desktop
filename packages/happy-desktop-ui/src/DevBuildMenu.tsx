@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type CSSProperties } from "react";
 import { escapeLayerRef } from "./escapeLayers";
 import { Icon } from "./Icon";
@@ -46,7 +47,7 @@ export function DevBuildMenu(props: DevBuildMenuProps) {
             <button
                 aria-expanded={open}
                 aria-haspopup="dialog"
-                aria-label={`Development build: ${name}`}
+                aria-label={t().shell.devBuild.buildNamed({ name })}
                 className="happy-dev-build-menu__trigger"
                 data-happy-desktop-ui="dev-build-menu-trigger"
                 onClick={() => setOpen((current) => !current)}
@@ -63,7 +64,7 @@ export function DevBuildMenu(props: DevBuildMenuProps) {
             </button>
             {open ? (
                 <div
-                    aria-label="Development panel"
+                    aria-label={t().shell.devBuild.panel}
                     aria-modal="false"
                     className="happy-dev-build-menu__menu"
                     data-happy-desktop-ui="dev-build-menu-popover"
@@ -75,7 +76,7 @@ export function DevBuildMenu(props: DevBuildMenuProps) {
                         className="happy-dev-build-menu__eyebrow"
                         data-happy-desktop-ui="dev-build-menu-eyebrow"
                     >
-                        Development
+                        {t().shell.devBuild.development}
                     </div>
                     {props.onBlueprintOpen ? (
                         <>
@@ -95,9 +96,9 @@ export function DevBuildMenu(props: DevBuildMenuProps) {
                                     <Icon name="braces" size={16} />
                                 </span>
                                 <span className="happy-dev-build-menu__item-copy">
-                                    <span>Open Blueprint</span>
+                                    <span>{t().shell.devBuild.openBlueprint}</span>
                                     <span className="happy-dev-build-menu__item-detail">
-                                        Component workbench
+                                        {t().shell.devBuild.componentWorkbench}
                                     </span>
                                 </span>
                             </button>
@@ -148,7 +149,7 @@ export function DevBuildMenu(props: DevBuildMenuProps) {
                                 <Icon name="copy" size={16} />
                             </span>
                             <span className="happy-dev-build-menu__item-copy">
-                                <span>Copy worktree path</span>
+                                <span>{t().shell.devBuild.copyWorktreePath}</span>
                                 {props.path ? (
                                     <span className="happy-dev-build-menu__item-detail">
                                         {props.path}

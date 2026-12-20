@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { partitionComponentProps } from "./componentProps";
 import { EmptyState } from "./EmptyState";
@@ -87,25 +88,21 @@ function htmlPreviewFailureDescribe(failure: HtmlPreviewFailure): HtmlPreviewFai
         detail: string,
         icon: IconName = "globe",
     ): HtmlPreviewFailurePage => ({ description, detail, icon, title });
+    const words = t().shell.htmlPreviewError;
     switch (failure.kind) {
         case "address-unavailable":
             return page(
-                "This file is not being served as a page",
-                "Happy asked where to publish this file and did not get an answer, so there is nothing for the page to load from.",
+                words.notServed,
+                words.notServedBody,
                 [failure.path, failure.detail].filter(Boolean).join(" · "),
                 "doc",
             );
         case "unsupported":
-            return page(
-                "Pages render in the Happy desktop app",
-                "This build has no engine that can draw a page, so the document can only be read as source.",
-                "",
-                "doc",
-            );
+            return page(words.desktopOnly, words.desktopOnlyBody, "", "doc");
         case "renderer-gone":
             return page(
-                "This page stopped responding",
-                "The process drawing it ended, so what it was showing is gone.",
+                words.stopped,
+                words.stoppedBody,
                 [htmlPreviewPageName(failure.source), failure.detail].filter(Boolean).join(" · "),
                 "zap",
             );
@@ -133,69 +130,28 @@ function htmlPreviewLoadDescribe(
               : (failure.description ??
                 (failure.code === undefined ? "" : `ERROR ${String(failure.code)}`));
     const detail = [name, code].filter(Boolean).join(" · ");
-    if (failure.status === 404)
-        return page(
-            "This page is no longer there",
-            "Nothing is served at this address any more — the file may have been renamed, deleted, or replaced by something a page cannot load.",
-            detail,
-            "doc",
-        );
-    if (failure.status === 413)
-        return page(
-            "This file is too large to preview",
-            "Happy will not pull a file this big into a page.",
-            detail,
-            "doc",
-        );
-    if (failure.status !== undefined)
-        return page(
-            "This page isn’t working",
-            "Happy serves this document itself, and that answered with an error instead of the page.",
-            detail,
-        );
+    const words = t().shell.htmlPreviewError;
+    if (failure.status === 404) return page(words.gone, words.goneRenamedBody, detail, "doc");
+    if (failure.status === 413) return page(words.tooLarge, words.tooLargeBody, detail, "doc");
+    if (failure.status !== undefined) return page(words.notWorking, words.notWorkingBody, detail);
     switch (failure.code) {
         // ERR_PROXY_CONNECTION_FAILED / ERR_TUNNEL_CONNECTION_FAILED — the
         // loopback server Happy publishes the document through is not answering.
         case -130:
         case -111:
         case -102: // ERR_CONNECTION_REFUSED
-            return page(
-                "Happy is not serving this page",
-                "The local server this document is published through did not answer.",
-                detail,
-            );
+            return page(words.notServing, words.notServingBody, detail);
         case -105: // ERR_NAME_NOT_RESOLVED
-            return page(
-                "This page has no address",
-                "The address this document was published at no longer resolves.",
-                detail,
-            );
+            return page(words.noAddress, words.noAddressBody, detail);
         case -7: // ERR_TIMED_OUT
         case -118: // ERR_CONNECTION_TIMED_OUT
-            return page(
-                "This page took too long",
-                "The document was not served before the page gave up waiting.",
-                detail,
-            );
+            return page(words.timedOut, words.timedOutBody, detail);
         case -6: // ERR_FILE_NOT_FOUND
-            return page(
-                "This page is no longer there",
-                "Nothing is served at this address any more.",
-                detail,
-                "doc",
-            );
+            return page(words.gone, words.goneBody, detail, "doc");
         case -300: // ERR_INVALID_URL
-            return page(
-                "This page has no address",
-                "Happy was given an address it cannot load a document from.",
-                detail,
-            );
+            return page(words.noAddress, words.invalidAddressBody, detail);
         default:
-            return page(
-                "This page could not be loaded",
-                "The document was not drawn, and the engine did not say more than this.",
-                detail,
-            );
+            return page(words.notLoaded, words.notLoadedBody, detail);
     }
 }
 

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import type { MenuItem } from "./Menu";
 import { MenuButton } from "./MenuButton";
@@ -40,7 +41,7 @@ export function SidebarSpaceBar(props: SidebarSpaceBarProps) {
         <div className="happy-sidebar-space-bar" data-happy-desktop-ui="sidebar-space-bar">
             {renaming !== undefined ? (
                 <input
-                    aria-label="Space name"
+                    aria-label={t().shell.spaceBar.name}
                     autoFocus
                     className="happy-sidebar-space-bar__name-input"
                     defaultValue={renaming}
@@ -58,12 +59,16 @@ export function SidebarSpaceBar(props: SidebarSpaceBarProps) {
                     onDoubleClick={() => {
                         if (props.onRename && active) setRenaming(active.name);
                     }}
-                    title={props.onRename ? "Double-click to rename" : undefined}
+                    title={props.onRename ? t().shell.spaceBar.renameHint : undefined}
                 >
                     {active?.name}
                 </span>
             )}
-            <div className="happy-sidebar-space-bar__dots" role="tablist" aria-label="Spaces">
+            <div
+                className="happy-sidebar-space-bar__dots"
+                role="tablist"
+                aria-label={t().shell.spaceBar.spaces}
+            >
                 {props.spaces.map((space) => (
                     <button
                         aria-label={space.name}
@@ -85,7 +90,9 @@ export function SidebarSpaceBar(props: SidebarSpaceBarProps) {
                     align="end"
                     icon="more"
                     items={props.spaceMenuItems}
-                    label={`${active?.name ?? "Space"} options`}
+                    label={t().shell.spaceBar.options({
+                        name: active?.name ?? t().shell.spaceBar.space,
+                    })}
                     onSelect={(id) => props.onSpaceMenuSelect?.(id)}
                     overlay
                     placement="above"
@@ -96,7 +103,7 @@ export function SidebarSpaceBar(props: SidebarSpaceBarProps) {
                     align="end"
                     icon="plus"
                     items={props.createItems}
-                    label="New"
+                    label={t().shell.spaceBar.new}
                     onSelect={(id) => props.onCreateSelect?.(id)}
                     overlay
                     placement="above"

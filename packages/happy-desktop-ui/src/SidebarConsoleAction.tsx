@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { CopyButton } from "./CopyButton";
@@ -61,18 +62,14 @@ export interface SidebarConsoleActionProps {
     readonly defaultOpen?: boolean;
 }
 
-const SOURCE_LABELS: Record<ConsoleWatchSource, string> = {
-    console: "Console",
-    rejection: "Unhandled rejection",
-    request: "Request",
-    resource: "Resource",
-    uncaught: "Uncaught",
-};
+function sourceLabel(source: ConsoleWatchSource): string {
+    return t().shell.console.source[source];
+}
 
 function countLabel(errors: number, warnings: number): string {
     const parts: string[] = [];
-    if (errors > 0) parts.push(`${errors} ${errors === 1 ? "error" : "errors"}`);
-    if (warnings > 0) parts.push(`${warnings} ${warnings === 1 ? "warning" : "warnings"}`);
+    if (errors > 0) parts.push(t().shell.console.errors({ count: errors }));
+    if (warnings > 0) parts.push(t().shell.console.warnings({ count: warnings }));
     return parts.join(", ");
 }
 
@@ -80,7 +77,7 @@ function countLabel(errors: number, warnings: number): string {
 function entriesText(summary: string, entries: readonly ConsoleWatchEntry[]): string {
     const lines = entries.map(
         (entry) =>
-            `${SOURCE_LABELS[entry.source]}${entry.count > 1 ? ` × ${entry.count}` : ""}\n${entry.text}`,
+            `${sourceLabel(entry.source)}${entry.count > 1 ? ` × ${entry.count}` : ""}\n${entry.text}`,
     );
     return [summary, ...lines].join("\n\n");
 }
@@ -125,7 +122,7 @@ export function SidebarConsoleAction(props: SidebarConsoleActionProps) {
             <button
                 aria-expanded={open}
                 aria-haspopup="dialog"
-                aria-label={`Console — ${label}`}
+                aria-label={t().shell.console.triggerLabel({ summary: label })}
                 aria-pressed={open}
                 className="happy-sidebar-update__trigger happy-sidebar-console-action__trigger"
                 onClick={() => setOpen((current) => !current)}
@@ -138,7 +135,7 @@ export function SidebarConsoleAction(props: SidebarConsoleActionProps) {
             </button>
             {open ? (
                 <div
-                    aria-label="Console errors and warnings"
+                    aria-label={t().shell.console.panelLabel}
                     className="happy-sidebar-update__panel happy-sidebar-console-action__panel"
                     role="dialog"
                 >
@@ -153,7 +150,7 @@ export function SidebarConsoleAction(props: SidebarConsoleActionProps) {
                                 key={entry.id}
                             >
                                 <span className="happy-sidebar-console-action__source">
-                                    {SOURCE_LABELS[entry.source]}
+                                    {sourceLabel(entry.source)}
                                     {entry.count > 1 ? ` × ${entry.count}` : ""}
                                 </span>
                                 <span className="happy-sidebar-console-action__text">
@@ -164,13 +161,13 @@ export function SidebarConsoleAction(props: SidebarConsoleActionProps) {
                     </ol>
                     <div className="happy-sidebar-console-action__foot">
                         <CopyButton
-                            caption="Copy"
-                            copiedCaption="Copied"
-                            label="Copy console entries"
+                            caption={t().common.action.copy}
+                            copiedCaption={t().common.state.copied}
+                            label={t().shell.console.copyEntries}
                             text={() => entriesText(label, props.entries)}
                         />
                         <Button onClick={props.onClear} size="small" variant="secondary">
-                            Clear
+                            {t().shell.clear}
                         </Button>
                     </div>
                 </div>

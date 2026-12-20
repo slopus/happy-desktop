@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import type { FileLinkOpenHandler, FileOpenHandler } from "./fileReference";
 import type { MessageReferences } from "./messageReferences";
@@ -134,10 +135,12 @@ export type FilePreviewProps = {
 /** Which face of a Markdown file is showing: the document, or what it is written in. */
 type MarkdownFace = "rendered" | "source";
 
-const MARKDOWN_FACES: readonly { value: MarkdownFace; label: string }[] = [
-    { value: "rendered", label: "Rendered" },
-    { value: "source", label: "Source" },
-];
+function markdownFaces(): readonly { value: MarkdownFace; label: string }[] {
+    return [
+        { value: "rendered", label: t().shell.fileView.rendered },
+        { value: "source", label: t().shell.fileView.source },
+    ];
+}
 /** File extensions this surface can actually render, by how it renders them. */
 const EXTENSION_KIND: Record<string, FilePreviewKind> = {
     ...Object.fromEntries(MODEL_EXTENSIONS.map((ext) => [ext, "model" as const])),
@@ -367,7 +370,7 @@ export function FilePreview(props: FilePreviewProps) {
                         <SegmentedControl
                             data-testid="file-preview-face"
                             onChange={(value) => setFace(value as MarkdownFace)}
-                            segments={[...MARKDOWN_FACES]}
+                            segments={[...markdownFaces()]}
                             size="compact"
                             value={face}
                         />
@@ -380,7 +383,7 @@ export function FilePreview(props: FilePreviewProps) {
                     {local.actions}
                     {local.onClose ? (
                         <Button
-                            aria-label={local.closeLabel ?? "Close preview"}
+                            aria-label={local.closeLabel ?? t().shell.fileView.closePreview}
                             icon="close"
                             iconOnly
                             onClick={() => local.onClose?.()}
@@ -448,7 +451,7 @@ function FilePreviewBody(props: {
                     props.onMediaWindowOpen ? (
                         <>
                             <Button
-                                aria-label="Open in a new window"
+                                aria-label={t().shell.fileView.openInNewWindow}
                                 iconOnly
                                 onClick={props.onMediaWindowOpen}
                                 size="small"
@@ -473,7 +476,7 @@ function FilePreviewBody(props: {
                 actions={
                     props.onMediaWindowOpen ? (
                         <Button
-                            aria-label="Open in a new window"
+                            aria-label={t().shell.fileView.openInNewWindow}
                             iconOnly
                             onClick={props.onMediaWindowOpen}
                             size="small"
@@ -504,7 +507,9 @@ function FilePreviewBody(props: {
                 data-happy-desktop-ui="file-preview-loading"
             >
                 <Spinner size={16} />
-                <span className="happy-file-preview__notice-title">Opening {props.name}…</span>
+                <span className="happy-file-preview__notice-title">
+                    {t().shell.fileView.opening({ name: props.name })}
+                </span>
             </div>
         );
     if (props.content.type === "error")
@@ -516,7 +521,7 @@ function FilePreviewBody(props: {
             >
                 <Icon name="close" size={20} />
                 <span className="happy-file-preview__notice-title">
-                    {props.name} could not be opened
+                    {t().shell.fileView.couldNotOpen({ name: props.name })}
                 </span>
                 <span className="happy-file-preview__notice-detail">{props.content.message}</span>
             </div>
@@ -590,9 +595,11 @@ function FilePreviewBody(props: {
             data-happy-desktop-ui="file-preview-unavailable"
         >
             <Icon name={KIND_ICON[props.kind]} size={20} />
-            <span className="happy-file-preview__notice-title">{props.name} has no preview</span>
+            <span className="happy-file-preview__notice-title">
+                {t().shell.fileView.noPreview({ name: props.name })}
+            </span>
             <span className="happy-file-preview__notice-detail">
-                This file is not a format Happy can show.
+                {t().shell.fileView.unsupportedFormat}
             </span>
         </div>
     );

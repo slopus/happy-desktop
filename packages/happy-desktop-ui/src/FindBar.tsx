@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactElement, Ref } from "react";
 import { Button } from "./Button";
 import { escapeLayerRef } from "./escapeLayers";
@@ -32,7 +33,7 @@ export function FindBar({ inputRef, ...props }: FindBarProps): ReactElement {
             role="search"
         >
             <input
-                aria-label="Find in page"
+                aria-label={t().shell.findBar.findInPage}
                 autoFocus
                 className="happy-find-bar__input"
                 onChange={(event) => props.onQueryUpdate(event.currentTarget.value)}
@@ -43,7 +44,7 @@ export function FindBar({ inputRef, ...props }: FindBarProps): ReactElement {
                         else props.onNext();
                     }
                 }}
-                placeholder="Find in page"
+                placeholder={t().shell.findBar.findInPage}
                 ref={inputRef}
                 spellCheck={false}
                 type="text"
@@ -58,7 +59,7 @@ export function FindBar({ inputRef, ...props }: FindBarProps): ReactElement {
                     : `${empty || props.matchIndex === undefined ? 0 : props.matchIndex + 1}/${props.matchCount}${props.matchCountLimited ? "+" : ""}`}
             </span>
             <Button
-                aria-label="Previous match"
+                aria-label={t().shell.findBar.previous}
                 disabled={empty}
                 iconOnly
                 onClick={props.onPrevious}
@@ -68,7 +69,7 @@ export function FindBar({ inputRef, ...props }: FindBarProps): ReactElement {
                 <Icon name="chevron-up" size={14} />
             </Button>
             <Button
-                aria-label="Next match"
+                aria-label={t().shell.findBar.next}
                 disabled={empty}
                 iconOnly
                 onClick={props.onNext}
@@ -78,7 +79,7 @@ export function FindBar({ inputRef, ...props }: FindBarProps): ReactElement {
                 <Icon name="chevron-down" size={14} />
             </Button>
             <Button
-                aria-label="Close find"
+                aria-label={t().shell.findBar.close}
                 iconOnly
                 onClick={props.onClose}
                 size="small"

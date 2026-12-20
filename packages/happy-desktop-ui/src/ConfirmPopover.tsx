@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useCallback, useId, type CSSProperties, type KeyboardEvent } from "react";
 import { Button } from "./Button";
 import { escapeLayerRef } from "./escapeLayers";
@@ -109,7 +110,7 @@ export function ConfirmPopover(props: ConfirmPopoverProps) {
                     size="small"
                     variant="ghost"
                 >
-                    {props.cancelLabel ?? "Cancel"}
+                    {props.cancelLabel ?? t().common.action.cancel}
                 </Button>
                 <Button
                     data-action="confirm"

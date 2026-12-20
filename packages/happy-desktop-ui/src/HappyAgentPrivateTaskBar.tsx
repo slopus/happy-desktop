@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import { useState, type CSSProperties } from "react";
 import { Button } from "./Button";
 import { ConfirmPopover } from "./ConfirmPopover";
@@ -5,7 +6,7 @@ import { Icon } from "./Icon";
 import { MenuButton } from "./MenuButton";
 import { ModalOverlay } from "./ModalOverlay";
 import { Tooltip } from "./Tooltip";
-import { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
+import { taskSelfDestructChoices, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 
 export type HappyAgentPrivateTaskBarProps = {
     /** When the task deletes itself, in ms since the epoch; `null` without a timer. */
@@ -40,13 +41,15 @@ export function HappyAgentPrivateTaskBar(props: HappyAgentPrivateTaskBarProps) {
     const timer =
         props.selfDestructAt === null
             ? undefined
-            : `Deletes ${new Intl.DateTimeFormat(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                  ...(props.timeZone === undefined ? {} : { timeZone: props.timeZone }),
-              }).format(props.selfDestructAt)}`;
+            : t().shell.privateTask.deletesAt({
+                  at: formatDate(props.selfDestructAt, {
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                      ...(props.timeZone === undefined ? {} : { timeZone: props.timeZone }),
+                  }),
+              });
     const onSelfDestructChange = props.onSelfDestructChange;
     const onDelete = props.onDelete;
     return (
@@ -56,13 +59,19 @@ export function HappyAgentPrivateTaskBar(props: HappyAgentPrivateTaskBarProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <Tooltip label="Private" detail="Only you can read it" placement="bottom">
+            <Tooltip
+                label={t().shell.privateTask.private}
+                detail={t().shell.privateTask.onlyYou}
+                placement="bottom"
+            >
                 <span
                     className="happy-private-task-bar__mark"
                     data-happy-desktop-ui="private-task-bar-mark"
                 >
                     <Icon name="lock" size={14} />
-                    <span className="happy-private-task-bar__title">Private</span>
+                    <span className="happy-private-task-bar__title">
+                        {t().shell.privateTask.private}
+                    </span>
                 </span>
             </Tooltip>
             <span
@@ -74,14 +83,14 @@ export function HappyAgentPrivateTaskBar(props: HappyAgentPrivateTaskBarProps) {
                         align="end"
                         {...(props.disabled ? { disabled: true } : {})}
                         icon="clock"
-                        items={TASK_SELF_DESTRUCT_CHOICES.map((choice) => ({
+                        items={taskSelfDestructChoices().map((choice) => ({
                             kind: "item" as const,
                             id: choice.value,
                             label: choice.label,
                             checked: props.selfDestruct === choice.value,
                         }))}
-                        label="Self-destruct timer"
-                        menuLabel="Delete itself after"
+                        label={t().shell.privateTask.timer}
+                        menuLabel={t().shell.privateTask.deleteAfter}
                         onSelect={(id) => onSelfDestructChange(id as TaskSelfDestructChoice)}
                         size="small"
                         {...(timer === undefined ? {} : { text: timer })}
@@ -91,9 +100,9 @@ export function HappyAgentPrivateTaskBar(props: HappyAgentPrivateTaskBarProps) {
                     <span className="happy-private-task-bar__timer">{timer}</span>
                 ) : null}
                 {onDelete ? (
-                    <Tooltip align="end" label="Delete" placement="bottom">
+                    <Tooltip align="end" label={t().common.action.delete} placement="bottom">
                         <Button
-                            aria-label="Delete"
+                            aria-label={t().common.action.delete}
                             {...(props.disabled ? { disabled: true } : {})}
                             icon="trash"
                             iconOnly
@@ -107,14 +116,14 @@ export function HappyAgentPrivateTaskBar(props: HappyAgentPrivateTaskBarProps) {
             {confirming && onDelete ? (
                 <ModalOverlay backdrop="clear" onDismiss={() => setConfirming(false)}>
                     <ConfirmPopover
-                        confirmLabel="Delete"
-                        message="It is deleted for good, with everything in it. This can’t be undone."
+                        confirmLabel={t().common.action.delete}
+                        message={t().shell.privateTask.deleteMessage}
                         onCancel={() => setConfirming(false)}
                         onConfirm={() => {
                             setConfirming(false);
                             onDelete();
                         }}
-                        title="Delete this task?"
+                        title={t().shell.privateTask.deleteTitle}
                         tone="danger"
                     />
                 </ModalOverlay>

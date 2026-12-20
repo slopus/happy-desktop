@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon";
@@ -105,13 +106,13 @@ export function Toolbar(props: ToolbarProps) {
                                       <Icon name="search" size={14} />
                                   </span>
                                   <input
-                                      aria-label={search.placeholder ?? "Search"}
+                                      aria-label={search.placeholder ?? t().common.action.search}
                                       className="happy-toolbar__search-input"
                                       data-happy-desktop-ui="toolbar-search-input"
                                       onInput={(event) =>
                                           search.onChange(event.currentTarget.value)
                                       }
-                                      placeholder={search.placeholder ?? "Search"}
+                                      placeholder={search.placeholder ?? t().common.action.search}
                                       type="text"
                                       value={search.value}
                                   />

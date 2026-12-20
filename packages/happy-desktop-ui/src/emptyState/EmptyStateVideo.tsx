@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { reducedMotionGet, reducedMotionSubscribe } from "../lottie/dotLottieRuntime";
 
@@ -79,7 +80,7 @@ export function EmptyStateVideo(props: {
 
     return (
         <button
-            aria-label="Play the illustration again"
+            aria-label={t().shell.emptyState.replayIllustration}
             className="happy-empty-state-video"
             data-happy-desktop-ui="empty-state-video"
             data-motion={reducedMotion ? "reduced" : "full"}

@@ -25,4 +25,12 @@ export interface CadMesh {
 
 export type CadReply =
     | { readonly type: "meshes"; readonly meshes: readonly CadMesh[] }
-    | { readonly type: "error"; readonly message: string };
+    /**
+     * The reader's own words when it gave any; otherwise which way it failed,
+     * worded on the page's side, where the window's language is known.
+     */
+    | {
+          readonly type: "error";
+          readonly reason: "failed" | "unreadable";
+          readonly message?: string;
+      };

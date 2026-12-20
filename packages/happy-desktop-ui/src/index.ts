@@ -649,7 +649,7 @@ export {
     type TaskAudience,
     type TaskAudienceSwitchProps,
 } from "./TaskAudienceSwitch";
-export { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
+export { taskSelfDestructChoices, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 export {
     HappyAgentProjectCloneDialog,
     type HappyAgentProjectCloneDialogProps,

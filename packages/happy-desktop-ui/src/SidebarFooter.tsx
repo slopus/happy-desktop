@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Box } from "./Box";
@@ -77,12 +78,15 @@ export interface SidebarThemeOption {
 }
 
 /** Built-in theme choices, in the order the status bar menu and Settings both show them. */
-export const SIDEBAR_THEME_OPTIONS: readonly SidebarThemeOption[] = [
-    { mode: "system", label: "System" },
-    { mode: "dark", label: "Dark" },
-    { mode: "light", label: "Light" },
-    { mode: "midnight", label: "Midnight" },
-];
+function builtInThemeOptions(): readonly SidebarThemeOption[] {
+    const words = t().shell.theme;
+    return [
+        { mode: "system", label: words.system },
+        { mode: "dark", label: words.dark },
+        { mode: "light", label: words.light },
+        { mode: "midnight", label: words.midnight },
+    ];
+}
 
 /** The built-in choices a host supports, then the person's saved themes. */
 export function sidebarThemeOptions(
@@ -90,7 +94,7 @@ export function sidebarThemeOptions(
     themes: readonly SidebarThemeOption[] | undefined,
 ): readonly SidebarThemeOption[] {
     return [
-        ...SIDEBAR_THEME_OPTIONS.filter((option) => supportedModes?.includes(option.mode) ?? true),
+        ...builtInThemeOptions().filter((option) => supportedModes?.includes(option.mode) ?? true),
         ...(themes ?? []),
     ];
 }
@@ -120,7 +124,7 @@ export function SidebarFooter(props: SidebarFooterProps) {
         name === undefined ? undefined : (
             <>
                 <Avatar
-                    aria-label={props.online ? `${name} — online` : name}
+                    aria-label={props.online ? t().shell.sidebarFooter.online({ name }) : name}
                     imageUrl={props.imageUrl}
                     initials={props.initials ?? ""}
                     online={props.online}
@@ -146,7 +150,7 @@ export function SidebarFooter(props: SidebarFooterProps) {
             {identity !== undefined ? (
                 props.onProfileOpen ? (
                     <button
-                        aria-label="Open profile"
+                        aria-label={t().shell.sidebarFooter.openProfile}
                         className="happy-sidebar__profile"
                         data-happy-desktop-ui="sidebar-profile"
                         onClick={props.onProfileOpen}
@@ -198,8 +202,8 @@ export function SidebarFooter(props: SidebarFooterProps) {
                                 ? { icon: "check" as const }
                                 : {}),
                         }))}
-                        label="Theme"
-                        menuLabel="Theme"
+                        label={t().shell.theme.title}
+                        menuLabel={t().shell.theme.title}
                         menuWidth={160}
                         onSelect={(id) => {
                             const option = sidebarThemeOptions(
@@ -222,7 +226,7 @@ export function SidebarFooter(props: SidebarFooterProps) {
             ) : null}
             {props.onAdminOpen ? (
                 <Button
-                    aria-label={props.adminLabel ?? "Administration"}
+                    aria-label={props.adminLabel ?? t().shell.sidebarFooter.administration}
                     icon="settings"
                     iconOnly
                     onClick={props.onAdminOpen}
@@ -232,7 +236,7 @@ export function SidebarFooter(props: SidebarFooterProps) {
             ) : null}
             {props.onSettingsOpen ? (
                 <Button
-                    aria-label={props.settingsLabel ?? "Settings"}
+                    aria-label={props.settingsLabel ?? t().common.word.settings}
                     icon="settings"
                     iconOnly
                     onClick={props.onSettingsOpen}

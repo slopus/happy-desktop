@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useCallback, type CSSProperties, type ReactNode } from "react";
 import { Avatar, type ToneName } from "./Avatar";
 import { KeyCap } from "./Badge";
@@ -137,7 +138,11 @@ export function commandPaletteResultsRows(
  */
 function rowAnnouncement(row: CommandPaletteResultsRow, index: number, total: number) {
     const words = row.kind === "control" ? [row.label, row.description] : [row.title, row.meta];
-    return `${words.filter(Boolean).join(" — ")}, ${index + 1} of ${total}`;
+    return t().shell.commandPalette.rowAnnouncement({
+        label: words.filter(Boolean).join(" — "),
+        position: index + 1,
+        total,
+    });
 }
 /** The inside of a command row: leading lane, its one line, then its cap. */
 function commandRowContent(row: CommandPaletteCommandRow) {
@@ -275,7 +280,7 @@ export function CommandPaletteResults(props: CommandPaletteResultsProps) {
                     </span>
                     <span className="happy-command-palette-results__body">
                         <span className="happy-command-palette-results__title">
-                            {props.emptyLabel ?? "No results"}
+                            {props.emptyLabel ?? t().shell.commandPalette.noResults}
                         </span>
                         {props.emptyDescription ? (
                             <span className="happy-command-palette-results__meta">
@@ -286,7 +291,7 @@ export function CommandPaletteResults(props: CommandPaletteResultsProps) {
                 </div>
             ) : (
                 <div
-                    aria-label={props.label ?? "Results"}
+                    aria-label={props.label ?? t().shell.commandPalette.results}
                     className="happy-command-palette-results__list"
                     data-happy-desktop-ui="command-palette-results-list"
                     role="group"

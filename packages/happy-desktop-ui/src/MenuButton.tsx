@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useCallback, useId, useRef, useState } from "react";
 import { Button, type ButtonSize, type ButtonVariant } from "./Button";
 import { Icon, type IconName, type IconProps } from "./Icon";
@@ -152,7 +153,7 @@ export function MenuButton(props: MenuButtonProps) {
     const pageCount =
         pageSize === undefined ? 1 : Math.max(1, Math.ceil(allItems.length / pageSize));
     const currentPage = Math.min(menuPage, pageCount - 1);
-    const pageName = props.menuLabel?.toLowerCase() ?? "items";
+    const pageName = props.menuLabel?.toLowerCase() ?? t().shell.menu.items;
     const pageItems =
         pageSize === undefined
             ? allItems
@@ -165,7 +166,11 @@ export function MenuButton(props: MenuButtonProps) {
                   {
                       id: previousPageId,
                       kind: "item" as const,
-                      label: `Previous ${pageName} (${String(currentPage)} of ${String(pageCount)})`,
+                      label: t().shell.menu.previousPage({
+                          name: pageName,
+                          page: currentPage,
+                          pages: pageCount,
+                      }),
                   },
               ]
             : []),
@@ -175,7 +180,11 @@ export function MenuButton(props: MenuButtonProps) {
                   {
                       id: nextPageId,
                       kind: "item" as const,
-                      label: `More ${pageName} (${String(currentPage + 2)} of ${String(pageCount)})`,
+                      label: t().shell.menu.nextPage({
+                          name: pageName,
+                          page: currentPage + 2,
+                          pages: pageCount,
+                      }),
                   },
               ]
             : []),
@@ -189,7 +198,7 @@ export function MenuButton(props: MenuButtonProps) {
     const popoverContent = (
         <>
             <button
-                aria-label="Close menu"
+                aria-label={t().shell.contextMenu.close}
                 className="happy-menu-button__backdrop"
                 data-happy-desktop-ui="menu-button-backdrop"
                 onClick={() => close(true)}

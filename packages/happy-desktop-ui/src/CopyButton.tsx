@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
@@ -60,7 +61,7 @@ export function CopyButton(props: CopyButtonProps) {
     };
     return (
         <button
-            aria-label={copied ? "Copied" : props.label}
+            aria-label={copied ? t().common.state.copied : props.label}
             className={["happy-copy-button", props.className].filter(Boolean).join(" ")}
             data-captioned={props.caption === undefined ? undefined : ""}
             data-copied={copied ? "" : undefined}
@@ -72,7 +73,7 @@ export function CopyButton(props: CopyButtonProps) {
                 void copy();
             }}
             style={props.style}
-            title={copied ? "Copied" : props.label}
+            title={copied ? t().common.state.copied : props.label}
             type="button"
         >
             {props.glyph ? (

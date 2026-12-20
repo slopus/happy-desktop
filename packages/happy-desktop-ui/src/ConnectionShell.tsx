@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { ContextMenu } from "./ContextMenu";
@@ -146,7 +147,7 @@ export function ConnectionShell(props: {
             {(props.items.length > 1 || props.add) && !props.collapsed ? (
                 <nav
                     className="happy-connections__rail"
-                    aria-label="Connections"
+                    aria-label={t().shell.connections.label}
                     data-window-controls={props.windowControls || undefined}
                     data-window-full-screen={props.windowFullScreen || undefined}
                     data-shimmer-paused={props.workingShimmerPhase !== undefined || undefined}
@@ -178,16 +179,34 @@ export function ConnectionShell(props: {
                                     <button
                                         className="happy-connections__item"
                                         type="button"
-                                        aria-label={`${item.label}, ${item.status}${item.working && item.status === "connected" ? ", agents working" : ""}${item.unread ? ", unread activity" : ""}`}
+                                        aria-label={[
+                                            item.label,
+                                            t().shell.connections.status({ status: item.status }),
+                                            ...(item.working && item.status === "connected"
+                                                ? [t().shell.connections.agentsWorkingLower]
+                                                : []),
+                                            ...(item.unread
+                                                ? [t().shell.connections.unreadActivity]
+                                                : []),
+                                        ].join(", ")}
                                         aria-current={
                                             props.selectedId === item.id && !props.add?.selected
                                                 ? "page"
                                                 : undefined
                                         }
-                                        title={`${item.label} · ${item.status}${item.working && item.status === "connected" ? " · Agents working" : ""}${!item.local && reorderable ? " · Drag or use Alt+↑/↓ to reorder" : ""}`}
+                                        title={[
+                                            item.label,
+                                            t().shell.connections.status({ status: item.status }),
+                                            ...(item.working && item.status === "connected"
+                                                ? [t().shell.connections.agentsWorking]
+                                                : []),
+                                            ...(!item.local && reorderable
+                                                ? [t().shell.connections.reorderHint]
+                                                : []),
+                                        ].join(" · ")}
                                         aria-description={
                                             !item.local && reorderable
-                                                ? "Drag or use Alt+Arrow Up or Alt+Arrow Down to reorder."
+                                                ? t().shell.connections.reorderDescription
                                                 : undefined
                                         }
                                         onClick={() => {
@@ -260,7 +279,7 @@ export function ConnectionShell(props: {
                                         ) : null}
                                         {item.voiceFocus ? (
                                             <span
-                                                aria-label="Voice focus on this connection"
+                                                aria-label={t().shell.connections.voiceFocus}
                                                 className="happy-connections__voice"
                                                 data-happy-desktop-ui="connection-voice"
                                                 role="img"
@@ -299,7 +318,7 @@ export function ConnectionShell(props: {
             <div className="happy-connections__body">
                 {props.error ? (
                     <div className="happy-connections__error" role="status">
-                        Connection list unavailable. Keeping known connections.
+                        {t().shell.connections.unavailable}
                     </div>
                 ) : null}
                 {props.reorderError ? (

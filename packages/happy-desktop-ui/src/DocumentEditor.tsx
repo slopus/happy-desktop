@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     type CollaborationUser,
     filterSuggestionItems,
@@ -136,14 +137,17 @@ function cursorRender(user: CollaborationUser): HTMLElement {
  * first block of an empty document invites writing; any other empty line the
  * caret is on says how to make it something else.
  */
-const PLACEHOLDERS = {
-    emptyDocument: "Write something, or press / for headings, lists, and more",
-    default: "Press / for headings, lists, and more",
-    heading: "Heading",
-    bulletListItem: "List",
-    numberedListItem: "List",
-    checkListItem: "To do",
-} as const;
+function placeholders() {
+    const words = t().shell.documentEditor.placeholder;
+    return {
+        emptyDocument: words.emptyDocument,
+        default: words.default,
+        heading: words.heading,
+        bulletListItem: words.list,
+        numberedListItem: words.list,
+        checkListItem: words.toDo,
+    };
+}
 
 /**
  * C-301 DocumentEditor — a WYSIWYG editor over one shared Y.Doc.
@@ -167,7 +171,7 @@ export function DocumentEditor(props: DocumentEditorProps) {
     const editor = useCreateBlockNote(
         {
             animations: false,
-            placeholders: PLACEHOLDERS,
+            placeholders: placeholders(),
             // A link in the text is followed by the click below, through the
             // host's link handling, rather than by the editor's own window.
             links: { onClick: () => false },

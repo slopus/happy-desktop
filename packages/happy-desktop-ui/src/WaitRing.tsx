@@ -1,3 +1,4 @@
+import { formatDate, t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 
 /**
@@ -12,15 +13,25 @@ export function waitRemainingLabel(remainingMs: number): string {
     const hours = Math.floor((total % 86_400) / 3600);
     const minutes = Math.floor((total % 3600) / 60);
     const seconds = total % 60;
-    if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-    if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
-    if (minutes > 0) return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
-    return `${seconds}s`;
+    const words = t().shell.duration;
+    if (days > 0)
+        return hours > 0
+            ? `${words.days({ count: days })} ${words.hours({ count: hours })}`
+            : words.days({ count: days });
+    if (hours > 0)
+        return minutes > 0
+            ? `${words.hours({ count: hours })} ${words.minutes({ count: minutes })}`
+            : words.hours({ count: hours });
+    if (minutes > 0)
+        return seconds > 0
+            ? `${words.minutes({ count: minutes })} ${words.seconds({ count: seconds })}`
+            : words.minutes({ count: minutes });
+    return words.seconds({ count: seconds });
 }
 
 /** The calendar day a wait ends on, with no clock time — the hover answer. */
 export function waitFinishDateLabel(finishAt: number): string {
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(finishAt);
+    return formatDate(finishAt, { dateStyle: "medium" });
 }
 
 export type WaitRingProps = {

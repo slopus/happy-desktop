@@ -1,4 +1,5 @@
-import type { CSSProperties } from "react";
+import { t } from "happy-desktop-i18n";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
@@ -155,15 +156,32 @@ export type HappyAgentProjectSettingsDialogProps = {
 
 /** "2 workspaces · 7 sessions", with the singular where it belongs and nothing where there is nothing. */
 function contentsSummary(contents: { worktrees: number; sessions: number }): string {
+    const words = t().shell.projectSettings;
     const parts = [
-        contents.worktrees > 0
-            ? `${String(contents.worktrees)} workspace${contents.worktrees === 1 ? "" : "s"}`
-            : undefined,
-        contents.sessions > 0
-            ? `${String(contents.sessions)} session${contents.sessions === 1 ? "" : "s"}`
-            : undefined,
+        contents.worktrees > 0 ? words.workspaces({ count: contents.worktrees }) : undefined,
+        contents.sessions > 0 ? words.sessions({ count: contents.sessions }) : undefined,
     ].filter((part) => part !== undefined);
-    return parts.length > 0 ? parts.join(" · ") : "No sessions yet";
+    return parts.length > 0 ? parts.join(" · ") : words.noSessions;
+}
+
+/** Names a person types or reads as code, the same in every language. */
+const IMAGE_EXAMPLE = "node:22-bookworm";
+const SETUP_SETTING = "[workspace] setup_commands";
+const SETUP_FILE = "happy.toml";
+
+/**
+ * A message whose `{name}` slots hold markup rather than words: the message is
+ * read with each slot given back as itself, then split around them, so a
+ * language may put the markup wherever its sentence needs it.
+ */
+function richText(text: string, nodes: { readonly [name: string]: ReactNode }): ReactNode[] {
+    return text
+        .split(/(\{[A-Za-z0-9_]+\})/u)
+        .map((part, index) => (
+            <Fragment key={index}>
+                {/^\{[A-Za-z0-9_]+\}$/u.test(part) ? (nodes[part.slice(1, -1)] ?? part) : part}
+            </Fragment>
+        ));
 }
 
 /** The choice the controls currently express, as a value that can be compared. */
@@ -189,17 +207,14 @@ function computeDraftKeyOf(compute: HappyAgentProjectComputeSection): string {
  * which leaves whatever the machine is set up to do in charge — and that may
  * well be a container.
  */
-const computeEffect: Record<HappyAgentProjectComputeMode, string> = {
-    default:
-        "The project says nothing, so this machine decides. If it is set up to run agents in a container, new sessions here run in one; otherwise they run on the machine itself.",
-    local: "New sessions run directly on this machine, with the checkout in place — even when this machine is set up to use a container.",
-    docker: "New sessions run inside a container built from this image, with the project's checkout mounted in it. The image must already be available to this machine.",
-};
+function computeEffect(mode: HappyAgentProjectComputeMode): string {
+    return t().shell.projectSettings.computeEffect[mode];
+}
 
 /** What the host holds now, said plainly. */
 function computeCurrentLabel(compute: HappyAgentProjectComputeChoice | undefined): string {
-    if (compute === undefined) return "This machine's own setting";
-    return compute.type === "local" ? "This machine, directly" : compute.image;
+    if (compute === undefined) return t().shell.projectSettings.machineOwnSetting;
+    return compute.type === "local" ? t().shell.projectSettings.machineDirectly : compute.image;
 }
 
 /**
@@ -207,9 +222,9 @@ function computeCurrentLabel(compute: HappyAgentProjectComputeChoice | undefined
  * to paragraphs; the row beside the commit only has to say which one it is.
  */
 function initialPromptCurrentLabel(prompt: string | undefined): string {
-    if (prompt === undefined) return "Nothing; the first agent waits";
+    if (prompt === undefined) return t().shell.projectSettings.firstAgentWaits;
     const firstLine = prompt.split(/\r?\n/u)[0]?.trim() ?? "";
-    return firstLine.length > 0 ? firstLine : "A message starting with a blank line";
+    return firstLine.length > 0 ? firstLine : t().shell.projectSettings.blankFirstLine;
 }
 
 /**
@@ -264,7 +279,7 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                             onClick={() => props.onClose()}
                             variant="ghost"
                         >
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             disabled={
@@ -276,7 +291,9 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                             title={props.submitDisabledReason}
                             variant="primary"
                         >
-                            {props.submitting === true ? "Saving…" : "Save"}
+                            {props.submitting === true
+                                ? t().common.state.saving
+                                : t().common.action.save}
                         </Button>
                     </>
                 }
@@ -284,14 +301,14 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                 onClose={archiving ? undefined : () => props.onClose()}
                 size="medium"
                 style={props.style}
-                title="Project settings"
+                title={t().shell.projectSettings.title}
             >
                 <div
                     className="happy-agent-project-settings"
                     data-happy-desktop-ui="happy-agent-project-settings"
                 >
                     {props.submitDisabledReason ? (
-                        <Banner tone="neutral" title="Happy Agent reconnecting">
+                        <Banner tone="neutral" title={t().shell.projectSettings.reconnecting}>
                             {props.submitDisabledReason}
                         </Banner>
                     ) : null}
@@ -320,8 +337,8 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                     <TextField
                         disabled={submitting}
                         fullWidth
-                        hint="What this project is called in the sidebar and the tab strip."
-                        label="Name"
+                        hint={t().shell.projectSettings.nameHint}
+                        label={t().common.word.name}
                         onSubmit={() => {
                             if (committable) props.onSubmit();
                         }}
@@ -335,7 +352,7 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                   data-happy-desktop-ui="happy-agent-project-settings-location"
                               >
                                   <span className="happy-agent-project-settings__label">
-                                      Location
+                                      {t().shell.projectSettings.location}
                                   </span>
                                   <div className="happy-agent-project-settings__path">
                                       <span
@@ -344,11 +361,13 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                       >
                                           {location.displayPath}
                                       </span>
-                                      <CopyButton label="Copy project path" text={location.path} />
+                                      <CopyButton
+                                          label={t().shell.projectSettings.copyPath}
+                                          text={location.path}
+                                      />
                                   </div>
                                   <span className="happy-agent-project-settings__hint">
-                                      The checkout this project runs in. The daemon owns it, so it
-                                      is shown here rather than set.
+                                      {t().shell.projectSettings.locationHint}
                                   </span>
                               </div>
                           ))(props.location)
@@ -371,29 +390,29 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                       data-happy-desktop-ui="happy-agent-project-settings-compute"
                                   >
                                       <span className="happy-agent-project-settings__label">
-                                          Where sessions run
+                                          {t().shell.projectSettings.whereSessionsRun}
                                       </span>
                                       {compute.status === "error" ? (
                                           <Banner
                                               data-testid="happy-agent-project-compute-read-error"
                                               tone="danger"
-                                              title="Not read"
+                                              title={t().shell.projectSettings.notRead}
                                           >
                                               {compute.readError ??
-                                                  "This project's compute setting could not be read."}
+                                                  t().shell.projectSettings.computeReadError}
                                           </Banner>
                                       ) : null}
                                       {compute.error ? (
                                           <Banner
                                               data-testid="happy-agent-project-compute-error"
                                               tone="danger"
-                                              title="Not saved"
+                                              title={t().common.state.notSaved}
                                           >
                                               {compute.error}
                                           </Banner>
                                       ) : null}
                                       <SegmentedControl
-                                          aria-label="Where sessions started in this project run"
+                                          aria-label={t().shell.projectSettings.computeLabel}
                                           data-testid="happy-agent-project-compute-mode"
                                           disabled={inert}
                                           fullWidth
@@ -405,17 +424,17 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                           segments={[
                                               {
                                                   value: "default",
-                                                  label: "Machine default",
+                                                  label: t().shell.projectSettings.machineDefault,
                                                   icon: "settings",
                                               },
                                               {
                                                   value: "local",
-                                                  label: "This machine",
+                                                  label: t().shell.projectSettings.thisMachine,
                                                   icon: "terminal",
                                               },
                                               {
                                                   value: "docker",
-                                                  label: "Container",
+                                                  label: t().shell.projectSettings.container,
                                                   icon: "package",
                                               },
                                           ]}
@@ -426,26 +445,24 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                               data-testid="happy-agent-project-compute-image"
                                               disabled={inert}
                                               fullWidth
-                                              label="Image"
+                                              label={t().shell.projectSettings.image}
                                               onSubmit={() => {
                                                   if (changed) props.onComputeSubmit?.();
                                               }}
                                               onValueChange={(value) =>
                                                   props.onComputeImageChange?.(value)
                                               }
-                                              placeholder="node:22-bookworm"
+                                              placeholder={IMAGE_EXAMPLE}
                                               value={compute.image}
                                           />
                                       ) : null}
                                       <span className="happy-agent-project-settings__hint">
                                           {compute.status === "loading"
-                                              ? "Reading what this project is set to…"
-                                              : computeEffect[compute.mode]}
+                                              ? t().shell.projectSettings.computeLoading
+                                              : computeEffect(compute.mode)}
                                       </span>
                                       <span className="happy-agent-project-settings__hint">
-                                          Applies to sessions started after it is saved. Anything
-                                          already running stays where it is, and a container in use
-                                          now is left behind rather than reused.
+                                          {t().shell.projectSettings.computeAppliesHint}
                                       </span>
                                       {/* Only what has not been settled is
                                           stated. While the choice and the host
@@ -463,7 +480,9 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                                   data-happy-desktop-ui="happy-agent-project-settings-compute-current"
                                                   title={computeCurrentLabel(compute.current)}
                                               >
-                                                  {`Set to: ${computeCurrentLabel(compute.current)}`}
+                                                  {t().shell.projectSettings.setTo({
+                                                      value: computeCurrentLabel(compute.current),
+                                                  })}
                                               </span>
                                               <Button
                                                   data-testid="happy-agent-project-compute-apply"
@@ -475,7 +494,9 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                                   size="small"
                                                   variant="primary"
                                               >
-                                                  {computing ? "Applying…" : "Apply"}
+                                                  {computing
+                                                      ? t().shell.projectSettings.applying
+                                                      : t().common.action.apply}
                                               </Button>
                                           </div>
                                       ) : null}
@@ -500,23 +521,23 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                       data-happy-desktop-ui="happy-agent-project-settings-setup"
                                   >
                                       <span className="happy-agent-project-settings__label">
-                                          New workspaces
+                                          {t().shell.projectSettings.newWorkspaces}
                                       </span>
                                       {setup.status === "error" ? (
                                           <Banner
                                               data-testid="happy-agent-project-setup-read-error"
                                               tone="danger"
-                                              title="Not read"
+                                              title={t().shell.projectSettings.notRead}
                                           >
                                               {setup.readError ??
-                                                  "This project's workspace settings could not be read."}
+                                                  t().shell.projectSettings.setupReadError}
                                           </Banner>
                                       ) : null}
                                       {setup.error ? (
                                           <Banner
                                               data-testid="happy-agent-project-setup-error"
                                               tone="danger"
-                                              title="Not saved"
+                                              title={t().common.state.notSaved}
                                           >
                                               {setup.error}
                                           </Banner>
@@ -526,7 +547,7 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                           data-happy-desktop-ui="happy-agent-project-settings-commands"
                                       >
                                           <span className="happy-agent-project-settings__sublabel">
-                                              Setup commands
+                                              {t().shell.projectSettings.setupCommands}
                                           </span>
                                           {/* The list is the host's reading of the
                                               file, so it is shown the way the path
@@ -538,11 +559,11 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                           >
                                               {setup.status === "loading" ? (
                                                   <span className="happy-agent-project-settings__commands-empty">
-                                                      Reading what this project runs…
+                                                      {t().shell.projectSettings.setupLoading}
                                                   </span>
                                               ) : setup.setupCommands.length === 0 ? (
                                                   <span className="happy-agent-project-settings__commands-empty">
-                                                      No setup commands
+                                                      {t().shell.projectSettings.noSetupCommands}
                                                   </span>
                                               ) : (
                                                   setup.setupCommands.map((command, index) => (
@@ -560,11 +581,16 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                               )}
                                           </div>
                                           <span className="happy-agent-project-settings__hint">
-                                              Run in order in every new workspace once its checkout
-                                              exists. They come from{" "}
-                                              <code>[workspace] setup_commands</code> in the
-                                              project&apos;s <code>happy.toml</code>; edit the file
-                                              to change them.
+                                              {richText(
+                                                  t().shell.projectSettings.setupCommandsHint({
+                                                      setting: "{setting}",
+                                                      file: "{file}",
+                                                  }),
+                                                  {
+                                                      setting: <code>{SETUP_SETTING}</code>,
+                                                      file: <code>{SETUP_FILE}</code>,
+                                                  },
+                                              )}
                                           </span>
                                           {props.onSetupFileOpen ? (
                                               <div className="happy-agent-project-settings__setup-actions">
@@ -575,7 +601,9 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                                       size="small"
                                                       variant="ghost"
                                                   >
-                                                      Open happy.toml
+                                                      {t().shell.projectSettings.openFile({
+                                                          file: SETUP_FILE,
+                                                      })}
                                                   </Button>
                                               </div>
                                           ) : null}
@@ -584,13 +612,15 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                           data-testid="happy-agent-project-initial-prompt"
                                           disabled={inert}
                                           fullWidth
-                                          hint="Sent to the first agent as soon as a new workspace is ready. Leave it empty to start quiet."
-                                          label="First message"
+                                          hint={t().shell.projectSettings.firstMessageHint}
+                                          label={t().shell.projectSettings.firstMessage}
                                           multiline
                                           onValueChange={(value) =>
                                               props.onInitialPromptChange?.(value)
                                           }
-                                          placeholder="Install dependencies, run the tests, and report what fails before changing anything."
+                                          placeholder={
+                                              t().shell.projectSettings.firstMessagePlaceholder
+                                          }
                                           rows={4}
                                           value={setup.initialPromptDraft}
                                       />
@@ -606,7 +636,11 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                                       setup.initialPrompt,
                                                   )}
                                               >
-                                                  {`Set to: ${initialPromptCurrentLabel(setup.initialPrompt)}`}
+                                                  {t().shell.projectSettings.setTo({
+                                                      value: initialPromptCurrentLabel(
+                                                          setup.initialPrompt,
+                                                      ),
+                                                  })}
                                               </span>
                                               <Button
                                                   data-testid="happy-agent-project-initial-prompt-apply"
@@ -618,7 +652,9 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                                   size="small"
                                                   variant="primary"
                                               >
-                                                  {settingUp ? "Applying…" : "Apply"}
+                                                  {settingUp
+                                                      ? t().shell.projectSettings.applying
+                                                      : t().common.action.apply}
                                               </Button>
                                           </div>
                                       ) : null}
@@ -631,12 +667,14 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                             className="happy-agent-project-settings__archive"
                             data-happy-desktop-ui="happy-agent-project-settings-archive"
                         >
-                            <span className="happy-agent-project-settings__label">Archive</span>
+                            <span className="happy-agent-project-settings__label">
+                                {t().shell.projectSettings.archive}
+                            </span>
                             {props.archive.error ? (
                                 <Banner
                                     data-testid="happy-agent-project-archive-error"
                                     tone="danger"
-                                    title="Not archived"
+                                    title={t().shell.projectSettings.notArchived}
                                 >
                                     {props.archive.error}
                                 </Banner>
@@ -646,8 +684,8 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                 or take the reader somewhere else to answer it. */}
                             <span className="happy-agent-project-settings__hint">
                                 {confirming
-                                    ? `Archive ${props.name}? It leaves the sidebar with its sessions, and every workspace under it is archived and its worktree folder removed. The project's own checkout stays exactly where it is.`
-                                    : "Takes the project out of the sidebar with its sessions, archives every workspace under it, and removes those workspaces' worktree folders. The project's own checkout is left alone."}
+                                    ? t().shell.projectSettings.archiveConfirm({ name: props.name })
+                                    : t().shell.projectSettings.archiveHint}
                             </span>
                             <div className="happy-agent-project-settings__archive-actions">
                                 {confirming ? (
@@ -658,7 +696,7 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                             size="small"
                                             variant="ghost"
                                         >
-                                            Keep project
+                                            {t().shell.projectSettings.keepProject}
                                         </Button>
                                         <Button
                                             data-testid="happy-agent-project-archive-confirm"
@@ -671,7 +709,11 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                             size="small"
                                             variant="danger"
                                         >
-                                            {archiving ? "Archiving…" : `Archive ${props.name}`}
+                                            {archiving
+                                                ? t().shell.projectSettings.archiving
+                                                : t().shell.projectSettings.archiveNamed({
+                                                      name: props.name,
+                                                  })}
                                         </Button>
                                     </>
                                 ) : (
@@ -683,7 +725,7 @@ export function HappyAgentProjectSettingsDialog(props: HappyAgentProjectSettings
                                         size="small"
                                         variant="danger"
                                     >
-                                        Archive project
+                                        {t().shell.projectSettings.archiveProject}
                                     </Button>
                                 )}
                             </div>

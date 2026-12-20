@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Button } from "./Button";
 import { MenuButton } from "./MenuButton";
 import { Tooltip } from "./Tooltip";
@@ -42,9 +43,11 @@ export function ComputerPreviewGroup(props: ComputerPreviewGroupProps) {
     return (
         <section className="computer-preview-group" data-happy-desktop-ui="computer-preview-group">
             <h3 className="computer-preview-group__heading">
-                <span className="computer-preview-group__label">Previews</span>
+                <span className="computer-preview-group__label">
+                    {t().shell.computerPreviews.previews}
+                </span>
                 <span className="computer-preview-group__detail">
-                    {`${String(props.previews.length)} open`}
+                    {t().shell.computerPreviews.openCount({ count: props.previews.length })}
                 </span>
             </h3>
             <div className="computer-preview-group__rows">
@@ -63,10 +66,16 @@ export function ComputerPreviewGroup(props: ComputerPreviewGroupProps) {
                         <span className="computer-preview-row__text">
                             <span className="computer-preview-row__title">{preview.title}</span>
                             <span className="computer-preview-row__detail">
-                                {preview.starting ? `Starting · ${preview.detail}` : preview.detail}
+                                {preview.starting
+                                    ? t().shell.computerPreviews.starting({
+                                          detail: preview.detail,
+                                      })
+                                    : preview.detail}
                             </span>
                         </span>
-                        <span className="computer-preview-row__action">Open</span>
+                        <span className="computer-preview-row__action">
+                            {t().common.action.open}
+                        </span>
                     </button>
                 ))}
             </div>
@@ -91,7 +100,7 @@ export function ComputerPreviewHeaderButton(props: ComputerPreviewHeaderButtonPr
         return (
             <Tooltip align="end" detail={only.detail} label={only.title} placement="bottom">
                 <Button
-                    aria-label={`Open preview: ${only.title}`}
+                    aria-label={t().shell.computerPreviews.openNamed({ title: only.title })}
                     className="computer-preview-header-button"
                     data-testid="computer-preview-header-button"
                     icon={only.kind === "web" ? "globe" : "laptop"}
@@ -99,7 +108,7 @@ export function ComputerPreviewHeaderButton(props: ComputerPreviewHeaderButtonPr
                     size="small"
                     variant="ghost"
                 >
-                    Preview
+                    {t().shell.computerPreviews.preview}
                 </Button>
             </Tooltip>
         );
@@ -116,12 +125,14 @@ export function ComputerPreviewHeaderButton(props: ComputerPreviewHeaderButtonPr
                 icon: preview.kind === "web" ? ("globe" as const) : ("laptop" as const),
                 detail: preview.detail,
             }))}
-            label="Open a preview"
-            menuLabel="Previews"
+            label={t().shell.computerPreviews.openAPreview}
+            menuLabel={t().shell.computerPreviews.previews}
             onSelect={props.onOpen}
             overlay
             size="small"
-            text={`Previews ${String(props.previews.length)}`}
+            text={t().shell.computerPreviews.previewsCount({
+                count: String(props.previews.length),
+            })}
             variant="ghost"
         />
     );

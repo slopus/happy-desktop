@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
@@ -65,7 +66,7 @@ export function HappyAgentCreateBotPage(props: HappyAgentCreateBotPageProps) {
                     <LottieScene
                         name="robot"
                         play="on-hover"
-                        replayLabel="Play the robot"
+                        replayLabel={t().shell.createBot.replay}
                         size={80}
                     />
                 </span>
@@ -73,14 +74,13 @@ export function HappyAgentCreateBotPage(props: HappyAgentCreateBotPageProps) {
                     className="happy-agent-create-bot__title"
                     data-happy-desktop-ui="happy-agent-create-bot-title"
                 >
-                    Create a new bot
+                    {t().shell.createBot.title}
                 </h1>
                 <p
                     className="happy-agent-create-bot__lede"
                     data-happy-desktop-ui="happy-agent-create-bot-lede"
                 >
-                    A bot is like a colleague: one lasting conversation with a folder of its own.
-                    Tell it what to do in your first message.
+                    {t().shell.createBot.lede}
                 </p>
             </header>
             {/* The name, and Create beside it: the last thing decided up here.
@@ -95,14 +95,14 @@ export function HappyAgentCreateBotPage(props: HappyAgentCreateBotPageProps) {
                     data-happy-desktop-ui="happy-agent-create-bot-row"
                 >
                     <TextField
-                        aria-label="Name"
+                        aria-label={t().common.word.name}
                         className="happy-agent-create-bot__name"
                         data-testid="happy-agent-create-bot-name"
                         disabled={submitting}
                         fullWidth
                         onSubmit={submit}
                         onValueChange={props.onNameChange}
-                        placeholder="Name, generated if left blank"
+                        placeholder={t().shell.createBot.namePlaceholder}
                         value={props.name}
                     />
                     <Button
@@ -112,7 +112,7 @@ export function HappyAgentCreateBotPage(props: HappyAgentCreateBotPageProps) {
                         title={props.submitDisabledReason}
                         variant="secondary"
                     >
-                        {submitting ? "Creating…" : "Create"}
+                        {submitting ? t().shell.createBot.creating : t().common.action.create}
                     </Button>
                 </div>
                 {props.submitDisabledReason ? (

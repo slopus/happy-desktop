@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Button } from "./Button";
 
 export interface OpenInAppPillProps {
@@ -17,7 +18,7 @@ export interface OpenInAppPillProps {
 export function OpenInAppPill(props: OpenInAppPillProps) {
     return (
         <div
-            aria-label="Open in app"
+            aria-label={t().shell.openInApp}
             className="happy-open-in-app-pill"
             data-happy-desktop-ui="open-in-app-pill"
             role="toolbar"
@@ -28,10 +29,10 @@ export function OpenInAppPill(props: OpenInAppPillProps) {
                 trailingIcon="open-external"
                 variant="ghost"
             >
-                Open in app
+                {t().shell.openInApp}
             </Button>
             <Button
-                aria-label="Dismiss"
+                aria-label={t().common.action.dismiss}
                 icon="close"
                 iconOnly
                 onClick={props.onDismiss}

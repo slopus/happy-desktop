@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { createContext, useContext } from "react";
 import type { HappyAgentFileLink } from "happy-desktop-state";
 import { ContextMenu, type ContextMenuProps } from "./ContextMenu";
@@ -66,7 +67,7 @@ export function LinkContextMenu({ href, items = [], onSelect, ...props }: LinkCo
                           {
                               kind: "item",
                               id: "copy-link",
-                              label: "Copy link",
+                              label: t().common.action.copyLink,
                               icon: "copy",
                           } as const,
                       ]),

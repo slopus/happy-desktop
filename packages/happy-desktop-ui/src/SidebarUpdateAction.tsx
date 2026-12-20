@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -84,7 +85,7 @@ export interface SidebarUpdateActionProps {
 const NOTES_COLLAPSE_MS = 240;
 
 function versionLabel(version: string | undefined): string {
-    if (!version) return "New version";
+    if (!version) return t().shell.update.newVersion;
     return /^\d/u.test(version) ? `v${version}` : version;
 }
 
@@ -97,8 +98,8 @@ function versionLabel(version: string | undefined): string {
  */
 function assurance(subject: SidebarUpdateActionProps["subject"]): string {
     return subject === "happyAgent"
-        ? "Running agents keep working."
-        : "Agents keep working during the update.";
+        ? t().shell.update.agentsKeepRunning
+        : t().shell.update.agentsKeepWorking;
 }
 
 /**
@@ -127,19 +128,21 @@ export function SidebarUpdateAction(props: SidebarUpdateActionProps) {
     // a corner of the window does not say what is being installed. Happy's own
     // update is the exception: the window it is named after is the thing the
     // reader is looking at.
-    const subject = props.subject === "happyAgent" ? `Happy Agent ${version}` : version;
-    const actionLabel =
-        props.action === "refresh" ? "Refresh" : props.action === "install" ? "Install" : "Restart";
+    const words = t().shell.update;
+    const subject = props.subject === "happyAgent" ? words.happyAgent({ version }) : version;
+    const action = props.action;
+    const actionLabel = words.action({ action });
     const ready = props.status === "downloaded" && props.onAction !== undefined;
     const state =
         props.status === "downloaded"
-            ? `Ready to ${actionLabel.toLowerCase()}`
+            ? words.readyTo({ action })
             : props.status === "downloading"
-              ? (props.detail ?? "Downloading")
-              : "Available to download";
+              ? (props.detail ?? words.downloading)
+              : words.available;
+    const subjectState = words.subjectState({ subject, state });
     // The trigger is a glyph, so its own name has to carry everything the row
     // used to say out loud.
-    const triggerLabel = ready ? `${actionLabel} ${subject}` : `${subject} — ${state}`;
+    const triggerLabel = ready ? words.actionNamed({ action, subject }) : subjectState;
 
     // eslint-disable-next-line happy-react/no-layout-effect -- an open popover owns a document-level outside-pointer listener and an Escape layer that are attached after commit and completely removed when it closes
     useLayoutEffect(() => {
@@ -185,11 +188,11 @@ export function SidebarUpdateAction(props: SidebarUpdateActionProps) {
                 spoken here, where a state change is announced whether or not the
                 panel is open. */}
             <span aria-live="polite" className="happy-visually-hidden" role="status">
-                {`${subject} — ${state}`}
+                {subjectState}
             </span>
             {open ? (
                 <div
-                    aria-label="Update"
+                    aria-label={words.update}
                     className="happy-sidebar-update__panel"
                     data-happy-desktop-ui="sidebar-update-action-panel"
                     role="dialog"
@@ -207,7 +210,7 @@ export function SidebarUpdateAction(props: SidebarUpdateActionProps) {
                                 className="happy-sidebar-update__eyebrow"
                                 data-happy-desktop-ui="sidebar-update-action-eyebrow"
                             >
-                                Update
+                                {words.update}
                             </span>
                             <span
                                 className="happy-sidebar-update__subject"
@@ -264,7 +267,7 @@ export function SidebarUpdateAction(props: SidebarUpdateActionProps) {
                                 size="small"
                                 variant="primary"
                             >
-                                {applying ? `${actionLabel}ing…` : actionLabel}
+                                {applying ? words.applying({ action }) : actionLabel}
                             </Button>
                         ) : null}
                     </div>
@@ -276,10 +279,6 @@ export function SidebarUpdateAction(props: SidebarUpdateActionProps) {
 
 function motionReduced(): boolean {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function releasesLabel(count: number): string {
-    return count === 1 ? "1 release" : `${count} releases`;
 }
 
 /**
@@ -312,30 +311,34 @@ function UpdateNotes(props: {
             <div className="happy-sidebar-update__notes-clip">
                 <div className="happy-sidebar-update__notes-body">
                     <div className="happy-sidebar-update__notes-head">
-                        <span className="happy-sidebar-update__eyebrow">{"What's new"}</span>
+                        <span className="happy-sidebar-update__eyebrow">
+                            {t().shell.update.whatsNew}
+                        </span>
                         {notes.kind === "list" ? (
                             notes.features.total > 0 && notes.fixes.total > 0 ? (
                                 <span
-                                    aria-label="Kind of change"
+                                    aria-label={t().shell.update.kindOfChange}
                                     className="happy-sidebar-update__tabs"
                                     role="tablist"
                                 >
                                     <NotesTab
                                         count={notes.features.total}
-                                        label="Features"
+                                        label={t().shell.update.features}
                                         onSelect={() => setTab("features")}
                                         selected={selectedTab === "features"}
                                     />
                                     <NotesTab
                                         count={notes.fixes.total}
-                                        label="Fixes"
+                                        label={t().shell.update.fixes}
                                         onSelect={() => setTab("fixes")}
                                         selected={selectedTab === "fixes"}
                                     />
                                 </span>
                             ) : (
                                 <span className="happy-sidebar-update__kind">
-                                    {selectedTab === "features" ? "Features" : "Fixes"}
+                                    {selectedTab === "features"
+                                        ? t().shell.update.features
+                                        : t().shell.update.fixes}
                                     <span className="happy-sidebar-update__tab-count">
                                         {notes[selectedTab].total}
                                     </span>
@@ -362,10 +365,10 @@ function UpdateNotes(props: {
                     ) : (
                         <div className="happy-sidebar-update__notes-overflow">
                             <span className="happy-sidebar-update__notes-headline">
-                                {"We've shipped a ton since you last updated."}
+                                {t().shell.update.shippedATon}
                             </span>
                             <span className="happy-sidebar-update__notes-line">
-                                {`That's ${releasesLabel(notes.releaseCount)}. Too much to list here :D`}
+                                {t().shell.update.tooMuch({ count: notes.releaseCount })}
                             </span>
                             <span className="happy-sidebar-update__notes-line">
                                 <a
@@ -374,7 +377,7 @@ function UpdateNotes(props: {
                                     rel="noreferrer"
                                     target="_blank"
                                 >
-                                    Read the changelog ↗
+                                    {t().shell.update.readChangelog}
                                 </a>
                             </span>
                         </div>
@@ -426,7 +429,9 @@ function NotesContributors(props: {
                         />
                     ))}
                 </span>
-                <span className="happy-sidebar-update__contributors-label">Happy contributors</span>
+                <span className="happy-sidebar-update__contributors-label">
+                    {t().shell.update.contributors}
+                </span>
                 <span className="happy-sidebar-update__tab-count">{contributors.total}</span>
                 <span aria-hidden className="happy-sidebar-update__contributors-chevron">
                     <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
@@ -435,7 +440,7 @@ function NotesContributors(props: {
             {open ? (
                 <div className="happy-sidebar-update__contributors-body">
                     <span className="happy-sidebar-update__notes-line">
-                        Thanks to the people whose reports shaped this update.
+                        {t().shell.update.thanks}
                     </span>
                     <ul className="happy-sidebar-update__contributors-list">
                         {contributors.items.map((person) => (
@@ -473,7 +478,9 @@ function NotesContributors(props: {
                         ))}
                     </ul>
                     {rest > 0 ? (
-                        <span className="happy-sidebar-update__notes-line">{`+${rest} more`}</span>
+                        <span className="happy-sidebar-update__notes-line">
+                            {t().shell.sectionTail.more({ count: rest })}
+                        </span>
                     ) : null}
                 </div>
             ) : null}
@@ -517,14 +524,14 @@ function NotesList(props: {
             </ul>
             {rest > 0 ? (
                 <span className="happy-sidebar-update__notes-line">
-                    {`+${rest} more · `}
+                    {t().shell.update.moreDot({ count: rest })}
                     <a
                         className="happy-sidebar-update__notes-link"
                         href={props.changelogUrl}
                         rel="noreferrer"
                         target="_blank"
                     >
-                        Changelog ↗
+                        {t().shell.update.changelog}
                     </a>
                 </span>
             ) : null}

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import {
     browserFailureDescribe,
@@ -97,7 +98,7 @@ export function WebPreviewPanel(props: WebPreviewPanelProps) {
     const lead = (
         <div className="web-preview-panel__navigation">
             <Button
-                aria-label="Back"
+                aria-label={t().common.action.back}
                 disabled={paused || !view.canGoBack}
                 iconOnly
                 onClick={() => controller?.browserBack()}
@@ -107,7 +108,7 @@ export function WebPreviewPanel(props: WebPreviewPanelProps) {
                 <Ionicon name="arrow-back-outline" size={14} />
             </Button>
             <Button
-                aria-label="Forward"
+                aria-label={t().shell.navigation.forward}
                 disabled={paused || !view.canGoForward}
                 iconOnly
                 onClick={() => controller?.browserForward()}
@@ -117,7 +118,11 @@ export function WebPreviewPanel(props: WebPreviewPanelProps) {
                 <Ionicon name="arrow-forward-outline" size={14} />
             </Button>
             <Button
-                aria-label={view.loading && !paused ? "Stop loading" : "Reload"}
+                aria-label={
+                    view.loading && !paused
+                        ? t().shell.navigation.stopLoading
+                        : t().shell.navigation.reload
+                }
                 disabled={paused}
                 iconOnly
                 onClick={() => {
@@ -134,7 +139,7 @@ export function WebPreviewPanel(props: WebPreviewPanelProps) {
                 />
             </Button>
             <TextField
-                aria-label="Path"
+                aria-label={t().shell.webPreview.path}
                 className="web-preview-panel__address"
                 disabled={paused}
                 fullWidth
@@ -159,7 +164,7 @@ export function WebPreviewPanel(props: WebPreviewPanelProps) {
             <PaneHeader
                 chrome={props.chrome}
                 className="web-preview-panel__bar"
-                label="Web preview"
+                label={t().shell.webPreview.title}
                 lead={lead}
             >
                 <div className="web-preview-panel__content">
@@ -219,7 +224,7 @@ export function WebPreviewPanel(props: WebPreviewPanelProps) {
                         <div className="web-preview-panel__error" role="alert">
                             <EmptyState
                                 action={{
-                                    label: "Try again",
+                                    label: t().common.action.tryAgain,
                                     onClick: () =>
                                         load(webPreviewUrlOf(view.location, props.origin)),
                                 }}

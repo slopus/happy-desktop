@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import {
     type DefaultSuggestionItem,
     LinkToolbarExtension,
@@ -32,44 +33,52 @@ export type DocumentSlashMenuItem = DefaultReactSuggestionItem & { readonly key:
  * The blocks the slash menu offers, in order, under the house's names. Only
  * blocks a Markdown copy of the document can hold are offered.
  */
-const SLASH_BLOCKS: readonly {
+function slashBlocks(): readonly {
     readonly key: string;
     readonly title: string;
     readonly icon: OcticonName;
     readonly aliases: readonly string[];
-}[] = [
-    { key: "paragraph", title: "Text", icon: "typography", aliases: ["paragraph", "p"] },
-    { key: "heading", title: "Heading 1", icon: "heading", aliases: ["h1", "title"] },
-    { key: "heading_2", title: "Heading 2", icon: "heading", aliases: ["h2", "subtitle"] },
-    { key: "heading_3", title: "Heading 3", icon: "heading", aliases: ["h3"] },
-    {
-        key: "bullet_list",
-        title: "Bulleted list",
-        icon: "list-unordered",
-        aliases: ["ul", "bullet", "list"],
-    },
-    {
-        key: "numbered_list",
-        title: "Numbered list",
-        icon: "list-ordered",
-        aliases: ["ol", "numbered", "list"],
-    },
-    {
-        key: "check_list",
-        title: "Checklist",
-        icon: "tasklist",
-        aliases: ["todo", "task", "checkbox"],
-    },
-    { key: "quote", title: "Quote", icon: "quote", aliases: ["blockquote"] },
-    { key: "code_block", title: "Code", icon: "code", aliases: ["code block", "pre"] },
-    { key: "divider", title: "Divider", icon: "horizontal-rule", aliases: ["hr", "rule", "line"] },
-];
+}[] {
+    const words = t().shell.documentEditor.block;
+    return [
+        { key: "paragraph", title: words.text, icon: "typography", aliases: ["paragraph", "p"] },
+        { key: "heading", title: words.heading1, icon: "heading", aliases: ["h1", "title"] },
+        { key: "heading_2", title: words.heading2, icon: "heading", aliases: ["h2", "subtitle"] },
+        { key: "heading_3", title: words.heading3, icon: "heading", aliases: ["h3"] },
+        {
+            key: "bullet_list",
+            title: words.bulletedList,
+            icon: "list-unordered",
+            aliases: ["ul", "bullet", "list"],
+        },
+        {
+            key: "numbered_list",
+            title: words.numberedList,
+            icon: "list-ordered",
+            aliases: ["ol", "numbered", "list"],
+        },
+        {
+            key: "check_list",
+            title: words.checklist,
+            icon: "tasklist",
+            aliases: ["todo", "task", "checkbox"],
+        },
+        { key: "quote", title: words.quote, icon: "quote", aliases: ["blockquote"] },
+        { key: "code_block", title: words.code, icon: "code", aliases: ["code block", "pre"] },
+        {
+            key: "divider",
+            title: words.divider,
+            icon: "horizontal-rule",
+            aliases: ["hr", "rule", "line"],
+        },
+    ];
+}
 
 /** The slash menu's entries, made from BlockNote's own block actions. */
 export function documentSlashMenuItems(
     defaults: readonly DefaultSuggestionItem[],
 ): DocumentSlashMenuItem[] {
-    return SLASH_BLOCKS.flatMap((block) => {
+    return slashBlocks().flatMap((block) => {
         const action = defaults.find((item) => item.key === block.key);
         if (action === undefined) return [];
         return [
@@ -198,19 +207,19 @@ function LinkField(props: {
             }}
         >
             <input
-                aria-label="Link address"
+                aria-label={t().shell.documentEditor.linkAddress}
                 autoFocus
                 className="happy-document-editor__link-field"
                 data-testid="document-editor-link-field"
                 onChange={(event) => setUrl(event.currentTarget.value)}
-                placeholder="Paste or type a link"
+                placeholder={t().shell.documentEditor.linkPlaceholder}
                 spellCheck={false}
                 type="url"
                 value={url}
             />
             <BarButton
                 icon="check"
-                label="Apply link"
+                label={t().shell.documentEditor.applyLink}
                 onPress={() => {
                     const trimmed = url.trim();
                     if (trimmed.length > 0) props.onApply(trimmed);
@@ -222,19 +231,13 @@ function LinkField(props: {
 }
 
 const TEXT_STYLES = [
-    { style: "bold", icon: "bold", label: "Bold", shortcut: commandShortcut("b") },
-    { style: "italic", icon: "italic", label: "Italic", shortcut: commandShortcut("i") },
-    {
-        style: "strike",
-        icon: "strikethrough",
-        label: "Strikethrough",
-        shortcut: commandShortcut("s", { shift: true }),
-    },
-    { style: "code", icon: "code", label: "Code", shortcut: commandShortcut("e") },
+    { style: "bold", icon: "bold", shortcut: commandShortcut("b") },
+    { style: "italic", icon: "italic", shortcut: commandShortcut("i") },
+    { style: "strike", icon: "strikethrough", shortcut: commandShortcut("s", { shift: true }) },
+    { style: "code", icon: "code", shortcut: commandShortcut("e") },
 ] as const satisfies readonly {
     style: string;
     icon: OcticonName;
-    label: string;
     shortcut: KeyboardShortcut;
 }[];
 
@@ -283,7 +286,7 @@ export function DocumentFormattingToolbar() {
                     data-testid={`document-editor-${entry.style}`}
                     icon={entry.icon}
                     key={entry.style}
-                    label={entry.label}
+                    label={t().shell.documentEditor.style[entry.style]}
                     shortcut={entry.shortcut}
                     onPress={() => editor.toggleStyles({ [entry.style]: true })}
                     pressed={state[entry.style]}
@@ -293,7 +296,7 @@ export function DocumentFormattingToolbar() {
             <BarButton
                 data-testid="document-editor-link"
                 icon="link"
-                label="Link"
+                label={t().shell.documentEditor.link}
                 shortcut={LINK_SHORTCUT}
                 onPress={() => setLinking(true)}
                 pressed={state.link.length > 0}
@@ -357,7 +360,7 @@ export function DocumentLinkToolbar(props: LinkToolbarProps) {
             </a>
             <BarButton
                 icon="link-external"
-                label="Open link"
+                label={t().shell.documentEditor.openLink}
                 onPress={() => {
                     linkOpen(props.url);
                     props.setToolbarOpen?.(false);
@@ -365,7 +368,7 @@ export function DocumentLinkToolbar(props: LinkToolbarProps) {
             />
             <BarButton
                 icon="pencil"
-                label="Edit link"
+                label={t().shell.documentEditor.editLink}
                 onPress={() => {
                     props.setToolbarPositionFrozen?.(true);
                     setEditing(true);
@@ -373,7 +376,7 @@ export function DocumentLinkToolbar(props: LinkToolbarProps) {
             />
             <BarButton
                 icon="x"
-                label="Remove link"
+                label={t().shell.documentEditor.removeLink}
                 onPress={() => {
                     links.deleteLink(props.range.from);
                     props.setToolbarOpen?.(false);
@@ -409,7 +412,7 @@ export function DocumentSideMenu() {
             data-happy-desktop-ui="document-editor-side-menu"
         >
             <button
-                aria-label="Add a block"
+                aria-label={t().shell.documentEditor.addBlock}
                 className="happy-document-editor__side-button"
                 data-testid="document-editor-add-block"
                 onClick={add}
@@ -418,7 +421,7 @@ export function DocumentSideMenu() {
                 <Octicon name="plus" size={16} />
             </button>
             <button
-                aria-label="Drag to move"
+                aria-label={t().shell.documentEditor.dragToMove}
                 className="happy-document-editor__side-button"
                 data-testid="document-editor-drag-block"
                 draggable

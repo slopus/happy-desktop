@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type {
     HappyAgentDeviceBridgeCapability,
@@ -25,13 +26,16 @@ export type HappyAgentDevicesPanelProps = {
     style?: CSSProperties;
 };
 
-const STATUS_LABELS: Record<HappyAgentDeviceBridgeItem["status"], string> = {
-    connecting: "Connecting…",
-    open: "Open",
-    reconnecting: "Reconnecting…",
-    failed: "Stopped",
-    closing: "Closing…",
-};
+function statusLabels(): Record<HappyAgentDeviceBridgeItem["status"], string> {
+    const words = t().shell.devices.status;
+    return {
+        connecting: words.connecting,
+        open: words.open,
+        reconnecting: words.reconnecting,
+        failed: words.stopped,
+        closing: words.closing,
+    };
+}
 
 /** A typed port, or the port it defaults to when left empty. */
 function portRead(text: string, fallback?: number): number {
@@ -61,7 +65,7 @@ function Capability(props: { label: string; capability: HappyAgentDeviceBridgeCa
                 )}
             </span>
             <span className="happy-visually-hidden">
-                {available ? "Available" : "Not available"}
+                {available ? t().shell.devices.available : t().shell.devices.notAvailable}
             </span>
         </li>
     );
@@ -122,7 +126,8 @@ function bridgeRow(
     onClose: (id: string) => void,
     actionable: boolean,
 ): ReactNode {
-    const status = STATUS_LABELS[bridge.status];
+    const words = t().shell.devices;
+    const status = statusLabels()[bridge.status];
     const close = (
         <Button
             disabled={!actionable || bridge.status === "closing"}
@@ -131,16 +136,19 @@ function bridgeRow(
             size="small"
             variant="ghost"
         >
-            Close
+            {t().common.action.close}
         </Button>
     );
-    const elsewhere = bridge.heldHere ? [] : ["From another device"];
+    const elsewhere = bridge.heldHere ? [] : [words.fromAnotherDevice];
     if (bridge.kind === "usb") {
         const held =
             bridge.heldInterfaces.length === 0
                 ? []
                 : [
-                      `This computer kept interface${bridge.heldInterfaces.length === 1 ? "" : "s"} ${bridge.heldInterfaces.join(", ")}`,
+                      words.keptInterfaces({
+                          count: bridge.heldInterfaces.length,
+                          interfaces: bridge.heldInterfaces.join(", "),
+                      }),
                   ];
         return (
             <Row
@@ -155,20 +163,21 @@ function bridgeRow(
         );
     }
     const connections =
-        bridge.connections === null
-            ? []
-            : [`${String(bridge.connections)} connection${bridge.connections === 1 ? "" : "s"}`];
+        bridge.connections === null ? [] : [words.connections({ count: bridge.connections })];
     if (bridge.kind === "workspaceToLocal") {
         const workspacePort = bridge.workspacePort === null ? "…" : String(bridge.workspacePort);
         // Where another device sends it is that device's to know.
-        const local = bridge.localPort === null ? "" : ` → Computer :${String(bridge.localPort)}`;
+        const local =
+            bridge.localPort === null
+                ? ""
+                : ` → ${words.computerPort({ port: String(bridge.localPort) })}`;
         return (
             <Row
                 detail={[status, ...connections, ...elsewhere]}
                 error={bridge.error}
                 icon="arrow-back-outline"
                 key={bridge.id}
-                title={`Workspace :${workspacePort}${local}`}
+                title={`${words.workspacePort({ port: workspacePort })}${local}`}
                 tone={bridge.status === "failed" ? "failed" : undefined}
                 trailing={close}
             />
@@ -180,7 +189,7 @@ function bridgeRow(
             error={bridge.error}
             icon="arrow-forward-outline"
             key={bridge.id}
-            title={`Computer :${String(bridge.localPort)} → Workspace :${String(bridge.workspacePort)}`}
+            title={`${words.computerPort({ port: String(bridge.localPort) })} → ${words.workspacePort({ port: String(bridge.workspacePort) })}`}
             tone={bridge.status === "failed" ? "failed" : undefined}
             trailing={close}
         />
@@ -227,7 +236,7 @@ function PortForm(props: {
                     label={props.secondLabel}
                     onSubmit={submit}
                     onValueChange={setSecond}
-                    placeholder="Same"
+                    placeholder={t().shell.devices.same}
                     size="small"
                     value={second}
                 />
@@ -238,7 +247,7 @@ function PortForm(props: {
                     size="small"
                     variant="secondary"
                 >
-                    Forward
+                    {t().shell.devices.forward}
                 </Button>
             </div>
             {props.error ? (
@@ -287,7 +296,9 @@ export function HappyAgentDevicesPanel(props: HappyAgentDevicesPanelProps) {
                 title={device.name}
                 trailing={
                     attached ? (
-                        <span className="happy-agent-devices__detail">Attached</span>
+                        <span className="happy-agent-devices__detail">
+                            {t().shell.devices.attached}
+                        </span>
                     ) : (
                         <Button
                             disabled={!actionable || capability?.available !== true}
@@ -296,7 +307,7 @@ export function HappyAgentDevicesPanel(props: HappyAgentDevicesPanelProps) {
                             size="small"
                             variant="secondary"
                         >
-                            Attach
+                            {t().shell.devices.attach}
                         </Button>
                     )
                 }
@@ -304,10 +315,7 @@ export function HappyAgentDevicesPanel(props: HappyAgentDevicesPanelProps) {
         );
     };
     const usbList = (bluetooth: boolean, empty: string): ReactNode => {
-        if (!usb)
-            return (
-                <p className="happy-agent-devices__note">Looking for devices on this computer…</p>
-            );
+        if (!usb) return <p className="happy-agent-devices__note">{t().shell.devices.looking}</p>;
         if (!usb.available) return <p className="happy-agent-devices__note">{usb.reason}</p>;
         const listed = usb.devices.filter((device) => device.bluetooth === bluetooth);
         if (listed.length === 0) return <p className="happy-agent-devices__note">{empty}</p>;
@@ -317,15 +325,12 @@ export function HappyAgentDevicesPanel(props: HappyAgentDevicesPanelProps) {
     const content = (
         <div className="happy-agent-devices" data-happy-desktop-ui="happy-agent-devices-panel">
             {devices.support === "unsupported" ? (
-                <p className="happy-agent-devices__note">
-                    The Happy Agent this workspace runs on cannot bridge devices or ports. Updating
-                    it adds them.
-                </p>
+                <p className="happy-agent-devices__note">{t().shell.devices.unsupported}</p>
             ) : (
                 <>
                     {devices.host.status === "appOutdated" ? (
                         <p className="happy-agent-devices__banner" role="status">
-                            Update Happy to attach devices and forward ports.
+                            {t().shell.devices.appOutdated}
                         </p>
                     ) : devices.host.status === "error" ? (
                         <p className="happy-agent-devices__error" role="status">
@@ -337,26 +342,29 @@ export function HappyAgentDevicesPanel(props: HappyAgentDevicesPanelProps) {
                             {devices.error}
                         </p>
                     ) : null}
-                    <Section title="What the workspace can use">
+                    <Section title={t().shell.devices.capabilities}>
                         {capabilities ? (
                             <ul className="happy-agent-devices__list">
-                                <Capability capability={capabilities.usb} label="USB devices" />
+                                <Capability
+                                    capability={capabilities.usb}
+                                    label={t().shell.devices.usbDevices}
+                                />
                                 <Capability
                                     capability={capabilities.bluetooth}
-                                    label="Bluetooth adapters"
+                                    label={t().shell.devices.bluetoothAdapters}
                                 />
                                 <Capability
                                     capability={capabilities.workspaceToLocal}
-                                    label="The workspace can reach this computer"
+                                    label={t().shell.devices.workspaceReachesComputer}
                                 />
                                 <Capability
                                     capability={capabilities.localToWorkspace}
-                                    label="This computer can reach the workspace"
+                                    label={t().shell.devices.computerReachesWorkspace}
                                 />
                             </ul>
                         ) : (
                             <p className="happy-agent-devices__note">
-                                Checking the workspace’s machine…
+                                {t().shell.devices.checking}
                             </p>
                         )}
                     </Section>
@@ -364,57 +372,62 @@ export function HappyAgentDevicesPanel(props: HappyAgentDevicesPanelProps) {
                     this computer, so only what Happy Agent itself knows is shown. */}
                     {devices.host.status === "appOutdated" ? null : (
                         <>
-                            <Section title="USB devices">
-                                {usbList(false, "No USB devices are plugged into this computer.")}
+                            <Section title={t().shell.devices.usbDevices}>
+                                {usbList(false, t().shell.devices.noUsbDevices)}
                             </Section>
                             <Section
-                                note="An attached adapter becomes the workspace’s own Bluetooth controller. A spare USB adapter works best: this computer keeps the one it is using."
-                                title="Bluetooth adapters"
+                                note={t().shell.devices.bluetoothNote}
+                                title={t().shell.devices.bluetoothAdapters}
                             >
-                                {usbList(
-                                    true,
-                                    "No USB Bluetooth adapters are plugged into this computer.",
-                                )}
+                                {usbList(true, t().shell.devices.noBluetoothAdapters)}
                             </Section>
-                            <Section title="Workspace to this computer">
+                            <Section title={t().shell.devices.workspaceToComputer}>
                                 <PortForm
                                     description={(local, workspace) =>
-                                        `Programs in the workspace connect to 127.0.0.1:${workspace} and reach localhost:${local} on this computer.`
+                                        t().shell.devices.workspaceToComputerNote({
+                                            workspace,
+                                            local,
+                                        })
                                     }
                                     disabled={
                                         !actionable ||
                                         capabilities?.workspaceToLocal.available !== true
                                     }
                                     error={devices.workspaceToLocal.error}
-                                    firstLabel="This computer"
+                                    firstLabel={t().shell.devices.thisComputer}
                                     id="happy-agent-devices-workspace-to-local"
                                     onSubmit={props.onWorkspaceToLocalOpen}
                                     pending={devices.workspaceToLocal.pending}
-                                    secondLabel="Workspace"
+                                    secondLabel={t().shell.devices.workspace}
                                 />
                             </Section>
-                            <Section title="This computer to the workspace">
+                            <Section title={t().shell.devices.computerToWorkspace}>
                                 <PortForm
                                     description={(workspace, local) =>
-                                        `Open localhost:${local} on this computer to reach port ${workspace} in the workspace.`
+                                        t().shell.devices.computerToWorkspaceNote({
+                                            workspace,
+                                            local,
+                                        })
                                     }
                                     disabled={
                                         !actionable ||
                                         capabilities?.localToWorkspace.available !== true
                                     }
                                     error={devices.localToWorkspace.error}
-                                    firstLabel="Workspace"
+                                    firstLabel={t().shell.devices.workspace}
                                     id="happy-agent-devices-local-to-workspace"
                                     onSubmit={props.onLocalToWorkspaceOpen}
                                     pending={devices.localToWorkspace.pending}
-                                    secondLabel="This computer"
+                                    secondLabel={t().shell.devices.thisComputer}
                                 />
                             </Section>
                         </>
                     )}
-                    <Section title="Open">
+                    <Section title={t().shell.devices.open}>
                         {devices.bridges.length === 0 ? (
-                            <p className="happy-agent-devices__note">Nothing is bridged yet.</p>
+                            <p className="happy-agent-devices__note">
+                                {t().shell.devices.nothingBridged}
+                            </p>
                         ) : (
                             <ul className="happy-agent-devices__list">
                                 {devices.bridges.map((bridge) =>

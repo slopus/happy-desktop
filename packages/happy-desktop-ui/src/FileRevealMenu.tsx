@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useContext, useState, type MouseEvent, type ReactNode } from "react";
 import { ContextMenu } from "./ContextMenu";
 import { FILE_SAVE_MENU_ITEM } from "./FileMenu";
@@ -47,12 +48,17 @@ export function useFileRevealMenu(
                                   {
                                       kind: "item",
                                       id: REVEAL,
-                                      label: "Show in Finder",
+                                      label: t().shell.fileView.showInFinder,
                                       icon: "folder-open",
                                   } as const,
                               ]),
                         ...(saveFile === undefined ? [] : [FILE_SAVE_MENU_ITEM]),
-                        { kind: "item", id: PATH_COPY, label: "Copy path", icon: "copy" },
+                        {
+                            kind: "item",
+                            id: PATH_COPY,
+                            label: t().shell.fileView.copyPath,
+                            icon: "copy",
+                        },
                     ]}
                     onClose={() => setMenuAt(undefined)}
                     onSelect={(id) => {

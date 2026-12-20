@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { type CSSProperties, type ReactNode } from "react";
 
 export type SpinnerVariant =
@@ -197,7 +198,7 @@ export function Spinner(props: SpinnerProps) {
     const offset = paused ? (index + 0.75) / frames : 0;
     return (
         <span
-            aria-label={props.label ?? "Loading"}
+            aria-label={props.label ?? t().shell.loading}
             className={["happy-spinner", props.className].filter(Boolean).join(" ")}
             data-frame={paused ? index : undefined}
             data-happy-desktop-ui="spinner"

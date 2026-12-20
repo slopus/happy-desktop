@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { partitionComponentProps } from "./componentProps";
 import { EmptyState } from "./EmptyState";
@@ -95,10 +96,10 @@ export function HtmlPreviewFrame(props: HtmlPreviewFrameProps) {
                 <HtmlPreviewError failure={{ kind: "unsupported" }} />
             ) : local.source === undefined ? (
                 <EmptyState
-                    description="Happy is resolving where this document is served from."
+                    description={t().shell.htmlPreview.resolving}
                     icon="globe"
                     size="panel"
-                    title="Preparing the page…"
+                    title={t().shell.htmlPreview.preparing}
                 />
             ) : (
                 /* A new address is a new page: its guest, and any failure the

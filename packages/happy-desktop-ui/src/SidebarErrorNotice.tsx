@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Button } from "./Button";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
@@ -31,7 +32,7 @@ export function SidebarErrorNotice(props: SidebarErrorNoticeProps) {
                 <span className="happy-sidebar-error-notice__text">{props.message}</span>
             </span>
             <Button
-                aria-label="Dismiss"
+                aria-label={t().common.action.dismiss}
                 icon="close"
                 iconOnly
                 onClick={props.onDismiss}

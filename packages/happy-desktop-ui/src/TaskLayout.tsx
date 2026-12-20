@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
     Activity,
@@ -353,7 +354,7 @@ function sizeText(size: TaskLayoutSplitSize): string {
         case "fixed":
             return `${String(size.side)} px`;
         case "sidebar":
-            return "sync";
+            return t().shell.taskLayout.syncGuide;
     }
 }
 
@@ -669,8 +670,10 @@ export function TaskLayout(props: TaskLayoutProps) {
         );
     };
     const shut = collapsed || !split;
-    const toggleLabel = shut ? "Show side pane" : "Hide side pane";
-    const addLabel = "Add to the side";
+    const toggleLabel = shut
+        ? t().shell.taskLayout.showSidePane
+        : t().shell.taskLayout.hideSidePane;
+    const addLabel = t().shell.taskLayout.addToSide;
     // Main's trailing top corner, outside the side pane: one node in one
     // place in the tree whether the side pane is open, folded, or absent, so
     // pressing the toggle keeps focus on it. It is laid over the layout, not
@@ -682,7 +685,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         pill === undefined ? (
             children
         ) : (
-            <HeaderPill appearance={pill} label="Side pane">
+            <HeaderPill appearance={pill} label={t().shell.taskLayout.sidePane}>
                 {children}
             </HeaderPill>
         );
@@ -842,7 +845,7 @@ export function TaskLayout(props: TaskLayoutProps) {
             </div>
             {split && !collapsed && !takeover ? (
                 <div
-                    aria-label="Resize panes"
+                    aria-label={t().shell.taskLayout.resizePanes}
                     aria-orientation="vertical"
                     aria-valuetext={sizeText(size)}
                     className="happy-task-layout__divider"
@@ -988,7 +991,9 @@ export function TaskLayout(props: TaskLayoutProps) {
                                 left: `calc(100% - ${DIVIDER_CSS} - ${String(dragRoom.sidebar)}px)`,
                             }}
                         >
-                            <span className="happy-task-layout__guide-label">sync</span>
+                            <span className="happy-task-layout__guide-label">
+                                {t().shell.taskLayout.syncGuide}
+                            </span>
                             <span className="happy-task-layout__guide-tick" />
                         </span>
                     ) : null}

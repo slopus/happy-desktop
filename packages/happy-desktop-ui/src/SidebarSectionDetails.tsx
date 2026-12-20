@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 export type SidebarSectionContextProps = { text: string; reserveTwoLines?: boolean };
 
 /** Plain, non-interactive section context, capped at two wrapped text lines. */
@@ -29,13 +30,22 @@ export function SidebarSectionTail(props: SidebarSectionTailProps) {
     return (
         <button
             aria-expanded={props.expanded}
-            aria-label={`${props.expanded ? "Show less in" : `Show ${props.hiddenCount} more in`} ${props.sectionLabel}`}
+            aria-label={
+                props.expanded
+                    ? t().shell.sectionTail.showLessIn({ section: props.sectionLabel })
+                    : t().shell.sectionTail.showMoreIn({
+                          count: props.hiddenCount,
+                          section: props.sectionLabel,
+                      })
+            }
             className="happy-sidebar__section-tail"
             data-happy-desktop-ui="sidebar-section-tail"
             onClick={props.onToggle}
             type="button"
         >
-            {props.expanded ? "show less" : `+${props.hiddenCount} more`}
+            {props.expanded
+                ? t().shell.sectionTail.showLess
+                : t().shell.sectionTail.more({ count: props.hiddenCount })}
         </button>
     );
 }

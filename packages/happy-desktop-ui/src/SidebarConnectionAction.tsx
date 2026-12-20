@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -21,12 +22,12 @@ export function SidebarConnectionAction(props: SidebarConnectionActionProps) {
     const status = props.outage?.status ?? "connected";
     const label =
         status === "connected"
-            ? "Connected"
+            ? t().shell.connectionAction.connected
             : status === "failed"
-              ? "Restart failed"
+              ? t().shell.connectionAction.restartFailed
               : status === "reconnecting"
-                ? "Reconnecting…"
-                : "Restarting…";
+                ? t().shell.connectionAction.reconnecting
+                : t().shell.connectionAction.restarting;
     // eslint-disable-next-line happy-react/no-layout-effect -- the open popover owns a document-level outside-pointer listener and an Escape layer, with complete cleanup
     useLayoutEffect(() => {
         if (!open) return;
@@ -72,7 +73,7 @@ export function SidebarConnectionAction(props: SidebarConnectionActionProps) {
             </span>
             {open ? (
                 <div
-                    aria-label={`${props.location} connection`}
+                    aria-label={t().shell.connectionAction.panelLabel({ location: props.location })}
                     className="happy-sidebar-update__panel happy-sidebar-connection-action__panel"
                     role="dialog"
                 >
@@ -81,8 +82,7 @@ export function SidebarConnectionAction(props: SidebarConnectionActionProps) {
                             {props.location}
                         </span>
                         <span className="happy-sidebar-update__assurance happy-sidebar-connection-action__explanation">
-                            {props.outage?.explanation ??
-                                "Your agent is back. You can continue where you left off."}
+                            {props.outage?.explanation ?? t().shell.connectionAction.back}
                         </span>
                         <div className="happy-sidebar-connection-action__bottom">
                             <span className="happy-sidebar-update__state">{label}</span>
