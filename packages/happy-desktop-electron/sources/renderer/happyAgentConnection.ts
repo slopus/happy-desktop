@@ -265,6 +265,8 @@ export interface HappyAgentSession {
     readonly automata: () => import("happy-desktop-state").HappyAgentAutomata | undefined;
     /** The team's memory, read only, on Happy Cloud; undefined elsewhere. */
     readonly teamMemory: () => import("happy-desktop-state").HappyAgentMemory | undefined;
+    /** The server's widgets, on Happy Cloud; undefined elsewhere. */
+    readonly widgets: () => import("happy-desktop-state").HappyAgentWidgets | undefined;
     readonly conversationReads: () =>
         | import("happy-desktop-state").HappyAgentConversationReadsStore
         | undefined;
@@ -1202,6 +1204,7 @@ export function happyAgentConnectionOpen(input: {
                     previews: () => client.previews(),
                     automata: () => client.automata(),
                     teamMemory: () => client.teamMemory(),
+                    widgets: () => client.widgets(),
                     conversationReads: () => client.conversationReads(),
                     messageWindowSupported: () => client.messageWindowSupported(),
                     reactionsSupported: () => client.reactionsSupported(),
