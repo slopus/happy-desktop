@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -88,10 +89,13 @@ interface VersionLine {
     };
 }
 
-const channelSegments = [
-    { value: "stable", label: "Stable" },
-    { value: "preview", label: "Preview" },
-];
+function channelSegments() {
+    const words = t().settingsGeneral.versions;
+    return [
+        { value: "stable", label: words.stable },
+        { value: "preview", label: words.preview },
+    ];
+}
 
 /**
  * Versions and updates, in one shape for everything: the parts of this app
@@ -107,6 +111,7 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
     const computerAgent = props.agent !== undefined && props.agentElsewhere === true;
     const serverShown = serverAgent || props.cluster !== undefined;
     const agent = props.agent;
+    const words = t().settingsGeneral.versions;
     const agentRow = agent ? (
         <VersionRow
             line={agentLine(props)}
@@ -114,13 +119,15 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
             picker={
                 agent.managed && props.onAgentVersionSelect ? (
                     <Select
-                        aria-label="Happy Agent version"
+                        aria-label={words.agentVersion}
                         disabled={agent.operation !== "idle" || agent.versions.length === 0}
                         id="happy-agent-settings-agent-version"
                         onValueChange={props.onAgentVersionSelect}
                         options={agentVersionOptions(agent.versions, agent.availableVersion)}
                         placeholder={
-                            agent.installedVersion ? `v${agent.installedVersion}` : "Not installed"
+                            agent.installedVersion
+                                ? `v${agent.installedVersion}`
+                                : words.notInstalled
                         }
                         size="small"
                         value={agent.installedVersion}
@@ -128,54 +135,60 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
                     />
                 ) : undefined
             }
-            scope="This computer"
-            version={agent.managed ? agent.installedVersion : (agent.runningVersion ?? "External")}
+            scope={words.thisComputer}
+            version={
+                agent.managed ? agent.installedVersion : (agent.runningVersion ?? words.external)
+            }
         />
     ) : null;
     return (
-        <HappyAgentSettingsSection title="Versions">
+        <HappyAgentSettingsSection title={words.title}>
             {onPreviewUpdatesChange ? (
                 <Box className="happy-agent-versions__channel">
                     <Box className="happy-agent-versions__channel-text">
-                        <span className="happy-agent-versions__channel-label">Release channel</span>
+                        <span className="happy-agent-versions__channel-label">{words.channel}</span>
                         <span className="happy-agent-versions__channel-description">
-                            Preview also offers pre-release builds of the native app and Happy
-                            Agent. Switching to Stable never downgrades: you keep what you run until
-                            a newer stable release.
+                            {words.channelDescription}
                         </span>
                     </Box>
                     <SegmentedControl
                         onChange={(value) => onPreviewUpdatesChange(value === "preview")}
-                        segments={channelSegments}
+                        segments={channelSegments()}
                         size="small"
                         value={props.previewUpdatesEnabled === true ? "preview" : "stable"}
                     />
                 </Box>
             ) : null}
             {appShown ? (
-                <Box className="happy-agent-versions__group-label">
-                    This app · shared across all servers
-                </Box>
+                <Box className="happy-agent-versions__group-label">{words.thisApp}</Box>
             ) : null}
             {props.renderer ? (
                 <VersionRow
-                    line={componentLine(props.renderer.status, "Reload", props.onRendererReload)}
-                    name="Renderer"
-                    scope="All servers"
+                    line={componentLine(
+                        props.renderer.status,
+                        words.reload,
+                        props.onRendererReload,
+                    )}
+                    name={words.renderer}
+                    scope={words.allServers}
                     version={props.renderer.version}
                 />
             ) : null}
             {props.native ? (
                 <VersionRow
-                    line={componentLine(props.native.status, "Restart app", props.onNativeRestart)}
-                    name="Native app"
-                    scope="All servers"
+                    line={componentLine(
+                        props.native.status,
+                        words.restartApp,
+                        props.onNativeRestart,
+                    )}
+                    name={words.nativeApp}
+                    scope={words.allServers}
                     version={props.native.version}
                 />
             ) : null}
             {serverShown ? (
                 <Box className="happy-agent-versions__group-label">
-                    This server · {props.serverLabel}
+                    {words.thisServer({ server: props.serverLabel })}
                 </Box>
             ) : null}
             {serverAgent ? agentRow : null}
@@ -183,15 +196,15 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
                 <VersionRow
                     line={{
                         tone: "current",
-                        text: "Managed by the server. Updates roll out on their own.",
+                        text: words.managedByServer,
                     }}
-                    name="Cluster"
-                    scope="This server"
+                    name={words.cluster}
+                    scope={words.thisServerScope}
                     version={props.cluster.version}
                 />
             ) : null}
             {computerAgent ? (
-                <Box className="happy-agent-versions__group-label">This computer</Box>
+                <Box className="happy-agent-versions__group-label">{words.thisComputer}</Box>
             ) : null}
             {computerAgent ? agentRow : null}
         </HappyAgentSettingsSection>
@@ -277,51 +290,54 @@ function componentLine(
     actionLabel: string,
     onAction: (() => void) | undefined,
 ): VersionLine {
+    const words = t().settingsGeneral.versions;
     switch (status.type) {
         case "current":
-            return { tone: "current", text: "Up to date" };
+            return { tone: "current", text: words.upToDate };
         case "checking":
-            return { tone: "busy", text: "Checking for updates…" };
+            return { tone: "busy", text: words.checking };
         case "downloading":
             return {
                 tone: "busy",
-                text: status.version ? `Downloading v${status.version}…` : "Downloading…",
+                text: status.version
+                    ? words.downloadingVersion({ version: status.version })
+                    : words.downloading,
                 progress: status.fraction ?? null,
             };
         case "ready":
             return {
                 tone: "ready",
-                text: `v${status.version} is ready`,
+                text: words.ready({ version: status.version }),
                 ...(onAction
                     ? { action: { label: actionLabel, onClick: onAction, variant: "primary" } }
                     : {}),
             };
         case "failed":
-            return { tone: "failed", text: `${status.message} Retrying on its own.` };
+            return { tone: "failed", text: words.failed({ message: status.message }) };
     }
 }
 
 function agentLine(props: HappyAgentVersionsSettingsProps): VersionLine {
     const agent = props.agent!;
+    const words = t().settingsGeneral.versions;
     const restart =
         props.onAgentRestart && agent.runtime === "ready"
             ? {
-                  label: "Restart",
+                  label: words.restart,
                   onClick: props.onAgentRestart,
                   variant: "ghost" as const,
                   disabled: agent.operation !== "idle",
               }
             : undefined;
-    if (!agent.managed) return { tone: "quiet", text: "Supplied by a development environment." };
-    if (agent.operation === "upgrading")
-        return { tone: "busy", text: "Restarting · running work finishes first…" };
-    if (agent.operation === "checking") return { tone: "busy", text: "Checking for updates…" };
+    if (!agent.managed) return { tone: "quiet", text: words.development };
+    if (agent.operation === "upgrading") return { tone: "busy", text: words.restarting };
+    if (agent.operation === "checking") return { tone: "busy", text: words.checking };
     if (agent.operation === "downloading")
         return {
             tone: "busy",
             text: agent.availableVersion
-                ? `Downloading v${agent.availableVersion}…`
-                : "Downloading…",
+                ? words.downloadingVersion({ version: agent.availableVersion })
+                : words.downloading,
             progress: null,
         };
     if (agent.error)
@@ -331,7 +347,7 @@ function agentLine(props: HappyAgentVersionsSettingsProps): VersionLine {
             ...(props.onAgentCheck
                 ? {
                       action: {
-                          label: "Try again",
+                          label: t().common.action.tryAgain,
                           onClick: props.onAgentCheck,
                           variant: "secondary",
                       },
@@ -341,23 +357,23 @@ function agentLine(props: HappyAgentVersionsSettingsProps): VersionLine {
     if (agent.readyVersion && agent.updateAvailable && props.onAgentUpgrade)
         return {
             tone: "ready",
-            text: `v${agent.readyVersion} is ready · running work finishes first`,
-            action: { label: "Install", onClick: props.onAgentUpgrade, variant: "primary" },
+            text: words.readyInstall({ version: agent.readyVersion }),
+            action: { label: words.install, onClick: props.onAgentUpgrade, variant: "primary" },
         };
-    if (agent.runtime === "starting") return { tone: "busy", text: "Starting…" };
+    if (agent.runtime === "starting") return { tone: "busy", text: words.starting };
     if (agent.runtime === "stopped")
         return {
             tone: "failed",
-            text: agent.installedVersion ? "Not running" : "Not installed yet",
+            text: agent.installedVersion ? words.notRunning : words.notInstalledYet,
         };
     return {
         tone: "current",
         text:
             agent.runningVersion && agent.runningVersion !== agent.installedVersion
-                ? `Running v${agent.runningVersion}`
+                ? words.runningVersion({ version: agent.runningVersion })
                 : agent.updateAvailable && agent.availableVersion
-                  ? `v${agent.availableVersion} is available`
-                  : "Running · up to date",
+                  ? words.available({ version: agent.availableVersion })
+                  : words.runningUpToDate,
         ...(restart ? { action: restart } : {}),
     };
 }
@@ -371,11 +387,12 @@ function agentVersionOptions(
     versions: HappyAgentVersionsAgent["versions"],
     latestVersion: string | undefined,
 ): SelectOption[] {
+    const words = t().settingsGeneral.versions;
     return versions.map((entry) => {
         const notes = [
-            entry.version === latestVersion ? "Latest" : undefined,
-            entry.prerelease ? "Pre-release" : undefined,
-            entry.downloaded ? "Downloaded" : undefined,
+            entry.version === latestVersion ? words.latest : undefined,
+            entry.prerelease ? words.prerelease : undefined,
+            entry.downloaded ? words.downloaded : undefined,
         ].filter((note) => note !== undefined);
         return {
             label:

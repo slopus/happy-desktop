@@ -4,6 +4,7 @@ import {
     type HappyAgentMemberActivity,
     type HappyAgentMemberActivityDay,
 } from "happy-desktop-state";
+import { formatCompactNumber, formatDate, formatNumber, t } from "happy-desktop-i18n";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
@@ -53,26 +54,32 @@ export interface HappyAgentTeamActivitySettingsProps {
     readonly tooltipOpenDate?: string;
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-const METRICS = [
-    { id: "messages", label: "Messages" },
-    { id: "tokens", label: "Tokens" },
-] as const satisfies readonly { id: HappyAgentTeamActivityMetric; label: string }[];
+/** The week's days, Monday first, as the language shortens them; 2024-01-01 was a Monday. */
+function weekdays(): readonly string[] {
+    return Array.from({ length: 7 }, (_, index) =>
+        formatDate(Date.UTC(2024, 0, 1 + index), { weekday: "short", timeZone: "UTC" }),
+    );
+}
 
-const NUMBER = new Intl.NumberFormat("en-US");
-const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const DAY_TEXT = new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-});
-const SHORT_DAY_TEXT = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-});
-const MONTH_TEXT = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
+function metrics(): readonly { id: HappyAgentTeamActivityMetric; label: string }[] {
+    const words = t().settingsGeneral.teamActivity;
+    return [
+        { id: "messages", label: words.messages },
+        { id: "tokens", label: words.tokens },
+    ];
+}
+
+function dayText(date: Date): string {
+    return formatDate(date, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function shortDayText(date: Date): string {
+    return formatDate(date, { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function monthText(date: Date): string {
+    return formatDate(date, { month: "long", timeZone: "UTC" });
+}
 
 /**
  * Settings › Usage: what the team did with agents, day by day, laid out as a
@@ -101,8 +108,9 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
     );
     const [vendorId, setVendorId] = useState(props.defaultVendorId);
     const members = props.members;
+    const words = t().settingsGeneral.teamActivity;
     const error = props.error ? (
-        <Banner tone="danger" title="Usage unavailable">
+        <Banner tone="danger" title={words.unavailable}>
             {props.error}
         </Banner>
     ) : null;
@@ -111,13 +119,9 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
             error ?? (
                 <EmptyState
                     animation={props.loading ? "snail" : undefined}
-                    description={
-                        props.loading
-                            ? "Reading what the team has been doing."
-                            : "Each day someone on the team talks to an agent fills in here."
-                    }
+                    description={props.loading ? words.loadingDescription : words.emptyDescription}
                     icon={props.loading ? "clock" : "pulse"}
-                    title={props.loading ? "Loading activity…" : "No activity yet"}
+                    title={props.loading ? words.loading : words.empty}
                 />
             )
         );
@@ -158,9 +162,11 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                     splits.set(day.date, split);
                 }
     const format = (amount: number) =>
-        metric === "tokens" ? COMPACT.format(amount) : NUMBER.format(amount);
+        metric === "tokens" ? formatCompactNumber(amount) : formatNumber(amount);
     const unit = (amount: number) =>
-        `${format(amount)} ${metric === "tokens" ? (amount === 1 ? "token" : "tokens") : amount === 1 ? "message" : "messages"}`;
+        metric === "tokens"
+            ? words.tokenCount({ count: amount, amount: format(amount) })
+            : words.messageCount({ count: amount, amount: format(amount) });
     const thisMonth = `${today.slice(0, 8)}01`;
     const lastMonth = `${dateAdd(thisMonth, -1).slice(0, 8)}01`;
     const monday = dateAdd(today, -weekdayOf(today));
@@ -173,37 +179,47 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
     const level = shades.level;
     const tip = (date: string): DayTip => {
         const amount = value(date);
-        const label = `${DAY_TEXT.format(dayOf(date))} · ${amount > 0 ? unit(amount) : "No activity"}`;
+        const label = words.dayTip({
+            day: dayText(dayOf(date)),
+            amount: amount > 0 ? unit(amount) : words.noActivity,
+        });
         const parts = [
             ...vendors.map((entry) => ({
                 name: entry.name,
                 amount: splits.get(date)?.get(entry.id) ?? 0,
             })),
             {
-                name: "Other",
+                name: words.other,
                 amount: splits.get(date)?.get(HAPPY_AGENT_MEMBER_ACTIVITY_UNKNOWN_VENDOR) ?? 0,
             },
         ].filter((part) => part.amount > 0);
         return parts.length > 1
             ? {
                   label,
-                  detail: parts.map((part) => `${part.name} ${format(part.amount)}`).join(" · "),
+                  detail: parts
+                      .map((part) =>
+                          words.vendorAmount({ vendor: part.name, amount: format(part.amount) }),
+                      )
+                      .join(" · "),
               }
             : { label };
     };
     const stats = [
-        { label: "Today", value: format(value(today)) },
+        { label: t().common.word.today, value: format(value(today)) },
         {
-            label: "This week",
+            label: words.thisWeek,
             value: format(daysBetween(monday, today).reduce((sum, date) => sum + value(date), 0)),
         },
         {
-            label: "Active days",
-            value: `${NUMBER.format(monthSoFar.filter((date) => value(date) > 0).length)} of ${NUMBER.format(monthSoFar.length)}`,
+            label: words.activeDays,
+            value: words.ofTotal({
+                count: monthSoFar.filter((date) => value(date) > 0).length,
+                total: monthSoFar.length,
+            }),
         },
         selected
             ? {
-                  label: "Last active",
+                  label: words.lastActive,
                   value: lastActiveText(
                       vendor === undefined
                           ? selected.lastActiveAt === null
@@ -216,12 +232,13 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                   ),
               }
             : {
-                  label: "Active this week",
-                  value: `${NUMBER.format(
-                      members.filter((member) =>
+                  label: words.activeThisWeek,
+                  value: words.ofTotal({
+                      count: members.filter((member) =>
                           member.daily.some((day) => day.date >= monday && valueOf(day) > 0),
                       ).length,
-                  )} of ${NUMBER.format(members.length)}`,
+                      total: members.length,
+                  }),
               },
     ];
     return (
@@ -243,13 +260,13 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                 {props.scope === "team" ? (
                     <div className="happy-team-activity__people">
                         <div
-                            aria-label="Show activity for"
+                            aria-label={words.showFor}
                             className="happy-team-activity__chips"
                             data-row="people"
                             role="group"
                         >
                             <Chip
-                                label="Everyone"
+                                label={words.everyone}
                                 onSelect={() => setSelectedId(undefined)}
                                 selected={selected === undefined}
                             >
@@ -274,8 +291,12 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                     </div>
                 ) : null}
                 <div className="happy-team-activity__chip-groups">
-                    <div aria-label="Count" className="happy-team-activity__chips" role="group">
-                        {METRICS.map((entry) => (
+                    <div
+                        aria-label={words.count}
+                        className="happy-team-activity__chips"
+                        role="group"
+                    >
+                        {metrics().map((entry) => (
                             <Chip
                                 key={entry.id}
                                 label={entry.label}
@@ -286,12 +307,12 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                     </div>
                     {vendors.length > 1 ? (
                         <div
-                            aria-label="Provider"
+                            aria-label={words.provider}
                             className="happy-team-activity__chips"
                             role="group"
                         >
                             <Chip
-                                label="All"
+                                label={words.all}
                                 onSelect={() => setVendorId(undefined)}
                                 selected={vendor === undefined}
                             />
@@ -361,7 +382,7 @@ function Month(props: {
     const weeks: string[][] = [];
     for (let monday = mondayOf(first); monday <= end; monday = dateAdd(monday, 7))
         weeks.push(Array.from({ length: 7 }, (_, index) => dateAdd(monday, index)));
-    const name = MONTH_TEXT.format(dayOf(first));
+    const name = monthText(dayOf(first));
     return (
         <section
             aria-label={name}
@@ -373,7 +394,7 @@ function Month(props: {
                 <span className="happy-team-activity__month-total">{props.unit(total)}</span>
             </header>
             <div aria-hidden="true" className="happy-team-activity__week">
-                {WEEKDAYS.map((weekday) => (
+                {weekdays().map((weekday) => (
                     <span className="happy-team-activity__weekday" key={weekday}>
                         {weekday}
                     </span>
@@ -590,10 +611,11 @@ function roundAtMost(value: number, whole: boolean): number | undefined {
 
 /** "Today", "Yesterday", or the day, for the local day someone last sent a message. */
 function lastActiveText(last: string | undefined, today: string): string {
-    if (last === undefined) return "Not yet";
-    if (last === today) return "Today";
-    if (last === dateAdd(today, -1)) return "Yesterday";
-    return SHORT_DAY_TEXT.format(dayOf(last));
+    const words = t().settingsGeneral.teamActivity;
+    if (last === undefined) return words.notYet;
+    if (last === today) return t().common.word.today;
+    if (last === dateAdd(today, -1)) return t().common.word.yesterday;
+    return shortDayText(dayOf(last));
 }
 
 /** The local day a moment falls on, `YYYY-MM-DD`. */

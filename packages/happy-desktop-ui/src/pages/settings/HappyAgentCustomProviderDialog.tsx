@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -111,32 +112,33 @@ export function HappyAgentCustomProviderDialog(props: HappyAgentCustomProviderDi
     const close = (): void => {
         if (!busy) props.onClose();
     };
+    const words = t().settingsGeneral.customProvider;
     return (
         <ModalOverlay onDismiss={close}>
             {props.providerId !== undefined && props.values === undefined ? (
                 <Modal
                     footer={
                         <Button onClick={close} variant="ghost">
-                            Close
+                            {t().common.action.close}
                         </Button>
                     }
                     icon="globe"
                     onClose={close}
                     size="large"
-                    title="Edit provider"
+                    title={words.editProvider}
                 >
                     <Box
                         className="happy-agent-custom-provider__form"
                         data-happy-desktop-ui="happy-agent-custom-provider"
                     >
                         {props.error ? (
-                            <Banner tone="danger" title="Provider unavailable">
+                            <Banner tone="danger" title={words.unavailable}>
                                 {props.error}
                             </Banner>
                         ) : (
                             <Box className="happy-agent-settings__pending">
                                 <Spinner size={16} />
-                                <span>Reading the provider…</span>
+                                <span>{words.reading}</span>
                             </Box>
                         )}
                     </Box>
@@ -186,9 +188,10 @@ function askedOf(baseUrl: string, apiKey: string): string {
 }
 
 function contextLabel(tokens: number): string {
+    const words = t().settingsGeneral.customProvider;
     return tokens >= 1_000_000 && tokens % 1_000_000 === 0
-        ? `${String(tokens / 1_000_000)}M context`
-        : `${String(Math.round(tokens / 1000))}K context`;
+        ? words.contextMillions({ count: String(tokens / 1_000_000) })
+        : words.contextThousands({ count: String(Math.round(tokens / 1000)) });
 }
 
 /** A row nobody has typed in yet, which a picked model takes the place of. */
@@ -245,26 +248,26 @@ function draftOf(
 
 /** The values to send, or the first reason they can't be sent. */
 function valuesOf(draft: Draft): HappyAgentCustomProviderValues | string {
+    const words = t().settingsGeneral.customProvider;
     const name = draft.name.trim();
-    if (!name) return "Give the provider a name.";
-    if (!PROVIDER_ID.test(draft.providerId))
-        return "The provider ID takes lowercase letters, digits and dashes, and starts and ends with a letter or digit.";
+    if (!name) return words.nameMissing;
+    if (!PROVIDER_ID.test(draft.providerId)) return words.idInvalid;
     const baseUrl = draft.baseUrl.trim();
-    if (!/^https:\/\/\S+$/u.test(baseUrl)) return "The base URL is a public HTTPS address.";
-    if (draft.models.length === 0) return "Add the models this provider serves.";
+    if (!/^https:\/\/\S+$/u.test(baseUrl)) return words.urlInvalid;
+    if (draft.models.length === 0) return words.modelsMissing;
     if (draft.models.length > LIMIT)
-        return `A provider holds up to ${String(LIMIT)} models. Remove ${String(draft.models.length - LIMIT)}.`;
+        return words.tooMany({ limit: LIMIT, extra: draft.models.length - LIMIT });
     const seen = new Set<string>();
     const models: HappyAgentCustomProviderModelValues[] = [];
     for (const model of draft.models) {
         const id = model.id.trim();
-        if (!id) return "Every model needs the name the endpoint knows it by.";
-        if (seen.has(id)) return `${id} is listed twice.`;
+        if (!id) return words.modelIdMissing;
+        if (seen.has(id)) return words.listedTwice({ id });
         seen.add(id);
         const window = model.contextWindow.trim();
         const contextWindow = window === "" ? null : Number(window);
         if (contextWindow !== null && (!Number.isInteger(contextWindow) || contextWindow <= 0))
-            return `The context window of ${id} is a whole number of tokens.`;
+            return words.contextInvalid({ id });
         models.push({ id, name: model.name.trim() || id, contextWindow, images: model.images });
     }
     return {
@@ -299,6 +302,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         else props.onSave(values);
     };
     const message = draft.invalid ?? props.error;
+    const words = t().settingsGeneral.customProvider;
     /* The list can be asked for once the endpoint is named and, for a new
        provider, its key is typed; editing, the stored key stands in. */
     const listable =
@@ -352,23 +356,23 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         value: protocol,
         label: OFFERED.has(protocol)
             ? HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol]
-            : `${HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol]} (not served yet)`,
+            : words.notServed({ protocol: HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol] }),
         disabled: !OFFERED.has(protocol) && protocol !== props.values?.protocol,
     }));
     const footer = draft.confirmingRemove ? (
         <>
             <span className="happy-agent-custom-provider__confirm">
-                Remove {props.values?.name}? Agents on its models stop working.
+                {words.removeConfirm({ name: props.values?.name ?? "" })}
             </span>
             <Button
                 disabled={busy}
                 onClick={() => update({ confirmingRemove: false })}
                 variant="ghost"
             >
-                Keep
+                {words.keep}
             </Button>
             <Button loading={props.removing} onClick={props.onRemove} variant="danger">
-                Remove provider
+                {words.removeProvider}
             </Button>
         </>
     ) : (
@@ -381,14 +385,14 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     onClick={() => update({ confirmingRemove: true })}
                     variant="ghost"
                 >
-                    Remove
+                    {t().common.action.remove}
                 </Button>
             ) : null}
             <Button disabled={busy} onClick={props.onClose} variant="ghost">
-                Cancel
+                {t().common.action.cancel}
             </Button>
             <Button disabled={props.removing} loading={props.saving} onClick={submit}>
-                {editing ? "Save" : "Add provider"}
+                {editing ? t().common.action.save : words.addProvider}
             </Button>
         </>
     );
@@ -399,14 +403,21 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             icon="globe"
             onClose={busy ? undefined : props.onClose}
             size="large"
-            title={editing ? `Edit ${props.values?.name ?? "provider"}` : "Add a provider"}
+            title={
+                editing
+                    ? words.editNamed({ name: props.values?.name ?? words.providerFallback })
+                    : words.addTitle
+            }
         >
             <Box
                 className="happy-agent-custom-provider__form"
                 data-happy-desktop-ui="happy-agent-custom-provider"
             >
                 {message ? (
-                    <Banner tone="danger" title={editing ? "Not saved" : "Not added"}>
+                    <Banner
+                        tone="danger"
+                        title={editing ? t().common.state.notSaved : words.notAdded}
+                    >
                         {message}
                     </Banner>
                 ) : null}
@@ -415,7 +426,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         autoFocus={!editing}
                         disabled={busy}
                         fullWidth
-                        label="Name"
+                        label={t().common.word.name}
                         onValueChange={(name) =>
                             update(
                                 draft.providerIdFollows
@@ -423,32 +434,29 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                     : { name },
                             )
                         }
-                        placeholder="Acme vLLM"
+                        placeholder={words.namePlaceholder}
                         value={draft.name}
                     />
                     <TextField
                         disabled={busy || editing}
                         fullWidth
-                        hint={
-                            editing
-                                ? "Can't change."
-                                : "Only names this provider in Happy. Never sent to the endpoint."
-                        }
-                        label="Provider ID"
+                        hint={editing ? words.cantChange : words.idHint}
+                        label={words.providerId}
                         onValueChange={(providerId) =>
                             update({ providerId, providerIdFollows: false })
                         }
-                        placeholder="acme"
+                        placeholder={words.idPlaceholder}
                         value={draft.providerId}
                     />
                 </Box>
                 <TextField
                     disabled={busy}
                     fullWidth
-                    hint="A public HTTPS address, for example https://llm.example.com/v1"
-                    label="Base URL"
+                    hint={words.urlHint}
+                    label={words.baseUrl}
                     onBlur={modelsLoadOnBlur}
                     onValueChange={(baseUrl) => update({ baseUrl })}
+                    // eslint-disable-next-line happy-i18n/no-raw-text -- an example URL, the same in every language.
                     placeholder="https://llm.example.com/v1"
                     value={draft.baseUrl}
                 />
@@ -456,15 +464,12 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     autoComplete="off"
                     disabled={busy}
                     fullWidth
-                    hint={
-                        editing
-                            ? "Leave it empty to keep the key it has."
-                            : "Happy sends one request with it before counting the provider."
-                    }
-                    label="API key"
+                    hint={editing ? words.keyKeepHint : words.keyHint}
+                    label={words.apiKey}
                     onBlur={modelsLoadOnBlur}
                     onValueChange={(apiKey) => update({ apiKey })}
-                    placeholder={editing ? "Unchanged" : "sk-…"}
+                    // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of an API key, the same in every language.
+                    placeholder={editing ? words.unchanged : "sk-…"}
                     type="password"
                     value={draft.apiKey}
                 />
@@ -473,10 +478,10 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     fullWidth
                     hint={
                         OFFERED.has(draft.protocol)
-                            ? "How Happy talks to the endpoint."
-                            : "Happy Cloud doesn’t serve this protocol yet, so the provider offers no models."
+                            ? words.protocolHint
+                            : words.protocolNotServedHint
                     }
-                    label="Protocol"
+                    label={words.protocol}
                     onValueChange={(protocol) =>
                         update({ protocol: protocol as HappyAgentCustomProviderProtocolId })
                     }
@@ -487,7 +492,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     <Checkbox
                         checked={draft.promptCacheKey}
                         disabled={busy}
-                        label="Send a prompt cache key, for endpoints that route cached prompts by it"
+                        label={words.promptCacheKey}
                         onChange={(promptCacheKey) => update({ promptCacheKey })}
                     />
                 )}
@@ -495,11 +500,10 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     <Box className="happy-agent-custom-provider__models-head">
                         <Box className="happy-agent-custom-provider__models-heading">
                             <span className="happy-agent-custom-provider__models-title">
-                                Models
+                                {words.models}
                             </span>
                             <span className="happy-agent-custom-provider__models-note">
-                                Happy sends each model name to the endpoint exactly as written here.
-                                The provider ID is never added to it.
+                                {words.modelsNote}
                             </span>
                         </Box>
                         {props.onModelsLoad ? (
@@ -515,7 +519,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                 size="small"
                                 variant="secondary"
                             >
-                                Load models
+                                {words.loadModels}
                             </Button>
                         ) : null}
                     </Box>
@@ -525,11 +529,11 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                             data-happy-desktop-ui="happy-agent-custom-provider-listing"
                         >
                             <Spinner size={16} />
-                            <span>Asking the endpoint for its models…</span>
+                            <span>{words.asking}</span>
                         </Box>
                     ) : listing?.status === "failed" ? (
-                        <Banner tone="warning" title="No model list">
-                            {`${listing.message} You can still type the model names below.`}
+                        <Banner tone="warning" title={words.noList}>
+                            {words.listFailed({ message: listing.message })}
                         </Banner>
                     ) : listing?.status === "loaded" ? (
                         <Box
@@ -539,19 +543,17 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                             <Box className="happy-agent-custom-provider__listing-bar">
                                 {listed.length > FILTER_FROM ? (
                                     <TextField
-                                        aria-label="Filter models"
+                                        aria-label={words.filter}
                                         disabled={busy}
                                         leadingIcon="search"
                                         onValueChange={(value) => update({ filter: value })}
-                                        placeholder="Filter models"
+                                        placeholder={words.filter}
                                         size="small"
                                         value={draft.filter}
                                     />
                                 ) : null}
                                 <span className="happy-agent-custom-provider__listing-count">
-                                    {listed.length === 1
-                                        ? "The endpoint serves 1 model"
-                                        : `The endpoint serves ${String(listed.length)} models`}
+                                    {words.serves({ count: listed.length })}
                                 </span>
                                 <Button
                                     disabled={busy || unpicked === 0 || full}
@@ -560,12 +562,12 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                     size="small"
                                     variant="ghost"
                                 >
-                                    Add all
+                                    {words.addAll}
                                 </Button>
                             </Box>
                             {listed.length === 0 ? (
                                 <span className="happy-agent-custom-provider__listing-empty">
-                                    The endpoint listed no models. Type their names below.
+                                    {words.listedNone}
                                 </span>
                             ) : (
                                 <ScrollArea className="happy-agent-custom-provider__listing-scroll">
@@ -597,7 +599,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                         ))}
                                         {shown.length === 0 ? (
                                             <span className="happy-agent-custom-provider__listing-empty">
-                                                No model matches “{draft.filter.trim()}”.
+                                                {words.noMatch({ filter: draft.filter.trim() })}
                                             </span>
                                         ) : null}
                                     </Box>
@@ -605,7 +607,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                             )}
                             {listed.length > LIMIT ? (
                                 <span className="happy-agent-custom-provider__listing-note">
-                                    {`A provider holds up to ${String(LIMIT)} models, so Add all stops at ${String(LIMIT)}.`}
+                                    {words.addAllLimit({ limit: LIMIT })}
                                 </span>
                             ) : null}
                         </Box>
@@ -619,9 +621,9 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                 className="happy-agent-custom-provider__model happy-agent-custom-provider__model--head"
                                 data-happy-desktop-ui="happy-agent-custom-provider-model-head"
                             >
-                                <span>Model name, sent exactly as typed</span>
-                                <span>Display name</span>
-                                <span>Context</span>
+                                <span>{words.modelName}</span>
+                                <span>{words.displayName}</span>
+                                <span>{words.context}</span>
                             </Box>
                         ) : null}
                         {draft.models.map((model) => (
@@ -631,39 +633,41 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                 key={model.key}
                             >
                                 <TextField
-                                    aria-label="Model name, sent exactly as typed"
+                                    aria-label={words.modelName}
                                     disabled={busy}
                                     fullWidth
                                     onValueChange={(id) => modelUpdate(model.key, { id })}
-                                    placeholder="e.g. moonshotai/Kimi-K3.1-Pro"
+                                    placeholder={words.modelPlaceholder}
                                     value={model.id}
                                 />
                                 <TextField
-                                    aria-label="Display name"
+                                    aria-label={words.displayName}
                                     disabled={busy}
                                     fullWidth
                                     onValueChange={(name) => modelUpdate(model.key, { name })}
-                                    placeholder={model.id.trim() || "Shown in Happy"}
+                                    placeholder={model.id.trim() || words.shownInHappy}
                                     value={model.name}
                                 />
                                 <TextField
-                                    aria-label="Context window in tokens"
+                                    aria-label={words.contextWindow}
                                     disabled={busy}
                                     fullWidth
                                     onValueChange={(contextWindow) =>
                                         modelUpdate(model.key, { contextWindow })
                                     }
-                                    placeholder="Tokens"
+                                    placeholder={words.tokens}
                                     value={model.contextWindow}
                                 />
                                 <Checkbox
                                     checked={model.images}
                                     disabled={busy}
-                                    label="Images"
+                                    label={words.images}
                                     onChange={(images) => modelUpdate(model.key, { images })}
                                 />
                                 <Button
-                                    aria-label={`Remove ${model.id || "this model"}`}
+                                    aria-label={words.removeModel({
+                                        name: model.id || words.thisModel,
+                                    })}
                                     disabled={busy}
                                     icon="trash"
                                     onClick={() =>
@@ -701,7 +705,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                             size="small"
                             variant="secondary"
                         >
-                            Add model
+                            {words.addModel}
                         </Button>
                     </Box>
                 </Box>

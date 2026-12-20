@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -74,11 +75,14 @@ export interface HappyAgentProviderLoginProps {
     readonly now: number;
 }
 
-const SOURCE_LABELS: Record<HappyAgentProviderCredentialSourceId, string> = {
-    system: "Using system login",
-    internal: "Signed in to Happy",
-    configured: "Configured in config file",
-};
+function sourceLabels(): Record<HappyAgentProviderCredentialSourceId, string> {
+    const words = t().settingsGeneral.signIn;
+    return {
+        system: words.sourceSystem,
+        internal: words.sourceInternal,
+        configured: words.sourceConfigured,
+    };
+}
 
 /** Whose page a sign-in opens. */
 const VENDOR_NAMES: Record<HappyAgentProviderSignInCliId, string> = {
@@ -94,14 +98,14 @@ export const HAPPY_AGENT_PROVIDER_PROGRAM_NAMES: Record<HappyAgentProviderSignIn
     grok: "Grok",
 };
 
-const FAILURE_TITLES: Record<HappyAgentProviderSignInFailure, string> = {
-    failed: "Sign-in failed",
-    expired: "Sign-in expired",
-    save_failed: "Couldn't save the sign-in",
-};
-
-const EXPLAINER =
-    "Signing in here gives this account a login only Happy uses, so it stops using the system login.";
+function failureTitles(): Record<HappyAgentProviderSignInFailure, string> {
+    const words = t().settingsGeneral.signIn;
+    return {
+        failed: words.failed,
+        expired: words.expired,
+        save_failed: words.saveFailed,
+    };
+}
 
 /** What a fact reads while nothing is known of it, or there is nothing to say. */
 const UNKNOWN = "—";
@@ -118,38 +122,39 @@ export function HappyAgentProviderLogin(props: HappyAgentProviderLoginProps) {
     const login = activity?.login ?? null;
     const refreshError = login?.refreshError ?? null;
     const expiry = happyAgentProviderExpiryWarning(login, now);
+    const words = t().settingsGeneral.signIn;
     const facts: readonly {
         readonly label: string;
         readonly value: string;
         readonly tone?: "warning" | "danger";
     }[] = [
         {
-            label: "Source",
+            label: words.source,
             value: signIn
-                ? [SOURCE_LABELS[signIn.source], signIn.account].filter(Boolean).join(" · ")
+                ? [sourceLabels()[signIn.source], signIn.account].filter(Boolean).join(" · ")
                 : UNKNOWN,
         },
         {
-            label: "Last used",
+            label: words.lastUsed,
             value:
                 activity?.lastUsedAt === undefined
                     ? UNKNOWN
                     : activity.lastUsedAt === null
-                      ? "Not used yet"
+                      ? words.notUsedYet
                       : happyAgentProviderAgo(activity.lastUsedAt, now),
         },
         {
-            label: "Last refresh",
+            label: words.lastRefresh,
             value:
                 login?.refreshedAt != null
                     ? happyAgentProviderAgo(login.refreshedAt, now)
                     : // An older daemon only says when it last read the account.
                       activity?.login === undefined && activity?.checkedAt !== undefined
-                      ? `Checked ${happyAgentProviderAgo(activity.checkedAt, now)}`
+                      ? words.checked({ ago: happyAgentProviderAgo(activity.checkedAt, now) })
                       : UNKNOWN,
         },
         {
-            label: "Access token expires",
+            label: words.tokenExpires,
             value:
                 login?.expiresAt == null ? UNKNOWN : happyAgentProviderUntil(login.expiresAt, now),
             ...(login?.expiresAt != null && (expiry || login.expiresAt <= now)
@@ -157,15 +162,15 @@ export function HappyAgentProviderLogin(props: HappyAgentProviderLoginProps) {
                 : {}),
         },
         {
-            label: "Last refresh error",
+            label: words.lastRefreshError,
             value: refreshError
                 ? [
                       refreshError.code,
                       refreshError.status === null
                           ? undefined
                           : `HTTP ${String(refreshError.status)}`,
-                      `since ${happyAgentProviderSince(refreshError.since, now)}`,
-                      `last tried ${happyAgentProviderAgo(refreshError.at, now)}`,
+                      words.since({ time: happyAgentProviderSince(refreshError.since, now) }),
+                      words.lastTried({ ago: happyAgentProviderAgo(refreshError.at, now) }),
                   ]
                       .filter(Boolean)
                       .join(" · ")
@@ -229,6 +234,8 @@ export function happyAgentProviderSignInStep(
 ): { readonly body: ReactNode; readonly footer: ReactNode } {
     const vendor = VENDOR_NAMES[props.cli];
     const flow = props.flow;
+    const words = t().settingsGeneral.signIn;
+    const common = t().common;
     const live = flow?.kind === "starting" || flow?.kind === "waiting";
     const open = (url: string): void => {
         if (props.onExternalOpen) props.onExternalOpen(url);
@@ -253,7 +260,7 @@ export function happyAgentProviderSignInStep(
                     onClick={codeSubmit}
                     variant="primary"
                 >
-                    Submit code
+                    {words.submitCode}
                 </Button>
             ) : (
                 <Button
@@ -261,12 +268,12 @@ export function happyAgentProviderSignInStep(
                     trailingIcon="open-external"
                     variant="primary"
                 >
-                    Open {vendor}
+                    {words.openVendor({ vendor })}
                 </Button>
             )
         ) : flow?.kind === "succeeded" ? (
             <Button onClick={props.onClose} variant="primary">
-                Done
+                {common.action.done}
             </Button>
         ) : flow?.kind === "starting" ? null : (
             <Button
@@ -274,7 +281,7 @@ export function happyAgentProviderSignInStep(
                 onClick={() => props.onStart()}
                 variant="primary"
             >
-                {flow?.kind === "failed" ? "Try again" : "Sign in"}
+                {flow?.kind === "failed" ? common.action.tryAgain : common.action.signIn}
             </Button>
         );
     return {
@@ -286,7 +293,7 @@ export function happyAgentProviderSignInStep(
                         onClick={props.onClose}
                         variant="ghost"
                     >
-                        {live ? "Cancel" : "Back"}
+                        {live ? common.action.cancel : common.action.back}
                     </Button>
                 )}
                 {primary}
@@ -298,7 +305,7 @@ export function happyAgentProviderSignInStep(
                     <Box className="happy-agent-provider-sign-in__done">
                         <Icon name="check-circle" size={20} />
                         <Box className="happy-agent-provider-sign-in__done-text">
-                            <span>Signed in</span>
+                            <span>{words.signedIn}</span>
                             {props.account ? (
                                 <span className="happy-agent-provider-sign-in__hint">
                                     {props.account}
@@ -307,18 +314,18 @@ export function happyAgentProviderSignInStep(
                         </Box>
                     </Box>
                 ) : (
-                    <span className="happy-agent-provider-sign-in__hint">{EXPLAINER}</span>
+                    <span className="happy-agent-provider-sign-in__hint">{words.explainer}</span>
                 )}
                 {flow?.kind === "starting" ? (
                     <Box className="happy-agent-provider-sign-in__line">
                         <Spinner size={16} />
-                        <span>Starting the sign-in…</span>
+                        <span>{words.starting}</span>
                     </Box>
                 ) : flow?.kind === "waiting" ? (
                     flow.userCode ? (
                         <>
                             <span className="happy-agent-provider-sign-in__text">
-                                Enter this code at {vendor}, on any device.
+                                {words.enterCode({ vendor })}
                             </span>
                             <Box className="happy-agent-provider-sign-in__line">
                                 <span
@@ -328,21 +335,21 @@ export function happyAgentProviderSignInStep(
                                     {flow.userCode}
                                 </span>
                                 <CopyButton
-                                    caption="Copy"
-                                    copiedCaption="Copied"
-                                    label="Copy code"
+                                    caption={common.action.copy}
+                                    copiedCaption={common.state.copied}
+                                    label={words.copyCode}
                                     text={flow.userCode}
                                 />
                                 <CopyButton
-                                    caption="Copy link"
-                                    copiedCaption="Copied"
-                                    label="Copy sign-in link"
+                                    caption={common.action.copyLink}
+                                    copiedCaption={common.state.copied}
+                                    label={words.copyLink}
                                     text={flow.url}
                                 />
                             </Box>
                             <Box className="happy-agent-provider-sign-in__line happy-agent-provider-sign-in__hint">
                                 <Spinner size={14} />
-                                <span>Waiting for you to finish…</span>
+                                <span>{words.waiting}</span>
                             </Box>
                             {browserInstead ? (
                                 <Box className="happy-agent-provider-sign-in__line">
@@ -352,7 +359,7 @@ export function happyAgentProviderSignInStep(
                                         size="small"
                                         variant="secondary"
                                     >
-                                        Use this computer’s browser instead
+                                        {words.useBrowser}
                                     </Button>
                                 </Box>
                             ) : null}
@@ -360,7 +367,7 @@ export function happyAgentProviderSignInStep(
                     ) : flow.acceptsCode ? (
                         <>
                             <span className="happy-agent-provider-sign-in__text">
-                                Sign in to {vendor} in the browser, then paste the code it shows.
+                                {words.pasteCodeInstructions({ vendor })}
                             </span>
                             <Box className="happy-agent-provider-sign-in__line">
                                 <Button
@@ -369,22 +376,22 @@ export function happyAgentProviderSignInStep(
                                     trailingIcon="open-external"
                                     variant="secondary"
                                 >
-                                    Open {vendor}
+                                    {words.openVendor({ vendor })}
                                 </Button>
                                 <CopyButton
-                                    caption="Copy link"
-                                    copiedCaption="Copied"
-                                    label="Copy sign-in link"
+                                    caption={common.action.copyLink}
+                                    copiedCaption={common.state.copied}
+                                    label={words.copyLink}
                                     text={flow.url}
                                 />
                             </Box>
                             <TextField
-                                aria-label={`Code from ${vendor}`}
+                                aria-label={words.codeFrom({ vendor })}
                                 autoComplete="off"
                                 disabled={props.busy === "code"}
                                 onSubmit={codeSubmit}
                                 onValueChange={codeSet}
-                                placeholder="Paste the code"
+                                placeholder={words.pasteCode}
                                 type="password"
                                 value={code}
                             />
@@ -393,25 +400,25 @@ export function happyAgentProviderSignInStep(
                         <>
                             <span className="happy-agent-provider-sign-in__text">
                                 {flow.openedByProgram
-                                    ? `Finish signing in to ${vendor} in the browser that opened on this computer.`
-                                    : `Sign in to ${vendor} in the browser on this computer.`}
+                                    ? words.finishInOpened({ vendor })
+                                    : words.signInOnComputer({ vendor })}
                             </span>
                             <Box className="happy-agent-provider-sign-in__line">
                                 <CopyButton
-                                    caption="Copy link"
-                                    copiedCaption="Copied"
-                                    label="Copy sign-in link"
+                                    caption={common.action.copyLink}
+                                    copiedCaption={common.state.copied}
+                                    label={words.copyLink}
                                     text={flow.url}
                                 />
                             </Box>
                             <Box className="happy-agent-provider-sign-in__line happy-agent-provider-sign-in__hint">
                                 <Spinner size={14} />
-                                <span>Waiting for you to finish…</span>
+                                <span>{words.waiting}</span>
                             </Box>
                         </>
                     )
                 ) : flow?.kind === "failed" ? (
-                    <Banner tone="danger" title={FAILURE_TITLES[flow.failure]}>
+                    <Banner tone="danger" title={failureTitles()[flow.failure]}>
                         {flow.message}
                     </Banner>
                 ) : null}

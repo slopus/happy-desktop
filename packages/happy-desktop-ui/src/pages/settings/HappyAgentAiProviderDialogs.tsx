@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -95,25 +96,26 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
     const reauthOf = add?.credentialId
         ? props.credentials.find((entry) => entry.id === add.credentialId)
         : undefined;
+    const words = t().settingsGeneral.aiProviderDialogs;
     return (
         <>
             {action?.kind === "label" && opened ? (
                 <ActionDialog
                     busy={busy}
-                    confirm="Save"
+                    confirm={t().common.action.save}
                     confirmDisabled={value.trim() === ""}
                     error={props.error}
                     icon="edit"
                     onClose={props.onActionCancel}
                     onConfirm={() => props.onCredentialLabelSave(value)}
                     subject={`${props.name} · ${opened.meta}`}
-                    title="Rename token"
+                    title={words.renameToken}
                 >
                     <TextField
                         autoFocus
                         disabled={busy}
                         fullWidth
-                        label="Token name"
+                        label={words.tokenName}
                         onSubmit={() => {
                             if (value.trim() !== "") props.onCredentialLabelSave(value);
                         }}
@@ -124,7 +126,7 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
             ) : action?.kind === "secret" && opened ? (
                 <ActionDialog
                     busy={busy}
-                    confirm={opened.replaceWith === "token" ? "Replace token" : "Replace key"}
+                    confirm={opened.replaceWith === "token" ? words.replaceToken : words.replaceKey}
                     confirmDisabled={value.trim() === ""}
                     error={props.error}
                     icon="lock"
@@ -132,7 +134,9 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
                     onConfirm={() => props.onCredentialSecretSave(value)}
                     subject={opened.label}
                     title={
-                        opened.replaceWith === "token" ? "Replace setup token" : "Replace API key"
+                        opened.replaceWith === "token"
+                            ? words.replaceSetupToken
+                            : words.replaceApiKey
                     }
                 >
                     <TextField
@@ -140,8 +144,10 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
                         autoFocus
                         disabled={busy}
                         fullWidth
-                        hint="The old one stops being used once the new one is saved. The name, usage and switch stay."
-                        label={opened.replaceWith === "token" ? "New setup token" : "New API key"}
+                        hint={words.replaceHint}
+                        label={
+                            opened.replaceWith === "token" ? words.newSetupToken : words.newApiKey
+                        }
                         onSubmit={() => {
                             if (value.trim() !== "") props.onCredentialSecretSave(value);
                         }}
@@ -163,16 +169,16 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
             ) : action?.kind === "remove" && opened ? (
                 <ActionDialog
                     busy={busy}
-                    confirm="Remove"
+                    confirm={t().common.action.remove}
                     danger
                     error={props.error}
                     icon="trash"
                     onClose={props.onActionCancel}
                     onConfirm={() => props.onCredentialRemove(opened.id)}
-                    title={`Remove “${opened.label}”?`}
+                    title={words.removeTitle({ name: opened.label })}
                 >
                     <span className="happy-agent-ai-provider-dialogs__text">
-                        {`Agents stop using it right away. It is removed from ${props.name}.`}
+                        {words.removeDescription({ provider: props.name })}
                     </span>
                 </ActionDialog>
             ) : add ? (
@@ -180,8 +186,8 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
                     {...add.form}
                     onClose={add.onClose}
                     {...(reauthOf
-                        ? { reauth: true, subject: reauthOf.label, title: "Sign in again" }
-                        : { subject: props.name, title: "Add token" })}
+                        ? { reauth: true, subject: reauthOf.label, title: words.signInAgain }
+                        : { subject: props.name, title: words.addToken })}
                 />
             ) : null}
         </>
@@ -227,7 +233,7 @@ function ActionDialog(props: {
                     props.danger ? (
                         <>
                             <Button disabled={busy} onClick={close} variant="secondary">
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             {confirm}
                         </>

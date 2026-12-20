@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -212,25 +213,19 @@ function methodWords(
     method: Method,
     endpoints: boolean,
 ): { readonly title: string; readonly detail: string } {
-    if (method === "aws")
-        return { title: "AWS access keys", detail: "An access key ID and its secret" };
-    if (family === "bedrock") return { title: "API key", detail: "A Bedrock API key" };
+    const words = t().settingsGeneral.providerAdd;
+    if (method === "aws") return { title: words.awsKeys, detail: words.awsKeysDetail };
+    if (family === "bedrock") return { title: words.apiKey, detail: words.bedrockKeyDetail };
     if (method === "sign-in")
         return family === "chatgpt"
-            ? { title: "ChatGPT subscription", detail: "Sign in with your ChatGPT plan" }
-            : { title: "Claude subscription", detail: "Sign in with your Claude plan" };
+            ? { title: words.chatgptPlan, detail: words.chatgptPlanDetail }
+            : { title: words.claudePlan, detail: words.claudePlanDetail };
     if (method === "setup-token")
-        return {
-            title: "Claude subscription (setup token)",
-            detail: "Your Claude plan, through Claude Code itself",
-        };
+        return { title: words.setupToken, detail: words.setupTokenDetail };
     const vendor = family === "chatgpt" ? "OpenAI" : family === "claude" ? "Anthropic" : "xAI";
     return endpoints
-        ? {
-              title: "API key or custom endpoint",
-              detail: `${vendor}’s API, or a proxy that speaks it, with your own auth and headers`,
-          }
-        : { title: "API key", detail: `Billed to your ${vendor} account` };
+        ? { title: words.endpointKey, detail: words.endpointKeyDetail({ vendor }) }
+        : { title: words.apiKey, detail: words.keyDetail({ vendor }) };
 }
 
 /** Each vendor whose API keys may name an endpoint of their own, and how it signs its own API's requests. */
@@ -328,12 +323,14 @@ function useProviderAddForm(
     const methods: Method[] = ways.map(methodOf);
     if (flow.kind === "apiKey" && flow.vendor === "bedrock") methods.push("aws");
     const method: Method = draft.aws ? "aws" : methodOf(flow);
+    const words = t().settingsGeneral.providerAdd;
+    const common = t().common;
     const chooser = props.reauth ? null : (
         <>
             <Box className="happy-agent-provider-add__field">
-                <span className="happy-agent-provider-add__label">Vendor</span>
+                <span className="happy-agent-provider-add__label">{words.vendor}</span>
                 <Box
-                    aria-label="Vendor"
+                    aria-label={words.vendor}
                     className="happy-agent-provider-add__vendors"
                     data-happy-desktop-ui="happy-agent-provider-add-vendors"
                     role="radiogroup"
@@ -364,15 +361,15 @@ function useProviderAddForm(
                 </Box>
             </Box>
             <Box className="happy-agent-provider-add__field">
-                <span className="happy-agent-provider-add__label">Connect with</span>
+                <span className="happy-agent-provider-add__label">{words.connectWith}</span>
                 <Box
-                    aria-label="Connect with"
+                    aria-label={words.connectWith}
                     className="happy-agent-provider-add__options"
                     data-happy-desktop-ui="happy-agent-provider-add-methods"
                     role="radiogroup"
                 >
                     {methods.map((value) => {
-                        const words = methodWords(family, value, props.endpoints);
+                        const labels = methodWords(family, value, props.endpoints);
                         return (
                             <button
                                 aria-checked={value === method}
@@ -401,10 +398,10 @@ function useProviderAddForm(
                                 />
                                 <span className="happy-agent-provider-add__option-text">
                                     <span className="happy-agent-provider-add__option-name">
-                                        {words.title}
+                                        {labels.title}
                                     </span>
                                     <span className="happy-agent-provider-add__option-detail">
-                                        {words.detail}
+                                        {labels.detail}
                                     </span>
                                 </span>
                             </button>
@@ -429,10 +426,10 @@ function useProviderAddForm(
                 autoComplete="off"
                 disabled={!idle}
                 fullWidth
-                label="Account name"
+                label={words.accountName}
                 onValueChange={props.onLabelChange}
                 {...(props.labelPlaceholder === undefined
-                    ? { hint: "Leave empty to name it after the account you sign in with." }
+                    ? { hint: words.accountNameHint }
                     : { placeholder: props.labelPlaceholder })}
                 value={props.label}
             />
@@ -446,9 +443,10 @@ function useProviderAddForm(
                         autoComplete="off"
                         disabled={busy}
                         fullWidth
-                        label="Access key ID"
+                        label={words.accessKeyId}
                         onSubmit={awsSubmit}
                         onValueChange={(accessKeyId) => update({ accessKeyId })}
+                        // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of an AWS key ID, the same in every language.
                         placeholder="AKIA…"
                         value={draft.accessKeyId}
                     />
@@ -456,7 +454,7 @@ function useProviderAddForm(
                         autoComplete="off"
                         disabled={busy}
                         fullWidth
-                        label="Secret access key"
+                        label={words.secretAccessKey}
                         onSubmit={awsSubmit}
                         onValueChange={(secretAccessKey) => update({ secretAccessKey })}
                         type="password"
@@ -466,9 +464,10 @@ function useProviderAddForm(
                         autoComplete="off"
                         disabled={busy}
                         fullWidth
-                        label="Region"
+                        label={words.region}
                         onSubmit={awsSubmit}
                         onValueChange={(region) => update({ region })}
+                        // eslint-disable-next-line happy-i18n/no-raw-text -- an AWS region ID, the same in every language.
                         placeholder="us-east-1"
                         value={draft.region}
                     />
@@ -482,8 +481,8 @@ function useProviderAddForm(
                             autoComplete="off"
                             disabled={!idle}
                             fullWidth
-                            hint={`Optional: a proxy or gateway that speaks ${endpointVendor.name}’s API. Leave empty for ${endpointVendor.name} itself.`}
-                            label="Endpoint"
+                            hint={words.endpointHint({ vendor: endpointVendor.name })}
+                            label={words.endpoint}
                             onSubmit={keySubmit}
                             onValueChange={props.onEndpointChange}
                             placeholder={endpointVendor.official}
@@ -503,7 +502,11 @@ function useProviderAddForm(
                             autoComplete="off"
                             disabled={busy}
                             fullWidth
-                            label={custom ? "Token" : `${VENDOR_NAMES[flow.vendor]} API key`}
+                            label={
+                                custom
+                                    ? words.token
+                                    : words.vendorApiKey({ vendor: VENDOR_NAMES[flow.vendor] })
+                            }
                             onSubmit={keySubmit}
                             onValueChange={(secret) => update({ secret })}
                             placeholder={custom ? "" : KEY_PLACEHOLDERS[flow.vendor]}
@@ -523,10 +526,11 @@ function useProviderAddForm(
                             autoComplete="off"
                             disabled={busy}
                             fullWidth
-                            hint="Every server Bedrock key routes to this region. Leave it empty to keep the current one."
-                            label="Region"
+                            hint={words.bedrockRegionHint}
+                            label={words.region}
                             onSubmit={keySubmit}
                             onValueChange={(region) => update({ region })}
+                            // eslint-disable-next-line happy-i18n/no-raw-text -- an AWS region ID, the same in every language.
                             placeholder="us-east-1"
                             value={draft.region}
                         />
@@ -539,10 +543,11 @@ function useProviderAddForm(
                     autoComplete="off"
                     disabled={busy}
                     fullWidth
-                    hint="Run claude setup-token on your computer and paste what it prints."
-                    label="Setup token"
+                    hint={words.setupTokenHint}
+                    label={words.setupTokenLabel}
                     onSubmit={() => props.onSetupTokenSubmit(draft.secret)}
                     onValueChange={(secret) => update({ secret })}
+                    // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of a setup token, the same in every language.
                     placeholder="sk-ant-oat01-…"
                     type="password"
                     value={draft.secret}
@@ -554,9 +559,7 @@ function useProviderAddForm(
                     className="happy-agent-provider-add__sign-in"
                     data-happy-desktop-ui="happy-agent-provider-add-sign-in"
                 >
-                    <span className="happy-agent-provider-add__text">
-                        Sign in to Claude in the browser, then paste the code it shows.
-                    </span>
+                    <span className="happy-agent-provider-add__text">{words.claudeBrowser}</span>
                     <Box className="happy-agent-provider-add__row">
                         <Button
                             onClick={() => open(props.signIn!.url)}
@@ -564,19 +567,19 @@ function useProviderAddForm(
                             trailingIcon="open-external"
                             variant="secondary"
                         >
-                            Open Claude
+                            {words.openClaude}
                         </Button>
                         <CopyButton
-                            caption="Copy link"
-                            copiedCaption="Copied"
-                            label="Copy sign-in link"
+                            caption={common.action.copyLink}
+                            copiedCaption={common.state.copied}
+                            label={words.copyLink}
                             text={props.signIn!.url}
                         />
                     </Box>
                     <TextField
                         autoComplete="off"
                         fullWidth
-                        label="Code"
+                        label={words.code}
                         onSubmit={() => props.onSignInCodeSubmit(draft.code)}
                         onValueChange={(code) => update({ code })}
                         type="password"
@@ -585,9 +588,7 @@ function useProviderAddForm(
                 </Box>
             ) : (
                 <span className="happy-agent-provider-add__text">
-                    {props.reauth
-                        ? "Sign in to Claude again with the same account. The token keeps its name, its usage and its switch."
-                        : "Sign in with your Claude account in the browser, then paste the code it shows here."}
+                    {props.reauth ? words.claudeReauth : words.claudeIntro}
                 </span>
             );
         if (waiting && props.signIn?.method === "browser") {
@@ -597,9 +598,7 @@ function useProviderAddForm(
                     className="happy-agent-provider-add__sign-in"
                     data-happy-desktop-ui="happy-agent-provider-add-sign-in"
                 >
-                    <span className="happy-agent-provider-add__text">
-                        Sign in to ChatGPT in the browser. It comes back here by itself.
-                    </span>
+                    <span className="happy-agent-provider-add__text">{words.chatgptBrowser}</span>
                     <Box className="happy-agent-provider-add__row">
                         <Button
                             onClick={() => open(props.signIn!.url)}
@@ -607,27 +606,28 @@ function useProviderAddForm(
                             trailingIcon="open-external"
                             variant="secondary"
                         >
-                            Open ChatGPT
+                            {words.openChatgpt}
                         </Button>
                         <CopyButton
-                            caption="Copy link"
-                            copiedCaption="Copied"
-                            label="Copy sign-in link"
+                            caption={common.action.copyLink}
+                            copiedCaption={common.state.copied}
+                            label={words.copyLink}
                             text={props.signIn!.url}
                         />
                         <Box className="happy-agent-provider-add__waiting">
                             <Spinner size={14} />
-                            <span>Waiting for you to finish…</span>
+                            <span>{words.waiting}</span>
                         </Box>
                     </Box>
                     {addressSubmit ? (
                         <TextField
-                            aria-label="Address from your browser"
+                            aria-label={words.address}
                             autoComplete="off"
                             fullWidth
-                            hint="Didn’t come back? Paste the address from your browser."
+                            hint={words.addressHint}
                             onSubmit={() => addressSubmit(draft.code)}
                             onValueChange={(code) => update({ code })}
+                            // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of a loopback address, the same in every language.
                             placeholder="http://127.0.0.1:…"
                             size="small"
                             value={draft.code}
@@ -640,7 +640,7 @@ function useProviderAddForm(
                                 size="small"
                                 variant="ghost"
                             >
-                                Use a code instead
+                                {words.codeInstead}
                             </Button>
                         </Box>
                     ) : null}
@@ -652,7 +652,7 @@ function useProviderAddForm(
                 className="happy-agent-provider-add__sign-in"
                 data-happy-desktop-ui="happy-agent-provider-add-sign-in"
             >
-                <span className="happy-agent-provider-add__text">Enter this code at OpenAI</span>
+                <span className="happy-agent-provider-add__text">{words.enterCodeOpenai}</span>
                 {props.signIn.userCode ? (
                     <Box className="happy-agent-provider-add__code">
                         <span
@@ -662,9 +662,9 @@ function useProviderAddForm(
                             {props.signIn.userCode}
                         </span>
                         <CopyButton
-                            caption="Copy"
-                            copiedCaption="Copied"
-                            label="Copy code"
+                            caption={common.action.copy}
+                            copiedCaption={common.state.copied}
+                            label={words.copyCode}
                             text={props.signIn.userCode}
                         />
                     </Box>
@@ -676,27 +676,27 @@ function useProviderAddForm(
                         trailingIcon="open-external"
                         variant="secondary"
                     >
-                        Open OpenAI
+                        {words.openOpenai}
                     </Button>
                     <CopyButton
-                        caption="Copy link"
-                        copiedCaption="Copied"
-                        label="Copy sign-in link"
+                        caption={common.action.copyLink}
+                        copiedCaption={common.state.copied}
+                        label={words.copyLink}
                         text={props.signIn!.url}
                     />
                     <Box className="happy-agent-provider-add__waiting">
                         <Spinner size={14} />
-                        <span>Waiting for you to finish…</span>
+                        <span>{words.waiting}</span>
                     </Box>
                 </Box>
             </Box>
         ) : (
             <span className="happy-agent-provider-add__text">
                 {props.reauth
-                    ? "Sign in to ChatGPT again with the same account. The token keeps its name, its usage and its switch."
+                    ? words.chatgptReauth
                     : props.planBrowser
-                      ? "Sign in with your ChatGPT account in the browser; your password never passes through Happy."
-                      : "Sign in with your ChatGPT account. Happy shows a code to enter at OpenAI; your password never passes through Happy."}
+                      ? words.chatgptBrowserIntro
+                      : words.chatgptDeviceIntro}
             </span>
         );
     })();
@@ -707,7 +707,7 @@ function useProviderAddForm(
         if (flow.kind === "apiKey" && draft.aws)
             return {
                 ...base,
-                label: "Add keys",
+                label: words.addKeys,
                 onClick: awsSubmit,
                 disabled:
                     !busy &&
@@ -716,7 +716,7 @@ function useProviderAddForm(
         if (flow.kind === "apiKey")
             return {
                 ...base,
-                label: "Add key",
+                label: words.addKey,
                 onClick: keySubmit,
                 disabled:
                     !busy &&
@@ -726,20 +726,20 @@ function useProviderAddForm(
         if (!signIn)
             return {
                 ...base,
-                label: "Add token",
+                label: words.addToken,
                 onClick: () => props.onSetupTokenSubmit(draft.secret),
                 disabled: !busy && draft.secret.trim() === "",
             };
         if (flow.kind === "claude" && waiting)
             return {
                 ...base,
-                label: "Connect",
+                label: common.action.connect,
                 onClick: () => props.onSignInCodeSubmit(draft.code),
                 disabled: draft.code.trim() === "",
             };
         // A ChatGPT sign-in finishes on its own once the code is entered; it says it is waiting.
         if (waiting) return undefined;
-        const label = flow.kind === "chatgpt" ? "Sign in with ChatGPT" : "Sign in with Claude";
+        const label = flow.kind === "chatgpt" ? words.signInChatgpt : words.signInClaude;
         return { ...base, label, onClick: props.onSignInStart };
     })();
     return { chooser, name, credential, ...(primary ? { primary } : {}) };
@@ -753,7 +753,12 @@ function errorBanner(props: HappyAgentProviderAddFormProps) {
             tone="danger"
             title={error.title}
             {...(offer
-                ? { action: { label: "Add as OpenAI-compatible provider", onClick: offer } }
+                ? {
+                      action: {
+                          label: t().settingsGeneral.providerAdd.addCompatible,
+                          onClick: offer,
+                      },
+                  }
                 : {})}
         >
             {error.message}
@@ -781,13 +786,14 @@ export function HappyAgentProviderAddDialog(props: HappyAgentProviderAddDialogPr
     };
     const destination = props.destination;
     const primary = form.primary;
+    const words = t().settingsGeneral.providerAdd;
     return (
         <ModalOverlay onDismiss={close}>
             <Modal
                 busy={busy}
                 footer={
                     done ? (
-                        <Button onClick={props.onClose}>Done</Button>
+                        <Button onClick={props.onClose}>{t().common.action.done}</Button>
                     ) : primary ? (
                         <Button
                             disabled={primary.disabled && !primary.loading}
@@ -801,7 +807,7 @@ export function HappyAgentProviderAddDialog(props: HappyAgentProviderAddDialogPr
                 icon="spark"
                 onClose={close}
                 size="sheet"
-                title="Add a provider"
+                title={words.title}
             >
                 <Box
                     className="happy-agent-provider-add"
@@ -824,16 +830,18 @@ export function HappyAgentProviderAddDialog(props: HappyAgentProviderAddDialogPr
                             <Box className="happy-agent-provider-add__divider" />
                             {props.scopeChoice ? (
                                 <Box className="happy-agent-provider-add__field">
-                                    <span className="happy-agent-provider-add__label">For</span>
+                                    <span className="happy-agent-provider-add__label">
+                                        {words.for}
+                                    </span>
                                     <SegmentedControl
-                                        aria-label="For"
+                                        aria-label={words.for}
                                         disabled={!idle}
                                         onChange={(to) =>
                                             props.onScopeChange(to === "team" ? "team" : "private")
                                         }
                                         segments={[
-                                            { value: "team", label: "Team" },
-                                            { value: "private", label: "Personal" },
+                                            { value: "team", label: words.team },
+                                            { value: "private", label: words.personal },
                                         ]}
                                         size="small"
                                         value={props.to}
@@ -843,7 +851,7 @@ export function HappyAgentProviderAddDialog(props: HappyAgentProviderAddDialogPr
                             <Select
                                 disabled={!idle}
                                 fullWidth
-                                label="Add to"
+                                label={words.addTo}
                                 onValueChange={(value) => {
                                     if (value === NEW_DESTINATION) props.onDestinationNewSelect();
                                     else props.onDestinationSelect(value.slice(1));
@@ -855,12 +863,12 @@ export function HappyAgentProviderAddDialog(props: HappyAgentProviderAddDialogPr
                                         label: option.name,
                                     })),
                                     ...(props.newAllowed
-                                        ? [{ value: NEW_DESTINATION, label: "New provider…" }]
+                                        ? [{ value: NEW_DESTINATION, label: words.newProvider }]
                                         : []),
                                 ]}
                                 {...(props.teamOnly
                                     ? {
-                                          hint: "Amazon Bedrock keys run only in the server’s Bedrock provider.",
+                                          hint: words.bedrockTeamOnly,
                                       }
                                     : {})}
                                 value={
@@ -875,22 +883,22 @@ export function HappyAgentProviderAddDialog(props: HappyAgentProviderAddDialogPr
                                     autoFocus
                                     disabled={!idle}
                                     fullWidth
-                                    label="Provider name"
+                                    label={words.providerName}
                                     onValueChange={props.onDestinationNameChange}
-                                    placeholder="Such as Research"
+                                    placeholder={words.providerNamePlaceholder}
                                     value={destination.name}
                                 />
                             ) : null}
                             {form.name}
                             {props.onCustomProviderCreate ? (
                                 <span className="happy-agent-provider-add__hint">
-                                    A different API with its own models?{" "}
+                                    {words.customQuestion}{" "}
                                     <button
                                         className="happy-agent-provider-add__link"
                                         onClick={props.onCustomProviderCreate}
                                         type="button"
                                     >
-                                        Add a custom provider
+                                        {words.customLink}
                                     </button>
                                 </span>
                             ) : null}

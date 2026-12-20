@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { FormRow } from "../../FormRow";
@@ -61,88 +62,112 @@ export interface HappyAgentOnboardingSettingsProps {
 }
 
 /** How long read times are kept; a value set some other way is listed beside them. */
-const READ_TIMES_PRESETS: readonly { readonly days: number; readonly label: string }[] = [
-    { days: 0, label: "Don't keep" },
-    { days: 7, label: "7 days" },
-    { days: 30, label: "30 days (default)" },
-    { days: 90, label: "90 days" },
-    { days: 365, label: "1 year" },
-];
+function readTimesPresets(): readonly { readonly days: number; readonly label: string }[] {
+    const words = t().settingsGeneral.onboarding;
+    return [
+        { days: 0, label: words.dontKeep },
+        { days: 7, label: words.days({ count: 7 }) },
+        { days: 30, label: words.withDefault({ label: words.days({ count: 30 }) }) },
+        { days: 90, label: words.days({ count: 90 }) },
+        { days: 365, label: words.oneYear },
+    ];
+}
 
 /** Up to how many members a conversation keeps read times. */
-const SMALL_GROUP_PRESETS: readonly { readonly members: number; readonly label: string }[] = [
-    { members: 10, label: "10 members" },
-    { members: 25, label: "25 members" },
-    { members: 50, label: "50 members" },
-    { members: 100, label: "100 members (default)" },
-    { members: 500, label: "500 members" },
-    { members: 1000, label: "1,000 members" },
-];
+function smallGroupPresets(): readonly { readonly members: number; readonly label: string }[] {
+    const words = t().settingsGeneral.onboarding;
+    return [
+        { members: 10, label: words.members({ count: 10 }) },
+        { members: 25, label: words.members({ count: 25 }) },
+        { members: 50, label: words.members({ count: 50 }) },
+        { members: 100, label: words.withDefault({ label: words.members({ count: 100 }) }) },
+        { members: 500, label: words.members({ count: 500 }) },
+        { members: 1000, label: words.members({ count: 1000 }) },
+    ];
+}
 
 function readTimesOptions(days: number) {
-    const options = READ_TIMES_PRESETS.map((preset) => ({
+    const presets = readTimesPresets();
+    const options = presets.map((preset) => ({
         value: String(preset.days),
         label: preset.label,
     }));
-    return READ_TIMES_PRESETS.some((preset) => preset.days === days)
+    return presets.some((preset) => preset.days === days)
         ? options
-        : [...options, { value: String(days), label: plural(days, "day") }];
+        : [
+              ...options,
+              { value: String(days), label: t().settingsGeneral.onboarding.days({ count: days }) },
+          ];
 }
 
 function smallGroupOptions(members: number) {
-    const options = SMALL_GROUP_PRESETS.map((preset) => ({
+    const presets = smallGroupPresets();
+    const options = presets.map((preset) => ({
         value: String(preset.members),
         label: preset.label,
     }));
-    return SMALL_GROUP_PRESETS.some((preset) => preset.members === members)
+    return presets.some((preset) => preset.members === members)
         ? options
-        : [...options, { value: String(members), label: plural(members, "member") }];
+        : [
+              ...options,
+              {
+                  value: String(members),
+                  label: t().settingsGeneral.onboarding.members({ count: members }),
+              },
+          ];
 }
 
-const CHOICES = [
-    { value: "off", label: "Off" },
-    { value: "optional", label: "Optional" },
-    { value: "required", label: "Required" },
-] satisfies { value: HappyAgentOnboardingRequirementChoice; label: string }[];
+function choiceLabels(): Readonly<Record<HappyAgentOnboardingRequirementChoice, string>> {
+    const words = t().settingsGeneral.onboarding;
+    return {
+        off: words.off,
+        optional: words.optional,
+        required: words.required,
+    };
+}
 
-const CHOICE_LABEL: Readonly<Record<HappyAgentOnboardingRequirementChoice, string>> = {
-    off: "Off",
-    optional: "Optional",
-    required: "Required",
-};
+function choices(): { value: HappyAgentOnboardingRequirementChoice; label: string }[] {
+    const labels = choiceLabels();
+    return [
+        { value: "off", label: labels.off },
+        { value: "optional", label: labels.optional },
+        { value: "required", label: labels.required },
+    ];
+}
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
 
 /** The delays offered; a value set some other way is listed beside them. */
-const ARCHIVE_PRESETS: readonly { readonly minutes: number; readonly label: string }[] = [
-    { minutes: 0, label: "Immediately" },
-    { minutes: HOUR, label: "1 hour" },
-    { minutes: 6 * HOUR, label: "6 hours" },
-    { minutes: DAY, label: "24 hours (default)" },
-    { minutes: 3 * DAY, label: "3 days" },
-    { minutes: 7 * DAY, label: "7 days" },
-    { minutes: 30 * DAY, label: "30 days" },
-];
-
-function plural(count: number, unit: string): string {
-    return `${count} ${unit}${count === 1 ? "" : "s"}`;
+function archivePresets(): readonly { readonly minutes: number; readonly label: string }[] {
+    const words = t().settingsGeneral.onboarding;
+    return [
+        { minutes: 0, label: words.immediately },
+        { minutes: HOUR, label: words.hours({ count: 1 }) },
+        { minutes: 6 * HOUR, label: words.hours({ count: 6 }) },
+        { minutes: DAY, label: words.withDefault({ label: words.hours({ count: 24 }) }) },
+        { minutes: 3 * DAY, label: words.days({ count: 3 }) },
+        { minutes: 7 * DAY, label: words.days({ count: 7 }) },
+        { minutes: 30 * DAY, label: words.days({ count: 30 }) },
+    ];
 }
 
 /** A delay no preset names, in the largest unit that divides it. */
 function archiveDelayLabel(minutes: number): string {
-    if (minutes % DAY === 0) return plural(minutes / DAY, "day");
-    if (minutes % HOUR === 0) return plural(minutes / HOUR, "hour");
-    return plural(minutes, "minute");
+    const words = t().settingsGeneral.onboarding;
+    if (minutes % DAY === 0) return words.days({ count: minutes / DAY });
+    if (minutes % HOUR === 0) return words.hours({ count: minutes / HOUR });
+    return words.minutes({ count: minutes });
 }
 
 function archiveOptions(minutes: number): { value: string; label: string }[] {
-    const presets = ARCHIVE_PRESETS.map((preset) => ({
+    const archive = archivePresets();
+    const presets = archive.map((preset) => ({
         value: String(preset.minutes),
         label: preset.label,
     }));
-    if (ARCHIVE_PRESETS.some((preset) => preset.minutes === minutes)) return presets;
-    const at = ARCHIVE_PRESETS.findIndex((preset) => preset.minutes > minutes);
+    if (archive.some((preset) => preset.minutes === minutes)) return presets;
+    const at = archive.findIndex((preset) => preset.minutes > minutes);
     const current = { value: String(minutes), label: archiveDelayLabel(minutes) };
     return at === -1
         ? [...presets, current]
@@ -156,12 +181,13 @@ function archiveOptions(minutes: number): { value: string; label: string }[] {
  * task everyone has left waits before the server archives it.
  */
 export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettingsProps) {
+    const words = t().settingsGeneral.onboarding;
     if (props.loading)
         return (
             <HappyAgentSettingsSection rows="cards">
                 <Box className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>Reading settings…</span>
+                    <span>{words.reading}</span>
                 </Box>
             </HappyAgentSettingsSection>
         );
@@ -172,26 +198,26 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
             {props.error || props.saveError || readOnly ? (
                 <Box className="happy-agent-settings__notices">
                     {props.error ? (
-                        <Banner tone="danger" title="Onboarding settings unavailable">
+                        <Banner tone="danger" title={words.unavailable}>
                             {props.error}
                         </Banner>
                     ) : null}
                     {props.saveError ? (
-                        <Banner tone="danger" title="Change not saved">
+                        <Banner tone="danger" title={words.notSaved}>
                             {props.saveError}
                         </Banner>
                     ) : null}
                     {readOnly && !props.error ? (
-                        <Banner tone="neutral" title="Only owners change onboarding">
-                            You can see what new people are asked for here.
+                        <Banner tone="neutral" title={words.ownersOnly}>
+                            {words.ownersOnlyDescription}
                         </Banner>
                     ) : null}
                 </Box>
             ) : null}
             {props.steps.length > 0 ? (
                 <HappyAgentSettingsSection
-                    description="What each person is asked when they first join. Optional can be skipped. Required holds their work here until it is done. Anyone who already finished setup, you included, is not asked again."
-                    title="New people"
+                    description={words.newPeopleDescription}
+                    title={words.newPeople}
                 >
                     {props.steps.map((step) => (
                         <FormRow
@@ -207,14 +233,14 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                                                     value as HappyAgentOnboardingRequirementChoice,
                                                 )
                                             }
-                                            segments={CHOICES}
+                                            segments={choices()}
                                             size="small"
                                             value={step.requirement}
                                         />
                                     </Box>
                                 ) : (
                                     <span className="happy-agent-onboarding-settings__value">
-                                        {CHOICE_LABEL[step.requirement]}
+                                        {choiceLabels()[step.requirement]}
                                     </span>
                                 )
                             }
@@ -226,14 +252,14 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                 </HappyAgentSettingsSection>
             ) : null}
             {props.taskAutoArchive ? (
-                <HappyAgentSettingsSection title="Tasks">
+                <HappyAgentSettingsSection title={words.tasks}>
                     <FormRow
                         control={
                             <Box className="happy-agent-settings__pending">
                                 {props.taskAutoArchive.saving ? <Spinner size={14} /> : null}
                                 <Box width={220}>
                                     <Select
-                                        aria-label="Archive left tasks after"
+                                        aria-label={words.archiveAfter}
                                         disabled={!props.taskAutoArchive.editable}
                                         fullWidth
                                         id="happy-agent-settings-task-auto-archive"
@@ -247,20 +273,20 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                                 </Box>
                             </Box>
                         }
-                        description="Tasks everyone has left are archived after this long without activity."
+                        description={words.archiveAfterDescription}
                         htmlFor="happy-agent-settings-task-auto-archive"
-                        label="Archive left tasks after"
+                        label={words.archiveAfter}
                     />
                 </HappyAgentSettingsSection>
             ) : null}
             {props.receipts ? (
-                <HappyAgentSettingsSection title="Read receipts">
+                <HappyAgentSettingsSection title={words.receipts}>
                     <FormRow
                         control={
                             <Box className="happy-agent-settings__pending">
                                 {props.receipts.saving ? <Spinner size={14} /> : null}
                                 <Switch
-                                    aria-label="Read receipts"
+                                    aria-label={words.receipts}
                                     checked={props.receipts.enabled}
                                     disabled={!props.receipts.editable}
                                     id="happy-agent-settings-receipts-enabled"
@@ -269,15 +295,15 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                                 />
                             </Box>
                         }
-                        description="Show people when their messages were read, by the agent or by others. Off, every message shows one tick."
+                        description={words.receiptsDescription}
                         htmlFor="happy-agent-settings-receipts-enabled"
-                        label="Read receipts"
+                        label={words.receipts}
                     />
                     <FormRow
                         control={
                             <Box width={220}>
                                 <Select
-                                    aria-label="Keep read times"
+                                    aria-label={words.keepReadTimes}
                                     disabled={!props.receipts.editable || !props.receipts.enabled}
                                     fullWidth
                                     id="happy-agent-settings-receipts-read-times"
@@ -290,15 +316,15 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                                 />
                             </Box>
                         }
-                        description="How long the time someone read a message is kept. Older reads still count; only their time goes."
+                        description={words.keepReadTimesDescription}
                         htmlFor="happy-agent-settings-receipts-read-times"
-                        label="Keep read times"
+                        label={words.keepReadTimes}
                     />
                     <FormRow
                         control={
                             <Box width={220}>
                                 <Select
-                                    aria-label="Read times in conversations up to"
+                                    aria-label={words.smallGroup}
                                     disabled={!props.receipts.editable || !props.receipts.enabled}
                                     fullWidth
                                     id="happy-agent-settings-receipts-small-group"
@@ -311,9 +337,9 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                                 />
                             </Box>
                         }
-                        description="Larger conversations show who read a message, but not when."
+                        description={words.smallGroupDescription}
                         htmlFor="happy-agent-settings-receipts-small-group"
-                        label="Read times in conversations up to"
+                        label={words.smallGroup}
                     />
                 </HappyAgentSettingsSection>
             ) : null}

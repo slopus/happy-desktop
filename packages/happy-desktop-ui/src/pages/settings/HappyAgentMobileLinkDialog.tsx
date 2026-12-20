@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import type { DesktopMobilePairingOptions, DesktopMobileSetupStep } from "../../DesktopMobileSetup";
 import { MobileLinkCodes } from "../../MobileLinkCodes";
@@ -22,22 +23,23 @@ export interface HappyAgentMobileLinkDialogProps {
 export function HappyAgentMobileLinkDialog(props: HappyAgentMobileLinkDialogProps) {
     const { step, pairingOptions } = props;
     const linked = step.kind === "connected" || pairingOptions.completed;
+    const words = t().settingsGeneral.mobileLink;
     const result = linked ? (
         <PairingResult
             detail={
                 step.kind !== "connected"
-                    ? "Your phone can now reach this computer directly."
+                    ? words.reachDirectly
                     : step.online
-                      ? "Happy Mobile can now reach this computer."
-                      : (step.message ?? "Remote control resumes when your computer is online.")
+                      ? words.reachMobile
+                      : (step.message ?? words.resumesOnline)
             }
             icon="checkmark-circle"
-            title="Mobile app linked"
+            title={words.linked}
             tone="success"
         >
             <PairingActions>
                 <Button onClick={props.onContinue} variant="primary">
-                    Done
+                    {t().common.action.done}
                 </Button>
             </PairingActions>
         </PairingResult>
@@ -49,7 +51,7 @@ export function HappyAgentMobileLinkDialog(props: HappyAgentMobileLinkDialogProp
                 data-testid="happy-mobile-link-dialog"
                 onClose={props.onClose}
                 size="large"
-                title={linked ? "Mobile app linked" : "Link mobile app"}
+                title={linked ? words.linked : words.link}
             >
                 <MobileLinkCodes
                     code={pairingOptions.view}

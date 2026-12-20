@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Banner } from "../../Banner";
 import { HappyAgentSettingsGroup, HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
@@ -20,7 +21,7 @@ export function HappyAgentConnectionSettingsSection(
     return (
         <HappyAgentSettingsSection rows="cards" title={props.connectionLabel}>
             {props.unavailable ? (
-                <Banner tone="neutral" title="Connection unavailable">
+                <Banner tone="neutral" title={t().settingsGeneral.connection.unavailable}>
                     {props.unavailable}
                 </Banner>
             ) : null}

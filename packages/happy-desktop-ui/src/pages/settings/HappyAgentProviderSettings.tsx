@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
 import type { BadgeVariant } from "../../Badge";
 import { Banner } from "../../Banner";
@@ -164,18 +165,24 @@ export type HappyAgentProviderSettingsProps = {
     tokenEditor?: HappyAgentProviderTokenEditorProps;
 };
 
-const STATUS_LABELS: Record<HappyAgentProviderStatus, string> = {
-    ready: "Connected",
-    not_authenticated: "Not signed in",
-    not_enabled: "Off",
-    no_models: "No models",
-};
+function statusLabels(): Record<HappyAgentProviderStatus, string> {
+    const words = t().settingsGeneral.providers;
+    return {
+        ready: words.connected,
+        not_authenticated: words.notSignedIn,
+        not_enabled: words.off,
+        no_models: words.noModels,
+    };
+}
 
 /** What has to happen in Happy Agent itself before the provider's models become usable. */
-const STATUS_HINTS: Partial<Record<HappyAgentProviderStatus, string>> = {
-    not_authenticated: "Sign it in from Happy Agent to use its models.",
-    not_enabled: "No agent on this machine may use it.",
-};
+function statusHints(): Partial<Record<HappyAgentProviderStatus, string>> {
+    const words = t().settingsGeneral.providers;
+    return {
+        not_authenticated: words.notSignedInHint,
+        not_enabled: words.offHint,
+    };
+}
 
 const MARK_TONES: Record<NonNullable<HappyAgentProviderRow["mark"]>, IconTileProps["tone"]> = {
     openai: "green",
@@ -190,9 +197,10 @@ const MARK_TONES: Record<NonNullable<HappyAgentProviderRow["mark"]>, IconTilePro
  * that, in place of the details until it ends.
  */
 export function HappyAgentProviderSettings(props: HappyAgentProviderSettingsProps) {
+    const words = t().settingsGeneral.providers;
     if (props.error)
         return (
-            <Banner tone="danger" title="Inference unavailable">
+            <Banner tone="danger" title={words.unavailable}>
                 {props.error}
             </Banner>
         );
@@ -200,17 +208,11 @@ export function HappyAgentProviderSettings(props: HappyAgentProviderSettingsProp
         return (
             <Box className="happy-agent-settings__pending">
                 <Spinner size={16} />
-                <span>Reading the model catalog…</span>
+                <span>{words.reading}</span>
             </Box>
         );
     if (props.providers.length === 0)
-        return (
-            <EmptyState
-                description="This Happy Agent reports no accounts to run on yet."
-                icon="globe"
-                title="No accounts"
-            />
-        );
+        return <EmptyState description={words.emptyDescription} icon="globe" title={words.empty} />;
     const now = props.currentTime;
     // An account switched off leaves a Happy Agent's list, but its sheet still
     // finds it, so switching it off does not close the sheet.
@@ -226,25 +228,21 @@ export function HappyAgentProviderSettings(props: HappyAgentProviderSettingsProp
     return (
         <>
             {props.unavailable ? (
-                <Banner tone="neutral" title="Happy Agent reconnecting">
+                <Banner tone="neutral" title={words.reconnecting}>
                     {props.unavailable}
                 </Banner>
             ) : null}
             {props.saveError && !sheet ? (
-                <Banner tone="danger" title="Account unchanged">
+                <Banner tone="danger" title={words.unchanged}>
                     {props.saveError}
                 </Banner>
             ) : null}
             {listed.length === 0 ? (
-                <EmptyState
-                    description="Every account on this Happy Agent is switched off."
-                    icon="globe"
-                    title="No accounts"
-                />
+                <EmptyState description={words.allOff} icon="globe" title={words.empty} />
             ) : (
                 <HappyAgentSettingsSection
-                    description="Each account agents here can run on. Open one to see its login and models."
-                    title="Accounts"
+                    description={words.accountsDescription}
+                    title={words.accounts}
                 >
                     {listed.map((provider) => {
                         const line = providerLine(provider, now);
@@ -256,7 +254,10 @@ export function HappyAgentProviderSettings(props: HappyAgentProviderSettingsProp
                                 key={provider.id}
                             >
                                 <button
-                                    aria-label={`${providerTitle(provider)}, ${line.text}`}
+                                    aria-label={words.rowLabel({
+                                        name: providerTitle(provider),
+                                        status: line.text,
+                                    })}
                                     className="happy-agent-provider-list__row"
                                     onClick={() => props.onDetailOpen?.(provider.id)}
                                     type="button"
@@ -303,12 +304,9 @@ export function HappyAgentProviderSettings(props: HappyAgentProviderSettingsProp
                         size="small"
                         variant="secondary"
                     >
-                        Add an account
+                        {words.addAccount}
                     </Button>
-                    <span className="happy-agent-provider__add-note">
-                        Any endpoint that speaks the OpenAI Responses API, such as vLLM or a
-                        gateway.
-                    </span>
+                    <span className="happy-agent-provider__add-note">{words.addAccountNote}</span>
                 </Box>
             ) : null}
             {sheet ? (
@@ -335,7 +333,7 @@ function providerTitle(provider: HappyAgentProviderRow): string {
 function providerLine(provider: HappyAgentProviderRow, now: number): HappyAgentProviderAccountLine {
     if (provider.activity)
         return happyAgentProviderAccountLine(provider.enabled, provider.activity, now);
-    if (!provider.enabled) return { tone: "off", text: "Off" };
+    if (!provider.enabled) return { tone: "off", text: t().settingsGeneral.providers.off };
     const summary = providerMeta(provider);
     return {
         tone:
@@ -347,7 +345,7 @@ function providerLine(provider: HappyAgentProviderRow, now: number): HappyAgentP
         text:
             provider.status === "ready"
                 ? summary
-                : [STATUS_LABELS[provider.status], summary].filter(Boolean).join(" · "),
+                : [statusLabels()[provider.status], summary].filter(Boolean).join(" · "),
     };
 }
 
@@ -397,6 +395,7 @@ function HappyAgentProviderSheet(props: {
             : tokenEditor !== undefined
               ? tokenStep(tokenEditor, token, tokenSet, back)
               : detailsStep(provider, settings, props.now);
+    const words = t().settingsGeneral.providers;
     return (
         <ModalOverlay onDismiss={close}>
             <Modal
@@ -404,7 +403,7 @@ function HappyAgentProviderSheet(props: {
                 data-step={step}
                 data-testid="provider-detail-dialog"
                 footer={parts.footer}
-                backLabel={`Back to ${provider.name}`}
+                backLabel={words.backTo({ name: provider.name })}
                 leading={<ProviderTile provider={provider} />}
                 {...(step === "details" ? {} : { onBack: back })}
                 onClose={close}
@@ -434,7 +433,9 @@ function HappyAgentProviderSheet(props: {
                         </Box>
                         {provider.saving ? <Spinner size={16} /> : null}
                         <Switch
-                            aria-label={`${provider.typeName ? `${provider.typeName} · ` : ""}${provider.name} enabled`}
+                            aria-label={words.enabled({
+                                name: `${provider.typeName ? `${provider.typeName} · ` : ""}${provider.name}`,
+                            })}
                             checked={provider.enabled}
                             disabled={unavailable || provider.saving}
                             onChange={(enabled) =>
@@ -445,9 +446,9 @@ function HappyAgentProviderSheet(props: {
                 }
                 title={
                     step === "sign-in"
-                        ? `Sign in · ${provider.name}`
+                        ? words.signInTitle({ name: provider.name })
                         : step === "token"
-                          ? `Update token · ${provider.name}`
+                          ? words.updateTokenTitle({ name: provider.name })
                           : provider.name
                 }
             >
@@ -467,15 +468,16 @@ function detailsStep(
     now: number,
 ): { readonly body: ReactNode; readonly footer: ReactNode } {
     const unavailable = settings.unavailable !== undefined;
+    const words = t().settingsGeneral.providers;
     const hint = providerHint(provider);
     const signIn = provider.signIn;
     const changeable = signIn !== undefined && (signIn.acceptsToken || signIn.methods.length > 0);
     const blocked = unavailable || settings.signInLocked !== undefined;
     const notice =
-        (settings.saveError ? `Account unchanged: ${settings.saveError}` : undefined) ??
+        (settings.saveError ? words.unchangedWith({ reason: settings.saveError }) : undefined) ??
         (settings.signInLocked && changeable ? settings.signInLocked : undefined) ??
         (signIn && !signIn.installed && signIn.methods.length > 0
-            ? `${HAPPY_AGENT_PROVIDER_PROGRAM_NAMES[signIn.cli]} isn’t installed on the Happy Agent’s computer.`
+            ? words.notInstalled({ program: HAPPY_AGENT_PROVIDER_PROGRAM_NAMES[signIn.cli] })
             : undefined) ??
         "";
     const needsSignIn =
@@ -491,34 +493,34 @@ function detailsStep(
                         onClick={() => settings.onCustomProviderEdit?.(provider.id)}
                         variant="ghost"
                     >
-                        Edit account
+                        {words.editAccount}
                     </Button>
                 ) : null}
                 {signIn?.acceptsToken ? (
                     <Button
-                        aria-label={`Update the token for ${provider.name}`}
+                        aria-label={words.updateTokenFor({ name: provider.name })}
                         disabled={blocked || signIn.running === true}
                         onClick={() => settings.onTokenEditorOpen?.(provider.id)}
                         variant="ghost"
                     >
-                        Update token
+                        {words.updateToken}
                     </Button>
                 ) : null}
                 {signIn && signIn.methods.length > 0 ? (
                     <Button
-                        aria-label={`Sign ${provider.name} in again`}
+                        aria-label={words.signInAgainFor({ name: provider.name })}
                         disabled={blocked || !signIn.installed}
                         onClick={() => settings.onSignIn?.(provider.id)}
                         variant={needsSignIn ? "primary" : "secondary"}
                     >
-                        {signIn.running ? "Continue sign-in" : "Sign in again"}
+                        {signIn.running ? words.continueSignIn : words.signInAgain}
                     </Button>
                 ) : null}
                 <Button
                     onClick={() => settings.onDetailClose?.()}
                     variant={changeable ? "ghost" : "primary"}
                 >
-                    Done
+                    {t().common.action.done}
                 </Button>
             </>
         ),
@@ -534,7 +536,7 @@ function detailsStep(
                 </span>
                 {signIn || provider.activity ? (
                     <section className="happy-agent-provider-sheet__section">
-                        <h3 className="happy-agent-provider-sheet__heading">Login</h3>
+                        <h3 className="happy-agent-provider-sheet__heading">{words.login}</h3>
                         <HappyAgentProviderLogin
                             now={now}
                             {...(signIn ? { signIn } : {})}
@@ -546,7 +548,7 @@ function detailsStep(
                     className="happy-agent-provider-sheet__section"
                     data-status={provider.status}
                 >
-                    <h3 className="happy-agent-provider-sheet__heading">Models</h3>
+                    <h3 className="happy-agent-provider-sheet__heading">{words.models}</h3>
                     <Box className="happy-agent-provider__models">
                         {provider.models.map((model) => (
                             <Box
@@ -564,7 +566,7 @@ function detailsStep(
                                         </span>
                                         {model.isDefault ? (
                                             <span className="happy-agent-provider__model-default">
-                                                Default
+                                                {words.default}
                                             </span>
                                         ) : null}
                                     </Box>
@@ -576,7 +578,7 @@ function detailsStep(
                                     </span>
                                 </Box>
                                 <Switch
-                                    aria-label={`${model.name} enabled`}
+                                    aria-label={words.enabled({ name: model.name })}
                                     checked={model.enabled}
                                     disabled={
                                         unavailable ||
@@ -594,7 +596,7 @@ function detailsStep(
                                 className="happy-agent-provider__models-empty"
                                 data-happy-desktop-ui="happy-agent-provider-models-empty"
                             >
-                                This account offers no models right now.
+                                {words.noModelsNow}
                             </span>
                         ) : null}
                     </Box>
@@ -602,12 +604,12 @@ function detailsStep(
                         className="happy-agent-provider__hint"
                         data-happy-desktop-ui="happy-agent-provider-hint"
                     >
-                        {hint ?? "Off for a model only hides it from this window’s pickers."}
+                        {hint ?? words.modelOffHint}
                     </p>
                 </section>
                 {provider.keys ? (
                     <section className="happy-agent-provider-sheet__section">
-                        <h3 className="happy-agent-provider-sheet__heading">API keys</h3>
+                        <h3 className="happy-agent-provider-sheet__heading">{words.apiKeys}</h3>
                         <HappyAgentProviderKeyList
                             keys={provider.keys}
                             providerId={provider.id}
@@ -643,7 +645,7 @@ function tokenStep(
         footer: (
             <>
                 <Button disabled={saving} onClick={back} variant="ghost">
-                    Back
+                    {t().common.action.back}
                 </Button>
                 <Button
                     disabled={!normalized || saving}
@@ -651,14 +653,14 @@ function tokenStep(
                     onClick={submit}
                     variant="primary"
                 >
-                    Update token
+                    {t().settingsGeneral.providers.updateToken}
                 </Button>
             </>
         ),
         body: (
             <ClaudeSetupTokenSteps
                 {...(editor.error === undefined ? {} : { error: editor.error })}
-                lead="Paste a new setup token for this account. Happy uses it instead of the system login."
+                lead={t().settingsGeneral.providers.tokenLead}
                 onSubmit={submit}
                 phase={editor.phase}
                 shell={editor.shell}
@@ -675,23 +677,28 @@ function tokenStep(
  * for a sign-in on some machine.
  */
 function providerHint(provider: HappyAgentProviderRow): string | undefined {
+    const words = t().settingsGeneral.providers;
     if (provider.custom && !happyAgentCustomProviderProtocolOffered(provider.custom.protocol))
-        return `Happy Cloud doesn’t serve ${HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[provider.custom.protocol]} yet, so this account offers no models.`;
-    if (provider.keys?.addable && provider.keys.source === null)
-        return "Add a server API key to use its models.";
+        return words.notServed({
+            protocol: HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[provider.custom.protocol],
+        });
+    if (provider.keys?.addable && provider.keys.source === null) return words.addServerKey;
     if (provider.keys) return undefined;
     // An account that can sign in here says how under its name instead.
     if (provider.status === "not_authenticated" && provider.signIn?.methods.length)
         return undefined;
-    return STATUS_HINTS[provider.status];
+    return statusHints()[provider.status];
 }
 
-const KEY_STATE_LABELS: Record<HappyAgentProviderKeyState, string> = {
-    ready: "Ready",
-    cooling: "Resting",
-    invalid: "Rejected",
-    disabled: "Off",
-};
+function keyStateLabels(): Record<HappyAgentProviderKeyState, string> {
+    const words = t().settingsGeneral.providers;
+    return {
+        ready: words.keyReady,
+        cooling: words.keyResting,
+        invalid: words.keyRejected,
+        disabled: words.keyOff,
+    };
+}
 
 const KEY_STATE_VARIANTS: Record<HappyAgentProviderKeyState, BadgeVariant> = {
     ready: "success",
@@ -701,13 +708,12 @@ const KEY_STATE_VARIANTS: Record<HappyAgentProviderKeyState, BadgeVariant> = {
 };
 
 function keyMeta(key: HappyAgentProviderKeyRow): string {
+    const words = t().settingsGeneral.providers;
     if (key.state === "cooling")
-        return key.coolingUntil
-            ? `Hit a limit; tried again at ${key.coolingUntil}.`
-            : "Hit a limit; tried again soon.";
-    if (key.state === "invalid") return "The service refused this key. Add a new one.";
-    if (key.state === "disabled") return "Not used until it is switched on.";
-    return "Used for this server's turns.";
+        return key.coolingUntil ? words.limitUntil({ time: key.coolingUntil }) : words.limitSoon;
+    if (key.state === "invalid") return words.keyRefused;
+    if (key.state === "disabled") return words.keyDisabled;
+    return words.keyUsed;
 }
 
 /**
@@ -747,6 +753,7 @@ function HappyAgentProviderKeyList(props: {
                 ),
         );
     };
+    const words = t().settingsGeneral.providers;
     return (
         <Box
             className="happy-agent-provider__keys"
@@ -765,12 +772,12 @@ function HappyAgentProviderKeyList(props: {
                         <span className="happy-agent-provider__key-meta">{keyMeta(key)}</span>
                     </Box>
                     <HappyAgentSettingsStatus
-                        label={KEY_STATE_LABELS[key.state]}
+                        label={keyStateLabels()[key.state]}
                         variant={KEY_STATE_VARIANTS[key.state]}
                     />
                     {key.saving ? <Spinner size={16} /> : null}
                     <Switch
-                        aria-label={`${key.label} enabled`}
+                        aria-label={words.enabled({ name: key.label })}
                         checked={key.enabled}
                         disabled={props.unavailable || key.saving || !props.onKeyEnabledChange}
                         onChange={(enabled) =>
@@ -778,7 +785,7 @@ function HappyAgentProviderKeyList(props: {
                         }
                     />
                     <Button
-                        aria-label={`Remove ${key.label}`}
+                        aria-label={words.removeKey({ name: key.label })}
                         disabled={props.unavailable || key.saving || !props.onKeyRemove}
                         icon="trash"
                         iconOnly
@@ -797,17 +804,17 @@ function HappyAgentProviderKeyList(props: {
                         <TextField
                             autoFocus
                             disabled={draft.busy}
-                            label="Name"
+                            label={t().common.word.name}
                             onSubmit={submit}
                             onValueChange={(label) => setDraft({ ...draft, label })}
-                            placeholder="Server key"
+                            placeholder={words.serverKey}
                             size="small"
                             value={draft.label}
                         />
                         <TextField
                             autoComplete="off"
                             disabled={draft.busy}
-                            label="API key"
+                            label={words.apiKey}
                             onSubmit={submit}
                             onValueChange={(apiKey) => setDraft({ ...draft, apiKey })}
                             size="small"
@@ -831,7 +838,7 @@ function HappyAgentProviderKeyList(props: {
                                 size="small"
                                 variant="ghost"
                             >
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button
                                 loading={draft.busy}
@@ -839,21 +846,21 @@ function HappyAgentProviderKeyList(props: {
                                 size="small"
                                 variant="primary"
                             >
-                                Add key
+                                {words.addKey}
                             </Button>
                         </Box>
                     </Box>
                 ) : (
                     <Box className="happy-agent-provider__key-add">
                         <Button
-                            aria-label={`Add an API key for ${props.providerName}`}
+                            aria-label={words.addApiKeyFor({ name: props.providerName })}
                             disabled={props.unavailable}
                             icon="plus"
                             onClick={() => setDraft(KEY_DRAFT_EMPTY)}
                             size="small"
                             variant="secondary"
                         >
-                            Add API key
+                            {words.addApiKey}
                         </Button>
                     </Box>
                 )
@@ -874,19 +881,25 @@ const KEY_DRAFT_EMPTY: KeyDraft = { label: "", apiKey: "", busy: false };
 /** What the draft sends, or what is still missing from it. */
 function keyInput(draft: KeyDraft): HappyAgentProviderKeyInput | string {
     const apiKey = draft.apiKey.trim();
-    if (!apiKey) return "Paste the API key.";
-    return { label: draft.label.trim() || "Server key", apiKey };
+    const words = t().settingsGeneral.providers;
+    if (!apiKey) return words.pasteKey;
+    return { label: draft.label.trim() || words.serverKey, apiKey };
 }
 
 function providerMeta(provider: HappyAgentProviderRow): string {
-    const models = `${provider.models.length} ${provider.models.length === 1 ? "model" : "models"}`;
-    return [models, provider.serviceTiers.join(", ")].filter(Boolean).join(" · ");
+    const models = t().settingsGeneral.providers.modelCount({ count: provider.models.length });
+    return [models, provider.serviceTiers.join(t().settingsGeneral.list.separator)]
+        .filter(Boolean)
+        .join(" · ");
 }
 
 function modelMeta(model: HappyAgentProviderModelRow): string {
-    const parts = [model.wire === undefined ? model.modelId : `Sent as ${model.wire}`];
+    const words = t().settingsGeneral.providers;
+    const parts = [model.wire === undefined ? model.modelId : words.sentAs({ wire: model.wire })];
     if (model.contextWindow !== undefined)
-        parts.push(`${Math.round(model.contextWindow / 1000)}K context`);
+        parts.push(
+            words.contextThousands({ count: String(Math.round(model.contextWindow / 1000)) }),
+        );
     if (model.efforts.length > 0) parts.push(model.efforts.join(" · "));
     return parts.join("  —  ");
 }

@@ -1,3 +1,4 @@
+import { formatNumber, t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -67,33 +68,38 @@ export function HappyAgentInstructionsSettings(props: HappyAgentInstructionsSett
         />
     );
     const oversize = active.bytes > active.maximumBytes;
+    const words = t().settingsGeneral.instructions;
     return (
         <HappyAgentSettingsSection
             description={active.description}
             rows="cards"
-            title="Global files"
+            title={words.globalFiles}
         >
             {tabs}
             {active.error ? (
-                <Banner tone="danger" title={`${active.label} unavailable`}>
+                <Banner tone="danger" title={words.unavailable({ name: active.label })}>
                     {active.error}
                 </Banner>
             ) : active.loading ? (
                 <Box className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>{`Reading ${active.label}…`}</span>
+                    <span>{words.reading({ name: active.label })}</span>
                 </Box>
             ) : (
                 <Box className="happy-agent-settings__editor">
                     <FileEditor
                         banner={
                             active.saveError ? (
-                                <Banner tone="danger" title="Not saved">
+                                <Banner tone="danger" title={words.notSaved}>
                                     {active.saveError}
                                 </Banner>
                             ) : oversize ? (
-                                <Banner tone="warning" title="Too long to keep">
-                                    {`${active.label} is ${bytesLabel(active.bytes)}, and this machine keeps at most ${bytesLabel(active.maximumBytes)}.`}
+                                <Banner tone="warning" title={words.tooLong}>
+                                    {words.tooLongDescription({
+                                        name: active.label,
+                                        size: bytesLabel(active.bytes),
+                                        maximum: bytesLabel(active.maximumBytes),
+                                    })}
                                 </Banner>
                             ) : undefined
                         }
@@ -110,7 +116,10 @@ export function HappyAgentInstructionsSettings(props: HappyAgentInstructionsSett
                         saveDisabled={active.saveDisabled}
                         status={
                             active.saveDisabledReason ??
-                            `${bytesLabel(active.bytes)} of ${bytesLabel(active.maximumBytes)}`
+                            words.size({
+                                size: bytesLabel(active.bytes),
+                                maximum: bytesLabel(active.maximumBytes),
+                            })
                         }
                         value={active.value}
                     />
@@ -121,5 +130,14 @@ export function HappyAgentInstructionsSettings(props: HappyAgentInstructionsSett
 }
 
 function bytesLabel(bytes: number): string {
-    return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+    const words = t().settingsGeneral.instructions;
+    return bytes < 1024
+        ? words.bytes({ size: String(bytes) })
+        : words.kilobytes({
+              size: formatNumber(bytes / 1024, {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                  useGrouping: false,
+              }),
+          });
 }

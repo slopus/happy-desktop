@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -39,11 +40,15 @@ const SIGNS: Record<HappyAgentProviderEndpointVendor["signs"], string> = {
 };
 
 function authOptions(vendor: HappyAgentProviderEndpointVendor) {
+    const words = t().settingsGeneral.connectionFields;
     return [
-        { value: "default", label: `As ${vendor.name} does (${SIGNS[vendor.signs]})` },
-        { value: "bearer", label: "Authorization: Bearer <token>" },
-        { value: "x-api-key", label: "x-api-key: <token>" },
-        { value: "none", label: "No token" },
+        {
+            value: "default",
+            label: words.authDefault({ vendor: vendor.name, signs: SIGNS[vendor.signs] }),
+        },
+        { value: "bearer", label: words.authBearer },
+        { value: "x-api-key", label: words.authApiKey },
+        { value: "none", label: words.noToken },
     ];
 }
 
@@ -62,7 +67,7 @@ export function HappyAgentProviderAuthSelect(props: {
         <Select
             disabled={props.disabled === true}
             fullWidth
-            label="Auth"
+            label={t().settingsGeneral.connectionFields.auth}
             onValueChange={(value) => props.onChange(authOf(value))}
             options={authOptions(props.vendor)}
             value={props.value}
@@ -103,37 +108,38 @@ export function HappyAgentProviderHeadersEditor(props: {
             ...props.rows,
             { id: Math.max(0, ...props.rows.map((row) => row.id)) + 1, name: "", value: "" },
         ]);
+    const words = t().settingsGeneral.connectionFields;
     return (
         <Box
             className="happy-agent-provider-headers"
             data-happy-desktop-ui="happy-agent-provider-headers"
         >
             {props.rows.length > 0 ? (
-                <span className="happy-agent-provider-add__label">Headers</span>
+                <span className="happy-agent-provider-add__label">{words.headers}</span>
             ) : null}
             {props.rows.map((row) => (
                 <Box className="happy-agent-provider-headers__row" key={row.id}>
                     <TextField
-                        aria-label="Header name"
+                        aria-label={words.headerName}
                         autoComplete="off"
                         disabled={disabled}
                         fullWidth
                         onValueChange={(name) => update(row.id, { name })}
-                        placeholder="X-Header"
+                        placeholder={words.headerPlaceholder}
                         value={row.name}
                     />
                     <TextField
-                        aria-label={`${row.name || "Header"} value`}
+                        aria-label={words.headerValue({ name: row.name || words.header })}
                         autoComplete="off"
                         disabled={disabled}
                         fullWidth
                         onValueChange={(value) => update(row.id, { value })}
-                        placeholder="Value"
+                        placeholder={words.valuePlaceholder}
                         type="password"
                         value={row.value}
                     />
                     <Button
-                        aria-label={`Remove ${row.name || "header"}`}
+                        aria-label={words.removeHeader({ name: row.name || words.headerLower })}
                         disabled={disabled}
                         icon="close"
                         iconOnly
@@ -147,7 +153,7 @@ export function HappyAgentProviderHeadersEditor(props: {
             ))}
             <Box className="happy-agent-provider-headers__add">
                 <Button disabled={disabled} icon="plus" onClick={add} size="small" variant="ghost">
-                    Add header
+                    {words.addHeader}
                 </Button>
             </Box>
         </Box>
@@ -210,13 +216,14 @@ export function HappyAgentProviderConnectionDialog(props: {
             ...(keyNeeded ? { secret } : {}),
         });
     };
+    const words = t().settingsGeneral.connectionFields;
     return (
         <ModalOverlay onDismiss={close}>
             <Modal
                 busy={busy}
                 footer={
                     <Button disabled={!complete && !busy} loading={busy} onClick={save}>
-                        Save
+                        {t().common.action.save}
                     </Button>
                 }
                 frame="anchored"
@@ -226,7 +233,7 @@ export function HappyAgentProviderConnectionDialog(props: {
                 subheader={
                     <span className="happy-agent-provider-add__subject">{props.subject}</span>
                 }
-                title="Connection"
+                title={words.connection}
             >
                 <Box
                     className="happy-agent-provider-add"
@@ -242,8 +249,8 @@ export function HappyAgentProviderConnectionDialog(props: {
                         autoFocus
                         disabled={busy}
                         fullWidth
-                        hint={`A proxy or gateway that speaks ${props.vendor.name}’s API. Leave empty for ${props.vendor.name} itself.`}
-                        label="Endpoint"
+                        hint={words.endpointHint({ vendor: props.vendor.name })}
+                        label={words.endpoint}
                         onSubmit={save}
                         onValueChange={setBaseUrl}
                         placeholder={props.vendor.official}
@@ -262,7 +269,7 @@ export function HappyAgentProviderConnectionDialog(props: {
                                     autoComplete="off"
                                     disabled={busy}
                                     fullWidth
-                                    label="Token"
+                                    label={words.token}
                                     onSubmit={save}
                                     onValueChange={setSecret}
                                     type="password"
@@ -272,7 +279,11 @@ export function HappyAgentProviderConnectionDialog(props: {
                             {rows === undefined && stored.headerNames.length > 0 ? (
                                 <Box className="happy-agent-provider-headers__stored">
                                     <span className="happy-agent-provider-add__hint">
-                                        {`Sends ${stored.headerNames.join(", ")}; values hidden.`}
+                                        {words.sendsHeaders({
+                                            names: stored.headerNames.join(
+                                                t().settingsGeneral.list.separator,
+                                            ),
+                                        })}
                                     </span>
                                     <Button
                                         disabled={busy}
@@ -288,7 +299,7 @@ export function HappyAgentProviderConnectionDialog(props: {
                                         size="small"
                                         variant="ghost"
                                     >
-                                        Replace headers
+                                        {words.replaceHeaders}
                                     </Button>
                                 </Box>
                             ) : (

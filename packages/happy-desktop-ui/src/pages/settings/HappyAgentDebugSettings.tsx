@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -35,10 +36,11 @@ export type HappyAgentDebugSettingsProps = {
  * every copied address is the raw WebSocket endpoint an external CDP client uses.
  */
 export function HappyAgentDebugSettings(props: HappyAgentDebugSettingsProps) {
+    const words = t().settingsGeneral.debug;
     if (!props.supported && !props.loading)
         return (
-            <Banner tone="neutral" title="Electron desktop only">
-                Live debugger attachment is available in Happy’s Electron desktop window.
+            <Banner tone="neutral" title={words.desktopOnly}>
+                {words.desktopOnlyDescription}
             </Banner>
         );
 
@@ -53,20 +55,17 @@ export function HappyAgentDebugSettings(props: HappyAgentDebugSettingsProps) {
     return (
         <>
             {props.error ? (
-                <Banner tone="danger" title="Dev tools unavailable">
+                <Banner tone="danger" title={words.unavailable}>
                     {props.error}
                 </Banner>
             ) : null}
             {props.loading ? (
                 <Box className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>Reading debugger status…</span>
+                    <span>{words.reading}</span>
                 </Box>
             ) : null}
-            <HappyAgentSettingsSection
-                description="Happy stays open and nothing reloads"
-                title="Control"
-            >
+            <HappyAgentSettingsSection description={words.controlDescription} title={words.control}>
                 <FormRow
                     control={
                         <Box style={{ alignItems: "center", display: "flex", gap: 8 }}>
@@ -79,7 +78,7 @@ export function HappyAgentDebugSettings(props: HappyAgentDebugSettingsProps) {
                                 size="small"
                                 variant="secondary"
                             >
-                                Start all
+                                {words.startAll}
                             </Button>
                             <Button
                                 disabled={
@@ -90,40 +89,40 @@ export function HappyAgentDebugSettings(props: HappyAgentDebugSettingsProps) {
                                 size="small"
                                 variant="secondary"
                             >
-                                Stop all
+                                {words.stopAll}
                             </Button>
                         </Box>
                     }
-                    description="Electron main, this renderer, and the local Happy Agent"
-                    label="All debuggers"
+                    description={words.allDescription}
+                    label={words.all}
                 />
             </HappyAgentSettingsSection>
             <HappyAgentSettingsSection
-                description="Local only (127.0.0.1). Copy a WebSocket URL into a CDP client."
-                title="Attachment points"
+                description={words.attachmentPointsDescription}
+                title={words.attachmentPoints}
             >
                 <DebuggerRow
-                    copyLabel="Copy Electron main debugger URL"
-                    label="Electron main"
+                    copyLabel={words.copyMain}
+                    label={words.main}
                     onStart={props.onMainStart}
                     onStop={props.onMainStop}
                     target={props.main}
                 />
                 <DebuggerRow
-                    copyLabel="Copy Happy renderer CDP URL"
-                    label="Happy renderer"
+                    copyLabel={words.copyRenderer}
+                    label={words.renderer}
                     onStart={props.onRendererStart}
                     onStop={props.onRendererStop}
                     target={props.renderer}
                 />
                 <DebuggerRow
-                    copyLabel="Copy Happy Agent daemon debugger URL"
+                    copyLabel={words.copyDaemon}
                     disabled={!props.daemonConnected}
-                    label="Happy Agent daemon"
+                    label={words.daemon}
                     onStart={props.onDaemonStart}
                     onStop={props.onDaemonStop}
                     target={props.daemon}
-                    unavailable="Happy Agent is not connected"
+                    unavailable={words.daemonNotConnected}
                 />
             </HappyAgentSettingsSection>
         </>
@@ -157,7 +156,7 @@ function DebuggerRow(props: {
                             size="small"
                             variant="secondary"
                         >
-                            Stop
+                            {t().common.action.stop}
                         </Button>
                     </Box>
                 ) : (
@@ -168,7 +167,7 @@ function DebuggerRow(props: {
                         size="small"
                         variant="secondary"
                     >
-                        Start
+                        {t().common.action.start}
                     </Button>
                 )
             }
@@ -183,12 +182,13 @@ function targetDescription(
     unavailable: boolean | undefined,
     unavailableMessage: string | undefined,
 ): string {
+    const words = t().settingsGeneral.debug;
     if (target.status === "running" && target.url) return target.url;
-    if (target.status === "starting") return "Starting…";
-    if (target.status === "stopping") return "Stopping…";
+    if (target.status === "starting") return words.starting;
+    if (target.status === "stopping") return words.stopping;
     if (target.error) return target.error;
-    if (unavailable) return unavailableMessage ?? "Unavailable";
-    return "Not listening";
+    if (unavailable) return unavailableMessage ?? words.unavailableTarget;
+    return words.notListening;
 }
 
 function pending(target: HappyAgentDebugTarget): boolean {

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { EmptyState } from "../../EmptyState";
@@ -31,8 +32,6 @@ export interface HappyAgentDevicesSettingsProps {
     readonly error?: string;
 }
 
-const INTRODUCTION = "When each one last used your account, to within 15 minutes.";
-
 const KIND_ICONS: Readonly<Record<HappyAgentDeviceKind, IoniconName>> = {
     phone: "phone-portrait-outline",
     tablet: "tablet-portrait-outline",
@@ -42,8 +41,9 @@ const KIND_ICONS: Readonly<Record<HappyAgentDeviceKind, IoniconName>> = {
 
 /** Settings › Devices on Happy Cloud: the devices signed in to the account. Read-only. */
 export function HappyAgentDevicesSettings(props: HappyAgentDevicesSettingsProps) {
+    const words = t().settingsGeneral.devices;
     const error = props.error ? (
-        <Banner tone="danger" title="Devices unavailable">
+        <Banner tone="danger" title={words.unavailable}>
             {props.error}
         </Banner>
     ) : null;
@@ -51,26 +51,33 @@ export function HappyAgentDevicesSettings(props: HappyAgentDevicesSettingsProps)
         return (
             <Box className="happy-agent-settings__pending">
                 <Spinner size={16} />
-                <span>Reading your devices…</span>
+                <span>{words.reading}</span>
             </Box>
         );
     if (props.devices.length === 0)
         return (
             error ?? (
                 <Box className="happy-agent-devices__empty">
-                    <EmptyState description={INTRODUCTION} icon="laptop" title="No devices" />
+                    <EmptyState
+                        description={words.introduction}
+                        icon="laptop"
+                        title={words.empty}
+                    />
                 </Box>
             )
         );
     return (
-        <HappyAgentSettingsSection description={INTRODUCTION} rows="cards">
+        <HappyAgentSettingsSection description={words.introduction} rows="cards">
             {error}
             <HappyAgentSettingsGroup>
                 {props.devices.map((device) => (
                     <FormRow
                         control={
                             device.current ? (
-                                <HappyAgentSettingsStatus label="This device" variant="success" />
+                                <HappyAgentSettingsStatus
+                                    label={words.thisDevice}
+                                    variant="success"
+                                />
                             ) : (
                                 <span className="happy-agent-devices__last-used">
                                     {device.lastUsed}

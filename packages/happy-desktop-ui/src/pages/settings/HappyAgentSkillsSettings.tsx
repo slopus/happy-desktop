@@ -1,3 +1,4 @@
+import { compareText, t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -44,8 +45,9 @@ export interface HappyAgentSkillsSettingsProps {
  * from. Read-only — agents write skills — and a row opens the skill's files.
  */
 export function HappyAgentSkillsSettings(props: HappyAgentSkillsSettingsProps) {
+    const words = t().settingsGeneral.skills;
     const error = props.error ? (
-        <Banner tone="danger" title="Skills unavailable">
+        <Banner tone="danger" title={words.unavailable}>
             {props.error}
         </Banner>
     ) : null;
@@ -54,7 +56,7 @@ export function HappyAgentSkillsSettings(props: HappyAgentSkillsSettingsProps) {
             error ?? (
                 <Box className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>Reading the skills…</span>
+                    <span>{words.reading}</span>
                 </Box>
             )
         );
@@ -167,6 +169,7 @@ export function HappyAgentSkillPage(props: HappyAgentSkillPageProps) {
     // Which folders the reader folded is a property of looking at the tree.
     const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
     const files = props.files;
+    const words = t().settingsGeneral.skills;
     return (
         <Box className="happy-agent-skill" data-happy-desktop-ui="happy-agent-skill-page">
             <ScrollArea
@@ -183,19 +186,19 @@ export function HappyAgentSkillPage(props: HappyAgentSkillPageProps) {
                         </code>
                     </Box>
                     {props.problem ? (
-                        <Banner tone="danger" title="Agents can't use this skill">
+                        <Banner tone="danger" title={words.cantUse}>
                             {props.problem}
                         </Banner>
                     ) : null}
                     {files.kind === "failed" ? (
-                        <Banner tone="danger" title="Files unavailable">
+                        <Banner tone="danger" title={words.filesUnavailable}>
                             {files.message}
                         </Banner>
                     ) : (
                         <FileTree
-                            label="Files"
+                            label={words.files}
                             loading={files.kind === "reading"}
-                            loadingLabel="Reading the files…"
+                            loadingLabel={words.readingFiles}
                             nodes={
                                 files.kind === "ready"
                                     ? skillTree(files.files, props.mainFile, folded)
@@ -217,10 +220,10 @@ export function HappyAgentSkillPage(props: HappyAgentSkillPageProps) {
             <Box className="happy-agent-skill__preview">
                 {files.kind === "failed" ? (
                     <EmptyState
-                        description="Its files could not be read."
+                        description={words.nothingToShowDescription}
                         icon="doc"
                         size="panel"
-                        title="Nothing to show"
+                        title={words.nothingToShow}
                     />
                 ) : (
                     <FilePreview
@@ -246,6 +249,7 @@ function skillTree(
     mainFile: string,
     folded: ReadonlySet<string>,
 ): readonly FileTreeNode[] {
+    const words = t().settingsGeneral.skills;
     const main = files.filter((file) => file.path === mainFile);
     const auxiliary = files.filter((file) => file.path !== mainFile);
     type Folder = { readonly folders: Map<string, Folder>; readonly files: string[] };
@@ -265,7 +269,7 @@ function skillTree(
     }
     const nodesOf = (folder: Folder, prefix: string): FileTreeNode[] => [
         ...[...folder.folders.entries()]
-            .sort(([a], [b]) => a.localeCompare(b))
+            .sort(([a], [b]) => compareText(a, b))
             .map(([name, child]): FileTreeNode => {
                 const id = `${prefix}${name}/`;
                 return {
@@ -277,7 +281,7 @@ function skillTree(
                 };
             }),
         ...folder.files
-            .sort((a, b) => a.localeCompare(b))
+            .sort((a, b) => compareText(a, b))
             .map(
                 (path): FileTreeNode => ({
                     id: path,
@@ -292,7 +296,7 @@ function skillTree(
             : [
                   {
                       id: MAIN_SECTION,
-                      name: "Main file",
+                      name: words.mainFile,
                       kind: "section" as const,
                       count: main.length,
                       expanded: !folded.has(MAIN_SECTION),
@@ -310,7 +314,7 @@ function skillTree(
             : [
                   {
                       id: AUXILIARY_SECTION,
-                      name: "Auxiliary files",
+                      name: words.auxiliaryFiles,
                       kind: "section" as const,
                       count: auxiliary.length,
                       expanded: !folded.has(AUXILIARY_SECTION),
