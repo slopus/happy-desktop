@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState, useSyncExternalStore } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -135,10 +136,12 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
         props.clock.get,
         props.clock.get,
     );
-    const groups = SCOPE_GROUPS.map((group) => ({
-        ...group,
-        secrets: props.secrets.filter((secret) => secret.scope === group.scope),
-    })).filter((group) => group.secrets.length > 0);
+    const groups = scopeGroups()
+        .map((group) => ({
+            ...group,
+            secrets: props.secrets.filter((secret) => secret.scope === group.scope),
+        }))
+        .filter((group) => group.secrets.length > 0);
     const close = () => {
         setDialog(undefined);
         props.onDialogClose?.();
@@ -147,6 +150,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
     const opened = open ? props.secrets.find((secret) => secret.id === open.secretId) : undefined;
     const canCreate = props.owners.length > 0;
     const move = opened ? happyAgentClusterSecretOwnerMove(opened, props.owners) : undefined;
+    const words = t().settingsAccess.clusterSecrets;
     const createButton = (
         <Button
             disabled={props.unavailable !== undefined}
@@ -156,39 +160,35 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
             title={props.unavailable}
             variant="secondary"
         >
-            New secret
+            {t().settingsAccess.secrets.newSecret}
         </Button>
     );
     return (
         <>
             {props.unavailable ? (
-                <Banner tone="neutral" title="Happy Cloud reconnecting">
+                <Banner tone="neutral" title={words.reconnecting}>
                     {props.unavailable}
                 </Banner>
             ) : null}
             {props.error ? (
-                <Banner tone="danger" title="Secrets unavailable">
+                <Banner tone="danger" title={t().settingsAccess.secrets.unavailable}>
                     {props.error}
                 </Banner>
             ) : props.loading ? (
                 <Box className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>Reading secrets…</span>
+                    <span>{t().settingsAccess.secrets.reading}</span>
                 </Box>
             ) : props.secrets.length === 0 ? (
                 <Box className="happy-agent-cluster-secrets__empty">
                     <EmptyState
-                        description={
-                            canCreate
-                                ? "Store an API key, git credential, SSH key, environment variables, or a 2FA key. Values are write-only."
-                                : "Nobody has shared a secret with you yet, and your role can’t create one."
-                        }
+                        description={canCreate ? words.emptyCanCreate : words.emptyCannotCreate}
                         icon="lock"
-                        title="No secrets yet"
+                        title={t().settingsAccess.secrets.empty}
                         {...(canCreate
                             ? {
                                   action: {
-                                      label: "New secret",
+                                      label: t().settingsAccess.secrets.newSecret,
                                       icon: "plus",
                                       onClick: () => setDialog({ kind: "create" }),
                                   },
@@ -253,7 +253,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                                   clock: props.clock,
                                   read: () =>
                                       props.onSecretCodeRead?.(opened.id) ??
-                                      Promise.reject(new Error("No codes here.")),
+                                      Promise.reject(new Error(words.noCodes)),
                               },
                           }
                         : {})}
@@ -293,32 +293,34 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
 const clockStill = () => () => undefined;
 
 /** The list's groups, in the order they are shown; an empty group is left out. */
-const SCOPE_GROUPS: readonly {
+function scopeGroups(): readonly {
     readonly scope: HappyAgentClusterSecretScope;
     readonly title: string;
     readonly description: string;
-}[] = [
-    {
-        scope: "global",
-        title: "Everyone",
-        description:
-            "Everyone in the cluster can see these, by each role’s rule. Agents get one only through a grant. Values are write-only.",
-    },
-    {
-        scope: "agent",
-        title: "Agents’ own",
-        description:
-            "Secrets agents keep for themselves. Only the owning agent and the subagents it shares one with can use it.",
-    },
-];
+}[] {
+    const words = t().settingsAccess.clusterSecrets;
+    return [
+        {
+            scope: "global",
+            title: words.everyoneTitle,
+            description: words.everyoneDescription,
+        },
+        {
+            scope: "agent",
+            title: words.agentsTitle,
+            description: words.agentsDescription,
+        },
+    ];
+}
 
 /** Whose a secret is; the group it is listed in says who may see it. */
 export function happyAgentClusterSecretOwnerText(secret: HappyAgentClusterSecretRow): string {
+    const words = t().settingsAccess.clusterSecrets;
     if (secret.owner === "agent") {
         const owner = secret.reach.agents.find((agent) => agent.via === "owner");
-        return owner ? agentName(owner) : "An agent";
+        return owner ? agentName(owner) : words.anAgent;
     }
-    return secret.owner === "me" ? "Personal" : "Team";
+    return secret.owner === "me" ? words.personal : words.team;
 }
 
 /**
@@ -329,27 +331,26 @@ export function happyAgentClusterSecretOwnerMove(
     secret: HappyAgentClusterSecretRow,
     owners: readonly HappyAgentClusterSecretOwner[],
 ): HappyAgentClusterSecretOwnerMove | undefined {
+    const words = t().settingsAccess.clusterSecrets;
     if (secret.scope === "agent" || secret.owner === "agent") return undefined;
     if (secret.owner === "me")
         return owners.includes("team")
             ? { owner: "team" }
             : {
                   owner: "team",
-                  unavailable:
-                      "Your role can’t add team secrets. Ask a server owner for “Manage secrets”.",
+                  unavailable: words.moveNoTeam,
               };
     if (!secret.access.manage || !owners.includes("team"))
         return {
             owner: "me",
-            unavailable: "Only people who manage team secrets can make one personal.",
+            unavailable: words.moveNoManage,
         };
-    if (!owners.includes("me"))
-        return { owner: "me", unavailable: "Your role can’t keep personal secrets." };
+    if (!owners.includes("me")) return { owner: "me", unavailable: words.moveNoPersonal };
     return { owner: "me" };
 }
 
 export function agentName(agent: HappyAgentClusterSecretAgent): string {
-    return agent.name ?? `Agent ${agent.id.slice(0, 8)}`;
+    return agent.name ?? t().settingsAccess.clusterSecrets.agentId({ id: agent.id.slice(0, 8) });
 }
 
 /** How many names a row shows before it counts the rest. */
@@ -367,10 +368,15 @@ export function happyAgentClusterSecretReachText(secret: HappyAgentClusterSecret
     );
     const shown = agents.slice(0, REACH_NAMES_SHOWN).map(agentName);
     const more = agents.length - shown.length + reach.hidden;
-    const names = [shown.join(", "), more > 0 ? `+${String(more)}` : ""].filter(Boolean).join(" ");
-    if (secret.scope === "agent")
-        return names ? `Shared with ${names}` : "Not shared with subagents";
-    return names ? `Given to ${names}` : "Not given to any agent yet";
+    const words = t().settingsAccess.clusterSecrets;
+    const names = [
+        shown.join(t().settingsAccess.list.separator),
+        more > 0 ? `+${String(more)}` : "",
+    ]
+        .filter(Boolean)
+        .join(" ");
+    if (secret.scope === "agent") return names ? words.sharedWith({ names }) : words.notShared;
+    return names ? words.givenTo({ names }) : words.notGiven;
 }
 
 function SecretRow(props: {
@@ -379,6 +385,7 @@ function SecretRow(props: {
     onOpen(): void;
 }) {
     const { secret, now } = props;
+    const words = t().settingsAccess.clusterSecrets;
     const expired = secret.expiresAt !== undefined && secret.expiresAt <= now;
     return (
         <button
@@ -417,12 +424,12 @@ function SecretRow(props: {
                 {secret.expiresAt === undefined ? (
                     <span className="happy-agent-cluster-secrets__can">
                         {secret.access.manage
-                            ? "You manage"
+                            ? words.youManage
                             : secret.access.use
-                              ? "You can use"
+                              ? words.youCanUse
                               : secret.access.delete
-                                ? "You can delete"
-                                : "View only"}
+                                ? words.youCanDelete
+                                : words.viewOnly}
                     </span>
                 ) : (
                     <span

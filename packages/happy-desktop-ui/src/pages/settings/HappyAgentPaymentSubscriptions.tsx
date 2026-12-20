@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -48,6 +49,7 @@ interface Selection {
 }
 
 export function HappyAgentPaymentSubscriptions(props: HappyAgentPaymentSubscriptionsProps) {
+    const words = t().settingsAccess.subscriptions;
     const [selection, select] = useState<Selection>();
     const selected = props.rows.find(
         (row) => row.id === selection?.id && row.version === selection.version,
@@ -79,7 +81,7 @@ export function HappyAgentPaymentSubscriptions(props: HappyAgentPaymentSubscript
                         className="happy-agent-payments__status"
                         data-attention={row.attention || undefined}
                     >
-                        {row.kind === "phone" ? "Phone" : "Mail"} · {row.status}
+                        {words.status({ kind: row.kind, status: row.status })}
                     </span>
                     <span>{row.detail}</span>
                     {row.notice ? <span>{row.notice}</span> : null}
@@ -89,7 +91,7 @@ export function HappyAgentPaymentSubscriptions(props: HappyAgentPaymentSubscript
                 <Box className="happy-agent-payments__actions">
                     {row.actions.map((action) => (
                         <Button
-                            aria-label={`${action.label} for ${row.label}`}
+                            aria-label={words.actionFor({ action: action.label, name: row.label })}
                             disabled={props.disabled}
                             key={action.kind}
                             loading={action.loading}
@@ -112,32 +114,29 @@ export function HappyAgentPaymentSubscriptions(props: HappyAgentPaymentSubscript
     );
     return (
         <>
-            <HappyAgentSettingsSection
-                title="Subscriptions"
-                description="Happy renews Phone and Mail each month from this server’s credit."
-            >
+            <HappyAgentSettingsSection title={words.title} description={words.description}>
                 {props.error ? (
-                    <Banner tone="warning" title="Check your subscriptions">
+                    <Banner tone="warning" title={words.check}>
                         {props.error}
                     </Banner>
                 ) : null}
                 {props.loading ? (
                     <Box className="happy-agent-settings__pending" role="status">
                         <Spinner size={16} />
-                        Reading subscriptions…
+                        {words.reading}
                     </Box>
                 ) : current.length > 0 ? (
                     current.map(item)
                 ) : !props.error ? (
                     <FormRow
                         control={null}
-                        label="No current subscriptions"
-                        description="Phone numbers and mailboxes you rent on this server will appear here."
+                        label={words.emptyLabel}
+                        description={words.emptyDescription}
                     />
                 ) : null}
             </HappyAgentSettingsSection>
             {past.length > 0 ? (
-                <HappyAgentSettingsSection title="Past subscriptions">
+                <HappyAgentSettingsSection title={words.past}>
                     {past.map(item)}
                 </HappyAgentSettingsSection>
             ) : null}
@@ -150,7 +149,9 @@ export function HappyAgentPaymentSubscriptions(props: HappyAgentPaymentSubscript
                         footer={
                             <>
                                 <Button onClick={close} variant="secondary">
-                                    {question.kind === "cancel" ? "Keep subscription" : "Cancel"}
+                                    {question.kind === "cancel"
+                                        ? words.keep
+                                        : t().common.action.cancel}
                                 </Button>
                                 <Button
                                     variant={question.kind === "cancel" ? "danger" : "primary"}

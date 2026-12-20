@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -71,6 +72,7 @@ export function HappyAgentSecretSettings(props: HappyAgentSecretSettingsProps) {
         setDraft((current) => (current === undefined ? current : update(current)));
         setSubmitError(undefined);
     };
+    const words = t().settingsAccess.secrets;
     const submit = () => {
         if (draft === undefined || submitting) return;
         setAttempted(true);
@@ -103,7 +105,7 @@ export function HappyAgentSecretSettings(props: HappyAgentSecretSettingsProps) {
     return (
         <>
             {props.unavailable ? (
-                <Banner tone="neutral" title="Happy Agent reconnecting">
+                <Banner tone="neutral" title={words.reconnecting}>
                     {props.unavailable}
                 </Banner>
             ) : null}
@@ -123,11 +125,11 @@ export function HappyAgentSecretSettings(props: HappyAgentSecretSettingsProps) {
                                 title={props.unavailable}
                                 variant="secondary"
                             >
-                                New secret
+                                {words.newSecret}
                             </Button>
                         }
-                        description="Environment variables agents can use. Values can’t be read back."
-                        label="Environment bundles"
+                        description={words.bundlesDescription}
+                        label={words.bundles}
                     />
                     {props.error || props.loading
                         ? null
@@ -150,16 +152,16 @@ export function HappyAgentSecretSettings(props: HappyAgentSecretSettingsProps) {
                                               className="happy-agent-secret__updated"
                                               data-happy-desktop-ui="happy-agent-secret-updated"
                                           >
-                                              Updated {secret.updatedAt}
+                                              {words.updated({ when: secret.updatedAt })}
                                           </span>
                                       </Box>
                                       <Box className="happy-agent-secret__badges">
                                           <HappyAgentSettingsStatus
                                               label={[
-                                                  secret.managed ? "Managed" : undefined,
+                                                  secret.managed ? words.managed : undefined,
                                                   secret.availableToAgents
-                                                      ? "All agents"
-                                                      : "Scoped",
+                                                      ? words.allAgents
+                                                      : words.scoped,
                                               ]
                                                   .filter(Boolean)
                                                   .join(" · ")}
@@ -170,7 +172,7 @@ export function HappyAgentSecretSettings(props: HappyAgentSecretSettingsProps) {
                                       </Box>
                                   </header>
                                   <Box
-                                      aria-label="Environment variables"
+                                      aria-label={words.variables}
                                       className="happy-agent-secret__variables"
                                   >
                                       {secret.environmentVariables.map((name) => (
@@ -187,20 +189,20 @@ export function HappyAgentSecretSettings(props: HappyAgentSecretSettingsProps) {
                           ))}
                 </HappyAgentSettingsGroup>
                 {props.error ? (
-                    <Banner tone="danger" title="Secrets unavailable">
+                    <Banner tone="danger" title={words.unavailable}>
                         {props.error}
                     </Banner>
                 ) : props.loading ? (
                     <Box className="happy-agent-settings__pending">
                         <Spinner size={16} />
-                        <span>Reading secrets…</span>
+                        <span>{words.reading}</span>
                     </Box>
                 ) : props.secrets.length === 0 ? (
                     <EmptyState
-                        description="Create a write-only environment bundle for agents on this Happy Agent."
+                        description={words.emptyDescription}
                         icon="lock"
                         size="inline"
-                        title="No secrets yet"
+                        title={words.empty}
                     />
                 ) : null}
             </HappyAgentSettingsSection>

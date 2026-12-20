@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -54,6 +55,7 @@ export function HappyAgentClusterSecretCodePanel(props: {
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     /* Counts reads, so one answered after Hide or a newer read is dropped. */
     const generation = useRef(0);
+    const words = t().settingsAccess.secretCode;
     const shown = state.kind === "shown";
     const now = useSyncExternalStore(
         shown ? props.source.clock.subscribe : clockStill,
@@ -105,7 +107,7 @@ export function HappyAgentClusterSecretCodePanel(props: {
             ref={rootRef}
         >
             <Box className="happy-agent-cluster-secret-code__head">
-                <span className="happy-agent-cluster-secret-form__label">Sign-in code</span>
+                <span className="happy-agent-cluster-secret-form__label">{words.title}</span>
                 {shown ? (
                     <Button
                         onClick={() => {
@@ -115,14 +117,14 @@ export function HappyAgentClusterSecretCodePanel(props: {
                         size="small"
                         variant="ghost"
                     >
-                        Hide
+                        {words.hide}
                     </Button>
                 ) : null}
             </Box>
             {state.kind === "shown" ? (
                 <OneTimeCode
                     code={state.code.code}
-                    copyLabel="Copy code"
+                    copyLabel={words.copy}
                     expiresAt={state.code.expiresAt}
                     now={now}
                     startedAt={state.code.startedAt}
@@ -142,12 +144,12 @@ export function HappyAgentClusterSecretCodePanel(props: {
                         size="small"
                         variant="secondary"
                     >
-                        Show code
+                        {words.show}
                     </Button>
                 </Box>
             )}
             {state.kind === "failed" ? (
-                <Banner tone="danger" title="No code">
+                <Banner tone="danger" title={words.failed}>
                     {state.message}
                 </Banner>
             ) : null}

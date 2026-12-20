@@ -5,6 +5,7 @@ import type {
     HappyAgentProviderUsageEntry,
     UserError,
 } from "happy-desktop-state";
+import { formatCompactNumber, formatDate, t } from "happy-desktop-i18n";
 import { ComposerModelAccountUsageDetails } from "../../ComposerModelControl";
 import { EmptyState } from "../../EmptyState";
 import { happyAgentComposerModelUsageProject } from "../../happyAgentComposerModelControl";
@@ -37,13 +38,7 @@ export interface HappyAgentUsageProviderRow extends HappyAgentProviderUsageEntry
 }
 
 /** The rolling windows a model's tokens are reported for, in the order they are read. */
-const TOKEN_WINDOWS = [
-    { key: "day", label: "day" },
-    { key: "week", label: "week" },
-    { key: "month", label: "month" },
-] as const;
-
-const TOKENS = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const TOKEN_WINDOWS = ["day", "week", "month"] as const;
 
 /**
  * The Usage category: how much of each provider account's plan is left, one
@@ -102,12 +97,13 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
             (accountTokens.get(provider.providerId) ?? 0) > 0,
     );
     const yearTokens = year.reduce((sum, day) => sum + day.tokens, 0);
+    const words = t().settingsAccess.usage;
     if (props.forbidden)
         return (
             <EmptyState
-                description="Ask an owner to put you in a team that gives usage.view_server if you need to see what the server has spent."
+                description={words.forbiddenDescription}
                 icon="lock"
-                title="Your teams don't include the server's usage"
+                title={words.forbidden}
             />
         );
     return (
@@ -115,23 +111,19 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
             {year.length > 0 && yearTokens > 0 ? (
                 <HappyAgentSettingsSection
                     description={activityDescription(yearTokens, year[0]!.date, history!.since)}
-                    title="Activity"
+                    title={words.activity}
                 >
                     <div className="happy-agent-usage-settings__activity">
-                        <UsageActivityGrid aria-label="Tokens used each day" days={year} />
+                        <UsageActivityGrid aria-label={words.tokensEachDay} days={year} />
                     </div>
                 </HappyAgentSettingsSection>
             ) : null}
             {shown.length === 0 && yearTokens === 0 ? (
                 <EmptyState
                     animation={props.loading ? "snail" : undefined}
-                    description={
-                        props.loading
-                            ? "Reading what this machine's provider accounts have spent."
-                            : "Once an account reports its plan or spends tokens, it appears here."
-                    }
+                    description={props.loading ? words.loadingDescription : words.emptyDescription}
                     icon={props.loading ? "clock" : "zap"}
-                    title={props.loading ? "Loading usage…" : "No usage yet"}
+                    title={props.loading ? words.loading : words.empty}
                 />
             ) : (
                 serviceGroups(shown, accountTokens).map(([service, accounts]) => (
@@ -172,7 +164,12 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
                                     </header>
                                     {month.some((day) => day.tokens > 0) ? (
                                         <UsageActivityGrid
-                                            aria-label={`Tokens ${providerAccountName(provider.providerId, provider.name)} used each day`}
+                                            aria-label={words.accountTokensEachDay({
+                                                name: providerAccountName(
+                                                    provider.providerId,
+                                                    provider.name,
+                                                ),
+                                            })}
                                             days={month}
                                             variant="strip"
                                         />
@@ -187,7 +184,7 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
                                     ) : null}
                                     {models.length > 0 ? (
                                         <ul
-                                            aria-label="Tokens by model"
+                                            aria-label={words.tokensByModel}
                                             className="happy-agent-usage-settings__models"
                                         >
                                             {models.map((model) => (
@@ -227,7 +224,7 @@ function serviceGroups(
     const used = (provider: HappyAgentUsageProviderRow) => tokens.get(provider.providerId) ?? 0;
     const groups = new Map<string, HappyAgentUsageProviderRow[]>();
     for (const provider of [...providers].sort((left, right) => used(right) - used(left))) {
-        const service = provider.typeName ?? "Other accounts";
+        const service = provider.typeName ?? t().settingsAccess.usage.otherAccounts;
         const group = groups.get(service);
         if (group) group.push(provider);
         else groups.set(service, [provider]);
@@ -240,13 +237,6 @@ function serviceGroups(
 /** The year grid's days back from today, and the account strip's. */
 const YEAR_DAYS = 364;
 const MONTH_DAYS = 30;
-
-const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const SINCE = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-});
 
 /** Tokens as the grid counts them: cache reads would flatten every other day. */
 function countedTokens(counts: HappyAgentProviderTokenCounts): number {
@@ -303,10 +293,18 @@ function activityDays(
 
 /** "1.4B tokens in the last year", or since the first day known when that is later. */
 function activityDescription(tokens: number, from: string, since: string): string {
-    const amount = `${COMPACT.format(tokens)} tokens`;
+    const words = t().settingsAccess.usage;
+    const amount = formatCompactNumber(tokens, 1);
     return from === since
-        ? `${amount} since ${SINCE.format(new Date(`${since}T00:00:00Z`))}`
-        : `${amount} in the last year`;
+        ? words.tokensSince({
+              amount,
+              date: formatDate(new Date(`${since}T00:00:00Z`), {
+                  month: "short",
+                  day: "numeric",
+                  timeZone: "UTC",
+              }),
+          })
+        : words.tokensLastYear({ amount });
 }
 
 function tokensTotal(counts: HappyAgentProviderTokenCounts | undefined): number {
@@ -329,8 +327,11 @@ function modelUsed(model: HappyAgentProviderModelTokenUsage): boolean {
 
 /** "5.7M day · 37.4M week · 134.7M month", leaving out windows with nothing in them. */
 function modelTokens(model: HappyAgentProviderModelTokenUsage): string {
-    return TOKEN_WINDOWS.flatMap(({ key, label }) => {
-        const total = tokensTotal(model[key]);
-        return total > 0 ? [`${TOKENS.format(total)} ${label}`] : [];
+    const words = t().settingsAccess.usage;
+    return TOKEN_WINDOWS.flatMap((window) => {
+        const total = tokensTotal(model[window]);
+        return total > 0
+            ? [words.windowTokens({ window, amount: formatCompactNumber(total, 1) })]
+            : [];
     }).join(" · ");
 }

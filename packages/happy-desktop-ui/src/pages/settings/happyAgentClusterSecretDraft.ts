@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { GenUiClusterSecretPrefill } from "../../genUi/genUiRender";
 import {
     HAPPY_AGENT_CLUSTER_SECRET_LIFETIMES,
@@ -316,6 +317,7 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPES: readonly HappyAgentClusterSecretT
     "totp",
 ];
 
+/** Each type's name, one-line description and icon; the words are read in the window's language. */
 export const HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT: Record<
     HappyAgentClusterSecretType,
     {
@@ -325,50 +327,81 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT: Record<
     }
 > = {
     endpoint: {
-        label: "Endpoint",
-        description:
-            "Headers the network proxy adds to agents’ requests to the hosts you choose. Agents call the API without seeing the value.",
+        get label() {
+            return t().settingsAccess.secretType.endpoint;
+        },
+        get description() {
+            return t().settingsAccess.secretType.endpointDescription;
+        },
         icon: "globe",
     },
     git_credential: {
-        label: "Git credential",
-        description:
-            "Access to one git server with an SSH key, a password, or a token, limited to the repositories you list.",
+        get label() {
+            return t().settingsAccess.secretType.gitCredential;
+        },
+        get description() {
+            return t().settingsAccess.secretType.gitCredentialDescription;
+        },
         icon: "branch",
     },
     ssh_key: {
-        label: "SSH key",
-        description:
-            "For ssh and scp to your hosts. The cluster signs, so the key never reaches an agent’s machine.",
+        get label() {
+            return t().settingsAccess.secretType.sshKey;
+        },
+        get description() {
+            return t().settingsAccess.secretType.sshKeyDescription;
+        },
         icon: "terminal",
     },
     environment: {
-        label: "Environment",
-        description: "Named variables, such as SENTRY_DSN, for MCP servers and agents.",
+        get label() {
+            return t().settingsAccess.secretType.environment;
+        },
+        get description() {
+            return t().settingsAccess.secretType.environmentDescription;
+        },
         icon: "braces",
     },
     totp: {
-        label: "2FA code",
-        description:
-            "A two-factor setup key, so Happy shows its sign-in codes like an authenticator app. Agents get a code only when you approve each one.",
+        get label() {
+            return t().settingsAccess.secretType.totp;
+        },
+        get description() {
+            return t().settingsAccess.secretType.totpDescription;
+        },
         icon: "shield",
     },
 };
 
+/** What each use is called, read in the window's language. */
 export const HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT: Record<HappyAgentClusterSecretUse, string> = {
-    egress: "Network proxy",
+    get egress() {
+        return t().settingsAccess.secretUse.egress;
+    },
     git: "Git",
     ssh: "SSH",
-    mcp: "MCP servers",
-    environment: "Environment",
-    otp: "2FA codes",
+    get mcp() {
+        return t().settingsAccess.secretUse.mcp;
+    },
+    get environment() {
+        return t().settingsAccess.secretUse.environment;
+    },
+    get otp() {
+        return t().settingsAccess.secretUse.otp;
+    },
 };
 
-const GIT_METHOD_TEXT: Record<HappyAgentClusterGitMethod, string> = {
-    ssh_key: "SSH key",
-    password: "password",
-    token: "token",
-};
+function gitMethodText(method: HappyAgentClusterGitMethod): string {
+    const words = t().settingsAccess.secretSummary;
+    switch (method) {
+        case "ssh_key":
+            return words.methodSshKey;
+        case "password":
+            return words.methodPassword;
+        case "token":
+            return words.methodToken;
+    }
+}
 
 /** A fresh form for a new secret of one type. */
 export function happyAgentClusterSecretDraftCreate(
@@ -474,26 +507,25 @@ export function happyAgentClusterTotpLinkLabel(key: string): {
 
 /** Why a typed 2FA key can't be sent; `undefined` when it can. */
 function totpKeyError(key: string): string | undefined {
+    const words = t().settingsAccess.secretErrors;
     const trimmed = key.trim();
-    if (trimmed === "") return "Paste the setup key or the setup link.";
+    if (trimmed === "") return words.totpKeyEmpty;
     if (happyAgentClusterTotpIsLink(trimmed)) {
-        if (!/^otpauth:\/\/totp\//iu.test(trimmed))
-            return "Happy makes time-based codes only. This link is for another kind.";
+        if (!/^otpauth:\/\/totp\//iu.test(trimmed)) return words.totpLinkKind;
         let secret: string | null = null;
         try {
             secret = new URL(trimmed).searchParams.get("secret");
         } catch {
-            return "This link can’t be read. Copy it again from the site.";
+            return words.totpLinkUnreadable;
         }
-        return secret ? undefined : "This link has no key. Copy it again from the site.";
+        return secret ? undefined : words.totpLinkNoKey;
     }
     const base32 = trimmed
         .replace(/[\s-]+/gu, "")
         .replace(/=+$/u, "")
         .toUpperCase();
-    if (!/^[A-Z2-7]+$/u.test(base32))
-        return "A setup key has only the letters A to Z and the digits 2 to 7.";
-    if (base32.length < 16) return "This key is too short. Copy the whole key from the site.";
+    if (!/^[A-Z2-7]+$/u.test(base32)) return words.totpKeyAlphabet;
+    if (base32.length < 16) return words.totpKeyShort;
     return undefined;
 }
 
@@ -502,7 +534,7 @@ function totpPeriodError(period: string): string | undefined {
     const seconds = Number(period.trim());
     return Number.isInteger(seconds) && seconds >= 10 && seconds <= 300
         ? undefined
-        : "Use 10 to 300 seconds.";
+        : t().settingsAccess.secretErrors.totpPeriod({ min: 10, max: 300 });
 }
 
 /** An empty value of the shape an existing secret takes, for replacing it. */
@@ -558,21 +590,24 @@ const INJECTABLE = /^[\x20-\x5a\x5c\x5e-\x7e]+$/u;
 
 export function happyAgentClusterSecretNameError(name: string): string | undefined {
     const trimmed = name.trim();
-    if (trimmed.length === 0) return "Enter a name.";
-    if (trimmed.length > NAME_MAX) return `Use ${String(NAME_MAX)} characters or fewer.`;
+    const words = t().settingsAccess.secretErrors;
+    if (trimmed.length === 0) return words.nameEmpty;
+    if (trimmed.length > NAME_MAX) return words.charactersMax({ max: NAME_MAX });
     return undefined;
 }
 
 export function happyAgentClusterSecretDescriptionError(description: string): string | undefined {
     if (description.trim().length > DESCRIPTION_MAX)
-        return `Use ${String(DESCRIPTION_MAX)} characters or fewer.`;
+        return t().settingsAccess.secretErrors.charactersMax({ max: String(DESCRIPTION_MAX) });
     return undefined;
 }
 
 function injectableError(value: string): string | undefined {
-    if (value.length === 0) return "Enter the value.";
-    if (value.length < 16 || value.length > 4_096) return "Use 16 to 4,096 characters.";
-    if (!INJECTABLE.test(value)) return "Use printable ASCII characters other than [ and ].";
+    const words = t().settingsAccess.secretErrors;
+    if (value.length === 0) return words.valueEmpty;
+    if (value.length < 16 || value.length > 4_096)
+        return words.charactersRange({ min: 16, max: 4_096 });
+    if (!INJECTABLE.test(value)) return words.valuePrintable;
     return undefined;
 }
 
@@ -580,6 +615,7 @@ function injectableError(value: string): string | undefined {
 export function happyAgentClusterSecretValueErrors(
     value: HappyAgentClusterSecretValueDraft,
 ): Map<string, string> {
+    const words = t().settingsAccess.secretErrors;
     const errors = new Map<string, string>();
     const add = (key: string, error: string | undefined) => {
         if (error !== undefined) errors.set(key, error);
@@ -590,18 +626,18 @@ export function happyAgentClusterSecretValueErrors(
                 add(
                     `header.${String(header.id)}.name`,
                     header.name.length === 0
-                        ? "Enter a header name."
+                        ? words.headerNameEmpty
                         : !HEADER_NAME.test(header.name)
-                          ? "Use a valid HTTP header name."
+                          ? words.headerNameInvalid
                           : value.headers.filter(
                                   (other) => other.name.toLowerCase() === header.name.toLowerCase(),
                               ).length > 1
-                            ? "Each header name must be unique."
+                            ? words.headerNameDuplicate
                             : undefined,
                 );
                 add(
                     `header.${String(header.id)}.prefix`,
-                    header.prefix.length > 32 ? "Use 32 characters or fewer." : undefined,
+                    header.prefix.length > 32 ? words.charactersMax({ max: 32 }) : undefined,
                 );
                 add(`header.${String(header.id)}.value`, injectableError(header.value));
             }
@@ -609,7 +645,7 @@ export function happyAgentClusterSecretValueErrors(
         case "key":
             add(
                 "privateKey",
-                value.privateKey.trim().length === 0 ? "Paste the private key." : undefined,
+                value.privateKey.trim().length === 0 ? words.privateKeyEmpty : undefined,
             );
             break;
         case "password":
@@ -619,27 +655,27 @@ export function happyAgentClusterSecretValueErrors(
             add("token", injectableError(value.token));
             break;
         case "variables":
-            if (value.variables.length === 0) errors.set("variables", "Add a variable.");
+            if (value.variables.length === 0) errors.set("variables", words.variablesEmpty);
             for (const variable of value.variables) {
                 add(
                     `variable.${String(variable.id)}.name`,
                     variable.name.length === 0
-                        ? "Enter a variable name."
+                        ? words.variableNameEmpty
                         : !ENVIRONMENT_NAME.test(variable.name)
-                          ? "Use letters, numbers, and underscores, starting with a letter or underscore."
+                          ? words.variableNameInvalid
                           : value.variables.filter(
                                   (other) =>
                                       other.name.toLowerCase() === variable.name.toLowerCase(),
                               ).length > 1
-                            ? "Each variable name must be unique."
+                            ? words.variableNameDuplicate
                             : undefined,
                 );
                 add(
                     `variable.${String(variable.id)}.value`,
                     variable.value.includes("\0")
-                        ? "Values cannot contain a null character."
+                        ? words.variableValueNull
                         : variable.value.length > 65_536
-                          ? "Use 65,536 characters or fewer."
+                          ? words.charactersMax({ max: 65_536 })
                           : undefined,
                 );
             }
@@ -655,6 +691,7 @@ export function happyAgentClusterSecretValueErrors(
 export function happyAgentClusterSecretCreateErrors(
     draft: HappyAgentClusterSecretCreateDraft,
 ): HappyAgentClusterSecretErrors {
+    const words = t().settingsAccess.secretErrors;
     const errors = happyAgentClusterSecretValueErrors(draft.value);
     const add = (key: string, error: string | undefined) => {
         if (error !== undefined) errors.set(key, error);
@@ -667,31 +704,28 @@ export function happyAgentClusterSecretCreateErrors(
             for (const target of shape.targets) {
                 add(
                     `target.${String(target.id)}.host`,
-                    target.host.trim().length === 0 ? "Enter a host." : undefined,
+                    target.host.trim().length === 0 ? words.hostEmpty : undefined,
                 );
                 add(
                     `target.${String(target.id)}.path`,
                     target.path.trim().length > 0 && !target.path.trim().startsWith("/")
-                        ? "Start the path with /."
+                        ? words.pathSlash
                         : undefined,
                 );
             }
             break;
         case "ssh_key":
-            add("hosts", listOf(shape.hosts).length === 0 ? "Enter at least one host." : undefined);
+            add("hosts", listOf(shape.hosts).length === 0 ? words.hostsEmpty : undefined);
             break;
         case "git_credential":
-            add("server", shape.server.trim().length === 0 ? "Enter the server." : undefined);
+            add("server", shape.server.trim().length === 0 ? words.serverEmpty : undefined);
             add(
                 "username",
                 shape.method === "password" && shape.username.trim().length === 0
-                    ? "Enter the username."
+                    ? words.usernameEmpty
                     : undefined,
             );
-            add(
-                "operations",
-                shape.operations.length === 0 ? "Choose at least one operation." : undefined,
-            );
+            add("operations", shape.operations.length === 0 ? words.operationsEmpty : undefined);
             break;
         case "environment":
             break;
@@ -890,6 +924,7 @@ export function endpointHeaders(
 
 /** One line saying where and how a secret applies, for the list. */
 export function happyAgentClusterSecretSummary(secret: HappyAgentClusterSecretDetails): string {
+    const words = t().settingsAccess.secretSummary;
     switch (secret.type) {
         case "endpoint": {
             const [first, ...rest] = secret.public.targets;
@@ -901,11 +936,13 @@ export function happyAgentClusterSecretSummary(secret: HappyAgentClusterSecretDe
             return [
                 where,
                 upstream
-                    ? `through a tunnel to ${upstream.scheme}://${upstream.host}:${String(upstream.port)}`
+                    ? words.throughTunnel({
+                          url: `${upstream.scheme}://${upstream.host}:${String(upstream.port)}`,
+                      })
                     : "",
                 headers.length === 0
-                    ? "no credential"
-                    : `${headers.length === 1 ? "header" : "headers"} ${headers.join(", ")}`,
+                    ? words.noCredential
+                    : words.headers({ count: headers.length, names: headers.join(", ") }),
             ]
                 .filter(Boolean)
                 .join(" · ");
@@ -919,10 +956,10 @@ export function happyAgentClusterSecretSummary(secret: HappyAgentClusterSecretDe
                     : `${secret.public.server}:${String(secret.public.port)}`;
             const repos = secret.public.repos?.length
                 ? secret.public.repos.join(", ")
-                : "every repository";
+                : words.everyRepository;
             return [
                 server,
-                GIT_METHOD_TEXT[secret.public.method.kind],
+                gitMethodText(secret.public.method.kind),
                 repos,
                 secret.public.operations.join(", "),
             ].join(" · ");
@@ -937,7 +974,10 @@ export function happyAgentClusterSecretSummary(secret: HappyAgentClusterSecretDe
 /** How a 2FA secret's codes are made, in words, such as "6 digits, every 30 seconds". */
 export function happyAgentClusterTotpSettingsText(totp: HappyAgentClusterTotpPublic): string {
     return [
-        `${String(totp.digits)} digits, every ${String(totp.period)} seconds`,
+        t().settingsAccess.secretSummary.totpSettings({
+            digits: String(totp.digits),
+            period: String(totp.period),
+        }),
         totp.algorithm === TOTP_DEFAULTS.algorithm ? "" : totp.algorithm,
     ]
         .filter(Boolean)

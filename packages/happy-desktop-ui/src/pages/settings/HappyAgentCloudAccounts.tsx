@@ -1,4 +1,5 @@
 import type { HappyAgentPluginImage } from "happy-desktop-state";
+import { formatPercent, t } from "happy-desktop-i18n";
 import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -143,10 +144,11 @@ export interface HappyAgentCloudAccountsProps {
 
 /** The pool's accounts and windows in one line: "3 accounts · 5 hours 30% · Week 41%". */
 export function happyAgentCloudPoolDetail(pool: HappyAgentCloudPool): string {
+    const words = t().settingsAccess.cloudAccounts;
     return [
-        `${String(pool.accounts)} ${pool.accounts === 1 ? "account" : "accounts"}`,
-        ...pool.windows.map(
-            (window) => `${WINDOW_LABELS[window.id]} ${percent(window.utilization)}`,
+        words.accounts({ count: pool.accounts }),
+        ...pool.windows.map((window) =>
+            words.windowUsed({ window: window.id, percent: percent(window.utilization) }),
         ),
     ].join(" · ");
 }
@@ -164,11 +166,14 @@ export function happyAgentCloudPoolSummary(pool: HappyAgentCloudPool): {
         const window = pool.windows.find((entry) => entry.id === id)!;
         return { id, left: Math.round(100 - usagePercentClamp(window.utilization)) };
     });
+    const words = t().settingsAccess.cloudAccounts;
     return {
         left: lefts.length > 0 ? Math.min(...lefts.map((entry) => entry.left)) : 100,
         detail: [
-            `${String(pool.accounts)} ${pool.accounts === 1 ? "account" : "accounts"}`,
-            ...lefts.map((entry) => `${COLUMN_LABELS[entry.id]} ${String(entry.left)}% left`),
+            words.accounts({ count: pool.accounts }),
+            ...lefts.map((entry) =>
+                words.columnLeft({ window: entry.id, percent: percent(entry.left) }),
+            ),
         ].join(" · "),
     };
 }
@@ -189,27 +194,13 @@ const COLUMNS: readonly HappyAgentCloudWindowId[] = [
     "monthly",
 ];
 
-const WINDOW_LABELS: Record<HappyAgentCloudWindowId, string> = {
-    fiveHour: "5 hours",
-    weekly: "Week",
-    monthly: "Month",
-    fableWeekly: "Fable week",
-};
+function columnLabel(id: HappyAgentCloudWindowId): string {
+    return t().settingsAccess.cloudAccounts.column({ window: id });
+}
 
-const COLUMN_LABELS: Record<HappyAgentCloudWindowId, string> = {
-    fiveHour: "Session",
-    weekly: "Weekly",
-    monthly: "Monthly",
-    fableWeekly: "Weekly Fable",
-};
-
-const AUTH_LABELS: Record<HappyAgentCloudAccountAuth, string> = {
-    setupToken: "Setup token",
-    signIn: "Sign-in",
-    apiKey: "API key",
-    awsKeys: "AWS keys",
-    imported: "Imported sign-in",
-};
+function authLabel(auth: HappyAgentCloudAccountAuth): string {
+    return t().settingsAccess.cloudAccounts.auth({ auth });
+}
 
 /** Every row is this tall, one line under another, so a dragged row's slot is known. */
 const ROW_HEIGHT = 44;
@@ -246,7 +237,10 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
                     // A vendor with no window read yet has no dial: it would read as full.
                     if (section.pool === null || section.pool.windows.length === 0) return [];
                     const { left } = happyAgentCloudPoolSummary(section.pool);
-                    const label = `${section.name} · ${percent(left)} left`;
+                    const label = t().settingsAccess.cloudAccounts.dialLeft({
+                        name: section.name,
+                        percent: percent(left),
+                    });
                     return [
                         <Tooltip
                             className="happy-agent-cloud-accounts__dial-tip"
@@ -288,10 +282,10 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
                         className="happy-agent-cloud-accounts__empty"
                         data-happy-desktop-ui="happy-agent-cloud-accounts-empty"
                     >
-                        <span>{props.empty ?? "No accounts yet."}</span>
+                        <span>{props.empty ?? t().settingsAccess.cloudAccounts.empty}</span>
                         {props.onAccountAdd ? (
                             <Button
-                                aria-label="Add account"
+                                aria-label={t().settingsAccess.accountAdd.title}
                                 icon="plus"
                                 iconOnly
                                 onClick={props.onAccountAdd}
@@ -318,7 +312,7 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
                         type="button"
                     >
                         <Icon name="plus" size={14} />
-                        <span>Add account</span>
+                        <span>{t().settingsAccess.accountAdd.title}</span>
                     </button>
                 ) : null}
             </Box>
@@ -369,10 +363,14 @@ function Section(props: {
             </span>
             {section.plugin ? (
                 <div className="happy-agent-cloud-accounts__empty">
-                    <span>{section.plugin.models.join(" · ")} · Server credits</span>
+                    <span>
+                        {t().settingsAccess.cloudAccounts.pluginModels({
+                            models: section.plugin.models.join(" · "),
+                        })}
+                    </span>
                     {section.plugin.onManage ? (
                         <Button size="small" variant="secondary" onClick={section.plugin.onManage}>
-                            Manage models
+                            {t().settingsAccess.cloudAccounts.manageModels}
                         </Button>
                     ) : null}
                 </div>
@@ -435,10 +433,12 @@ function TableHead(props: { readonly columns: readonly HappyAgentCloudWindowId[]
             className="happy-agent-cloud-table-head"
             data-happy-desktop-ui="happy-agent-cloud-table-head"
         >
-            <span className="happy-agent-cloud-table-head__account">Account</span>
+            <span className="happy-agent-cloud-table-head__account">
+                {t().settingsAccess.cloudAccounts.account}
+            </span>
             {props.columns.map((id) => (
                 <span className="happy-agent-cloud-table-head__window" key={id}>
-                    {COLUMN_LABELS[id]}
+                    {columnLabel(id)}
                 </span>
             ))}
         </span>
@@ -460,9 +460,11 @@ function AverageRow(props: {
             <span className="happy-agent-cloud-account__name-cell">
                 {props.tiled ? <span className="happy-agent-cloud-account__mark" /> : null}
                 <span className="happy-agent-cloud-account__name-stack">
-                    <span className="happy-agent-cloud-account__name">Average</span>
+                    <span className="happy-agent-cloud-account__name">
+                        {t().settingsAccess.cloudAccounts.average}
+                    </span>
                     <span className="happy-agent-cloud-account__sub">
-                        {`Mean of ${String(pool.accounts)} accounts`}
+                        {t().settingsAccess.cloudAccounts.mean({ count: pool.accounts })}
                     </span>
                 </span>
             </span>
@@ -506,10 +508,12 @@ function QuotaCell(props: {
                     data-happy-desktop-ui="happy-agent-cloud-window-reset"
                 >
                     {window.resetsAt === null ? (
-                        "Resetting"
+                        t().settingsAccess.cloudAccounts.resetting
                     ) : (
                         <>
-                            <span className="happy-agent-cloud-quota__reset-word">resets </span>
+                            <span className="happy-agent-cloud-quota__reset-word">
+                                {`${t().settingsAccess.cloudAccounts.resets} `}
+                            </span>
                             {localDayTime(window.resetsAt, props.now, props.zone)}
                         </>
                     )}
@@ -531,7 +535,7 @@ function AccountRow(props: {
     const { account, now, zone } = props;
     const name = accountName(account.label, props.section.name);
     const note = rowNote(account);
-    const auth = AUTH_LABELS[account.auth];
+    const auth = authLabel(account.auth);
     const menu = accountMenu(account, props.section);
     const columns = props.columns;
     // Where the row was right-clicked, while its move menu is open.
@@ -566,7 +570,9 @@ function AccountRow(props: {
                         {
                             kind: "item",
                             id: "move",
-                            label: moveTo === "team" ? "Move to Team" : "Move to Personal",
+                            label: t().settingsAccess.secretEdit.move({
+                                owner: moveTo === "team" ? "team" : "me",
+                            }),
                         },
                     ]}
                     onClose={() => setPointer(undefined)}
@@ -634,7 +640,7 @@ function AccountRow(props: {
                             icon="edit"
                             iconSize={12}
                             items={menu}
-                            label={`Edit ${name}`}
+                            label={t().settingsAccess.cloudAccounts.editNamed({ name })}
                             onSelect={(id) => {
                                 if (id === POOL_ITEM)
                                     props.section.onAccountEnabledChange?.(
@@ -674,9 +680,10 @@ function accountMenu(
 ): readonly MenuItem[] {
     const own = props.accountMenu?.(account.id) ?? [];
     if (!props.onAccountEnabledChange) return own;
+    const words = t().settingsAccess.cloudAccounts;
     const pool: MenuItem = account.enabled
-        ? { kind: "item", id: POOL_ITEM, label: "Pause", icon: "pause" }
-        : { kind: "item", id: POOL_ITEM, label: "Resume", icon: "play" };
+        ? { kind: "item", id: POOL_ITEM, label: words.pause, icon: "pause" }
+        : { kind: "item", id: POOL_ITEM, label: words.resume, icon: "play" };
     return own.length > 0 ? [pool, { kind: "separator" }, ...own] : [pool];
 }
 
@@ -731,12 +738,14 @@ function accountName(label: string, provider: string): string {
 function rowNote(
     account: HappyAgentCloudAccount,
 ): { readonly tone: "critical" | "off" | "muted"; readonly text: string } | undefined {
-    if (account.state === "invalid") return { tone: "critical", text: "Signed out" };
-    if (!account.enabled || account.state === "disabled") return { tone: "off", text: "Paused" };
+    const words = t().settingsAccess.cloudAccounts;
+    if (account.state === "invalid") return { tone: "critical", text: words.signedOut };
+    if (!account.enabled || account.state === "disabled")
+        return { tone: "off", text: words.paused };
     if (account.windows.length > 0) return undefined;
     if (account.auth === "apiKey" || account.auth === "awsKeys")
-        return { tone: "muted", text: "No quota · billed per use" };
-    return { tone: "muted", text: "No usage yet" };
+        return { tone: "muted", text: words.noQuota };
+    return { tone: "muted", text: words.noUsage };
 }
 
 /** The row as a screen reader hears it: each window's share left, or why there is none. */
@@ -751,7 +760,10 @@ function rowSummary(
             const window = account.windows.find((entry) => entry.id === id);
             return window
                 ? [
-                      `${COLUMN_LABELS[id]} ${percent(100 - usagePercentClamp(window.utilization))} left`,
+                      t().settingsAccess.cloudAccounts.columnLeft({
+                          window: id,
+                          percent: percent(100 - usagePercentClamp(window.utilization)),
+                      }),
                   ]
                 : [];
         })
@@ -763,17 +775,18 @@ function rowSummary(
  * "Max · Sign-in · Resting until 3:10 PM". Every account has the second line.
  */
 function subWords(account: HappyAgentCloudAccount, zone: LocalTimeZone | undefined): string {
+    const words = t().settingsAccess.cloudAccounts;
     const resting =
         account.state === "cooling" && account.enabled
             ? account.coolingUntil === undefined
-                ? "Resting"
-                : `Resting until ${localClockTime(account.coolingUntil, zone)}`
+                ? words.resting
+                : words.restingUntil({ time: localClockTime(account.coolingUntil, zone) })
             : undefined;
-    return [account.plan, AUTH_LABELS[account.auth], resting]
+    return [account.plan, authLabel(account.auth), resting]
         .filter((part): part is string => part !== undefined && part !== "")
         .join(" · ");
 }
 
 function percent(value: number): string {
-    return `${String(Math.round(value))}%`;
+    return formatPercent(Math.round(value) / 100);
 }

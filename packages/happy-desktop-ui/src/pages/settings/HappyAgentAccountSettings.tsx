@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { FormRow } from "../../FormRow";
@@ -18,23 +19,24 @@ export interface HappyAgentAccountSettingsProps {
 
 /** The WorkOS account has only two actions: connect and disconnect. */
 export function HappyAgentAccountSettings(props: HappyAgentAccountSettingsProps) {
+    const words = t().settingsAccess.account;
     const connected = props.status === "connected";
     return (
         <HappyAgentSettingsSection rows="cards">
             {props.unavailable ? (
-                <Banner tone="warning" title="Happy Agent unavailable">
+                <Banner tone="warning" title={words.unavailable}>
                     {props.unavailable}
                 </Banner>
             ) : null}
             {props.error ? (
-                <Banner tone="danger" title="Account connection failed">
+                <Banner tone="danger" title={words.failed}>
                     {props.error}
                 </Banner>
             ) : null}
             <HappyAgentSettingsGroup>
                 <FormRow
                     icon={<IconTile ionicon="person-circle-outline" tone="blue" />}
-                    label="Happy account"
+                    label={words.label}
                     description={accountDescription(props)}
                     control={
                         <Button
@@ -52,7 +54,7 @@ export function HappyAgentAccountSettings(props: HappyAgentAccountSettingsProps)
                             size="small"
                             variant={connected ? "secondary" : "primary"}
                         >
-                            {connected ? "Disconnect" : "Connect account"}
+                            {connected ? t().common.action.disconnect : words.connect}
                         </Button>
                     }
                 />
@@ -62,18 +64,17 @@ export function HappyAgentAccountSettings(props: HappyAgentAccountSettingsProps)
 }
 
 function accountDescription(props: HappyAgentAccountSettingsProps): string {
+    const words = t().settingsAccess.account;
     switch (props.status) {
         case "loading":
-            return "Checking account connection…";
+            return words.checking;
         case "disconnected":
-            return "Sign in through WorkOS in your browser";
+            return words.signInWorkOs;
         case "authorizing":
-            return props.authorizationCompleting
-                ? "Completing sign-in…"
-                : "Finish signing in through your browser";
+            return props.authorizationCompleting ? words.completing : words.finishInBrowser;
         case "connected":
-            return props.email ?? "Account connected";
+            return props.email ?? words.connected;
         case "unavailable":
-            return "Account authentication is unavailable on this Happy Agent";
+            return words.authUnavailable;
     }
 }

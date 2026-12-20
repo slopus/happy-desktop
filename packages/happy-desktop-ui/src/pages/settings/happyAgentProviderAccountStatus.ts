@@ -1,4 +1,5 @@
 import type { HappyAgentProviderLogin } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { localClockTime, localDaysFrom, localShortDate } from "../../localTime";
 
 /** The colour of the dot before an account's line: what, if anything, needs doing. */
@@ -36,14 +37,17 @@ export function happyAgentProviderAccountLine(
     activity: HappyAgentProviderAccountActivity,
     now: number,
 ): HappyAgentProviderAccountLine {
-    if (!enabled) return { tone: "off", text: "Off" };
+    const words = t().settingsAccess.providerStatus;
+    if (!enabled) return { tone: "off", text: t().common.state.off };
     const refreshError = activity.login?.refreshError ?? null;
     if (activity.signIn === "signed_out" || refreshError?.permanent)
         return {
             tone: "danger",
             text: refreshError
-                ? `Needs sign-in since ${happyAgentProviderSince(refreshError.since, now)}`
-                : "Needs sign-in",
+                ? words.needsSignInSince({
+                      time: happyAgentProviderSince(refreshError.since, now),
+                  })
+                : words.needsSignIn,
         };
     if (refreshError) {
         const reason =
@@ -53,10 +57,10 @@ export function happyAgentProviderAccountLine(
         return {
             tone: "warning",
             text: [
-                "Couldn’t refresh",
+                words.couldntRefresh,
                 reason,
                 // A login about to run out matters more than when it was tried.
-                expiry ?? `last tried ${happyAgentProviderAgo(refreshError.at, now)}`,
+                expiry ?? words.lastTried({ ago: happyAgentProviderAgo(refreshError.at, now) }),
             ]
                 .filter(Boolean)
                 .join(" · "),
@@ -70,22 +74,22 @@ export function happyAgentProviderAccountLine(
             text:
                 activity.checkedAt === undefined
                     ? activity.signIn === "signed_in"
-                        ? "Signed in"
-                        : "Not checked yet"
-                    : `Last checked ${happyAgentProviderAgo(activity.checkedAt, now)}`,
+                        ? words.signedIn
+                        : words.notCheckedYet
+                    : words.lastChecked({ ago: happyAgentProviderAgo(activity.checkedAt, now) }),
         };
     const used =
         activity.lastUsedAt === null
-            ? "Not used yet"
-            : `Used ${happyAgentProviderAgo(activity.lastUsedAt, now)}`;
+            ? words.notUsedYet
+            : words.used({ ago: happyAgentProviderAgo(activity.lastUsedAt, now) });
     const refreshedAt = activity.login?.refreshedAt ?? null;
     return {
         tone,
         text: [
-            activity.systemLogin ? `System login · ${used}` : used,
+            activity.systemLogin ? words.systemLogin({ used }) : used,
             refreshedAt === null
                 ? undefined
-                : `refreshed ${happyAgentProviderAgo(refreshedAt, now)}`,
+                : words.refreshed({ ago: happyAgentProviderAgo(refreshedAt, now) }),
         ]
             .filter(Boolean)
             .join(" · "),
@@ -100,27 +104,31 @@ export function happyAgentProviderExpiryWarning(
     if (!login?.refreshError || login.expiresAt === null) return undefined;
     const left = login.expiresAt - now;
     if (left <= 0 || left > EXPIRY_WARNING_MS) return undefined;
-    return `Login expires in ${happyAgentProviderSpan(left)}`;
+    return t().settingsAccess.providerStatus.loginExpiresIn({
+        span: happyAgentProviderSpan(left),
+    });
 }
 
 /** "just now", "4m ago", "3h ago", "2d ago", and the short date after a week. */
 export function happyAgentProviderAgo(at: number, now: number): string {
     const elapsed = Math.max(0, now - at);
+    const words = t().settingsAccess.providerStatus;
     const minutes = Math.floor(elapsed / 60_000);
-    if (minutes < 1) return "just now";
-    if (minutes < 60) return `${String(minutes)}m ago`;
+    if (minutes < 1) return words.justNow;
+    if (minutes < 60) return words.minutesAgo({ count: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${String(hours)}h ago`;
+    if (hours < 24) return words.hoursAgo({ count: hours });
     const days = Math.floor(hours / 24);
-    if (days < 7) return `${String(days)}d ago`;
+    if (days < 7) return words.daysAgo({ count: days });
     return localShortDate(at, now);
 }
 
 /** "in 3h", "in 12m", "in 2d", or "Expired 2d ago" once it has passed. */
 export function happyAgentProviderUntil(at: number, now: number): string {
+    const words = t().settingsAccess.providerStatus;
     return at > now
-        ? `in ${happyAgentProviderSpan(at - now)}`
-        : `Expired ${happyAgentProviderAgo(at, now)}`;
+        ? words.inSpan({ span: happyAgentProviderSpan(at - now) })
+        : words.expiredAgo({ ago: happyAgentProviderAgo(at, now) });
 }
 
 /** When something began: the time alone today, the short date before. */
@@ -129,9 +137,10 @@ export function happyAgentProviderSince(at: number, now: number): string {
 }
 
 function happyAgentProviderSpan(milliseconds: number): string {
+    const words = t().settingsAccess.providerStatus;
     const minutes = Math.max(1, Math.floor(milliseconds / 60_000));
-    if (minutes < 60) return `${String(minutes)}m`;
+    if (minutes < 60) return words.minutes({ count: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 48) return `${String(hours)}h`;
-    return `${String(Math.floor(hours / 24))}d`;
+    if (hours < 48) return words.hours({ count: hours });
+    return words.days({ count: Math.floor(hours / 24) });
 }

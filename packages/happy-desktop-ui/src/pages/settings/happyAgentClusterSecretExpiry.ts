@@ -1,3 +1,5 @@
+import { t } from "happy-desktop-i18n";
+
 /** The time a countdown reads, ticking on one shared timer for every row that shows it. */
 export interface HappyAgentClusterSecretClock {
     /** Now, in epoch milliseconds on the reader's clock. */
@@ -12,11 +14,11 @@ export function happyAgentClusterSecretClockAt(now: number): HappyAgentClusterSe
 
 /** The lifetimes a person may give a new secret, in milliseconds; `never` keeps it. */
 export const HAPPY_AGENT_CLUSTER_SECRET_LIFETIMES = [
-    { value: "never", label: "Never", milliseconds: undefined },
-    { value: "1h", label: "1 hour", milliseconds: 3_600_000 },
-    { value: "1d", label: "1 day", milliseconds: 86_400_000 },
-    { value: "7d", label: "7 days", milliseconds: 604_800_000 },
-    { value: "30d", label: "30 days", milliseconds: 2_592_000_000 },
+    { value: "never", milliseconds: undefined },
+    { value: "1h", milliseconds: 3_600_000 },
+    { value: "1d", milliseconds: 86_400_000 },
+    { value: "7d", milliseconds: 604_800_000 },
+    { value: "30d", milliseconds: 2_592_000_000 },
 ] as const;
 
 export type HappyAgentClusterSecretLifetime =
@@ -36,24 +38,26 @@ const pad = (value: number) => String(value).padStart(2, "0");
  * cluster's next answer, which no longer has it, not with this clock.
  */
 export function happyAgentClusterSecretExpiryText(expiresAt: number, now: number): string {
+    const words = t().settingsAccess.secretExpiry;
     const left = expiresAt - now;
-    if (left <= 0) return "Expired";
+    if (left <= 0) return words.expired;
     if (left >= DAY) {
         const days = Math.floor(left / DAY);
         const hours = Math.floor((left % DAY) / HOUR);
-        return `Expires in ${String(days)}d ${String(hours)}h`;
+        return words.inDaysHours({ days: String(days), hours: String(hours) });
     }
     if (left >= HOUR) {
         const hours = Math.floor(left / HOUR);
         const minutes = Math.floor((left % HOUR) / MINUTE);
-        return `Expires in ${String(hours)}h ${pad(minutes)}m`;
+        return words.inHoursMinutes({ hours: String(hours), minutes: pad(minutes) });
     }
     const minutes = Math.floor(left / MINUTE);
     const seconds = Math.ceil((left % MINUTE) / SECOND);
     // 59.4 s left reads 1m 00s rather than 0m 60s.
-    if (seconds === 60) return `Expires in ${String(minutes + 1)}m 00s`;
-    if (minutes === 0) return `Expires in ${String(seconds)}s`;
-    return `Expires in ${String(minutes)}m ${pad(seconds)}s`;
+    if (seconds === 60)
+        return words.inMinutesSeconds({ minutes: String(minutes + 1), seconds: pad(0) });
+    if (minutes === 0) return words.inSeconds({ seconds: String(seconds) });
+    return words.inMinutesSeconds({ minutes: String(minutes), seconds: pad(seconds) });
 }
 
 /** Under ten minutes left: the countdown is drawn as a warning. */
@@ -63,11 +67,12 @@ export function happyAgentClusterSecretExpirySoon(expiresAt: number, now: number
 
 /** A lifetime in seconds as words, such as "2 hours" or "30 days", for an agent's request. */
 export function happyAgentClusterSecretLifetimeText(seconds: number): string {
-    const unit = (count: number, word: string) =>
-        `${String(count)} ${word}${count === 1 ? "" : "s"}`;
+    const words = t().settingsAccess.secretExpiry;
     const milliseconds = seconds * SECOND;
-    if (milliseconds >= DAY && milliseconds % DAY === 0) return unit(milliseconds / DAY, "day");
-    if (milliseconds >= HOUR && milliseconds % HOUR === 0) return unit(milliseconds / HOUR, "hour");
-    if (milliseconds >= MINUTE) return unit(Math.round(milliseconds / MINUTE), "minute");
-    return unit(seconds, "second");
+    if (milliseconds >= DAY && milliseconds % DAY === 0)
+        return words.days({ count: milliseconds / DAY });
+    if (milliseconds >= HOUR && milliseconds % HOUR === 0)
+        return words.hours({ count: milliseconds / HOUR });
+    if (milliseconds >= MINUTE) return words.minutes({ count: Math.round(milliseconds / MINUTE) });
+    return words.seconds({ count: seconds });
 }

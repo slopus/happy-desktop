@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import type {
     HappyAgentPolicy,
@@ -162,15 +163,16 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
         return at === -1 ? props.kinds.length : at;
     };
     const kinds = listed.sort((left, right) => order(left) - order(right));
+    const words = t().settingsAccess.policies;
     const createButton =
         props.canChange && props.kinds.length > 0 ? (
             <Button icon="plus" onClick={createOpen} size="small" variant="secondary">
-                New policy
+                {words.newPolicy}
             </Button>
         ) : null;
     if (props.error)
         return (
-            <Banner tone="danger" title="Policies unavailable">
+            <Banner tone="danger" title={words.unavailable}>
                 {props.error}
             </Banner>
         );
@@ -178,7 +180,7 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
         return (
             <Box className="happy-agent-settings__pending">
                 <Spinner size={16} />
-                <span>Reading the policies…</span>
+                <span>{words.reading}</span>
             </Box>
         );
     return (
@@ -186,37 +188,37 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
             {props.policies.length === 0 ? (
                 <Box className="happy-agent-policies__empty">
                     <EmptyState
-                        description={
-                            props.canChange
-                                ? "Nothing is allowed without an allow policy, so nobody can use this server's computers, repositories, vaults, plugins, secrets, memory, tasks or bots. Add an allow policy, such as one for the team members on every object of a kind."
-                                : "This server has no policies, so nothing is allowed. Ask an owner to add one."
-                        }
+                        description={props.canChange ? words.emptyCanChange : words.emptyReadOnly}
                         icon="shield"
-                        title="No policies yet"
+                        title={words.empty}
                         {...(props.canChange
-                            ? { action: { label: "New policy", icon: "plus", onClick: createOpen } }
+                            ? {
+                                  action: {
+                                      label: words.newPolicy,
+                                      icon: "plus",
+                                      onClick: createOpen,
+                                  },
+                              }
                             : {})}
                     />
                 </Box>
             ) : (
                 <HappyAgentSettingsSection
                     description={
-                        props.canChange
-                            ? "Nothing is allowed unless an allow policy grants it, and a deny policy refuses whatever it covers. Every server starts with default allow policies for everyone. A rules policy is read while the server answers; a code policy decides when an object is used."
-                            : "What this server allows and refuses. You can read them but not change them."
+                        props.canChange ? words.descriptionCanChange : words.descriptionReadOnly
                     }
-                    title="Policies"
+                    title={words.title}
                 >
                     {kinds.length > 1 ? (
                         <Box className="happy-agent-policies__filter">
                             {/* A select rather than segments: the kinds do not fit a row. */}
                             <Select
-                                aria-label="Which kind of policies are listed"
+                                aria-label={words.filter}
                                 onValueChange={(value) =>
                                     setFilter(kinds.find((kind) => kind === value) ?? "all")
                                 }
                                 options={[
-                                    { value: "all", label: "All kinds" },
+                                    { value: "all", label: words.allKinds },
                                     ...kinds.map((kind) => ({
                                         value: kind,
                                         label: happyAgentPolicyKindLabel(props.kinds, kind),
@@ -259,7 +261,7 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                         ))}
                     </Box>
                     {error && dialog === undefined ? (
-                        <Banner tone="danger" title="That didn't go through">
+                        <Banner tone="danger" title={t().common.state.failed}>
                             <span className="happy-agent-policies__refusal">{error}</span>
                         </Banner>
                     ) : null}
@@ -340,6 +342,7 @@ function PolicyRow(props: {
     const policy = props.row.policy;
     const tile = KIND_TILE[policy.targets.kind] ?? OTHER_TILE;
     const format: HappyAgentPolicyFormat = policy.body.format;
+    const words = t().settingsAccess.policies;
     return (
         <Box
             className="happy-agent-policies__row"
@@ -369,16 +372,20 @@ function PolicyRow(props: {
             <HappyAgentPolicyTags policy={policy} />
             {props.canChange ? (
                 <Switch
-                    aria-label={`${policy.enabled ? "Turn off" : "Turn on"} this ${format} policy`}
+                    aria-label={
+                        policy.enabled ? words.turnOff({ format }) : words.turnOn({ format })
+                    }
                     checked={policy.enabled}
                     onChange={props.onEnabledChange}
                     size="small"
                 />
             ) : (
-                <span className="happy-agent-policies__state">{policy.enabled ? "On" : "Off"}</span>
+                <span className="happy-agent-policies__state">
+                    {policy.enabled ? t().common.state.on : t().common.state.off}
+                </span>
             )}
             <Button onClick={props.onOpen} size="small" variant="ghost">
-                {props.canChange ? "Edit" : "Details"}
+                {props.canChange ? t().common.action.edit : words.details}
             </Button>
             <Icon name="chevron-right" size={14} />
         </Box>

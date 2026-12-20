@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import type { HappyAgentPluginImage } from "happy-desktop-state";
 import { Banner } from "../../Banner";
@@ -34,12 +35,6 @@ export interface HappyAgentRepositoryRow {
     /** What the policies covering it decided; absent where none covers it. */
     readonly policy?: HappyAgentPolicyNotice;
 }
-
-const ACCESS_TEXT = {
-    reachable: "Reachable",
-    failed: "Access failed",
-    unchecked: "Not checked",
-} as const;
 
 /** What the last access check found, already worded where it is text. */
 export type HappyAgentRepositoryCheck =
@@ -98,9 +93,10 @@ export interface HappyAgentRepositoriesSettingsProps {
  * A task's agent attaches one itself and checks it out in its own sandbox.
  */
 export function HappyAgentRepositoriesSettings(props: HappyAgentRepositoriesSettingsProps) {
+    const words = t().settingsAccess.repositories;
     if (props.error)
         return (
-            <Banner tone="danger" title="Repositories unavailable">
+            <Banner tone="danger" title={words.unavailable}>
                 {props.error}
             </Banner>
         );
@@ -108,24 +104,20 @@ export function HappyAgentRepositoriesSettings(props: HappyAgentRepositoriesSett
         return (
             <Box className="happy-agent-settings__pending">
                 <Spinner size={16} />
-                <span>Reading the repositories…</span>
+                <span>{words.reading}</span>
             </Box>
         );
     if (props.repositories.length === 0)
         return (
             <Box className="happy-agent-repositories__empty">
                 <EmptyState
-                    description={
-                        props.manage
-                            ? "Add a repository so agents can work on its code."
-                            : "Nobody has added a repository yet, and your role can't add one."
-                    }
+                    description={props.manage ? words.emptyCanAdd : words.emptyReadOnly}
                     icon="repository"
-                    title="No repositories yet"
+                    title={words.empty}
                     {...(props.manage
                         ? {
                               action: {
-                                  label: "Add repository",
+                                  label: words.add,
                                   icon: "plus",
                                   onClick: props.onAdd,
                               },
@@ -136,12 +128,8 @@ export function HappyAgentRepositoriesSettings(props: HappyAgentRepositoriesSett
         );
     return (
         <HappyAgentSettingsSection
-            description={
-                props.manage
-                    ? "The code this server's agents work on. An agent working on one checks it out in its own sandbox."
-                    : "The code this server's agents work on. You can see them but not change them."
-            }
-            title="Repositories"
+            description={props.manage ? words.descriptionManage : words.descriptionReadOnly}
+            title={words.title}
         >
             <Box
                 className="happy-agent-repositories__list"
@@ -188,10 +176,10 @@ export function HappyAgentRepositoriesSettings(props: HappyAgentRepositoriesSett
                             }
                         >
                             {repository.plugin?.status === "missing"
-                                ? "Credential missing"
+                                ? words.credentialMissing
                                 : repository.plugin?.status === "suspended"
-                                  ? "Suspended"
-                                  : ACCESS_TEXT[repository.access]}
+                                  ? words.suspended
+                                  : words.access({ access: repository.access })}
                         </span>
                         <Icon name="chevron-right" size={14} />
                     </button>
@@ -200,7 +188,7 @@ export function HappyAgentRepositoriesSettings(props: HappyAgentRepositoriesSett
             {props.manage ? (
                 <Box className="happy-agent-repositories__actions">
                     <Button icon="plus" onClick={props.onAdd} size="small" variant="secondary">
-                        Add repository
+                        {words.add}
                     </Button>
                 </Box>
             ) : null}
@@ -228,7 +216,11 @@ function HappyAgentRepositoryCheckView(props: { readonly check: HappyAgentReposi
             ) : (
                 <Icon name={check.state === "ok" ? "check-circle" : "alert"} size={14} />
             )}
-            <span>{check.state === "checking" ? "Checking access…" : check.summary}</span>
+            <span>
+                {check.state === "checking"
+                    ? t().settingsAccess.repositories.checking
+                    : check.summary}
+            </span>
         </Box>
     );
 }
@@ -243,6 +235,7 @@ function HappyAgentRepositoryCredentialPicker(props: {
     onCredentialChange: (credentialId: string) => void;
     onSecretsOpen?: () => void;
 }) {
+    const words = t().settingsAccess.repositories;
     const empty = props.credentials.length === 0;
     return (
         <Box className="happy-agent-repositories__credential">
@@ -252,16 +245,16 @@ function HappyAgentRepositoryCredentialPicker(props: {
                 hint={
                     props.ssh
                         ? empty
-                            ? "An SSH address needs a server SSH git credential, and none in Settings › Secrets covers this URL."
-                            : "An SSH address needs a server SSH git credential from Settings › Secrets."
+                            ? words.sshNoCredential
+                            : words.sshCredential
                         : empty
-                          ? "No git credential in Settings › Secrets covers this URL. Public repositories work without one."
-                          : "Public repositories work without one. Pin a git credential from Settings › Secrets to reach a private one."
+                          ? words.noCredentialCovers
+                          : words.publicWithout
                 }
-                label="Credential"
+                label={words.credential}
                 onValueChange={props.onCredentialChange}
                 options={[
-                    { value: HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE, label: "No credential" },
+                    { value: HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE, label: words.noCredential },
                     ...props.credentials.map((credential) => ({
                         value: credential.id,
                         label: credential.label,
@@ -278,7 +271,7 @@ function HappyAgentRepositoryCredentialPicker(props: {
                         size="small"
                         variant="secondary"
                     >
-                        Add a git credential
+                        {words.addCredential}
                     </Button>
                 </Box>
             ) : null}
@@ -308,8 +301,12 @@ export interface HappyAgentRepositoryAddDialogProps {
     onClose: () => void;
 }
 
+/** Example values the add form shows while empty, the same in every language. */
+const EXAMPLES = { url: "https://github.com/acme/web.git", name: "web" } as const;
+
 /** Adds a repository: its URL, how to reach it, a check that it can, and its name. */
 export function HappyAgentRepositoryAddDialog(props: HappyAgentRepositoryAddDialogProps) {
+    const words = t().settingsAccess.repositories;
     const busy = props.submitting || props.check.state === "checking";
     const ready = props.url.trim().length > 0 && !busy;
     return (
@@ -322,28 +319,28 @@ export function HappyAgentRepositoryAddDialog(props: HappyAgentRepositoryAddDial
                 footer={
                     <>
                         <Button disabled={props.submitting} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             disabled={!ready}
                             loading={props.submitting}
                             onClick={props.onSubmit}
                         >
-                            Add repository
+                            {words.add}
                         </Button>
                     </>
                 }
                 icon="repository"
                 onClose={props.submitting ? undefined : props.onClose}
                 size="medium"
-                title="Add a repository"
+                title={words.addTitle}
             >
                 <Box
                     className="happy-agent-repositories__form"
                     data-happy-desktop-ui="happy-agent-repository-add"
                 >
                     {props.error ? (
-                        <Banner tone="danger" title="Not added">
+                        <Banner tone="danger" title={words.notAdded}>
                             {props.error}
                         </Banner>
                     ) : null}
@@ -351,10 +348,10 @@ export function HappyAgentRepositoryAddDialog(props: HappyAgentRepositoryAddDial
                         autoFocus
                         disabled={props.submitting}
                         fullWidth
-                        hint="An HTTPS or SSH address, for example https://github.com/acme/web.git"
-                        label="URL"
+                        hint={words.urlHint}
+                        label={words.url}
                         onValueChange={props.onUrlChange}
-                        placeholder="https://github.com/acme/web.git"
+                        placeholder={EXAMPLES.url}
                         value={props.url}
                     />
                     <HappyAgentRepositoryCredentialPicker
@@ -373,7 +370,7 @@ export function HappyAgentRepositoryAddDialog(props: HappyAgentRepositoryAddDial
                             size="small"
                             variant="secondary"
                         >
-                            Check access
+                            {words.checkAccess}
                         </Button>
                         {props.check.state === "checking" ||
                         props.check.state === "failed" ? null : (
@@ -386,10 +383,10 @@ export function HappyAgentRepositoryAddDialog(props: HappyAgentRepositoryAddDial
                     <TextField
                         disabled={props.submitting}
                         fullWidth
-                        hint="How people and agents refer to it. You can change it later."
-                        label="Name"
+                        hint={words.nameHint}
+                        label={t().common.word.name}
                         onValueChange={props.onNameChange}
-                        placeholder="web"
+                        placeholder={EXAMPLES.name}
                         value={props.name}
                     />
                 </Box>
@@ -434,6 +431,7 @@ export interface HappyAgentRepositoryDialogProps {
 
 /** One repository: where it is, how it is reached, checking access, and changing or deleting it. */
 export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProps) {
+    const words = t().settingsAccess.repositories;
     const [name, setName] = useState(props.name);
     const [deleting, setDeleting] = useState(false);
     if (deleting)
@@ -446,15 +444,15 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
         );
     const credentialLabel =
         props.credentialId === HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE
-            ? "No credential"
+            ? words.noCredential
             : (props.credentials.find((credential) => credential.id === props.credentialId)
-                  ?.label ?? "A server git credential");
+                  ?.label ?? words.serverCredential);
     return (
         <ModalOverlay onDismiss={props.onClose}>
             <Modal
                 footer={
                     <Button onClick={props.onClose} variant="ghost">
-                        Done
+                        {t().common.action.done}
                     </Button>
                 }
                 icon="repository"
@@ -467,13 +465,13 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                     data-happy-desktop-ui="happy-agent-repository-detail"
                 >
                     {props.error ? (
-                        <Banner tone="danger" title="Nothing changed">
+                        <Banner tone="danger" title={words.nothingChanged}>
                             {props.error}
                         </Banner>
                     ) : null}
                     <Box className="happy-agent-repositories__url">
                         <code>{props.url}</code>
-                        <CopyButton label="Copy URL" text={props.url} />
+                        <CopyButton label={words.copyUrl} text={props.url} />
                     </Box>
                     {props.manage ? (
                         <>
@@ -481,7 +479,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                                 <TextField
                                     disabled={props.saving}
                                     fullWidth
-                                    label="Name"
+                                    label={t().common.word.name}
                                     onSubmit={() => props.onNameSave(name)}
                                     onValueChange={setName}
                                     value={name}
@@ -491,13 +489,13 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                                     onClick={() => props.onNameSave(name)}
                                     variant="secondary"
                                 >
-                                    Rename
+                                    {t().common.action.rename}
                                 </Button>
                             </Box>
                             <Select
                                 disabled={props.saving || props.branches.length === 0}
                                 fullWidth
-                                label="Default branch"
+                                label={words.defaultBranch}
                                 onValueChange={props.onDefaultBranchChange}
                                 options={props.branches.map((branch) => ({
                                     value: branch,
@@ -505,7 +503,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                                 }))}
                                 {...(props.defaultBranch
                                     ? { value: props.defaultBranch }
-                                    : { placeholder: "Check access to read the branches" })}
+                                    : { placeholder: words.branchesPlaceholder })}
                             />
                             {props.plugin ? null : (
                                 <HappyAgentRepositoryCredentialPicker
@@ -522,11 +520,11 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                         </>
                     ) : (
                         <Box className="happy-agent-repositories__facts">
-                            <span>Default branch</span>
-                            <span>{props.defaultBranch ?? "Not known yet"}</span>
+                            <span>{words.defaultBranch}</span>
+                            <span>{props.defaultBranch ?? words.notKnown}</span>
                             {props.plugin ? null : (
                                 <>
-                                    <span>Credential</span>
+                                    <span>{words.credential}</span>
                                     <span>{credentialLabel}</span>
                                 </>
                             )}
@@ -547,7 +545,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                                 size="small"
                                 variant="secondary"
                             >
-                                Check access
+                                {words.checkAccess}
                             </Button>
                             {props.check.state === "checking" ||
                             props.check.state === "failed" ? null : (
@@ -564,10 +562,10 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                         <Box className="happy-agent-repositories__danger">
                             <Box className="happy-agent-repositories__text">
                                 <span className="happy-agent-repositories__name">
-                                    Delete this repository
+                                    {words.deleteTitle}
                                 </span>
                                 <span className="happy-agent-repositories__meta">
-                                    Tasks working in it keep their checkouts.
+                                    {words.deleteHint}
                                 </span>
                             </Box>
                             <Button
@@ -576,7 +574,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                                 size="small"
                                 variant="danger"
                             >
-                                Delete…
+                                {words.deleteEllipsis}
                             </Button>
                         </Box>
                     ) : null}
@@ -588,6 +586,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
 
 /** Who signs in for a plugin's repository, in place of a credential that can be picked. */
 function HappyAgentRepositoryPluginView(props: { readonly plugin: HappyAgentRepositoryPlugin }) {
+    const words = t().settingsAccess.repositories;
     const plugin = props.plugin;
     return (
         <Box className="happy-agent-repositories__plugin-section">
@@ -598,31 +597,31 @@ function HappyAgentRepositoryPluginView(props: { readonly plugin: HappyAgentRepo
             >
                 <PluginMark image={plugin.image} size="row" />
                 <Box className="happy-agent-repositories__text">
-                    <span className="happy-agent-repositories__name">Managed by {plugin.name}</span>
+                    <span className="happy-agent-repositories__name">
+                        {words.managedBy({ plugin: plugin.name })}
+                    </span>
                     {plugin.detail ? (
                         <span className="happy-agent-repositories__meta">{plugin.detail}</span>
                     ) : null}
                 </Box>
                 {plugin.onOpen ? (
                     <Button onClick={plugin.onOpen} size="small" variant="secondary">
-                        Open plugin
+                        {words.openPlugin}
                     </Button>
                 ) : null}
             </Box>
             <span className="happy-agent-repositories__note">
-                {plugin.name} signs in for this repository. Its credential is managed by the plugin
-                and is not shown here.
+                {words.pluginNote({ plugin: plugin.name })}
             </span>
             {plugin.status === "missing" ? (
-                <Banner tone="warning" title={`${plugin.name}'s credential is gone`}>
-                    The plugin was removed or disconnected, so git access to this repository fails
-                    until it is connected again.
+                <Banner tone="warning" title={words.credentialGone({ plugin: plugin.name })}>
+                    {words.credentialGoneBody}
                 </Banner>
             ) : plugin.status === "suspended" ? (
-                <Banner tone="warning" title={`${plugin.name} suspended the app`}>
+                <Banner tone="warning" title={words.suspendedTitle({ plugin: plugin.name })}>
                     {plugin.account
-                        ? `${plugin.name} suspended the app's installation for ${plugin.account}; git access fails until it is unsuspended on ${plugin.name}.`
-                        : `${plugin.name} suspended the app's installation; git access fails until it is unsuspended on ${plugin.name}.`}
+                        ? words.suspendedAccount({ plugin: plugin.name, account: plugin.account })
+                        : words.suspendedBody({ plugin: plugin.name })}
                 </Banner>
             ) : null}
         </Box>
@@ -638,6 +637,7 @@ export interface HappyAgentRepositoryDeleteDialogProps {
 
 /** Confirms deleting a repository, and says what happens to the tasks in it. */
 export function HappyAgentRepositoryDeleteDialog(props: HappyAgentRepositoryDeleteDialogProps) {
+    const words = t().settingsAccess.repositories;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | undefined>();
     const submit = (): void => {
@@ -662,26 +662,22 @@ export function HappyAgentRepositoryDeleteDialog(props: HappyAgentRepositoryDele
                 footer={
                     <>
                         <Button disabled={busy} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button loading={busy} onClick={submit} variant="danger">
-                            Delete repository
+                            {words.deleteRepository}
                         </Button>
                     </>
                 }
                 onClose={busy ? undefined : props.onClose}
                 size="small"
-                title={`Delete ${props.name}?`}
+                title={words.deleteConfirm({ name: props.name })}
                 tone="danger"
             >
                 <Box className="happy-agent-repositories__confirm">
-                    <p>
-                        It leaves the team’s repositories, and no agent can attach it any more.
-                        Tasks already working in it keep their checkouts. The repository itself is
-                        not touched.
-                    </p>
+                    <p>{words.deleteBody}</p>
                     {error ? (
-                        <Banner tone="danger" title="Not deleted">
+                        <Banner tone="danger" title={words.notDeleted}>
                             {error}
                         </Banner>
                     ) : null}

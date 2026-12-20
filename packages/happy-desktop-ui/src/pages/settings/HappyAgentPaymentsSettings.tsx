@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -88,12 +89,13 @@ export interface HappyAgentPaymentsSettingsProps {
  * subscription renewals directly from the credit balance.
  */
 export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProps) {
+    const words = t().settingsAccess.payments;
     if (props.loading)
         return (
             <HappyAgentSettingsSection rows="cards">
                 <Box className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>Reading billing…</span>
+                    <span>{words.reading}</span>
                 </Box>
             </HappyAgentSettingsSection>
         );
@@ -108,23 +110,23 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
             {props.error || props.actionError || props.testMode ? (
                 <Box className="happy-agent-settings__notices">
                     {props.testMode ? (
-                        <Banner tone="info" title="Test mode">
-                            Stripe is in test mode, so no real money moves. Use a Stripe test card.
+                        <Banner tone="info" title={words.testModeTitle}>
+                            {words.testModeBody}
                         </Banner>
                     ) : null}
                     {props.error ? (
-                        <Banner tone="danger" title="Billing may be out of date">
+                        <Banner tone="danger" title={words.outOfDate}>
                             {props.error}
                         </Banner>
                     ) : null}
                     {props.actionError ? (
-                        <Banner tone="danger" title="That didn't go through">
+                        <Banner tone="danger" title={t().common.state.failed}>
                             {props.actionError}
                         </Banner>
                     ) : null}
                 </Box>
             ) : null}
-            <HappyAgentSettingsSection title="Credit">
+            <HappyAgentSettingsSection title={words.credit}>
                 <Box
                     className="happy-agent-payments__balance"
                     data-happy-desktop-ui="happy-agent-payments-balance"
@@ -144,15 +146,18 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     control={
                         <Box className="happy-agent-payments__top-up">
                             <SegmentedControl
-                                aria-label="Amount"
+                                aria-label={words.amount}
                                 onChange={props.onTopUpSelect}
-                                segments={[...topUp.presets, { value: "custom", label: "Other" }]}
+                                segments={[
+                                    ...topUp.presets,
+                                    { value: "custom", label: words.other },
+                                ]}
                                 size="small"
                                 value={topUp.selected}
                             />
                             {topUp.selected === "custom" ? (
                                 <TextField
-                                    aria-label="Amount"
+                                    aria-label={words.amount}
                                     autoFocus
                                     className="happy-agent-payments__amount"
                                     leadingText={topUp.symbol}
@@ -172,17 +177,17 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                                 size="small"
                                 variant="primary"
                             >
-                                Add credit
+                                {words.addCredit}
                             </Button>
                         </Box>
                     }
-                    description="Paid through Stripe, with or without a card on file. Agents spend from this credit."
-                    label="Add credit"
+                    description={words.addCreditDescription}
+                    label={words.addCredit}
                     layout="stacked"
                 />
             </HappyAgentSettingsSection>
             {subscriptions}
-            <HappyAgentSettingsSection title="Payment method">
+            <HappyAgentSettingsSection title={words.paymentMethod}>
                 <FormRow
                     control={
                         <Button
@@ -193,15 +198,11 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                             size="small"
                             variant={props.method ? "secondary" : "primary"}
                         >
-                            {props.method ? "Replace" : "Add card"}
+                            {props.method ? words.replace : words.addCard}
                         </Button>
                     }
-                    description={
-                        props.method
-                            ? "Top-ups are charged to it."
-                            : "Optional. With a card or Link on file, adding credit takes one step."
-                    }
-                    label={props.method ?? "Nothing on file yet"}
+                    description={props.method ? words.methodCharged : words.methodOptional}
+                    label={props.method ?? words.methodNone}
                 />
                 {props.portal ? (
                     <FormRow
@@ -213,29 +214,26 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                                 size="small"
                                 variant="secondary"
                             >
-                                Open Stripe
+                                {words.openStripe}
                             </Button>
                         }
-                        description="Invoices, receipts and billing details, on Stripe."
-                        label="Billing history"
+                        description={words.historyDescription}
+                        label={words.history}
                     />
                 ) : null}
             </HappyAgentSettingsSection>
-            <HappyAgentSettingsSection
-                description="Agents stop spending for the rest of the month once it is reached. Leave it empty for no cap."
-                title="Monthly spending cap"
-            >
+            <HappyAgentSettingsSection description={words.capDescription} title={words.capTitle}>
                 <FormRow
                     control={
                         <Box className="happy-agent-payments__cap">
                             <TextField
-                                aria-label="Monthly cap"
+                                aria-label={words.capAria}
                                 className="happy-agent-payments__amount"
                                 disabled={props.cap.saving}
                                 leadingText={topUp.symbol}
                                 onSubmit={props.onCapSave}
                                 onValueChange={props.onCapDraftChange}
-                                placeholder="No cap"
+                                placeholder={words.noCap}
                                 size="small"
                                 value={props.cap.draft}
                                 {...(props.cap.invalid ? { error: props.cap.invalid } : {})}
@@ -247,12 +245,12 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                                 size="small"
                                 variant="secondary"
                             >
-                                Save
+                                {t().common.action.save}
                             </Button>
                         </Box>
                     }
                     description={props.cap.summary}
-                    label="Cap"
+                    label={words.cap}
                 />
                 {props.cap.used === undefined ? null : (
                     <Box
@@ -267,12 +265,12 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     </Box>
                 )}
             </HappyAgentSettingsSection>
-            <HappyAgentSettingsSection title="Activity">
+            <HappyAgentSettingsSection title={words.activity}>
                 {props.ledger.length === 0 ? (
                     <FormRow
                         control={null}
-                        description="Top-ups and what agents spend appear here."
-                        label="Nothing yet"
+                        description={words.activityEmptyDescription}
+                        label={words.activityEmpty}
                     />
                 ) : (
                     props.ledger.map((row) => (
@@ -299,7 +297,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                             size="small"
                             variant="ghost"
                         >
-                            Show older
+                            {words.showOlder}
                         </Button>
                     </Box>
                 )}

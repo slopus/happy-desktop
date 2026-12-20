@@ -17,6 +17,7 @@ import {
     type HappyAgentPolicyObject,
     type HappyAgentPolicySchema,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -47,47 +48,45 @@ import {
 } from "./happyAgentPolicyDraft";
 
 /** The conditions a rule may carry, in the words their fields wear. */
-const CONDITION_TEXT: Readonly<Record<string, { readonly label: string; readonly hint: string }>> =
-    {
-        repos: { label: "Repositories", hint: "Patterns such as acme/*, comma separated" },
-        branches: { label: "Branches", hint: "Patterns such as feature/*, comma separated" },
-        plugins: { label: "Plugins", hint: "Plugin IDs such as github, comma separated" },
-        tools: { label: "Tools", hint: "Patterns such as merge*, comma separated" },
-        toolClasses: {
-            label: "Tool classes",
-            hint: "read, safe, destructive or paid, comma separated; covers tools added later too",
-        },
-        paths: { label: "Paths", hint: "Patterns such as Legal/*, comma separated" },
-        classes: {
-            label: "Classes",
-            hint: "Class names such as Person or Deal*, comma separated: their records, fields and links, and the class itself",
-        },
-        entities: {
-            label: "Entities",
-            hint: "Entity IDs, comma separated: a record, or a class's or predicate's own entity",
-        },
-        predicates: {
-            label: "Predicates",
-            hint: "Predicate names such as crm/salary or crm/*, comma separated: that field or link on every record, and its definition",
-        },
-    };
+function conditionText(
+    condition: string,
+): { readonly label: string; readonly hint: string } | undefined {
+    const text = t().settingsAccess.policyConditions;
+    switch (condition) {
+        case "repos":
+            return { label: text.repos, hint: text.reposHint };
+        case "branches":
+            return { label: text.branches, hint: text.branchesHint };
+        case "plugins":
+            return { label: text.plugins, hint: text.pluginsHint };
+        case "tools":
+            return { label: text.tools, hint: text.toolsHint };
+        case "toolClasses":
+            return { label: text.toolClasses, hint: text.toolClassesHint };
+        case "paths":
+            return { label: text.paths, hint: text.pathsHint };
+        case "classes":
+            return { label: text.classes, hint: text.classesHint };
+        case "entities":
+            return { label: text.entities, hint: text.entitiesHint };
+        case "predicates":
+            return { label: text.predicates, hint: text.predicatesHint };
+        default:
+            return undefined;
+    }
+}
 
-const AGENT_TYPE_TEXT: Readonly<Record<HappyAgentPolicyAgentType, string>> = {
-    task: "Tasks",
-    bot: "Bots",
-};
+function agentTypeText(type: HappyAgentPolicyAgentType): string {
+    return t().settingsAccess.policyConditions.agentType({ type });
+}
 
-const AGENT_OWNER_TEXT: Readonly<Record<HappyAgentPolicyAgentOwner, string>> = {
-    self: "Their own",
-    others: "Someone else’s",
-    none: "No one’s",
-};
+function agentOwnerText(owner: HappyAgentPolicyAgentOwner): string {
+    return t().settingsAccess.policyConditions.agentOwner({ owner });
+}
 
-const CHANNEL_ROLE_TEXT: Readonly<Record<HappyAgentPolicyChannelRole, string>> = {
-    admin: "Admins",
-    member: "Members",
-    none: "Not in the channel",
-};
+function channelRoleText(role: HappyAgentPolicyChannelRole): string {
+    return t().settingsAccess.policyConditions.channelRole({ role });
+}
 
 /** A condition whose values are fixed words, offered as chips. */
 interface ConditionWords {
@@ -106,38 +105,39 @@ function conditionWords(
     condition: string,
     kinds: readonly HappyAgentPolicyKindInfo[],
 ): ConditionWords | undefined {
+    const text = t().settingsAccess.policyConditions;
     switch (condition) {
         case "types":
             return {
-                label: "Types",
-                hint: "None picked covers both",
+                label: text.types,
+                hint: text.typesHint,
                 words: HAPPY_AGENT_POLICY_AGENT_TYPES.map((type) => ({
                     value: type,
-                    label: AGENT_TYPE_TEXT[type],
+                    label: agentTypeText(type),
                 })),
             };
         case "owner":
             return {
-                label: "Whose",
-                hint: "Whose the task or bot is to whoever acts; a shared bot is no one’s. None picked covers all",
+                label: text.owner,
+                hint: text.ownerHint,
                 words: HAPPY_AGENT_POLICY_AGENT_OWNERS.map((owner) => ({
                     value: owner,
-                    label: AGENT_OWNER_TEXT[owner],
+                    label: agentOwnerText(owner),
                 })),
             };
         case "roles":
             return {
-                label: "Role in the channel",
-                hint: "Whoever acts’s role in the channel. None picked covers every role",
+                label: text.roles,
+                hint: text.rolesHint,
                 words: HAPPY_AGENT_POLICY_CHANNEL_ROLES.map((role) => ({
                     value: role,
-                    label: CHANNEL_ROLE_TEXT[role],
+                    label: channelRoleText(role),
                 })),
             };
         case "kinds":
             return {
-                label: "Kinds of policies",
-                hint: "None picked covers the policies of every kind",
+                label: text.kinds,
+                hint: text.kindsHint,
                 words: kinds.map((kind) => ({ value: kind.kind, label: kind.label })),
             };
         default:
@@ -146,10 +146,19 @@ function conditionWords(
 }
 
 /** The conditions whose names the reader may pick from memory, and what the picker says. */
-const MEMORY_PICKERS: Readonly<Record<string, { readonly add: string; readonly none: string }>> = {
-    classes: { add: "Add a class…", none: "No classes to pick" },
-    predicates: { add: "Add a predicate…", none: "No predicates to pick" },
-};
+function memoryPicker(
+    condition: string,
+): { readonly add: string; readonly none: string } | undefined {
+    const text = t().settingsAccess.policyConditions;
+    switch (condition) {
+        case "classes":
+            return { add: text.addClass, none: text.noClasses };
+        case "predicates":
+            return { add: text.addPredicate, none: text.noPredicates };
+        default:
+            return undefined;
+    }
+}
 
 /** One value that is either chosen or not: an action, a team. */
 function Chip(props: {
@@ -192,6 +201,7 @@ function ClauseFields(props: {
     readonly exception: boolean;
     onChange: (part: Partial<HappyAgentPolicyClause>) => void;
 }) {
+    const text = t().settingsAccess.policyEditor;
     const { clause } = props;
     const change = props.onChange;
     const conditionValue = (condition: string): readonly string[] =>
@@ -228,19 +238,17 @@ function ClauseFields(props: {
             case "ready":
                 return names.length === 0 ? picker.none : picker.add;
             case "refused":
-                return "A policy keeps memory from you";
+                return text.memoryRefused;
             case "unavailable":
-                return "Memory can't be read here";
+                return text.memoryUnavailable;
             default:
-                return "Reading memory…";
+                return text.memoryReading;
         }
     };
     return (
         <>
             <SegmentedControl
-                aria-label={
-                    props.exception ? "Who the exception is about" : "Who the rule is about"
-                }
+                aria-label={props.exception ? text.whoException : text.whoRule}
                 disabled={props.disabled}
                 onChange={(value) =>
                     change({
@@ -251,17 +259,17 @@ function ClauseFields(props: {
                     })
                 }
                 segments={[
-                    { value: "any", label: "Anyone" },
-                    { value: "people", label: "People" },
-                    { value: "agents", label: "Agents" },
-                    { value: "chief_of_staff", label: "Chief of Staff" },
+                    { value: "any", label: text.anyone },
+                    { value: "people", label: text.people },
+                    { value: "agents", label: text.agents },
+                    { value: "chief_of_staff", label: text.chiefOfStaff },
                 ]}
                 size="small"
                 value={clause.actors}
             />
             {props.teams.length > 0 ? (
                 <Box className="happy-agent-policies__field">
-                    <span className="happy-agent-policies__label">Teams</span>
+                    <span className="happy-agent-policies__label">{text.teams}</span>
                     <Box className="happy-agent-policies__chips">
                         {props.teams.map((team) => (
                             <Chip
@@ -278,12 +286,8 @@ function ClauseFields(props: {
             <TextField
                 disabled={props.disabled}
                 fullWidth
-                hint={
-                    props.exception
-                        ? "User IDs, comma separated"
-                        : "User IDs, comma separated; empty means everyone the rule's actors cover"
-                }
-                label="People"
+                hint={props.exception ? text.usersExceptionHint : text.usersHint}
+                label={text.people}
                 onValueChange={(value) => change({ users: happyAgentPolicyPatterns(value) })}
                 value={clause.users.join(", ")}
             />
@@ -319,15 +323,15 @@ function ClauseFields(props: {
                         </Box>
                     );
                 }
-                const picker = memoryNames ? MEMORY_PICKERS[condition] : undefined;
+                const picker = memoryNames ? memoryPicker(condition) : undefined;
                 const names = pickable(condition);
                 const field = (
                     <TextField
                         disabled={props.disabled}
                         fullWidth
-                        hint={CONDITION_TEXT[condition]?.hint ?? "Patterns, comma separated"}
+                        hint={conditionText(condition)?.hint ?? text.patternsHint}
                         key={condition}
-                        label={CONDITION_TEXT[condition]?.label ?? condition}
+                        label={conditionText(condition)?.label ?? condition}
                         onValueChange={(value) =>
                             conditionChange(condition, happyAgentPolicyPatterns(value))
                         }
@@ -354,7 +358,7 @@ function ClauseFields(props: {
                             hint={
                                 memoryNames?.phase === "refused"
                                     ? memoryNames.message
-                                    : "From the names memory shows you"
+                                    : text.memoryPickHint
                             }
                             options={names.map((name) => ({ value: name, label: name }))}
                             placeholder={pickerPlaceholder(picker, names)}
@@ -382,6 +386,7 @@ function RuleEditor(props: {
     onChange: (rule: HappyAgentPolicyDraftRule) => void;
     onRemove?: () => void;
 }) {
+    const text = t().settingsAccess.policyEditor;
     const { rule } = props;
     const schemaActions = props.info?.actions ?? [];
     const conditions = props.info?.conditions ?? [];
@@ -403,7 +408,7 @@ function RuleEditor(props: {
         <Box className="happy-agent-policies__rule" data-happy-desktop-ui="happy-agent-policy-rule">
             <Box className="happy-agent-policies__rule-head">
                 <span className="happy-agent-policies__heading">
-                    {`Rule ${String(props.index + 1)}`}
+                    {text.rule({ number: String(props.index + 1) })}
                 </span>
                 {props.onRemove ? (
                     <Button
@@ -412,18 +417,18 @@ function RuleEditor(props: {
                         size="small"
                         variant="ghost"
                     >
-                        Remove
+                        {t().common.action.remove}
                     </Button>
                 ) : null}
             </Box>
             <Box className="happy-agent-policies__field">
-                <span className="happy-agent-policies__label">Actions</span>
+                <span className="happy-agent-policies__label">{text.actions}</span>
                 <Box className="happy-agent-policies__chips">
                     {actions.map((action) => (
                         <Chip
                             disabled={props.disabled}
                             key={action}
-                            label={action === "*" ? "Everything" : action}
+                            label={action === "*" ? text.everything : action}
                             onToggle={() => change({ actions: toggled(rule.actions, action) })}
                             selected={rule.actions.includes(action)}
                         />
@@ -432,7 +437,7 @@ function RuleEditor(props: {
                         <TextField
                             disabled={props.disabled}
                             fullWidth
-                            hint="Actions of this kind, comma separated"
+                            hint={text.actionsHint}
                             onValueChange={(value) =>
                                 change({ actions: happyAgentPolicyPatterns(value) })
                             }
@@ -460,8 +465,8 @@ function RuleEditor(props: {
                     <Box className="happy-agent-policies__rule-head">
                         <span className="happy-agent-policies__label">
                             {rule.not.length === 1
-                                ? "Except when"
-                                : `Except when (${String(at + 1)})`}
+                                ? text.exceptWhen
+                                : text.exceptWhenNumber({ number: String(at + 1) })}
                         </span>
                         <Button
                             disabled={props.disabled}
@@ -473,7 +478,7 @@ function RuleEditor(props: {
                             size="small"
                             variant="ghost"
                         >
-                            Remove
+                            {t().common.action.remove}
                         </Button>
                     </Box>
                     <ClauseFields
@@ -496,15 +501,15 @@ function RuleEditor(props: {
                     size="small"
                     variant="ghost"
                 >
-                    Add exception
+                    {text.addException}
                 </Button>
             </Box>
             {props.deny ? (
                 <TextField
                     disabled={props.disabled}
                     fullWidth
-                    hint="Shown to whoever this rule refuses"
-                    label="Message"
+                    hint={text.messageHint}
+                    label={text.message}
                     onValueChange={(value) => change({ message: value === "" ? null : value })}
                     value={rule.message ?? ""}
                 />
@@ -523,6 +528,7 @@ function TargetsField(props: {
     readonly disabled: boolean;
     onChange: (part: Partial<HappyAgentPolicyDraft>) => void;
 }) {
+    const text = t().settingsAccess.policyEditor;
     const { draft } = props;
     const label = props.info?.label ?? draft.kind;
     const many = label.toLowerCase();
@@ -531,22 +537,22 @@ function TargetsField(props: {
     if (props.info !== undefined && props.info.onlyId !== null)
         return (
             <Box className="happy-agent-policies__field">
-                <span className="happy-agent-policies__label">Covers</span>
+                <span className="happy-agent-policies__label">{text.covers}</span>
                 <span className="happy-agent-policies__meta">
                     {draft.kind === "policy"
-                        ? "All of the server’s policies. Owners in person can always change them."
+                        ? text.coversPolicies
                         : draft.kind === "memory"
-                          ? "All of memory. Its rules name the classes, entities and predicates they are about."
-                          : `All of ${many}. Its rules say what they are about.`}
+                          ? text.coversMemory
+                          : text.coversAllOf({ kind: many })}
                 </span>
             </Box>
         );
     const all = (
         <Switch
             checked={draft.allTargets}
-            description={`Every one of the team's ${many}, those added later too.`}
+            description={text.allDescription({ kind: many })}
             disabled={props.disabled}
-            label={`All ${many}`}
+            label={t().settingsAccess.policyDraft.targetsAll({ kind: many })}
             onChange={(allTargets) => props.onChange({ allTargets })}
         />
     );
@@ -554,14 +560,14 @@ function TargetsField(props: {
     if (!happyAgentPolicyKindListable(draft.kind))
         return (
             <Box className="happy-agent-policies__field">
-                <span className="happy-agent-policies__label">Covers</span>
+                <span className="happy-agent-policies__label">{text.covers}</span>
                 {all}
                 {draft.allTargets ? null : (
                     <TextField
                         disabled={props.disabled}
                         fullWidth
-                        hint={`The IDs of the ${many} it covers, comma separated`}
-                        label="IDs"
+                        hint={text.idsHint({ kind: many })}
+                        label={text.ids}
                         onValueChange={(value) =>
                             props.onChange({ targetIds: happyAgentPolicyPatterns(value) })
                         }
@@ -575,7 +581,7 @@ function TargetsField(props: {
     const extra = draft.targetIds.filter((id) => !listed.includes(id));
     return (
         <Box className="happy-agent-policies__field">
-            <span className="happy-agent-policies__label">Covers</span>
+            <span className="happy-agent-policies__label">{text.covers}</span>
             {all}
             {draft.allTargets ? null : (
                 <Box className="happy-agent-policies__targets">
@@ -597,7 +603,7 @@ function TargetsField(props: {
                     ))}
                     {props.objects.length === 0 && extra.length === 0 ? (
                         <span className="happy-agent-policies__meta">
-                            {`This server has no ${many} to cover yet.`}
+                            {text.noObjects({ kind: many })}
                         </span>
                     ) : null}
                 </Box>
@@ -635,6 +641,8 @@ export interface HappyAgentPolicyEditorDialogProps {
  * gates or refuses, and the whole of its rules or its program.
  */
 export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialogProps) {
+    const text = t().settingsAccess.policyEditor;
+    const notice = t().settingsAccess.policyNotice;
     const { draft, policy } = props;
     const [rulesView, setRulesView] = useState<"editor" | "json">("editor");
     const schema = props.schemas.get(draft.kind);
@@ -668,18 +676,18 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                 busy={props.saving}
                 footer={
                     readOnly ? (
-                        <Button onClick={close}>Done</Button>
+                        <Button onClick={close}>{t().common.action.done}</Button>
                     ) : (
                         <>
                             <Button disabled={props.saving} onClick={close} variant="ghost">
-                                Cancel
+                                {t().common.action.cancel}
                             </Button>
                             <Button
                                 disabled={refusal !== undefined}
                                 loading={props.saving}
                                 onClick={props.onSave}
                             >
-                                {existing ? "Save" : "Create policy"}
+                                {existing ? t().common.action.save : text.create}
                             </Button>
                         </>
                     )
@@ -687,14 +695,14 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                 icon="shield"
                 onClose={props.saving ? undefined : close}
                 size="large"
-                title={existing ? "Policy" : "New policy"}
+                title={existing ? text.policy : t().settingsAccess.policies.newPolicy}
             >
                 <Box
                     className="happy-agent-policies__form"
                     data-happy-desktop-ui="happy-agent-policy-editor"
                 >
                     {props.error ? (
-                        <Banner tone="danger" title={existing ? "Not saved" : "Not created"}>
+                        <Banner tone="danger" title={existing ? text.notSaved : text.notCreated}>
                             <span className="happy-agent-policies__refusal">{props.error}</span>
                         </Banner>
                     ) : null}
@@ -705,9 +713,9 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                             </span>
                             {policy ? <HappyAgentPolicyTags policy={policy} /> : null}
                             <Box className="happy-agent-policies__facts">
-                                <span>Kind</span>
+                                <span>{text.kind}</span>
                                 <span>{happyAgentPolicyKindLabel(props.kinds, draft.kind)}</span>
-                                <span>Covers</span>
+                                <span>{text.covers}</span>
                                 <span>
                                     {policy
                                         ? happyAgentPolicyTargetsText(
@@ -717,8 +725,12 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                           )
                                         : ""}
                                 </span>
-                                <span>State</span>
-                                <span>{policy?.enabled === false ? "Off" : "On"}</span>
+                                <span>{text.state}</span>
+                                <span>
+                                    {policy?.enabled === false
+                                        ? t().common.state.off
+                                        : t().common.state.on}
+                                </span>
                             </Box>
                         </>
                     ) : (
@@ -727,8 +739,8 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                 autoFocus={!existing}
                                 disabled={props.saving}
                                 fullWidth
-                                hint="What this policy is for, in a sentence. Everyone who sees the policy reads it."
-                                label="Description"
+                                hint={text.descriptionHint}
+                                label={t().common.word.description}
                                 multiline
                                 onValueChange={(description) =>
                                     props.onDraftChange({ description })
@@ -740,7 +752,7 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                 <Select
                                     disabled={props.saving}
                                     fullWidth
-                                    label="Kind"
+                                    label={text.kind}
                                     {...(kindInfo && kindInfo.description !== ""
                                         ? { hint: kindInfo.description }
                                         : {})}
@@ -767,14 +779,14 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                 />
                             )}
                             <Box className="happy-agent-policies__field">
-                                <span className="happy-agent-policies__label">Mode</span>
+                                <span className="happy-agent-policies__label">{text.mode}</span>
                                 {happyAgentPolicyKindAllowOnly(draft.kind) ? (
                                     <span className="happy-agent-policies__meta">
-                                        Allow · who changes policies is said by allow policies alone
+                                        {text.modeAllowOnly}
                                     </span>
                                 ) : (
                                     <SegmentedControl
-                                        aria-label="Mode"
+                                        aria-label={text.mode}
                                         disabled={props.saving}
                                         onChange={(value) =>
                                             props.onDraftChange({
@@ -782,8 +794,8 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                             })
                                         }
                                         segments={[
-                                            { value: "deny", label: "Deny" },
-                                            { value: "allow", label: "Allow" },
+                                            { value: "deny", label: notice.deny },
+                                            { value: "allow", label: notice.allow },
                                         ]}
                                         value={draft.mode}
                                     />
@@ -793,18 +805,18 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                 </span>
                             </Box>
                             <Box className="happy-agent-policies__field">
-                                <span className="happy-agent-policies__label">Format</span>
+                                <span className="happy-agent-policies__label">{text.format}</span>
                                 {existing ? (
                                     <span className="happy-agent-policies__meta">
-                                        {`${draft.format === "code" ? "Code" : "Rules"} · fixed when the policy was created`}
+                                        {text.formatFixed({ format: draft.format })}
                                     </span>
                                 ) : happyAgentPolicyKindRulesOnly(draft.kind) ? (
                                     <span className="happy-agent-policies__meta">
-                                        Rules · policies of this kind are written as rules
+                                        {text.formatRulesOnly}
                                     </span>
                                 ) : (
                                     <SegmentedControl
-                                        aria-label="Format"
+                                        aria-label={text.format}
                                         disabled={props.saving}
                                         onChange={(value) =>
                                             props.onDraftChange({
@@ -812,8 +824,8 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                             })
                                         }
                                         segments={[
-                                            { value: "rules", label: "Rules" },
-                                            { value: "code", label: "Code" },
+                                            { value: "rules", label: notice.rules },
+                                            { value: "code", label: notice.code },
                                         ]}
                                         value={draft.format}
                                     />
@@ -834,7 +846,7 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                     )}
                     {draft.format === "code" ? (
                         <Box className="happy-agent-policies__field">
-                            <span className="happy-agent-policies__label">Program</span>
+                            <span className="happy-agent-policies__label">{text.program}</span>
                             {readOnly ? (
                                 <CodeBlock lang="python" text={draft.code} wrap />
                             ) : (
@@ -848,7 +860,7 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                     {schema && schema.stub !== "" ? (
                                         <Box className="happy-agent-policies__stub">
                                             <span className="happy-agent-policies__label">
-                                                What the server calls
+                                                {text.stub}
                                             </span>
                                             <CodeBlock lang="python" text={schema.stub} wrap />
                                         </Box>
@@ -858,22 +870,22 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                         </Box>
                     ) : readOnly ? (
                         <Box className="happy-agent-policies__field">
-                            <span className="happy-agent-policies__label">Rules</span>
+                            <span className="happy-agent-policies__label">{notice.rules}</span>
                             <CodeBlock lang="json" text={rulesText} wrap />
                         </Box>
                     ) : (
                         <Box className="happy-agent-policies__field">
                             <Box className="happy-agent-policies__rules-head">
-                                <span className="happy-agent-policies__label">Rules</span>
+                                <span className="happy-agent-policies__label">{notice.rules}</span>
                                 <SegmentedControl
-                                    aria-label="How the rules are written"
+                                    aria-label={text.rulesView}
                                     disabled={props.saving}
                                     onChange={(value) =>
                                         value === "json" ? jsonOpen() : editorOpen()
                                     }
                                     segments={[
-                                        { value: "editor", label: "Editor" },
-                                        { value: "json", label: "JSON" },
+                                        { value: "editor", label: text.editor },
+                                        { value: "json", label: text.json },
                                     ]}
                                     size="small"
                                     value={rulesView}
@@ -935,7 +947,7 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                             size="small"
                                             variant="secondary"
                                         >
-                                            Add rule
+                                            {text.addRule}
                                         </Button>
                                     </Box>
                                 </>
@@ -949,11 +961,10 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                         <Box className="happy-agent-policies__danger">
                             <Box className="happy-agent-policies__text">
                                 <span className="happy-agent-policies__name">
-                                    Delete this policy
+                                    {text.deleteTitle}
                                 </span>
                                 <span className="happy-agent-policies__meta">
-                                    Whatever it gates or refuses goes back to the server’s own
-                                    permissions.
+                                    {text.deleteHint}
                                 </span>
                             </Box>
                             <Button
@@ -962,7 +973,7 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                 size="small"
                                 variant="danger"
                             >
-                                Delete…
+                                {text.deleteEllipsis}
                             </Button>
                         </Box>
                     ) : null}
@@ -981,6 +992,7 @@ export interface HappyAgentPolicyDeleteDialogProps {
 
 /** Confirms deleting a policy, and says what stops being gated or refused. */
 export function HappyAgentPolicyDeleteDialog(props: HappyAgentPolicyDeleteDialogProps) {
+    const text = t().settingsAccess.policyEditor;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | undefined>();
     const submit = (): void => {
@@ -1005,26 +1017,23 @@ export function HappyAgentPolicyDeleteDialog(props: HappyAgentPolicyDeleteDialog
                 footer={
                     <>
                         <Button disabled={busy} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button loading={busy} onClick={submit} variant="danger">
-                            Delete policy
+                            {text.deletePolicy}
                         </Button>
                     </>
                 }
                 onClose={busy ? undefined : props.onClose}
                 size="small"
-                title="Delete this policy?"
+                title={text.deleteConfirm}
                 tone="danger"
             >
                 <Box className="happy-agent-policies__confirm">
                     <p>{props.description}</p>
-                    <p>
-                        Whatever it gates or refuses goes back to the server’s own permissions. This
-                        cannot be undone.
-                    </p>
+                    <p>{text.deleteBody}</p>
                     {error ? (
-                        <Banner tone="danger" title="Not deleted">
+                        <Banner tone="danger" title={text.notDeleted}>
                             <span className="happy-agent-policies__refusal">{error}</span>
                         </Banner>
                     ) : null}

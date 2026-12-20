@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { GenUiClusterSecretPrefill } from "../../genUi/genUiRender";
 import {
     endpointHeaders,
@@ -345,6 +346,7 @@ export function happyAgentClusterSecretNeedsValue(
     stored: HappyAgentClusterSecretPublicDraft,
     next: HappyAgentClusterSecretPublicDraft,
 ): string | undefined {
+    const field = t().settingsAccess.secretField;
     if (stored.type === "endpoint" && next.type === "endpoint") {
         const ports = (target: { readonly ports?: readonly number[] }) =>
             target.ports?.length ? target.ports : [443];
@@ -353,8 +355,9 @@ export function happyAgentClusterSecretNeedsValue(
                 .map((header) => header.name)
                 .sort()
                 .join("\n");
-        if (JSON.stringify(stored.public.via) !== JSON.stringify(next.public.via)) return "Tunnel";
-        if (names(stored.public) !== names(next.public)) return "Headers";
+        if (JSON.stringify(stored.public.via) !== JSON.stringify(next.public.via))
+            return field.tunnel;
+        if (names(stored.public) !== names(next.public)) return field.headers;
         const within = next.public.targets.every((target) =>
             stored.public.targets.some(
                 (old) =>
@@ -362,37 +365,38 @@ export function happyAgentClusterSecretNeedsValue(
                     ports(target).every((port) => ports(old).includes(port)),
             ),
         );
-        return within ? undefined : "Targets";
+        return within ? undefined : field.targets;
     }
     if (stored.type === "ssh_key" && next.type === "ssh_key") {
-        if (!next.public.hosts.every((host) => stored.public.hosts.includes(host))) return "Hosts";
+        if (!next.public.hosts.every((host) => stored.public.hosts.includes(host)))
+            return field.hosts;
         if (!(next.public.ports ?? []).every((port) => (stored.public.ports ?? []).includes(port)))
-            return "Ports";
+            return field.ports;
         return undefined;
     }
     if (stored.type === "git_credential" && next.type === "git_credential") {
         const a = stored.public;
         const b = next.public;
-        if (a.server !== b.server) return "Server";
-        if (a.port !== b.port) return "Port";
-        if (a.method.kind !== b.method.kind) return "Method";
+        if (a.server !== b.server) return field.server;
+        if (a.port !== b.port) return field.port;
+        if (a.method.kind !== b.method.kind) return field.method;
         const username = (m: HappyAgentClusterGitPublicChange["method"]) =>
             m.kind === "ssh_key" ? undefined : m.username;
-        return username(a.method) === username(b.method) ? undefined : "Username";
+        return username(a.method) === username(b.method) ? undefined : field.username;
     }
     if (stored.type === "environment" && next.type === "environment")
         return [...stored.public.variables].sort().join("\n") ===
             [...next.public.variables].sort().join("\n")
             ? undefined
-            : "Variables";
+            : field.variables;
     if (stored.type === "totp" && next.type === "totp") {
         /* The issuer and account only name it; the seed makes codes by these. */
-        if (stored.public.algorithm !== next.public.algorithm) return "Algorithm";
-        if (stored.public.digits !== next.public.digits) return "Digits";
-        if (stored.public.period !== next.public.period) return "Period";
+        if (stored.public.algorithm !== next.public.algorithm) return field.algorithm;
+        if (stored.public.digits !== next.public.digits) return field.digits;
+        if (stored.public.period !== next.public.period) return field.period;
         return undefined;
     }
-    return "Type";
+    return field.type;
 }
 
 /** An empty value of the shape `next` takes, for typing it again. */
@@ -453,12 +457,13 @@ export function happyAgentClusterSecretFields(
         readonly uses: readonly HappyAgentClusterSecretUse[];
     },
 ): HappyAgentClusterSecretFieldChange[] {
+    const field = t().settingsAccess.secretField;
     const rows: [string, string, string][] = [
-        ["Name", prose(stored.name), prose(next.name)],
-        ["Description", prose(stored.description), prose(next.description)],
+        [field.name, prose(stored.name), prose(next.name)],
+        [field.description, prose(stored.description), prose(next.description)],
         ...publicRows(stored.public, next.public),
         [
-            "Used by",
+            field.usedBy,
             list(stored.uses.map((use) => HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[use])),
             list(next.uses.map((use) => HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[use])),
         ],
@@ -477,6 +482,7 @@ function publicRows(
     a: HappyAgentClusterSecretPublicDraft,
     b: HappyAgentClusterSecretPublicDraft,
 ): [string, string, string][] {
+    const field = t().settingsAccess.secretField;
     if (a.type === "endpoint" && b.type === "endpoint") {
         const targets = (p: EndpointPublic) =>
             list(
@@ -492,49 +498,57 @@ function publicRows(
         const headers = (p: EndpointPublic) =>
             list(endpointHeaders(p.algorithm).map((h) => `${h.name}: ${h.prefix ?? ""}…`));
         return [
-            ["Targets", targets(a.public), targets(b.public)],
-            ["Headers", headers(a.public), headers(b.public)],
+            [field.targets, targets(a.public), targets(b.public)],
+            [field.headers, headers(a.public), headers(b.public)],
         ];
     }
     if (a.type === "ssh_key" && b.type === "ssh_key")
         return [
-            ["Hosts", hosts(a.public), hosts(b.public)],
-            ["Known hosts", list(a.public.knownHosts ?? []), list(b.public.knownHosts ?? [])],
+            [field.hosts, hosts(a.public), hosts(b.public)],
+            [field.knownHosts, list(a.public.knownHosts ?? []), list(b.public.knownHosts ?? [])],
         ];
     if (a.type === "git_credential" && b.type === "git_credential") {
+        const words = t().settingsAccess.secretChange;
         const known = (p: HappyAgentClusterGitPublicChange) =>
             list(p.method.kind === "ssh_key" ? (p.method.knownHosts ?? []) : []);
         const username = (p: HappyAgentClusterGitPublicChange) =>
             text(p.method.kind === "ssh_key" ? "" : (p.method.username ?? ""));
         return [
-            ["Server", server(a.public), server(b.public)],
-            ["Method", text(a.public.method.kind), text(b.public.method.kind)],
-            ["Username", username(a.public), username(b.public)],
+            [field.server, server(a.public), server(b.public)],
+            [field.method, text(a.public.method.kind), text(b.public.method.kind)],
+            [field.username, username(a.public), username(b.public)],
             [
-                "Repositories",
-                list(a.public.repos ?? [], "Every repository"),
-                list(b.public.repos ?? [], "Every repository"),
+                field.repositories,
+                list(a.public.repos ?? [], words.everyRepository),
+                list(b.public.repos ?? [], words.everyRepository),
             ],
-            ["Operations", list(a.public.operations), list(b.public.operations)],
-            ["Known hosts", known(a.public), known(b.public)],
+            [field.operations, list(a.public.operations), list(b.public.operations)],
+            [field.knownHosts, known(a.public), known(b.public)],
         ];
     }
     if (a.type === "environment" && b.type === "environment")
-        return [["Variables", list(a.public.variables), list(b.public.variables)]];
-    if (a.type === "totp" && b.type === "totp")
+        return [[field.variables, list(a.public.variables), list(b.public.variables)]];
+    if (a.type === "totp" && b.type === "totp") {
+        const words = t().settingsAccess.secretChange;
         return [
-            ["Issuer", text(a.public.issuer ?? ""), text(b.public.issuer ?? "")],
-            ["Account", text(a.public.account ?? ""), text(b.public.account ?? "")],
-            ["Algorithm", text(a.public.algorithm), text(b.public.algorithm)],
-            ["Digits", text(String(a.public.digits)), text(String(b.public.digits))],
-            ["Period", text(`${String(a.public.period)}s`), text(`${String(b.public.period)}s`)],
+            [field.issuer, text(a.public.issuer ?? ""), text(b.public.issuer ?? "")],
+            [field.account, text(a.public.account ?? ""), text(b.public.account ?? "")],
+            [field.algorithm, text(a.public.algorithm), text(b.public.algorithm)],
+            [field.digits, text(String(a.public.digits)), text(String(b.public.digits))],
+            [
+                field.period,
+                text(words.seconds({ seconds: String(a.public.period) })),
+                text(words.seconds({ seconds: String(b.public.period) })),
+            ],
         ];
+    }
     return [];
 }
 
 /** SSH hosts as Markdown, with the ports they are reached on. */
 function hosts(p: SshPublic): string {
-    return list([...p.hosts, ...(p.ports ?? []).map((port) => `port ${String(port)}`)]);
+    const words = t().settingsAccess.secretChange;
+    return list([...p.hosts, ...(p.ports ?? []).map((port) => words.port({ port: String(port) }))]);
 }
 
 /** A git server as Markdown, with its port when it has one. */
@@ -545,17 +559,19 @@ function server(p: HappyAgentClusterGitPublicChange): string {
 /** One value as Markdown: inline code, or a note when empty. */
 function text(value: string): string {
     const trimmed = value.trim();
-    return trimmed === "" ? "_None_" : code(trimmed);
+    return trimmed === "" ? `_${t().common.state.none}_` : code(trimmed);
 }
 
 /** Words a person wrote, as plain text in Markdown, or a note when empty. */
 function prose(value: string): string {
     const trimmed = value.trim();
-    return trimmed === "" ? "_None_" : trimmed.replace(/[\\`*_[\]<>#|~!+\-.()]/gu, "\\$&");
+    return trimmed === ""
+        ? `_${t().common.state.none}_`
+        : trimmed.replace(/[\\`*_[\]<>#|~!+\-.()]/gu, "\\$&");
 }
 
 /** A list as Markdown, one item a line, so the diff marks each item. */
-function list(items: readonly string[], empty = "None"): string {
+function list(items: readonly string[], empty = t().common.state.none): string {
     return items.length === 0 ? `_${empty}_` : items.map((item) => `- ${code(item)}`).join("\n");
 }
 

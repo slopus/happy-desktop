@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -71,9 +72,10 @@ export const HAPPY_AGENT_SECRET_ENVIRONMENT_MAX_VARIABLES = 256;
 
 /** Why a secret name breaks the daemon's naming rules, or nothing when it fits them. */
 export function happyAgentSecretNameError(name: string): string | undefined {
-    if (name.length < 2 || name.length > 32) return "Use 2 to 32 characters.";
-    if (!SECRET_NAME.test(name))
-        return "Use lowercase letters, numbers, dashes and underscores, starting with a letter.";
+    const words = t().settingsAccess.secretCreate;
+    if (name.length < 2 || name.length > 32)
+        return t().settingsAccess.secretErrors.charactersRange({ min: 2, max: 32 });
+    if (!SECRET_NAME.test(name)) return words.nameInvalid;
     return undefined;
 }
 
@@ -123,6 +125,7 @@ export function happyAgentSecretDraftImport(
 
 /** The write-only create form hosted on the standard Settings modal layer. */
 export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialogProps) {
+    const words = t().settingsAccess.secretCreate;
     const disabled = props.submitting || props.unavailable !== undefined;
     return (
         <ModalOverlay
@@ -134,37 +137,36 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                 footer={
                     <>
                         <Button disabled={props.submitting} onClick={props.onClose} variant="ghost">
-                            Cancel
+                            {t().common.action.cancel}
                         </Button>
                         <Button
                             disabled={props.unavailable !== undefined}
                             loading={props.submitting}
                             onClick={props.onSubmit}
                         >
-                            {props.submitLabel ?? "Create secret"}
+                            {props.submitLabel ?? words.create}
                         </Button>
                     </>
                 }
                 icon="lock"
                 onClose={props.submitting ? undefined : props.onClose}
                 size="large"
-                title={props.title ?? "Create secret"}
+                title={props.title ?? words.create}
             >
                 <Box
                     className="happy-agent-secret-create"
                     data-happy-desktop-ui="happy-agent-secret-create"
                 >
-                    <Banner icon="lock" tone="neutral" title="Values stay hidden">
-                        Secret values are sent once and are never returned by Happy Agent or shown
-                        in this list.
+                    <Banner icon="lock" tone="neutral" title={words.hiddenTitle}>
+                        {words.hiddenBody}
                     </Banner>
                     {props.unavailable ? (
-                        <Banner tone="neutral" title="Happy Agent unavailable">
+                        <Banner tone="neutral" title={t().settingsAccess.account.unavailable}>
                             {props.unavailable}
                         </Banner>
                     ) : null}
                     {props.error ? (
-                        <Banner tone="danger" title="Secret not saved">
+                        <Banner tone="danger" title={words.notSaved}>
                             {props.error}
                         </Banner>
                     ) : null}
@@ -179,10 +181,11 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                     : undefined
                             }
                             fullWidth
-                            hint="Agents ask for the secret by this name."
-                            label="Name"
+                            hint={words.nameHint}
+                            label={t().common.word.name}
                             onSubmit={props.onSubmit}
                             onValueChange={props.name.onChange}
+                            // eslint-disable-next-line happy-i18n/no-raw-text -- an example secret name, an identifier in every language.
                             placeholder="stripe"
                             value={props.name.value}
                         />
@@ -194,18 +197,15 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                             props.attempted ? descriptionError(props.draft.description) : undefined
                         }
                         fullWidth
-                        label="Description"
+                        label={t().common.word.description}
                         onSubmit={props.onSubmit}
                         onValueChange={props.onDescriptionChange}
-                        placeholder="Production deploy credentials"
+                        placeholder={words.descriptionPlaceholder}
                         value={props.draft.description}
                     />
                     <fieldset className="happy-agent-secret-create__environment">
-                        <legend>Environment variables</legend>
-                        <p>
-                            Add the variable names agents receive and the write-only values to store
-                            under them.
-                        </p>
+                        <legend>{t().settingsAccess.secrets.variables}</legend>
+                        <p>{words.variablesNote}</p>
                         <DotEnvDrop
                             actions={
                                 <Button
@@ -219,7 +219,7 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                     size="small"
                                     variant="ghost"
                                 >
-                                    Add variable
+                                    {words.addVariable}
                                 </Button>
                             }
                             disabled={disabled}
@@ -243,11 +243,12 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                                 : undefined
                                         }
                                         fullWidth
-                                        label="Variable name"
+                                        label={words.variableName}
                                         onSubmit={props.onSubmit}
                                         onValueChange={(value) =>
                                             props.onVariableNameChange(variable.id, value)
                                         }
+                                        // eslint-disable-next-line happy-i18n/no-raw-text -- an example variable name, an identifier in every language.
                                         placeholder="API_TOKEN"
                                         value={variable.name}
                                     />
@@ -264,7 +265,7 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                         }
                                         file={variable.file === true}
                                         fullWidth
-                                        label="Secret value"
+                                        label={words.value}
                                         {...(variable.hint ? { hint: variable.hint } : {})}
                                         multiline
                                         onValueChange={(value) =>
@@ -272,17 +273,19 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                         }
                                         placeholder={
                                             variable.stored
-                                                ? "Keep the stored value"
+                                                ? words.keepStored
                                                 : variable.file
-                                                  ? "Drop a file"
-                                                  : "Enter value"
+                                                  ? words.dropFile
+                                                  : words.enterValue
                                         }
                                         rows={1}
                                         value={variable.value}
                                     />
                                     <Box className="happy-agent-secret-create__remove">
                                         <Button
-                                            aria-label={`Remove ${variable.name || "environment variable"}`}
+                                            aria-label={words.remove({
+                                                name: variable.name || words.variableFallback,
+                                            })}
                                             disabled={
                                                 disabled || props.draft.variables.length === 1
                                             }
@@ -301,16 +304,16 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                         <FormRow
                             control={
                                 <Switch
-                                    aria-label="Available to every agent"
+                                    aria-label={words.available}
                                     checked={props.draft.availableToAgents}
                                     disabled={disabled}
                                     id="happy-agent-secret-create-available"
                                     onChange={props.onAvailableToAgentsChange}
                                 />
                             }
-                            description="When off, the secret stays stored until scoped access is granted to a project, workspace, or agent."
+                            description={words.availableDescription}
                             htmlFor="happy-agent-secret-create-available"
-                            label="Available to every agent"
+                            label={words.available}
                         />
                     ) : null}
                 </Box>
@@ -320,9 +323,10 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
 }
 
 function descriptionError(description: string): string | undefined {
-    if (description.trim().length === 0) return "Enter a description.";
+    const errors = t().settingsAccess.secretErrors;
+    if (description.trim().length === 0) return t().settingsAccess.secretCreate.descriptionEmpty;
     if (description.length > DESCRIPTION_MAX_LENGTH)
-        return `Use ${String(DESCRIPTION_MAX_LENGTH)} characters or fewer.`;
+        return errors.charactersMax({ max: String(DESCRIPTION_MAX_LENGTH) });
     return undefined;
 }
 
@@ -330,13 +334,13 @@ function variableNameError(
     name: string,
     variables: readonly HappyAgentSecretVariableDraft[],
 ): string | undefined {
-    if (name.length === 0) return "Enter a variable name.";
+    const errors = t().settingsAccess.secretErrors;
+    if (name.length === 0) return errors.variableNameEmpty;
     if (name.length > ENVIRONMENT_NAME_MAX_LENGTH)
-        return `Use ${String(ENVIRONMENT_NAME_MAX_LENGTH)} characters or fewer.`;
-    if (!ENVIRONMENT_NAME.test(name))
-        return "Use letters, numbers, and underscores, starting with a letter or underscore.";
+        return errors.charactersMax({ max: String(ENVIRONMENT_NAME_MAX_LENGTH) });
+    if (!ENVIRONMENT_NAME.test(name)) return errors.variableNameInvalid;
     if (variables.filter((variable) => variable.name === name).length > 1)
-        return "Each variable name must be unique.";
+        return errors.variableNameDuplicate;
     return undefined;
 }
 
@@ -344,10 +348,12 @@ function variableValueError(
     variable: HappyAgentSecretVariableDraft,
     required: boolean,
 ): string | undefined {
+    const errors = t().settingsAccess.secretErrors;
     const value = variable.value;
-    if (required && !variable.stored && value.length === 0) return "Enter a value.";
-    if (value.includes("\0")) return "Secret values cannot contain a null character.";
+    if (required && !variable.stored && value.length === 0)
+        return t().settingsAccess.secretCreate.valueEmpty;
+    if (value.includes("\0")) return t().settingsAccess.secretCreate.valueNull;
     if (value.length > ENVIRONMENT_VALUE_MAX_LENGTH)
-        return `Use ${String(ENVIRONMENT_VALUE_MAX_LENGTH)} characters or fewer.`;
+        return errors.charactersMax({ max: String(ENVIRONMENT_VALUE_MAX_LENGTH) });
     return undefined;
 }
