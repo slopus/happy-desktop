@@ -1009,4 +1009,27 @@ export default translation<"ru", typeof en>()({
             showOlder: "Показать более ранние",
         },
     },
+    widgets: {
+        title: "Виджеты",
+        count: plural({
+            one: "{count} виджет",
+            few: "{count} виджета",
+            many: "{count} виджетов",
+            other: "{count} виджета",
+        }),
+        stale: "Виджеты могут быть неактуальны",
+        deleteFailed: "Не удалось удалить виджет",
+        removeFromSidebar: "Убрать из бокового меню",
+        addToSidebar: "Добавить в боковое меню",
+        deleteWidget: "Удалить виджет",
+        deleteMessage:
+            "Он пропадёт из бокового меню у всех участников и из всех разговоров, где он показан.",
+        deleteTitle: "Удалить «{name}»?",
+    },
+    channelReplies: {
+        earlierMessage: "Более раннее сообщение",
+        deletedMessage: "Удалённое сообщение",
+        attachment: "Вложение",
+        card: "Карточка",
+    },
 });

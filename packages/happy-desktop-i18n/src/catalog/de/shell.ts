@@ -908,4 +908,30 @@ export default translation<"de", typeof en>()({
         missingBody:
             "Happy Agent hat den Checkout dieses Workspaces vorbereitet, aber sein Verzeichnis ist nicht mehr da. Es wurde außerhalb von Happy entfernt.",
     },
+    newTabPicker: {
+        start: "Starten",
+        goTo: "Gehe zu",
+        threadLabel: "Thread",
+        threadDetail: "Mit einem Agenten sprechen",
+        channelLabel: "Kanal",
+        channelDetail: "An dein Team posten",
+        dmLabel: "DM",
+        dmDetail: "Einer Person oder einem Bot schreiben",
+        newBadge: "neu",
+        clear: "{value} entfernen",
+    },
+    newTabHeadings: {
+        channelTitle: "In einem Kanal schreiben",
+        channelLede:
+            "Poste dort, wo dein Team liest. Wähle einen deiner Kanäle oder gib einen neuen Namen ein – der Kanal wird beim Senden erstellt.",
+        dmTitle: "Direktnachricht senden",
+        dmLede: "Schreib einer Person oder mehreren auf einmal. Die Unterhaltung öffnet sich, sobald du sendest.",
+    },
+    widgetCard: {
+        open: "{name} öffnen",
+        removed: "Widget entfernt",
+        createTitle: "Widget erstellen",
+        createBody:
+            "Bitte Chief of Staff um ein Widget: eine Live-Karte für alles, was du im Blick behalten willst.",
+    },
 });

@@ -1207,4 +1207,17 @@ export default translation<"ru", typeof en>()({
         voice: "Голосовые звонки",
         genuiFormsPreview: "Предпросмотр форм GenUI",
     },
+    newTabSend: {
+        openFailed: "Не удалось открыть разговор. Попробуйте ещё раз.",
+        gone: "Этого разговора больше нет.",
+        nothingToSend: "Нечего отправлять.",
+        pickChannel: "Выберите канал.",
+        pickSomeone: "Выберите получателя.",
+        messagingUnavailable: "Сообщения недоступны на этом сервере.",
+        notSent: "Сообщение не отправлено. Попробуйте ещё раз.",
+    },
+    messagingAgent: {
+        yourAgent: "Ваш агент",
+        someone: "Кто-то",
+    },
 });

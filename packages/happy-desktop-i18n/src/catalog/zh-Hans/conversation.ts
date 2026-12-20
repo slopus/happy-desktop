@@ -1311,4 +1311,8 @@ export default translation<"zh-Hans", typeof en>()({
         submitted: "已提交",
         submit: "提交",
     },
+    channelReply: {
+        replyingTo: "回复 {author}：{excerpt}。显示该消息",
+        agentOpen: "打开我与 Happy 的对话",
+    },
 });

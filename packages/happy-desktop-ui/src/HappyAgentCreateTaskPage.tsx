@@ -111,16 +111,13 @@ function purposes() {
 }
 
 /** A New Tab's heading for each kind; every lede is held to two lines' room. */
-const NEW_TAB_HEADINGS: Record<Exclude<NewTabKind, "thread">, { title: string; lede: string }> = {
-    channel: {
-        title: "Write in a channel",
-        lede: "Post where your team reads. Pick one of your channels, or name a new one and it is made when you send.",
-    },
-    dm: {
-        title: "Send a direct message",
-        lede: "Write to one person, or to a few at once. The conversation opens as soon as you send.",
-    },
-};
+function newTabHeadings(): Record<Exclude<NewTabKind, "thread">, { title: string; lede: string }> {
+    const words = t().shell.newTabHeadings;
+    return {
+        channel: { title: words.channelTitle, lede: words.channelLede },
+        dm: { title: words.dmTitle, lede: words.dmLede },
+    };
+}
 
 export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
     if (props.newTab) return <NewTabPage {...props} newTab={props.newTab} />;
@@ -248,8 +245,8 @@ function NewTabPage(
     const kind = props.newTab.kind;
     const heading =
         kind === "thread"
-            ? PURPOSES[privacy?.private === true ? "private" : "task"]
-            : NEW_TAB_HEADINGS[kind];
+            ? purposes()[privacy?.private === true ? "private" : "task"]
+            : newTabHeadings()[kind];
     const timer = privacy ? (
         // Held while the thread is shared, unseen and out of reach, so the
         // slot's content never shifts when the mode changes.
@@ -260,12 +257,14 @@ function NewTabPage(
             data-shown={privacy.private ? "" : undefined}
             inert={!privacy.private}
         >
-            <span className="happy-agent-create-task__timer-label">Delete itself after</span>
+            <span className="happy-agent-create-task__timer-label">
+                {t().shell.privateTask.deleteAfter}
+            </span>
             <SegmentedControl
-                aria-label="Delete itself after"
+                aria-label={t().shell.privateTask.deleteAfter}
                 {...(privacy.disabled ? { disabled: true } : {})}
                 onChange={(value) => privacy.onSelfDestructChange(value as TaskSelfDestructChoice)}
-                segments={TASK_SELF_DESTRUCT_CHOICES.map((choice) => ({
+                segments={taskSelfDestructChoices().map((choice) => ({
                     value: choice.value,
                     label: choice.label,
                 }))}

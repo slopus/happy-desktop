@@ -195,10 +195,14 @@ function replyToOf(
     if (replyToId === null) return undefined;
     if (replied === undefined)
         // Older than the history held: it is still there to be taken to.
-        return { messageId: replyToId, authorName: "Earlier message", excerpt: "" };
+        return {
+            messageId: replyToId,
+            authorName: t().surfaces.channelReplies.earlierMessage,
+            excerpt: "",
+        };
     const words =
         replied.status === "deleted"
-            ? "Deleted message"
+            ? t().surfaces.channelReplies.deletedMessage
             : messageReferencesPlainText(replied.text, snapshot.references)
                   .replace(/\s+/gu, " ")
                   .trim()
@@ -209,9 +213,9 @@ function replyToOf(
         excerpt:
             words ||
             (replied.attachments.length > 0
-                ? "Attachment"
+                ? t().surfaces.channelReplies.attachment
                 : replied.embeds.length > 0
-                  ? "Card"
+                  ? t().surfaces.channelReplies.card
                   : ""),
     };
 }

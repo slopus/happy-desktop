@@ -1343,4 +1343,8 @@ export default translation<"de", typeof en>()({
         submitted: "Gesendet",
         submit: "Senden",
     },
+    channelReply: {
+        replyingTo: "Antwort an {author}: {excerpt}. Diese Nachricht anzeigen",
+        agentOpen: "Meine Happy-Unterhaltung öffnen",
+    },
 });

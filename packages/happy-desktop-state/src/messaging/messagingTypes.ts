@@ -301,14 +301,14 @@ export function happyMessagingAgentMentions(
 
 /**
  * Who a message's author line names: "Happy" for an agent's, the person
- * otherwise, or "Someone" when they are not known.
+ * otherwise, or "Someone" (in the window's language) when they are not known.
  */
 export function happyMessagingAuthorName(
     message: Pick<HappyMessagingMessage, "agent" | "authorUserId">,
     people: ReadonlyMap<string, HappyMessagingPerson>,
 ): string {
     if (message.agent !== null) return HAPPY_MESSAGING_AGENT_NAME;
-    return people.get(message.authorUserId)?.name ?? "Someone";
+    return people.get(message.authorUserId)?.name ?? t().desktop.messagingAgent.someone;
 }
 
 /** Whether a channel is unread: a count says how much, a mark only that it is. */

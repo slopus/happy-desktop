@@ -1281,7 +1281,10 @@ function MessageReplyLine(props: { readonly replyTo: MessageReplyTo }) {
     );
     return replyTo.onOpen ? (
         <button
-            aria-label={`Replying to ${replyTo.author}: ${replyTo.excerpt}. Show that message`}
+            aria-label={t().conversation.channelReply.replyingTo({
+                author: replyTo.author,
+                excerpt: replyTo.excerpt,
+            })}
             className="happy-message__reply-to"
             data-happy-desktop-ui="message-reply-to"
             onClick={() => replyTo.onOpen?.()}

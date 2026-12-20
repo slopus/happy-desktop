@@ -865,4 +865,30 @@ export default translation<"ko", typeof en>()({
         missingBody:
             "Happy Agent가 이 워크스페이스의 체크아웃을 준비했지만 디렉터리가 더 이상 없어요. Happy 외부에서 삭제됐어요.",
     },
+    newTabPicker: {
+        start: "시작",
+        goTo: "바로 가기",
+        threadLabel: "스레드",
+        threadDetail: "에이전트와 대화",
+        channelLabel: "채널",
+        channelDetail: "팀에 게시",
+        dmLabel: "DM",
+        dmDetail: "사람이나 봇에게 메시지 보내기",
+        newBadge: "신규",
+        clear: "{value} 지우기",
+    },
+    newTabHeadings: {
+        channelTitle: "채널에 글쓰기",
+        channelLede:
+            "팀이 읽는 곳에 게시하세요. 내 채널 중 하나를 고르거나 새 이름을 입력하면 보낼 때 채널이 만들어져요.",
+        dmTitle: "다이렉트 메시지 보내기",
+        dmLede: "한 사람에게, 또는 여러 사람에게 한 번에 쓸 수 있어요. 보내는 즉시 대화가 열려요.",
+    },
+    widgetCard: {
+        open: "{name} 열기",
+        removed: "위젯이 삭제됨",
+        createTitle: "위젯 만들기",
+        createBody:
+            "Chief of Staff에게 위젯을 만들어 달라고 하세요. 지켜보고 싶은 무엇이든 보여 주는 실시간 카드예요.",
+    },
 });

@@ -1014,4 +1014,27 @@ export default translation<"pl", typeof en>()({
             showOlder: "Pokaż starsze",
         },
     },
+    widgets: {
+        title: "Widżety",
+        count: plural({
+            one: "{count} widżet",
+            few: "{count} widżety",
+            many: "{count} widżetów",
+            other: "{count} widżetu",
+        }),
+        stale: "Widżety mogą być nieaktualne",
+        deleteFailed: "Nie udało się usunąć widżetu",
+        removeFromSidebar: "Usuń z paska bocznego",
+        addToSidebar: "Dodaj do paska bocznego",
+        deleteWidget: "Usuń widżet",
+        deleteMessage:
+            "Zniknie z paska bocznego wszystkich członków i ze wszystkich rozmów, w których jest pokazany.",
+        deleteTitle: "Usunąć „{name}”?",
+    },
+    channelReplies: {
+        earlierMessage: "Wcześniejsza wiadomość",
+        deletedMessage: "Usunięta wiadomość",
+        attachment: "Załącznik",
+        card: "Karta",
+    },
 });

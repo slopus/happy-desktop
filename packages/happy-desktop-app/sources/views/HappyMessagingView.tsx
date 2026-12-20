@@ -194,7 +194,7 @@ export function messagingMenuItems(
                   {
                       kind: "item",
                       id: "agent-open",
-                      label: words.agentOpen,
+                      label: t().app.channelAgent.open,
                       icon: "chat",
                   },
                   { kind: "separator" },

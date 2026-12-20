@@ -1315,4 +1315,8 @@ export default translation<"ko", typeof en>()({
         submitted: "제출됨",
         submit: "제출",
     },
+    channelReply: {
+        replyingTo: "{author}에게 답장: {excerpt}. 해당 메시지 보기",
+        agentOpen: "내 Happy 대화 열기",
+    },
 });

@@ -1173,4 +1173,17 @@ export default translation<"ko", typeof en>()({
         voice: "음성 통화",
         genuiFormsPreview: "GenUI 양식 미리 보기",
     },
+    newTabSend: {
+        openFailed: "대화를 열지 못했어요. 다시 시도해 주세요.",
+        gone: "그 대화는 더 이상 없어요.",
+        nothingToSend: "보낼 내용이 없어요.",
+        pickChannel: "채널을 고르세요.",
+        pickSomeone: "받는 사람을 고르세요.",
+        messagingUnavailable: "이 서버에서는 메시지를 사용할 수 없어요.",
+        notSent: "메시지를 보내지 못했어요. 다시 시도해 주세요.",
+    },
+    messagingAgent: {
+        yourAgent: "내 에이전트",
+        someone: "누군가",
+    },
 });

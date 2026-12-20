@@ -1428,4 +1428,8 @@ export default translation<"ca", typeof en>()({
         submitted: "Enviat",
         submit: "Envia",
     },
+    channelReply: {
+        replyingTo: "Resposta a {author}: {excerpt}. Mostra aquest missatge",
+        agentOpen: "Obre la meva conversa amb Happy",
+    },
 });

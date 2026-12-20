@@ -1320,4 +1320,8 @@ export default source({
         submitted: "Submitted",
         submit: "Submit",
     },
+    channelReply: {
+        replyingTo: "Replying to {author}: {excerpt}. Show that message",
+        agentOpen: "Open my Happy conversation",
+    },
 });

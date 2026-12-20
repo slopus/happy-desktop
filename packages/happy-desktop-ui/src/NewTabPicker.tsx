@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { t } from "happy-desktop-i18n";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { LottieScene, type LottieSceneName } from "./LottieScene";
@@ -77,16 +78,29 @@ export type NewTabPickerProps = {
     readonly style?: CSSProperties;
 };
 
-const KINDS: readonly {
+function kinds(): readonly {
     readonly kind: NewTabKind;
     readonly label: string;
     readonly detail: string;
     readonly animation: LottieSceneName;
-}[] = [
-    { kind: "thread", label: "Thread", detail: "Talk to an agent", animation: "robot" },
-    { kind: "channel", label: "Channel", detail: "Post to your team", animation: "mirror-ball" },
-    { kind: "dm", label: "DM", detail: "Message a person or bot", animation: "open-hands" },
-];
+}[] {
+    const words = t().shell.newTabPicker;
+    return [
+        {
+            kind: "thread",
+            label: words.threadLabel,
+            detail: words.threadDetail,
+            animation: "robot",
+        },
+        {
+            kind: "channel",
+            label: words.channelLabel,
+            detail: words.channelDetail,
+            animation: "mirror-ball",
+        },
+        { kind: "dm", label: words.dmLabel, detail: words.dmDetail, animation: "open-hands" },
+    ];
+}
 
 /**
  * A card's mark: one of Happy's scenes in the card's fixed 32px square. It
@@ -245,12 +259,12 @@ export function NewTabPicker(props: NewTabPickerProps) {
             style={props.style}
         >
             <div
-                aria-label="Start"
+                aria-label={t().shell.newTabPicker.start}
                 className="happy-new-tab__kinds"
                 data-happy-desktop-ui="new-tab-kinds"
                 role="radiogroup"
             >
-                {KINDS.map((entry) => {
+                {kinds().map((entry) => {
                     const unavailable =
                         entry.kind !== "thread" ? props.messagingUnavailable : undefined;
                     return (
@@ -286,7 +300,9 @@ export function NewTabPicker(props: NewTabPickerProps) {
             <div className="happy-new-tab__slot" data-happy-desktop-ui="new-tab-slot">
                 {props.kind === "thread" ? (
                     <div className="happy-new-tab__go" data-happy-desktop-ui="new-tab-go">
-                        <div className="happy-new-tab__go-heading">Go to</div>
+                        <div className="happy-new-tab__go-heading">
+                            {t().shell.newTabPicker.goTo}
+                        </div>
                         <div className="happy-new-tab__go-cards">
                             {props.goTo.map((place) => (
                                 <button
@@ -358,10 +374,12 @@ export function NewTabComposerTarget(props: NewTabComposerTargetProps) {
         >
             <span className="happy-new-tab-target__label">{props.label}</span>
             <span className="happy-new-tab-target__value">{props.value ?? props.placeholder}</span>
-            {props.isNew ? <span className="happy-new-tab-target__new">new</span> : null}
+            {props.isNew ? (
+                <span className="happy-new-tab-target__new">{t().shell.newTabPicker.newBadge}</span>
+            ) : null}
             {props.value !== undefined && props.onClear ? (
                 <button
-                    aria-label={`Clear ${props.value}`}
+                    aria-label={t().shell.newTabPicker.clear({ value: props.value })}
                     className="happy-new-tab-target__clear"
                     onClick={props.onClear}
                     type="button"

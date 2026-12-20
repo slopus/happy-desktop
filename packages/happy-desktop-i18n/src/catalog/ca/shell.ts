@@ -986,4 +986,30 @@ export default translation<"ca", typeof en>()({
         missingBody:
             "Happy Agent havia preparat la còpia de treball d'aquest espai de treball i el seu directori ja no hi és. S'ha eliminat fora de Happy.",
     },
+    newTabPicker: {
+        start: "Comença",
+        goTo: "Ves a",
+        threadLabel: "Fil",
+        threadDetail: "Parla amb un agent",
+        channelLabel: "Canal",
+        channelDetail: "Publica per al teu equip",
+        dmLabel: "MD",
+        dmDetail: "Escriu a una persona o a un bot",
+        newBadge: "nou",
+        clear: "Esborra {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "Escriu en un canal",
+        channelLede:
+            "Publica on llegeix el teu equip. Tria un dels teus canals o escriu el nom d'un de nou i es crearà quan enviïs.",
+        dmTitle: "Envia un missatge directe",
+        dmLede: "Escriu a una persona o a unes quantes alhora. La conversa s'obre tan bon punt envies.",
+    },
+    widgetCard: {
+        open: "Obre {name}",
+        removed: "Giny eliminat",
+        createTitle: "Crea un giny",
+        createBody:
+            "Demana a Chief of Staff que faci un giny: una targeta en directe per a tot allò que vulguis tenir controlat.",
+    },
 });

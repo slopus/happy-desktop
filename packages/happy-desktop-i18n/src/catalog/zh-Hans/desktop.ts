@@ -1110,4 +1110,17 @@ export default translation<"zh-Hans", typeof en>()({
         voice: "语音通话",
         genuiFormsPreview: "GenUI 表单预览",
     },
+    newTabSend: {
+        openFailed: "无法打开对话。请重试。",
+        gone: "该对话已不存在。",
+        nothingToSend: "没有可发送的内容。",
+        pickChannel: "请选择一个频道。",
+        pickSomeone: "请选择收件人。",
+        messagingUnavailable: "此服务器不支持消息功能。",
+        notSent: "消息未发送。请重试。",
+    },
+    messagingAgent: {
+        yourAgent: "你的智能体",
+        someone: "某人",
+    },
 });

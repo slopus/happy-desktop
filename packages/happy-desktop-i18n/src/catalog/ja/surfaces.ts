@@ -866,4 +866,22 @@ export default translation<"ja", typeof en>()({
             showOlder: "以前のものを表示",
         },
     },
+    widgets: {
+        title: "ウィジェット",
+        count: plural({ other: "{count}個のウィジェット" }),
+        stale: "ウィジェットが最新でない可能性があります",
+        deleteFailed: "ウィジェットを削除できませんでした",
+        removeFromSidebar: "サイドバーから外す",
+        addToSidebar: "サイドバーに追加",
+        deleteWidget: "ウィジェットを削除",
+        deleteMessage:
+            "すべてのメンバーのサイドバーと、これを表示しているすべての会話から消えます。",
+        deleteTitle: "「{name}」を削除しますか？",
+    },
+    channelReplies: {
+        earlierMessage: "以前のメッセージ",
+        deletedMessage: "削除されたメッセージ",
+        attachment: "添付ファイル",
+        card: "カード",
+    },
 });

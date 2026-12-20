@@ -974,4 +974,26 @@ export default translation<"es", typeof en>()({
             showOlder: "Mostrar anteriores",
         },
     },
+    widgets: {
+        title: "Widgets",
+        count: plural({
+            one: "{count} widget",
+            many: "{count} de widgets",
+            other: "{count} widgets",
+        }),
+        stale: "Es posible que los widgets no estén actualizados",
+        deleteFailed: "No se pudo eliminar el widget",
+        removeFromSidebar: "Quitar de la barra lateral",
+        addToSidebar: "Añadir a la barra lateral",
+        deleteWidget: "Eliminar widget",
+        deleteMessage:
+            "Desaparecerá de la barra lateral de todos los miembros y de todas las conversaciones que lo muestran.",
+        deleteTitle: "¿Eliminar “{name}”?",
+    },
+    channelReplies: {
+        earlierMessage: "Mensaje anterior",
+        deletedMessage: "Mensaje eliminado",
+        attachment: "Archivo adjunto",
+        card: "Tarjeta",
+    },
 });

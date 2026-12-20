@@ -1311,4 +1311,8 @@ export default translation<"zh-Hant", typeof en>()({
         submitted: "已提交",
         submit: "提交",
     },
+    channelReply: {
+        replyingTo: "回覆 {author}：{excerpt}。顯示該訊息",
+        agentOpen: "開啟我與 Happy 的對話",
+    },
 });

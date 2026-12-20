@@ -1213,4 +1213,17 @@ export default translation<"ja", typeof en>()({
         voice: "音声通話",
         genuiFormsPreview: "GenUI フォームのプレビュー",
     },
+    newTabSend: {
+        openFailed: "会話を開けませんでした。もう一度お試しください。",
+        gone: "その会話はもうありません。",
+        nothingToSend: "送信する内容がありません。",
+        pickChannel: "チャンネルを選択してください。",
+        pickSomeone: "宛先を選択してください。",
+        messagingUnavailable: "このサーバーではメッセージ機能を利用できません。",
+        notSent: "メッセージは送信されませんでした。もう一度お試しください。",
+    },
+    messagingAgent: {
+        yourAgent: "あなたのエージェント",
+        someone: "誰か",
+    },
 });

@@ -1,5 +1,6 @@
 import type { ConversationGenUiDocument, ConversationGenUiImage } from "happy-desktop-state";
 import type { CSSProperties, ReactNode } from "react";
+import { t } from "happy-desktop-i18n";
 import type { HappyAgentActivityCardActions } from "./HappyAgentActivityCard";
 import { Icon } from "./Icon";
 import { genUiMessageDocumentParse, genUiMessageLinkSafe } from "./genUi/genUiMessageDocument";
@@ -97,7 +98,7 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
             <header className="happy-agent-widget-card__header">
                 {props.onOpen ? (
                     <button
-                        aria-label={`Open ${props.name}`}
+                        aria-label={t().shell.widgetCard.open({ name: props.name })}
                         className="happy-agent-widget-card__title"
                         onClick={props.onOpen}
                         type="button"
@@ -149,7 +150,9 @@ export function HappyAgentWidgetRemoved(props: HappyAgentWidgetRemovedProps) {
         >
             <Icon name="widget" size={14} />
             <span className="happy-agent-widget-removed__name">{props.name}</span>
-            <span className="happy-agent-widget-removed__status">Widget removed</span>
+            <span className="happy-agent-widget-removed__status">
+                {t().shell.widgetCard.removed}
+            </span>
         </div>
     );
 }
@@ -177,10 +180,11 @@ export function HappyAgentWidgetCreateCard(props: HappyAgentWidgetCreateCardProp
                 <Icon name="plus" size={16} />
             </span>
             <span className="happy-agent-widget-create__text">
-                <span className="happy-agent-widget-create__title">Create a widget</span>
+                <span className="happy-agent-widget-create__title">
+                    {t().shell.widgetCard.createTitle}
+                </span>
                 <span className="happy-agent-widget-create__description">
-                    Ask your Chief of Staff to make a widget: a live card for anything you want to
-                    keep an eye on.
+                    {t().shell.widgetCard.createBody}
                 </span>
             </span>
         </button>

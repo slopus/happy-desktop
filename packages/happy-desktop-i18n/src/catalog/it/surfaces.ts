@@ -975,4 +975,26 @@ export default translation<"it", typeof en>()({
             showOlder: "Mostra precedenti",
         },
     },
+    widgets: {
+        title: "Widget",
+        count: plural({
+            one: "{count} widget",
+            many: "{count} di widget",
+            other: "{count} widget",
+        }),
+        stale: "I widget potrebbero non essere aggiornati",
+        deleteFailed: "Impossibile eliminare il widget",
+        removeFromSidebar: "Rimuovi dalla barra laterale",
+        addToSidebar: "Aggiungi alla barra laterale",
+        deleteWidget: "Elimina widget",
+        deleteMessage:
+            "Sparirà dalla barra laterale di ogni membro e da ogni conversazione che lo mostra.",
+        deleteTitle: "Eliminare “{name}”?",
+    },
+    channelReplies: {
+        earlierMessage: "Messaggio precedente",
+        deletedMessage: "Messaggio eliminato",
+        attachment: "Allegato",
+        card: "Scheda",
+    },
 });

@@ -1209,4 +1209,17 @@ export default translation<"pl", typeof en>()({
         voice: "Połączenia głosowe",
         genuiFormsPreview: "Podgląd formularzy GenUI",
     },
+    newTabSend: {
+        openFailed: "Nie udało się otworzyć rozmowy. Spróbuj ponownie.",
+        gone: "Ta rozmowa już nie istnieje.",
+        nothingToSend: "Nie ma nic do wysłania.",
+        pickChannel: "Wybierz kanał.",
+        pickSomeone: "Wybierz odbiorcę.",
+        messagingUnavailable: "Wiadomości nie są dostępne na tym serwerze.",
+        notSent: "Wiadomość nie została wysłana. Spróbuj ponownie.",
+    },
+    messagingAgent: {
+        yourAgent: "Twój agent",
+        someone: "Ktoś",
+    },
 });

@@ -851,4 +851,21 @@ export default translation<"ko", typeof en>()({
             showOlder: "이전 항목 보기",
         },
     },
+    widgets: {
+        title: "위젯",
+        count: plural({ other: "위젯 {count}개" }),
+        stale: "위젯이 최신 상태가 아닐 수 있어요",
+        deleteFailed: "위젯을 삭제하지 못했어요",
+        removeFromSidebar: "사이드바에서 빼기",
+        addToSidebar: "사이드바에 추가",
+        deleteWidget: "위젯 삭제",
+        deleteMessage: "모든 멤버의 사이드바와 이 위젯을 보여 주는 모든 대화에서 사라져요.",
+        deleteTitle: "‘{name}’을(를) 삭제할까요?",
+    },
+    channelReplies: {
+        earlierMessage: "이전 메시지",
+        deletedMessage: "삭제된 메시지",
+        attachment: "첨부 파일",
+        card: "카드",
+    },
 });

@@ -850,4 +850,21 @@ export default translation<"zh-Hant", typeof en>()({
             showOlder: "顯示較早的版本",
         },
     },
+    widgets: {
+        title: "小工具",
+        count: plural({ other: "{count} 個小工具" }),
+        stale: "小工具可能不是最新的",
+        deleteFailed: "無法刪除小工具",
+        removeFromSidebar: "從側邊欄移除",
+        addToSidebar: "加入側邊欄",
+        deleteWidget: "刪除小工具",
+        deleteMessage: "它會從每位成員的側邊欄以及所有顯示它的對話中消失。",
+        deleteTitle: "刪除「{name}」？",
+    },
+    channelReplies: {
+        earlierMessage: "較早的訊息",
+        deletedMessage: "已刪除的訊息",
+        attachment: "附件",
+        card: "卡片",
+    },
 });

@@ -905,4 +905,22 @@ export default translation<"de", typeof en>()({
             showOlder: "Ältere anzeigen",
         },
     },
+    widgets: {
+        title: "Widgets",
+        count: plural({ one: "{count} Widget", other: "{count} Widgets" }),
+        stale: "Widgets sind eventuell nicht aktuell",
+        deleteFailed: "Das Widget konnte nicht gelöscht werden",
+        removeFromSidebar: "Aus der Seitenleiste entfernen",
+        addToSidebar: "Zur Seitenleiste hinzufügen",
+        deleteWidget: "Widget löschen",
+        deleteMessage:
+            "Es verschwindet aus der Seitenleiste aller Mitglieder und aus allen Unterhaltungen, in denen es angezeigt wird.",
+        deleteTitle: "„{name}“ löschen?",
+    },
+    channelReplies: {
+        earlierMessage: "Frühere Nachricht",
+        deletedMessage: "Gelöschte Nachricht",
+        attachment: "Anhang",
+        card: "Karte",
+    },
 });

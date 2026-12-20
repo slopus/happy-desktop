@@ -1,3 +1,4 @@
+import { formatList, t } from "happy-desktop-i18n";
 import {
     happyAgentNewTabStoreCreate,
     happyMessagingChannelNameNormalize,
@@ -92,27 +93,27 @@ export function newTabChannelFinder(
     return {
         query: tab.channelQuery,
         onQueryChange: (query) => store.channelQueryUpdate(query),
-        placeholder: "Find a channel or type a new name…",
+        placeholder: t().app.newTabFlow.channelPlaceholder,
         ...(messaging.channelCreate && !exact
             ? {
                   action:
                       typed === ""
                           ? {
-                                label: "New channel",
+                                label: t().app.newTabFlow.newChannel,
                                 icon: "plus" as const,
                                 // A name is what a channel is made with: the
                                 // field asks for it.
                                 onSelect: () => store.channelQueryUpdate(""),
                             }
                           : {
-                                label: `Create #${typed}`,
+                                label: t().app.newTabFlow.createChannel({ name: typed }),
                                 icon: "plus" as const,
                                 onSelect: () =>
                                     store.channelTargetUpdate({ kind: "new", name: typed }),
                             },
               }
             : {}),
-        ...(typed === "" ? { heading: "Recent" } : {}),
+        ...(typed === "" ? { heading: t().app.newTabFlow.recent } : {}),
         rows,
         ...(target?.kind === "existing" ? { selectedId: target.channelId } : {}),
         onRowSelect: (id) =>
@@ -122,10 +123,10 @@ export function newTabChannelFinder(
             }),
         empty:
             messaging.status === "loading"
-                ? "Loading your channels…"
+                ? t().app.newTabFlow.loadingChannels
                 : typed === ""
-                  ? "You aren’t in any channels yet."
-                  : "No channel matches.",
+                  ? t().app.newTabFlow.noChannelsYet
+                  : t().app.newTabFlow.noChannelMatches,
     };
 }
 
@@ -193,8 +194,8 @@ export function newTabDmFinder(
     return {
         query: tab.dmQuery,
         onQueryChange: (query) => store.dmQueryUpdate(query),
-        placeholder: "Find a person…",
-        ...(typed === "" ? { heading: "Recent" } : {}),
+        placeholder: t().app.newTabFlow.personPlaceholder,
+        ...(typed === "" ? { heading: t().app.newTabFlow.recent } : {}),
         rows: [...dmRows, ...peopleRows],
         ...(target === undefined
             ? {}
@@ -212,10 +213,10 @@ export function newTabDmFinder(
             ),
         empty:
             messaging.status === "loading"
-                ? "Loading your messages…"
+                ? t().app.newTabFlow.loadingMessages
                 : typed === ""
-                  ? "No direct messages yet. Type a name to start one."
-                  : "No one matches.",
+                  ? t().app.newTabFlow.noDmsYet
+                  : t().app.newTabFlow.noOneMatches,
     };
 }
 
@@ -238,9 +239,11 @@ export function newTabTargetLabel(
         if (target === undefined) return {};
         if (target.kind === "people")
             return {
-                value: target.userIds
-                    .map((id) => messaging.people.get(id)?.name ?? "Someone")
-                    .join(", "),
+                value: formatList(
+                    target.userIds.map(
+                        (id) => messaging.people.get(id)?.name ?? t().app.who.someone,
+                    ),
+                ),
             };
         const entry = [...messaging.dms, ...messaging.hidden].find(
             ({ channel }) => channel.id === target.channelId,

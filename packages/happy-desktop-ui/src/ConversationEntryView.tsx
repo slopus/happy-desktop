@@ -1283,7 +1283,7 @@ function messageActions() {
             kind: "item",
             id: "agentOpen",
             icon: "chat",
-            label: words.agentOpen,
+            label: t().conversation.channelReply.agentOpen,
         },
     } as const satisfies Record<ConversationMessageAction, MenuItem>;
 }

@@ -1544,12 +1544,12 @@ function actionOffers(
             row: {
                 kind: "command",
                 id: "action:task-create",
-                title: words.newTab,
+                title: t().app.newTabFlow.title,
                 glyph: { kind: "icon", name: "tasks" },
                 shortcut: APP_SHORTCUTS.taskCreate,
                 command: { kind: "taskCreate" },
             },
-            keywords: words.newTabKeywords,
+            keywords: t().app.newTabFlow.keywords,
         });
     if (context.workspaceCreateAvailable)
         offers.push({

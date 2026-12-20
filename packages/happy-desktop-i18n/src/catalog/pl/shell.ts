@@ -1027,4 +1027,30 @@ export default translation<"pl", typeof en>()({
         missingBody:
             "Kopia robocza tego obszaru roboczego została przygotowana, ale jej katalogu już nie ma. Usunięto go poza Happy.",
     },
+    newTabPicker: {
+        start: "Rozpocznij",
+        goTo: "Przejdź do",
+        threadLabel: "Wątek",
+        threadDetail: "Porozmawiaj z agentem",
+        channelLabel: "Kanał",
+        channelDetail: "Napisz do zespołu",
+        dmLabel: "Wiadomość",
+        dmDetail: "Napisz do osoby lub bota",
+        newBadge: "nowy",
+        clear: "Wyczyść: {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "Napisz na kanale",
+        channelLede:
+            "Pisz tam, gdzie czyta Twój zespół. Wybierz jeden ze swoich kanałów albo wpisz nazwę nowego — powstanie, gdy wyślesz wiadomość.",
+        dmTitle: "Wyślij wiadomość bezpośrednią",
+        dmLede: "Napisz do jednej osoby albo do kilku naraz. Rozmowa otworzy się zaraz po wysłaniu.",
+    },
+    widgetCard: {
+        open: "Otwórz: {name}",
+        removed: "Widżet usunięty",
+        createTitle: "Utwórz widżet",
+        createBody:
+            "Poproś Chief of Staff o widżet: żywą kartę ze wszystkim, co chcesz mieć na oku.",
+    },
 });

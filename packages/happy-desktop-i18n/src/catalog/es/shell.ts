@@ -979,4 +979,30 @@ export default translation<"es", typeof en>()({
         missingBody:
             "Happy Agent preparó el checkout de este espacio de trabajo y su directorio ya no está. Se eliminó fuera de Happy.",
     },
+    newTabPicker: {
+        start: "Empezar",
+        goTo: "Ir a",
+        threadLabel: "Hilo",
+        threadDetail: "Habla con un agente",
+        channelLabel: "Canal",
+        channelDetail: "Publica para tu equipo",
+        dmLabel: "MD",
+        dmDetail: "Escribe a una persona o a un bot",
+        newBadge: "nuevo",
+        clear: "Borrar {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "Escribe en un canal",
+        channelLede:
+            "Publica donde lee tu equipo. Elige uno de tus canales o escribe el nombre de uno nuevo y se creará al enviar.",
+        dmTitle: "Envía un mensaje directo",
+        dmLede: "Escribe a una persona o a varias a la vez. La conversación se abre en cuanto envías.",
+    },
+    widgetCard: {
+        open: "Abrir {name}",
+        removed: "Widget eliminado",
+        createTitle: "Crear un widget",
+        createBody:
+            "Pide a Chief of Staff que cree un widget: una tarjeta en vivo para todo lo que quieras tener a la vista.",
+    },
 });

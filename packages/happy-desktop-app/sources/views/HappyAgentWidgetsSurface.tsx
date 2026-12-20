@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { t } from "happy-desktop-i18n";
 import {
     happyAgentSidebarWidgetOf,
     type HappyAgentSidebarLayoutSnapshot,
@@ -59,10 +60,10 @@ export function HappyAgentWidgetsSurface(props: {
     if (list.availability === "unsupported")
         return (
             <EmptyState
-                description="This server does not keep widgets. Update it to see widgets here."
+                description={t().app.widgetsHost.noneDescriptionUpdate}
                 icon="widget"
                 size="panel"
-                title="No widgets here"
+                title={t().app.widgetsHost.noneTitle}
             />
         );
     return (

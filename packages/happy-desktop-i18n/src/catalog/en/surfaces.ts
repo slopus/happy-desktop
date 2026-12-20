@@ -882,4 +882,21 @@ export default source({
             showOlder: "Show older",
         },
     },
+    widgets: {
+        title: "Widgets",
+        count: plural({ one: "{count} widget", other: "{count} widgets" }),
+        stale: "Widgets may be out of date",
+        deleteFailed: "Could not delete the widget",
+        removeFromSidebar: "Remove from sidebar",
+        addToSidebar: "Add to sidebar",
+        deleteWidget: "Delete widget",
+        deleteMessage: "It leaves every member's sidebar and every conversation that shows it.",
+        deleteTitle: "Delete “{name}”?",
+    },
+    channelReplies: {
+        earlierMessage: "Earlier message",
+        deletedMessage: "Deleted message",
+        attachment: "Attachment",
+        card: "Card",
+    },
 });

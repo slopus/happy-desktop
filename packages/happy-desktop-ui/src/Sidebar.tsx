@@ -2204,7 +2204,7 @@ function SidebarRow({
             <div
                 aria-current={props.active ? "page" : undefined}
                 aria-keyshortcuts={props.reorderable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-                aria-label={`Open ${item().label}`}
+                aria-label={t().shell.widgetCard.open({ name: item().label })}
                 className="happy-sidebar__item happy-sidebar__widget"
                 data-active={props.active ? "" : undefined}
                 data-dragging={props.dragging ? "" : undefined}

@@ -87,7 +87,9 @@ const MENTION_CANDIDATES_LIMIT = 8;
 export const HAPPY_MESSAGING_AGENT_CANDIDATE: ComposerMention = {
     id: "happy-messaging-agent",
     label: HAPPY_MESSAGING_AGENT_NAME,
-    detail: "Your agent",
+    get detail() {
+        return t().desktop.messagingAgent.yourAgent;
+    },
     subject: { kind: "agent", owner: "channel" },
     insertion: HAPPY_MESSAGING_AGENT_MENTION,
 };

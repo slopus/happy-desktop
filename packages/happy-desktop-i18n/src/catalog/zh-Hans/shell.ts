@@ -850,4 +850,28 @@ export default translation<"zh-Hans", typeof en>()({
         missingBody:
             "Happy Agent 已准备好此工作区的检出，但其目录已不存在。它是在 Happy 之外被删除的。",
     },
+    newTabPicker: {
+        start: "开始",
+        goTo: "前往",
+        threadLabel: "话题",
+        threadDetail: "与智能体对话",
+        channelLabel: "频道",
+        channelDetail: "发布给你的团队",
+        dmLabel: "私信",
+        dmDetail: "给某人或机器人发消息",
+        newBadge: "新",
+        clear: "清除 {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "在频道中发言",
+        channelLede: "发布到团队阅读的地方。选择你的一个频道，或输入新频道的名称，发送时就会创建。",
+        dmTitle: "发送私信",
+        dmLede: "写给一个人，或同时写给几个人。发送后对话立即打开。",
+    },
+    widgetCard: {
+        open: "打开 {name}",
+        removed: "小组件已移除",
+        createTitle: "创建小组件",
+        createBody: "请 Chief of Staff 制作一个小组件：一张实时卡片，用来关注你想留意的任何事情。",
+    },
 });

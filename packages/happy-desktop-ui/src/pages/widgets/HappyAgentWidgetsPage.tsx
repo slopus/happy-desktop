@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { t } from "happy-desktop-i18n";
 import type { ConversationGenUiDocument, ConversationGenUiImage } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -63,6 +64,7 @@ function focusedReveal(node: HTMLElement | null): void {
  */
 export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
     const count = props.widgets.length;
+    const words = t().surfaces.widgets;
     // The widget whose deletion is being confirmed; local to this page.
     const [confirming, confirmingSet] = useState<string | undefined>(undefined);
     return (
@@ -74,16 +76,12 @@ export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
         >
             <ArtifactHeader
                 className="happy-widgets__header"
-                subtitle={
-                    props.loading
-                        ? "Loading…"
-                        : `${String(count)} ${count === 1 ? "widget" : "widgets"}`
-                }
-                title="Widgets"
+                subtitle={props.loading ? t().common.state.loading : words.count({ count })}
+                title={words.title}
             />
             {props.error ? (
                 <div className="happy-widgets__banner">
-                    <Banner tone="danger" title="Widgets may be out of date">
+                    <Banner tone="danger" title={words.stale}>
                         {props.error}
                     </Banner>
                 </div>
@@ -92,7 +90,7 @@ export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
                 <div className="happy-widgets__banner">
                     <Banner
                         onDismiss={props.onFailureDismiss}
-                        title="Could not delete the widget"
+                        title={words.deleteFailed}
                         tone="danger"
                     >
                         {props.failure}
@@ -136,8 +134,8 @@ export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
                                                     variant="secondary"
                                                 >
                                                     {widget.inSidebar
-                                                        ? "Remove from sidebar"
-                                                        : "Add to sidebar"}
+                                                        ? words.removeFromSidebar
+                                                        : words.addToSidebar}
                                                 </Button>
                                             ) : null}
                                             {widget.deletable ? (
@@ -149,13 +147,13 @@ export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
                                                         size="small"
                                                         variant="ghost"
                                                     >
-                                                        Delete
+                                                        {t().common.action.delete}
                                                     </Button>
                                                     {confirming === widget.id ? (
                                                         <ConfirmPopover
                                                             className="happy-widgets__confirm"
-                                                            confirmLabel="Delete widget"
-                                                            message="It leaves every member's sidebar and every conversation that shows it."
+                                                            confirmLabel={words.deleteWidget}
+                                                            message={words.deleteMessage}
                                                             onCancel={() =>
                                                                 confirmingSet(undefined)
                                                             }
@@ -163,7 +161,9 @@ export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
                                                                 confirmingSet(undefined);
                                                                 props.onDelete(widget.id);
                                                             }}
-                                                            title={`Delete “${widget.name}”?`}
+                                                            title={words.deleteTitle({
+                                                                name: widget.name,
+                                                            })}
                                                             tone="danger"
                                                         />
                                                     ) : null}

@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { HappyMessagingChannelStore } from "../messaging/messagingChannelStore.js";
 import type { HappyMessagingStore } from "../messaging/messagingStore.js";
 import {
@@ -120,7 +121,7 @@ function channelPost(store: HappyMessagingChannelStore, text: string): Promise<v
         let release = () => undefined as void;
         const timer = setTimeout(() => {
             release();
-            if (!posted) reject(new UserError("The conversation couldn’t be opened. Try again."));
+            if (!posted) reject(new UserError(t().desktop.newTabSend.openFailed));
         }, CHANNEL_READY_TIMEOUT_MS);
         const check = () => {
             const snapshot = store.get();
@@ -128,7 +129,7 @@ function channelPost(store: HappyMessagingChannelStore, text: string): Promise<v
                 if (snapshot.status === "missing") {
                     clearTimeout(timer);
                     release();
-                    reject(new UserError("That conversation is gone."));
+                    reject(new UserError(t().desktop.newTabSend.gone));
                     return;
                 }
                 if (snapshot.status !== "ready" || snapshot.membership === null) return;
@@ -215,10 +216,15 @@ export function happyAgentNewTabStoreCreate(
             const kind = snapshot.kind;
             const channelTarget = snapshot.channelTarget;
             const dmTarget = snapshot.dmTarget;
-            if (snapshot.sending || kind === "thread") throw new UserError("Nothing to send.");
+            if (snapshot.sending || kind === "thread")
+                throw new UserError(t().desktop.newTabSend.nothingToSend);
             const target = kind === "channel" ? channelTarget : dmTarget;
             if (target === undefined)
-                throw new UserError(kind === "channel" ? "Pick a channel." : "Pick someone.");
+                throw new UserError(
+                    kind === "channel"
+                        ? t().desktop.newTabSend.pickChannel
+                        : t().desktop.newTabSend.pickSomeone,
+                );
             set({ ...without("failure"), sending: true });
             try {
                 let channelId: HappyMessagingChannelId;
@@ -232,7 +238,7 @@ export function happyAgentNewTabStoreCreate(
                     });
                 else channelId = await deps.messaging.dmOpen(target.userIds);
                 const channel = deps.channel(channelId);
-                if (!channel) throw new UserError("Messaging isn’t available on this server.");
+                if (!channel) throw new UserError(t().desktop.newTabSend.messagingUnavailable);
                 await channelPost(channel, text);
                 set({ kind: snapshot.kind, channelQuery: "", dmQuery: "", sending: false });
                 return channelId;
@@ -240,7 +246,7 @@ export function happyAgentNewTabStoreCreate(
                 const failure =
                     error instanceof UserError
                         ? error
-                        : new UserError("The message wasn’t sent. Try again.", undefined, error);
+                        : new UserError(t().desktop.newTabSend.notSent, undefined, error);
                 set({ ...snapshot, sending: false, failure });
                 throw failure;
             }

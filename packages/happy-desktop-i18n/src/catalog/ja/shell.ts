@@ -869,4 +869,30 @@ export default translation<"ja", typeof en>()({
         missingBody:
             "Happy Agentはこのワークスペースのチェックアウトを準備しましたが、そのディレクトリはもうありません。Happyの外部で削除されました。",
     },
+    newTabPicker: {
+        start: "開始",
+        goTo: "移動先",
+        threadLabel: "スレッド",
+        threadDetail: "エージェントと話す",
+        channelLabel: "チャンネル",
+        channelDetail: "チームに投稿",
+        dmLabel: "DM",
+        dmDetail: "人やボットにメッセージ",
+        newBadge: "新規",
+        clear: "{value}をクリア",
+    },
+    newTabHeadings: {
+        channelTitle: "チャンネルに書き込む",
+        channelLede:
+            "チームが読む場所に投稿します。自分のチャンネルを選ぶか、新しい名前を入力すると送信時に作成されます。",
+        dmTitle: "ダイレクトメッセージを送る",
+        dmLede: "1人にも、数人にまとめても書けます。送信するとすぐに会話が開きます。",
+    },
+    widgetCard: {
+        open: "{name}を開く",
+        removed: "ウィジェットは削除されました",
+        createTitle: "ウィジェットを作成",
+        createBody:
+            "Chief of Staff にウィジェットの作成を頼みましょう。気になることを見守れるライブカードです。",
+    },
 });

@@ -850,4 +850,21 @@ export default translation<"zh-Hans", typeof en>()({
             showOlder: "显示更早的版本",
         },
     },
+    widgets: {
+        title: "小组件",
+        count: plural({ other: "{count} 个小组件" }),
+        stale: "小组件可能不是最新的",
+        deleteFailed: "无法删除小组件",
+        removeFromSidebar: "从边栏移除",
+        addToSidebar: "添加到边栏",
+        deleteWidget: "删除小组件",
+        deleteMessage: "它会从每位成员的边栏以及所有显示它的对话中消失。",
+        deleteTitle: "删除“{name}”？",
+    },
+    channelReplies: {
+        earlierMessage: "较早的消息",
+        deletedMessage: "已删除的消息",
+        attachment: "附件",
+        card: "卡片",
+    },
 });

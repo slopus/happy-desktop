@@ -892,4 +892,30 @@ export default source({
         missingBody:
             "Happy Agent prepared this workspace's checkout and its directory is not there any more. It was removed outside Happy.",
     },
+    newTabPicker: {
+        start: "Start",
+        goTo: "Go to",
+        threadLabel: "Thread",
+        threadDetail: "Talk to an agent",
+        channelLabel: "Channel",
+        channelDetail: "Post to your team",
+        dmLabel: "DM",
+        dmDetail: "Message a person or bot",
+        newBadge: "new",
+        clear: "Clear {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "Write in a channel",
+        channelLede:
+            "Post where your team reads. Pick one of your channels, or name a new one and it is made when you send.",
+        dmTitle: "Send a direct message",
+        dmLede: "Write to one person, or to a few at once. The conversation opens as soon as you send.",
+    },
+    widgetCard: {
+        open: "Open {name}",
+        removed: "Widget removed",
+        createTitle: "Create a widget",
+        createBody:
+            "Ask your Chief of Staff to make a widget: a live card for anything you want to keep an eye on.",
+    },
 });

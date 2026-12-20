@@ -974,4 +974,30 @@ export default translation<"it", typeof en>()({
         missingBody:
             "Happy Agent ha preparato il checkout di questo spazio di lavoro, ma la sua cartella non c’è più. È stata rimossa al di fuori di Happy.",
     },
+    newTabPicker: {
+        start: "Inizia",
+        goTo: "Vai a",
+        threadLabel: "Thread",
+        threadDetail: "Parla con un agente",
+        channelLabel: "Canale",
+        channelDetail: "Scrivi al tuo team",
+        dmLabel: "DM",
+        dmDetail: "Scrivi a una persona o a un bot",
+        newBadge: "nuovo",
+        clear: "Cancella {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "Scrivi in un canale",
+        channelLede:
+            "Pubblica dove legge il tuo team. Scegli uno dei tuoi canali, oppure scrivi il nome di uno nuovo: verrà creato quando invii.",
+        dmTitle: "Invia un messaggio diretto",
+        dmLede: "Scrivi a una persona o a più persone insieme. La conversazione si apre appena invii.",
+    },
+    widgetCard: {
+        open: "Apri {name}",
+        removed: "Widget rimosso",
+        createTitle: "Crea un widget",
+        createBody:
+            "Chiedi a Chief of Staff di creare un widget: una scheda dal vivo per tutto ciò che vuoi tenere d’occhio.",
+    },
 });

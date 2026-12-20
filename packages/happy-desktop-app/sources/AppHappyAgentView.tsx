@@ -2425,13 +2425,13 @@ export function rowMenuItems(
                           {
                               kind: "item",
                               id: ROW_MENU_BOT_PICTURE_ASK,
-                              label: `Ask ${chief.name} for a new picture`,
+                              label: t().app.botAsk.picture({ name: chief.name }),
                               icon: "image",
                           },
                           {
                               kind: "item",
                               id: ROW_MENU_BOT_RENAME_ASK,
-                              label: `Ask ${chief.name} to rename`,
+                              label: t().app.botAsk.rename({ name: chief.name }),
                               icon: "edit",
                           },
                       ] as const)),
@@ -3935,7 +3935,7 @@ function happyAgentTasksSection(
                   action: {
                       disabled: offline,
                       icon: "plus" as const,
-                      label: t().app.palette.newTab,
+                      label: t().app.newTabFlow.title,
                       reveal: "hover" as const,
                   },
               }
@@ -4891,7 +4891,7 @@ function widgetsSidebarItem(): SidebarItem {
         tint: "orange",
         id: WIDGETS_ITEM,
         kind: "project",
-        label: t().app.rows.widgets,
+        label: t().app.widgetsHost.rowLabel,
         reorderable: false,
     };
 }
@@ -6316,7 +6316,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             {...(sidebarTaskCreateHappyAgent && !sidebarHolding
                 ? {
                       composeActive: props.taskCreateOpen === true,
-                      composeLabel: t().app.palette.newTab,
+                      composeLabel: t().app.newTabFlow.title,
                       composeShortcut: APP_SHORTCUTS.taskCreate,
                       onCompose: () => {
                           if (sidebarTaskCreateHappyAgent.status !== "connected")
@@ -6428,7 +6428,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         {
                             kind: "item",
                             id: SIDEBAR_WIDGET_MENU_DELETE,
-                            label: "Delete widget",
+                            label: t().app.widgetsHost.deleteWidget,
                             icon: "trash",
                             danger: true,
                         },
@@ -7148,7 +7148,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // a task with its own draft, on the same surface.
         if ((props.taskCreateOpen || props.bugReportCreateOpen) && active?.session?.workspace)
             return (
-                <CreationTabbedPane label={props.bugReportCreateOpen ? t().app.view.bugReport : t().app.palette.newTab}>
+                <CreationTabbedPane
+                    label={
+                        props.bugReportCreateOpen
+                            ? t().app.view.bugReport
+                            : t().app.newTabFlow.title
+                    }
+                >
                     <HappyAgentCreateTaskSurface
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
@@ -7254,10 +7260,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (!widgetsStore)
                 return (
                     <EmptyState
-                        description="This server does not keep widgets."
+                        description={t().app.widgetsHost.noneDescription}
                         icon="widget"
                         size="panel"
-                        title="No widgets here"
+                        title={t().app.widgetsHost.noneTitle}
                     />
                 );
             return (
@@ -8028,13 +8034,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 onDismiss={widgetsStore.widgetDeleteConfirmClose}
                             >
                                 <ConfirmPopover
-                                    confirmLabel="Delete widget"
-                                    message="It leaves every member's sidebar and every conversation that shows it."
+                                    confirmLabel={t().app.widgetsHost.deleteWidget}
+                                    message={t().surfaces.widgets.deleteMessage}
                                     onCancel={widgetsStore.widgetDeleteConfirmClose}
                                     onConfirm={() =>
                                         widgetsStore.widgetDelete(widgetDeleteConfirm.id)
                                     }
-                                    title={`Delete “${widgetDeleteConfirm.name}”?`}
+                                    title={t().surfaces.widgets.deleteTitle({
+                                        name: widgetDeleteConfirm.name,
+                                    })}
                                     tone="danger"
                                 />
                             </ModalOverlay>
@@ -8095,7 +8103,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                         {...(taskCreateTarget !== undefined
                                                             ? {
                                                                   sidebarCollapsedAction: {
-                                                                      label: t().app.palette.newTab,
+                                                                      label: t().app.newTabFlow
+                                                                          .title,
                                                                       shortcut:
                                                                           APP_SHORTCUTS.taskCreate,
                                                                       onClick: () =>
@@ -11116,7 +11125,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     const newTabMessagingRefusal =
         newTabMessaging.status === "unavailable" || newTabHost === undefined
-            ? "Not on this server"
+            ? t().app.newTabFlow.notOnServer
             : undefined;
     const newTabPicker: NewTabPickerProps | undefined = newTabHost
         ? {
@@ -11130,8 +11139,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       ? [
                             {
                                 id: "spaces",
-                                label: "Spaces",
-                                detail: "Build and open apps",
+                                label: t().app.spaces.spaces,
+                                detail: t().app.newTabFlow.spacesDetail,
                                 icon: "space" as const,
                                 animation: "magic-wand" as const,
                                 onOpen: () => newTabLeave(newTabHost.onSpacesOpen!),
@@ -11142,8 +11151,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       ? [
                             {
                                 id: "plugins",
-                                label: "Plugins",
-                                detail: "Add tools and skills",
+                                label: t().app.newTabFlow.pluginsLabel,
+                                detail: t().app.newTabFlow.pluginsDetail,
                                 icon: "plugin" as const,
                                 animation: "sparkles" as const,
                                 onOpen: () => newTabLeave(newTabHost.onPluginsOpen!),
@@ -11154,8 +11163,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       ? [
                             {
                                 id: "automations",
-                                label: "Automations",
-                                detail: "Run on a schedule",
+                                label: t().app.automata.automations,
+                                detail: t().app.newTabFlow.automationsDetail,
                                 icon: "zap" as const,
                                 animation: "owl" as const,
                                 onOpen: () => newTabLeave(newTabHost.onAutomationsOpen!),
@@ -11173,17 +11182,21 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ? {
                   placeholder:
                       newTabTarget.value === undefined
-                          ? "Write a message"
-                          : `Message ${newTabTarget.value}`,
+                          ? t().app.newTabFlow.writeMessage
+                          : t().app.newTabFlow.messageTo({ target: newTabTarget.value }),
                   footer: (
                       <ComposerFooterBar
                           leading={
                               <NewTabComposerTarget
-                                  label={newTabPicker.kind === "channel" ? "In" : "To"}
+                                  label={
+                                      newTabPicker.kind === "channel"
+                                          ? t().app.newTabFlow.in
+                                          : t().app.newTabFlow.to
+                                  }
                                   placeholder={
                                       newTabPicker.kind === "channel"
-                                          ? "Pick a channel above"
-                                          : "Pick someone above"
+                                          ? t().app.newTabFlow.pickChannelAbove
+                                          : t().app.newTabFlow.pickSomeoneAbove
                                   }
                                   {...(newTabTarget.value === undefined
                                       ? {}
@@ -11200,9 +11213,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           {...(newTab.failure
                               ? { note: newTab.failure.message }
                               : newTab.sending
-                                ? { note: "Sending…" }
+                                ? { note: t().app.newTabFlow.sending }
                                 : newTabTarget.isNew
-                                  ? { note: "Sending creates the channel" }
+                                  ? { note: t().app.newTabFlow.sendingCreatesChannel }
                                   : {})}
                       />
                   ),

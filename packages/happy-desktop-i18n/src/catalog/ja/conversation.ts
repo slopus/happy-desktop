@@ -1319,4 +1319,8 @@ export default translation<"ja", typeof en>()({
         submitted: "送信済み",
         submit: "送信",
     },
+    channelReply: {
+        replyingTo: "{author}への返信：{excerpt}。そのメッセージを表示",
+        agentOpen: "Happy との自分の会話を開く",
+    },
 });

@@ -1237,4 +1237,17 @@ export default translation<"ca", typeof en>()({
         voice: "Trucades de veu",
         genuiFormsPreview: "Previsualització de formularis GenUI",
     },
+    newTabSend: {
+        openFailed: "No s'ha pogut obrir la conversa. Torna-ho a provar.",
+        gone: "Aquesta conversa ja no existeix.",
+        nothingToSend: "No hi ha res per enviar.",
+        pickChannel: "Tria un canal.",
+        pickSomeone: "Tria algú.",
+        messagingUnavailable: "La missatgeria no està disponible en aquest servidor.",
+        notSent: "El missatge no s'ha enviat. Torna-ho a provar.",
+    },
+    messagingAgent: {
+        yourAgent: "El teu agent",
+        someone: "Algú",
+    },
 });

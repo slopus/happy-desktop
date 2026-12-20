@@ -1488,4 +1488,8 @@ export default translation<"ru", typeof en>()({
         submitted: "Отправлено",
         submit: "Отправить",
     },
+    channelReply: {
+        replyingTo: "Ответ на сообщение ({author}): {excerpt}. Показать это сообщение",
+        agentOpen: "Открыть мой разговор с Happy",
+    },
 });

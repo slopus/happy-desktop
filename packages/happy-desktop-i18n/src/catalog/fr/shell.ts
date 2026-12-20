@@ -990,4 +990,30 @@ export default translation<"fr", typeof en>()({
         missingBody:
             "Happy Agent a préparé la copie de travail de cet espace de travail, mais son dossier n’existe plus. Il a été supprimé en dehors de Happy.",
     },
+    newTabPicker: {
+        start: "Commencer",
+        goTo: "Aller à",
+        threadLabel: "Fil",
+        threadDetail: "Parler à un agent",
+        channelLabel: "Canal",
+        channelDetail: "Publier pour votre équipe",
+        dmLabel: "Message direct",
+        dmDetail: "Écrire à une personne ou à un bot",
+        newBadge: "nouveau",
+        clear: "Effacer {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "Écrire dans un canal",
+        channelLede:
+            "Publiez là où votre équipe lit. Choisissez l’un de vos canaux, ou saisissez le nom d’un nouveau canal, qui sera créé à l’envoi.",
+        dmTitle: "Envoyer un message direct",
+        dmLede: "Écrivez à une personne, ou à plusieurs à la fois. La conversation s’ouvre dès l’envoi.",
+    },
+    widgetCard: {
+        open: "Ouvrir {name}",
+        removed: "Widget supprimé",
+        createTitle: "Créer un widget",
+        createBody:
+            "Demandez à Chief of Staff de créer un widget\u00a0: une carte en direct pour tout ce que vous voulez garder à l’œil.",
+    },
 });

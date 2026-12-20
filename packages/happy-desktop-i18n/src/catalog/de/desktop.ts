@@ -1261,4 +1261,17 @@ export default translation<"de", typeof en>()({
         voice: "Sprachanrufe",
         genuiFormsPreview: "Vorschau für GenUI-Formulare",
     },
+    newTabSend: {
+        openFailed: "Die Unterhaltung konnte nicht geöffnet werden. Versuch es noch einmal.",
+        gone: "Diese Unterhaltung gibt es nicht mehr.",
+        nothingToSend: "Nichts zu senden.",
+        pickChannel: "Wähle einen Kanal.",
+        pickSomeone: "Wähle eine Person.",
+        messagingUnavailable: "Nachrichten sind auf diesem Server nicht verfügbar.",
+        notSent: "Die Nachricht wurde nicht gesendet. Versuch es noch einmal.",
+    },
+    messagingAgent: {
+        yourAgent: "Dein Agent",
+        someone: "Jemand",
+    },
 });

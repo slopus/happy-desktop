@@ -1164,4 +1164,17 @@ export default source({
         voice: "Voice calls",
         genuiFormsPreview: "GenUI Forms preview",
     },
+    newTabSend: {
+        openFailed: "The conversation couldn’t be opened. Try again.",
+        gone: "That conversation is gone.",
+        nothingToSend: "Nothing to send.",
+        pickChannel: "Pick a channel.",
+        pickSomeone: "Pick someone.",
+        messagingUnavailable: "Messaging isn’t available on this server.",
+        notSent: "The message wasn’t sent. Try again.",
+    },
+    messagingAgent: {
+        yourAgent: "Your agent",
+        someone: "Someone",
+    },
 });

@@ -972,4 +972,30 @@ export default translation<"pt", typeof en>()({
         missingBody:
             "O Happy Agent preparou o checkout deste workspace e o diretório dele não existe mais. Ele foi removido fora do Happy.",
     },
+    newTabPicker: {
+        start: "Começar",
+        goTo: "Ir para",
+        threadLabel: "Conversa",
+        threadDetail: "Fale com um agente",
+        channelLabel: "Canal",
+        channelDetail: "Publique para sua equipe",
+        dmLabel: "DM",
+        dmDetail: "Envie mensagem a uma pessoa ou bot",
+        newBadge: "novo",
+        clear: "Limpar {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "Escreva em um canal",
+        channelLede:
+            "Publique onde sua equipe lê. Escolha um dos seus canais ou digite o nome de um novo, e ele será criado quando você enviar.",
+        dmTitle: "Envie uma mensagem direta",
+        dmLede: "Escreva para uma pessoa ou para várias de uma vez. A conversa abre assim que você envia.",
+    },
+    widgetCard: {
+        open: "Abrir {name}",
+        removed: "Widget removido",
+        createTitle: "Criar um widget",
+        createBody:
+            "Peça ao Chief of Staff para criar um widget: um cartão ao vivo para tudo o que você quer acompanhar.",
+    },
 });

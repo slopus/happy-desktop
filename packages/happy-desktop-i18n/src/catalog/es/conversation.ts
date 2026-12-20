@@ -1437,4 +1437,8 @@ export default translation<"es", typeof en>()({
         submitted: "Enviado",
         submit: "Enviar",
     },
+    channelReply: {
+        replyingTo: "Respuesta a {author}: {excerpt}. Mostrar ese mensaje",
+        agentOpen: "Abrir mi conversación con Happy",
+    },
 });

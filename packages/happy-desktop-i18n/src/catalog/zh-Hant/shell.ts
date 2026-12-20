@@ -850,4 +850,29 @@ export default translation<"zh-Hant", typeof en>()({
         missingBody:
             "Happy Agent 已準備好此工作區的簽出，但其目錄已不存在。它是在 Happy 之外被移除的。",
     },
+    newTabPicker: {
+        start: "開始",
+        goTo: "前往",
+        threadLabel: "討論串",
+        threadDetail: "與代理程式對話",
+        channelLabel: "頻道",
+        channelDetail: "發佈給你的團隊",
+        dmLabel: "私人訊息",
+        dmDetail: "傳訊息給某人或機器人",
+        newBadge: "新",
+        clear: "清除 {value}",
+    },
+    newTabHeadings: {
+        channelTitle: "在頻道中發言",
+        channelLede: "發佈到團隊閱讀的地方。選擇你的一個頻道，或輸入新頻道的名稱，傳送時就會建立。",
+        dmTitle: "傳送私人訊息",
+        dmLede: "寫給一個人，或同時寫給幾個人。傳送後對話立即開啟。",
+    },
+    widgetCard: {
+        open: "開啟 {name}",
+        removed: "小工具已移除",
+        createTitle: "建立小工具",
+        createBody:
+            "請 Chief of Staff 製作一個小工具：一張即時卡片，讓你隨時留意想關注的任何事情。",
+    },
 });

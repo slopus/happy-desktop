@@ -975,4 +975,22 @@ export default translation<"ca", typeof en>()({
             showOlder: "Mostra'n de més antigues",
         },
     },
+    widgets: {
+        title: "Ginys",
+        count: plural({ one: "{count} giny", many: "{count} de ginys", other: "{count} ginys" }),
+        stale: "És possible que els ginys no estiguin actualitzats",
+        deleteFailed: "No s'ha pogut eliminar el giny",
+        removeFromSidebar: "Treu de la barra lateral",
+        addToSidebar: "Afegeix a la barra lateral",
+        deleteWidget: "Elimina el giny",
+        deleteMessage:
+            "Desapareixerà de la barra lateral de tots els membres i de totes les converses que el mostren.",
+        deleteTitle: "Vols eliminar «{name}»?",
+    },
+    channelReplies: {
+        earlierMessage: "Missatge anterior",
+        deletedMessage: "Missatge eliminat",
+        attachment: "Fitxer adjunt",
+        card: "Targeta",
+    },
 });

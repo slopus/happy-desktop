@@ -1114,4 +1114,17 @@ export default translation<"zh-Hant", typeof en>()({
         voice: "語音通話",
         genuiFormsPreview: "GenUI 表單預覽",
     },
+    newTabSend: {
+        openFailed: "無法開啟對話。請再試一次。",
+        gone: "該對話已不存在。",
+        nothingToSend: "沒有可傳送的內容。",
+        pickChannel: "請選擇一個頻道。",
+        pickSomeone: "請選擇收件人。",
+        messagingUnavailable: "此伺服器不支援訊息功能。",
+        notSent: "訊息未傳送。請再試一次。",
+    },
+    messagingAgent: {
+        yourAgent: "你的代理程式",
+        someone: "某人",
+    },
 });
