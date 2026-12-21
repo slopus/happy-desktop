@@ -307,14 +307,18 @@ export function appCloudDiscovered(
                 kind: "connect",
                 os: computer.os,
                 ...(computer.progress.kind === "failed" ? { error: computer.progress.reason } : {}),
-                onConnect: () => {
-                    // Kept until this computer has joined, then sent.
-                    store.searchStart(source);
-                    computer.connect();
-                },
+                // Only connects it: the card itself asks for the first look, once
+                // this computer is connected and the card is still on screen.
+                onConnect: computer.connect,
             },
         };
-    if (computer && !snapshot.computerId)
+    // No look is asked for before it is connected: the server would keep it and
+    // run it on connecting, even with the card gone.
+    if (
+        computer &&
+        (!snapshot.computerId ||
+            (computer.progress.kind !== "connected" && snapshot.status === "none"))
+    )
         return { rows, discover: { kind: "searching", waiting: true } };
     if (source === "onboarding" && !snapshot.sending) {
         if (

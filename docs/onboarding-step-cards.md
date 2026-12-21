@@ -144,7 +144,9 @@ The AI card looks for sign-ins on this computer, which only works once it is
 one of the server's computers. The server may count "Pair your computer" done
 as soon as the app signs in, before anything is paired, so the card never
 waits for a computer nothing is connecting: while this one is not paired it
-offers "Use this Mac" in the primary's box, which pairs it and then looks. A
+offers "Use this Mac" in the primary's box, which only pairs it. The first look
+is the open card's own, asked for once this computer is connected: connecting
+a computer never starts one, and a card that is gone asks for none. A
 pairing that failed says why, with "Try again". Each row's own sign-in stays.
 
 ### What a finished card remembers
