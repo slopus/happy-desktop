@@ -1,0 +1,159 @@
+/*
+ * C-413 CloudOnboardingChatChoices — what the agent offers to tap, in the
+ * onboarding chat's lane: picture tiles, then pills, then Continue for a
+ * choice of several. On the 4px grid:
+ *
+ *   tile       120 x 148   5 padding + 1 edge, picture 108, 6 gap, label 22
+ *   tiles      148 high, 16 apart, wrapping
+ *   gap        12 between tiles, pills and Continue
+ *   continue   240 x 44
+ *
+ * A tile is the theme picker's tile (`cloud-onboarding-chat-themes.css`),
+ * square: the chat's own surface, its ring drawn outside the box.
+ */
+
+.happy-chat-choices {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-chat-choices__tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    min-width: 0;
+}
+
+.happy-chat-choices__tile {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 120px;
+    flex-direction: column;
+    gap: 6px;
+    height: 148px;
+    margin: 0;
+    padding: 5px;
+    border: 1px solid var(--onboarding-panel-edge);
+    border-radius: 16px;
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    color: var(--onboarding-foreground);
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.happy-chat-choices__tile:hover:not([data-chosen]) {
+    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
+}
+
+.happy-chat-choices__tile[data-chosen] {
+    border-color: var(--onboarding-tag);
+    box-shadow:
+        0 0 0 1px var(--onboarding-tag),
+        0 8px 24px -16px var(--onboarding-panel-shadow);
+}
+
+.happy-chat-choices__tile:focus-visible {
+    outline: 2px solid var(--onboarding-tag);
+    outline-offset: 3px;
+}
+
+.happy-chat-choices__picture {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 108px;
+    overflow: hidden;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
+}
+
+.happy-chat-choices__picture > .happy-media-image-tile {
+    border-radius: 10px;
+}
+
+.happy-chat-choices__missing {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
+    color: var(--onboarding-muted);
+}
+
+/* The tick of a choice of several: a 20px disc in the picture's corner. */
+.happy-chat-choices__tick {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--onboarding-panel);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--onboarding-panel) 70%, transparent);
+    color: var(--onboarding-tag-label);
+}
+
+.happy-chat-choices__tile[data-chosen] .happy-chat-choices__tick {
+    background: var(--onboarding-tag);
+}
+
+.happy-chat-choices__label {
+    display: flex;
+    flex: 0 0 22px;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A pill of a choice of several: its tick and its words on one line. */
+.happy-chat-choices[data-multiple] .happy-cloud-chat__option .happy-button__label {
+    display: flex;
+    align-items: center;
+}
+
+/* A pill's tick keeps one box ticked or not, so no word moves. */
+.happy-chat-choices__check {
+    display: flex;
+    flex: 0 0 18px;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    margin-right: 6px;
+    color: color-mix(in srgb, var(--onboarding-foreground) 45%, transparent);
+}
+
+.happy-cloud-chat__option.happy-button[data-chosen] {
+    border-color: var(--onboarding-tag);
+}
+
+.happy-cloud-chat__option.happy-button[data-chosen] .happy-chat-choices__check {
+    color: var(--onboarding-tag);
+}
+
+.happy-chat-choices__continue.happy-button {
+    flex: none;
+    border-color: transparent;
+    background: var(--onboarding-tag);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    color: var(--onboarding-tag-label);
+}
+
+.happy-chat-choices__continue.happy-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
+}

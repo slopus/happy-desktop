@@ -51,5 +51,11 @@ function pendingRead(value: unknown): HappyCloudOnboardingChatPending | undefine
     let read: HappyCloudOnboardingChatContent | undefined;
     if (typeof content?.text === "string") read = { text: content.text };
     else if (typeof content?.optionId === "string") read = { optionId: content.optionId };
+    else if (
+        Array.isArray(content?.optionIds) &&
+        content.optionIds.length > 0 &&
+        content.optionIds.every((id) => typeof id === "string")
+    )
+        read = { optionIds: content.optionIds as string[] };
     return read ? { replyTo: entry.replyTo, content: read, text: entry.text } : undefined;
 }

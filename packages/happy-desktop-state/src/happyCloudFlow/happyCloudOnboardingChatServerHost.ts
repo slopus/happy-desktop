@@ -12,6 +12,8 @@ import { t } from "happy-desktop-i18n";
 
 /** How long a chat call may take, past a read's own long poll. */
 const CALL_TIMEOUT_MS = 10_000;
+/** How long one picture's bytes may take. */
+const MEDIA_TIMEOUT_MS = 30_000;
 
 /**
  * The onboarding chat on its server's own API (`/v0/onboarding/chat`), with
@@ -46,6 +48,28 @@ export function happyCloudOnboardingChatServerHostCreate(
         }
     };
     return {
+        picks: (picks) =>
+            send(
+                "POST",
+                "v0/onboarding/chat/messages",
+                {
+                    reply_to: picks.replyTo,
+                    option_ids: picks.optionIds,
+                    ...(picks.after === undefined ? {} : { after: picks.after }),
+                },
+                CALL_TIMEOUT_MS,
+            ),
+        async media(_serverId, digest) {
+            // The bytes, not JSON: `request` answers a Blob for any other `accept`.
+            const answer = await request(
+                "GET",
+                `v0/onboarding/chat/media/${encodeURIComponent(digest)}`,
+                undefined,
+                { accept: "*/*" },
+                AbortSignal.timeout(MEDIA_TIMEOUT_MS),
+            ).catch(() => undefined);
+            return answer instanceof Blob ? answer : undefined;
+        },
         call(call: HappyCloudOnboardingChatCall) {
             switch (call.kind) {
                 case "create":

@@ -2,18 +2,24 @@ import type { ReactNode } from "react";
 import {
     happyCloudOnboardingChatCards,
     type AppearanceStore,
+    type HappyCloudOnboardingChatAttachment,
     type HappyCloudOnboardingChatCard,
+    type HappyCloudOnboardingChatImage,
     type HappyCloudOnboardingChatSnapshot,
     type HappyCloudOnboardingChatStore,
     type HappyCloudOnboardingChatTheme,
 } from "happy-desktop-state";
 import {
     themeCrossfade,
+    type BrowserContentRenderer,
+    type CloudOnboardingChatAttachment,
+    type CloudOnboardingChatImage,
     type CloudOnboardingChatProps,
     type CloudOnboardingChatStepKind,
     type CloudOnboardingChatStepProps,
     type ThemeMode,
 } from "happy-desktop-ui";
+import { fileDownload } from "../fileDownload";
 
 /**
  * Happy Cloud's onboarding chat as its screen draws it, the same wherever it
@@ -65,6 +71,33 @@ function appCloudOnboardingChatStep(
     };
 }
 
+/**
+ * One picture as the chat draws it: an address as it is, the chat's own
+ * media once this window has read it, with the size the server gave.
+ */
+function appCloudOnboardingChatImage(
+    image: HappyCloudOnboardingChatImage,
+    chat: HappyCloudOnboardingChatSnapshot,
+): CloudOnboardingChatImage {
+    if ("url" in image) return { url: image.url };
+    const read = chat.media.get(image.media);
+    return {
+        ...(read?.state === "ready" ? { url: read.url } : {}),
+        ...(image.width !== undefined && image.height !== undefined
+            ? { width: image.width, height: image.height }
+            : {}),
+    };
+}
+
+function appCloudOnboardingChatAttachment(
+    attachment: HappyCloudOnboardingChatAttachment,
+    chat: HappyCloudOnboardingChatSnapshot,
+): CloudOnboardingChatAttachment {
+    if (attachment.kind !== "image") return attachment;
+    const { kind: _kind, ...image } = attachment;
+    return { kind: "image", image: appCloudOnboardingChatImage(image, chat) };
+}
+
 /** The onboarding chat's snapshot as its screen draws it, with the store's actions. */
 export function appCloudOnboardingChatProps(
     store: HappyCloudOnboardingChatStore,
@@ -79,6 +112,8 @@ export function appCloudOnboardingChatProps(
         /** Keeps a picked look as the person's theme on the chat's server. */
         keep(mode: ThemeMode): void;
     },
+    /** The app's browser, for the sheet a message's link or file opens in. */
+    browserContent?: BrowserContentRenderer,
 ): AppCloudOnboardingChatProps {
     const over = chat.completing || chat.completed !== undefined;
     const cards = happyCloudOnboardingChatCards(chat);
@@ -110,6 +145,13 @@ export function appCloudOnboardingChatProps(
                         role: item.role,
                         text: item.text,
                         ...(card ? { step: appCloudOnboardingChatStep(card, stepLive) } : {}),
+                        ...(item.attachments
+                            ? {
+                                  attachments: item.attachments.map((attachment) =>
+                                      appCloudOnboardingChatAttachment(attachment, chat),
+                                  ),
+                              }
+                            : {}),
                     },
                 ];
             }),
@@ -131,7 +173,17 @@ export function appCloudOnboardingChatProps(
             (!chat.loaded || chat.status === "working" || pending !== undefined),
         input:
             chat.input.kind === "options"
-                ? { kind: "options", options: chat.input.options }
+                ? {
+                      kind: "options",
+                      options: chat.input.options.map((option) => ({
+                          id: option.id,
+                          label: option.label,
+                          ...(option.image
+                              ? { image: appCloudOnboardingChatImage(option.image, chat) }
+                              : {}),
+                      })),
+                      ...(chat.input.multiple ? { multiple: true, picked: chat.picked } : {}),
+                  }
                 : chat.input.kind === "theme" && theme
                   ? appCloudOnboardingChatThemes(chat.input.themes, theme.appearance)
                   : { kind: "none" },
@@ -153,6 +205,10 @@ export function appCloudOnboardingChatProps(
         onTextChange: store.textUpdate,
         onTextSubmit: store.textSubmit,
         onOptionPick: store.optionPick,
+        onOptionToggle: store.optionToggle,
+        onOptionsSubmit: store.optionsSubmit,
+        ...(browserContent ? { browserContent } : {}),
+        onMediaDownload: (url, name) => fileDownload(name, { type: "url", url }),
         ...(theme
             ? {
                   // The window shows the look as the choice moves; nothing is kept yet.

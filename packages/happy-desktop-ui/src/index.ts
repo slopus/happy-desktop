@@ -930,6 +930,17 @@ export {
     type CloudOnboardingChatOption,
     type CloudOnboardingChatProps,
 } from "./CloudOnboardingChat";
+export {
+    CloudOnboardingChatAttachments,
+    CloudOnboardingChatPageSheet,
+    type CloudOnboardingChatAttachment,
+    type CloudOnboardingChatImage,
+    type CloudOnboardingChatPage,
+} from "./CloudOnboardingChatAttachments";
+export {
+    CloudOnboardingChatChoices,
+    type CloudOnboardingChatChoicesProps,
+} from "./CloudOnboardingChatChoices";
 export { themeCrossfade, windowCrossfade } from "./themeCrossfade";
 export {
     CloudOnboardingChatStep,
