@@ -159,3 +159,43 @@ it("rejects missing quotes, released identities and cross-server actions", async
     expect(put).not.toHaveBeenCalled();
     close();
 });
+
+it("opens Stripe again while its page is open, and forgets the page once the reader is back", async () => {
+    const opened: string[] = [];
+    let syncs = 0;
+    const request: HappyCloudRequest = async (method, path) => {
+        if (path === "v0/permissions") return { granted: ["payments.manage"] };
+        if (path === "v0/payments") return { enabled: true, currency: "usd" };
+        if (path.startsWith("v0/payments/ledger?")) return { entries: [] };
+        if (path === "v0/members") return { members: [] };
+        if (path === "v0/payments/setup")
+            return { url: `https://checkout.stripe.com/s${String(opened.length)}` };
+        if (path === "v0/payments/sync") {
+            syncs += 1;
+            return {};
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+    };
+    const store = happyAgentPaymentsStoreCreate({ request });
+    const close = store.subscribe(() => undefined);
+    await vi.waitFor(() => expect(store.get().available).toBe(true));
+    const target = { opens: "outside" as const, open: (url: string) => opened.push(url) };
+
+    // Nothing open: coming back does nothing.
+    store.openedReturn();
+    expect(syncs).toBe(0);
+
+    store.methodSetup(target);
+    await vi.waitFor(() => expect(store.get().opened).toBe("setup"));
+    // The page closed unfinished: pressing again opens it again.
+    store.methodSetup(target);
+    await vi.waitFor(() => expect(opened).toHaveLength(2));
+    expect(store.get().opened).toBe("setup");
+
+    // Back in the window: Stripe is read again, then the page is forgotten.
+    store.openedReturn();
+    await vi.waitFor(() => expect(store.get().opened).toBeUndefined());
+    expect(syncs).toBe(1);
+    expect(store.get().redirecting).toBeUndefined();
+    close();
+});
