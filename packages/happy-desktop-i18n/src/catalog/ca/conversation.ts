@@ -17,8 +17,16 @@ export default translation<"ca", typeof en>()({
         openNamed: "Obre «{name}»",
     },
     activityGroups: {
-        open: "Obertes: {count}",
-        finished: "Acabades: {count}",
+        open: plural({
+            one: "Obertes: {count}",
+            many: "Obertes: {count}",
+            other: "Obertes: {count}",
+        }),
+        finished: plural({
+            one: "Acabades: {count}",
+            many: "Acabades: {count}",
+            other: "Acabades: {count}",
+        }),
         finishedMore: "Acabades: {count}+",
         thisAgent: "Aquest agent",
         subagents: "Subagents",
@@ -889,8 +897,16 @@ export default translation<"ca", typeof en>()({
         pickOne: "Tria'n una",
         pickAtLeast: "Mínim d'opcions: {count}",
         pickAtMost: "Màxim d'opcions: {count}",
-        minCharacters: "Mínim de caràcters: {count}",
-        maxCharacters: "Màxim de caràcters: {count}",
+        minCharacters: plural({
+            one: "Mínim de caràcters: {count}",
+            many: "Mínim de caràcters: {count}",
+            other: "Mínim de caràcters: {count}",
+        }),
+        maxCharacters: plural({
+            one: "Màxim de caràcters: {count}",
+            many: "Màxim de caràcters: {count}",
+            other: "Màxim de caràcters: {count}",
+        }),
         email: "Introdueix una adreça electrònica",
         webAddress: "Introdueix una adreça web",
         number: "Introdueix un número",
@@ -1403,8 +1419,16 @@ export default translation<"ca", typeof en>()({
         seconds: "{seconds}\u00a0s",
         minutesSeconds: "{minutes}\u00a0min\u00a0{seconds}\u00a0s",
         hoursMinutes: "{hours}\u00a0h\u00a0{minutes}\u00a0min",
-        usedTokens: "Ha fet servir {count} tokens",
-        finalContext: "Context final: {count} tokens",
+        usedTokens: plural({
+            one: "Ha fet servir {count} token",
+            many: "Ha fet servir {count} de tokens",
+            other: "Ha fet servir {count} tokens",
+        }),
+        finalContext: plural({
+            one: "Context final: {count} token",
+            many: "Context final: {count} de tokens",
+            other: "Context final: {count} tokens",
+        }),
         verb: select("reason", {
             steering: "Redirigit",
             compaction: "Ha treballat",

@@ -17,8 +17,8 @@ export default translation<"de", typeof en>()({
         openNamed: "{name} öffnen",
     },
     activityGroups: {
-        open: "{count} offen",
-        finished: "{count} abgeschlossen",
+        open: plural({ one: "{count} offen", other: "{count} offen" }),
+        finished: plural({ one: "{count} abgeschlossen", other: "{count} abgeschlossen" }),
         finishedMore: "{count}+ abgeschlossen",
         thisAgent: "Dieser Agent",
         subagents: "Subagenten",
@@ -835,8 +835,14 @@ export default translation<"de", typeof en>()({
         pickOne: "Wähle eine Option",
         pickAtLeast: "Wähle mindestens {count}",
         pickAtMost: "Wähle höchstens {count}",
-        minCharacters: "Mindestens {count} Zeichen",
-        maxCharacters: "Höchstens {count} Zeichen",
+        minCharacters: plural({
+            one: "Mindestens {count} Zeichen",
+            other: "Mindestens {count} Zeichen",
+        }),
+        maxCharacters: plural({
+            one: "Höchstens {count} Zeichen",
+            other: "Höchstens {count} Zeichen",
+        }),
         email: "Gib eine E-Mail-Adresse ein",
         webAddress: "Gib eine Webadresse ein",
         number: "Gib eine Zahl ein",
@@ -1318,8 +1324,11 @@ export default translation<"de", typeof en>()({
         seconds: "{seconds}\u00a0s",
         minutesSeconds: "{minutes}\u00a0min\u00a0{seconds}\u00a0s",
         hoursMinutes: "{hours}\u00a0h\u00a0{minutes}\u00a0min",
-        usedTokens: "{count} Tokens genutzt",
-        finalContext: "Endkontext: {count} Tokens",
+        usedTokens: plural({ one: "{count} Token genutzt", other: "{count} Tokens genutzt" }),
+        finalContext: plural({
+            one: "Endkontext: {count} Token",
+            other: "Endkontext: {count} Tokens",
+        }),
         verb: select("reason", {
             steering: "Umgelenkt",
             compaction: "Gearbeitet",

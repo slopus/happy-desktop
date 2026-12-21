@@ -50,7 +50,7 @@ export default translation<"ca", typeof en>()({
     happyLinkNotice: {
         ok: "D'acord",
         unknownServerTitle: "Servidor no connectat",
-        unknownServerBody: "Aquest enllaç és d'un servidor de Happy al qual no estàs connectat.",
+        unknownServerBody: "Aquest enllaç és d'un servidor de Happy amb el qual no tens connexió.",
         failedTitle: "No s'ha pogut obrir l'enllaç",
         unreachableBody:
             "Happy no s'ha pogut connectar a {server}. Comprova la connexió a internet i torna-ho a provar.",
