@@ -34,6 +34,11 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     sidebar?: ReactNode;
     style?: CSSProperties;
     titleBar?: ReactNode;
+    /**
+     * Names what the whole window shows, centred in a band of its own over the
+     * workspace. For a window with no sidebar to say it; `titleBar` replaces it.
+     */
+    windowTitle?: string;
     /** Enables native macOS traffic-light spacing and draggable desktop header chrome. */
     windowControls?: boolean;
     /**
@@ -282,6 +287,7 @@ export function AppShell(props: AppShellProps) {
         "sidebar",
         "style",
         "titleBar",
+        "windowTitle",
         "windowControls",
         "windowFullScreen",
         "windowTrafficLights",
@@ -589,6 +595,7 @@ export function AppShell(props: AppShellProps) {
         </div>
     ) : null;
     const sidebarEdge = sidebarHidden ? 0 : clamp(sidebarWidth, sidebarMin, sidebarMax);
+    const windowTitle = local.titleBar ? undefined : local.windowTitle;
     const mainStyle: CSSProperties = {
         minWidth: `${sidebarLayoutMin + WORKSPACE_MIN_WIDTH}px`,
         // The sidebar's width, for a split in the workspace whose side pane is
@@ -615,6 +622,7 @@ export function AppShell(props: AppShellProps) {
                 data-sidebar-collapsed-layout={local.sidebarCollapsedLayout}
                 data-sidebar-travel={sidebarTravel ? "" : undefined}
                 data-window-controls={local.windowControls ? "" : undefined}
+                data-window-title={windowTitle === undefined ? undefined : ""}
                 data-window-full-screen={local.windowFullScreen ? "" : undefined}
                 data-window-traffic-lights={
                     local.windowControls &&
@@ -662,13 +670,29 @@ export function AppShell(props: AppShellProps) {
                         />
                     </div>
                 ) : null}
-                {local.windowControls && !local.sidebar && !local.titleBar ? (
+                {local.windowControls &&
+                !local.sidebar &&
+                !local.titleBar &&
+                windowTitle === undefined ? (
                     <div
                         aria-hidden="true"
                         className="happy-desktop-app-shell__standalone-title-bar"
                         data-happy-desktop-ui="app-shell-standalone-title-bar"
                     />
                 ) : null}
+                {windowTitle === undefined ? null : (
+                    <div
+                        className="happy-desktop-app-shell__window-title"
+                        data-happy-desktop-ui="app-shell-window-title"
+                    >
+                        <span
+                            className="happy-desktop-app-shell__window-title-text"
+                            data-happy-desktop-ui="app-shell-window-title-text"
+                        >
+                            {windowTitle}
+                        </span>
+                    </div>
+                )}
                 {local.titleBar ? (
                     <div
                         className="happy-desktop-app-shell__title-bar"

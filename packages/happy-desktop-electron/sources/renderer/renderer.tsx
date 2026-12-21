@@ -52,6 +52,7 @@ import {
     type AppHappyAgentUpdate,
     type AppHappyAgentDebugStore,
     type AppHappyAgentProfilerStore,
+    type HappyAgentChatWindow,
     type HappyAgentRouter,
     type CallMicrophoneAccess,
     viewersActivityCreate,
@@ -307,6 +308,8 @@ import {
     desktopAgentOutageStoreCreate,
     type DesktopAgentBrokenStore,
 } from "./desktopAgentBroken";
+import { desktopChatWindowCreate, desktopChatWindowPathRead } from "./desktopChatWindow";
+import { desktopMainWindowTargetsFollow } from "./desktopMainWindowTargets";
 import {
     DesktopMediaPreviewWindow,
     desktopMediaPreviewEscapeBind,
@@ -352,6 +355,17 @@ function desktopBugReportHost(bridge: HappyDesktopBridge): {
     return {
         desktopVersion: __HAPPY_RENDERER_VERSION__,
         os: osVersion ? `${os} ${osVersion}` : os,
+    };
+}
+
+/** Opens a conversation in a window of its own, in a shell that has such windows. */
+function desktopChatWindowOpen(bridge: HappyDesktopBridge): ((path: string) => void) | undefined {
+    const open = bridge.chatWindowOpen;
+    if (!open) return undefined;
+    return (path) => {
+        void open(path).catch((error: unknown) => {
+            console.error("Could not open the chat in its own window.", error);
+        });
     };
 }
 
@@ -704,13 +718,15 @@ function HappyAgentBoundary(props: {
     artifactPage?: HtmlPreviewRenderer;
     mediaWindow?: MediaWindowOpener;
     experiments: ExperimentsStore;
-    projectsVisibility: ProjectsVisibilityStore;
-    statusBar: StatusBarStore;
+    projectsVisibility?: ProjectsVisibilityStore;
+    statusBar?: StatusBarStore;
     notifications: DesktopNotificationsStore;
-    keepAwake: KeepAwakeStore;
+    keepAwake?: KeepAwakeStore;
     platform: "desktop" | "web";
-    gptLive: GptLiveStore;
-    usageAnalytics: UsageAnalyticsStore;
+    gptLive?: GptLiveStore;
+    usageAnalytics?: UsageAnalyticsStore;
+    /** Set where the window shows one conversation; those above are the main window's. */
+    chatWindow?: HappyAgentChatWindow;
     router: HappyAgentRouter;
     navigationOrder: HappyAgentNavigationOrderStore;
     sidebarCollapse: HappyAgentSidebarCollapseStore;
@@ -720,7 +736,7 @@ function HappyAgentBoundary(props: {
     settings: HappyAgentSettingsStore;
     titleShimmer: TitleShimmerStore;
     update?: WorkspaceUpdate;
-    appVersions: AppHappyAgentAppVersions;
+    appVersions?: AppHappyAgentAppVersions;
     windowState: HappyAgentWindowStore;
     /** News on the sidebar footer's row, such as a server let off Happy Cloud's waitlist. */
     sidebarAnnouncement?: AppSidebarAnnouncementStore;
@@ -728,6 +744,7 @@ function HappyAgentBoundary(props: {
     const update = props.update;
     const callMicrophone =
         props.platform === "desktop" ? desktopCallMicrophone(props.bridge) : undefined;
+    const chatWindowOpen = props.chatWindow ? undefined : desktopChatWindowOpen(props.bridge);
     return (
         <RouterProvider
             context={{
@@ -790,6 +807,8 @@ function HappyAgentBoundary(props: {
                 attention: props.attention,
                 platform: props.platform,
                 happyAgents: props.happyAgents,
+                ...(props.chatWindow ? { chatWindow: props.chatWindow } : {}),
+                ...(chatWindowOpen ? { chatWindowOpen } : {}),
                 settings: props.settings,
                 titleShimmer: props.titleShimmer,
                 windowState: props.windowState,
@@ -2437,6 +2456,54 @@ const mediaPreviewBridge =
     new URLSearchParams(location.search).get(mediaPreviewView.key) === mediaPreviewView.value
         ? window.happyMediaPreview
         : undefined;
+/* The conversation this window shows alone. It is this same document with the
+   whole bridge, so a shell that cannot send anything on to its main window is
+   never asked for one. */
+const chatWindowPath = desktopChatWindowPathRead(location.search);
+/** Keys pressed in a page the window embeds, which the window never sees itself. */
+const desktopGuestKeysFollow = (desktopBridge: HappyDesktopBridge): void => {
+    const guestKeyUnsubscribe = desktopBridge.guestKeySubscribe((input: DesktopGuestKeyEvent) => {
+        const event = new KeyboardEvent(input.type, {
+            altKey: input.altKey,
+            bubbles: true,
+            cancelable: true,
+            code: input.code,
+            ctrlKey: input.ctrlKey,
+            isComposing: input.isComposing,
+            key: input.key,
+            location: input.location,
+            metaKey: input.metaKey,
+            repeat: input.repeat,
+            shiftKey: input.shiftKey,
+        });
+        // Back and Forward are the menu's in the window itself, and main keeps
+        // a guest's from reaching the menu, so they are walked here.
+        if (commandShortcutMatches(event, HISTORY_BACK_SHORTCUT)) desktopNavigationStep("back");
+        else if (commandShortcutMatches(event, HISTORY_FORWARD_SHORTCUT))
+            desktopNavigationStep("forward");
+        else window.dispatchEvent(event);
+    });
+    window.addEventListener("unload", guestKeyUnsubscribe, { once: true });
+};
+/** Steps the shell asks for, by its menu, a swipe, or a mouse's side buttons. */
+const desktopNavigationStepsFollow = (desktopBridge: HappyDesktopBridge): (() => void) => {
+    const stepUnsubscribe = desktopBridge.navigationStepSubscribe((step) =>
+        desktopNavigationStep(step.direction),
+    );
+    // Chromium acts on macOS side buttons after mouseup, before auxclick is
+    // guaranteed to arrive. Claim them in capture so only our stack moves.
+    const sideButtonWalk = (event: MouseEvent): void => {
+        if (event.button !== 3 && event.button !== 4) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        desktopNavigationStep(event.button === 3 ? "back" : "forward");
+    };
+    window.addEventListener("mouseup", sideButtonWalk, { capture: true });
+    return () => {
+        stepUnsubscribe();
+        window.removeEventListener("mouseup", sideButtonWalk, { capture: true });
+    };
+};
 if (cloudWebJoinOpened) {
     root.render(
         <DesktopAppearance appearance={appearanceStoreCreate()}>
@@ -2463,30 +2530,112 @@ if (cloudWebJoinOpened) {
             <DesktopMediaPreviewWindow store={desktopMediaPreviewStoreCreate(previewBridge)} />
         </DesktopAppearance>,
     );
+} else if (chatWindowPath !== undefined && bridge?.mainWindowOpen) {
+    const desktopBridge = bridge;
+    // Its name until the conversation's own is read.
+    document.title = "Happy";
+    desktopGuestKeysFollow(desktopBridge);
+    let latestConfig: DesktopConfig | undefined;
+    let configReceive: ((config: DesktopConfig) => void) | undefined;
+    // Subscribe before the initial read, as the main window does.
+    desktopBridge.desktopConfigSubscribe?.((config) => {
+        latestConfig = config;
+        configReceive?.(config);
+    });
+    void desktopBridge.desktopConfigGet().then(
+        (initial) => {
+            const chat = desktopChatWindowCreate(
+                desktopBridge,
+                latestConfig ?? initial,
+                chatWindowPath,
+            );
+            if (!chat) {
+                window.close();
+                return;
+            }
+            configReceive = chat.configReceive;
+            desktopNavigationStep = chat.navigationStep;
+            const stepsUnfollow = desktopNavigationStepsFollow(desktopBridge);
+            window.addEventListener(
+                "unload",
+                () => {
+                    stepsUnfollow();
+                    // Nothing on screen reads a store that is gone.
+                    root.unmount();
+                    chat.dispose();
+                },
+                { once: true },
+            );
+            const windowFailed = (error: Error): ReactNode => (
+                <ViewErrorFallback
+                    data-testid="happy-window-failed"
+                    error={error}
+                    onReload={() => window.location.reload()}
+                    title={t().desktop.window.happyStoppedWorking}
+                    windowDragRegion
+                />
+            );
+            const reset = chat.ui.directory.happyAgentReset;
+            root.render(
+                <RenderErrorBoundary
+                    fallback={(error) => (
+                        <ThemeScope mode="system">{windowFailed(error)}</ThemeScope>
+                    )}
+                >
+                    <DesktopAppearance appearance={chat.appearance} powerSaving={chat.powerSaving}>
+                        <DesktopZoomIndicator />
+                        <CodeHighlightWorkers>
+                            <DesktopWindowZoom reported>
+                                <HappyAgentConnectionBoundary
+                                    {...(reset ? { onReset: () => reset(chat.happyAgentId) } : {})}
+                                    windowDragRegion
+                                >
+                                    <HappyAgentBoundary
+                                        appearance={chat.appearance}
+                                        attention={chat.attention}
+                                        artifactPage={desktopArtifactPageRender}
+                                        bridge={desktopBridge}
+                                        browserContent={(props) => (
+                                            <DesktopBrowserView
+                                                {...props}
+                                                appLinkTake={chat.appLinkTake}
+                                            />
+                                        )}
+                                        chatWindow={chat.chatWindow}
+                                        commandPalette={chat.ui.commandPalette}
+                                        // This computer's own setup is the main window's.
+                                        connectionOnboarding={
+                                            chat.happyAgentId !== LOCAL_HAPPY_AGENT_ID
+                                        }
+                                        experiments={chat.experiments}
+                                        happyAgents={chat.ui.directory}
+                                        htmlPreview={desktopHtmlPreviewRender}
+                                        mediaWindow={desktopMediaWindowOpen(desktopBridge)}
+                                        navigationOrder={chat.ui.navigationOrder}
+                                        notifications={chat.notifications}
+                                        platform="desktop"
+                                        router={chat.ui.router}
+                                        settings={chat.ui.settings}
+                                        sidebarCollapse={chat.ui.sidebarCollapse}
+                                        sidebarVisibility={chat.ui.sidebarVisibility}
+                                        titleShimmer={chat.titleShimmer}
+                                        windowState={chat.windowState}
+                                    />
+                                </HappyAgentConnectionBoundary>
+                            </DesktopWindowZoom>
+                        </CodeHighlightWorkers>
+                    </DesktopAppearance>
+                </RenderErrorBoundary>,
+            );
+        },
+        (error: unknown) => {
+            console.error("Could not read desktop preferences.", error);
+            window.close();
+        },
+    );
 } else if (bridge) {
     const desktopBridge = bridge;
-    const guestKeyUnsubscribe = desktopBridge.guestKeySubscribe((input: DesktopGuestKeyEvent) => {
-        const event = new KeyboardEvent(input.type, {
-            altKey: input.altKey,
-            bubbles: true,
-            cancelable: true,
-            code: input.code,
-            ctrlKey: input.ctrlKey,
-            isComposing: input.isComposing,
-            key: input.key,
-            location: input.location,
-            metaKey: input.metaKey,
-            repeat: input.repeat,
-            shiftKey: input.shiftKey,
-        });
-        // Back and Forward are the menu's in the window itself, and main keeps
-        // a guest's from reaching the menu, so they are walked here.
-        if (commandShortcutMatches(event, HISTORY_BACK_SHORTCUT)) desktopNavigationStep("back");
-        else if (commandShortcutMatches(event, HISTORY_FORWARD_SHORTCUT))
-            desktopNavigationStep("forward");
-        else window.dispatchEvent(event);
-    });
-    window.addEventListener("unload", guestKeyUnsubscribe, { once: true });
+    desktopGuestKeysFollow(desktopBridge);
     /** Window-owned stores shared by every independently retained connection UI. */
     interface DesktopShellStores {
         readonly appearance: AppearanceStore;
@@ -2532,21 +2681,7 @@ if (cloudWebJoinOpened) {
             if (step === "back") history.back();
             else history.forward();
         };
-        appDisposers.push(
-            desktopBridge.navigationStepSubscribe((step) => desktopNavigationStep(step.direction)),
-        );
-        // Chromium acts on macOS side buttons after mouseup, before auxclick is
-        // guaranteed to arrive. Claim them in capture so only our stack moves.
-        const sideButtonWalk = (event: MouseEvent): void => {
-            if (event.button !== 3 && event.button !== 4) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            desktopNavigationStep(event.button === 3 ? "back" : "forward");
-        };
-        window.addEventListener("mouseup", sideButtonWalk, { capture: true });
-        appDisposers.push(() =>
-            window.removeEventListener("mouseup", sideButtonWalk, { capture: true }),
-        );
+        appDisposers.push(desktopNavigationStepsFollow(desktopBridge));
         // Appearance, title motion, and model choices share one durable desktop
         // document. The adapter keeps its current value synchronous so writes
         // from any product store preserve changes already made by the others.
@@ -3504,6 +3639,34 @@ if (cloudWebJoinOpened) {
         if (happyLinksReceived) appDisposers.push(happyLinksReceived);
         // A link that opened Happy waited in the shell for this window.
         void happyLinksTake().catch(() => undefined);
+        // What a chat window leads to that is not its conversation opens here.
+        appDisposers.push(
+            desktopMainWindowTargetsFollow(desktopBridge, {
+                subscribe: happyAgents.subscribe,
+                open(target) {
+                    if (target.kind === "external") {
+                        externalLinkReceive(target.url);
+                        return true;
+                    }
+                    const { connectionId } = target;
+                    const router = connectionUis.get(connectionId)?.router;
+                    if (!router) return false;
+                    if (target.kind === "route") {
+                        happyAgents.happyAgentActivate(connectionId);
+                        if (router.history.location.pathname !== target.path)
+                            router.history.push(target.path);
+                        return true;
+                    }
+                    const entry = happyAgents
+                        .get()
+                        .happyAgents.find((candidate) => candidate.id === connectionId);
+                    if (entry?.session === undefined) return false;
+                    happyAgents.happyAgentActivate(connectionId);
+                    happyAgentRouterHappyLinkOpen(router, target.url, connectionId);
+                    return true;
+                },
+            }),
+        );
         let materialized = "";
         appDisposers.push(
             happyAgents.subscribe(() => {

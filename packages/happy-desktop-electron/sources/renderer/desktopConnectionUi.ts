@@ -40,6 +40,8 @@ export function desktopConnectionUiCreate(input: {
     readonly preferences: HappyAgentModelPreferencePersistence;
     /** The window's own fold of its left side, shared by every connection. */
     readonly sidebarVisibility: HappyAgentSidebarVisibilityStore;
+    /** Navigates a window that remembers no places of its own, such as a chat window. */
+    readonly router?: HappyAgentRouter;
     readonly main?: Omit<DesktopConnectionUi, "directory" | "dispose" | "sidebarVisibility"> & {
         readonly modelPreferencesChanged: (document: HappyAgentModelPreferenceDocument) => void;
     };
@@ -48,6 +50,7 @@ export function desktopConnectionUiCreate(input: {
     const key = `happy.connection-history.v1:${id}`;
     const history =
         input.main?.router.history ??
+        input.router?.history ??
         happyAgentHistoryCreate({
             browser: false,
             persistence: {
@@ -68,7 +71,7 @@ export function desktopConnectionUiCreate(input: {
                 },
             },
         });
-    const router = input.main?.router ?? happyAgentRouterCreate(history);
+    const router = input.main?.router ?? input.router ?? happyAgentRouterCreate(history);
     let entry = input.directory.get().happyAgents.find((item) => item.id === id);
     let snapshot: HappyAgentDirectorySnapshot = {
         activeHappyAgentId: id,

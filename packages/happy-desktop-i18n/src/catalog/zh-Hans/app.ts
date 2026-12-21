@@ -304,6 +304,7 @@ export default translation<"zh-Hans", typeof en>()({
         archiveProject: "归档项目",
         unmuteBot: "取消静音机器人",
         muteBot: "静音机器人",
+        openInNewWindow: "在新窗口中打开",
         copyLinkTo: select("noun", {
             task: "拷贝任务链接",
             bot: "拷贝机器人链接",

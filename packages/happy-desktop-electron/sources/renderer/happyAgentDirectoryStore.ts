@@ -48,6 +48,7 @@ import type {
     HappyAgentTaskRepositoriesSnapshot,
     HappyAgentSessionLocation,
     HappyAgentViewersActivity,
+    HappyAgentWorkspaceMemoryPersistence,
     TerminalColorScheme,
 } from "happy-desktop-state";
 import type { HappyDesktopBridge } from "../shared/desktopContract";
@@ -440,6 +441,16 @@ export interface HappyAgentDirectoryWaitlist {
 }
 
 export interface HappyAgentDirectoryDeps {
+    /**
+     * Set by a window that shows one conversation: the one connection it opens,
+     * beside this computer's own, which lists it. It is selected here alone,
+     * and stays listed while the window is up: when it is gone from the app,
+     * that is the app's to say.
+     */
+    readonly only?: {
+        readonly happyAgentId: string;
+        readonly workspaceMemory: HappyAgentWorkspaceMemoryPersistence;
+    };
     readonly cloudHostFor: (id: string) => HappyAgentCloudHost;
     /**
      * Opens a link.happy.page share link a page or message asked to open as a
@@ -882,7 +893,8 @@ export function happyAgentDirectoryStoreCreate(
      * roster lists it, unless the person picks another first. Until then the
      * default selection is not remembered, so it cannot overwrite the choice.
      */
-    let selectedRestore: string | undefined = selectedPersistence.read();
+    let selectedRestore: string | undefined =
+        deps.only === undefined ? selectedPersistence.read() : deps.only.happyAgentId;
     if (selectedRestore === LOCAL_HAPPY_AGENT_ID) selectedRestore = undefined;
     let selectedWritten = selectedRestore;
     /**
@@ -959,7 +971,7 @@ export function happyAgentDirectoryStoreCreate(
             snapshot.activeHappyAgentId !== selectedWritten
         ) {
             selectedWritten = snapshot.activeHappyAgentId;
-            selectedPersistence.write(selectedWritten);
+            if (deps.only === undefined) selectedPersistence.write(selectedWritten);
         }
         // A connection that leaves this device and is failing has the network
         // it is on asked why; the store reuses an answer it has just found.
@@ -1573,15 +1585,17 @@ export function happyAgentDirectoryStoreCreate(
             client,
             hostServicesUrl,
             // A Happy Agent on another machine is what this computer's devices
-            // and ports can reach; the local one already has them.
-            deviceBridges: happyAgent.entry.remoteId !== undefined,
+            // and ports can reach; the local one already has them. The shell
+            // bridges them for the main window alone.
+            deviceBridges: happyAgent.entry.remoteId !== undefined && deps.only === undefined,
+            ...(deps.only ? { workspaceMemory: deps.only.workspaceMemory } : {}),
             ...(happyAgent.entry.happyCloud || cloudName !== undefined ? { happyCloud: true } : {}),
             // Only the shell reads this computer's credentials, and only a
             // Happy Cloud server takes them. Leaving or deleting the server
             // takes it out of this window, as removing it from the rail does.
             ...(bridge.happyCloud && cloudName !== undefined && happyAgent.entry.remoteId
                 ? {
-                      ...(bridge.happyCloud.supervisor
+                      ...(bridge.happyCloud.supervisor && deps.only === undefined
                           ? {
                                 thisComputerHost: desktopThisComputerHostCreate(
                                     bridge.happyCloud.supervisor,
@@ -1992,7 +2006,7 @@ export function happyAgentDirectoryStoreCreate(
             const localRestarting = deps.localRestarting?.() === true;
             for (const [id, remote] of remotes) {
                 if (membership.items.some((item) => item.id === id)) continue;
-                if (localRestarting) continue;
+                if (localRestarting || deps.only !== undefined) continue;
                 connectionClose(remote);
                 remotes.delete(id);
                 // A Happy Cloud server taken off the rail leaves nothing behind.
@@ -2000,6 +2014,7 @@ export function happyAgentDirectoryStoreCreate(
             }
             for (const item of membership.items) {
                 if (!item.remoteId) continue;
+                if (deps.only !== undefined && deps.only.happyAgentId !== item.id) continue;
                 let remote = remotes.get(item.id);
                 if (!remote) {
                     const cloudServerName = happyCloudServerNameOf(item.remoteId);

@@ -1403,6 +1403,20 @@ export interface AppBuildIdentity {
     readonly path: string;
 }
 
+/** A conversation that can have a window of its own. */
+type ChatWindowPlace =
+    | {
+          readonly kind: "chat";
+          readonly happyAgentId: string;
+          readonly groupId: string;
+          readonly chatId: string;
+      }
+    | {
+          readonly kind: "messagingChannel";
+          readonly happyAgentId: string;
+          readonly channelId: string;
+      };
+
 export interface AppHappyAgentViewProps {
     /** The host Happy Agent this window is an interface onto, and what it currently holds. */
     happyAgents: AppHappyAgentDirectoryStore;
@@ -1419,6 +1433,14 @@ export interface AppHappyAgentViewProps {
     consoleWatch?: ConsoleWatchStore;
     /** Which Happy Agent the URL addresses; its projects and sessions fill the window. */
     happyAgentId: string;
+    /**
+     * Present in a window that shows one conversation and nothing else: no
+     * sidebar, the conversation's name on its title band, and Cmd-W closing
+     * the window rather than archiving or leaving what it shows.
+     */
+    chatWindow?: { close(): void };
+    /** Opens a conversation in a window of its own; absent where there are none. */
+    onChatWindowOpen?(place: ChatWindowPlace): void;
     /** Theme selection behind the status bar's theme menu. */
     appearance: AppearanceStore;
     /** Which optional controls the status bar shows; the defaults when absent. */
@@ -2246,6 +2268,8 @@ const BOTS_MENU_SHOW_PREFIX = "show:";
 const BOTS_MENU_SHOW_ALL = "show-all";
 /** Puts the bot, task, or session a row or tab stands for on the clipboard, as its share link. */
 const MENU_AGENT_LINK_COPY = "agent-link-copy";
+/** Opens the conversation a row or tab stands for in a window of its own. */
+const MENU_CHAT_WINDOW_OPEN = "chat-window-open";
 /**
  * How a task's header controls stand out from the chat scrolled under them:
  * filled capsules, or the chat's own surface feathered out around them.
@@ -2308,6 +2332,15 @@ function agentLinkCopyMenuItem(noun: AgentNoun): MenuItem {
         id: MENU_AGENT_LINK_COPY,
         label: t().app.menu.copyLinkTo({ noun }),
         icon: "link",
+    };
+}
+
+function chatWindowOpenMenuItem(): MenuItem {
+    return {
+        kind: "item",
+        id: MENU_CHAT_WINDOW_OPEN,
+        label: t().app.menu.openInNewWindow,
+        icon: "open-external",
     };
 }
 
@@ -4135,22 +4168,25 @@ function surfaceLabel(surface: HappyAgentSurface): string {
     return surface.target?.state === "available" ? surface.target.name : surface.name;
 }
 
-/** The bot's, task's, or subtask's row menu, led by the link to its agent. */
+/** The bot's, task's, or subtask's row menu, led by its own window and the link to its agent. */
 function rowAgentLinkMenuItems(
     happyAgent: AppHappyAgentEntry,
     rowId: string,
     items: MenuItem[],
+    windowOffered: boolean,
 ): MenuItem[] {
     const tasks = happyAgent.tasks ?? [];
     const agentId = rowAgentId(happyAgent.bots, tasks, rowId);
     const noun =
         agentId === undefined ? undefined : agentNounOf(happyAgent.bots, tasks, agentId, false);
-    const lead: MenuItem[] =
-        agentId !== undefined &&
+    const lead: MenuItem[] = [
+        ...(windowOffered && agentId !== undefined ? [chatWindowOpenMenuItem()] : []),
+        ...(agentId !== undefined &&
         noun !== undefined &&
         agentLink(happyAgent, agentId, noun) !== undefined
             ? [agentLinkCopyMenuItem(noun)]
-            : [];
+            : []),
+    ];
     if (lead.length === 0) return items;
     return [...lead, ...(items.length > 0 ? ([{ kind: "separator" }] as const) : []), ...items];
 }
@@ -5536,7 +5572,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // off mid-call, the store stays until that call ends, while
     // `callsHistory` gives none: no button, banner, calls in the transcript or
     // player, and nothing rings.
-    const callsStore = messagingStore.calls(callMediaOpenCreate(props.callMicrophone));
+    // A call's controls are in the sidebar's footer, so a window without one
+    // has no calls: they are made and answered in the main window.
+    const callsStore = props.chatWindow
+        ? undefined
+        : messagingStore.calls(callMediaOpenCreate(props.callMicrophone));
     // Hidden ones included: an open channel keeps its name and menu once hidden.
     const messagingEntries = [...messaging.channels, ...messaging.dms, ...messaging.hidden];
     const messagingEntryOf = (rowId: string) =>
@@ -6187,12 +6227,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const rowMenuItemsOf = (item: SidebarItem): MenuItem[] => {
         const entry = messagingEntryOf(item.id);
         if (entry)
-            return messagingMenuItems(
-                entry,
-                false,
-                entityAvatars !== undefined &&
-                    (messaging.owner || entry.membership.role === "admin"),
-            );
+            return [
+                ...(props.onChatWindowOpen
+                    ? ([chatWindowOpenMenuItem(), { kind: "separator" }] satisfies MenuItem[])
+                    : []),
+                ...messagingMenuItems(
+                    entry,
+                    false,
+                    entityAvatars !== undefined &&
+                        (messaging.owner || entry.membership.role === "admin"),
+                ),
+            ];
         // A Happy Space is offered an icon of its own; the server refuses
         // whoever may not change it, and says why.
         const spaceId = spaceIdOfRow(item.id);
@@ -6224,6 +6269,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 happyAgent.happyCloud === true,
                 happyAgent.session?.entityAvatars?.() !== undefined,
             ),
+            props.onChatWindowOpen !== undefined,
         );
     };
     const rowMenuSelect = (item: SidebarItem, actionId: string): void => {
@@ -6243,6 +6289,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
             );
         const entry = messagingEntryOf(item.id);
+        if (entry && active && actionId === MENU_CHAT_WINDOW_OPEN)
+            return props.onChatWindowOpen?.({
+                kind: "messagingChannel",
+                happyAgentId: active.id,
+                channelId: entry.channel.id,
+            });
         if (entry)
             return messagingMenuSelect(
                 messagingStore,
@@ -6270,6 +6322,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return;
         }
         if (happyAgent.status !== "connected") return;
+        if (actionId === MENU_CHAT_WINDOW_OPEN) {
+            const place = rowDestination(happyAgent, row.id);
+            if (place?.chatId !== undefined)
+                props.onChatWindowOpen?.({
+                    kind: "chat",
+                    happyAgentId: happyAgent.id,
+                    groupId: place.groupId,
+                    chatId: place.chatId,
+                });
+            return;
+        }
         if (actionId === MENU_AGENT_LINK_COPY) {
             const tasks = happyAgent.tasks ?? [];
             const agentId = rowAgentId(happyAgent.bots, tasks, row.id);
@@ -7147,7 +7210,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         taskCreateAvailable: taskCreateTarget !== undefined,
         // A window that keeps no fold of its own leaves it to the shell, which
         // nothing outside it can reach, so no row offers it.
-        ...(props.sidebarVisibility ? { sidebar: { hidden: sidebarVisibility.hidden } } : {}),
+        ...(props.sidebarVisibility && !props.chatWindow
+            ? { sidebar: { hidden: sidebarVisibility.hidden } }
+            : {}),
         // What the sidebar on screen lists at its top level, so the palette
         // offers those rows first and wears their marks.
         sidebarListing: {
@@ -8143,7 +8208,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onChatSelect={(groupId, chatId, replace) => {
                         props.onChatSelect(active.id, groupId, chatId, replace);
                     }}
-                    onSidebarReveal={(groupId, chatId) => sidebarReveal(active, groupId, chatId)}
+                    {...(props.chatWindow
+                        ? { chatWindow: props.chatWindow }
+                        : {
+                              onSidebarReveal: (groupId: string, chatId: string) =>
+                                  sidebarReveal(active, groupId, chatId),
+                          })}
+                    {...(props.onChatWindowOpen
+                        ? {
+                              onChatWindowOpen: (groupId: string, chatId: string) =>
+                                  props.onChatWindowOpen?.({
+                                      kind: "chat",
+                                      happyAgentId: active.id,
+                                      groupId,
+                                      chatId,
+                                  }),
+                          }
+                        : {})}
                     onChatClose={(groupId, chatId, fallbackChatId) => {
                         return (
                             props.onChatClose?.(active.id, groupId, chatId, fallbackChatId) ?? false
@@ -8357,6 +8438,29 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             />
         );
     };
+    /** What the window is called while it shows one conversation alone. */
+    const chatWindowTitle = ((): string | undefined => {
+        if (!props.chatWindow) return undefined;
+        if (props.messagingChannelId !== undefined) {
+            const entry = messagingEntryOf(messagingRowId(props.messagingChannelId));
+            return entry
+                ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
+                : "";
+        }
+        const group = openGroupFind(
+            active?.projects ?? [],
+            active?.bots ?? [],
+            active === undefined ? [] : tasksShown(active),
+            [],
+            props.groupId,
+            props.chatId,
+        );
+        if (group === undefined || group.singleConversationId !== undefined)
+            return group?.name ?? "";
+        return (
+            group.conversations.find((summary) => summary.id === props.chatId)?.title ?? group.name
+        );
+    })();
     const routed = routeContent();
     const feedRouted = routed === FEED_ROUTED;
 
@@ -8375,6 +8479,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               open: (page) => {
                   const section = happyAgentSettingsSectionOf(page);
                   if (section === undefined) return;
+                  // Settings are the main window's, the part of a page a link names included.
+                  if (props.chatWindow) {
+                      props.onHappyLinkOpen?.(`happy://settings/${page}`);
+                      return;
+                  }
                   const computerId = happyAgentComputerMonitorLinkParse(page);
                   if (computerId !== undefined && props.onComputerMonitorOpen) {
                       props.onComputerMonitorOpen(computerId);
@@ -8506,8 +8615,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 keyed lifetimes inside its content region, so changing machines
                 resets machine-owned UI without rebuilding this sidebar's DOM,
                 focus, width, collapsed state, or scroll position. */}
+                                                    {/* The window's own name, as the system shows it. */}
+                                                    {chatWindowTitle ? (
+                                                        <title>{chatWindowTitle}</title>
+                                                    ) : null}
                                                     <AppShell
-                                                        sidebarCollapsible
+                                                        sidebarCollapsible={!props.chatWindow}
+                                                        {...(chatWindowTitle === undefined
+                                                            ? {}
+                                                            : { windowTitle: chatWindowTitle })}
                                                         {...(props.sidebarVisibility
                                                             ? {
                                                                   sidebarCollapsed:
@@ -8534,7 +8650,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                       props.navigationHistory,
                                                               }
                                                             : {})}
-                                                        sidebar={sidebar}
+                                                        sidebar={
+                                                            props.chatWindow ? undefined : sidebar
+                                                        }
                                                         // One band holds the sidebar toggle and the tabs; the
                                                         // surface header is gone.
                                                         navigationChrome="integrated"
@@ -8636,6 +8754,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                         commandPaletteStore.paletteOpen(),
                                                                     shortcut:
                                                                         APP_SHORTCUTS.paletteOpen,
+                                                                },
+                                                            ]}
+                                                        />
+                                                    ) : null}
+                                                    {/* A workspace closes its own tabs, and with the last the
+                window; nothing else here answers Cmd-W. */}
+                                                    {props.chatWindow &&
+                                                    (props.messagingChannelId !== undefined ||
+                                                        !active?.session) ? (
+                                                        <WindowShortcuts
+                                                            actions={[
+                                                                {
+                                                                    run: props.chatWindow.close,
+                                                                    shortcut:
+                                                                        APP_SHORTCUTS.tabClose,
                                                                 },
                                                             ]}
                                                         />
@@ -11444,7 +11577,12 @@ interface HappyAgentWorkspaceSurfaceProps {
     onChatSelect(groupId: string | undefined, chatId?: string, replace?: boolean): void;
     onChatClose(groupId: string, chatId: string, fallbackChatId?: string): boolean;
     /** Selects a chat of this Happy Agent and brings its row into view in the sidebar. */
-    onSidebarReveal(groupId: string, chatId: string): void;
+    /** Shows a chat's row in the sidebar; absent in a window without one. */
+    onSidebarReveal?(groupId: string, chatId: string): void;
+    /** See the window's own `chatWindow`. */
+    chatWindow?: { close(): void };
+    /** Opens a chat in a window of its own; absent where there are none. */
+    onChatWindowOpen?(groupId: string, chatId: string): void;
     onFileClose(groupId: string, path: string): void;
     onFileSelect(
         groupId: string,
@@ -11960,6 +12098,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         // A bot has exactly one conversation and can never have a second, so
         // the control that would start one is not offered here at all.
         openGroup.singleConversationId === undefined &&
+        // A window for one conversation starts no other.
+        !props.chatWindow &&
         connectionRefusal === undefined &&
         openGroupChatRefusal === undefined &&
         workspaceLifecyclePhase(openGroup.lifecycle) !== "creating";
@@ -12161,7 +12301,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     props.titleShimmerEnabled,
                                     openGroup.singleConversationId !== undefined,
                                     openTask?.draft === true ? openTask.conversation.id : undefined,
-                                )
+                                ).filter((tab) => !props.chatWindow || tab.id === props.chatId)
                           )
                               .map((tab) =>
                                   availability.online ? tab : { ...tab, closable: false },
@@ -12985,7 +13125,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         }
         const current = props.workspace.get();
         const tabId = current.activeMainViewId ?? current.address.conversationId;
-        if (tabId) tabCloseRequest(tabId);
+        if (props.chatWindow && (!tabId || tabId === props.chatId)) props.chatWindow.close();
+        else if (tabId) tabCloseRequest(tabId);
         else if (openGroup) props.workspace.groupArchiveOpen(openGroup.id);
     };
     /**
@@ -14962,7 +15103,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                    control disabled rather than dropping it; a
                                    bot or task can never take a second chat, so
                                    it offers none. */
-                                        openGroup.singleConversationId === undefined ? (
+                                        openGroup.singleConversationId === undefined &&
+                                        !props.chatWindow ? (
                                             <Tooltip
                                                 label={t().app.view.sessionCreateInProject}
                                                 placement="bottom"
@@ -15133,8 +15275,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         // offers only the link.
                                         if (tabAgentLink(tab.id) !== undefined)
                                             return [
+                                                ...(props.onChatWindowOpen
+                                                    ? [chatWindowOpenMenuItem()]
+                                                    : []),
                                                 agentLinkCopyMenuItem(tabAgentNoun(tab.id)),
-                                                ...(tab.id === detachedConversationId
+                                                ...(tab.id === detachedConversationId ||
+                                                !props.onSidebarReveal
                                                     ? []
                                                     : [agentTabSidebarRevealItem()]),
                                             ];
@@ -15156,6 +15302,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         ];
                                     }}
                                     onTabMenuSelect={(tab, actionId) => {
+                                        if (actionId === MENU_CHAT_WINDOW_OPEN) {
+                                            props.onChatWindowOpen?.(openGroup.id, tab.id);
+                                            return;
+                                        }
                                         if (actionId === MENU_AGENT_LINK_COPY) {
                                             const link = tabAgentLink(tab.id);
                                             if (link !== undefined)
@@ -15163,7 +15313,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             return;
                                         }
                                         if (actionId === agentTabSidebarRevealItem().id) {
-                                            props.onSidebarReveal(openGroup.id, tab.id);
+                                            props.onSidebarReveal?.(openGroup.id, tab.id);
                                             return;
                                         }
                                         if (actionId === fileTabRevealItem().id) {

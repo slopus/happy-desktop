@@ -57,6 +57,11 @@ export {
 } from "./views/AppHappyAgentSettingsView";
 export { happyAgentRoutePathParse, type HappyAgentRoute } from "./navigation/happyAgentRoute";
 export {
+    happyAgentChatWindowCreate,
+    type HappyAgentChatWindow,
+    type HappyAgentChatWindowTarget,
+} from "./navigation/happyAgentChatWindow";
+export {
     happyAgentHistoryCreate,
     type HappyAgentHistoryDocument,
     type HappyAgentHistoryPersistence,

@@ -1459,6 +1459,18 @@ export interface HappyDesktopBridge {
      * media route of a Happy Agent proxy this process is currently running.
      */
     mediaPreviewOpen(url: string): Promise<void>;
+    /**
+     * Opens one conversation, by its route path, in a window of its own, or
+     * raises the window it already has. Absent from shells older than chat
+     * windows, which offer none.
+     */
+    chatWindowOpen?(path: string): Promise<void>;
+    /** Asked by a chat window: raises the main window and opens `target` in it. */
+    mainWindowOpen?(target: DesktopMainWindowTarget): Promise<void>;
+    /** Fires in the main window when a chat window left something for it to open. */
+    mainWindowOpenSubscribe?(listener: () => void): () => void;
+    /** The oldest thing left for the main window to open, or nothing. */
+    mainWindowOpenTake?(): Promise<DesktopMainWindowTarget | undefined>;
     directoryPick(): Promise<string | undefined>;
     desktopConfigGet(): Promise<DesktopConfig>;
     desktopConfigWrite(config: DesktopConfig): Promise<void>;
@@ -1574,6 +1586,15 @@ export interface HappyMediaPreviewBridge {
     mediaPreviewClose(): Promise<void>;
 }
 
+/** What a chat window leads to that belongs in the main window. */
+export type DesktopMainWindowTarget =
+    /** A place in the app, by the connection it is on and its route path. */
+    | { readonly kind: "route"; readonly connectionId: string; readonly path: string }
+    /** A `happy://` link, followed on the connection the chat is on. */
+    | { readonly kind: "link"; readonly connectionId: string; readonly url: string }
+    /** A share or invitation link, which names where it opens itself. */
+    | { readonly kind: "external"; readonly url: string };
+
 export const desktopIpc = {
     liveMicrophoneStart: "happy:live:microphone-start",
     liveMicrophoneRevoke: "happy:live:microphone-revoke",
@@ -1651,6 +1672,10 @@ export const desktopIpc = {
     mediaPreviewClose: "happy:media-preview:close",
     mediaPreviewGet: "happy:media-preview:get",
     mediaPreviewOpen: "happy:media-preview:open",
+    chatWindowOpen: "happy:chat-window:open",
+    mainWindowOpen: "happy:main-window:open",
+    mainWindowOpenReceived: "happy:main-window:open-received",
+    mainWindowOpenTake: "happy:main-window:open-take",
     /** Renderer → main only: the number of conversations waiting for the person. */
     dockUnreadSet: "happy:dock:unread-set",
     /** Renderer → main only: whether the computer should be held out of sleep. */
@@ -1736,6 +1761,13 @@ export const happyArtifactPartition = "happy-artifact";
  * already the right one.
  */
 export const mediaPreviewView = { key: "view", value: "media-preview" } as const;
+
+/**
+ * Query a chat window is loaded with: the view, and the route path of the one
+ * conversation it shows. Unlike the preview window it is the application, with
+ * the application's bridge, so only its address says which of the two it is.
+ */
+export const chatWindowView = { key: "view", value: "chat", path: "chat" } as const;
 
 /**
  * Launch argument that tells the preload it is loading the preview window, so
