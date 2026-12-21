@@ -168,6 +168,7 @@ import {
     cloudSignInLoopbackHostCreate,
     cloudSignInLoopbackRequestValid,
 } from "./cloudSignInLoopback";
+import { youtubeEmbedHostCreate } from "./youtubeEmbedHost";
 import { supervisorAccessCreate } from "./supervisorAccess";
 import { supervisorHostCreate } from "./supervisorHost";
 import {
@@ -2522,6 +2523,11 @@ void app
                     };
                 }
                 return cloud.onboardingChatCall(read.call);
+            });
+            const youtubeEmbedHost = youtubeEmbedHostCreate();
+            ipcMain.handle(desktopIpc.happyCloudYoutubeEmbedOrigin, (event) => {
+                desktopDaemonSenderRequire(event.sender);
+                return youtubeEmbedHost.origin();
             });
             ipcMain.handle(desktopIpc.happyCloudAvailability, (event, value: unknown) => {
                 desktopDaemonSenderRequire(event.sender);

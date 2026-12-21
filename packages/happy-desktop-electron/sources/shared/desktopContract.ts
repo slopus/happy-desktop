@@ -219,6 +219,14 @@ export interface DesktopHappyCloud {
      * `DesktopHappyCloudOnboardingChatMediaBody`. Absent on a shell from before it.
      */
     readonly onboardingChatMedia?: true;
+    /**
+     * The origin of a loopback page whose `/youtube/<id>?start=<s>` holds
+     * YouTube's embedded player and passes its messages up, for a window that
+     * cannot frame the player itself: a `file:` document sends YouTube no
+     * Referer, and YouTube refuses to play (error 153). Absent on a shell from
+     * before it, and on a window with an `http(s)` origin of its own.
+     */
+    youtubeEmbedOrigin?(): Promise<string>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
@@ -1596,6 +1604,7 @@ export const desktopIpc = {
     happyCloudServersList: "happy:happy-cloud:servers-list",
     happyCloudServersRead: "happy:happy-cloud:servers-read",
     happyCloudOnboardingChatCall: "happy:happy-cloud:onboarding-chat-call",
+    happyCloudYoutubeEmbedOrigin: "happy:happy-cloud:youtube-embed-origin",
     happyCloudAvailability: "happy:happy-cloud:availability",
     happyCloudServerCreate: "happy:happy-cloud:server-create",
     happyCloudServerJoin: "happy:happy-cloud:server-join",

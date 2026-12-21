@@ -122,6 +122,13 @@ const bridge: HappyDesktopBridge = {
                   // A message may send several options, and a picture is read by its digest.
                   onboardingChatPicks: true,
                   onboardingChatMedia: true,
+                  // The bundled window is a file: page, which YouTube's player refuses.
+                  ...(window.location.protocol === "file:"
+                      ? {
+                            youtubeEmbedOrigin: () =>
+                                ipcRenderer.invoke(desktopIpc.happyCloudYoutubeEmbedOrigin),
+                        }
+                      : {}),
                   imageRead: (serverId: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudImageRead, serverId),
                   serverRemove: (name: string) =>
