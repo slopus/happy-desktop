@@ -245,9 +245,9 @@ export default translation<"pt", typeof en>()({
         teamTitle: "Computadores da equipe",
         teamDescription:
             "Compartilhados pela equipe e configurados pela administração. Agentes com acesso podem entrar sem pedir toda vez.",
-        askNote: "Seu Chief of Staff pode ajudar você a configurar um computador da equipe.",
-        askFailed: "Não foi possível abrir o Chief of Staff.",
-        ask: "Perguntar ao Chief of Staff",
+        askNote: "{chief} pode ajudar você a configurar um computador da equipe.",
+        askFailed: "Não foi possível abrir {chief}.",
+        ask: "Perguntar a {chief}",
         title: "Computadores privados e da equipe",
     },
     thisComputer: {

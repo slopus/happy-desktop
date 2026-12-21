@@ -10,8 +10,8 @@ export default translation<"zh-Hant", typeof en>()({
         loadingDescription: "正在讀取此伺服器的自動化。",
         emptyTitle: "尚無自動化",
         emptyDescription:
-            "自動化是持續朝目標推進的代理程式。請 Chief of Staff 設定一個，它就會出現在這裡。",
-        askChiefOfStaff: "詢問 Chief of Staff",
+            "自動化是持續朝目標推進的代理程式。請 {chief} 設定一個，它就會出現在這裡。",
+        askChiefOfStaff: "詢問 {chief}",
         audienceTitle: "{label}。{detail}",
     },
     automaton: {

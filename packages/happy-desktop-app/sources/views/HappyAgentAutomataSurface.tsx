@@ -182,6 +182,8 @@ function automatonFace(automaton: HappyAgentAutomaton) {
 export function automatonAudience(
     automaton: HappyAgentAutomaton,
     team: HappyAgentTeamRoster | undefined,
+    /** What the server calls its Chief of Staff, who alone changes the audience. */
+    chiefOfStaffName: string | undefined,
 ): { readonly label: string; readonly detail: string } | undefined {
     const audience = automaton.audience;
     if (audience.kind === "everyone") return undefined;
@@ -208,7 +210,9 @@ export function automatonAudience(
               ? words.nobody
               : words.visibleTo({ people: formatList(people) }),
         // What its lock's tooltip says under who may see it.
-        detail: words.audienceChange,
+        detail: words.audienceChange({
+            chief: chiefOfStaffName ?? t().common.chiefOfStaff,
+        }),
     };
 }
 
@@ -239,13 +243,15 @@ export function automataSidebarItems(
     expanded: boolean,
     /** The team the connection holds, which names who may see a private one. */
     team?: HappyAgentTeamRoster,
+    /** What the server calls its Chief of Staff. */
+    chiefOfStaffName?: string,
 ): SidebarItem[] {
     if (snapshot.availability !== "available") return [];
     return [
         automataSidebarItem(),
         ...(expanded
             ? automataShown(snapshot).map((automaton): SidebarItem => {
-                  const audience = automatonAudience(automaton, team);
+                  const audience = automatonAudience(automaton, team, chiefOfStaffName);
                   return {
                       id: automatonRowId(automaton.id),
                       // Drawn as a bot's row is, whose identity it shares.
@@ -298,6 +304,8 @@ export function HappyAgentAutomationsSurface(props: {
     readonly clock: HappyAgentClockStore;
     /** The team the connection holds, which names who may see a private automaton. */
     readonly team?: HappyAgentTeamRoster | undefined;
+    /** What the server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string | undefined;
     onAutomationOpen(id: HappyAgentAutomatonId): void;
     /** Asks the Chief of Staff for one, which alone makes automata. */
     onAutomationCreate?(): void;
@@ -309,7 +317,7 @@ export function HappyAgentAutomationsSurface(props: {
     return (
         <HappyAgentAutomationsPage
             automations={shown.map((automaton) => {
-                const audience = automatonAudience(automaton, props.team);
+                const audience = automatonAudience(automaton, props.team, props.chiefOfStaffName);
                 return {
                     id: automaton.id,
                     name: automaton.name,
@@ -326,6 +334,9 @@ export function HappyAgentAutomationsSurface(props: {
                 if (automaton) props.onAutomationOpen(automaton.id);
             }}
             {...(props.onAutomationCreate ? { onAutomationCreate: props.onAutomationCreate } : {})}
+            {...(props.chiefOfStaffName === undefined
+                ? {}
+                : { chiefOfStaffName: props.chiefOfStaffName })}
         />
     );
 }
@@ -465,7 +476,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
         tasks: [...workspace.list.taskDirectory, ...workspace.list.tasksArchived],
     };
     const face = automatonFace(automaton);
-    const audience = automatonAudience(automaton, props.team);
+    const audience = automatonAudience(automaton, props.team, workspace.list.chiefOfStaff?.name);
     const onAgentOpen = props.onAgentOpen;
     /** An activity as its card draws it, named for the automaton's tree. */
     const activityCard = (activity: HappyAgentLiveActivity) => {

@@ -101,7 +101,7 @@ export default translation<"ja", typeof en>()({
         notConnectedOrUpdating:
             "Happy は現在この Happy Agent に接続されていないか、アップデート中です。再接続したらもう一度お試しください。",
         agentUnavailable: "この Happy Agent は利用できなくなりました。",
-        chiefOfStaffArchived: "Chief of Staff はアーカイブされています。",
+        chiefOfStaffArchived: "{chief} はアーカイブされています。",
         unreadableAnswer: "Happy Agent サーバーの応答をクライアントが読み取れませんでした。",
     },
     hostServices: {
@@ -198,7 +198,7 @@ export default translation<"ja", typeof en>()({
         addHappy: "Happy を追加",
         happyStoppedWorking: "Happy が動作を停止しました",
         readingSettings: "デスクトップ設定を読み込んでいます…",
-        chiefOfStaffUnavailable: "Chief of Staff はまだ利用できません。もう一度お試しください。",
+        chiefOfStaffUnavailable: "{chief} はまだ利用できません。もう一度お試しください。",
         conversationUnavailable: "{name} の会話はまだ利用できません。",
     },
     protocol: {
@@ -523,7 +523,7 @@ export default translation<"ja", typeof en>()({
     draft: {
         changed: "下書きが変更されました。もう一度お試しください。",
         saveFailed: "下書きを保存できませんでした。もう一度お試しください。",
-        chiefOfStaffSaving: "Chief of Staff の下書きはまだ保存中です。もう一度お試しください。",
+        chiefOfStaffSaving: "{chief} の下書きはまだ保存中です。もう一度お試しください。",
         endedBeforeSave: "下書きの保存が確認される前に接続が終了しました。",
     },
     cloudMessages: {
@@ -1072,7 +1072,7 @@ export default translation<"ja", typeof en>()({
         chatOpenFailed: "このチャットを開けませんでした。",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Chief of Staff を開始できませんでした。",
+        chiefStartFailed: "{chief} を開始できませんでした。",
         serverTimeout: "時間内にサーバーに接続できませんでした。もう一度お試しください。",
         noEmailShareLink:
             "このサーバーではメールを送信できません。代わりにこのリンクを共有してください。",

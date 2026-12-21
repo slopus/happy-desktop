@@ -68,7 +68,7 @@ export default translation<"zh-Hant", typeof en>()({
         onlyYou: "僅你可見",
         nobody: "任何人都看不到",
         visibleTo: "可見範圍：{people}",
-        audienceChange: "如需變更可見範圍，請詢問 Chief of Staff。",
+        audienceChange: "如需變更可見範圍，請詢問 {chief}。",
         noAccess: "你已無權存取",
         noAccessDescription: "其擁有者變更了可見範圍。",
         reading: "正在讀取此伺服器的自動機。",

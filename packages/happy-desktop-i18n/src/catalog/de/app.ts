@@ -72,7 +72,7 @@ export default translation<"de", typeof en>()({
         onlyYou: "Nur du kannst ihn sehen",
         nobody: "Niemand kann ihn sehen",
         visibleTo: "Sichtbar für {people}",
-        audienceChange: "Bitte Chief of Staff, die Sichtbarkeit zu ändern.",
+        audienceChange: "Bitte {chief}, die Sichtbarkeit zu ändern.",
         noAccess: "Du hast keinen Zugriff mehr",
         noAccessDescription: "Es wurde geändert, wer ihn sehen kann.",
         reading: "Automaten dieses Servers werden geladen.",

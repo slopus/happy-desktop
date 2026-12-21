@@ -77,7 +77,7 @@ export default translation<"ru", typeof en>()({
         onlyYou: "Видно только вам",
         nobody: "Не видно никому",
         visibleTo: "Видно: {people}",
-        audienceChange: "Чтобы изменить, кому это видно, обратитесь к Chief of Staff.",
+        audienceChange: "Чтобы изменить, кому это видно, обратитесь к {chief}.",
         noAccess: "У вас больше нет доступа",
         noAccessDescription: "Владелец изменил круг тех, кому это видно.",
         reading: "Загрузка автоматов этого сервера.",

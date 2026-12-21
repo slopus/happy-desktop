@@ -1050,7 +1050,6 @@ export default translation<"pl", typeof en>()({
         open: "Otwórz: {name}",
         removed: "Widżet usunięty",
         createTitle: "Utwórz widżet",
-        createBody:
-            "Poproś Chief of Staff o widżet: żywą kartę ze wszystkim, co chcesz mieć na oku.",
+        createBody: "Poproś {chief} o widżet: żywą kartę ze wszystkim, co chcesz mieć na oku.",
     },
 });

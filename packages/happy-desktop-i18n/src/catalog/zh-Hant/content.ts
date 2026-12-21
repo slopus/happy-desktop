@@ -536,7 +536,7 @@ export default translation<"zh-Hant", typeof en>()({
         noneYet: "還沒有空間",
         tryAnother: "試試其他標題或篩選條件。",
         askAgent: "請代理程式建構共享的應用程式、遊戲或儀表板。",
-        askChiefOfStaff: "詢問 Chief of Staff",
+        askChiefOfStaff: "詢問 {chief}",
         showAll: "顯示所有空間",
         noMatchingPeople: "沒有符合的人",
         noOtherMembers: "還沒有其他成員",

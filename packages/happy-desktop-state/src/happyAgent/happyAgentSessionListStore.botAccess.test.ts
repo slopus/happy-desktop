@@ -37,7 +37,7 @@ function listCreate() {
     let bot = BOT;
     let notify: (() => void) | undefined;
     const snapshot = (): HappyAgentSessionCatalogSnapshot => ({
-        catalog: { bots: [bot], projects: [], tasks: [], worktrees: [] },
+        catalog: { bots: [bot], chiefOfStaff: null, projects: [], tasks: [], worktrees: [] },
         sessions: [],
         archivedSessions: [],
     });

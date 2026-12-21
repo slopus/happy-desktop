@@ -39,6 +39,8 @@ export interface HappyAgentWidgetsPageProps {
     readonly actions?: HappyAgentActivityCardActions;
     /** Asks the Chief of Staff for a widget. */
     readonly onCreate: () => void;
+    /** What this server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string;
     /** Pins a widget into the shown sidebar space; absent where the sidebar keeps no layout. */
     readonly onSidebarAdd?: (id: string) => void;
     readonly onSidebarRemove?: (id: string) => void;
@@ -103,7 +105,12 @@ export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
             >
                 <div className="happy-widgets__list" role="list">
                     <div className="happy-widgets__item" role="listitem">
-                        <HappyAgentWidgetCreateCard onCreate={props.onCreate} />
+                        <HappyAgentWidgetCreateCard
+                            {...(props.chiefOfStaffName === undefined
+                                ? {}
+                                : { chiefOfStaffName: props.chiefOfStaffName })}
+                            onCreate={props.onCreate}
+                        />
                     </div>
                     {props.widgets.map((widget) => {
                         const focused = widget.id === props.focusedId;

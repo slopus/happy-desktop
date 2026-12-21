@@ -280,9 +280,9 @@ export default translation<"ru", typeof en>()({
         teamTitle: "Компьютеры команды",
         teamDescription:
             "Общие для команды, их настраивают администраторы. Агенты с доступом могут подключаться без запроса каждый раз.",
-        askNote: "Ваш Chief of Staff поможет настроить компьютер команды.",
-        askFailed: "Не удалось открыть Chief of Staff.",
-        ask: "Спросить Chief of Staff",
+        askNote: "{chief} поможет настроить компьютер команды.",
+        askFailed: "Не удалось открыть {chief}.",
+        ask: "Спросить {chief}",
         title: "Личные и командные компьютеры",
     },
     thisComputer: {

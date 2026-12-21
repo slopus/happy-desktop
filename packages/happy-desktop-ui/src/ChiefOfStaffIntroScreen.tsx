@@ -8,6 +8,8 @@ import type { ThemeMode } from "./ThemeScope";
 
 export interface ChiefOfStaffIntroScreenProps {
     readonly appearance: ThemeMode;
+    /** What this server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string;
     /** When its animated picture plays; fixtures that must photograph the same pass `on-demand`. */
     readonly scenePlay?: "on-appear" | "on-demand";
     /** Start was pressed and has not finished. */
@@ -69,7 +71,9 @@ export function ChiefOfStaffIntroScreen(props: ChiefOfStaffIntroScreenProps) {
             data-testid="chief-intro-screen"
             help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
             placement="top"
-            title={words.title}
+            title={words.title({
+                chief: props.chiefOfStaffName ?? t().common.chiefOfStaff,
+            })}
             transitionKey="chief-intro"
         >
             <ul className="happy-chief-intro__points" data-happy-desktop-ui="chief-intro-points">

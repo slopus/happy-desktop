@@ -42,6 +42,7 @@ import type { HappyAgentFormRef } from "../happyAgent/happyAgentFormRequest.js";
 import type {
     HappyAgentAnsweredUserInput,
     HappyAgentAvatarImage,
+    HappyAgentChiefOfStaff,
     HappyAgentPermissionMode,
     HappyAgentSubtaskActivity,
 } from "../happyAgent/happyAgentTypes.js";
@@ -1001,6 +1002,11 @@ export interface TaskGroup {
 export interface GroupsState {
     connection: ConnectionState;
     sessionsComplete: boolean;
+    /**
+     * The server's Chief of Staff and its name there, as bootstrap stated it and
+     * `bot.updated` renamed it since; null while the server has none.
+     */
+    chiefOfStaff: HappyAgentChiefOfStaff | null;
     /**
      * Present while the daemon admits no new work: from its drain, through its
      * restart, until a replacement process admits work again. A send is then

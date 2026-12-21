@@ -2,7 +2,7 @@ import { plural, select, source } from "../../message.js";
 
 export default source({
     chiefIntro: {
-        title: "Meet your Chief of Staff",
+        title: "Meet {chief}",
         copy: "Your personal agent.",
         pointKnowYou: "Gets to know you and how you work",
         pointSetUp: "Sets up repos, computers and tools",

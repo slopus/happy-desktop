@@ -44,6 +44,8 @@ export function HappyAgentWidgetsSurface(props: {
     readonly deletable: (widget: HappyAgentWidget) => boolean;
     readonly focusedId?: string;
     readonly actions?: HappyAgentActivityCardActions;
+    /** What the server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string | undefined;
     readonly onCreate: () => void;
 }) {
     const list = useSyncExternalStore(
@@ -73,6 +75,9 @@ export function HappyAgentWidgetsSurface(props: {
             failure={list.failure?.message ?? null}
             {...(props.focusedId === undefined ? {} : { focusedId: props.focusedId })}
             loading={list.loading}
+            {...(props.chiefOfStaffName === undefined
+                ? {}
+                : { chiefOfStaffName: props.chiefOfStaffName })}
             onCreate={props.onCreate}
             onDelete={(id) => {
                 const widget = [...list.items.values()].find((entry) => entry.id === id);

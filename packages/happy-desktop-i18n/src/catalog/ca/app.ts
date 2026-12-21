@@ -76,7 +76,7 @@ export default translation<"ca", typeof en>()({
         onlyYou: "Només ho pots veure tu",
         nobody: "No ho pot veure ningú",
         visibleTo: "Visible per a: {people}",
-        audienceChange: "Demana al Chief of Staff que canviï qui ho pot veure.",
+        audienceChange: "Demana a {chief} que canviï qui ho pot veure.",
         noAccess: "Ja no hi tens accés",
         noAccessDescription: "S'ha canviat qui ho pot veure.",
         reading: "S'estan llegint els autòmats d'aquest servidor.",

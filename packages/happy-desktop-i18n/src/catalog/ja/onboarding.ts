@@ -3,7 +3,7 @@ import type en from "../en/onboarding.js";
 
 export default translation<"ja", typeof en>()({
     chiefIntro: {
-        title: "あなたの Chief of Staff を紹介します",
+        title: "{chief} を紹介します",
         copy: "あなた専用のエージェントです。",
         pointKnowYou: "あなたのことや仕事の進め方を理解します",
         pointSetUp: "リポジトリ、コンピュータ、ツールを設定します",

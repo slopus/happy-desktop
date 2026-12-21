@@ -90,7 +90,7 @@ export default translation<"zh-Hans", typeof en>()({
         notConnectedOrUpdating:
             "Happy 当前未连接到此 Happy Agent，或其正在更新。请在重新连接后重试。",
         agentUnavailable: "此 Happy Agent 已不可用。",
-        chiefOfStaffArchived: "Chief of Staff 已归档。",
+        chiefOfStaffArchived: "{chief} 已归档。",
         unreadableAnswer: "Happy Agent 服务器返回的响应无法被客户端读取。",
     },
     hostServices: {
@@ -185,7 +185,7 @@ export default translation<"zh-Hans", typeof en>()({
         addHappy: "添加 Happy",
         happyStoppedWorking: "Happy 已停止工作",
         readingSettings: "正在读取桌面设置…",
-        chiefOfStaffUnavailable: "Chief of Staff 尚不可用。请重试。",
+        chiefOfStaffUnavailable: "{chief} 尚不可用。请重试。",
         conversationUnavailable: "{name} 的对话尚不可用。",
     },
     protocol: {
@@ -475,7 +475,7 @@ export default translation<"zh-Hans", typeof en>()({
     draft: {
         changed: "草稿已更改。请重试。",
         saveFailed: "无法保存草稿。请重试。",
-        chiefOfStaffSaving: "Chief of Staff 草稿仍在保存。请重试。",
+        chiefOfStaffSaving: "{chief} 草稿仍在保存。请重试。",
         endedBeforeSave: "在确认草稿保存前，连接已结束。",
     },
     cloudMessages: {
@@ -980,7 +980,7 @@ export default translation<"zh-Hans", typeof en>()({
         chatOpenFailed: "无法打开此聊天。",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy 无法启动你的 Chief of Staff。",
+        chiefStartFailed: "Happy 无法启动 {chief}。",
         serverTimeout: "Happy 未能及时连接服务器。请重试。",
         noEmailShareLink: "此服务器无法发送电子邮件。请改为分享此链接。",
         noBrowserSignIn: "此插件在此服务器上不支持浏览器登录。",

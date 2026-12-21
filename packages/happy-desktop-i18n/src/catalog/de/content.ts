@@ -574,7 +574,7 @@ export default translation<"de", typeof en>()({
         tryAnother: "Versuche einen anderen Titel oder Filter.",
         askAgent:
             "Bitte einen Agenten, eine gemeinsame App, ein Spiel oder ein Dashboard zu bauen.",
-        askChiefOfStaff: "Frag Chief of Staff",
+        askChiefOfStaff: "Frag {chief}",
         showAll: "Alle Spaces anzeigen",
         noMatchingPeople: "Keine passenden Personen",
         noOtherMembers: "Noch keine anderen Mitglieder",

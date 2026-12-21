@@ -560,7 +560,7 @@ export default translation<"ja", typeof en>()({
         noneYet: "スペースはまだありません",
         tryAnother: "別のタイトルや条件をお試しください。",
         askAgent: "共有アプリ、ゲーム、ダッシュボードの作成をエージェントに頼んでみましょう。",
-        askChiefOfStaff: "Chief of Staffに頼む",
+        askChiefOfStaff: "{chief} に頼む",
         showAll: "すべてのスペースを表示",
         noMatchingPeople: "一致する人はいません",
         noOtherMembers: "ほかのメンバーはまだいません",

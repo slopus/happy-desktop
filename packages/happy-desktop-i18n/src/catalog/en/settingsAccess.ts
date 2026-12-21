@@ -211,9 +211,9 @@ export default source({
         teamTitle: "Team computers",
         teamDescription:
             "Shared by the team and set up by admins. Agents with access can join without asking each time.",
-        askNote: "Your Chief of Staff can help you set up a team computer.",
-        askFailed: "Chief of Staff couldn’t be opened.",
-        ask: "Ask Chief of Staff",
+        askNote: "{chief} can help you set up a team computer.",
+        askFailed: "{chief} couldn’t be opened.",
+        ask: "Ask {chief}",
         title: "Private and team computers",
     },
     thisComputer: {

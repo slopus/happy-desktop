@@ -206,9 +206,9 @@ export default translation<"zh-Hant", typeof en>()({
             "只有你的代理程式可以使用。當某個代理程式請求時，你的核准也適用於它建立的代理程式。",
         teamTitle: "團隊電腦",
         teamDescription: "由團隊共享，由管理員設定。有存取權限的代理程式無需每次請求即可加入。",
-        askNote: "Chief of Staff 可以幫你設定團隊電腦。",
-        askFailed: "無法開啟 Chief of Staff。",
-        ask: "詢問 Chief of Staff",
+        askNote: "{chief} 可以幫你設定團隊電腦。",
+        askFailed: "無法開啟 {chief}。",
+        ask: "詢問 {chief}",
         title: "私人和團隊電腦",
     },
     thisComputer: {

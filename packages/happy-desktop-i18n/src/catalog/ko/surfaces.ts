@@ -10,8 +10,8 @@ export default translation<"ko", typeof en>()({
         loadingDescription: "이 서버의 자동화를 읽고 있어요.",
         emptyTitle: "아직 자동화가 없어요",
         emptyDescription:
-            "자동화는 목표를 향해 계속 일하는 에이전트예요. Chief of Staff에게 만들어 달라고 하면 여기에 표시돼요.",
-        askChiefOfStaff: "Chief of Staff에게 물어보기",
+            "자동화는 목표를 향해 계속 일하는 에이전트예요. {chief}에게 만들어 달라고 하면 여기에 표시돼요.",
+        askChiefOfStaff: "{chief}에게 물어보기",
         audienceTitle: "{label}. {detail}",
     },
     automaton: {

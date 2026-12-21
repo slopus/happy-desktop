@@ -72,7 +72,7 @@ export default translation<"ja", typeof en>()({
         onlyYou: "自分だけが表示できます",
         nobody: "誰も表示できません",
         visibleTo: "表示できるユーザー：{people}",
-        audienceChange: "表示できるユーザーを変更するには Chief of Staff に依頼してください。",
+        audienceChange: "表示できるユーザーを変更するには {chief} に依頼してください。",
         noAccess: "アクセス権がなくなりました",
         noAccessDescription: "所有者が表示できるユーザーを変更しました。",
         reading: "このサーバーのオートマトンを読み込んでいます。",

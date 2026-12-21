@@ -14,8 +14,8 @@ export default translation<"ca", typeof en>()({
         loadingDescription: "Llegint les automatitzacions d'aquest servidor.",
         emptyTitle: "Encara no hi ha automatitzacions",
         emptyDescription:
-            "Una automatització és un agent que continua treballant per assolir un objectiu. Demana a Chief of Staff que en configuri una i apareixerà aquí.",
-        askChiefOfStaff: "Pregunta a Chief of Staff",
+            "Una automatització és un agent que continua treballant per assolir un objectiu. Demana a {chief} que en configuri una i apareixerà aquí.",
+        askChiefOfStaff: "Pregunta a {chief}",
         audienceTitle: "{label}. {detail}",
     },
     automaton: {

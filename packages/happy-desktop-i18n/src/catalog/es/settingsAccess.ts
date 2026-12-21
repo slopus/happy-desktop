@@ -249,9 +249,9 @@ export default translation<"es", typeof en>()({
         teamTitle: "Ordenadores del equipo",
         teamDescription:
             "Compartidos por el equipo y configurados por los administradores. Los agentes con acceso pueden unirse sin pedirlo cada vez.",
-        askNote: "Tu Chief of Staff puede ayudarte a configurar un ordenador del equipo.",
-        askFailed: "No se pudo abrir Chief of Staff.",
-        ask: "Preguntar a Chief of Staff",
+        askNote: "{chief} puede ayudarte a configurar un ordenador del equipo.",
+        askFailed: "No se pudo abrir {chief}.",
+        ask: "Preguntar a {chief}",
         title: "Ordenadores privados y del equipo",
     },
     thisComputer: {

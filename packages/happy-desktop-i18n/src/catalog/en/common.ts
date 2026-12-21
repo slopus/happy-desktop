@@ -6,6 +6,11 @@ import { plural, source } from "../../message.js";
  * meaning belongs in that screen's namespace, even when the English matches.
  */
 export default source({
+    /**
+     * The generic name of a server's Chief of Staff, for where its own name is
+     * not known yet. Everywhere else it is called by its own name.
+     */
+    chiefOfStaff: "Chief of Staff",
     action: {
         add: "Add",
         apply: "Apply",

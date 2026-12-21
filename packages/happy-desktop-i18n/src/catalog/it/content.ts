@@ -612,7 +612,7 @@ export default translation<"it", typeof en>()({
         noneYet: "Ancora nessuno Spazio",
         tryAnother: "Prova un altro titolo o filtro.",
         askAgent: "Chiedi a un agente di creare un'app condivisa, un gioco o una dashboard.",
-        askChiefOfStaff: "Chiedi a Chief of Staff",
+        askChiefOfStaff: "Chiedi a {chief}",
         showAll: "Mostra tutti gli Spazi",
         noMatchingPeople: "Nessuna persona corrispondente",
         noOtherMembers: "Ancora nessun altro membro",

@@ -1003,6 +1003,6 @@ export default translation<"es", typeof en>()({
         removed: "Widget eliminado",
         createTitle: "Crear un widget",
         createBody:
-            "Pide a Chief of Staff que cree un widget: una tarjeta en vivo para todo lo que quieras tener a la vista.",
+            "Pide a {chief} que cree un widget: una tarjeta en vivo para todo lo que quieras tener a la vista.",
     },
 });

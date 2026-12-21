@@ -260,9 +260,9 @@ export default translation<"fr", typeof en>()({
         teamTitle: "Ordinateurs d’équipe",
         teamDescription:
             "Partagés par l’équipe et configurés par les admins. Les agents qui ont l’accès peuvent les rejoindre sans demander à chaque fois.",
-        askNote: "Votre Chief of Staff peut vous aider à configurer un ordinateur d’équipe.",
-        askFailed: "Impossible d’ouvrir Chief of Staff.",
-        ask: "Demander à Chief of Staff",
+        askNote: "{chief} peut vous aider à configurer un ordinateur d’équipe.",
+        askFailed: "Impossible d’ouvrir {chief}.",
+        ask: "Demander à {chief}",
         title: "Ordinateurs privés et d’équipe",
     },
     thisComputer: {

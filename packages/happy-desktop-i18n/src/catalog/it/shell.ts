@@ -998,6 +998,6 @@ export default translation<"it", typeof en>()({
         removed: "Widget rimosso",
         createTitle: "Crea un widget",
         createBody:
-            "Chiedi a Chief of Staff di creare un widget: una scheda dal vivo per tutto ciò che vuoi tenere d’occhio.",
+            "Chiedi a {chief} di creare un widget: una scheda dal vivo per tutto ciò che vuoi tenere d’occhio.",
     },
 });

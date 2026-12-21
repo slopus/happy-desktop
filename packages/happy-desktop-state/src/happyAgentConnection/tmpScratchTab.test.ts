@@ -14,7 +14,11 @@ it("scratch: optimistic workspace and session are in the group stream before the
     });
     daemon.projectSeed({ id: "project-a" });
     let projects: readonly ProjectGroup[] = [];
-    let state: GroupsState = { connection: "connecting", sessionsComplete: false };
+    let state: GroupsState = {
+        chiefOfStaff: null,
+        connection: "connecting",
+        sessionsComplete: false,
+    };
     connection.connectGroups({
         onChange(next, nextState) {
             projects = next;

@@ -245,9 +245,9 @@ export default translation<"ca", typeof en>()({
         teamTitle: "Ordinadors de l'equip",
         teamDescription:
             "Compartits per l'equip i configurats pels administradors. Els agents amb accés s'hi poden unir sense demanar-ho cada vegada.",
-        askNote: "El teu Chief of Staff et pot ajudar a configurar un ordinador de l'equip.",
-        askFailed: "No s'ha pogut obrir Chief of Staff.",
-        ask: "Pregunta a Chief of Staff",
+        askNote: "{chief} et pot ajudar a configurar un ordinador de l'equip.",
+        askFailed: "No s'ha pogut obrir {chief}.",
+        ask: "Pregunta a {chief}",
         title: "Ordinadors privats i de l'equip",
     },
     thisComputer: {

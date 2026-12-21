@@ -3256,13 +3256,18 @@ if (cloudWebJoinOpened) {
                 subscribe: happyAgents.subscribe,
             },
             chiefOfStaffPrepare: async () => {
-                const session = happyAgents
+                const local = happyAgents
                     .get()
-                    .happyAgents.find((entry) => entry.id === LOCAL_HAPPY_AGENT_ID)?.session;
-                const bot = session?.workspace
-                    .get()
-                    .list.bots.find((entry) => entry.systemKey === "chief_of_staff");
-                if (!session || !bot) throw new Error(t().desktop.window.chiefOfStaffUnavailable);
+                    .happyAgents.find((entry) => entry.id === LOCAL_HAPPY_AGENT_ID);
+                const session = local?.session;
+                const list = session?.workspace.get().list;
+                const bot = list?.bots.find((entry) => entry.id === list.chiefOfStaff?.botId);
+                if (!session || !bot)
+                    throw new Error(
+                        t().desktop.window.chiefOfStaffUnavailable({
+                            chief: local?.chiefOfStaffName ?? t().common.chiefOfStaff,
+                        }),
+                    );
                 const location = await session.workspace.sessionLocationRead(
                     bot.conversation.id as HappyAgentSessionId,
                 );

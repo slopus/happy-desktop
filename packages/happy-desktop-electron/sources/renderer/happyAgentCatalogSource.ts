@@ -12,6 +12,7 @@ import {
     happyAgentPermissionModeRead,
     type HappyAgentBot,
     type HappyAgentBotId,
+    type HappyAgentChiefOfStaff,
     type HappyAgentConversationSummaryInput,
     happyAgentConversationSummaryProject,
     type HappyAgentProject,
@@ -58,6 +59,7 @@ export function happyAgentCatalogSourceCreate(
         projects: readonly ProjectGroup[],
         bots: readonly BotGroup[],
         tasks: readonly TaskGroup[],
+        chiefOfStaff: HappyAgentChiefOfStaff | null,
         changes: GroupsChanges | undefined,
     ): void => {
         if (disposed) return;
@@ -66,8 +68,8 @@ export function happyAgentCatalogSourceCreate(
             (previous !== undefined &&
                 changes !== undefined &&
                 !skipped &&
-                catalogChanged(previous, projects, bots, tasks, changes.projects)) ||
-            catalogProject(projects, bots, tasks, base);
+                catalogChanged(previous, projects, bots, tasks, chiefOfStaff, changes.projects)) ||
+            catalogProject(projects, bots, tasks, chiefOfStaff, base);
         skipped = false;
         for (const waiter of waiting) waiter.resolve(snapshot);
         waiting.clear();
@@ -89,7 +91,7 @@ export function happyAgentCatalogSourceCreate(
                     skipped = true;
                     return;
                 }
-                publish(projects, bots, tasks, changes);
+                publish(projects, bots, tasks, state.chiefOfStaff, changes);
             },
             onError: fail,
         });
@@ -152,6 +154,7 @@ class CatalogSnapshot implements HappyAgentSessionCatalogSnapshot {
         readonly tasksSource: readonly TaskGroup[],
         bots: readonly HappyAgentBot[],
         tasks: readonly HappyAgentTask[],
+        chiefOfStaff: HappyAgentChiefOfStaff | null,
         readonly archivedSessions: readonly HappyAgentSessionSummary[],
         readonly changes?: HappyAgentSessionCatalogChanges,
     ) {
@@ -159,6 +162,7 @@ class CatalogSnapshot implements HappyAgentSessionCatalogSnapshot {
         let worktrees: readonly HappyAgentWorktree[] | undefined;
         this.catalog = {
             bots,
+            chiefOfStaff,
             tasks,
             get projects() {
                 return (projects ??= groups.map((group) => group.project));
@@ -192,6 +196,7 @@ function catalogProject(
     groups: readonly ProjectGroup[],
     botGroups: readonly BotGroup[],
     taskGroups: readonly TaskGroup[],
+    chiefOfStaff: HappyAgentChiefOfStaff | null,
     baseUrl: string,
 ): CatalogSnapshot {
     const projected = groups.map((group) => groupProject(group, baseUrl));
@@ -209,6 +214,7 @@ function catalogProject(
         // A task's conversation is stated on the task for the same reason a
         // bot's is, and its subtasks nest under it the same way.
         taskGroups.map(taskProject),
+        chiefOfStaff,
         archivedSessionsProject(projected),
     );
 }
@@ -224,6 +230,7 @@ function catalogChanged(
     groups: readonly ProjectGroup[],
     botGroups: readonly BotGroup[],
     taskGroups: readonly TaskGroup[],
+    chiefOfStaff: HappyAgentChiefOfStaff | null,
     changed: ReadonlySet<string>,
 ): CatalogSnapshot | undefined {
     if (groups.length !== previous.groupsSource.length) return undefined;
@@ -262,6 +269,7 @@ function catalogChanged(
         taskGroups === previous.tasksSource
             ? previous.catalog.tasks
             : elementsReuse(previous.catalog.tasks, taskGroups.map(taskProject)),
+        chiefOfStaff,
         archivedSessions,
         { previous: previous.revision, projects },
     );

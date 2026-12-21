@@ -872,6 +872,6 @@ export default translation<"zh-Hans", typeof en>()({
         open: "打开 {name}",
         removed: "小组件已移除",
         createTitle: "创建小组件",
-        createBody: "请 Chief of Staff 制作一个小组件：一张实时卡片，用来关注你想留意的任何事情。",
+        createBody: "请 {chief} 制作一个小组件：一张实时卡片，用来关注你想留意的任何事情。",
     },
 });

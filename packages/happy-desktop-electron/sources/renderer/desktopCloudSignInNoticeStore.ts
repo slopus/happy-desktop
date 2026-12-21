@@ -118,10 +118,9 @@ export function desktopCloudSignInNoticeStoreCreate(input: {
 
     const chiefOfStaffRead = (): CloudSignInNoticeChiefOfStaff => {
         const status = chiefOfStaffStatusRead();
-        const chief = entry(LOCAL_HAPPY_AGENT_ID)?.bots.find(
-            (bot) => bot.systemKey === "chief_of_staff",
-        );
-        return chief ? { ...status, name: chief.name } : status;
+        // The name this computer's Chief of Staff last went by stands until it answers.
+        const name = entry(LOCAL_HAPPY_AGENT_ID)?.chiefOfStaffName;
+        return name === undefined ? status : { ...status, name };
     };
 
     const chiefOfStaffStatusRead = (): CloudSignInNoticeChiefOfStaff => {
@@ -134,7 +133,7 @@ export function desktopCloudSignInNoticeStoreCreate(input: {
         if (
             local?.status === "connected" &&
             local.session !== undefined &&
-            local.bots.some((bot) => bot.systemKey === "chief_of_staff")
+            local.session.workspace.get().list.chiefOfStaff !== null
         )
             return { status: "available" };
         return {
@@ -258,7 +257,7 @@ export function desktopCloudSignInNoticeStoreCreate(input: {
                         error instanceof Error
                             ? error.message
                             : t().desktop.cloudSignInNotice.draftRefused({
-                                  name: chiefOfStaffRead().name ?? "Chief of Staff",
+                                  name: chiefOfStaffRead().name ?? t().common.chiefOfStaff,
                               }),
                 };
                 reconcile();

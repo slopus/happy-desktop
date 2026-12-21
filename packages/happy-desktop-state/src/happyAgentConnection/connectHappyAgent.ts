@@ -42,6 +42,7 @@ import {
     type AgentContextUsage,
     type AgentDraftSnapshot,
     type Bot,
+    CHIEF_OF_STAFF_SYSTEM_KEY,
     type BackgroundProcess,
     type DaemonConfig,
     type DaemonDrain,
@@ -69,6 +70,7 @@ import {
     type MessageMetadata,
 } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
+import type { HappyAgentBotId, HappyAgentChiefOfStaff } from "../happyAgent/happyAgentTypes.js";
 import {
     agentMessageFollow,
     agentMessageSettle,
@@ -779,6 +781,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         readonly projects: readonly Project[];
         readonly workspaces: readonly Workspace[];
         readonly bots: readonly Bot[];
+        /** The server's Chief of Staff and its name there; null while it has none. */
+        readonly chiefOfStaff: HappyAgentChiefOfStaff | null;
         /** Every task the host holds, archived ones included. */
         readonly tasks: readonly Task[];
         /** The caller's own memberships; order is by `orderKey`, not array position. */
@@ -795,6 +799,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const groupsStore = createStore<GroupsStoreState>()(() => ({
         botGroups: [],
         bots: [],
+        chiefOfStaff: null,
         connection: "connecting",
         groups: [],
         projects: [],
@@ -922,7 +927,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const deadlineSignal = (timeoutMs = MUTATION_RESPONSE_TIMEOUT_MS): AbortSignal =>
         AbortSignal.any([rootController.signal, AbortSignal.timeout(timeoutMs)]);
 
+    /** What this server calls its Chief of Staff, or the generic name while it lists none. */
+    const chiefOfStaffName = (): string =>
+        groupsStore.getState().chiefOfStaff?.name ?? t().common.chiefOfStaff;
+
     const groupState = (): GroupsState => ({
+        chiefOfStaff: groupsStore.getState().chiefOfStaff,
         connection: groupsStore.getState().connection,
         sessionsComplete: config !== undefined,
         ...(admitting ? {} : { admitting: false as const }),
@@ -2808,6 +2818,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 // A daemon too old to know about bots omits the field entirely,
                 // which is an empty catalog rather than an unknown one.
                 bots: bootstrap.bots ?? [],
+                chiefOfStaff:
+                    bootstrap.chiefOfStaff === undefined
+                        ? chiefOfStaffListed(bootstrap.bots ?? [])
+                        : bootstrap.chiefOfStaff === null
+                          ? null
+                          : {
+                                botId: bootstrap.chiefOfStaff.botId as HappyAgentBotId,
+                                name: bootstrap.chiefOfStaff.name,
+                            },
                 projects: owners.projects,
                 // The same for tasks: absent together on a daemon that predates them.
                 ...taskCreationsOver(bootstrap.tasks ?? [], bootstrap.taskMemberships ?? []),
@@ -3479,6 +3498,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         ...bot,
                         agent: agentCarriedNewest(bot.agent),
                     }),
+                    chiefOfStaff: state.chiefOfStaff ?? chiefOfStaffListed([bot]),
                 }));
                 publishGroups([{ type: "bot_added", botId: bot.id, workspaceId: bot.workspaceId }]);
                 return;
@@ -3493,6 +3513,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         client.getBot(botId, { signal: rootController.signal }).then(({ bot }) => {
                             groupsStore.setState((state) => ({
                                 bots: replaceResource(state.bots, botOwned(bot)),
+                                chiefOfStaff:
+                                    state.chiefOfStaff?.botId === bot.id &&
+                                    state.chiefOfStaff.name !== bot.name
+                                        ? { botId: state.chiefOfStaff.botId, name: bot.name }
+                                        : (state.chiefOfStaff ?? chiefOfStaffListed([bot])),
                             }));
                             publishGroups();
                         }),
@@ -3507,6 +3532,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     groupsStore.setState((state) => ({
                         bots: replaceResource(state.bots, botOwned(bot)),
                     }));
+                const { name } = event.payload.changes;
+                const chief = groupsStore.getState().chiefOfStaff;
+                if (name !== undefined && chief?.botId === bot.id && chief.name !== name)
+                    groupsStore.setState({ chiefOfStaff: { botId: chief.botId, name } });
                 publishGroups();
                 return;
             }
@@ -7569,14 +7598,18 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         async draftAppendConfirmed(sessionId, text, updatedAt) {
             if (writesHeld()) throw new Error(t().desktop.connection.notConnectedOrUpdating);
             if (draftRevisions.has(sessionId))
-                throw new Error(t().desktop.draft.chiefOfStaffSaving);
+                throw new Error(
+                    t().desktop.draft.chiefOfStaffSaving({ chief: chiefOfStaffName() }),
+                );
             const previous = agentDrafts.get(sessionId);
             const bootstrap = await client.getAgentBootstrap(sessionId, {
                 signal: deadlineSignal(),
             });
             if (closed || writesHeld()) throw new Error(t().desktop.connection.agentUnavailable);
             if (bootstrap.agent.archivedAt !== null)
-                throw new Error(t().desktop.connection.chiefOfStaffArchived);
+                throw new Error(
+                    t().desktop.connection.chiefOfStaffArchived({ chief: chiefOfStaffName() }),
+                );
             // A local edit during the read must never be replaced by its answer.
             if (draftRevisions.has(sessionId) || agentDrafts.get(sessionId) !== previous)
                 throw new Error(t().desktop.draft.changed);
@@ -8831,4 +8864,15 @@ function teammateCurrent(
         name: profile.name,
         ...(profile.avatar === null ? {} : { imageUrl: profile.avatar.url }),
     };
+}
+
+/**
+ * The Chief of Staff among `bots`, for a daemon whose bootstrap does not state
+ * one yet and for the bot made after a bootstrap that stated none.
+ */
+function chiefOfStaffListed(bots: readonly Bot[]): HappyAgentChiefOfStaff | null {
+    const chief = bots.find(
+        (bot) => bot.systemKey === CHIEF_OF_STAFF_SYSTEM_KEY && bot.status === "active",
+    );
+    return chief === undefined ? null : { botId: chief.id as HappyAgentBotId, name: chief.name };
 }

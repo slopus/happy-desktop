@@ -80,7 +80,13 @@ function listCreate(initial: readonly HappyAgentTask[]) {
         catalogSource: {
             read: () =>
                 Promise.resolve({
-                    catalog: { bots: [], projects: [], tasks: hostTasks, worktrees: [] },
+                    catalog: {
+                        bots: [],
+                        chiefOfStaff: null,
+                        projects: [],
+                        tasks: hostTasks,
+                        worktrees: [],
+                    },
                     sessions: [],
                     archivedSessions: [],
                 }),

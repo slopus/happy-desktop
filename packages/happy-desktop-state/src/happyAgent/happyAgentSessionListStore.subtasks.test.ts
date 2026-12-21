@@ -48,7 +48,13 @@ function listCreate(
         catalogSource: {
             read: () =>
                 Promise.resolve({
-                    catalog: { bots: [BOT], projects: [], tasks: [], worktrees: [] },
+                    catalog: {
+                        bots: [BOT],
+                        chiefOfStaff: null,
+                        projects: [],
+                        tasks: [],
+                        worktrees: [],
+                    },
                     sessions: [],
                     archivedSessions: [],
                 }),
@@ -136,7 +142,13 @@ it("archives a bot at once, keeps it out until the host drops it, and puts it ba
         catalogSource: {
             read: () =>
                 Promise.resolve({
-                    catalog: { bots: hostBots, projects: [], tasks: [], worktrees: [] },
+                    catalog: {
+                        bots: hostBots,
+                        chiefOfStaff: null,
+                        projects: [],
+                        tasks: [],
+                        worktrees: [],
+                    },
                     sessions: [],
                     archivedSessions: [],
                 }),
@@ -215,7 +227,13 @@ it("moves a bot subtask among its own siblings only, then asks the host to keep 
         catalogSource: {
             read: () =>
                 Promise.resolve({
-                    catalog: { bots: hostBots, projects: [], tasks: [], worktrees: [] },
+                    catalog: {
+                        bots: hostBots,
+                        chiefOfStaff: null,
+                        projects: [],
+                        tasks: [],
+                        worktrees: [],
+                    },
                     sessions: [],
                     archivedSessions: [],
                 }),

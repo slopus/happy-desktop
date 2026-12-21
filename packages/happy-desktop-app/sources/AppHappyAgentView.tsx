@@ -252,6 +252,7 @@ import type {
     HappyAgentSessionLocation,
     HappyAgentVoiceSettingsStore,
     HappyAgentBot,
+    HappyAgentChiefOfStaff,
     HappyAgentBotCreating,
     HappyAgentBotSubtask,
     HappyAgentSubtaskRoot,
@@ -900,6 +901,12 @@ export interface AppHappyAgentEntry {
      * conversation with nothing to configure.
      */
     readonly bots: readonly HappyAgentBot[];
+    /**
+     * The name this server's Chief of Staff goes by, the one it last went by
+     * on this device until the server answers. Absent while neither is known,
+     * where the generic "Chief of Staff" stands.
+     */
+    readonly chiefOfStaffName?: string | undefined;
     /**
      * Bots this window has asked this Happy Agent for that it has not listed
      * yet. Each stands under the Bots heading as a row being made, the way a
@@ -4199,7 +4206,12 @@ function happyAgentTopSection(
             ...(places.handbook ? [handbookSidebarItem()] : []),
             ...(places.memory ? [memorySidebarItem()] : []),
             ...(places.files ? [filesSidebarItem()] : []),
-            ...automataSidebarItems(automata, automatonOpen, happyAgent?.session?.team?.()),
+            ...automataSidebarItems(
+                automata,
+                automatonOpen,
+                happyAgent?.session?.team?.(),
+                happyAgent?.chiefOfStaffName,
+            ),
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [pipelinesSidebarItem()]
                 : []),
@@ -4303,7 +4315,12 @@ function sidebarLayoutEntriesOf(
         );
     }
     // Automata join recents once opened, each a row of its own.
-    for (const item of automataSidebarItems(automata, true, happyAgent.session?.team?.()).slice(1))
+    for (const item of automataSidebarItems(
+        automata,
+        true,
+        happyAgent.session?.team?.(),
+        happyAgent.chiefOfStaffName,
+    ).slice(1))
         if (item.id.startsWith("automaton:"))
             add(item.id as `automaton:${string}`, [{ ...item, depth: 0 }], false);
     // One shared with the reader that the list has not read yet is named as
@@ -4732,8 +4749,9 @@ function happyAgentEmptyDescription(happyAgent: AppHappyAgentEntry): string {
  */
 function happyAgentProjectsEmptyDescription(happyAgent: AppHappyAgentEntry): string {
     if (happyAgent.serverUrl === undefined) return t().app.view.chooseRepositoryFolder;
-    const chief = happyAgent.bots.find((bot) => bot.systemKey === "chief_of_staff");
-    return t().app.view.addRepositoryFolder({ chief: chief?.name ?? "Chief of Staff" });
+    return t().app.view.addRepositoryFolder({
+        chief: happyAgent.chiefOfStaffName ?? t().common.chiefOfStaff,
+    });
 }
 
 /**
@@ -5452,6 +5470,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   onCatalogOpen: () => props.onSpacesOpen?.(active.id),
                   onLibraryOpen: () => props.onArtifactsOpen?.(),
                   onAsk: (request) => active.session?.workspace.chiefOfStaffDraftAppend(request),
+                  chiefOfStaffName: active.chiefOfStaffName,
               }
             : undefined;
     const spaceOpen = spaceSurface?.onSpaceOpen;
@@ -7652,6 +7671,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWidgetsSurface
                     actions={widgetActions}
+                    chiefOfStaffName={active?.chiefOfStaffName}
                     deletable={widgetDeletable}
                     {...(props.widgetId === undefined ? {} : { focusedId: props.widgetId })}
                     onCreate={() =>
@@ -7685,6 +7705,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentAutomationsSurface
                     automata={serverAutomata}
+                    chiefOfStaffName={active.chiefOfStaffName}
                     clock={session.clock}
                     team={session.team?.()}
                     onAutomationOpen={(automatonId) => {
@@ -8399,6 +8420,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 chiefOfStaffWorkspace.chiefOfStaffDraftAppend({
                                     kind: "teamComputerSetup",
                                 }),
+                            ...(active.chiefOfStaffName === undefined
+                                ? {}
+                                : { chiefOfStaffName: active.chiefOfStaffName }),
                         },
                     }
                   : {}),
@@ -10240,7 +10264,7 @@ function HappyAgentSurfaceChat(props: {
             {...(props.onArtifactBeside ? { onArtifactBeside: props.onArtifactBeside } : {})}
             {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
             referenceEntities={messageReferenceEntities(workspace.list)}
-            {...chiefOfStaffNameProps(workspace.list.bots)}
+            {...chiefOfStaffNameProps(workspace.list.chiefOfStaff)}
             onReferenceGroupOpen={(groupId, agentId) => props.onChatSelect(groupId, agentId)}
             {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
             {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
@@ -13386,7 +13410,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             // Files or tools are open here, but no session exists yet. The body
             // under the strip is the same composer that starts the first one.
             <HappyAgentGroupComposer
-                {...chiefOfStaffNameProps(workspace.list.bots)}
+                {...chiefOfStaffNameProps(workspace.list.chiefOfStaff)}
                 composer={workspace.groupComposer}
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
@@ -13420,7 +13444,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 cloudProviders={props.cloudProviders}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
                 referenceEntities={messageReferenceEntities(workspace.list)}
-                {...chiefOfStaffNameProps(workspace.list.bots)}
+                {...chiefOfStaffNameProps(workspace.list.chiefOfStaff)}
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
                 {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
                 {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
@@ -16016,9 +16040,10 @@ function HappyAgentComposerDock(
  * tabs are files and tools — because two of them on one screen would be two
  * places to type the same first message.
  */
-/** The Chief of Staff bot's live name, for copy that names it, when this Happy Agent lists one. */
-function chiefOfStaffNameProps(bots: readonly HappyAgentBot[]): { chiefOfStaffName?: string } {
-    const chief = bots.find((bot) => bot.systemKey === "chief_of_staff");
+/** The Chief of Staff's name on this server, for copy that names it, when the server has one. */
+function chiefOfStaffNameProps(chief: HappyAgentChiefOfStaff | null): {
+    chiefOfStaffName?: string;
+} {
     return chief ? { chiefOfStaffName: chief.name } : {};
 }
 
@@ -18530,7 +18555,7 @@ function HappyAgentCreateBotSurface(props: {
                                 {...happyAgentComposerModelControlProps(menus, {
                                     usageWatch: modelUsageWatch,
                                     ...(modelUses === undefined ? {} : { uses: modelUses }),
-                                    ...chiefOfStaffNameProps(snapshot.list.bots),
+                                    ...chiefOfStaffNameProps(snapshot.list.chiefOfStaff),
                                     onChiefOfStaffAsk: (request) =>
                                         store.chiefOfStaffDraftAppend(request),
                                     ...(accountsManage ? { onAccountsManage: accountsManage } : {}),
@@ -18666,7 +18691,7 @@ function HappyAgentCreateTaskSurface(props: {
                                 {...happyAgentComposerModelControlProps(menus, {
                                     usageWatch: modelUsageWatch,
                                     ...(modelUses === undefined ? {} : { uses: modelUses }),
-                                    ...chiefOfStaffNameProps(snapshot.list.bots),
+                                    ...chiefOfStaffNameProps(snapshot.list.chiefOfStaff),
                                     onChiefOfStaffAsk: (request) =>
                                         store.chiefOfStaffDraftAppend(request),
                                     ...(accountsManage ? { onAccountsManage: accountsManage } : {}),

@@ -35,6 +35,8 @@ export interface HappyAgentAutomationsPageProps {
     /** The moment "Updated 2m ago" is told against. */
     readonly now: number;
     readonly onAutomationOpen: (id: string) => void;
+    /** What this server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string;
     /** Asks for a new automation; absent where the reader cannot ask. */
     readonly onAutomationCreate?: () => void;
     readonly className?: string;
@@ -52,6 +54,7 @@ export function HappyAgentAutomationsPage(props: HappyAgentAutomationsPageProps)
     const count = props.automations.length;
     const create = props.onAutomationCreate;
     const words = t().surfaces.automations;
+    const chief = props.chiefOfStaffName ?? t().common.chiefOfStaff;
     return (
         <div
             className={["happy-automations", props.className].filter(Boolean).join(" ")}
@@ -75,7 +78,9 @@ export function HappyAgentAutomationsPage(props: HappyAgentAutomationsPageProps)
                 <div className="happy-automations__empty">
                     <EmptyState
                         description={
-                            props.loading ? words.loadingDescription : words.emptyDescription
+                            props.loading
+                                ? words.loadingDescription
+                                : words.emptyDescription({ chief })
                         }
                         icon={props.loading ? "clock" : "zap"}
                         size="panel"
@@ -83,7 +88,7 @@ export function HappyAgentAutomationsPage(props: HappyAgentAutomationsPageProps)
                         {...(!props.loading && create
                             ? {
                                   action: {
-                                      label: words.askChiefOfStaff,
+                                      label: words.askChiefOfStaff({ chief }),
                                       icon: "zap",
                                       onClick: create,
                                   },

@@ -77,7 +77,7 @@ export default translation<"pl", typeof en>()({
         onlyYou: "Widoczne tylko dla ciebie",
         nobody: "Niewidoczne dla nikogo",
         visibleTo: "Widoczne dla: {people}",
-        audienceChange: "Aby zmienić, kto to widzi, poproś o to Chief of Staff.",
+        audienceChange: "Aby zmienić, kto to widzi, poproś o to {chief}.",
         noAccess: "Nie masz już dostępu",
         noAccessDescription: "Właściciel zmienił ustawienia widoczności.",
         reading: "Wczytywanie automatów tego serwera.",

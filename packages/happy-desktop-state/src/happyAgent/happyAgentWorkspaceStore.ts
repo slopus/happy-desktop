@@ -3557,10 +3557,18 @@ export function happyAgentWorkspaceStoreCreate(
         recompute();
     };
 
+    /** The bot the server names as its Chief of Staff, while it lists one. */
+    const chiefOfStaffBot = (): HappyAgentBot | undefined => {
+        const { bots, chiefOfStaff } = list.get();
+        return chiefOfStaff === null
+            ? undefined
+            : bots.find((bot) => bot.id === chiefOfStaff.botId);
+    };
+
     const errorAssistanceProject = (
         chat: HappyAgentChatSnapshot,
     ): readonly ConversationErrorAssistanceEntry[] => {
-        const chief = list.get().bots.find((bot) => bot.systemKey === "chief_of_staff");
+        const chief = chiefOfStaffBot();
         const attempts = errorAssistanceAttempts.get(chat.sessionId);
         const offer = happyAgentErrorAssistanceOffer({
             sessionId: chat.sessionId,
@@ -3589,7 +3597,9 @@ export function happyAgentWorkspaceStoreCreate(
                       : (attempt ?? { status: "ready" });
             projected.push({
                 entryId: entry.id,
-                assistance: chief ? { ...assistance, chiefName: chief.name } : assistance,
+                assistance: chief
+                    ? { ...assistance, chiefName: list.get().chiefOfStaff?.name ?? chief.name }
+                    : assistance,
             });
         }
         const previous =
@@ -9696,7 +9706,7 @@ export function happyAgentWorkspaceStoreCreate(
                 entry.variant !== "notice"
             )
                 return;
-            const chief = list.get().bots.find((bot) => bot.systemKey === "chief_of_staff");
+            const chief = chiefOfStaffBot();
             if (
                 !chief ||
                 chief.conversation.id === sourceSessionId ||
@@ -9753,7 +9763,7 @@ export function happyAgentWorkspaceStoreCreate(
             );
         },
         async chiefOfStaffDraftAppend(request) {
-            const chief = list.get().bots.find((bot) => bot.systemKey === "chief_of_staff");
+            const chief = chiefOfStaffBot();
             if (!chief) throw new UserError(t().desktop.workspace.noChiefOfStaff);
             const location = {
                 sessionId: chief.conversation.id as HappyAgentSessionId,

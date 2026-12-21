@@ -14,8 +14,8 @@ export default translation<"pt", typeof en>()({
         loadingDescription: "Lendo as automações deste servidor.",
         emptyTitle: "Nenhuma automação ainda",
         emptyDescription:
-            "Uma automação é um agente que continua trabalhando para atingir um objetivo. Peça ao Chief of Staff para configurar uma e ela aparecerá aqui.",
-        askChiefOfStaff: "Perguntar ao Chief of Staff",
+            "Uma automação é um agente que continua trabalhando para atingir um objetivo. Peça a {chief} para configurar uma e ela aparecerá aqui.",
+        askChiefOfStaff: "Perguntar a {chief}",
         audienceTitle: "{label}. {detail}",
     },
     automaton: {

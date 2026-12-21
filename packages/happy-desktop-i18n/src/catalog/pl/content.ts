@@ -633,7 +633,7 @@ export default translation<"pl", typeof en>()({
         noneYet: "Brak Przestrzeni",
         tryAnother: "Spróbuj innego tytułu lub filtra.",
         askAgent: "Poproś agenta o zbudowanie wspólnej aplikacji, gry lub pulpitu.",
-        askChiefOfStaff: "Zapytaj Chief of Staff",
+        askChiefOfStaff: "Zapytaj {chief}",
         showAll: "Pokaż wszystkie Przestrzenie",
         noMatchingPeople: "Brak pasujących osób",
         noOtherMembers: "Brak innych członków",

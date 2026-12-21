@@ -58,6 +58,8 @@ export interface GenUiComputeApprovalHost {
 export interface GenUiTeamComputersHost {
     /** Writes the request into the Chief of Staff's draft and opens it; nothing is sent. */
     ask(): Promise<void>;
+    /** What this server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string;
 }
 
 export interface GenUiHandbookHost {
@@ -396,6 +398,9 @@ export function GenUiCard(props: {
             {explaining ? (
                 <HappyAgentTeamComputersDialog
                     {...(teamComputers ? { onAsk: teamComputers.ask } : {})}
+                    {...(teamComputers?.chiefOfStaffName === undefined
+                        ? {}
+                        : { chiefOfStaffName: teamComputers.chiefOfStaffName })}
                     onClose={() => setExplaining(false)}
                 />
             ) : null}

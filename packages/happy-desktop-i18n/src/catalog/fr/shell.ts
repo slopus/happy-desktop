@@ -1014,6 +1014,6 @@ export default translation<"fr", typeof en>()({
         removed: "Widget supprimé",
         createTitle: "Créer un widget",
         createBody:
-            "Demandez à Chief of Staff de créer un widget\u00a0: une carte en direct pour tout ce que vous voulez garder à l’œil.",
+            "Demandez à {chief} de créer un widget : une carte en direct pour tout ce que vous voulez garder à l’œil.",
     },
 });

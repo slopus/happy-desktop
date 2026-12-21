@@ -2,6 +2,7 @@ import { plural, translation } from "../../message.js";
 import type en from "../en/common.js";
 
 export default translation<"es", typeof en>()({
+    chiefOfStaff: "Chief of Staff",
     action: {
         add: "Añadir",
         apply: "Aplicar",

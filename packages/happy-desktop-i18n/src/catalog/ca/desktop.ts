@@ -103,7 +103,7 @@ export default translation<"ca", typeof en>()({
         notConnectedOrUpdating:
             "Happy no està connectat a aquest Happy Agent ara mateix, o s'està actualitzant. Torna-ho a provar quan es torni a connectar.",
         agentUnavailable: "Aquest Happy Agent ja no està disponible.",
-        chiefOfStaffArchived: "Chief of Staff està arxivat.",
+        chiefOfStaffArchived: "{chief} està arxivat.",
         unreadableAnswer:
             "El servidor de Happy Agent ha donat una resposta que el client no pot llegir.",
     },
@@ -204,7 +204,7 @@ export default translation<"ca", typeof en>()({
         addHappy: "Afegeix Happy",
         happyStoppedWorking: "Happy ha deixat de funcionar",
         readingSettings: "S'està llegint la configuració de l'escriptori…",
-        chiefOfStaffUnavailable: "Chief of Staff encara no està disponible. Torna-ho a provar.",
+        chiefOfStaffUnavailable: "{chief} encara no està disponible. Torna-ho a provar.",
         conversationUnavailable: "La conversa de {name} encara no està disponible.",
     },
     protocol: {
@@ -539,8 +539,7 @@ export default translation<"ca", typeof en>()({
     draft: {
         changed: "L'esborrany ha canviat. Torna-ho a provar.",
         saveFailed: "No s'ha pogut desar l'esborrany. Torna-ho a provar.",
-        chiefOfStaffSaving:
-            "L'esborrany de Chief of Staff encara s'està desant. Torna-ho a provar.",
+        chiefOfStaffSaving: "L'esborrany de {chief} encara s'està desant. Torna-ho a provar.",
         endedBeforeSave:
             "La connexió ha finalitzat abans de confirmar que s'havia desat l'esborrany.",
     },
@@ -1099,7 +1098,7 @@ export default translation<"ca", typeof en>()({
         chatOpenFailed: "No s'ha pogut obrir aquest xat.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy no ha pogut iniciar el teu Chief of Staff.",
+        chiefStartFailed: "Happy no ha pogut iniciar {chief}.",
         serverTimeout: "Happy no ha pogut contactar amb el servidor a temps. Torna-ho a provar.",
         noEmailShareLink: "Aquest servidor no pot enviar correus. Comparteix aquest enllaç.",
         noBrowserSignIn: "Aquest connector no té inici de sessió al navegador en aquest servidor.",

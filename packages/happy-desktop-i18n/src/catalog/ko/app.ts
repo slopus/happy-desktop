@@ -68,7 +68,7 @@ export default translation<"ko", typeof en>()({
         onlyYou: "나만 볼 수 있어요",
         nobody: "아무도 볼 수 없어요",
         visibleTo: "볼 수 있는 사람: {people}",
-        audienceChange: "볼 수 있는 사람을 바꾸려면 Chief of Staff에게 요청하세요.",
+        audienceChange: "볼 수 있는 사람을 바꾸려면 {chief}에게 요청하세요.",
         noAccess: "더 이상 접근 권한이 없어요",
         noAccessDescription: "소유자가 볼 수 있는 사람을 바꿨어요.",
         reading: "이 서버의 오토마톤을 불러오는 중이에요.",

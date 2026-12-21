@@ -1010,6 +1010,6 @@ export default translation<"ca", typeof en>()({
         removed: "Giny eliminat",
         createTitle: "Crea un giny",
         createBody:
-            "Demana a Chief of Staff que faci un giny: una targeta en directe per a tot allò que vulguis tenir controlat.",
+            "Demana a {chief} que faci un giny: una targeta en directe per a tot allò que vulguis tenir controlat.",
     },
 });

@@ -76,7 +76,7 @@ export default translation<"es", typeof en>()({
         onlyYou: "Solo tú puedes verlo",
         nobody: "Nadie puede verlo",
         visibleTo: "Visible para {people}",
-        audienceChange: "Pide al Chief of Staff que cambie quién puede verlo.",
+        audienceChange: "Pide a {chief} que cambie quién puede verlo.",
         noAccess: "Ya no tienes acceso",
         noAccessDescription: "Se cambió quién puede verlo.",
         reading: "Leyendo los autómatas de este servidor.",

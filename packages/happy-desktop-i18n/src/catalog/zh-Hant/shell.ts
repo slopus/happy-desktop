@@ -872,7 +872,6 @@ export default translation<"zh-Hant", typeof en>()({
         open: "開啟 {name}",
         removed: "小工具已移除",
         createTitle: "建立小工具",
-        createBody:
-            "請 Chief of Staff 製作一個小工具：一張即時卡片，讓你隨時留意想關注的任何事情。",
+        createBody: "請 {chief} 製作一個小工具：一張即時卡片，讓你隨時留意想關注的任何事情。",
     },
 });

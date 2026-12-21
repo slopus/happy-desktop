@@ -534,7 +534,7 @@ export default translation<"zh-Hans", typeof en>()({
         noneYet: "还没有空间",
         tryAnother: "试试其他标题或筛选条件。",
         askAgent: "请智能体构建共享的应用、游戏或仪表盘。",
-        askChiefOfStaff: "询问 Chief of Staff",
+        askChiefOfStaff: "询问 {chief}",
         showAll: "显示所有空间",
         noMatchingPeople: "没有匹配的人",
         noOtherMembers: "还没有其他成员",

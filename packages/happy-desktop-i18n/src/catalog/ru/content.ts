@@ -628,7 +628,7 @@ export default translation<"ru", typeof en>()({
         noneYet: "Space пока нет",
         tryAnother: "Попробуйте другое название или фильтр.",
         askAgent: "Попросите агента создать общее приложение, игру или панель.",
-        askChiefOfStaff: "Спросить Chief of Staff",
+        askChiefOfStaff: "Спросить {chief}",
         showAll: "Показать все Space",
         noMatchingPeople: "Подходящих людей нет",
         noOtherMembers: "Других участников пока нет",

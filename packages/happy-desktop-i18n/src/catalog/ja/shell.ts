@@ -893,6 +893,6 @@ export default translation<"ja", typeof en>()({
         removed: "ウィジェットは削除されました",
         createTitle: "ウィジェットを作成",
         createBody:
-            "Chief of Staff にウィジェットの作成を頼みましょう。気になることを見守れるライブカードです。",
+            "{chief} にウィジェットの作成を頼みましょう。気になることを見守れるライブカードです。",
     },
 });

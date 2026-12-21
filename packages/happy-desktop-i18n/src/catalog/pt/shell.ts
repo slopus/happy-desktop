@@ -996,6 +996,6 @@ export default translation<"pt", typeof en>()({
         removed: "Widget removido",
         createTitle: "Criar um widget",
         createBody:
-            "Peça ao Chief of Staff para criar um widget: um cartão ao vivo para tudo o que você quer acompanhar.",
+            "Peça a {chief} para criar um widget: um cartão ao vivo para tudo o que você quer acompanhar.",
     },
 });
