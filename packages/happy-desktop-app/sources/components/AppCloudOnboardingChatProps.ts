@@ -205,6 +205,10 @@ export function appCloudOnboardingChatProps(
         onOptionToggle: store.optionToggle,
         onOptionsSubmit: store.optionsSubmit,
         onMediaDownload: (url, name) => fileDownload(name, { type: "url", url }),
+        // Where the shell frames YouTube's player for a file: window; failed, a link shows.
+        ...(chat.youtubePage?.state === "reading" || chat.youtubePage?.state === "ready"
+            ? { youtubePage: chat.youtubePage }
+            : {}),
         ...(theme
             ? {
                   // The window shows the look as the choice moves; nothing is kept yet.

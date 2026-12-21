@@ -934,6 +934,7 @@ export {
     CloudOnboardingChatAttachments,
     type CloudOnboardingChatAttachment,
     type CloudOnboardingChatImage,
+    type CloudOnboardingChatYoutubePage,
 } from "./CloudOnboardingChatAttachments";
 export {
     CloudOnboardingChatChoices,

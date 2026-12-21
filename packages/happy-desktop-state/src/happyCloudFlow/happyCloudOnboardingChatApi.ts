@@ -245,6 +245,13 @@ export interface HappyCloudOnboardingChatHost {
      * the host cannot read them: such a picture shows that it is missing.
      */
     media?(serverId: string, digest: string): Promise<Blob | undefined>;
+    /**
+     * The origin of a page whose `/youtube/<id>?start=<s>` holds YouTube's
+     * player, for a window that cannot frame it itself (a `file:` window,
+     * whose frames YouTube refuses). Absent where the window frames the
+     * player directly, or the shell has no such page.
+     */
+    youtubePage?(): Promise<string>;
 }
 
 /** Why a call did not do what it asked. */

@@ -5,14 +5,27 @@ const PLAYER_ORIGIN = "https://www.youtube-nocookie.com";
 /**
  * Whether this window may hold YouTube's player itself. YouTube plays an
  * embed only for a page that names itself in a Referer (error 153 otherwise);
- * a `file:` document has no origin to name, so it shows a link instead.
+ * a `file:` document has no origin to name, so it frames the shell's page
+ * instead, or shows a link where the shell has none.
  */
 export function cloudOnboardingChatYoutubeFramable(): boolean {
     const protocol = window.location.protocol;
     return protocol === "https:" || protocol === "http:";
 }
 
+/**
+ * Where a window has YouTube's player: framed directly, where it has an
+ * `http(s)` origin of its own; through a page of the shell's (`origin`),
+ * where it is a `file:` window; or nowhere yet while that page is being
+ * asked for, which shows the thumbnail alone.
+ */
+export type CloudOnboardingChatYoutubeSource =
+    | { readonly kind: "direct" }
+    | { readonly kind: "page"; readonly origin: string }
+    | { readonly kind: "waiting" };
+
 export interface CloudOnboardingChatYoutubeProps {
+    readonly source: CloudOnboardingChatYoutubeSource;
     /** The video's 11-character ID, and where it starts, in whole seconds. */
     readonly id: string;
     readonly start?: number;
@@ -34,12 +47,22 @@ export interface CloudOnboardingChatYoutubeProps {
  */
 export function CloudOnboardingChatYoutube(props: CloudOnboardingChatYoutubeProps) {
     const [loaded, setLoaded] = useState(false);
-    const player = new URL(`${PLAYER_ORIGIN}/embed/${props.id}`);
-    player.searchParams.set("rel", "0");
-    if (props.start !== undefined) player.searchParams.set("start", String(props.start));
-    // The player reports its errors to a page that asks for them.
-    player.searchParams.set("enablejsapi", "1");
-    player.searchParams.set("origin", window.location.origin);
+    const source = props.source;
+    // The player directly, or the shell's page, which frames it and passes its messages on.
+    const frame =
+        source.kind === "direct"
+            ? new URL(`${PLAYER_ORIGIN}/embed/${props.id}`)
+            : source.kind === "page"
+              ? new URL(`/youtube/${props.id}`, source.origin)
+              : undefined;
+    if (frame && source.kind === "direct") {
+        frame.searchParams.set("rel", "0");
+        // The player reports its errors to a page that asks for them.
+        frame.searchParams.set("enablejsapi", "1");
+        frame.searchParams.set("origin", window.location.origin);
+    }
+    if (frame && props.start !== undefined) frame.searchParams.set("start", String(props.start));
+    const speaker = frame?.origin;
     const onFailed = props.onFailed;
     return (
         <div
@@ -54,44 +77,62 @@ export function CloudOnboardingChatYoutube(props: CloudOnboardingChatYoutubeProp
                 draggable={false}
                 src={`https://i.ytimg.com/vi/${props.id}/hqdefault.jpg`}
             />
-            <iframe
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                allowFullScreen
-                className="happy-cloud-chat-youtube__player"
-                onLoad={(event) => {
-                    setLoaded(true);
-                    event.currentTarget.contentWindow?.postMessage(
-                        JSON.stringify({ event: "listening", id: props.id, channel: "widget" }),
-                        PLAYER_ORIGIN,
-                    );
-                }}
-                ref={(frame) => {
-                    if (!frame) return undefined;
-                    const heard = (event: MessageEvent) => {
-                        if (event.source !== frame.contentWindow || event.origin !== PLAYER_ORIGIN)
-                            return;
-                        try {
-                            const data: unknown =
-                                typeof event.data === "string"
-                                    ? JSON.parse(event.data)
-                                    : event.data;
-                            if (
-                                typeof data === "object" &&
-                                data !== null &&
-                                (data as { event?: unknown }).event === "onError"
-                            )
-                                onFailed();
-                        } catch {
-                            // Not the player's JSON: nothing it said about this video.
-                        }
-                    };
-                    window.addEventListener("message", heard);
-                    return () => window.removeEventListener("message", heard);
-                }}
-                referrerPolicy="strict-origin-when-cross-origin"
-                src={player.href}
-                title={props.title}
-            />
+            {frame && speaker ? (
+                <iframe
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                    allowFullScreen
+                    className="happy-cloud-chat-youtube__player"
+                    key={frame.href}
+                    onLoad={() => setLoaded(true)}
+                    ref={(element) => {
+                        if (!element) return undefined;
+                        // The player speaks once asked to; asked again until it
+                        // answers, since through the shell's page it loads after
+                        // the page does.
+                        let heardAny = false;
+                        const ask = setInterval(() => {
+                            if (heardAny) return clearInterval(ask);
+                            element.contentWindow?.postMessage(
+                                JSON.stringify({
+                                    event: "listening",
+                                    id: props.id,
+                                    channel: "widget",
+                                }),
+                                speaker,
+                            );
+                        }, 250);
+                        const giveUp = setTimeout(() => clearInterval(ask), 15_000);
+                        const heard = (event: MessageEvent) => {
+                            if (event.source !== element.contentWindow || event.origin !== speaker)
+                                return;
+                            heardAny = true;
+                            try {
+                                const data: unknown =
+                                    typeof event.data === "string"
+                                        ? JSON.parse(event.data)
+                                        : event.data;
+                                if (
+                                    typeof data === "object" &&
+                                    data !== null &&
+                                    (data as { event?: unknown }).event === "onError"
+                                )
+                                    onFailed();
+                            } catch {
+                                // Not the player's JSON: nothing it said about this video.
+                            }
+                        };
+                        window.addEventListener("message", heard);
+                        return () => {
+                            clearInterval(ask);
+                            clearTimeout(giveUp);
+                            window.removeEventListener("message", heard);
+                        };
+                    }}
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    src={frame.href}
+                    title={props.title}
+                />
+            ) : null}
         </div>
     );
 }
