@@ -648,7 +648,7 @@ export default translation<"ko", typeof en>()({
         caughtUpDetail: "이 Happy Agent의 질문에 모두 답했어요.",
         answered: "답변함",
         noQuestions: "질문 없음",
-        allAnswered: plural({ other: "{count}개 모두 답변함" }),
+        allAnswered: plural({ other: "질문 {count}개에 답변함" }),
         waitingCount: plural({ other: "{count}개 대기 중" }),
         answeredCount: plural({ other: "{count}개 답변함" }),
         untitledSession: "제목 없는 세션",
