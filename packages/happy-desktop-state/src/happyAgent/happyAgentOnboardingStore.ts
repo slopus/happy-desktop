@@ -50,6 +50,7 @@ import {
     type HappyCloudOnboardingChatStore,
 } from "../happyCloudFlow/happyCloudOnboardingChatStore.js";
 import { happyCloudOnboardingChatServerHostCreate } from "../happyCloudFlow/happyCloudOnboardingChatServerHost.js";
+import { happyCloudOnboardingChatCards } from "../happyCloudFlow/happyCloudOnboardingChatSteps.js";
 import { t } from "happy-desktop-i18n";
 
 /**
@@ -538,6 +539,9 @@ export function happyAgentOnboardingStoreCreate(
         return true;
     }
 
+    // The server's onboarding chat, once asked for, and what the walk follows in it.
+    let chat: HappyCloudOnboardingChatStore | undefined;
+    let chatRelease: (() => void) | undefined;
     function read(state: HappyAgentOnboardingState, cached = false) {
         const gates = happyAgentOnboardingGatesRead(state);
         const retry = handoffRetry === "ready";
@@ -562,6 +566,19 @@ export function happyAgentOnboardingStoreCreate(
         const next = step(walk, event);
         walk = next.flow;
         if (next.complete) void complete(next.complete);
+        chatFollow();
+    }
+    /**
+     * In the onboarding chat the agent picks which step to offer, in any
+     * order, and a card has its step only while the walk is on it: the walk
+     * follows the chat's newest open card, so its action is never left with
+     * nothing behind it.
+     */
+    function chatFollow() {
+        if (!chat) return;
+        const cards = [...happyCloudOnboardingChatCards(chat.get()).values()];
+        const gate = cards.filter((card) => card.state === "live").at(-1)?.gate;
+        if (gate !== undefined) walk = step(walk, { type: "offered", gate }).flow;
     }
     function flowOf(): HappyAgentOnboardingFlow | undefined {
         if (!walk.answer?.gates) return;
@@ -754,8 +771,7 @@ export function happyAgentOnboardingStoreCreate(
     };
     // The step is shown as a card in the onboarding chat.
     let chatShown = false;
-    // The server's onboarding chat, once asked for, and whether it was completed here.
-    let chat: HappyCloudOnboardingChatStore | undefined;
+    // Whether the onboarding chat was completed here.
     let chatCompletedHere = false;
     // The completed chat standing over the server, and its cap.
     let chatLanding = false;
@@ -1507,6 +1523,11 @@ export function happyAgentOnboardingStoreCreate(
                     refresh();
                 },
             });
+            chatRelease ??= chat.subscribe(() => {
+                const before = walk;
+                chatFollow();
+                if (walk !== before) publish(snapshot);
+            });
             return chat;
         },
         onboardingShow(shown, joined = false) {
@@ -1665,6 +1686,7 @@ export function happyAgentOnboardingStoreCreate(
             disposed = true;
             stop();
             chat?.presenceUpdate(false);
+            chatRelease?.();
             chatLandingEnd();
             mobile[Symbol.dispose]();
             computer[Symbol.dispose]();

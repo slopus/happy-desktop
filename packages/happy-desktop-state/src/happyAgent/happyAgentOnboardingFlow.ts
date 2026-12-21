@@ -27,6 +27,8 @@ export type OnboardingEvent =
           retry?: boolean;
       }
     | { type: "leave"; gate: string }
+    /** The onboarding chat's newest open card asks for this step: the walk goes to it. */
+    | { type: "offered"; gate: string }
     | { type: "completed"; ticket: number; agent?: string }
     | { type: "exit" | "settled" | "landed" };
 
@@ -223,6 +225,14 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                 { ...flow, passed: new Set(passed).add(pinned), pinned: undefined },
                 pinned,
             );
+        case "offered": {
+            // The chat's agent offers steps in its own order, and a card only
+            // works on the step the walk is on: the walk follows the card.
+            if (screen.kind !== "walking" || flow.handoff || pinned === event.gate) return { flow };
+            const gate = flow.answer?.gates?.find((gate) => gate.id === event.gate);
+            if (!gate || !happyAgentOnboardingGateShown(gate)) return { flow };
+            return { flow: { ...flow, pinned: gate.id } };
+        }
         case "exit": {
             // Closing never leaves the server: the reader stays on it, and
             // onboarding returns when the server is opened again.
