@@ -472,14 +472,15 @@ export function desktopCloudConnectStoreCreate(input: {
                 : {}),
         };
     };
+    const rank = (server: CloudConnectServer): number =>
+        server.onboarding ? 0 : server.private ? 1 : 2;
     const listView = (home: HappyCloudFlowHome, joining?: string): CloudConnectView => ({
         kind: "servers",
-        // The person's private server above the team servers, each in the list's order.
+        // Servers waiting on their onboarding first, then the person's private server,
+        // then the team servers, each in the list's order.
         servers: {
             status: "ready",
-            servers: home.servers
-                .map(serverView)
-                .sort((a, b) => Number(b.private === true) - Number(a.private === true)),
+            servers: home.servers.map(serverView).sort((a, b) => rank(a) - rank(b)),
         },
         ...(joining === undefined ? {} : { joining: serverView(joining).id }),
         ...(home.account ? { account: home.account } : {}),
