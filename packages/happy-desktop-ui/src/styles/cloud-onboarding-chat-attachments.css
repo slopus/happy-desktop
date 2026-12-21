@@ -18,6 +18,46 @@
     width: 100%;
 }
 
+/*
+ * C-413 CloudOnboardingChatYoutube — YouTube's player, 16:9 across the
+ * column, its thumbnail beneath it until the player has loaded. Rounded and
+ * hairlined as a media tile is, from the outside only: nothing is drawn over
+ * the player.
+ */
+.happy-cloud-chat-youtube {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--surface-pressed);
+    border-radius: var(--happy-radius-window);
+    box-shadow: 0 0 0 1px var(--divider);
+}
+
+.happy-cloud-chat-youtube__thumbnail,
+.happy-cloud-chat-youtube__player {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+/* hqdefault is 4:3 with bars above and below; the 16:9 box crops them. */
+.happy-cloud-chat-youtube__thumbnail {
+    object-fit: cover;
+}
+
+.happy-cloud-chat-youtube__player {
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+}
+
+.happy-cloud-chat-youtube[data-state="loaded"] .happy-cloud-chat-youtube__player {
+    opacity: 1;
+}
+
 /* A row wears the agent bubble's own surface, joined to its run. */
 .happy-cloud-chat-attachments__row.happy-result-card {
     width: 100%;
