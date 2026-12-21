@@ -289,19 +289,19 @@ const SPECIMENS: readonly {
     },
     {
         label: "Servers private and onboarding",
-        detail: "the person's private server sits above the team servers · one whose onboarding is open says so",
+        detail: "a server whose onboarding is open sits first and says so · then the person's private server · then the team servers",
         view: {
             kind: "servers",
             servers: {
                 status: "ready",
                 servers: [
+                    { ...ACME, onboarding: true },
                     {
                         id: "me",
                         displayName: "Personal",
                         name: "me-abcdefghijklmnopqrstuvwxyz",
                         private: true,
                     },
-                    { ...ACME, onboarding: true },
                     GUILD,
                 ],
             },
