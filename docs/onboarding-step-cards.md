@@ -32,7 +32,7 @@ them: the **marks** (44px) and the **words** (12px after it).
 | ------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted. The same words in every state.                                                                                                           |
 | Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last. |
-| Actions or summary | 36         | Open: `StepCardActions`, a primary in a 168px box, one ghost secondary, and the quiet way out (Skip) with its ink on the right inset. No longer open: `StepCardSummary` in the same box.                                                           |
+| Actions or summary | 36         | Open: `StepCardActions`, a primary in a 168px box, one ghost secondary, and the quiet way out (Skip) with its ink on the right inset. No longer open: `StepCardSummary` in the same box.                                                            |
 | Status             | 20         | `StepCardStatus`, one line, 13/20, 8px under the actions. It always says something.                                                                                                                                                                 |
 
 - Frame: 1px edge (`--onboarding-panel-edge`) plus 19px padding, so content is
@@ -137,6 +137,15 @@ The setup behind the chat moves on by itself too: while a step's card is
 drawn from the connected server, `AppCloudOnboardingChatCard` leaves any step
 the server counts done or skipped, so the setup is on the step the agent asks
 for next by the time that card is drawn.
+
+### Looking at this computer for AI
+
+The AI card looks for sign-ins on this computer, which only works once it is
+one of the server's computers. The server may count "Pair your computer" done
+as soon as the app signs in, before anything is paired, so the card never
+waits for a computer nothing is connecting: while this one is not paired it
+offers "Use this Mac" in the primary's box, which pairs it and then looks. A
+pairing that failed says why, with "Try again". Each row's own sign-in stays.
 
 ### What a finished card remembers
 

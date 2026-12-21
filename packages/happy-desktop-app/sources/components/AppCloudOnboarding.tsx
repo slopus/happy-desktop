@@ -469,6 +469,13 @@ function useAppCloudOnboardingStep(
                     discovery,
                     discoveryStore,
                     input.chat ? "onboarding" : undefined,
+                    thisComputerStore && thisComputer
+                        ? {
+                              progress: thisComputerProgress(thisComputer),
+                              os: hostOs(),
+                              connect: thisComputerStore.thisComputerConnect,
+                          }
+                        : undefined,
                 );
                 const error =
                     gateError ??

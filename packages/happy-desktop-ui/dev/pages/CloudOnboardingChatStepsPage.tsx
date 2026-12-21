@@ -78,10 +78,17 @@ const SPECIMENS: readonly {
     {
         screen: "steps-discovery",
         label: "AI sign-in recovery",
-        detail: "Waiting, failed, empty and restricted searches keep direct sign-in available.",
+        detail: "Unpaired, waiting, failed, empty and restricted searches keep direct sign-in available.",
         mode: "light",
         messages: (
             [
+                { kind: "connect", os: "mac", onConnect: noop },
+                {
+                    kind: "connect",
+                    os: "mac",
+                    error: "This server isn't reachable right now.",
+                    onConnect: noop,
+                },
                 { kind: "searching", waiting: true },
                 { kind: "ask", failed: true, none: false, onSearch: noop },
                 { kind: "ask", none: true, onSearch: noop },

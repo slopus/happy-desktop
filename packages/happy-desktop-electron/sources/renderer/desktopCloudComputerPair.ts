@@ -23,10 +23,12 @@ const PAIR_WAIT_MS = 2 * 60_000;
  * This computer was signed in to `connectionId` from a phone: on the phone
  * that is pairing a computer (the computer step, in its onboarding chat or
  * its setup), and the step turns done only once the server sees this
- * computer run work. So once the server's setup is read here, a computer
- * step still open is answered as "Use this Mac" would, through the shell's
- * own runner, and the setup moves past it by itself. Nothing is done where
- * the step is done, skipped or absent, or where the shell has no runner.
+ * computer run work, or, on a newer server, as soon as this app signs in,
+ * before anything is paired. So once the server's setup is read here, a
+ * computer step still open, or done with no computer of the reader's own, is
+ * answered as "Use this Mac" would, through the shell's own runner. Nothing is
+ * done where the reader has a computer, where the step is skipped or absent,
+ * or where the shell has no runner.
  * Once, then it lets go; answers how to stop sooner.
  */
 export function desktopCloudComputerPair(
@@ -49,8 +51,12 @@ export function desktopCloudComputerPair(
         // Not read yet: the setup's first read says.
         if (!gates) return;
         const gate = gates.find((candidate) => candidate.kind === "computer");
+        const unpaired =
+            gate?.status === "open" ||
+            (gate?.status === "done" &&
+                !gate.computers.some((computer) => computer.access === "private"));
         const thisComputer = watched.computer.thisComputer;
-        if (gate?.status === "open" && thisComputer) watched.computer.thisComputerUse();
+        if (unpaired && thisComputer) watched.computer.thisComputerUse();
         finish();
     };
     const check = (): void => {

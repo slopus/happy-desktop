@@ -3,6 +3,7 @@ import type { HappyAgentPluginImage } from "happy-desktop-state";
 import { useId } from "react";
 import { AssistantMark } from "./AssistantMark";
 import { Button } from "./Button";
+import type { CloudOnboardingComputerOs } from "./CloudOnboardingComputer";
 import { Icon } from "./Icon";
 import { PluginMark } from "./pages/plugins/pluginPresentation";
 import { Spinner } from "./Spinner";
@@ -381,6 +382,14 @@ export type CloudOnboardingDiscover =
           onFirstSearch?(): void;
           onSearch(): void;
       }
+    | {
+          /** This computer isn't one of the server's yet: using it, then looking at it. */
+          readonly kind: "connect";
+          readonly os: CloudOnboardingComputerOs;
+          /** Why the last try did not connect it. */
+          readonly error?: string;
+          onConnect(): void;
+      }
     | { readonly kind: "searching"; readonly waiting?: true }
     | { readonly kind: "unavailable"; readonly reason: "scope" | "unavailable" }
     | {
@@ -423,6 +432,15 @@ export function CloudOnboardingDiscoverControl(props: {
                         {words.discover}
                     </Button>
                 )
+            ) : discover.kind === "connect" ? (
+                <Button
+                    icon="search"
+                    onClick={discover.onConnect}
+                    variant="secondary"
+                    width={DISCOVER_WIDTH}
+                >
+                    {words.discover}
+                </Button>
             ) : discover.kind === "searching" ? (
                 <Button icon="search" loading variant="secondary" width={DISCOVER_WIDTH}>
                     {words.looking}

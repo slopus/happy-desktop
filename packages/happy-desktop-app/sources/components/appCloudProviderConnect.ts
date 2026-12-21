@@ -15,6 +15,8 @@ import type {
     HappyAgentProvidersSnapshot,
 } from "happy-desktop-state";
 import type {
+    CloudOnboardingComputerOs,
+    CloudOnboardingComputerProgress,
     CloudOnboardingDiscover,
     CloudOnboardingDiscoveredItem,
     CloudOnboardingProvider,
@@ -281,11 +283,39 @@ export function appCloudDiscovered(
     snapshot: HappyAgentInferenceDiscoverySnapshot | undefined,
     store: HappyAgentInferenceDiscoveryStore | undefined,
     source?: "onboarding",
+    /** This computer, where the app runs it itself: looked at once it is connected. */
+    computer?: {
+        readonly progress: CloudOnboardingComputerProgress;
+        readonly os: CloudOnboardingComputerOs;
+        connect(): void;
+    },
 ): {
     readonly rows: readonly CloudOnboardingProviderRow[];
     readonly discover?: CloudOnboardingDiscover;
 } {
     if (!snapshot || !store) return { rows };
+    // Nothing connects this computer by itself. The server may count its step
+    // done from the app's sign-in alone, so it is offered here too.
+    if (
+        computer &&
+        !snapshot.computerId &&
+        (computer.progress.kind === "idle" || computer.progress.kind === "failed")
+    )
+        return {
+            rows,
+            discover: {
+                kind: "connect",
+                os: computer.os,
+                ...(computer.progress.kind === "failed" ? { error: computer.progress.reason } : {}),
+                onConnect: () => {
+                    // Kept until this computer has joined, then sent.
+                    store.searchStart(source);
+                    computer.connect();
+                },
+            },
+        };
+    if (computer && !snapshot.computerId)
+        return { rows, discover: { kind: "searching", waiting: true } };
     if (source === "onboarding" && !snapshot.sending) {
         if (
             snapshot.status === "unavailable" ||

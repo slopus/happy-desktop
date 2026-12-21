@@ -681,6 +681,11 @@ function AiCard(props: {
     const ask =
         !connected && !complete && !signingIn && discover?.kind === "ask" ? discover : undefined;
     const retry = ask && (ask.failed || ask.none) ? ask.onSearch : undefined;
+    // This computer isn't paired with the server, so nothing can be looked at before it is.
+    const pair =
+        !connected && !complete && !signingIn && discover?.kind === "connect"
+            ? discover
+            : undefined;
     const lookRef = (node: HTMLElement | null) => {
         if (node) ask?.onFirstSearch?.();
     };
@@ -834,7 +839,7 @@ function AiCard(props: {
         row.found?.some((item) => item.state.kind === "importing"),
     );
     const state: OnboardingStepCardState =
-        view?.error || signInFailed || ask?.failed
+        view?.error || signInFailed || ask?.failed || pair?.error
             ? "failed"
             : signingIn || importing || complete
               ? "working"
@@ -859,6 +864,12 @@ function AiCard(props: {
         <StepCardStatus tone="problem">{t().onboarding.inferenceDiscovery.failed}</StepCardStatus>
     ) : ask?.none ? (
         <StepCardStatus>{t().onboarding.providerRows.nothingToImport}</StepCardStatus>
+    ) : pair ? (
+        pair.error ? (
+            <StepCardStatus tone="problem">{pair.error}</StepCardStatus>
+        ) : (
+            <StepCardStatus>{t().onboarding.providerRows.discover}</StepCardStatus>
+        )
     ) : looking && !connected && !complete ? (
         <StepCardStatus tone="working">
             {discover.waiting ? t().onboarding.inferenceDiscovery.waiting : words.lookingHere}
@@ -894,7 +905,16 @@ function AiCard(props: {
                                       onSelect: retry,
                                   },
                               }
-                            : {})}
+                            : pair
+                              ? {
+                                    primary: {
+                                        label: pair.error
+                                            ? t().common.action.tryAgain
+                                            : t().onboarding.computer.use({ os: pair.os }),
+                                        onSelect: pair.onConnect,
+                                    },
+                                }
+                              : {})}
                         secondary={
                             signingIn
                                 ? { label: t().common.action.cancel, onSelect: signingIn.onClose }
