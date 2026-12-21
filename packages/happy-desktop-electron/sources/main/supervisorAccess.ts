@@ -123,7 +123,14 @@ export function supervisorAccessCreate(
                         dark: nativeTheme.shouldUseDarkColors,
                         server: serverName(owner.connectionId),
                         privateTask,
-                        ...(task ? { task: { name: task.name } } : {}),
+                        ...(task
+                            ? {
+                                  task: {
+                                      name: task.name,
+                                      aiAccountSetup: task.id === "system:ai-account-setup",
+                                  },
+                              }
+                            : {}),
                         teamServer: owner.teamServer,
                         privateOnly: owner.teamServer || privateTask,
                         persistent: canKeepGrant(),

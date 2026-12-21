@@ -42,6 +42,32 @@ export function ComputerAccessSheetPage() {
                     </Specimen>
                 );
             })}
+            <Specimen
+                number="03"
+                label="AI account setup"
+                detail="760 × 680 · Setup access by default."
+            >
+                <iframe
+                    title="AI account setup"
+                    width="760"
+                    height="680"
+                    style={{ border: 0 }}
+                    sandbox=""
+                    srcDoc={computerAccessDocument({
+                        dark: false,
+                        server: "Acme Studio",
+                        teamServer: false,
+                        privateTask: false,
+                        privateOnly: false,
+                        persistent: true,
+                        deadline: "10:42 AM",
+                        task: {
+                            name: "Happy setup — find and import selected AI accounts",
+                            aiAccountSetup: true,
+                        },
+                    })}
+                />
+            </Specimen>
         </ComponentPage>
     );
 }

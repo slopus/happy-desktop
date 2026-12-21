@@ -14,7 +14,7 @@ export interface ComputerAccessSheetProps {
     readonly persistent: boolean;
     readonly deadline: string;
     /** The task that asks, when the computer can approve one task alone. */
-    readonly task?: { readonly name: string };
+    readonly task?: { readonly name: string; readonly aiAccountSetup?: boolean };
 }
 
 /** The host cancels this navigation. No form data goes to a server. */
@@ -32,9 +32,23 @@ function scopeOptions(props: ComputerAccessSheetProps): string {
           <span><strong>${title}</strong><small>${detail}</small></span>${extra}
         </label>`;
     if (props.task) {
+        const setup = props.task.aiAccountSetup;
         return (
-            option("task", true, "This task only", "Other tasks ask you again.", badge) +
-            option("anywhere", false, "All tasks on this server", "Includes shared tasks and bots.")
+            option(
+                "task",
+                true,
+                setup ? "This setup only" : "This task only",
+                "Other tasks ask you again.",
+                badge,
+            ) +
+            option(
+                "anywhere",
+                false,
+                "All tasks on this server",
+                setup
+                    ? "Includes bots and tasks other members can use."
+                    : "Includes shared tasks and bots.",
+            )
         );
     }
     return (
@@ -54,8 +68,8 @@ function scopeOptions(props: ComputerAccessSheetProps): string {
     );
 }
 
-export function computerAccessDocument(props: ComputerAccessSheetProps): string {
-    const kind = props.privateTask ? "a private task" : "a shared task";
+function scopeContext(props: ComputerAccessSheetProps): string {
+    if (props.task?.aiAccountSetup) return "";
     const context = props.task
         ? props.privateTask
             ? "It is a private task: only you use its agents."
@@ -67,11 +81,19 @@ export function computerAccessDocument(props: ComputerAccessSheetProps): string 
         !props.task && !props.privateTask
             ? '<span class="warning"> Private-only access will keep it blocked.</span>'
             : "";
+    return `<p class="context">${text(context)}${warning}</p>`;
+}
+
+export function computerAccessDocument(props: ComputerAccessSheetProps): string {
+    const setup = props.task?.aiAccountSetup;
+    const kind = props.privateTask ? "a private task" : "a shared task";
     // The supervisor keeps a task's approval, so Forever needs no secure storage then.
     const forever = props.persistent || props.task !== undefined;
-    const who = props.task
-        ? `The task <strong>${text(props.task.name)}</strong>, ${kind} on <strong>${text(props.server)}</strong>, wants to run commands as you, read and change your files, and open network ports.`
-        : `Agents on <strong>${text(props.server)}</strong> can run commands as you, read and change your files, and open network ports.`;
+    const who = setup
+        ? `Happy wants to search this computer for AI accounts and import only the ones you select to the <strong>${text(props.server)}</strong> server. This access lets Happy run commands as you, read and change your files, and open network ports.`
+        : props.task
+          ? `The task <strong>${text(props.task.name)}</strong>, ${kind} on <strong>${text(props.server)}</strong>, wants to run commands as you, read and change your files, and open network ports.`
+          : `Agents on <strong>${text(props.server)}</strong> can run commands as you, read and change your files, and open network ports.`;
     return `<!doctype html>
 <html lang="en" class="${props.dark ? "happy-theme-dark" : "happy-theme-light"}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action ${computerAccessAction}">
@@ -85,13 +107,13 @@ ${sheet}
 <form role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="description" autocomplete="off" action="${computerAccessAction}" method="get">
   <header><span class="brand" aria-hidden="true"></span>Computer access<small>Respond by ${text(props.deadline)}</small></header>
   <main><div class="content">
-    <h1 id="title">Allow access to this computer?</h1>
+    <h1 id="title">${setup ? "Allow access for AI account setup?" : "Allow access to this computer?"}</h1>
     <p id="description">${who}</p>
-    <fieldset class="scope"><legend>Where can agents use it?</legend>
+    <fieldset class="scope"><legend>${setup ? "What can use this computer?" : "Where can agents use it?"}</legend>
       <div class="options">
         ${scopeOptions(props)}
       </div>
-      <p class="context">${text(context)}${warning}</p>
+      ${scopeContext(props)}
     </fieldset>
     <fieldset class="duration"><legend>How long?</legend>
       <div class="segments">
