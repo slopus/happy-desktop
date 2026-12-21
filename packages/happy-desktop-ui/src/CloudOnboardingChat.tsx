@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import {
     CloudOnboardingChatAttachments,
     type CloudOnboardingChatAttachment,
+    type CloudOnboardingChatYoutubePage,
 } from "./CloudOnboardingChatAttachments";
 import {
     CloudOnboardingChatChoices,
@@ -142,6 +143,8 @@ export interface CloudOnboardingChatProps {
     onLinkOpen?(url: string): void;
     /** Saves a picture or recording opened full size. */
     onMediaDownload?(url: string, name: string): Promise<void>;
+    /** The shell's page for YouTube's player, for a `file:` window (`CloudOnboardingChatAttachments`). */
+    youtubePage?: CloudOnboardingChatYoutubePage;
 }
 
 /** The Markdown an agent message may use; anything else reads as its text. */
@@ -905,6 +908,9 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                         attachments={entry.attachments}
                                                         {...(props.onLinkOpen
                                                             ? { onLinkOpen: props.onLinkOpen }
+                                                            : {})}
+                                                        {...(props.youtubePage
+                                                            ? { youtubePage: props.youtubePage }
                                                             : {})}
                                                         {...(props.onMediaDownload
                                                             ? {

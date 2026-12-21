@@ -67,6 +67,15 @@ export interface HappyCloudOnboardingChatSnapshot {
      */
     readonly media: ReadonlyMap<string, HappyCloudOnboardingChatMediaShown>;
     /**
+     * The host's page for YouTube's player (`HappyCloudOnboardingChatHost.youtubePage`),
+     * asked for once a message shows a YouTube video. Absent where the host
+     * has none or none was needed.
+     */
+    readonly youtubePage?:
+        | { readonly state: "reading" }
+        | { readonly state: "ready"; readonly origin: string }
+        | { readonly state: "failed" };
+    /**
      * The person's answer on its way, drawn as theirs until the transcript has
      * it. `key` names its row, which the item it becomes keeps: see `rowKeys`.
      */
@@ -232,6 +241,23 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             if (mediaAsked.has(digest)) continue;
             mediaAsked.add(digest);
             void mediaRead(digest);
+        }
+        const page = host.youtubePage;
+        if (
+            page &&
+            snapshot.youtubePage === undefined &&
+            snapshot.items.some((item) =>
+                item.attachments?.some((attachment) => attachment.kind === "youtube"),
+            )
+        ) {
+            set({ ...snapshot, youtubePage: { state: "reading" } });
+            void page
+                .call(host)
+                .then(
+                    (origin) => ({ state: "ready" as const, origin }),
+                    () => ({ state: "failed" as const }),
+                )
+                .then((youtubePage) => set({ ...snapshot, youtubePage }));
         }
     };
     const mediaRead = async (digest: string): Promise<void> => {

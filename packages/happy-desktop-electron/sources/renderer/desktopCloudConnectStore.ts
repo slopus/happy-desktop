@@ -423,6 +423,10 @@ export function desktopCloudConnectStoreCreate(input: {
                         },
                     }
                   : {}),
+              // A file: window frames YouTube's player through the shell's own page.
+              ...(cloud.youtubeEmbedOrigin
+                  ? { youtubePage: cloud.youtubeEmbedOrigin.bind(cloud) }
+                  : {}),
           }
         : undefined;
 

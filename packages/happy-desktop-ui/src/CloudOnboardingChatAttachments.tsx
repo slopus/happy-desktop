@@ -6,6 +6,7 @@ import { ConversationMediaLightbox } from "./ConversationMediaLightbox";
 import {
     CloudOnboardingChatYoutube,
     cloudOnboardingChatYoutubeFramable,
+    type CloudOnboardingChatYoutubeSource,
 } from "./CloudOnboardingChatYoutube";
 import { MESSAGE_MEDIA_LIMITS, MESSAGE_MEDIA_MAX_WIDTH } from "./mediaLayout";
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
@@ -94,7 +95,18 @@ export interface CloudOnboardingChatAttachmentsProps {
     onLinkOpen?(url: string): void;
     /** Saves a picture or recording opened full size. Absent, the viewer offers to save nothing. */
     onMediaDownload?(url: string, name: string): Promise<void>;
+    /**
+     * The shell's page for YouTube's player, for a `file:` window, which
+     * cannot frame it itself: being asked for, or its origin. Absent, such a
+     * window shows a YouTube video as a link.
+     */
+    youtubePage?: CloudOnboardingChatYoutubePage;
 }
+
+/** The shell's page for YouTube's player, as far as it is known. */
+export type CloudOnboardingChatYoutubePage =
+    | { readonly state: "reading" }
+    | { readonly state: "ready"; readonly origin: string };
 
 /**
  * C-412 CloudOnboardingChatAttachments — what an agent message of the
@@ -115,20 +127,28 @@ export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachm
     const [opened, setOpened] = useState<number | null>(null);
     // The YouTube videos, by their place among the attachments, whose player failed.
     const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
-    const framable = cloudOnboardingChatYoutubeFramable();
+    const page = props.youtubePage;
+    const source: CloudOnboardingChatYoutubeSource | undefined =
+        cloudOnboardingChatYoutubeFramable()
+            ? { kind: "direct" }
+            : page?.state === "ready"
+              ? { kind: "page", origin: page.origin }
+              : page?.state === "reading"
+                ? { kind: "waiting" }
+                : undefined;
     const media = props.attachments.flatMap((attachment) => {
         const item = mediaItemOf(attachment);
         return item ? [item] : [];
     });
     const players = props.attachments.flatMap((attachment, index) =>
-        attachment.kind === "youtube" && framable && !failed.has(index)
-            ? [{ attachment, index }]
+        attachment.kind === "youtube" && source && !failed.has(index)
+            ? [{ attachment, index, source }]
             : [],
     );
     const rows = props.attachments.flatMap((attachment, index) =>
         attachment.kind === "link" ||
         attachment.kind === "file" ||
-        (attachment.kind === "youtube" && (!framable || failed.has(index)))
+        (attachment.kind === "youtube" && (!source || failed.has(index)))
             ? [
                   {
                       kind: attachment.kind === "file" ? ("file" as const) : ("link" as const),
@@ -153,8 +173,9 @@ export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachm
                     onItemOpen={setOpened}
                 />
             ) : null}
-            {players.map(({ attachment, index }) => (
+            {players.map(({ attachment, index, source: from }) => (
                 <CloudOnboardingChatYoutube
+                    source={from}
                     id={attachment.id}
                     key={`${attachment.id}:${String(index)}`}
                     onFailed={() => setFailed((current) => new Set(current).add(index))}
