@@ -291,6 +291,11 @@ button.happy-agent-widget-card__title:focus-visible {
     cursor: pointer;
 }
 
+/* Roomy rows are a fixed 40px; a widget stays as tall as its card there too. */
+.happy-sidebar[data-row-size="roomy"] .happy-sidebar__item.happy-sidebar__widget {
+    height: auto;
+}
+
 /* The card is its own face: no row fill under it, hovered or open. */
 .happy-sidebar__item.happy-sidebar__widget:hover,
 .happy-sidebar__item.happy-sidebar__widget[data-active] {

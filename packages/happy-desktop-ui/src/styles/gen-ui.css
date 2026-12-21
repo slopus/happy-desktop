@@ -298,9 +298,11 @@
 
 /* ---- Text --------------------------------------------------------------------- */
 
+/* A line break the agent wrote stays one. */
 .gen-ui-text {
     min-width: 0;
     overflow-wrap: break-word;
+    white-space: pre-line;
 }
 
 .gen-ui-text[data-align="end"] {

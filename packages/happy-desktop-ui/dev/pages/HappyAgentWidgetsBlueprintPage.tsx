@@ -46,6 +46,52 @@ const signupsDocument: ConversationGenUiDocument = {
     } satisfies Record<string, Element>,
 };
 
+/** A card of written lines and a button: line breaks an agent wrote stay line breaks. */
+const goalsDocument: ConversationGenUiDocument = {
+    genuiRender: 1,
+    compiler: "1.0.0",
+    fallback: "Goals: talk to users, more organic users, other growth.",
+    root: "root",
+    elements: {
+        root: {
+            type: "box",
+            props: { gap: "blocks" },
+            children: ["title", "goals", "rules", "open"],
+        },
+        title: { type: "text", props: { spans: [{ text: "Goals" }], role: "title" } },
+        goals: {
+            type: "text",
+            props: {
+                spans: [
+                    { text: "1. " },
+                    { text: "Talk to users, all day", strong: true },
+                    { text: "\n2. " },
+                    { text: "More organic users", strong: true },
+                    { text: "\n3. " },
+                    { text: "Other growth", strong: true },
+                ],
+            },
+        },
+        rules: {
+            type: "text",
+            props: {
+                spans: [
+                    {
+                        text: "- Reply fast, polish later\n- Don't wait for a feature\n- Product work? Justify it, or send it to Steve",
+                    },
+                ],
+            },
+        },
+        open: {
+            type: "button",
+            props: {
+                label: "Open the CRM",
+                action: { type: "open", url: "https://example.com/crm" },
+            },
+        },
+    } satisfies Record<string, Element>,
+};
+
 const WIDGETS: readonly HappyAgentWidgetsPageEntry[] = [
     {
         id: "release",
@@ -77,6 +123,16 @@ const WIDGETS: readonly HappyAgentWidgetsPageEntry[] = [
         deletable: true,
         deleting: true,
     },
+    {
+        id: "goals",
+        name: "Team goals",
+        description: "What the team is working on, in order.",
+        render: goalsDocument,
+        images: [],
+        inSidebar: true,
+        deletable: true,
+        deleting: false,
+    },
 ];
 
 const widgetRow = (id: string, label: string): SidebarItem => ({
@@ -89,6 +145,7 @@ const widgetRow = (id: string, label: string): SidebarItem => ({
 });
 
 const SIDEBAR: readonly SidebarSection[] = [
+    { id: "goals", acceptsDrops: true, items: [widgetRow("goals", "Team goals")] },
     {
         id: "pins",
         acceptsDrops: true,
@@ -172,6 +229,7 @@ function WidgetsSidebar() {
             }
             onItemSelect={noop}
             onSectionAction={noop}
+            rowSize="roomy"
             sections={[...sections]}
         />
     );
@@ -230,8 +288,8 @@ export function HappyAgentWidgetsBlueprintPage() {
                 detail="Pinned widgets are drawn as their live cards in a list widget, and as tiles in an icons widget. Drag a card to reorder it, or into the icons; right click for its menu."
                 label="Sidebar"
                 number="03"
-                screen="03-sidebar-360x720"
-                window={{ width: 360, height: 720 }}
+                screen="03-sidebar-360x960"
+                window={{ width: 360, height: 960 }}
             >
                 <div
                     style={{
