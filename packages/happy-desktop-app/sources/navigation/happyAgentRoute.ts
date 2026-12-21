@@ -68,8 +68,16 @@ export type HappyAgentRoute =
     | { readonly kind: "handbook"; readonly happyAgentId: string; readonly itemId?: string }
     /** What a Happy Cloud server's memory holds, with one entity selected when `entityId` names it. */
     | { readonly kind: "memory"; readonly happyAgentId: string; readonly entityId?: string }
-    /** Every vault on a Happy Cloud server, with one open when `surfaceId` names it. */
-    | { readonly kind: "files"; readonly happyAgentId: string; readonly surfaceId?: string }
+    /**
+     * Every vault on a Happy Cloud server, with one open when `surfaceId` names
+     * it, on the folder or file `itemId` names in it.
+     */
+    | {
+          readonly kind: "files";
+          readonly happyAgentId: string;
+          readonly surfaceId?: string;
+          readonly itemId?: string;
+      }
     /** One pipeline on one server: its graph and history. */
     | { readonly kind: "pipeline"; readonly happyAgentId: string; readonly pipelineId: string }
     /** One run of a pipeline on one server, live. A run is addressed alone, as a child run's parent links to it. */
@@ -174,7 +182,9 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
         case "files":
             return route.surfaceId === undefined
                 ? `/files/${part(route.happyAgentId)}`
-                : `/files/${part(route.happyAgentId)}/${part(route.surfaceId)}`;
+                : route.itemId === undefined
+                  ? `/files/${part(route.happyAgentId)}/${part(route.surfaceId)}`
+                  : `/files/${part(route.happyAgentId)}/${part(route.surfaceId)}/${part(route.itemId)}`;
         case "pipeline":
             return `/pipelines/${part(route.happyAgentId)}/${part(route.pipelineId)}`;
         case "pipelineRun":
@@ -336,10 +346,12 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                 ? { kind: "memory", happyAgentId: first }
                 : { kind: "memory", happyAgentId: first, entityId: second };
         case "files":
-            if (first === undefined || segments.length > 3) return undefined;
+            if (first === undefined || segments.length > 4) return undefined;
             return second === undefined
                 ? { kind: "files", happyAgentId: first }
-                : { kind: "files", happyAgentId: first, surfaceId: second };
+                : third === undefined
+                  ? { kind: "files", happyAgentId: first, surfaceId: second }
+                  : { kind: "files", happyAgentId: first, surfaceId: second, itemId: third };
         case "automata":
             if (first === undefined || segments.length > 3) return undefined;
             return second === undefined
@@ -497,9 +509,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         case "files": {
             const happyAgentId = fieldOf(record, "happyAgentId");
             const surfaceId = fieldOf(record, "surfaceId");
+            const itemId = fieldOf(record, "itemId");
             if (!happyAgentId) return undefined;
             return surfaceId
-                ? { kind: "files", happyAgentId, surfaceId }
+                ? { kind: "files", happyAgentId, surfaceId, ...(itemId ? { itemId } : {}) }
                 : { kind: "files", happyAgentId };
         }
         case "automations": {

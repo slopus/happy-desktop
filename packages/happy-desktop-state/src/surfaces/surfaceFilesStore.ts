@@ -14,6 +14,7 @@ import type { HappyAgentVaultSnapshot } from "./surfaceVaultTypes.js";
 
 /** What one vault holds, as the Files page counts it once its tree has been read. */
 export type HappyAgentFilesVaultContents =
+    /** Its tree has not been read: it is being read, or nothing has opened it yet. */
     | { readonly status: "loading" }
     /** The Happy Agent has no such vault any more. */
     | { readonly status: "missing" }
@@ -104,11 +105,13 @@ function contentsOf(vault: HappyAgentVaultSnapshot): HappyAgentFilesVaultContent
 
 /**
  * The Files page's list. The constructor opens nothing. While something
- * subscribes, it follows the catalog and every vault in it through that
- * vault's own store, which reads its tree and stays live by its events, so the
- * counts change as files come and go. A vault that leaves the catalog is let
- * go. Counting is redone only when a vault's tree changes, and an entry whose
- * vault and counts are the same keeps its identity.
+ * subscribes, it follows the catalog and observes every vault in it through
+ * that vault's own store, without following the vault: reading every vault's
+ * whole tree to count it made the page wait on all of them. A vault is counted
+ * once something that shows it has read its tree, and the counts change as
+ * its files come and go while it is followed. A vault that leaves the catalog
+ * is let go. Counting is redone only when a vault's tree changes, and an entry
+ * whose vault and counts are the same keeps its identity.
  */
 export function happyAgentFilesStoreCreate(deps: HappyAgentFilesDeps): HappyAgentFilesStore {
     const listeners = new Set<() => void>();
@@ -204,7 +207,7 @@ export function happyAgentFilesStoreCreate(deps: HappyAgentFilesDeps): HappyAgen
             }
         for (const surfaceId of listed)
             if (!followed.has(surfaceId))
-                followed.set(surfaceId, deps.vault(surfaceId).subscribe(publish));
+                followed.set(surfaceId, deps.vault(surfaceId).observe(publish));
     };
 
     const start = (): void => {

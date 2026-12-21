@@ -15,7 +15,7 @@ export interface HappyAgentFilesVaultView {
     readonly id: string;
     readonly name: string;
     readonly image?: HappyAgentSurfacePicture;
-    /** What it holds, once its tree has been read. */
+    /** What it holds, once its tree has been read by showing it. */
     readonly contents: HappyAgentFilesVaultContents;
     /** The organization's default vault. */
     readonly defaultVault: boolean;
@@ -48,10 +48,15 @@ export interface HappyAgentFilesPageProps {
     readonly style?: CSSProperties;
 }
 
-/** What a vault holds, in words, for the line under its name. */
-function contentsText(vault: HappyAgentFilesVaultView): string {
+/**
+ * What a vault holds, in words, for the line under its name. Only the vault
+ * being shown is read, so another whose tree is unknown says nothing yet.
+ */
+function contentsText(vault: HappyAgentFilesVaultView, shown: boolean): string {
     const words = t().surfaces.files;
     const contents = vault.contents;
+    if (contents.status === "loading" && !shown)
+        return vault.defaultVault ? t().surfaces.vault.page.defaultMarker : "";
     const held =
         contents.status === "loading"
             ? words.reading
@@ -160,7 +165,7 @@ export function HappyAgentFilesPage(props: HappyAgentFilesPageProps) {
                             </Banner>
                         ) : null}
                         {props.vaults.map((vault) => {
-                            const contents = contentsText(vault);
+                            const contents = contentsText(vault, vault.id === props.selectedId);
                             return (
                                 <div className="happy-files__item" key={vault.id} role="listitem">
                                     <button
@@ -170,7 +175,7 @@ export function HappyAgentFilesPage(props: HappyAgentFilesPageProps) {
                                         className="happy-files__vault"
                                         data-vault-id={vault.id}
                                         onClick={() => props.onVaultSelect(vault.id)}
-                                        title={`${vault.name}\n${contents}`}
+                                        title={contents ? `${vault.name}\n${contents}` : vault.name}
                                         type="button"
                                     >
                                         <FilesVaultTile

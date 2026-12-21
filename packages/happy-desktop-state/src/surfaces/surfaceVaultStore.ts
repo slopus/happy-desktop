@@ -67,6 +67,12 @@ import { t } from "happy-desktop-i18n";
 export interface HappyAgentVaultStore {
     get(): HappyAgentVaultSnapshot;
     subscribe(listener: () => void): () => void;
+    /**
+     * Tells `listener` of every change to the snapshot without following the
+     * vault: nothing is read for it, so it hears only what a subscriber or a
+     * change made here brings in.
+     */
+    observe(listener: () => void): () => void;
     /** Shows a folder's contents; `null` is the root. Closes the preview. */
     folderOpen(folderId: HappyAgentVaultItemId | null): void;
     /** Shows the Trash. */
@@ -374,6 +380,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
     const idCreate = cuid2Create(now);
     const { client, surfaceId } = deps;
     const listeners = new Set<() => void>();
+    const observers = new Set<() => void>();
     const life = new AbortController();
     /** The Happy Agent's items as last read or confirmed, live or in the Trash. */
     let authoritative = new Map<HappyAgentVaultItemId, HappyAgentVaultItem>();
@@ -427,6 +434,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
 
     const notify = (): void => {
         for (const listener of listeners) listener();
+        for (const observer of observers) observer();
     };
 
     /** The server says what its folders are for; once learned, it stays known. */
@@ -1601,6 +1609,13 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 if (listeners.size === 0) stop();
             };
         },
+        observe(listener) {
+            if (disposed) return () => undefined;
+            observers.add(listener);
+            return () => {
+                observers.delete(listener);
+            };
+        },
         folderOpen(folderId) {
             if (disposed) return;
             openWaiting = undefined;
@@ -2071,6 +2086,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             for (const record of uploads) record.controller.abort();
             life.abort();
             listeners.clear();
+            observers.clear();
             queue = [];
         },
     };
