@@ -851,6 +851,7 @@ export default translation<"it", typeof en>()({
         titleProfile: "Crea il tuo profilo",
         titleComputer: "Abbina il tuo computer",
         titleMobileApp: "Installa Happy sul telefono",
+        titleNotifications: "Attiva le notifiche",
         titleInference: "Collega la tua IA",
         titlePlugins: "Collega il tuo codice",
         titleTeammates: "Invita il tuo team",
@@ -861,6 +862,7 @@ export default translation<"it", typeof en>()({
         whyComputer:
             "Gli agenti lavorano sui tuoi progetti reali e vanno avanti anche quando non ci sei.",
         whyMobileApp: "Approva, rispondi e rivedi da qualsiasi luogo.",
+        whyNotifications: "Sappi quando un agente ha bisogno di te, ovunque tu sia.",
         whyInference: "Usa un piano che già paghi, così Happy non è l’ennesimo abbonamento.",
         whyPlugins:
             "Così gli agenti possono leggere il tuo codice, aprire merge request e seguire la CI.",
@@ -937,6 +939,8 @@ export default translation<"it", typeof en>()({
         waitingPhone: "In attesa del telefono…",
         scanPhone:
             "Scansiona il codice con la fotocamera del telefono. Dopo l’accesso si prosegue in automatico.",
+        notificationsLabel: "Happy sul tuo telefono",
+        notificationsDetail: "Apri Happy sul tuo telefono e consenti le notifiche.",
         profileLabel: "Il tuo nome e la tua foto",
         profileDetail: "Puoi cambiarli in seguito.",
         profileOpen: "Aggiungi il tuo nome",

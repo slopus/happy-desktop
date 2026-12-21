@@ -154,7 +154,7 @@ export type CloudOnboardingView =
           readonly kind: "mobileApp";
           readonly appStoreUrl: string | null;
           readonly playStoreUrl: string | null;
-          /** The phone signed in to this server; the gate is done. */
+          /** A phone signed in to this server; the gate is done. */
           readonly registered: boolean;
           /** The email the reader signs in to Happy Cloud with, to use on the phone too. */
           readonly email?: string;
@@ -192,9 +192,9 @@ export type CloudOnboardingView =
           /**
            * `waitForAdmin`: only someone else can complete this step. `update`:
            * this Happy is too old to show it. `unavailable`: the server cannot
-           * check it yet.
+           * check it yet. `phone`: only the phone can do it, as notifications.
            */
-          readonly reason: "waitForAdmin" | "update" | "unavailable";
+          readonly reason: "waitForAdmin" | "update" | "unavailable" | "phone";
           /** The step, as the bar names it. */
           readonly step: string;
           /** For `waitForAdmin`: the owners who can finish it, by name. */
@@ -747,6 +747,11 @@ function notices(): Readonly<
             title: words.almostTitle,
             copy: words.almostCopy({ step }),
             body: <NoticeMark icon="clock" next={words.almostNext} />,
+        }),
+        phone: () => ({
+            title: t().onboarding.chatStep.titleNotifications,
+            copy: t().onboarding.chatStepMore.notificationsDetail,
+            body: <NoticeMark icon="clock" next={t().onboarding.chatStepMore.waitingPhone} />,
         }),
     };
 }

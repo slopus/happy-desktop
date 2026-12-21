@@ -859,11 +859,15 @@ function mobilePairingMethodReport(
     });
 }
 
-/** A server's gate kind as the catalog names it. */
+/**
+ * A server's gate kind as the catalog names it. The shared catalog has no
+ * notifications gate yet: it is the phone's step, and Desktop draws none.
+ */
 const ONBOARDING_GATES = {
     profile: "profile",
     computer: "computer",
     mobileApp: "mobile_app",
+    notifications: "unknown",
     inference: "inference",
     plugins: "plugins",
     teammates: "teammates",
@@ -2987,6 +2991,10 @@ export function desktopAnalyticsCreate(options: {
                 if (!gate || gate.status === "done" || gate.status === "skipped")
                     return { control: "gate.continue" };
                 return { control: GATE_SKIPS[ONBOARDING_GATES[gate.kind]] };
+            },
+            gateSkip: (snapshot, gateId) => {
+                const gate = snapshot.flow?.gates.find((entry) => entry.id === gateId);
+                return gate ? { control: GATE_SKIPS[ONBOARDING_GATES[gate.kind]] } : undefined;
             },
             inviteEmailSend: () => ({
                 control: "gate.teammates.send_email",

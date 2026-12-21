@@ -854,6 +854,7 @@ export default translation<"de", typeof en>()({
         titleProfile: "Erstelle dein Profil",
         titleComputer: "Kopple deinen Computer",
         titleMobileApp: "Hol dir Happy auf dein Telefon",
+        titleNotifications: "Mitteilungen aktivieren",
         titleInference: "Verbinde deine KI",
         titlePlugins: "Verbinde deinen Code",
         titleTeammates: "Lade dein Team ein",
@@ -864,6 +865,7 @@ export default translation<"de", typeof en>()({
         whyComputer:
             "Agenten arbeiten in deinen echten Projekten und machen weiter, während du weg bist.",
         whyMobileApp: "Genehmige, antworte und prüfe von überall.",
+        whyNotifications: "Erfahre überall, wenn ein Agent dich braucht.",
         whyInference: "Nutze ein Abo, für das du schon zahlst, damit Happy nicht noch ein Abo ist.",
         whyPlugins:
             "Damit Agenten deinen Code lesen, Merge-Requests öffnen und CI verfolgen können.",
@@ -942,6 +944,8 @@ export default translation<"de", typeof en>()({
         waitingPhone: "Warten auf dein Telefon…",
         scanPhone:
             "Scanne den Code mit der Kamera deines Telefons. Sobald du angemeldet bist, geht es automatisch weiter.",
+        notificationsLabel: "Happy auf deinem Telefon",
+        notificationsDetail: "Öffne Happy auf deinem Telefon und erlaube Mitteilungen.",
         profileLabel: "Dein Name und Foto",
         profileDetail: "Du kannst sie später ändern.",
         profileOpen: "Namen hinzufügen",

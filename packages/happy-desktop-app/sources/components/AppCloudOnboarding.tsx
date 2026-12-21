@@ -49,6 +49,7 @@ function stepLabel(kind: HappyAgentOnboardingGate["kind"]): string {
         computer: words.computer,
         teammates: words.team,
         mobileApp: words.phone,
+        notifications: words.notifications,
         paymentMethod: words.payment,
         payment: words.credit,
         unknown: t().common.word.more,
@@ -578,12 +579,18 @@ function useAppCloudOnboardingStep(
                         kind: "mobileApp",
                         appStoreUrl: gate.appStoreUrl,
                         playStoreUrl: gate.playStoreUrl,
-                        registered: gate.registered || gate.status === "done",
+                        registered: gate.phone || gate.status === "done",
                         ...(profileSnapshot.email ? { email: profileSnapshot.email } : {}),
                     },
                     action: proceed,
                     ...(skip ? { skip } : {}),
                     footnote: words.signInPhone,
+                };
+            // The phone's step: here only while it holds the reader back.
+            case "notifications":
+                return {
+                    view: { kind: "notice", reason: "phone", step: stepLabel(gate.kind) },
+                    ...(skip ? { skip } : {}),
                 };
             case "paymentMethod":
             case "payment": {
@@ -856,6 +863,22 @@ export function AppCloudOnboardingChatCard(props: {
         if (node && onboarding && leaves !== undefined)
             queueMicrotask(() => onboarding.gateContinue(leaves));
     };
+    // Notifications are the phone's: the walk does not stand on them, so the
+    // card reads its gate itself, and Later skips it from here.
+    const notifications =
+        !step && open && props.kind === "notifications"
+            ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate)
+            : undefined;
+    const notificationsLater =
+        onboarding &&
+        notifications?.requirement === "optional" &&
+        !notifications.blocking &&
+        notifications.status === "open"
+            ? {
+                  disabled: snapshot?.flow?.pending !== undefined,
+                  onSelect: () => onboarding.gateSkip(notifications.id),
+              }
+            : undefined;
     return (
         <div className="happy-cloud-chat__card-live">
             {/* Always the first child, and always this one component: the
@@ -878,7 +901,15 @@ export function AppCloudOnboardingChatCard(props: {
                               : {}),
                           ...(step.screen.footnote ? { footnote: step.screen.footnote } : {}),
                       }
-                    : {})}
+                    : notifications
+                      ? {
+                            ...(notifications.status === "done" ||
+                            notifications.status === "skipped"
+                                ? { complete: true }
+                                : {}),
+                            ...(notificationsLater ? { later: notificationsLater } : {}),
+                        }
+                      : {})}
                 {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
             />
             {step?.dialogs}
