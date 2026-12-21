@@ -288,6 +288,27 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "Servers private and onboarding",
+        detail: "the person's private server sits above the team servers · one whose onboarding is open says so",
+        view: {
+            kind: "servers",
+            servers: {
+                status: "ready",
+                servers: [
+                    {
+                        id: "me",
+                        displayName: "Personal",
+                        name: "me-abcdefghijklmnopqrstuvwxyz",
+                        private: true,
+                    },
+                    { ...ACME, onboarding: true },
+                    GUILD,
+                ],
+            },
+            account: { email: "steve@example.com", name: "Steve" },
+        },
+    },
+    {
         label: "Servers joining",
         detail: "one server is being connected on its button · Back leaves it for the list · the others wait",
         view: {

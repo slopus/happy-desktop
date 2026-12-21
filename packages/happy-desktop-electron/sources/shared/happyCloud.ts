@@ -38,6 +38,8 @@ export interface HappyCloudServer {
     readonly image?: { readonly thumbhash: string };
     /** Its onboarding chat is not completed: the chat opens instead of connecting. */
     readonly onboardingChatOpen?: true;
+    /** One person's alone (the cluster's private server): no team, no invitations. */
+    readonly private?: true;
 }
 
 /** Whether a server name is one Happy Cloud could have issued. */

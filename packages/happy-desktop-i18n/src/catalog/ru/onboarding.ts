@@ -606,6 +606,8 @@ export default translation<"ru", typeof en>()({
         loadingServers: "Загрузка серверов…",
         serversTitle: "Ваши серверы",
         signedInToCloud: "Вход в Happy Cloud выполнен",
+        serverPrivate: "Личный · только вы",
+        serverNeedsOnboarding: "Нужно завершить настройку",
         openNamed: "Открыть {server}",
         joinNamed: "Присоединиться к {server}",
         join: "Присоединиться",

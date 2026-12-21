@@ -618,6 +618,8 @@ export default translation<"ja", typeof en>()({
         loadingServers: "サーバーを読み込み中…",
         serversTitle: "あなたのサーバー",
         signedInToCloud: "Happy Cloud にサインインしました",
+        serverPrivate: "プライベート · 自分だけ",
+        serverNeedsOnboarding: "セットアップが必要です",
         openNamed: "{server}を開く",
         joinNamed: "{server}に参加",
         join: "参加",

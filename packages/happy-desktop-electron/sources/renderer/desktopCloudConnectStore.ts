@@ -490,6 +490,8 @@ export function desktopCloudConnectStoreCreate(input: {
             displayName: server.displayName,
             name: server.name,
             ...(input.inApp?.(happyCloudConnectionId(server.name)) ? { inApp: true as const } : {}),
+            ...(server.private ? { private: true as const } : {}),
+            ...(server.onboardingChatOpen ? { onboarding: true as const } : {}),
             ...(server.image
                 ? { image: { thumbhash: server.image.thumbhash, ...(url ? { url } : {}) } }
                 : {}),
@@ -497,7 +499,13 @@ export function desktopCloudConnectStoreCreate(input: {
     };
     const listView = (home: HappyCloudFlowHome, joining?: string): CloudConnectView => ({
         kind: "servers",
-        servers: { status: "ready", servers: home.servers.map(serverView) },
+        // The person's private server above the team servers, each in the list's order.
+        servers: {
+            status: "ready",
+            servers: home.servers
+                .map(serverView)
+                .sort((a, b) => Number(b.private === true) - Number(a.private === true)),
+        },
         ...(joining === undefined ? {} : { joining: serverView(joining).id }),
         ...(home.account ? { account: home.account } : {}),
     });

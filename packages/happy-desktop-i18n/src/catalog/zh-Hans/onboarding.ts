@@ -577,6 +577,8 @@ export default translation<"zh-Hans", typeof en>()({
         loadingServers: "正在载入你的服务器…",
         serversTitle: "你的服务器",
         signedInToCloud: "已登录 Happy Cloud",
+        serverPrivate: "私人 · 仅你自己",
+        serverNeedsOnboarding: "需要完成设置",
         openNamed: "打开 {server}",
         joinNamed: "加入 {server}",
         join: "加入",

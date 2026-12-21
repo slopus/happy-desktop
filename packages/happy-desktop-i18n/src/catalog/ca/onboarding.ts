@@ -615,6 +615,8 @@ export default translation<"ca", typeof en>()({
         loadingServers: "S'estan carregant els teus servidors…",
         serversTitle: "Els teus servidors",
         signedInToCloud: "Sessió iniciada a Happy Cloud",
+        serverPrivate: "Privat · només tu",
+        serverNeedsOnboarding: "Cal completar la configuració",
         openNamed: "Obre {server}",
         joinNamed: "Uneix-te a {server}",
         join: "Uneix-t'hi",

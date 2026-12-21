@@ -625,6 +625,8 @@ export default translation<"de", typeof en>()({
         loadingServers: "Deine Server werden geladen…",
         serversTitle: "Deine Server",
         signedInToCloud: "Bei Happy Cloud angemeldet",
+        serverPrivate: "Privat · nur du",
+        serverNeedsOnboarding: "Einrichtung ausstehend",
         openNamed: "{server} öffnen",
         joinNamed: "{server} beitreten",
         join: "Beitreten",
