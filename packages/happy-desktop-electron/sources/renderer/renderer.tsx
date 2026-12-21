@@ -1621,9 +1621,6 @@ function DesktopScreens(props: DesktopRendererProps) {
                             store={cloudConnect}
                             tab
                             ways={props.ways}
-                            {...(props.browserContent
-                                ? { browserContent: props.browserContent }
-                                : {})}
                             {...(browserLocal
                                 ? {}
                                 : { externalOpen: desktopExternalLinkOpen(props.bridge) })}
@@ -2147,8 +2144,6 @@ function DesktopCloudConnect(props: {
     happyAgents: HappyAgentDirectoryStore;
     localHappy: DesktopLocalHappy;
     externalOpen?: (url: string) => void;
-    /** The app's browser, for the sheet a chat message's link or file opens in. */
-    browserContent?: BrowserContentRenderer;
 }): ReactNode {
     const view = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
     // A reservation offers setting Happy up on this computer only while there
@@ -2239,7 +2234,6 @@ function DesktopCloudConnect(props: {
                                             mode,
                                         ),
                           },
-                          props.browserContent,
                       ),
                   }
                 : {})}
@@ -3745,9 +3739,6 @@ if (cloudWebJoinOpened) {
                                 runtime={runtimeStore}
                                 store={cloudConnectShown}
                                 ways={waysShown}
-                                {...(browserLocal
-                                    ? {}
-                                    : { browserContent: desktopBrowserContentRender })}
                                 {...(browserLocal
                                     ? {}
                                     : { externalOpen: desktopExternalLinkOpen(desktopBridge) })}

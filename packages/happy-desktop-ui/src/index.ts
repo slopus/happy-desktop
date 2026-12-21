@@ -932,10 +932,8 @@ export {
 } from "./CloudOnboardingChat";
 export {
     CloudOnboardingChatAttachments,
-    CloudOnboardingChatPageSheet,
     type CloudOnboardingChatAttachment,
     type CloudOnboardingChatImage,
-    type CloudOnboardingChatPage,
 } from "./CloudOnboardingChatAttachments";
 export {
     CloudOnboardingChatChoices,

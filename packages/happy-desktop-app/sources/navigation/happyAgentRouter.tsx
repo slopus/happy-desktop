@@ -393,7 +393,6 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             {...(setup.payments ? { payments: setup.payments } : {})}
             {...(setup.providers ? { providers: setup.providers } : {})}
             {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
-            {...(context.browserContent ? { browserContent: context.browserContent } : {})}
         >
             {content}
         </HappyAgentOnboardingBoundary>

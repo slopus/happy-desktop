@@ -11,7 +11,6 @@ import {
 } from "happy-desktop-state";
 import {
     themeCrossfade,
-    type BrowserContentRenderer,
     type CloudOnboardingChatAttachment,
     type CloudOnboardingChatImage,
     type CloudOnboardingChatProps,
@@ -112,8 +111,6 @@ export function appCloudOnboardingChatProps(
         /** Keeps a picked look as the person's theme on the chat's server. */
         keep(mode: ThemeMode): void;
     },
-    /** The app's browser, for the sheet a message's link or file opens in. */
-    browserContent?: BrowserContentRenderer,
 ): AppCloudOnboardingChatProps {
     const over = chat.completing || chat.completed !== undefined;
     const cards = happyCloudOnboardingChatCards(chat);
@@ -207,7 +204,6 @@ export function appCloudOnboardingChatProps(
         onOptionPick: store.optionPick,
         onOptionToggle: store.optionToggle,
         onOptionsSubmit: store.optionsSubmit,
-        ...(browserContent ? { browserContent } : {}),
         onMediaDownload: (url, name) => fileDownload(name, { type: "url", url }),
         ...(theme
             ? {

@@ -4,13 +4,10 @@ import Markdown, { type Components } from "react-markdown";
 import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
 import { happyLogoBlackUrl } from "./assets";
 import { Avatar } from "./Avatar";
-import type { BrowserContentRenderer } from "./BrowserPanel";
 import { Button } from "./Button";
 import {
     CloudOnboardingChatAttachments,
-    CloudOnboardingChatPageSheet,
     type CloudOnboardingChatAttachment,
-    type CloudOnboardingChatPage,
 } from "./CloudOnboardingChatAttachments";
 import {
     CloudOnboardingChatChoices,
@@ -138,13 +135,11 @@ export interface CloudOnboardingChatProps {
     onComplete(): void;
     /** Try again, where `error.retry` offers it. */
     onRetry?(): void;
-    /** Opens a link from an agent message. Absent, links open in a new window. */
-    onLinkOpen?(url: string): void;
     /**
-     * The app's browser, for the sheet a link or a file attached to a
-     * message opens in. Absent (the blueprint), the sheet draws a frame.
+     * Opens a link from an agent message, in its words or attached to it.
+     * Absent, links open in a new window.
      */
-    readonly browserContent?: BrowserContentRenderer;
+    onLinkOpen?(url: string): void;
     /** Saves a picture or recording opened full size. */
     onMediaDownload?(url: string, name: string): Promise<void>;
 }
@@ -590,8 +585,6 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input, composer } = props;
     const loaded = props.loaded ?? true;
-    // The link or file open in the sheet over the chat: the chat's own, as a menu's open state is.
-    const [page, setPage] = useState<CloudOnboardingChatPage | undefined>(undefined);
     // Whether the chat had been read as it came on screen: if not, what the
     // first read shows opens as one glide.
     const [loadedAtMount] = useState(loaded);
@@ -888,7 +881,9 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                 >
                                                     <CloudOnboardingChatAttachments
                                                         attachments={entry.attachments}
-                                                        onPageOpen={setPage}
+                                                        {...(props.onLinkOpen
+                                                            ? { onLinkOpen: props.onLinkOpen }
+                                                            : {})}
                                                         {...(props.onMediaDownload
                                                             ? {
                                                                   onMediaDownload:
@@ -1054,13 +1049,6 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                         ) : null}
                     </Glide>
                 </div>
-                {page ? (
-                    <CloudOnboardingChatPageSheet
-                        {...(props.browserContent ? { browserContent: props.browserContent } : {})}
-                        onClose={() => setPage(undefined)}
-                        page={page}
-                    />
-                ) : null}
                 {props.back ? (
                     <div className="happy-cloud-chat__back">
                         <Button

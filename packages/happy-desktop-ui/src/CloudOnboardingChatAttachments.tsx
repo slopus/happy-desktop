@@ -1,12 +1,10 @@
 import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import type { ConversationMediaItem } from "happy-desktop-state";
-import { BrowserPanel, type BrowserContentRenderer } from "./BrowserPanel";
 import { ConversationMedia } from "./ConversationMedia";
 import { ConversationMediaLightbox } from "./ConversationMediaLightbox";
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
 import { Icon } from "./Icon";
-import { PeekSheet } from "./PeekSheet";
 import { ResultCard } from "./ResultCard";
 
 /**
@@ -25,7 +23,7 @@ export interface CloudOnboardingChatImage {
 /**
  * What an agent message shows under its words: a picture or a recording
  * inline, as every other chat shows them; a link or a file as a row that
- * opens it in a sheet inside the app.
+ * opens it as any other link in the app does.
  */
 export type CloudOnboardingChatAttachment =
     | { readonly kind: "image"; readonly image: CloudOnboardingChatImage }
@@ -78,16 +76,10 @@ function mediaItemOf(attachment: CloudOnboardingChatAttachment): ConversationMed
 
 export interface CloudOnboardingChatAttachmentsProps {
     readonly attachments: readonly CloudOnboardingChatAttachment[];
-    /** Opens a link or a file: the sheet the chat shows it in. */
-    onPageOpen(page: CloudOnboardingChatPage): void;
+    /** Opens a link or a file, as a link in a message opens. Absent, it opens in a new window. */
+    onLinkOpen?(url: string): void;
     /** Saves a picture or recording opened full size. Absent, the viewer offers to save nothing. */
     onMediaDownload?(url: string, name: string): Promise<void>;
-}
-
-/** A link or a file open in the chat's sheet. */
-export interface CloudOnboardingChatPage {
-    readonly url: string;
-    readonly title: string;
 }
 
 /**
@@ -96,8 +88,8 @@ export interface CloudOnboardingChatPage {
  * recordings come first, drawn by `ConversationMedia` exactly as every other
  * chat draws them, and open full size in `ConversationMediaLightbox`. Links
  * and files follow, each a `ResultCard` row naming its title (else its
- * host) over its host, which opens it in a sheet inside the app, never
- * the system's browser. A picture still being read is left out until it
+ * host) over its host, which opens it as any other link in the app opens:
+ * in the system's browser. A picture still being read is left out until it
  * has arrived; its run then glides open to take it.
  */
 export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachmentsProps) {
@@ -136,7 +128,11 @@ export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachm
                             )
                         }
                         key={`${row.url}:${String(index)}`}
-                        onOpen={() => props.onPageOpen({ url: row.url, title })}
+                        onOpen={() =>
+                            props.onLinkOpen
+                                ? props.onLinkOpen(row.url)
+                                : window.open(row.url, "_blank", "noopener,noreferrer")
+                        }
                         title={title}
                     />
                 );
@@ -162,33 +158,5 @@ export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachm
                 />
             ) : null}
         </div>
-    );
-}
-
-/**
- * The sheet a link or a file of the onboarding chat opens in: the app's own
- * quick look (`PeekSheet`) over the chat, holding the app's browser
- * (`BrowserPanel`) in the person's own profile. Nothing in it leaves the app.
- * Without a host renderer (the blueprint) the browser draws a frame.
- */
-export function CloudOnboardingChatPageSheet(props: {
-    readonly page: CloudOnboardingChatPage;
-    readonly browserContent?: BrowserContentRenderer;
-    onClose(): void;
-}) {
-    const render = props.browserContent;
-    return (
-        <PeekSheet cover="window" label={props.page.title} onClose={props.onClose}>
-            <BrowserPanel
-                active
-                initialUrl={props.page.url}
-                {...(render
-                    ? {
-                          renderContent: (browserProps) =>
-                              render({ ...browserProps, target: { local: true } }),
-                      }
-                    : {})}
-            />
-        </PeekSheet>
     );
 }
