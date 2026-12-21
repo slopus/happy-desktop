@@ -45,6 +45,7 @@ export type CloudOnboardingChatStepKind =
     | "profile"
     | "computer"
     | "mobileApp"
+    | "notifications"
     | "inference"
     | "plugins"
     | "teammates"
@@ -113,6 +114,7 @@ function titles(): Readonly<Record<Kind, string>> {
         profile: words.titleProfile,
         computer: words.titleComputer,
         mobileApp: words.titleMobileApp,
+        notifications: words.titleNotifications,
         inference: words.titleInference,
         plugins: words.titlePlugins,
         teammates: words.titleTeammates,
@@ -129,6 +131,7 @@ function whys(): Readonly<Record<Kind, string>> {
         profile: words.whyProfile,
         computer: words.whyComputer,
         mobileApp: words.whyMobileApp,
+        notifications: words.whyNotifications,
         inference: words.whyInference,
         plugins: words.whyPlugins,
         teammates: words.whyTeammates,
@@ -143,6 +146,7 @@ const MARKS: Readonly<Record<Kind, IoniconName>> = {
     profile: "person-circle-outline",
     computer: "laptop-outline",
     mobileApp: "phone-portrait-outline",
+    notifications: "notifications-outline",
     inference: "sparkles-outline",
     plugins: "git-branch-outline",
     teammates: "people-outline",
@@ -1032,9 +1036,50 @@ function PhoneCard(props: {
     );
 }
 
+/* ---- Notifications ------------------------------------------------------------ */
+
+/**
+ * Notifications are turned on in Happy on the phone, so the chat offers them
+ * from a phone. Offered here all the same, the card says where, quietly, with
+ * Later; it waits on nothing in this window, so it is open from the start.
+ */
+function NotificationsCard(props: {
+    readonly step: CloudOnboardingChatStepProps;
+    readonly settled: Settled | undefined;
+}) {
+    const { step } = props;
+    const words = t().onboarding.chatStepMore;
+    const settled = props.settled?.state === "waiting" ? undefined : props.settled;
+    return (
+        <Card
+            actions={<StepCardActions later={laterOf(step)} />}
+            kind="notifications"
+            moving={stepComplete(step)}
+            settled={settled}
+            state="idle"
+            status={<StepCardStatus>{standingNote(step)}</StepCardStatus>}
+        >
+            <StepCardRows reserve={1}>
+                {rowDraw(
+                    {
+                        mark: <Ionicon name="phone-portrait-outline" size={20} />,
+                        label: words.notificationsLabel,
+                        detail: words.notificationsDetail,
+                        quiet: true,
+                    },
+                    "notifications",
+                )}
+            </StepCardRows>
+        </Card>
+    );
+}
+
 /* ---- Every other step ------------------------------------------------------ */
 
-type OtherKind = Exclude<Kind, "computer" | "inference" | "plugins" | "mobileApp">;
+type OtherKind = Exclude<
+    Kind,
+    "computer" | "inference" | "plugins" | "mobileApp" | "notifications"
+>;
 
 /** The one row of a step whose own form opens over the chat. */
 function otherRows(): Readonly<
@@ -1263,6 +1308,8 @@ export function CloudOnboardingChatStep(props: CloudOnboardingChatStepProps) {
         case "mobileApp":
             if (view && view.kind !== "mobileApp") break;
             return <PhoneCard settled={settled} step={props} view={view} />;
+        case "notifications":
+            return <NotificationsCard settled={settled} step={props} />;
         default:
             return <OtherCard kind={props.kind} settled={settled} step={props} view={view} />;
     }

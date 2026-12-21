@@ -33,6 +33,7 @@ const CHAT_STEP_KINDS: readonly CloudOnboardingChatStepKind[] = [
     "profile",
     "computer",
     "mobileApp",
+    "notifications",
     "inference",
     "plugins",
     "teammates",

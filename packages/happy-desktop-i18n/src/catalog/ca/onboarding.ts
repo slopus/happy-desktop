@@ -849,6 +849,7 @@ export default translation<"ca", typeof en>()({
         titleProfile: "Crea el teu perfil",
         titleComputer: "Vincula l'ordinador",
         titleMobileApp: "Instal·la Happy al telèfon",
+        titleNotifications: "Activa les notificacions",
         titleInference: "Connecta la teva IA",
         titlePlugins: "Connecta el teu codi",
         titleTeammates: "Convida el teu equip",
@@ -859,6 +860,7 @@ export default translation<"ca", typeof en>()({
         whyComputer:
             "Els agents treballen en els teus projectes reals i continuen mentre no hi ets.",
         whyMobileApp: "Aprova, respon i revisa des de qualsevol lloc.",
+        whyNotifications: "Assabenta't de quan un agent et necessita, siguis on siguis.",
         whyInference:
             "Fes servir un pla que ja pagues, perquè Happy no sigui una altra subscripció.",
         whyPlugins:
@@ -934,6 +936,8 @@ export default translation<"ca", typeof en>()({
         waitingPhone: "S'està esperant el telèfon…",
         scanPhone:
             "Escaneja el codi amb la càmera del telèfon. Això avançarà quan iniciïs la sessió.",
+        notificationsLabel: "Happy al teu telèfon",
+        notificationsDetail: "Obre Happy al teu telèfon i permet les notificacions.",
         profileLabel: "El teu nom i la teva foto",
         profileDetail: "Els pots canviar més tard.",
         profileOpen: "Afegeix el teu nom",

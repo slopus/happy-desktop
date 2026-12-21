@@ -77,9 +77,18 @@ export type HappyAgentOnboardingGate = HappyAgentOnboardingGateCommon &
         | { readonly kind: "teammates"; readonly invited: boolean; readonly members: number }
         | {
               readonly kind: "mobileApp";
-              readonly registered: boolean;
+              /** One of the reader's phones or tablets has signed in and reported itself. */
+              readonly phone: boolean;
               readonly appStoreUrl: string | null;
               readonly playStoreUrl: string | null;
+          }
+        | {
+              /** The phone's to do: Desktop has no step for it of its own. */
+              readonly kind: "notifications";
+              /** One of the reader's phones or tablets has signed in and reported itself. */
+              readonly phone: boolean;
+              /** One of their phones holds a live push registration. */
+              readonly registered: boolean;
           }
         | { readonly kind: "paymentMethod" }
         | {
@@ -259,9 +268,16 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
             return {
                 ...common,
                 kind: "mobileApp",
-                registered: data.registered === true,
+                phone: data.phone === true,
                 appStoreUrl: urlOf(data.appStoreUrl),
                 playStoreUrl: urlOf(data.playStoreUrl),
+            };
+        case "notifications":
+            return {
+                ...common,
+                kind: "notifications",
+                phone: data.phone === true,
+                registered: data.registered === true,
             };
         default:
             return { ...common, kind: "unknown" };
@@ -400,11 +416,12 @@ export function happyAgentOnboardingChiefStarted(answer: unknown): string | unde
  * Whether the reader can stand on this gate: a step of the flow, which the
  * progress bar names and Back returns to whether or not it is finished. A gate
  * that holds them back always is one. Otherwise it is one they can act on and
- * the server can evaluate; an optional gate this client does not know is not.
+ * the server can evaluate; an optional gate this client does not know is not,
+ * nor notifications, which only the phone turns on.
  */
 export function happyAgentOnboardingGateStop(gate: HappyAgentOnboardingGate): boolean {
     if (gate.blocking) return true;
-    if (gate.kind === "unknown") return false;
+    if (gate.kind === "unknown" || gate.kind === "notifications") return false;
     return gate.canComplete && gate.status !== "unavailable";
 }
 

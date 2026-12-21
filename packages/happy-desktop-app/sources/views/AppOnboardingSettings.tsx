@@ -16,6 +16,10 @@ function steps(): Readonly<
         computer: { label: words.computerLabel, description: words.computerDescription },
         teammates: { label: words.teamLabel, description: words.teamDescription },
         mobileApp: { label: words.phoneLabel, description: words.phoneDescription },
+        notifications: {
+            label: words.notificationsLabel,
+            description: words.notificationsDescription,
+        },
         paymentMethod: { label: words.paymentLabel, description: words.paymentDescription },
     };
 }

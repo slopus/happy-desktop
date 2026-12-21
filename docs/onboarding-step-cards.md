@@ -155,7 +155,15 @@ parsed for it.
 | Connect your AI                      | 2: ChatGPT, Claude (what was found on this computer, or their own sign-in), the agent's focus (the AI they said) first and suggested | none: each row acts                     | Use something else | Other providers; a provider's own form |
 | Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                                                                             | none: each row acts                     | Other tools        | The other tools                        |
 | Get Happy on your phone              | The code and its four steps (176px)                                                                                                  | none: "Waiting for your phone…"         |                    |                                        |
+| Turn on notifications                | 1: Happy on your phone, quiet                                                                                                        | none: only Later                        |                    |                                        |
 | Profile, team, card, credit, unknown | 1: what the step is and where it stands                                                                                              | Opens the step's form                   |                    | The step's form                        |
+
+Notifications are the phone's step: the chat offers them only to someone
+writing from a phone, and Desktop's setup never stands on them unless they
+hold the reader back. Offered here all the same, their card is open from the
+start, waits on nothing in this window, and says to turn them on in Happy on
+the phone, with Later (`gateSkip`, which skips an optional gate the setup is
+not on). Held back by them, the setup shows a notice that the phone does it.
 
 ## The lane and the dock
 

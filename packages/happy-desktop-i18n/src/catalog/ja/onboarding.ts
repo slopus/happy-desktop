@@ -843,6 +843,7 @@ export default translation<"ja", typeof en>()({
         titleProfile: "プロフィールを作成",
         titleComputer: "コンピュータをペアリング",
         titleMobileApp: "スマートフォンに Happy を入れる",
+        titleNotifications: "通知をオンにする",
         titleInference: "AI を接続",
         titlePlugins: "コードを接続",
         titleTeammates: "チームを招待",
@@ -853,6 +854,7 @@ export default translation<"ja", typeof en>()({
         whyComputer:
             "エージェントは実際のプロジェクトで作業し、あなたが離れている間も作業を続けます。",
         whyMobileApp: "どこからでも承認、回答、レビューができます。",
+        whyNotifications: "どこにいても、エージェントが助けを必要とするときにわかります。",
         whyInference:
             "すでに支払っているプランを使えば、Happy のために新たなサブスクリプションは不要です。",
         whyPlugins: "エージェントがコードを読み、マージリクエストを作成し、CI を確認できるように。",
@@ -928,6 +930,8 @@ export default translation<"ja", typeof en>()({
         waitingPhone: "スマートフォンを待っています…",
         scanPhone:
             "スマートフォンのカメラでコードをスキャンしてください。サインインすると次に進みます。",
+        notificationsLabel: "スマートフォンの Happy",
+        notificationsDetail: "スマートフォンで Happy を開き、通知を許可してください。",
         profileLabel: "名前と写真",
         profileDetail: "後で変更できます。",
         profileOpen: "名前を追加",

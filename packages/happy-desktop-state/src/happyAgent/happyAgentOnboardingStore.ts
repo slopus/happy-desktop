@@ -282,6 +282,11 @@ export interface HappyAgentOnboardingStore {
      */
     onboardingChat(): HappyCloudOnboardingChatStore | undefined;
     gateContinue(gateId: string): void;
+    /**
+     * Leaves an optional, open step the walk does not stand on for later, as
+     * the chat's Later does for notifications, which only the phone turns on.
+     */
+    gateSkip(gateId: string): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite to the typed address; a server without email makes a link instead. */
     inviteEmailSend(): void;
@@ -337,6 +342,7 @@ const GATE_POLL_KINDS: ReadonlySet<HappyAgentOnboardingGate["kind"]> = new Set([
     // A computer going offline is announced by nothing.
     "computer",
     "mobileApp",
+    "notifications",
     "paymentMethod",
     "payment",
 ]);
@@ -1176,6 +1182,52 @@ export function happyAgentOnboardingStoreCreate(
             }
         });
     }
+    function gateSkip(gateId: string) {
+        const gate = snapshot.flow?.gates.find((gate) => gate.id === gateId);
+        if (
+            gatePending ||
+            signInRequired ||
+            walk.answer?.cached ||
+            !controller ||
+            !gate ||
+            gate.blocking ||
+            gate.requirement !== "optional" ||
+            gate.status !== "open"
+        )
+            return;
+        gatePending = gateId;
+        gateError = undefined;
+        const authorized = authorization.signal;
+        const current = revision;
+        publish(snapshot);
+        enqueue(async (signal) => {
+            try {
+                if (authorized.aborted || current !== revision) return;
+                const state = await bounded(
+                    AbortSignal.any([signal, authorized]),
+                    (signal) =>
+                        cloud()(
+                            "POST",
+                            `v0/onboarding/gates/${encodeURIComponent(gateId)}/skip`,
+                            sessionBinding ? { sessionBinding } : {},
+                            undefined,
+                            signal,
+                        ) as Promise<HappyAgentOnboardingState>,
+                );
+                if (signal.aborted || authorized.aborted || current !== revision) return;
+                receive(state);
+                if (!signal.aborted) refresh();
+            } catch (error) {
+                if (!signal.aborted && !authorized.aborted && !refused(error))
+                    gateError = { gate: gateId, message: happyAgentUserError(error).message };
+            } finally {
+                if (!signal.aborted) {
+                    gatePending = undefined;
+                    publish(snapshot);
+                }
+            }
+        });
+    }
     /** Makes one invite with the member role; `email` absent makes a link. */
     function inviteCreate(email: string | undefined, notice?: string): void {
         const request = options.cloudRequest;
@@ -1543,6 +1595,7 @@ export function happyAgentOnboardingStoreCreate(
             show(shown, joined);
         },
         gateContinue,
+        gateSkip,
         inviteEmailUpdate(value) {
             const { error: _cleared, ...invites } = snapshot.invites;
             publish({ ...snapshot, invites: { ...invites, email: value } });

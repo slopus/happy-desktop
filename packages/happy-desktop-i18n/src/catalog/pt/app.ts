@@ -120,6 +120,7 @@ export default translation<"pt", typeof en>()({
         computer: "Computador",
         team: "Equipe",
         phone: "Celular",
+        notifications: "Notificações",
         payment: "Pagamento",
         credit: "Crédito",
         serverGroup: "Servidor",
@@ -396,6 +397,8 @@ export default translation<"pt", typeof en>()({
         teamDescription: "Alguém convida outra pessoa para a equipe.",
         phoneLabel: "Celular",
         phoneDescription: "Cada pessoa faz login no app para celular.",
+        notificationsLabel: "Notificações",
+        notificationsDescription: "Cada pessoa ativa as notificações no celular.",
         paymentLabel: "Pagamento",
         paymentDescription:
             "Alguém com a função de proprietário adiciona um cartão para o servidor.",
