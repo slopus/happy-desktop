@@ -925,7 +925,7 @@ export default translation<"pl", typeof en>()({
         otherTools: "Inne narzędzia",
         codeHosts: "Hosting kodu",
         waitingPhone: "Oczekiwanie na telefon…",
-        scanPhone: "Zeskanuj kod aparatem telefonu. Wszystko przejdzie dalej, gdy włączysz tam powiadomienia Happy.",
+        scanPhone: "Zeskanuj kod aparatem telefonu. Po zalogowaniu wszystko przejdzie dalej.",
         profileLabel: "Twoje imię i zdjęcie",
         profileDetail: "Możesz je później zmienić.",
         profileOpen: "Dodaj imię",

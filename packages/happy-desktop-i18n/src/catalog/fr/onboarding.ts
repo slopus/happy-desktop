@@ -947,7 +947,7 @@ export default translation<"fr", typeof en>()({
         codeHosts: "Hébergeurs de code",
         waitingPhone: "En attente de votre téléphone…",
         scanPhone:
-            "Scannez le code avec l’appareil photo de votre téléphone. L’étape avance dès que les notifications de Happy y sont activées.",
+            "Scannez le code avec l’appareil photo de votre téléphone. L’étape avance dès que la connexion est établie.",
         profileLabel: "Votre nom et votre photo",
         profileDetail: "Vous pourrez les modifier plus tard.",
         profileOpen: "Ajouter votre nom",

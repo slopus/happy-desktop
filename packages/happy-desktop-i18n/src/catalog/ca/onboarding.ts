@@ -929,7 +929,7 @@ export default translation<"ca", typeof en>()({
         codeHosts: "Allotjament de codi",
         waitingPhone: "S'està esperant el telèfon…",
         scanPhone:
-            "Escaneja el codi amb la càmera del telèfon. Això avançarà quan Happy hi tingui les notificacions activades.",
+            "Escaneja el codi amb la càmera del telèfon. Això avançarà quan iniciïs la sessió.",
         profileLabel: "El teu nom i la teva foto",
         profileDetail: "Els pots canviar més tard.",
         profileOpen: "Afegeix el teu nom",

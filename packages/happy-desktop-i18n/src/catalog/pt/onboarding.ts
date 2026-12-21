@@ -922,7 +922,7 @@ export default translation<"pt", typeof en>()({
         codeHosts: "Hospedagem de código",
         waitingPhone: "Aguardando o celular…",
         scanPhone:
-            "Escaneie o código com a câmera do celular. Isto avança quando o Happy no celular estiver com as notificações ativadas.",
+            "Escaneie o código com a câmera do celular. Isto avança quando você fizer login.",
         profileLabel: "Seu nome e sua foto",
         profileDetail: "Você pode mudar depois.",
         profileOpen: "Adicionar seu nome",

@@ -887,7 +887,7 @@ export default source({
         otherTools: "Other tools",
         codeHosts: "Code hosts",
         waitingPhone: "Waiting for your phone…",
-        scanPhone: "Scan the code with your phone’s camera. This moves on once Happy there has notifications on.",
+        scanPhone: "Scan the code with your phone’s camera. This moves on once you sign in.",
         profileLabel: "Your name and photo",
         profileDetail: "You can change them later.",
         profileOpen: "Add your name",
