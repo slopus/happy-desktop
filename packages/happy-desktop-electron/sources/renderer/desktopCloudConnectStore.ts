@@ -729,23 +729,23 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     /**
-     * `create`. The shell reports a repeat's `200` as a failure, and a
-     * create's answer may be lost: a failure that is not a refusal is looked
-     * for in the account's list once.
+     * `create`: one create the person asked for, under one idempotency key.
+     * A create's answer may be lost: a failure that is not a refusal is sent
+     * once more with the same key, which the account API answers with the
+     * server the first attempt made, if it made one.
      */
     const serverMake = async (name: string): Promise<Answer> => {
+        const idempotencyKey = crypto.randomUUID();
         await signedOut;
         const startedAt = now();
-        let answer = await cloud.serverCreate(name).catch(() => ({
-            ok: false as const,
-            code: "unreachable",
-            message: happyCloudNetworkFailed(),
-        }));
-        if (!answer.ok && createProblem(answer.code) === "failed") {
-            const listed = await cloud.serversList().catch(() => undefined);
-            const found = listed?.ok ? listed.value.find((s) => s.name === name) : undefined;
-            if (found) answer = { ok: true, value: found };
-        }
+        const attempt = () =>
+            cloud.serverCreate(name, idempotencyKey).catch(() => ({
+                ok: false as const,
+                code: "unreachable",
+                message: happyCloudNetworkFailed(),
+            }));
+        let answer = await attempt();
+        if (!answer.ok && createProblem(answer.code) === "failed") answer = await attempt();
         report({
             kind: "serverCreated",
             result: answer.ok
@@ -780,12 +780,17 @@ export function desktopCloudConnectStoreCreate(input: {
     /**
      * `createChat`: a server with a temporary name whose chat is open. A
      * shell without the chat, or an API that turns it down, is `rejected`,
-     * and the name form stands in its place.
+     * and the name form stands in its place. One create the person asked
+     * for, under one idempotency key: an answer that did not come is asked
+     * for once more with the same key, so it never makes a second server.
      */
     const chatMake = async (): Promise<Answer> => {
+        const idempotencyKey = crypto.randomUUID();
         await signedOut;
         if (!chatHost) return { result: { type: "rejected", problem: "refused" } };
-        const answer = await happyCloudOnboardingChatCreate(chatHost);
+        let answer = await happyCloudOnboardingChatCreate(chatHost, idempotencyKey);
+        if (!answer.ok && answer.problem.kind === "failed")
+            answer = await happyCloudOnboardingChatCreate(chatHost, idempotencyKey);
         if (answer.ok) {
             chatServerKnow(answer.value, true);
             return { result: { type: "created", server: answer.value.name } };

@@ -567,6 +567,10 @@ it("fails an invitation's preview and accept when Happy Cloud cannot be reached"
  * happy-desktop-state is what reads them, so it reads them here too.
  */
 
+/** Two creates the person asked for, each its own idempotency key. */
+const KEY = "0b6f1c2e-6a52-4d1c-9a0e-3f1f1c7e2a11";
+const KEY_NEXT = "5c2d8e4f-1b3a-4c6d-8e9f-0a1b2c3d4e5f";
+
 const chatHost = (cloud: ReturnType<typeof happyCloudCreate>) => ({
     call: (call: Parameters<typeof cloud.onboardingChatCall>[0]) => cloud.onboardingChatCall(call),
 });
@@ -579,15 +583,20 @@ it("reads whether the onboarding chat is on, and which servers' chats are open",
         value: { onboardingChat: false, servers: [{ id: "s1", name: "acme" }] },
     });
     // Off, the temporary server is refused, and nothing is made.
-    expect(await happyCloudOnboardingChatCreate(chatHost(cloud))).toEqual({
+    expect(await happyCloudOnboardingChatCreate(chatHost(cloud), KEY)).toEqual({
         ok: false,
         problem: { kind: "refused", message: "unavailable" },
     });
     account.onboardingChat = true;
-    const made = await happyCloudOnboardingChatCreate(chatHost(cloud));
+    const made = await happyCloudOnboardingChatCreate(chatHost(cloud), KEY);
     expect(made).toMatchObject({ ok: true, value: { id: "chat-1" } });
-    // Asked again, the same open chat's server.
-    expect(await happyCloudOnboardingChatCreate(chatHost(cloud))).toEqual(made);
+    // Sent again with its key, as after a lost answer: the same server.
+    expect(await happyCloudOnboardingChatCreate(chatHost(cloud), KEY)).toEqual(made);
+    // The next create the person asks for: a server of its own.
+    expect(await happyCloudOnboardingChatCreate(chatHost(cloud), KEY_NEXT)).toMatchObject({
+        ok: true,
+        value: { id: "chat-2" },
+    });
     const read = await cloud.serversRead();
     expect(read.ok && read.value.onboardingChat).toBe(true);
     expect(read.ok && read.value.servers.find((s) => s.id === "chat-1")).toMatchObject({
@@ -597,9 +606,10 @@ it("reads whether the onboarding chat is on, and which servers' chats are open",
         undefined,
     );
     expect(account.requests.filter((r) => r.method === "POST").map((r) => r.body)).toEqual([
-        '{"onboarding_chat":true}',
-        '{"onboarding_chat":true}',
-        '{"onboarding_chat":true}',
+        `{"onboarding_chat":true,"idempotency_key":"${KEY}"}`,
+        `{"onboarding_chat":true,"idempotency_key":"${KEY}"}`,
+        `{"onboarding_chat":true,"idempotency_key":"${KEY}"}`,
+        `{"onboarding_chat":true,"idempotency_key":"${KEY_NEXT}"}`,
     ]);
 });
 
@@ -607,7 +617,7 @@ it("chats as the account: one answer per agent message, however often it is sent
     const { account, cloud } = inviteCloudCreate();
     account.onboardingChat = true;
     const host = chatHost(cloud);
-    const made = await happyCloudOnboardingChatCreate(host);
+    const made = await happyCloudOnboardingChatCreate(host, KEY);
     if (!made.ok) throw new Error("not made");
     const first = await happyCloudOnboardingChatRead(host, made.value.id, undefined, 0);
     expect(first).toMatchObject({
@@ -662,7 +672,7 @@ it("hands back what can be tried again, and ends the session it is refused", asy
     account.onboardingChat = true;
     const host = chatHost(cloud);
     account.offline = true;
-    expect(await happyCloudOnboardingChatCreate(host)).toMatchObject({
+    expect(await happyCloudOnboardingChatCreate(host, KEY)).toMatchObject({
         ok: false,
         problem: { kind: "failed", cause: "network" },
     });
@@ -682,6 +692,10 @@ it("hands back what can be tried again, and ends the session it is refused", asy
 });
 
 it("takes the server's own option IDs, and refuses a call the window could not have meant", async () => {
+    expect(happyCloudOnboardingChatCallRead({ kind: "create", idempotencyKey: KEY })).toEqual({
+        ok: true,
+        call: { kind: "create", idempotencyKey: KEY },
+    });
     expect(happyCloudOnboardingChatCallRead({ kind: "read", serverId: "s1", wait: 20 })).toEqual({
         ok: true,
         call: { kind: "read", serverId: "s1", wait: 20 },
@@ -712,6 +726,9 @@ it("takes the server's own option IDs, and refuses a call the window could not h
         { kind: "message", serverId: "s1", replyTo: "i1", content: { optionId: "" } },
         { kind: "delete", serverId: "s1" },
         "create",
+        { kind: "create" },
+        { kind: "create", idempotencyKey: "too-short" },
+        { kind: "create", idempotencyKey: `${KEY}/../` },
     ])
         expect(happyCloudOnboardingChatCallRead(call)).toMatchObject({ ok: false });
 
@@ -719,7 +736,7 @@ it("takes the server's own option IDs, and refuses a call the window could not h
     const { account, cloud } = inviteCloudCreate();
     account.onboardingChat = true;
     const host = chatHost(cloud);
-    const made = await happyCloudOnboardingChatCreate(host);
+    const made = await happyCloudOnboardingChatCreate(host, KEY);
     if (!made.ok) throw new Error("not made");
     await happyCloudOnboardingChatRead(host, made.value.id, undefined, 0);
     if (!picked.ok || picked.call.kind !== "message") throw new Error("not read");
@@ -783,7 +800,7 @@ it.each([
                 return cloud.onboardingChatCall(call);
             },
         };
-        const made = await happyCloudOnboardingChatCreate(host);
+        const made = await happyCloudOnboardingChatCreate(host, KEY);
         if (!made.ok) throw new Error("not made");
         const store = happyCloudOnboardingChatStoreCreate({
             host,

@@ -330,6 +330,7 @@ type Result<K extends "serversList" | "accountRead" | "serverCreate" | "serverCo
 type Created = Parameters<DesktopCloudConnectServers["enter"]>[1];
 type Done = Awaited<ReturnType<DesktopCloudConnectServers["enter"]>>;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const ACME = { id: "s1", name: "acme", displayName: "Acme", url: "https://acme.example" };
 const STEVE = { email: "steve@example.com" };
 const RESERVED = {
@@ -345,7 +346,7 @@ function world() {
     vi.useFakeTimers();
     const list = held<[], Result<"serversList">>();
     const account = held<[], Result<"accountRead">>();
-    const create = held<[string], Result<"serverCreate">>();
+    const create = held<[string, string], Result<"serverCreate">>();
     const token = held<[string], Result<"serverConnect">>();
     const ask = held<[string], Awaited<ReturnType<DesktopCloudConnectServers["ask"]>>>();
     const keep = held<[string, Created], Done>();
@@ -438,7 +439,14 @@ it("creates a server, connects it, and opens it once it is entered", async () =>
     w.store.serverCreate();
     expect(w.store.get()).toMatchObject({ kind: "create", name: "acme", busy: true });
     await settle();
-    w.create.next().answer({ ok: true, value: ACME });
+    // A lost answer is asked for once more under the same key.
+    const first = w.create.next();
+    expect(first.args).toEqual(["acme", expect.stringMatching(UUID)]);
+    first.answer({ ok: false, code: "unreachable", message: "offline" });
+    await settle();
+    const again = w.create.next();
+    expect(again.args).toEqual(first.args);
+    again.answer({ ok: true, value: ACME });
     await settle();
     await w.connected();
     const asked = w.ask.next();
