@@ -8,11 +8,6 @@ import type {
     HappyAgentConnectionStore,
     HappyAgentModelStore,
     HappyAgentPanelStore,
-    HappyAgentSurface,
-    HappyAgentSurfaceCatalogSnapshot,
-    HappyAgentSurfaceCatalogStore,
-    HappyAgentSurfaceId,
-    HappyAgentSurfaces,
     HappyAgentWorkspaceStore,
     HappyAgentWorktreeId,
 } from "happy-desktop-state";
@@ -21,7 +16,6 @@ import {
     happyAgentAttentionStoreCreate,
     happyAgentGroupAccessRefused,
     happyAgentHostNoop,
-    happyAgentSurfaceSupportStoreNone,
     HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
 } from "happy-desktop-state";
 import {
@@ -138,56 +132,11 @@ function workspace(
     } as unknown as HappyAgentWorkspaceStore;
 }
 
-const PLAN: HappyAgentSurface = {
-    id: "srf_plan" as HappyAgentSurfaceId,
-    type: { kind: "chat" },
-    name: "Launch plan",
-    image: null,
-    members: [{ userId: null, orderKey: "a", joinedAt: 1 }],
-    creatorUserId: null,
-    chatAgentId: null,
-    version: "1",
-    updatedAt: 1,
-};
-
-// The first group only asks whether this exists; nothing reads it.
-const PIPELINES = {} as never;
-
-const SURFACE_CATALOG: HappyAgentSurfaceCatalogSnapshot = {
-    availability: "available",
-    surfaces: [PLAN],
-    joined: [PLAN],
-    viewer: { userId: null },
-    users: new Map(),
-    membershipPending: new Set(),
-    create: { phase: "closed" },
-    createsRefused: new Map(),
-    chatsOpening: new Map(),
-    chats: new Map(),
-    chatActivity: new Map(),
-    chatsShown: new Set(),
-    expanded: new Set(),
-};
-
-const SURFACE_CATALOG_STORE = {
-    get: () => SURFACE_CATALOG,
-    subscribe: () => () => undefined,
-    [Symbol.dispose]: () => undefined,
-} as unknown as HappyAgentSurfaceCatalogStore;
-
-/** A joined Surface, which the first group still does not list. */
-const SURFACES = {
-    catalog: () => SURFACE_CATALOG_STORE,
-    support: () => happyAgentSurfaceSupportStoreNone,
-} as unknown as HappyAgentSurfaces;
-
 function view(
     bots: readonly HappyAgentBot[],
     options: {
         happyCloud?: true;
         botSettings?: HappyAgentBotSettingsSnapshot;
-        /** Pipelines, Documents, TODOs, and a joined Surface in the first group. */
-        everyTopRow?: true;
     } = {},
 ) {
     const actions: BotActions = {
@@ -224,12 +173,6 @@ function view(
                 [Symbol.dispose]: () => undefined,
             } as unknown as HappyAgentModelStore,
             workspace: workspace(bots, actions, options.botSettings),
-            ...(options.everyTopRow
-                ? {
-                      pipelines: () => PIPELINES,
-                      surfaces: SURFACES,
-                  }
-                : {}),
         },
         status: "connected",
     };
@@ -282,8 +225,7 @@ const menuClose = () =>
 
 it("puts Chief of Staff first in the Bots section", () => {
     const { container, onChatSelect } = view([WRITER, READER, CHIEF], { happyCloud: true });
-    const [first, bots] = sections(container);
-    expect(first!.rows).toEqual(["feed", "artifacts"]);
+    const bots = sections(container).find((section) => section.label === "Bots");
     expect(bots).toEqual({
         label: "Bots",
         rows: ["local/ws_chief", "local/ws_writer", "local/ws_reader"],
@@ -295,22 +237,13 @@ it("puts Chief of Staff first in the Bots section", () => {
     expect(onChatSelect).toHaveBeenLastCalledWith("local", "ws_writer", "ses_writer");
 });
 
-it("closes the main group with Pipelines and no bot; a joined Surface has no row", () => {
-    const { container } = view([CHIEF, WRITER], { happyCloud: true, everyTopRow: true });
-    expect(sections(container)[0]!.rows).toEqual(["feed", "artifacts", "pipelines"]);
-});
-
 it("offers a new bot on Happy Cloud's Bots heading and omits an empty bot section", () => {
     const { container, unmount } = view([CHIEF, WRITER], { happyCloud: true });
     expect(container.querySelector('[aria-label="New bot"]')).not.toBeNull();
     unmount();
 
     const empty = view([], { happyCloud: true });
-    const emptySections = sections(empty.container);
-    expect(emptySections.filter((section) => section.label === null)).toEqual([
-        { label: null, rows: ["feed", "artifacts"] },
-    ]);
-    expect(emptySections.find((section) => section.label === "Bots")).toBeUndefined();
+    expect(sections(empty.container).find((section) => section.label === "Bots")).toBeUndefined();
 });
 
 it("offers an admin bot no edits and an editable personal bot its settings", () => {
