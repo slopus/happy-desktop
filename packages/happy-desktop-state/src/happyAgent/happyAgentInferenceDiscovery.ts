@@ -588,7 +588,12 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         );
     };
 
-    const post = (sending: "search" | "import", body: unknown, onboarding = false): void => {
+    type SearchSource = "standard" | "onboarding" | "automatic";
+    const post = (
+        sending: "search" | "import",
+        body: unknown,
+        source: SearchSource = "standard",
+    ): void => {
         const id = computerId;
         if (disposed || id === undefined || snapshot.sending !== null) return;
         ++generation;
@@ -596,7 +601,13 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         const { error: _previous, accessDenied: _denied, ...rest } = snapshot;
         snapshot = { ...rest, sending };
         for (const listener of listeners) listener();
-        const endpoint = onboarding ? `${path(id)}?onboarding=true` : path(id);
+        // Only the first automatic look must yield to a run started on another device.
+        const endpoint =
+            source === "automatic"
+                ? `${path(id)}?onboarding=true&automatic=true`
+                : source === "onboarding"
+                  ? `${path(id)}?onboarding=true`
+                  : path(id);
         deps.request("POST", endpoint, body).then(
             (answer) => {
                 if (disposed || id !== computerId) return;
@@ -630,12 +641,12 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     const busy = (): boolean =>
         snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
 
-    const search = (source: "onboarding" | "standard" = "standard"): void => {
+    const search = (source: SearchSource = "standard"): void => {
         searched = true;
         searchWanted = undefined;
         touched = new Set();
         set({ manual: false });
-        post("search", {}, source === "onboarding");
+        post("search", {}, source);
     };
 
     return {
@@ -671,7 +682,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             )
                 return;
             if (computerId === undefined) searchWanted ??= "standard";
-            else search(source);
+            else search(source === "onboarding" ? "automatic" : "standard");
         },
         itemSelectedUpdate(itemId, value) {
             const pick = snapshot.picks.get(itemId);

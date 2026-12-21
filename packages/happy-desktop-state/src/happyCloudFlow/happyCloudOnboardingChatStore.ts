@@ -169,18 +169,18 @@ export interface HappyCloudOnboardingChatStore {
      * its card with the chat's `skip`, which the server writes as the step's
      * skipped result, whether or not the step is required.
      */
-    stepSkip(gateId: string): void;
+    stepSkip(gateId: string, replyTo: string): void;
     /**
      * The step `gateId` the agent asks for was done by this app (a card
      * added, an AI connected): answers its card so, hidden, as its result.
      */
     stepAnswer(gateId: string, replyTo: string, send: Installed["send"]): void;
     answerRetry(): void;
-    handoffOpen(gateId: string): void;
+    handoffOpen(gateId: string, replyTo: string): void;
     /** Dismiss the instructions without answering the card. */
-    handoffClose(): void;
+    handoffClose(replyTo: string): void;
     /** Leaves the handoff for the chat again, answering its step's card as skipped. */
-    handoffSkip(): void;
+    handoffSkip(replyTo: string): void;
     /** Answers the theme picker with one of the looks it offers. */
     themePick(themeId: HappyCloudOnboardingChatThemeId): void;
     /** Completes a completable chat. */
@@ -663,10 +663,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     };
 
     /** Skip on a step's card: its `skip` answer, to the item that asks for it. */
-    const stepSkip = (gateId: string): void => {
+    const stepSkip = (gateId: string, replyTo: string): void => {
         const input = snapshot.input;
         if (input.kind !== "step" || input.step !== gateId) return;
-        if (pending || over() || snapshot.awaiting === null || answeredSteps.has(snapshot.awaiting))
+        if (pending || over() || snapshot.awaiting !== replyTo || answeredSteps.has(replyTo))
             return;
         answer(
             snapshot.awaiting,
@@ -774,10 +774,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
                 return;
             answer(refusedStep.replyTo, refusedStep.content, "");
         },
-        handoffOpen(gateId) {
+        handoffOpen(gateId, replyTo) {
             if (
                 over() ||
-                !snapshot.awaiting ||
+                snapshot.awaiting !== replyTo ||
                 snapshot.input.kind !== "step" ||
                 snapshot.input.step !== gateId ||
                 snapshot.handoff?.step === gateId
@@ -785,17 +785,17 @@ export function happyCloudOnboardingChatStoreCreate(input: {
                 return;
             set({ ...snapshot, handoff: { step: gateId, replyTo: snapshot.awaiting } });
         },
-        handoffClose() {
-            if (!snapshot.handoff) return;
+        handoffClose(replyTo) {
+            if (snapshot.handoff?.replyTo !== replyTo) return;
             const { handoff: _handoff, ...rest } = snapshot;
             set(rest);
         },
-        handoffSkip() {
+        handoffSkip(replyTo) {
             const handoff = snapshot.handoff;
-            if (!handoff || over()) return;
+            if (!handoff || handoff.replyTo !== replyTo || pending || over()) return;
             const { handoff: _handoff, ...rest } = snapshot;
             set(rest);
-            stepSkip(handoff.step);
+            stepSkip(handoff.step, replyTo);
         },
         themePick(themeId) {
             if (snapshot.status !== "waiting" || snapshot.input.kind !== "theme") return;

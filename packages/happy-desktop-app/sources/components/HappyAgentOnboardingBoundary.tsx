@@ -370,6 +370,7 @@ export function appCloudChatCards(
     },
 ): AppCloudOnboardingChatStepLive {
     const { chatStore, chat, setup, serverLabel } = props;
+    const replyTo = chat.awaiting;
     // One element per card in every state of its step, so the card is
     // the same node from the moment its message asks for it.
     return (card, kind) => (
@@ -387,11 +388,11 @@ export function appCloudChatCards(
             {...(setup ? { setup } : {})}
             // Skip answers the card in the chat, from the chat alone; a
             // step done on the phone is taken there by its handoff.
-            {...(card.state === "live"
+            {...(card.state === "live" && replyTo !== null
                 ? {
                       skip: {
                           disabled: chat.pending !== undefined,
-                          onSelect: () => chatStore.stepSkip(card.gate),
+                          onSelect: () => chatStore.stepSkip(card.gate, replyTo),
                       },
                       answer: () => {
                           if (chat.awaiting)
@@ -402,7 +403,7 @@ export function appCloudChatCards(
                               );
                       },
                       ...(kind === "mobileApp" || kind === "notifications"
-                          ? { handoff: () => chatStore.handoffOpen(card.gate) }
+                          ? { handoff: () => chatStore.handoffOpen(card.gate, replyTo) }
                           : {}),
                   }
                 : {})}
@@ -442,14 +443,14 @@ export function AppCloudChatHandoff(props: ChatProps) {
         )
             instructions = (
                 <CloudOnboardingPhoneHandoff
-                    onClose={chatStore.handoffClose}
+                    onClose={() => chatStore.handoffClose(handoff.replyTo)}
                     purpose={handoff.step === "notifications" ? "notifications" : "app"}
                     appStoreUrl={phone?.appStoreUrl ?? null}
                     playStoreUrl={phone?.playStoreUrl ?? null}
                     {...(profile?.email ? { email: profile.email } : {})}
                     skip={{
                         disabled: chat.pending !== undefined,
-                        onSelect: chatStore.handoffSkip,
+                        onSelect: () => chatStore.handoffSkip(handoff.replyTo),
                     }}
                     {...(copy
                         ? {
