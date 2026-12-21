@@ -17,8 +17,16 @@ export default translation<"fr", typeof en>()({
         openNamed: "Ouvrir {name}",
     },
     activityGroups: {
-        open: "En cours\u00a0: {count}",
-        finished: "Terminées\u00a0: {count}",
+        open: plural({
+            one: "En cours\u00a0: {count}",
+            many: "En cours\u00a0: {count}",
+            other: "En cours\u00a0: {count}",
+        }),
+        finished: plural({
+            one: "Terminées\u00a0: {count}",
+            many: "Terminées\u00a0: {count}",
+            other: "Terminées\u00a0: {count}",
+        }),
         finishedMore: "Terminées\u00a0: {count}+",
         thisAgent: "Cet agent",
         subagents: "Sous-agents",
@@ -905,8 +913,16 @@ export default translation<"fr", typeof en>()({
         pickOne: "Choisissez une option",
         pickAtLeast: "Choisissez-en au moins {count}",
         pickAtMost: "Choisissez-en au plus {count}",
-        minCharacters: "Au moins {count} caractères",
-        maxCharacters: "Au plus {count} caractères",
+        minCharacters: plural({
+            one: "Au moins {count} caractère",
+            many: "Au moins {count} de caractères",
+            other: "Au moins {count} caractères",
+        }),
+        maxCharacters: plural({
+            one: "Au plus {count} caractère",
+            many: "Au plus {count} de caractères",
+            other: "Au plus {count} caractères",
+        }),
         email: "Saisissez une adresse e-mail",
         webAddress: "Saisissez une adresse web",
         number: "Saisissez un nombre",
@@ -1424,8 +1440,16 @@ export default translation<"fr", typeof en>()({
         seconds: "{seconds}\u00a0s",
         minutesSeconds: "{minutes}\u00a0min\u00a0{seconds}\u00a0s",
         hoursMinutes: "{hours}\u00a0h\u00a0{minutes}\u00a0min",
-        usedTokens: "{count} jetons utilisés",
-        finalContext: "Contexte final\u00a0: {count} jetons",
+        usedTokens: plural({
+            one: "{count} jeton utilisé",
+            many: "{count} de jetons utilisés",
+            other: "{count} jetons utilisés",
+        }),
+        finalContext: plural({
+            one: "Contexte final\u00a0: {count} jeton",
+            many: "Contexte final\u00a0: {count} de jetons",
+            other: "Contexte final\u00a0: {count} jetons",
+        }),
         verb: select("reason", {
             steering: "Réorientation",
             compaction: "A travaillé",

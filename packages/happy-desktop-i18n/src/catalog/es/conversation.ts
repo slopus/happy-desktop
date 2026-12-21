@@ -17,8 +17,16 @@ export default translation<"es", typeof en>()({
         openNamed: "Abrir {name}",
     },
     activityGroups: {
-        open: "{count} abiertas",
-        finished: "{count} terminadas",
+        open: plural({
+            one: "{count} abierta",
+            many: "{count} abiertas",
+            other: "{count} abiertas",
+        }),
+        finished: plural({
+            one: "{count} terminada",
+            many: "{count} terminadas",
+            other: "{count} terminadas",
+        }),
         finishedMore: "Más de {count} terminadas",
         thisAgent: "Este agente",
         subagents: "Subagentes",
@@ -894,8 +902,16 @@ export default translation<"es", typeof en>()({
         pickOne: "Elige una opción",
         pickAtLeast: "Elige al menos {count}",
         pickAtMost: "Elige como máximo {count}",
-        minCharacters: "Mínimo de caracteres: {count}",
-        maxCharacters: "Máximo de caracteres: {count}",
+        minCharacters: plural({
+            one: "Mínimo de caracteres: {count}",
+            many: "Mínimo de caracteres: {count}",
+            other: "Mínimo de caracteres: {count}",
+        }),
+        maxCharacters: plural({
+            one: "Máximo de caracteres: {count}",
+            many: "Máximo de caracteres: {count}",
+            other: "Máximo de caracteres: {count}",
+        }),
         email: "Introduce una dirección de correo",
         webAddress: "Introduce una dirección web",
         number: "Introduce un número",
@@ -1412,8 +1428,16 @@ export default translation<"es", typeof en>()({
         seconds: "{seconds} s",
         minutesSeconds: "{minutes} min\u00a0{seconds} s",
         hoursMinutes: "{hours} h\u00a0{minutes} min",
-        usedTokens: "Usó {count} tokens",
-        finalContext: "Contexto final: {count} tokens",
+        usedTokens: plural({
+            one: "Usó {count} token",
+            many: "Usó {count} de tokens",
+            other: "Usó {count} tokens",
+        }),
+        finalContext: plural({
+            one: "Contexto final: {count} token",
+            many: "Contexto final: {count} de tokens",
+            other: "Contexto final: {count} tokens",
+        }),
         verb: select("reason", {
             steering: "Redirigido",
             compaction: "Trabajó",

@@ -159,9 +159,9 @@ export function genUiFormCheck(
     if (value.trim() === "") return input.required ? words.required : undefined;
     const length = [...value].length;
     if (input.minLength !== undefined && length < input.minLength)
-        return words.minCharacters({ count: String(input.minLength) });
+        return words.minCharacters({ count: input.minLength });
     const maxLength = input.maxLength ?? 20_000;
-    if (length > maxLength) return words.maxCharacters({ count: String(maxLength) });
+    if (length > maxLength) return words.maxCharacters({ count: maxLength });
     switch (input.kind) {
         case "email":
             return EMAIL.test(value.trim()) ? undefined : words.email;

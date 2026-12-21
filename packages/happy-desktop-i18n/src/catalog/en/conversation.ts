@@ -16,8 +16,8 @@ export default source({
         openNamed: "Open {name}",
     },
     activityGroups: {
-        open: "{count} open",
-        finished: "{count} finished",
+        open: plural({ one: "{count} open", other: "{count} open" }),
+        finished: plural({ one: "{count} finished", other: "{count} finished" }),
         finishedMore: "{count}+ finished",
         thisAgent: "This agent",
         subagents: "Subagents",
@@ -819,8 +819,14 @@ export default source({
         pickOne: "Pick one",
         pickAtLeast: "Pick at least {count}",
         pickAtMost: "Pick at most {count}",
-        minCharacters: "At least {count} characters",
-        maxCharacters: "At most {count} characters",
+        minCharacters: plural({
+            one: "At least {count} character",
+            other: "At least {count} characters",
+        }),
+        maxCharacters: plural({
+            one: "At most {count} character",
+            other: "At most {count} characters",
+        }),
         email: "Enter an email address",
         webAddress: "Enter a web address",
         number: "Enter a number",
@@ -1295,8 +1301,11 @@ export default source({
         seconds: "{seconds}s",
         minutesSeconds: "{minutes}m\u00a0{seconds}s",
         hoursMinutes: "{hours}h\u00a0{minutes}m",
-        usedTokens: "Used {count} tokens",
-        finalContext: "Final context {count} tokens",
+        usedTokens: plural({ one: "Used {count} token", other: "Used {count} tokens" }),
+        finalContext: plural({
+            one: "Final context {count} token",
+            other: "Final context {count} tokens",
+        }),
         verb: select("reason", {
             steering: "Steered",
             compaction: "Worked",
