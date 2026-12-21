@@ -199,7 +199,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Links",
-        detail: "link and file · a ResultCard row each, opening in a sheet inside the app",
+        detail: "link and file · a ResultCard row each, opening as any link in the app does",
         chat: {
             ...HANDLERS,
             messages: [HELLO, TEAM, READING],
