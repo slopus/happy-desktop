@@ -1164,8 +1164,19 @@ function OtherCard(props: {
             <Card
                 actions={
                     <StepCardActions
-                        later={laterOf(step, waiting)}
-                        primary={{ label: row.open, busy: waiting, onSelect: () => sheetSet(true) }}
+                        later={laterOf(step)}
+                        primary={
+                            // While Stripe's page is open in the browser, the
+                            // card opens it again: a page closed unfinished
+                            // never leaves the card with nothing to press.
+                            waiting && action
+                                ? {
+                                      label: t().onboarding.chatStepMore.openAgain,
+                                      busy: action.busy === true,
+                                      onSelect: action.onSelect,
+                                  }
+                                : { label: row.open, onSelect: () => sheetSet(true) }
+                        }
                     />
                 }
                 had={had && !notice}

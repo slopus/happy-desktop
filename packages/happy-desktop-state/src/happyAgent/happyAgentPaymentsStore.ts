@@ -159,6 +159,13 @@ export interface HappyAgentPaymentsStore {
     ledgerMore(): void;
     /** Asks the server to read Stripe again, as when the reader comes back from it. */
     paymentsSync(): void;
+    /**
+     * The reader is back from the Stripe page they were sent to (`opened`),
+     * as their window's focus says: the server reads Stripe again, and once
+     * that read is in the page is forgotten, so whatever waited on it offers
+     * its own action again. Nothing while no page is open.
+     */
+    openedReturn(): void;
     [Symbol.dispose](): void;
 }
 
@@ -789,6 +796,20 @@ export function happyAgentPaymentsStoreCreate(deps: {
                 () => undefined,
             );
         },
+        openedReturn() {
+            const opened = store.getState().opened;
+            if (disposed || opened === undefined) return;
+            const forget = () => {
+                // A page opened again meanwhile is the one now open.
+                if (disposed || store.getState().opened !== opened) return;
+                const { opened: _left, ...rest } = store.getState();
+                store.setState(rest, true);
+            };
+            void deps.request("POST", "v0/payments/sync", {}).then(() => {
+                load();
+                forget();
+            }, forget);
+        },
         [Symbol.dispose]() {
             disposed = true;
             subscriptionRead?.abort();
@@ -819,5 +840,6 @@ export const happyAgentPaymentsStoreNoop: HappyAgentPaymentsStore = {
     capSave: () => undefined,
     ledgerMore: () => undefined,
     paymentsSync: () => undefined,
+    openedReturn: () => undefined,
     [Symbol.dispose]: () => undefined,
 };
