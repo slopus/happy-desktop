@@ -476,6 +476,10 @@ export default source({
         sending: "Sending",
         invited: "Invited",
         notSent: "Not sent",
+        handoffPhoneTitle: "Continue on your phone",
+        handoffPhoneWaitingTitle: "Continuing on your phone",
+        handoffPhoneWaitingCopy:
+            "Finish setup on your phone. This screen moves on by itself once it’s done.",
         phoneConnectedTitle: "Your phone is connected",
         phoneConnectedCopy: "Notifications and your team's chats will follow you.",
         phoneTitle: "Get Happy on your phone",
@@ -895,6 +899,9 @@ export default source({
         scanPhone: "Scan the code with your phone’s camera. This moves on once you sign in.",
         notificationsLabel: "Happy on your phone",
         notificationsDetail: "Open Happy on your phone and allow notifications.",
+        phoneHandoffBody:
+            "Download Happy, sign in with the same account, and setup continues on your phone.",
+        phoneHandoffContinue: "Continue on the phone",
         notificationsTurnOn: "Turn on mobile notifications",
         notificationsTurningOn: "Turning on",
         notificationsBody:

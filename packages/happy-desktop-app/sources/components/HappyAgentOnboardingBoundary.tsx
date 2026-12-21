@@ -3,6 +3,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import {
     happyAgentMobileConnectorStoreUnfollowed,
     happyAgentOnboardingCovers,
+    happyCloudOnboardingChatCards,
     type AppearanceStore,
     type HappyAgentCloudProvidersStore,
     type HappyAgentPaymentsStore,
@@ -17,6 +18,7 @@ import {
 import {
     ChiefOfStaffIntroScreen,
     CloudOnboardingChat,
+    CloudOnboardingPhoneHandoff,
     LocalOnboardingScreen,
     ProfileSetupScreen,
     SetupCover,
@@ -189,6 +191,7 @@ export function HappyAgentOnboardingBoundary(props: {
                 gate={card.gate}
                 kind={kind}
                 {...(card.focus ? { focus: card.focus } : {})}
+                {...(card.copy ? { copy: card.copy } : {})}
                 {...(card.state === "superseded"
                     ? { superseded: true }
                     : card.state === "live"
@@ -196,19 +199,66 @@ export function HappyAgentOnboardingBoundary(props: {
                       : { result: { outcome: card.state, label: card.label } })}
                 placeholderSeed={props.placeholderSeed}
                 setup={setup}
-                // Skip answers the card in the chat, from the chat alone.
+                // Skip answers the card in the chat, from the chat alone; a
+                // step done on the phone is taken there by its handoff.
                 {...(card.state === "live"
                     ? {
                           skip: {
                               disabled: chat.pending !== undefined,
                               onSelect: () => chatStore.stepSkip(card.gate),
                           },
+                          ...(kind === "mobileApp"
+                              ? { handoff: () => chatStore.handoffOpen(card.gate) }
+                              : {}),
                       }
                     : {})}
                 {...(serverLabel ? { serverLabel } : {})}
                 {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
             />
         );
+        // The phone's step taken to the phone: its handoff stands in the
+        // chat's place until setup finishes there, or it is skipped.
+        const handoff = chat.handoff;
+        if (handoff) {
+            const gate = snapshot.flow?.gates.find((gate) => gate.id === handoff.step);
+            const phone = gate?.kind === "mobileApp" ? gate : undefined;
+            // The agent's words for the page, from the card that offered it.
+            const copy = [...happyCloudOnboardingChatCards(chat).values()]
+                .filter((card) => card.gate === handoff.step)
+                .at(-1)?.copy;
+            return (
+                <SetupCover>
+                    <span hidden ref={chatPresence(chatStore)} />
+                    <CloudOnboardingPhoneHandoff
+                        appearance={appearance.mode}
+                        appStoreUrl={phone?.appStoreUrl ?? null}
+                        playStoreUrl={phone?.playStoreUrl ?? null}
+                        {...(profile.email ? { email: profile.email } : {})}
+                        continuing={phone?.phone === true || phone?.status === "done"}
+                        finishing={
+                            chat.completing ||
+                            chat.completed !== undefined ||
+                            snapshot.chatLanding === true
+                        }
+                        skip={{
+                            disabled: chat.pending !== undefined,
+                            onSelect: chatStore.handoffSkip,
+                        }}
+                        {...(copy
+                            ? {
+                                  copy: {
+                                      ...(copy.screenTitle ? { title: copy.screenTitle } : {}),
+                                      ...(copy.screenBody ? { body: copy.screenBody } : {}),
+                                      ...(copy.skipLabel ? { skipLabel: copy.skipLabel } : {}),
+                                  },
+                              }
+                            : {})}
+                        {...(serverLabel ? { serverLabel } : {})}
+                        {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
+                    />
+                </SetupCover>
+            );
+        }
         return (
             <SetupCover>
                 <span hidden ref={chatPresence(chatStore)} />

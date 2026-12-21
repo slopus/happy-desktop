@@ -484,6 +484,10 @@ export default translation<"pl", typeof en>()({
         sending: "Wysyłanie",
         invited: "Zaproszono",
         notSent: "Nie wysłano",
+        handoffPhoneTitle: "Kontynuuj na telefonie",
+        handoffPhoneWaitingTitle: "Kontynuacja na telefonie",
+        handoffPhoneWaitingCopy:
+            "Dokończ konfigurację na telefonie. Ten ekran przejdzie dalej sam, gdy skończysz.",
         phoneConnectedTitle: "Telefon jest połączony",
         phoneConnectedCopy: "Powiadomienia i czaty zespołu będą zawsze pod ręką.",
         phoneTitle: "Zainstaluj Happy na telefonie",
@@ -933,6 +937,9 @@ export default translation<"pl", typeof en>()({
         scanPhone: "Zeskanuj kod aparatem telefonu. Po zalogowaniu wszystko przejdzie dalej.",
         notificationsLabel: "Happy na telefonie",
         notificationsDetail: "Otwórz Happy na telefonie i zezwól na powiadomienia.",
+        phoneHandoffBody:
+            "Pobierz Happy, zaloguj się na to samo konto, a konfiguracja będzie kontynuowana na telefonie.",
+        phoneHandoffContinue: "Kontynuuj na telefonie",
         notificationsTurnOn: "Włącz powiadomienia mobilne",
         notificationsTurningOn: "Włączanie",
         notificationsBody:

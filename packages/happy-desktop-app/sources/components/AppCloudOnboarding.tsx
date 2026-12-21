@@ -5,6 +5,7 @@ import {
     type HappyAgentThisComputerSnapshot,
     type HappyAgentCloudProvidersStore,
     type HappyAgentOnboardingGate,
+    type HappyCloudOnboardingChatStepCopy,
     type HappyAgentOnboardingSnapshot,
     type HappyAgentOnboardingStore,
     type HappyAgentPaymentsStore,
@@ -267,6 +268,11 @@ interface AppCloudOnboardingStepInput {
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
+    /**
+     * The agent's own words for the step's action, where it gave them; an
+     * amount the action adds stays beside them.
+     */
+    readonly primaryLabel?: string;
 }
 
 /**
@@ -420,7 +426,7 @@ function useAppCloudOnboardingStep(
                         onPhotoChoose: (file: File) => void profile.photoStageChoose(file),
                     },
                     action: {
-                        label: t().common.action.continue,
+                        label: props.primaryLabel ?? t().common.action.continue,
                         busy: profileSnapshot.saving || pending,
                         disabled: !named || profileSnapshot.loading,
                         onSelect: () => void create(),
@@ -655,7 +661,7 @@ function useAppCloudOnboardingStep(
                         action: done
                             ? proceed
                             : {
-                                  label: words.addCard,
+                                  label: props.primaryLabel ?? words.addCard,
                                   // Still reading the account: a spinner on the
                                   // action, not a button that silently does nothing.
                                   busy: payments.redirecting === "setup" || payments.loading,
@@ -686,12 +692,18 @@ function useAppCloudOnboardingStep(
                     action: done
                         ? proceed
                         : {
-                              label:
+                              label: ((amount) =>
+                                  props.primaryLabel
+                                      ? amount
+                                          ? `${props.primaryLabel} · ${amount}`
+                                          : props.primaryLabel
+                                      : amount
+                                        ? words.addAmount({ amount })
+                                        : words.addCredit)(
                                   selected !== undefined
-                                      ? words.addAmount({
-                                            amount: moneyText({ minor: selected, currency }, true),
-                                        })
-                                      : words.addCredit,
+                                      ? moneyText({ minor: selected, currency }, true)
+                                      : undefined,
+                              ),
                               busy: payments.redirecting === "topUp" || payments.loading,
                               disabled: selected === undefined,
                               onSelect: () => {
@@ -819,6 +831,10 @@ export function AppCloudOnboardingChatCard(props: {
      * the chat alone, so it is there from the card's first frame.
      */
     readonly skip?: CloudOnboardingChatStepProps["later"];
+    /** Takes the step to the phone: Continue on the phone, on the phone's card. */
+    readonly handoff?: () => void;
+    /** The agent's own words for the card. */
+    readonly copy?: HappyCloudOnboardingChatStepCopy;
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
@@ -843,6 +859,7 @@ export function AppCloudOnboardingChatCard(props: {
                   ...(setup.providers ? { providers: setup.providers } : {}),
                   ...(props.serverLabel ? { serverLabel: props.serverLabel } : {}),
                   ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
+                  ...(props.copy?.primaryLabel ? { primaryLabel: props.copy.primaryLabel } : {}),
               }
             : undefined,
         // Only the open card of the step the setup is on reads that step's stores.
@@ -884,6 +901,7 @@ export function AppCloudOnboardingChatCard(props: {
                 {...(props.focus ? { focus: props.focus } : {})}
                 {...(props.result ? { result: props.result } : {})}
                 {...(props.superseded ? { superseded: true } : {})}
+                {...(props.copy ? { copy: props.copy } : {})}
                 {...(open && props.skip ? { later: props.skip } : {})}
                 {...(gate?.requirement === "required" ? { required: true } : {})}
                 {...(step
@@ -896,6 +914,15 @@ export function AppCloudOnboardingChatCard(props: {
                               ? { alternative: step.screen.alternative }
                               : {}),
                           ...(step.screen.footnote ? { footnote: step.screen.footnote } : {}),
+                      }
+                    : {})}
+                {...(props.kind === "mobileApp" && open
+                    ? {
+                          action: {
+                              label: t().onboarding.chatStepMore.phoneHandoffContinue,
+                              disabled: !props.handoff,
+                              onSelect: () => props.handoff?.(),
+                          },
                       }
                     : props.kind === "notifications" && open
                       ? {

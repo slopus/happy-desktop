@@ -481,6 +481,10 @@ export default translation<"ko", typeof en>()({
         sending: "보내는 중",
         invited: "초대됨",
         notSent: "보내지 못함",
+        handoffPhoneTitle: "휴대폰에서 계속하기",
+        handoffPhoneWaitingTitle: "휴대폰에서 계속하는 중",
+        handoffPhoneWaitingCopy:
+            "휴대폰에서 설정을 마치세요. 완료되면 이 화면이 자동으로 넘어가요.",
         phoneConnectedTitle: "휴대폰이 연결됐어요",
         phoneConnectedCopy: "알림과 팀 채팅을 어디서든 받아볼 수 있어요.",
         phoneTitle: "휴대폰에 Happy 설치하기",
@@ -903,6 +907,9 @@ export default translation<"ko", typeof en>()({
         scanPhone: "휴대폰 카메라로 코드를 스캔하세요. 로그인하면 다음으로 넘어가요.",
         notificationsLabel: "휴대폰의 Happy",
         notificationsDetail: "휴대폰에서 Happy를 열고 알림을 허용하세요.",
+        phoneHandoffBody:
+            "Happy를 다운로드하고 같은 계정으로 로그인하면 휴대폰에서 설정이 이어져요.",
+        phoneHandoffContinue: "휴대폰에서 계속하기",
         notificationsTurnOn: "모바일 알림 켜기",
         notificationsTurningOn: "켜는 중",
         notificationsBody:

@@ -109,6 +109,13 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly completed?: HappyCloudOnboardingChatServer;
     /** The face beside the agent's messages, once a read named one. */
     readonly avatar?: HappyCloudOnboardingChatAvatar;
+    /**
+     * The person took a step to another device (Continue on the phone): the
+     * window shows that handoff in the chat's place, and stays on it until
+     * the chat is completed there, or the person skips it. `step` is the
+     * gate whose card offered it.
+     */
+    readonly handoff?: { readonly step: string };
 }
 
 /** One of the chat's own pictures, as this window has it: read, at an address of its own, or not to be. */
@@ -157,6 +164,10 @@ export interface HappyCloudOnboardingChatStore {
      * skipped result, whether or not the step is required.
      */
     stepSkip(gateId: string): void;
+    /** Takes the step `gateId` to another device: the handoff stands in the chat's place. */
+    handoffOpen(gateId: string): void;
+    /** Leaves the handoff for the chat again, answering its step's card as skipped. */
+    handoffSkip(): void;
     /** Answers the theme picker with one of the looks it offers. */
     themePick(themeId: HappyCloudOnboardingChatThemeId): void;
     /** Completes a completable chat. */
@@ -608,6 +619,18 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         if (present) run(sendStep);
     };
 
+    /** Skip on a step's card: its `skip` answer, to the item that asks for it. */
+    const stepSkip = (gateId: string): void => {
+        const input = snapshot.input;
+        if (input.kind !== "step" || input.step !== gateId) return;
+        if (pending || over() || snapshot.awaiting === null) return;
+        answer(
+            snapshot.awaiting,
+            { optionId: HAPPY_CLOUD_ONBOARDING_CHAT_SKIP },
+            t().common.action.skip,
+        );
+    };
+
     return {
         get: () => snapshot,
         subscribe(listener) {
@@ -675,15 +698,17 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             );
             answer(snapshot.awaiting, { optionIds: snapshot.picked }, labels.join(", "));
         },
-        stepSkip(gateId) {
-            const input = snapshot.input;
-            if (input.kind !== "step" || input.step !== gateId) return;
-            if (pending || over() || snapshot.awaiting === null) return;
-            answer(
-                snapshot.awaiting,
-                { optionId: HAPPY_CLOUD_ONBOARDING_CHAT_SKIP },
-                t().common.action.skip,
-            );
+        stepSkip,
+        handoffOpen(gateId) {
+            if (over() || snapshot.handoff?.step === gateId) return;
+            set({ ...snapshot, handoff: { step: gateId } });
+        },
+        handoffSkip() {
+            const handoff = snapshot.handoff;
+            if (!handoff || over()) return;
+            const { handoff: _handoff, ...rest } = snapshot;
+            set(rest);
+            stepSkip(handoff.step);
         },
         themePick(themeId) {
             if (snapshot.status !== "waiting" || snapshot.input.kind !== "theme") return;

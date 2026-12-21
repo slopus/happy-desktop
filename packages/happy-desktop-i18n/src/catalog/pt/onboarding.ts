@@ -489,6 +489,10 @@ export default translation<"pt", typeof en>()({
         sending: "Enviando",
         invited: "Convite enviado",
         notSent: "Não enviado",
+        handoffPhoneTitle: "Continue no celular",
+        handoffPhoneWaitingTitle: "Continuando no celular",
+        handoffPhoneWaitingCopy:
+            "Conclua a configuração no celular. Esta tela avança sozinha quando terminar.",
         phoneConnectedTitle: "Seu celular está conectado",
         phoneConnectedCopy: "As notificações e os chats da sua equipe vão acompanhar você.",
         phoneTitle: "Instale o Happy no celular",
@@ -930,6 +934,9 @@ export default translation<"pt", typeof en>()({
             "Escaneie o código com a câmera do celular. Isto avança quando você fizer login.",
         notificationsLabel: "Happy no seu celular",
         notificationsDetail: "Abra o Happy no seu celular e permita as notificações.",
+        phoneHandoffBody:
+            "Baixe o Happy, entre com a mesma conta e a configuração continua no celular.",
+        phoneHandoffContinue: "Continuar no celular",
         notificationsTurnOn: "Ativar notificações no celular",
         notificationsTurningOn: "Ativando",
         notificationsBody:

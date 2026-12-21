@@ -490,6 +490,10 @@ export default translation<"ja", typeof en>()({
         sending: "送信中",
         invited: "招待済み",
         notSent: "未送信",
+        handoffPhoneTitle: "スマートフォンで続ける",
+        handoffPhoneWaitingTitle: "スマートフォンで続行中",
+        handoffPhoneWaitingCopy:
+            "スマートフォンで設定を完了してください。完了するとこの画面は自動で進みます。",
         phoneConnectedTitle: "スマートフォンが接続されました",
         phoneConnectedCopy: "通知やチームのチャットをどこでも受け取れます。",
         phoneTitle: "スマートフォンに Happy を入れる",
@@ -931,6 +935,9 @@ export default translation<"ja", typeof en>()({
             "スマートフォンのカメラでコードをスキャンしてください。サインインすると次に進みます。",
         notificationsLabel: "スマートフォンの Happy",
         notificationsDetail: "スマートフォンで Happy を開き、通知を許可してください。",
+        phoneHandoffBody:
+            "Happy をダウンロードし、同じアカウントでサインインすると、スマートフォンで設定が続きます。",
+        phoneHandoffContinue: "スマートフォンで続ける",
         notificationsTurnOn: "モバイル通知をオンにする",
         notificationsTurningOn: "オンにしています",
         notificationsBody:

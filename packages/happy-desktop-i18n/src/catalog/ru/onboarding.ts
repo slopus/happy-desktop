@@ -484,6 +484,10 @@ export default translation<"ru", typeof en>()({
         sending: "Отправка",
         invited: "Приглашение отправлено",
         notSent: "Не отправлено",
+        handoffPhoneTitle: "Продолжите на телефоне",
+        handoffPhoneWaitingTitle: "Продолжается на телефоне",
+        handoffPhoneWaitingCopy:
+            "Завершите настройку на телефоне. Этот экран перейдёт дальше сам, когда всё будет готово.",
         phoneConnectedTitle: "Телефон подключён",
         phoneConnectedCopy: "Уведомления и чаты команды будут с вами повсюду.",
         phoneTitle: "Установите Happy на телефон",
@@ -930,6 +934,9 @@ export default translation<"ru", typeof en>()({
         scanPhone: "Отсканируйте код камерой телефона. Всё продолжится, как только вы войдёте.",
         notificationsLabel: "Happy на телефоне",
         notificationsDetail: "Откройте Happy на телефоне и разрешите уведомления.",
+        phoneHandoffBody:
+            "Скачайте Happy, войдите в тот же аккаунт, и настройка продолжится на телефоне.",
+        phoneHandoffContinue: "Продолжить на телефоне",
         notificationsTurnOn: "Включить мобильные уведомления",
         notificationsTurningOn: "Включаем",
         notificationsBody:

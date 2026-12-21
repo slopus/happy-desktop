@@ -1,5 +1,6 @@
 import type {
     HappyCloudOnboardingChatFocus,
+    HappyCloudOnboardingChatStepCopy,
     HappyCloudOnboardingChatInput,
     HappyCloudOnboardingChatItem,
 } from "./happyCloudOnboardingChatApi.js";
@@ -9,6 +10,8 @@ export type HappyCloudOnboardingChatCard = {
     readonly gate: string;
     /** What the agent put first on the card, in every state of it: a code host, or the AI they use. */
     readonly focus?: HappyCloudOnboardingChatFocus;
+    /** The agent's own words for the card, in every state of it. */
+    readonly copy?: HappyCloudOnboardingChatStepCopy;
 } &
     /** Still open: the card is live, from the connected server's own state. */
     (
@@ -50,7 +53,10 @@ export function happyCloudOnboardingChatCards(chat: {
             (item.id === chat.awaiting && chat.input.kind === "step"
                 ? chat.input.focus
                 : undefined);
-        const common = { gate, ...(focus ? { focus } : {}) };
+        const copy =
+            item.offersCopy ??
+            (item.id === chat.awaiting && chat.input.kind === "step" ? chat.input.copy : undefined);
+        const common = { gate, ...(focus ? { focus } : {}), ...(copy ? { copy } : {}) };
         const result = results.get(item.id)?.step;
         if (result) {
             cards.set(item.id, { ...common, state: result.outcome, label: result.label });

@@ -229,6 +229,12 @@
     color: var(--onboarding-foreground);
     font-size: 14px;
     line-height: 20px;
+    /* An agent's own words may run longer: as many lines as the box holds. */
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: pre-line;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
 .happy-step-card__body[data-quiet] {

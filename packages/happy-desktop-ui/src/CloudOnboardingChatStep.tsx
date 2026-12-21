@@ -53,6 +53,19 @@ export type CloudOnboardingChatStepKind =
     | "payment"
     | "unknown";
 
+/**
+ * The agent's own words for a step's card, field by field; where one is left
+ * out, the card says its own. Amounts and what a step gives stay the step's.
+ */
+export interface CloudOnboardingChatStepCopy {
+    readonly title?: string;
+    /** The card's words: its line of why, or the body of a card that has one. */
+    readonly body?: string;
+    /** The card's own primary, where the card names it. */
+    readonly primaryLabel?: string;
+    readonly skipLabel?: string;
+}
+
 /** What became of a step, as the transcript says: the card's last state. */
 export interface CloudOnboardingChatStepResult {
     readonly outcome: "done" | "skipped";
@@ -89,6 +102,8 @@ export interface CloudOnboardingChatStepProps {
     readonly live?: ReactNode;
     /** The server, as its rail tile names it. */
     readonly serverLabel?: string;
+    /** The agent's own words for the card, in every state of it. */
+    readonly copy?: CloudOnboardingChatStepCopy;
     /**
      * The server counts the step done. Nothing is left to press: the server
      * writes the step's result into the chat by itself, so the card says it
@@ -208,6 +223,12 @@ interface Kept {
  */
 const KeptRows = createContext<Map<string, Kept> | undefined>(undefined);
 
+/** The agent's words for the card being drawn, read by its frame. */
+const StepCopy = createContext<CloudOnboardingChatStepCopy | undefined>(undefined);
+
+/** Cards whose words are a body of their own: the agent's body goes there, not in the why line. */
+const BODIED: ReadonlySet<Kind> = new Set(["mobileApp", "notifications"]);
+
 /** Holds what the step cards under it last showed, for as long as their chat is on screen. */
 export function CloudOnboardingChatStepMemory(props: { readonly children: ReactNode }) {
     const [kept] = useState(() => new Map<string, Kept>());
@@ -285,6 +306,7 @@ function Card(props: {
     /** The status line while the step is open. */
     readonly status: ReactNode;
 }) {
+    const copy = useContext(StepCopy);
     // Done and waiting for the server's word, whether the step is still the
     // one on screen or its server has already moved past it: the same line.
     const waiting = props.settled?.state === "waiting";
@@ -314,8 +336,8 @@ function Card(props: {
             state={moving ? "working" : settled ? settled.state : waiting ? "loading" : props.state}
             status={settled ? <StepCardStatus>{settled.note}</StepCardStatus> : props.status}
             step={props.kind}
-            title={titles()[props.kind]}
-            why={whys()[props.kind]}
+            title={copy?.title ?? titles()[props.kind]}
+            why={(BODIED.has(props.kind) ? undefined : copy?.body) ?? whys()[props.kind]}
         >
             {props.children}
         </OnboardingStepCard>
@@ -344,7 +366,9 @@ function laterOf(
 ): StepCardAction | undefined {
     const way =
         step.alternative ??
-        (step.later ? { ...step.later, label: t().common.action.skip } : undefined);
+        (step.later
+            ? { ...step.later, label: step.copy?.skipLabel ?? t().common.action.skip }
+            : undefined);
     if (!way) return undefined;
     return {
         label: way.label,
@@ -482,7 +506,10 @@ function ComputerCard(props: {
     ) : (
         <StepCardStatus>{newest ? standingNote(step) : words.runOnce}</StepCardStatus>
     );
-    const commandShow = { label: words.showCommand, onSelect: () => commandOpenSet(true) };
+    const commandShow = {
+        label: step.copy?.primaryLabel ?? words.showCommand,
+        onSelect: () => commandOpenSet(true),
+    };
     const actions = !view ? (
         <StepCardActions later={laterOf(step)} />
     ) : app ? (
@@ -492,7 +519,8 @@ function ComputerCard(props: {
                 label:
                     progress.kind === "failed"
                         ? t().common.action.tryAgain
-                        : t().onboarding.computer.use({ os: view.hostOs }),
+                        : (step.copy?.primaryLabel ??
+                          t().onboarding.computer.use({ os: view.hostOs })),
                 busy: working,
                 ...(view.onUse ? { onSelect: view.onUse } : {}),
             }}
@@ -989,13 +1017,11 @@ function CodeCard(props: {
 
 type PhoneView = Extract<CloudOnboardingView, { readonly kind: "mobileApp" }>;
 
-/** The code to scan and its four steps: one box, as tall as the code. */
-const PHONE_BODY_HEIGHT = 176;
-
 /**
- * Getting the phone app: the code to scan and how to sign in, where the rows
- * would be, the same in every state. Signed in on the phone, the card waits
- * for the server's word, then says it, the code still there and quiet.
+ * Getting the phone app, as an offer to take the step to the phone: Continue
+ * on the phone opens the handoff in the chat's place (`action`), with how to
+ * get Happy there and sign in. Signed in on the phone, the card waits for the
+ * server's word, then says it.
  */
 function PhoneCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -1003,41 +1029,33 @@ function PhoneCard(props: {
     readonly settled: Settled | undefined;
 }) {
     const { step, settled } = props;
-    const memory = useContext(KeptRows);
+    const words = t().onboarding.chatStepMore;
     const view = settled ? undefined : props.view;
-    // What the steps beside the code say stays as it was once the card is no longer open.
-    const shown = props.view ?? memory?.get(step.id)?.phone;
-    const remember = view
-        ? (node: HTMLElement | null) => {
-              if (node) memory?.set(step.id, { phone: view });
-          }
-        : undefined;
     const moving = view?.registered === true || (view !== undefined && stepComplete(step));
-    // The code and its steps are drawn while the phone is not signed in; signed in, they stay.
-    const page = cloudOnboardingStepPage(
-        { kind: "mobileApp", appStoreUrl: null, playStoreUrl: null, ...shown, registered: false },
-        step.serverLabel,
-        () => undefined,
-        () => undefined,
-    );
+    const action = step.action;
     return (
         <Card
             actions={
                 <StepCardActions
                     later={laterOf(step)}
-                    waiting={t().onboarding.chatStepMore.waitingPhone}
+                    primary={{
+                        label: step.copy?.primaryLabel ?? words.phoneHandoffContinue,
+                        wide: true,
+                        disabled: action?.disabled === true,
+                        ...(action ? { onSelect: action.onSelect } : {}),
+                    }}
                 />
             }
-            had={shown !== undefined}
             kind="mobileApp"
             moving={moving}
-            {...(remember ? { remember } : {})}
             settled={settled}
             state={moving ? "working" : "idle"}
-            status={<StepCardStatus>{t().onboarding.chatStepMore.scanPhone}</StepCardStatus>}
+            status={<StepCardStatus>{standingNote(step)}</StepCardStatus>}
         >
-            <StepCardBody height={PHONE_BODY_HEIGHT} quiet={!view || moving}>
-                {page.body}
+            <StepCardBody height={40} quiet={settled !== undefined}>
+                <p className="happy-step-card__body-text">
+                    {step.copy?.body ?? words.phoneHandoffBody}
+                </p>
             </StepCardBody>
         </Card>
     );
@@ -1066,7 +1084,9 @@ function NotificationsCard(props: {
                 <StepCardActions
                     later={laterOf(step, busy)}
                     primary={{
-                        label: busy ? words.notificationsTurningOn : words.notificationsTurnOn,
+                        label: busy
+                            ? words.notificationsTurningOn
+                            : (step.copy?.primaryLabel ?? words.notificationsTurnOn),
                         wide: true,
                         busy,
                         disabled: action?.disabled === true,
@@ -1085,7 +1105,9 @@ function NotificationsCard(props: {
             status={<StepCardStatus>{standingNote(step)}</StepCardStatus>}
         >
             <StepCardBody height={40} quiet={settled !== undefined}>
-                <p className="happy-step-card__body-text">{words.notificationsBody}</p>
+                <p className="happy-step-card__body-text">
+                    {step.copy?.body ?? words.notificationsBody}
+                </p>
             </StepCardBody>
         </Card>
     );
@@ -1307,6 +1329,14 @@ function OtherCard(props: {
  * of its step. Props only.
  */
 export function CloudOnboardingChatStep(props: CloudOnboardingChatStepProps) {
+    return (
+        <StepCopy value={props.copy}>
+            <CloudOnboardingChatStepCard {...props} />
+        </StepCopy>
+    );
+}
+
+function CloudOnboardingChatStepCard(props: CloudOnboardingChatStepProps) {
     const { view } = props;
     // Drawn by the app from the server's own stores, in this card's place:
     // the same element in every state, so the card is never taken down.

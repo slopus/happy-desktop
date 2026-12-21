@@ -32,6 +32,8 @@ export interface HappyCloudOnboardingChatItem {
     readonly offers?: string;
     /** What it put first on the step it asked for: a code host, or the AI the person uses. */
     readonly offersFocus?: HappyCloudOnboardingChatFocus;
+    /** The agent's own words for the card of the step it asked for (`offers_copy`). */
+    readonly offersCopy?: HappyCloudOnboardingChatStepCopy;
     /** What an agent item shows under its words: pictures, recordings, links and files. */
     readonly attachments?: readonly HappyCloudOnboardingChatAttachment[];
 }
@@ -74,6 +76,45 @@ export type HappyCloudOnboardingChatAttachment =
  * on the AI step the AI the person said they use.
  */
 export type HappyCloudOnboardingChatFocus = "github" | "gitlab" | "chatgpt" | "claude";
+
+/**
+ * The agent's own words for a step's card, field by field; where one is left
+ * out, the card says its own. What the step costs or gives stays the server's.
+ */
+export interface HappyCloudOnboardingChatStepCopy {
+    readonly title?: string;
+    readonly body?: string;
+    readonly primaryLabel?: string;
+    readonly skipLabel?: string;
+    /** The handoff screen's, for a step taken to another device. */
+    readonly screenTitle?: string;
+    readonly screenBody?: string;
+}
+
+/** `copy` / `offers_copy`: the words the agent gave, or nothing where it gave none. */
+function stepCopyRead(value: unknown): HappyCloudOnboardingChatStepCopy | undefined {
+    const copy = objectOf(value);
+    if (!copy) return undefined;
+    const field = (key: string) => {
+        const text = stringOf(copy[key])?.trim();
+        return text ? text : undefined;
+    };
+    const read = {
+        title: field("title"),
+        body: field("body"),
+        primaryLabel: field("primary_label"),
+        skipLabel: field("skip_label"),
+        screenTitle: field("screen_title"),
+        screenBody: field("screen_body"),
+    };
+    const given: { -readonly [K in keyof HappyCloudOnboardingChatStepCopy]: string } = {};
+    for (const [key, text] of Object.entries(read) as [
+        keyof HappyCloudOnboardingChatStepCopy,
+        string | undefined,
+    ][])
+        if (text !== undefined) given[key] = text;
+    return Object.keys(given).length > 0 ? given : undefined;
+}
 
 const FOCUSES: readonly HappyCloudOnboardingChatFocus[] = ["github", "gitlab", "chatgpt", "claude"];
 
@@ -134,6 +175,8 @@ export type HappyCloudOnboardingChatInput =
           readonly placeholder: string | null;
           /** What the agent puts first on the card: a code host, or the AI the person uses. */
           readonly focus?: HappyCloudOnboardingChatFocus;
+          /** The agent's own words for the card. */
+          readonly copy?: HappyCloudOnboardingChatStepCopy;
       };
 
 /** The server the chat belongs to, under its current name. */
@@ -384,6 +427,7 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
     // The step an agent item offered: `offers_step`, the gate's ID.
     const offers = stepIdRead(item?.offers_step);
     const offersFocus = focusRead(item?.offers_focus);
+    const offersCopy = stepCopyRead(item?.offers_copy);
     const optionIds = Array.isArray(item?.option_ids)
         ? item.option_ids.filter((id): id is string => typeof id === "string")
         : [];
@@ -403,6 +447,7 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
         ...(step && role === "user" ? { step: { ...step, label: step.label || text } } : {}),
         ...(role === "agent" && offers !== undefined ? { offers } : {}),
         ...(role === "agent" && offersFocus ? { offersFocus } : {}),
+        ...(role === "agent" && offersCopy ? { offersCopy } : {}),
         ...(role === "user" && optionIds.length > 0 ? { optionIds } : {}),
         ...(role === "agent" && attachments.length > 0 ? { attachments } : {}),
     };
@@ -452,11 +497,13 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
             const step = stringOf(input.step);
             if (step === undefined || step === "") return undefined;
             const focus = focusRead(input.focus);
+            const copy = stepCopyRead(input.copy);
             return {
                 kind: "step",
                 step,
                 placeholder: stringOf(input.placeholder) ?? null,
                 ...(focus ? { focus } : {}),
+                ...(copy ? { copy } : {}),
             };
         }
         case "theme": {

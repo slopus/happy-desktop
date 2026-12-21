@@ -883,6 +883,8 @@ export {
 export { ThisComputerRunsAs, type ThisComputerRunsAsProps } from "./ThisComputerRunsAs";
 export {
     CloudOnboardingScreen,
+    CloudOnboardingPhoneHandoff,
+    type CloudOnboardingPhoneHandoffProps,
     type CloudOnboardingAmount,
     type CloudOnboardingPerk,
     type CloudOnboardingPromotion,
@@ -944,6 +946,7 @@ export { themeCrossfade, windowCrossfade } from "./themeCrossfade";
 export {
     CloudOnboardingChatStep,
     type CloudOnboardingChatStepKind,
+    type CloudOnboardingChatStepCopy,
     type CloudOnboardingChatStepProps,
     type CloudOnboardingChatStepResult,
 } from "./CloudOnboardingChatStep";
