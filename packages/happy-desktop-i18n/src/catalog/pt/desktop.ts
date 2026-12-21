@@ -97,7 +97,7 @@ export default translation<"pt", typeof en>()({
         notConnectedOrUpdating:
             "O Happy não está conectado a este Happy Agent agora, ou ele está sendo atualizado. Tente novamente quando ele se reconectar.",
         agentUnavailable: "Este Happy Agent não está mais disponível.",
-        chiefOfStaffArchived: "O Chief of Staff está arquivado.",
+        chiefOfStaffArchived: "{chief} está arquivado.",
         unreadableAnswer:
             "O servidor do Happy Agent deu uma resposta que o cliente não conseguiu ler.",
     },
@@ -199,7 +199,7 @@ export default translation<"pt", typeof en>()({
         addHappy: "Adicionar Happy",
         happyStoppedWorking: "O Happy parou de funcionar",
         readingSettings: "Lendo os ajustes do desktop…",
-        chiefOfStaffUnavailable: "O Chief of Staff ainda não está disponível. Tente novamente.",
+        chiefOfStaffUnavailable: "{chief} ainda não está disponível. Tente novamente.",
         conversationUnavailable: "A conversa de {name} ainda não está disponível.",
     },
     protocol: {
@@ -524,7 +524,7 @@ export default translation<"pt", typeof en>()({
     draft: {
         changed: "O rascunho mudou. Tente novamente.",
         saveFailed: "Não foi possível salvar o rascunho. Tente novamente.",
-        chiefOfStaffSaving: "O rascunho do Chief of Staff ainda está sendo salvo. Tente novamente.",
+        chiefOfStaffSaving: "O rascunho de {chief} ainda está sendo salvo. Tente novamente.",
         endedBeforeSave: "A conexão terminou antes de o salvamento do rascunho ser confirmado.",
     },
     cloudMessages: {
@@ -1073,7 +1073,7 @@ export default translation<"pt", typeof en>()({
         chatOpenFailed: "Não foi possível abrir este chat.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "O Happy não conseguiu iniciar seu Chief of Staff.",
+        chiefStartFailed: "O Happy não conseguiu iniciar {chief}.",
         serverTimeout: "O Happy não conseguiu acessar o servidor a tempo. Tente novamente.",
         noEmailShareLink:
             "Este servidor não consegue enviar e-mails. Compartilhe este link em vez disso.",

@@ -82,6 +82,8 @@ export interface HappyAgentOnboardingChiefOfStaff {
  * its one button does before opening the conversation.
  */
 export interface HappyAgentOnboardingChiefIntro {
+    /** The name the reader's Chief of Staff was given; absent while the server states none. */
+    readonly name?: string;
     /** Start was pressed: the prompt is being sent, then the conversation opened. */
     readonly starting: boolean;
     /** Why the last Start failed; pressing it again tries again. */
@@ -599,6 +601,7 @@ export function happyAgentOnboardingStoreCreate(
             : false;
         if (!chiefWaiting && !(chief?.started === false && finished)) return undefined;
         return {
+            ...(chief?.name ? { name: chief.name } : {}),
             starting: chiefStarting !== undefined,
             ...(chiefError ? { error: chiefError } : {}),
         };
@@ -1069,7 +1072,12 @@ export function happyAgentOnboardingStoreCreate(
                 ),
             );
             const agentId = happyAgentOnboardingChiefStarted(answer);
-            if (!agentId) throw new UserError(t().desktop.cloudOnboarding.chiefStartFailed);
+            if (!agentId)
+                throw new UserError(
+                    t().desktop.cloudOnboarding.chiefStartFailed({
+                        chief: snapshot.chiefIntro?.name ?? t().common.chiefOfStaff,
+                    }),
+                );
             started = true;
             chiefStartKey = undefined;
             // The page stays, busy, until its conversation is open, but never

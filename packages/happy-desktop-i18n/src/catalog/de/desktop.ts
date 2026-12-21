@@ -104,7 +104,7 @@ export default translation<"de", typeof en>()({
         notConnectedOrUpdating:
             "Happy ist gerade nicht mit diesem Happy Agent verbunden, oder er wird aktualisiert. Versuche es erneut, sobald die Verbindung wieder steht.",
         agentUnavailable: "Dieser Happy Agent ist nicht mehr verfügbar.",
-        chiefOfStaffArchived: "Chief of Staff ist archiviert.",
+        chiefOfStaffArchived: "{chief} ist archiviert.",
         unreadableAnswer:
             "Der Happy-Agent-Server hat eine Antwort gesendet, die der Client nicht lesen konnte.",
     },
@@ -208,7 +208,7 @@ export default translation<"de", typeof en>()({
         addHappy: "Happy hinzufügen",
         happyStoppedWorking: "Happy funktioniert nicht mehr",
         readingSettings: "Desktop-Einstellungen werden gelesen…",
-        chiefOfStaffUnavailable: "Chief of Staff ist noch nicht verfügbar. Versuche es erneut.",
+        chiefOfStaffUnavailable: "{chief} ist noch nicht verfügbar. Versuche es erneut.",
         conversationUnavailable: "Der Chat von {name} ist noch nicht verfügbar.",
     },
     protocol: {
@@ -555,8 +555,7 @@ export default translation<"de", typeof en>()({
     draft: {
         changed: "Der Entwurf hat sich geändert. Versuche es erneut.",
         saveFailed: "Der Entwurf konnte nicht gespeichert werden. Versuche es erneut.",
-        chiefOfStaffSaving:
-            "Der Entwurf für Chief of Staff wird noch gespeichert. Versuche es erneut.",
+        chiefOfStaffSaving: "Der Entwurf für {chief} wird noch gespeichert. Versuche es erneut.",
         endedBeforeSave:
             "Die Verbindung wurde beendet, bevor das Speichern des Entwurfs bestätigt wurde.",
     },
@@ -1121,7 +1120,7 @@ export default translation<"de", typeof en>()({
         chatOpenFailed: "Dieser Chat konnte nicht geöffnet werden.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy konnte deinen Chief of Staff nicht starten.",
+        chiefStartFailed: "Happy konnte {chief} nicht starten.",
         serverTimeout: "Happy konnte den Server nicht rechtzeitig erreichen. Versuche es erneut.",
         noEmailShareLink: "Dieser Server kann keine E-Mails senden. Teile stattdessen diesen Link.",
         noBrowserSignIn: "Dieses Plug-in hat auf diesem Server keine Anmeldung im Browser.",

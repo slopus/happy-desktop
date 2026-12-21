@@ -210,9 +210,9 @@ export default translation<"ko", typeof en>()({
         teamTitle: "팀 컴퓨터",
         teamDescription:
             "팀이 공유하고 관리자가 설정해요. 접근 권한이 있는 에이전트는 매번 묻지 않고 참여할 수 있어요.",
-        askNote: "Chief of Staff가 팀 컴퓨터 설정을 도와줄 수 있어요.",
-        askFailed: "Chief of Staff를 열지 못했어요.",
-        ask: "Chief of Staff에게 물어보기",
+        askNote: "{chief}가 팀 컴퓨터 설정을 도와줄 수 있어요.",
+        askFailed: "{chief}를 열지 못했어요.",
+        ask: "{chief}에게 물어보기",
         title: "개인 및 팀 컴퓨터",
     },
     thisComputer: {

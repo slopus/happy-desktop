@@ -36,8 +36,11 @@ export function HappyAgentTeamComputersDialog(props: {
     readonly onClose: () => void;
     /** Drafts the request in the Chief of Staff and opens it; rejects with why it couldn't. */
     readonly onAsk?: () => Promise<void>;
+    /** What this server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string;
 }) {
     const words = t().settingsAccess.teamComputers;
+    const chief = props.chiefOfStaffName ?? t().common.chiefOfStaff;
     const [asking, setAsking] = useState(false);
     const [error, setError] = useState<string>();
     const onAsk = props.onAsk;
@@ -52,7 +55,7 @@ export function HappyAgentTeamComputersDialog(props: {
             },
             (refusal: unknown) => {
                 setAsking(false);
-                setError(refusal instanceof Error ? refusal.message : words.askFailed);
+                setError(refusal instanceof Error ? refusal.message : words.askFailed({ chief }));
             },
         );
     };
@@ -65,7 +68,7 @@ export function HappyAgentTeamComputersDialog(props: {
                     ? {
                           footer: (
                               <Button loading={asking} onClick={ask} variant="primary">
-                                  {words.ask}
+                                  {words.ask({ chief })}
                               </Button>
                           ),
                       }
@@ -96,7 +99,7 @@ export function HappyAgentTeamComputersDialog(props: {
                         data-tone={error ? "danger" : undefined}
                         role={error ? "alert" : undefined}
                     >
-                        {error ?? words.askNote}
+                        {error ?? words.askNote({ chief })}
                     </p>
                 ) : null}
             </Modal>

@@ -620,7 +620,7 @@ export default translation<"fr", typeof en>()({
         noneYet: "Aucun Espace pour l’instant",
         tryAnother: "Essayez un autre titre ou filtre.",
         askAgent: "Demandez à un agent de créer une app, un jeu ou un tableau de bord partagé.",
-        askChiefOfStaff: "Demander à Chief of Staff",
+        askChiefOfStaff: "Demander à {chief}",
         showAll: "Afficher tous les Espaces",
         noMatchingPeople: "Aucune personne correspondante",
         noOtherMembers: "Aucun autre membre pour l’instant",

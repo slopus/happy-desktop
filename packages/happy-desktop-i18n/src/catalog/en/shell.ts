@@ -916,6 +916,6 @@ export default source({
         removed: "Widget removed",
         createTitle: "Create a widget",
         createBody:
-            "Ask your Chief of Staff to make a widget: a live card for anything you want to keep an eye on.",
+            "Ask {chief} to make a widget: a live card for anything you want to keep an eye on.",
     },
 });

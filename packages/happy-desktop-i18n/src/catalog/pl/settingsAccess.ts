@@ -284,9 +284,9 @@ export default translation<"pl", typeof en>()({
         teamTitle: "Komputery zespołu",
         teamDescription:
             "Wspólne dla zespołu i konfigurowane przez administratorów. Agenci z dostępem mogą dołączać bez pytania za każdym razem.",
-        askNote: "Chief of Staff pomoże skonfigurować komputer zespołu.",
-        askFailed: "Nie udało się otworzyć Chief of Staff.",
-        ask: "Zapytaj Chief of Staff",
+        askNote: "{chief} pomoże skonfigurować komputer zespołu.",
+        askFailed: "Nie udało się otworzyć {chief}.",
+        ask: "Zapytaj {chief}",
         title: "Komputery prywatne i zespołu",
     },
     thisComputer: {

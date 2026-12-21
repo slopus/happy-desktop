@@ -10,8 +10,8 @@ export default translation<"de", typeof en>()({
         loadingDescription: "Die Automatisierungen dieses Servers werden gelesen.",
         emptyTitle: "Noch keine Automatisierungen",
         emptyDescription:
-            "Eine Automatisierung ist ein Agent, der beständig auf ein Ziel hinarbeitet. Bitte Chief of Staff, eine einzurichten, dann erscheint sie hier.",
-        askChiefOfStaff: "Frag Chief of Staff",
+            "Eine Automatisierung ist ein Agent, der beständig auf ein Ziel hinarbeitet. Bitte {chief}, eine einzurichten, dann erscheint sie hier.",
+        askChiefOfStaff: "Frag {chief}",
         audienceTitle: "{label}. {detail}",
     },
     automaton: {

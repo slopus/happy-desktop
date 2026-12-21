@@ -9,8 +9,8 @@ export default source({
         loadingDescription: "Reading this server's automations.",
         emptyTitle: "No automations yet",
         emptyDescription:
-            "An automation is an agent that keeps working toward a goal. Ask the Chief of Staff to set one up and it appears here.",
-        askChiefOfStaff: "Ask the Chief of Staff",
+            "An automation is an agent that keeps working toward a goal. Ask {chief} to set one up and it appears here.",
+        askChiefOfStaff: "Ask {chief}",
         audienceTitle: "{label}. {detail}",
     },
     automaton: {

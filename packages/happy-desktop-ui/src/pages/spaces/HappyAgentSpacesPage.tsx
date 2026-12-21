@@ -31,6 +31,8 @@ export interface HappyAgentSpacesPageProps {
     readonly onErrorDismiss: () => void;
     readonly onCreate?: () => void;
     readonly onHelp?: () => void;
+    /** What this server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string;
     /**
      * Opens the Share dialog for a Space the reader may share. Absent, no row
      * offers it.
@@ -309,7 +311,10 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                             action={
                                 error
                                     ? props.onHelp && {
-                                          label: words.askChiefOfStaff,
+                                          label: words.askChiefOfStaff({
+                                              chief:
+                                                  props.chiefOfStaffName ?? t().common.chiefOfStaff,
+                                          }),
                                           onClick: props.onHelp,
                                       }
                                     : catalog.filter !== "all"

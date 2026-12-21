@@ -102,7 +102,7 @@ export default translation<"fr", typeof en>()({
         notConnectedOrUpdating:
             "Happy n’est pas connecté à ce Happy Agent pour le moment, ou il est en cours de mise à jour. Réessayez une fois qu’il sera reconnecté.",
         agentUnavailable: "Ce Happy Agent n’est plus disponible.",
-        chiefOfStaffArchived: "Chief of Staff est archivé.",
+        chiefOfStaffArchived: "{chief} est archivé.",
         unreadableAnswer:
             "Le serveur Happy Agent a envoyé une réponse que le client n’a pas pu lire.",
     },
@@ -205,7 +205,7 @@ export default translation<"fr", typeof en>()({
         addHappy: "Ajouter Happy",
         happyStoppedWorking: "Happy a cessé de fonctionner",
         readingSettings: "Lecture des réglages de l’app de bureau…",
-        chiefOfStaffUnavailable: "Chief of Staff n’est pas encore disponible. Réessayez.",
+        chiefOfStaffUnavailable: "{chief} n’est pas encore disponible. Réessayez.",
         conversationUnavailable: "La conversation de {name} n’est pas encore disponible.",
     },
     protocol: {
@@ -554,7 +554,7 @@ export default translation<"fr", typeof en>()({
         changed: "Le brouillon a changé. Réessayez.",
         saveFailed: "Impossible d’enregistrer le brouillon. Réessayez.",
         chiefOfStaffSaving:
-            "Le brouillon de Chief of Staff est encore en cours d’enregistrement. Réessayez.",
+            "Le brouillon de {chief} est encore en cours d’enregistrement. Réessayez.",
         endedBeforeSave:
             "La connexion a pris fin avant que l’enregistrement du brouillon ne soit confirmé.",
     },
@@ -1123,7 +1123,7 @@ export default translation<"fr", typeof en>()({
         chatOpenFailed: "Impossible d’ouvrir cette conversation.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy n’a pas pu démarrer votre Chief of Staff.",
+        chiefStartFailed: "Happy n’a pas pu démarrer {chief}.",
         serverTimeout: "Happy n’a pas pu joindre le serveur à temps. Réessayez.",
         noEmailShareLink: "Ce serveur ne peut pas envoyer d’e-mails. Partagez plutôt ce lien.",
         noBrowserSignIn:

@@ -68,7 +68,7 @@ export default source({
         onlyYou: "Only you can see it",
         nobody: "Nobody can see it",
         visibleTo: "Visible to {people}",
-        audienceChange: "Ask the Chief of Staff to change who can see it.",
+        audienceChange: "Ask {chief} to change who can see it.",
         noAccess: "You no longer have access",
         noAccessDescription: "Its owner changed who can see it.",
         reading: "Reading this server's automata.",

@@ -616,7 +616,7 @@ export default translation<"ca", typeof en>()({
         noneYet: "Encara no hi ha Espais",
         tryAnother: "Prova amb un altre títol o filtre.",
         askAgent: "Demana a un agent que creï una app compartida, un joc o un tauler.",
-        askChiefOfStaff: "Pregunta a Chief of Staff",
+        askChiefOfStaff: "Pregunta a {chief}",
         showAll: "Mostra tots els Espais",
         noMatchingPeople: "Cap persona coincideix",
         noOtherMembers: "Encara no hi ha més membres",

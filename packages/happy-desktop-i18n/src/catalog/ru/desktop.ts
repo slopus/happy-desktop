@@ -99,7 +99,7 @@ export default translation<"ru", typeof en>()({
         notConnectedOrUpdating:
             "Happy сейчас не подключён к этому Happy Agent, или он обновляется. Попробуйте снова после переподключения.",
         agentUnavailable: "Этот Happy Agent больше недоступен.",
-        chiefOfStaffArchived: "Chief of Staff в архиве.",
+        chiefOfStaffArchived: "{chief} в архиве.",
         unreadableAnswer: "Сервер Happy Agent вернул ответ, который клиент не может прочитать.",
     },
     hostServices: {
@@ -196,7 +196,7 @@ export default translation<"ru", typeof en>()({
         addHappy: "Добавить Happy",
         happyStoppedWorking: "Happy перестал работать",
         readingSettings: "Чтение настроек приложения…",
-        chiefOfStaffUnavailable: "Chief of Staff пока недоступен. Попробуйте снова.",
+        chiefOfStaffUnavailable: "{chief} пока недоступен. Попробуйте снова.",
         conversationUnavailable: "{name}: разговор пока недоступен.",
     },
     protocol: {
@@ -528,7 +528,7 @@ export default translation<"ru", typeof en>()({
     draft: {
         changed: "Черновик изменился. Попробуйте снова.",
         saveFailed: "Не удалось сохранить черновик. Попробуйте снова.",
-        chiefOfStaffSaving: "Черновик Chief of Staff ещё сохраняется. Попробуйте снова.",
+        chiefOfStaffSaving: "Черновик {chief} ещё сохраняется. Попробуйте снова.",
         endedBeforeSave: "Соединение прервалось до подтверждения сохранения черновика.",
     },
     cloudMessages: {
@@ -1071,7 +1071,7 @@ export default translation<"ru", typeof en>()({
         chatOpenFailed: "Не удалось открыть этот чат.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy не удалось запустить Chief of Staff.",
+        chiefStartFailed: "Happy не удалось запустить {chief}.",
         serverTimeout: "Happy не удалось вовремя связаться с сервером. Попробуйте снова.",
         noEmailShareLink: "Этот сервер не может отправлять письма. Поделитесь этой ссылкой.",
         noBrowserSignIn: "У этого плагина нет входа через браузер на этом сервере.",

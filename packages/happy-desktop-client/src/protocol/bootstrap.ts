@@ -9,9 +9,9 @@ import {
     type AgentResponse,
     agentSchema,
 } from "./agents.js";
-import { botSchema } from "./bots.js";
+import { botNameSchema, botSchema } from "./bots.js";
 import { cloudSchema } from "./cloud.js";
-import { type EventCursor, eventCursorSchema } from "./common.js";
+import { cuid2Schema, type EventCursor, eventCursorSchema, Nullable } from "./common.js";
 import { daemonConfigSchema, healthResponseSchema, onboardingStateSchema } from "./daemon.js";
 import { happyIntegrationSchema } from "./integrations.js";
 import type { UserMessage } from "./messages.js";
@@ -61,6 +61,12 @@ export const desktopBootstrapResponseSchema = Type.Object({
     archivedAgents: Type.Optional(Type.Array(agentSchema)),
     /** Every bot, archived ones included. Absent on older compatible daemons. */
     bots: Type.Optional(Type.Array(botSchema)),
+    /**
+     * The server's Chief of Staff and the name it goes by there, chosen in onboarding and
+     * renamed in Settings; null while the server has none. A rename arrives as `bot.updated`
+     * for `botId` with `changes.name`. Absent on older compatible daemons.
+     */
+    chiefOfStaff: Type.Optional(Nullable(Type.Object({ botId: cuid2Schema, name: botNameSchema }))),
     config: daemonConfigSchema,
     /** Exactly `GET /v0/health`. Absent on older compatible daemons and some servers. */
     health: Type.Optional(healthResponseSchema),

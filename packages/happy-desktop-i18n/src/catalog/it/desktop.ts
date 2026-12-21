@@ -97,7 +97,7 @@ export default translation<"it", typeof en>()({
         notConnectedOrUpdating:
             "Happy non è connesso a questo Happy Agent in questo momento, oppure è in aggiornamento. Riprova quando si riconnette.",
         agentUnavailable: "Questo Happy Agent non è più disponibile.",
-        chiefOfStaffArchived: "Chief of Staff è archiviato.",
+        chiefOfStaffArchived: "{chief} è archiviato.",
         unreadableAnswer:
             "Il server di Happy Agent ha dato una risposta che il client non è riuscito a leggere.",
     },
@@ -200,7 +200,7 @@ export default translation<"it", typeof en>()({
         addHappy: "Aggiungi Happy",
         happyStoppedWorking: "Happy ha smesso di funzionare",
         readingSettings: "Lettura delle impostazioni desktop…",
-        chiefOfStaffUnavailable: "Chief of Staff non è ancora disponibile. Riprova.",
+        chiefOfStaffUnavailable: "{chief} non è ancora disponibile. Riprova.",
         conversationUnavailable: "La conversazione di {name} non è ancora disponibile.",
     },
     protocol: {
@@ -538,7 +538,7 @@ export default translation<"it", typeof en>()({
     draft: {
         changed: "La bozza è cambiata. Riprova.",
         saveFailed: "Impossibile salvare la bozza. Riprova.",
-        chiefOfStaffSaving: "La bozza di Chief of Staff è ancora in salvataggio. Riprova.",
+        chiefOfStaffSaving: "La bozza di {chief} è ancora in salvataggio. Riprova.",
         endedBeforeSave:
             "La connessione è terminata prima della conferma del salvataggio della bozza.",
     },
@@ -1097,7 +1097,7 @@ export default translation<"it", typeof en>()({
         chatOpenFailed: "Impossibile aprire questa chat.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy non è riuscito ad avviare il tuo Chief of Staff.",
+        chiefStartFailed: "Happy non è riuscito ad avviare {chief}.",
         serverTimeout: "Happy non è riuscito a raggiungere il server in tempo. Riprova.",
         noEmailShareLink: "Questo server non può inviare email. Condividi invece questo link.",
         noBrowserSignIn: "Questo plugin non ha un accesso tramite browser su questo server.",

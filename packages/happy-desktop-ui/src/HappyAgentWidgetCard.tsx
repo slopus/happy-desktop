@@ -159,6 +159,8 @@ export function HappyAgentWidgetRemoved(props: HappyAgentWidgetRemovedProps) {
 
 export interface HappyAgentWidgetCreateCardProps {
     readonly onCreate: () => void;
+    /** What this server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string;
     readonly className?: string;
     readonly "data-testid"?: string;
 }
@@ -184,7 +186,9 @@ export function HappyAgentWidgetCreateCard(props: HappyAgentWidgetCreateCardProp
                     {t().shell.widgetCard.createTitle}
                 </span>
                 <span className="happy-agent-widget-create__description">
-                    {t().shell.widgetCard.createBody}
+                    {t().shell.widgetCard.createBody({
+                        chief: props.chiefOfStaffName ?? t().common.chiefOfStaff,
+                    })}
                 </span>
             </span>
         </button>

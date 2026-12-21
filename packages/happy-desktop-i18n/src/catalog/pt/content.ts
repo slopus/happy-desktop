@@ -616,7 +616,7 @@ export default translation<"pt", typeof en>()({
         noneYet: "Ainda não há Espaços",
         tryAnother: "Tente outro título ou filtro.",
         askAgent: "Peça a um agente que crie um app compartilhado, um jogo ou um painel.",
-        askChiefOfStaff: "Perguntar ao Chief of Staff",
+        askChiefOfStaff: "Perguntar a {chief}",
         showAll: "Mostrar todos os Espaços",
         noMatchingPeople: "Nenhuma pessoa correspondente",
         noOtherMembers: "Ainda não há outros membros",

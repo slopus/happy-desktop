@@ -84,7 +84,7 @@ interface GroupsWatch {
 function groupsWatch(connection: HappyAgentConnection): GroupsWatch {
     const watch: GroupsWatch = {
         projects: [],
-        state: { connection: "connecting", sessionsComplete: false },
+        state: { chiefOfStaff: null, connection: "connecting", sessionsComplete: false },
         errors: [],
     };
     connection.connectGroups({

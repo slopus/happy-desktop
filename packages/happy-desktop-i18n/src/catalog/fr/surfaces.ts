@@ -14,8 +14,8 @@ export default translation<"fr", typeof en>()({
         loadingDescription: "Lecture des automatisations de ce serveur.",
         emptyTitle: "Aucune automatisation pour l’instant",
         emptyDescription:
-            "Une automatisation est un agent qui poursuit un objectif en continu. Demandez à Chief of Staff d’en configurer une et elle apparaîtra ici.",
-        askChiefOfStaff: "Demander à Chief of Staff",
+            "Une automatisation est un agent qui poursuit un objectif en continu. Demandez à {chief} d’en configurer une et elle apparaîtra ici.",
+        askChiefOfStaff: "Demander à {chief}",
         audienceTitle: "{label}. {detail}",
     },
     automaton: {

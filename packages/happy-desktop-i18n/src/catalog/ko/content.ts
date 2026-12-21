@@ -554,7 +554,7 @@ export default translation<"ko", typeof en>()({
         noneYet: "아직 스페이스가 없어요",
         tryAnother: "다른 제목이나 필터로 시도해 보세요.",
         askAgent: "에이전트에게 공유 앱, 게임, 대시보드를 만들어 달라고 요청하세요.",
-        askChiefOfStaff: "Chief of Staff에게 물어보기",
+        askChiefOfStaff: "{chief}에게 물어보기",
         showAll: "모든 스페이스 보기",
         noMatchingPeople: "일치하는 사람 없음",
         noOtherMembers: "아직 다른 멤버가 없어요",

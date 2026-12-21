@@ -102,7 +102,7 @@ export default translation<"es", typeof en>()({
         notConnectedOrUpdating:
             "Happy no está conectado a este Happy Agent ahora mismo, o se está actualizando. Inténtalo de nuevo cuando se reconecte.",
         agentUnavailable: "Este Happy Agent ya no está disponible.",
-        chiefOfStaffArchived: "Chief of Staff está archivado.",
+        chiefOfStaffArchived: "{chief} está archivado.",
         unreadableAnswer:
             "El servidor de Happy Agent dio una respuesta que el cliente no pudo leer.",
     },
@@ -202,7 +202,7 @@ export default translation<"es", typeof en>()({
         addHappy: "Añadir Happy",
         happyStoppedWorking: "Happy dejó de funcionar",
         readingSettings: "Leyendo los ajustes de escritorio…",
-        chiefOfStaffUnavailable: "Chief of Staff aún no está disponible. Inténtalo de nuevo.",
+        chiefOfStaffUnavailable: "{chief} aún no está disponible. Inténtalo de nuevo.",
         conversationUnavailable: "La conversación de {name} aún no está disponible.",
     },
     protocol: {
@@ -532,8 +532,7 @@ export default translation<"es", typeof en>()({
     draft: {
         changed: "El borrador cambió. Inténtalo de nuevo.",
         saveFailed: "No se pudo guardar el borrador. Inténtalo de nuevo.",
-        chiefOfStaffSaving:
-            "El borrador de Chief of Staff aún se está guardando. Inténtalo de nuevo.",
+        chiefOfStaffSaving: "El borrador de {chief} aún se está guardando. Inténtalo de nuevo.",
         endedBeforeSave: "La conexión terminó antes de confirmarse que el borrador se guardó.",
     },
     cloudMessages: {
@@ -1085,7 +1084,7 @@ export default translation<"es", typeof en>()({
         chatOpenFailed: "No se pudo abrir este chat.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy no pudo iniciar tu Chief of Staff.",
+        chiefStartFailed: "Happy no pudo iniciar {chief}.",
         serverTimeout: "Happy no pudo comunicarse con el servidor a tiempo. Inténtalo de nuevo.",
         noEmailShareLink:
             "Este servidor no puede enviar correos. Comparte este enlace en su lugar.",

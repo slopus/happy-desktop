@@ -79,6 +79,7 @@ import type {
     HappyAgentBotId,
     HappyAgentBotSubtask,
     HappyAgentGroupId,
+    HappyAgentChiefOfStaff,
     HappyAgentProjectCatalog,
     HappyAgentProjectSettingsInput,
     HappyAgentProjectSettingsState,
@@ -129,6 +130,11 @@ export interface HappyAgentSessionListSnapshot {
      * host lists is taken out of here in the same publication that lists it.
      */
     readonly botsCreating: readonly HappyAgentBotCreating[];
+    /**
+     * The server's Chief of Staff and the name it goes by there, a rename this
+     * window sent already worn; null while the server has none.
+     */
+    readonly chiefOfStaff: HappyAgentChiefOfStaff | null;
     /**
      * The reader's own tasks: the active ones they have joined, in their own
      * order. A task they have just left or moved is shown that way at once and
@@ -911,6 +917,7 @@ export function happyAgentSessionListStoreCreate(
         bots: [],
         botsCreating: NO_BOTS_CREATING,
         catalogRevision: 0,
+        chiefOfStaff: null,
         projectCreateFailures: NO_PROJECT_CREATE_FAILURES,
         projects: { type: "loading" },
         sessionCreateFailures: NO_SESSION_CREATE_FAILURES,
@@ -925,6 +932,7 @@ export function happyAgentSessionListStoreCreate(
 
     const EMPTY_CATALOG: HappyAgentProjectCatalog = {
         bots: [],
+        chiefOfStaff: null,
         projects: [],
         tasks: [],
         worktrees: [],
@@ -1592,6 +1600,24 @@ export function happyAgentSessionListStoreCreate(
             return { ...row, name: intent.name };
         });
         return changed ? applied : rows;
+    };
+    /**
+     * The catalog's Chief of Staff, wearing a rename sent here that the host has
+     * not stated yet; `previous` while it says the same.
+     */
+    const chiefOfStaffProject = (
+        previous: HappyAgentChiefOfStaff | null,
+        listed: HappyAgentChiefOfStaff | null,
+    ): HappyAgentChiefOfStaff | null => {
+        const intent = listed === null ? undefined : nameIntents.get(listed.botId);
+        const next =
+            listed === null || intent === undefined ? listed : { ...listed, name: intent.name };
+        return previous !== null &&
+            next !== null &&
+            previous.botId === next.botId &&
+            previous.name === next.name
+            ? previous
+            : next;
     };
     /** Drops one rename's intent, if it is still the latest for its row. */
     const nameIntentWithdraw = (mutationId: string): void => {
@@ -2385,6 +2411,7 @@ export function happyAgentSessionListStoreCreate(
                     ? happyAgentProjectGroupsPreserve(previous.projects.value, ordered)
                     : ordered;
             const botsCreating = botsCreatingProject(bots, previous.botsCreating);
+            const chiefOfStaff = chiefOfStaffProject(previous.chiefOfStaff, catalog.chiefOfStaff);
             const tasks = tasksPreserve(previous.tasks, taskLists.tasks);
             const taskDirectory = tasksPreserve(previous.taskDirectory, taskLists.taskDirectory);
             const tasksArchived = tasksPreserve(previous.tasksArchived, taskLists.tasksArchived);
@@ -2399,6 +2426,7 @@ export function happyAgentSessionListStoreCreate(
                 previous.projects.value === projects &&
                 previous.bots === bots &&
                 previous.botsCreating === botsCreating &&
+                previous.chiefOfStaff === chiefOfStaff &&
                 previous.tasks === tasks &&
                 previous.taskDirectory === taskDirectory &&
                 previous.tasksArchived === tasksArchived &&
@@ -2413,6 +2441,7 @@ export function happyAgentSessionListStoreCreate(
                 bots,
                 botsCreating,
                 catalogRevision,
+                chiefOfStaff,
                 projects: { type: "ready", value: projects },
                 taskDirectory,
                 tasks,

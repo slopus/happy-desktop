@@ -889,6 +889,6 @@ export default translation<"ko", typeof en>()({
         removed: "위젯이 삭제됨",
         createTitle: "위젯 만들기",
         createBody:
-            "Chief of Staff에게 위젯을 만들어 달라고 하세요. 지켜보고 싶은 무엇이든 보여 주는 실시간 카드예요.",
+            "{chief}에게 위젯을 만들어 달라고 하세요. 지켜보고 싶은 무엇이든 보여 주는 실시간 카드예요.",
     },
 });

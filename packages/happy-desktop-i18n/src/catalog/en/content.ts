@@ -562,7 +562,7 @@ export default source({
         noneYet: "No Spaces yet",
         tryAnother: "Try another title or filter.",
         askAgent: "Ask an agent to build a shared app, game or dashboard.",
-        askChiefOfStaff: "Ask Chief of Staff",
+        askChiefOfStaff: "Ask {chief}",
         showAll: "Show all Spaces",
         noMatchingPeople: "No matching people",
         noOtherMembers: "No other members yet",

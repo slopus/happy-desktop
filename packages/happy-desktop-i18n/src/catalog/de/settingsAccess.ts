@@ -221,9 +221,9 @@ export default translation<"de", typeof en>()({
         teamTitle: "Team-Computer",
         teamDescription:
             "Vom Team geteilt und von Admins eingerichtet. Agenten mit Zugriff können beitreten, ohne jedes Mal zu fragen.",
-        askNote: "Dein Chief of Staff kann dir helfen, einen Team-Computer einzurichten.",
-        askFailed: "Chief of Staff konnte nicht geöffnet werden.",
-        ask: "Frag Chief of Staff",
+        askNote: "{chief} kann dir helfen, einen Team-Computer einzurichten.",
+        askFailed: "{chief} konnte nicht geöffnet werden.",
+        ask: "Frag {chief}",
         title: "Private und Team-Computer",
     },
     thisComputer: {

@@ -96,7 +96,7 @@ export default translation<"ko", typeof en>()({
         notConnectedOrUpdating:
             "지금은 Happy가 이 Happy Agent에 연결되어 있지 않거나 업데이트 중이에요. 다시 연결되면 다시 시도하세요.",
         agentUnavailable: "이 Happy Agent는 더 이상 사용할 수 없어요.",
-        chiefOfStaffArchived: "Chief of Staff가 보관되었어요.",
+        chiefOfStaffArchived: "{chief}가 보관되었어요.",
         unreadableAnswer: "Happy Agent 서버가 클라이언트가 읽을 수 없는 응답을 보냈어요.",
     },
     hostServices: {
@@ -192,7 +192,7 @@ export default translation<"ko", typeof en>()({
         addHappy: "Happy 추가",
         happyStoppedWorking: "Happy가 작동을 멈췄어요",
         readingSettings: "데스크톱 설정을 읽는 중…",
-        chiefOfStaffUnavailable: "Chief of Staff를 아직 사용할 수 없어요. 다시 시도하세요.",
+        chiefOfStaffUnavailable: "{chief}를 아직 사용할 수 없어요. 다시 시도하세요.",
         conversationUnavailable: "{name}의 대화를 아직 사용할 수 없어요.",
     },
     protocol: {
@@ -504,7 +504,7 @@ export default translation<"ko", typeof en>()({
     draft: {
         changed: "초안이 변경되었어요. 다시 시도하세요.",
         saveFailed: "초안을 저장하지 못했어요. 다시 시도하세요.",
-        chiefOfStaffSaving: "Chief of Staff 초안을 아직 저장하는 중이에요. 다시 시도하세요.",
+        chiefOfStaffSaving: "{chief} 초안을 아직 저장하는 중이에요. 다시 시도하세요.",
         endedBeforeSave: "초안 저장이 확인되기 전에 연결이 끊겼어요.",
     },
     cloudMessages: {
@@ -1040,7 +1040,7 @@ export default translation<"ko", typeof en>()({
         chatOpenFailed: "이 채팅을 열지 못했어요.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy가 Chief of Staff를 시작하지 못했어요.",
+        chiefStartFailed: "Happy가 {chief}를 시작하지 못했어요.",
         serverTimeout: "Happy가 제시간에 서버에 연결하지 못했어요. 다시 시도하세요.",
         noEmailShareLink: "이 서버에서는 이메일을 보낼 수 없어요. 대신 이 링크를 공유하세요.",
         noBrowserSignIn: "이 서버에서는 이 플러그인을 브라우저에서 로그인할 수 없어요.",

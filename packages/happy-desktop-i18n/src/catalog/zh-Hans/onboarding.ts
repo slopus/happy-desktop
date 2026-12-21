@@ -3,7 +3,7 @@ import type en from "../en/onboarding.js";
 
 export default translation<"zh-Hans", typeof en>()({
     chiefIntro: {
-        title: "认识你的 Chief of Staff",
+        title: "认识 {chief}",
         copy: "你的专属智能体。",
         pointKnowYou: "了解你和你的工作方式",
         pointSetUp: "设置仓库、电脑和工具",

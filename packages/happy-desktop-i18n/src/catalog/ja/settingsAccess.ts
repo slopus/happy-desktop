@@ -215,9 +215,9 @@ export default translation<"ja", typeof en>()({
         teamTitle: "チームコンピュータ",
         teamDescription:
             "チームで共有し、管理者が設定します。アクセス権のあるエージェントは、毎回確認せずに参加できます。",
-        askNote: "Chief of Staff がチームコンピュータの設定を手伝います。",
-        askFailed: "Chief of Staff を開けませんでした。",
-        ask: "Chief of Staff に依頼",
+        askNote: "{chief} がチームコンピュータの設定を手伝います。",
+        askFailed: "{chief} を開けませんでした。",
+        ask: "{chief} に依頼",
         title: "プライベートとチームのコンピュータ",
     },
     thisComputer: {

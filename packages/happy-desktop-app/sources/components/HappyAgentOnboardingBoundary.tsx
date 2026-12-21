@@ -222,6 +222,7 @@ export function HappyAgentOnboardingBoundary(props: {
             <SetupCover>
                 <ChiefOfStaffIntroScreen
                     appearance={appearance.mode}
+                    {...(intro.name ? { chiefOfStaffName: intro.name } : {})}
                     starting={intro.starting}
                     {...(intro.error ? { error: intro.error } : {})}
                     onExternalOpen={props.onExternalOpen}

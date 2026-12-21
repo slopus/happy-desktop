@@ -932,6 +932,6 @@ export default translation<"de", typeof en>()({
         removed: "Widget entfernt",
         createTitle: "Widget erstellen",
         createBody:
-            "Bitte Chief of Staff um ein Widget: eine Live-Karte für alles, was du im Blick behalten willst.",
+            "Bitte {chief} um ein Widget: eine Live-Karte für alles, was du im Blick behalten willst.",
     },
 });

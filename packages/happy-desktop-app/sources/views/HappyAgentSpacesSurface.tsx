@@ -67,6 +67,8 @@ export interface SpacesProps {
     readonly onCatalogOpen: () => void;
     readonly onLibraryOpen: () => void;
     readonly onAsk: (request: HappyAgentChiefOfStaffRequest) => void;
+    /** What the server calls its Chief of Staff; the generic name stands while unknown. */
+    readonly chiefOfStaffName?: string | undefined;
     /** Sharing with people on the server, whose dialog the window draws; absent without `capabilities.shares`. */
     readonly shares?: HappyAgentSharesStore;
     /** Who else views what this window views; a Space on screen is one of those. */
@@ -97,6 +99,9 @@ function SpaceCatalog(props: SpacesProps) {
                 onLoadMore={store.spacesMore}
                 onErrorDismiss={store.errorDismiss}
                 onCreate={() => props.onAsk({ kind: "spaceCreate" })}
+                {...(props.chiefOfStaffName === undefined
+                    ? {}
+                    : { chiefOfStaffName: props.chiefOfStaffName })}
                 {...(props.shares
                     ? {
                           onShare: (id: string, title: string) =>

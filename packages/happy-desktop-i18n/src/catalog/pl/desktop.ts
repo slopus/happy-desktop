@@ -100,7 +100,7 @@ export default translation<"pl", typeof en>()({
         notConnectedOrUpdating:
             "Happy nie jest teraz połączony z tym Happy Agent albo trwa jego aktualizacja. Spróbuj ponownie po ponownym połączeniu.",
         agentUnavailable: "Ten Happy Agent nie jest już dostępny.",
-        chiefOfStaffArchived: "Chief of Staff jest zarchiwizowany.",
+        chiefOfStaffArchived: "{chief} jest zarchiwizowany.",
         unreadableAnswer: "Serwer Happy Agent zwrócił odpowiedź, której klient nie może odczytać.",
     },
     hostServices: {
@@ -198,7 +198,7 @@ export default translation<"pl", typeof en>()({
         addHappy: "Dodaj Happy",
         happyStoppedWorking: "Happy przestał działać",
         readingSettings: "Odczytywanie ustawień aplikacji…",
-        chiefOfStaffUnavailable: "Chief of Staff nie jest jeszcze dostępny. Spróbuj ponownie.",
+        chiefOfStaffUnavailable: "{chief} nie jest jeszcze dostępny. Spróbuj ponownie.",
         conversationUnavailable: "{name}: rozmowa nie jest jeszcze dostępna.",
     },
     protocol: {
@@ -528,7 +528,7 @@ export default translation<"pl", typeof en>()({
     draft: {
         changed: "Szkic się zmienił. Spróbuj ponownie.",
         saveFailed: "Nie udało się zapisać szkicu. Spróbuj ponownie.",
-        chiefOfStaffSaving: "Szkic Chief of Staff wciąż się zapisuje. Spróbuj ponownie.",
+        chiefOfStaffSaving: "Szkic {chief} wciąż się zapisuje. Spróbuj ponownie.",
         endedBeforeSave: "Połączenie zakończyło się przed potwierdzeniem zapisu szkicu.",
     },
     cloudMessages: {
@@ -1072,7 +1072,7 @@ export default translation<"pl", typeof en>()({
         chatOpenFailed: "Nie udało się otworzyć tego czatu.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy nie może uruchomić Twojego Chief of Staff.",
+        chiefStartFailed: "Happy nie może uruchomić {chief}.",
         serverTimeout: "Happy nie połączył się z serwerem na czas. Spróbuj ponownie.",
         noEmailShareLink: "Ten serwer nie może wysyłać e-maili. Zamiast tego udostępnij ten link.",
         noBrowserSignIn: "Ta wtyczka nie ma logowania w przeglądarce na tym serwerze.",

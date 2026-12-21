@@ -129,6 +129,16 @@ export interface HappyAgentBot {
 }
 
 /**
+ * A server's Chief of Staff: its bot, and the name it goes by on that server,
+ * which onboarding chose and Settings may change. Every place that speaks of
+ * the Chief of Staff calls it by this name.
+ */
+export interface HappyAgentChiefOfStaff {
+    readonly botId: HappyAgentBotId;
+    readonly name: string;
+}
+
+/**
  * A bot this window has asked the host for and the host has not yet listed.
  *
  * It is not a `HappyAgentBot` with a phase: there is no conversation to
@@ -933,6 +943,8 @@ export interface HappyAgentProjectCatalog {
     readonly worktrees: readonly HappyAgentWorktree[];
     /** Every active bot, in the order the host keeps them. */
     readonly bots: readonly HappyAgentBot[];
+    /** The server's Chief of Staff, or null while it has none. */
+    readonly chiefOfStaff: HappyAgentChiefOfStaff | null;
     /**
      * Every task the host holds, oldest first, archived ones included. Each
      * carries the reader's membership when they have joined it; the reader's

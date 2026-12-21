@@ -72,6 +72,7 @@ export const LOCAL_HAPPY_AGENT_ID = "local";
 const CONNECTIONS_KEY = "happy.happy-agent.connections.v1";
 const CLOUD_ORDER_KEY = "happy.happy-cloud.order.v1";
 const SELECTED_KEY = "happy.happy-agent.selected.v1";
+const CHIEF_OF_STAFF_NAMES_KEY = "happy.happy-agent.chief-of-staff-names.v1";
 
 /**
  * The remote connections the local daemon last listed, kept in this window's storage so the
@@ -167,6 +168,48 @@ const selectedPersistence = {
         }
     },
 };
+/**
+ * The name each server's Chief of Staff last went by, by entry ID, so what is
+ * shown before a server answers (onboarding, a sign-in notice) already calls it
+ * by that name. Held in memory once read; written only when a name changes.
+ */
+const chiefOfStaffNames = (() => {
+    let names: Map<string, string> | undefined;
+    const held = (): Map<string, string> => {
+        if (names !== undefined) return names;
+        names = new Map();
+        try {
+            const value: unknown = JSON.parse(
+                localStorage.getItem(CHIEF_OF_STAFF_NAMES_KEY) ?? "null",
+            );
+            if (typeof value === "object" && value !== null && !Array.isArray(value))
+                for (const [id, name] of Object.entries(value))
+                    if (typeof name === "string" && name.trim() !== "") names.set(id, name);
+        } catch {
+            // Nothing remembered: the generic name stands until the server answers.
+        }
+        return names;
+    };
+    return {
+        read(id: string): string | undefined {
+            return held().get(id);
+        },
+        write(id: string, name: string | undefined): void {
+            const current = held();
+            if (current.get(id) === name) return;
+            if (name === undefined) current.delete(id);
+            else current.set(id, name);
+            try {
+                localStorage.setItem(
+                    CHIEF_OF_STAFF_NAMES_KEY,
+                    JSON.stringify(Object.fromEntries(current)),
+                );
+            } catch {
+                // Storage-denied windows learn the name again from the server.
+            }
+        },
+    };
+})();
 const PROJECT_ADD_IDLE: HappyAgentProjectAddSnapshot = { pending: false };
 const NO_SUBTASK_FAILURES: HappyAgentSessionListSnapshot["subtaskFailures"] = new Map();
 const NO_BOT_FAILURES: HappyAgentSessionListSnapshot["botFailures"] = new Map();
@@ -237,6 +280,12 @@ export interface HappyAgentDirectoryEntry {
     readonly bots: readonly HappyAgentBot[];
     /** Bots asked for and not yet listed, standing under the same heading as rows being made. */
     readonly botsCreating: readonly HappyAgentBotCreating[];
+    /**
+     * The name this server's Chief of Staff goes by: the server's own once it
+     * has answered, and until then the one it last went by on this device.
+     * Absent while neither is known, where the generic "Chief of Staff" stands.
+     */
+    readonly chiefOfStaffName?: string | undefined;
     readonly projectsStatus: "loading" | "ready" | "error";
     readonly projectAdd: HappyAgentProjectAddSnapshot;
     /** Bot subtasks whose archive or move the host refused, with the reason to show. */
@@ -572,11 +621,13 @@ const LOCAL_CAPABILITY = "happy-local-capability";
 const ACCESS_POLL_MS = 15_000;
 
 function projectsRead(
+    id: string,
     session: HappyAgentSession,
 ): Pick<
     HappyAgentDirectoryEntry,
     | "bots"
     | "botsCreating"
+    | "chiefOfStaffName"
     | "projects"
     | "projectsStatus"
     | "projectAdd"
@@ -588,9 +639,12 @@ function projectsRead(
 > {
     const workspace = session.workspace.get();
     const projects = workspace.list.projects;
+    // Before the server's catalog is read, the name it last gave stands.
+    if (projects.type === "ready") chiefOfStaffNames.write(id, workspace.list.chiefOfStaff?.name);
     return {
         bots: workspace.list.bots,
         botsCreating: workspace.list.botsCreating,
+        chiefOfStaffName: chiefOfStaffNames.read(id),
         projects: projects.type === "ready" ? projects.value : [],
         projectsStatus:
             projects.type === "ready" ? "ready" : projects.type === "error" ? "error" : "loading",
@@ -609,6 +663,7 @@ function projectsMatch(
         HappyAgentDirectoryEntry,
         | "bots"
         | "botsCreating"
+        | "chiefOfStaffName"
         | "projects"
         | "projectsStatus"
         | "projectAdd"
@@ -622,6 +677,7 @@ function projectsMatch(
     return (
         entry.bots === next.bots &&
         entry.botsCreating === next.botsCreating &&
+        entry.chiefOfStaffName === next.chiefOfStaffName &&
         entry.projects === next.projects &&
         entry.projectsStatus === next.projectsStatus &&
         entry.projectAdd === next.projectAdd &&
@@ -750,6 +806,7 @@ export function happyAgentDirectoryStoreCreate(
             ...(deps.localWebOrigin === undefined ? {} : { webOrigin: deps.localWebOrigin }),
             bots: [],
             botsCreating: [],
+            chiefOfStaffName: chiefOfStaffNames.read(LOCAL_HAPPY_AGENT_ID),
             projects: [],
             projectsStatus: "loading",
             projectAdd: PROJECT_ADD_IDLE,
@@ -1721,7 +1778,7 @@ export function happyAgentDirectoryStoreCreate(
                             // delta. None of that belongs to this directory
                             // projection; republishing it would synchronously
                             // render the entire app shell once per token.
-                            const projects = projectsRead(session);
+                            const projects = projectsRead(happyAgent.entry.id, session);
                             if (projectsMatch(happyAgent.entry, projects)) return;
                             happyAgent.entry = { ...happyAgent.entry, ...projects };
                             publish();
@@ -1773,7 +1830,7 @@ export function happyAgentDirectoryStoreCreate(
                     const { signIn, ...signedIn } = happyAgent.entry;
                     happyAgent.entry = {
                         ...signedIn,
-                        ...projectsRead(session),
+                        ...projectsRead(happyAgent.entry.id, session),
                         ...connectionRead(happyAgent, session.connection.get()),
                         session,
                         ...(ended && signIn
@@ -1969,6 +2026,7 @@ export function happyAgentDirectoryStoreCreate(
                             label: item.name,
                             bots: [],
                             botsCreating: [],
+                            chiefOfStaffName: chiefOfStaffNames.read(item.id),
                             projects: [],
                             projectsStatus: "loading",
                             projectAdd: PROJECT_ADD_IDLE,

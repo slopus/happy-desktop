@@ -92,7 +92,7 @@ export default source({
         notConnectedOrUpdating:
             "Happy isn't connected to this Happy Agent right now, or it is updating. Try again once it reconnects.",
         agentUnavailable: "This Happy Agent is no longer available.",
-        chiefOfStaffArchived: "Chief of Staff is archived.",
+        chiefOfStaffArchived: "{chief} is archived.",
         unreadableAnswer: "The Happy Agent server gave an answer the client could not read.",
     },
     hostServices: {
@@ -187,7 +187,7 @@ export default source({
         addHappy: "Add Happy",
         happyStoppedWorking: "Happy stopped working",
         readingSettings: "Reading desktop settings…",
-        chiefOfStaffUnavailable: "Chief of Staff is not available yet. Try again.",
+        chiefOfStaffUnavailable: "{chief} is not available yet. Try again.",
         conversationUnavailable: "{name}'s conversation is not available yet.",
     },
     protocol: {
@@ -498,7 +498,7 @@ export default source({
     draft: {
         changed: "The draft changed. Try again.",
         saveFailed: "The draft could not be saved. Try again.",
-        chiefOfStaffSaving: "The Chief of Staff draft is still saving. Try again.",
+        chiefOfStaffSaving: "The draft for {chief} is still saving. Try again.",
         endedBeforeSave: "The connection ended before the draft save was confirmed.",
     },
     cloudMessages: {
@@ -1031,7 +1031,7 @@ export default source({
         chatOpenFailed: "This chat could not be opened.",
     },
     cloudOnboarding: {
-        chiefStartFailed: "Happy couldn’t start your Chief of Staff.",
+        chiefStartFailed: "Happy couldn’t start {chief}.",
         serverTimeout: "Happy couldn’t reach the server in time. Try again.",
         noEmailShareLink: "This server can't send email. Share this link instead.",
         noBrowserSignIn: "This plugin has no sign-in in the browser on this server.",

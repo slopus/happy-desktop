@@ -206,9 +206,9 @@ export default translation<"zh-Hans", typeof en>()({
             "只有你的智能体可以使用。当某个智能体请求时，你的批准也适用于它创建的智能体。",
         teamTitle: "团队计算机",
         teamDescription: "由团队共享，由管理员设置。有访问权限的智能体无需每次请求即可加入。",
-        askNote: "Chief of Staff 可以帮你设置团队计算机。",
-        askFailed: "无法打开 Chief of Staff。",
-        ask: "询问 Chief of Staff",
+        askNote: "{chief} 可以帮你设置团队计算机。",
+        askFailed: "无法打开 {chief}。",
+        ask: "询问 {chief}",
         title: "私人和团队计算机",
     },
     thisComputer: {
