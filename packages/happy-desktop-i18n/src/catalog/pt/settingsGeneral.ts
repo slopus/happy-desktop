@@ -831,8 +831,10 @@ export default translation<"pt", typeof en>()({
         backToInvites: "Voltar para os convites",
         inviteInto: "Convidar para",
         revokeTitle: "Revogar este convite?",
-        theLink: "O link",
-        revokeNote: "{subject} para de funcionar. Você pode enviar um novo convite depois.",
+        revokeEmailNote:
+            "O convite para {email} perderá a validade. Você poderá enviar um novo convite depois.",
+        revokeLinkNote:
+            "Este link de convite perderá a validade. Você poderá criar um novo link depois.",
         emailToInvite: "Endereço de e-mail para convidar",
         emailPlaceholder: "nome@exemplo.com",
         sendInvite: "Enviar convite",

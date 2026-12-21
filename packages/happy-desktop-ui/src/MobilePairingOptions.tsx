@@ -107,7 +107,9 @@ export function MobilePairingOptions(props: MobilePairingOptionsProps) {
                                 ? {
                                       codeAside: (
                                           <span className="happy-mobile-pairing-options__hint">
-                                              {words.scanHint}
+                                              {words.scanHint({
+                                                  button: t().onboarding.desktopMobile.scanQrCode,
+                                              })}
                                           </span>
                                       ),
                                   }

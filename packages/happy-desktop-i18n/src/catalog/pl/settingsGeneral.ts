@@ -858,8 +858,10 @@ export default translation<"pl", typeof en>()({
         backToInvites: "Wróć do zaproszeń",
         inviteInto: "Zaproś do",
         revokeTitle: "Odwołać to zaproszenie?",
-        theLink: "Link",
-        revokeNote: "{subject} przestanie działać. Później można zaprosić ponownie.",
+        revokeEmailNote:
+            "Zaproszenie dla {email} straci ważność. Później możesz wysłać nowe zaproszenie.",
+        revokeLinkNote:
+            "Ten link z zaproszeniem straci ważność. Później możesz utworzyć nowy link.",
         emailToInvite: "Adres e-mail do zaproszenia",
         emailPlaceholder: "name@example.com",
         sendInvite: "Wyślij zaproszenie",

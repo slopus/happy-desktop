@@ -983,7 +983,11 @@ export function HappyAgentInvitesDialog(props: HappyAgentInvitesDialogProps) {
                         className="happy-agent-members__confirm"
                         data-happy-desktop-ui="happy-agent-invite-revoke"
                     >
-                        <p>{words.revokeNote({ subject: revoking?.email ?? words.theLink })}</p>
+                        <p>
+                            {revoking?.email === undefined
+                                ? words.revokeLinkNote
+                                : words.revokeEmailNote({ email: revoking.email })}
+                        </p>
                     </Box>
                 ) : (
                     <Box

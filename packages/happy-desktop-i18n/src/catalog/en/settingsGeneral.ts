@@ -784,8 +784,10 @@ export default source({
         backToInvites: "Back to invites",
         inviteInto: "Invite into",
         revokeTitle: "Revoke this invite?",
-        theLink: "The link",
-        revokeNote: "{subject} stops working. You can invite them again later.",
+        revokeEmailNote:
+            "The invitation for {email} will no longer work. You can send a new invitation later.",
+        revokeLinkNote:
+            "This invitation link will no longer work. You can create a new link later.",
         emailToInvite: "Email address to invite",
         emailPlaceholder: "name@example.com",
         sendInvite: "Send invite",

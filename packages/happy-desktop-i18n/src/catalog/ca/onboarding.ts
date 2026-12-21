@@ -69,7 +69,7 @@ export default translation<"ca", typeof en>()({
         directTitle: "Connexió directa",
         unavailableTitle: "Happy Agent no està disponible",
         heading: "Connecta un telèfon",
-        scanHint: "Al telèfon, toca Connecta › Happy local i escaneja aquest codi.",
+        scanHint: "A Happy, al telèfon, toca «{button}» i escaneja aquest codi.",
     },
     mobilePairing: {
         copyLink: "Copia l'enllaç d'autenticació",
@@ -1055,7 +1055,8 @@ export default translation<"ca", typeof en>()({
         failedDetail: "La vinculació s'ha aturat abans d'acabar.",
         failedTitle: "La vinculació ha fallat",
         compareLabel: "Compara els emojis amb els del telèfon",
-        tapMatch: "Si coincideixen, toca «Els emojis coincideixen» al telèfon.",
+        tapMatch:
+            "Confirma-ho al telèfon només si els quatre emojis són els mateixos i apareixen en el mateix ordre.",
         sameEmoji: "El telèfon mostra els mateixos quatre emojis, en aquest ordre?",
         waitingForPhone: "S'està esperant que el telèfon ho confirmi…",
         thisComputer: "Aquest ordinador",

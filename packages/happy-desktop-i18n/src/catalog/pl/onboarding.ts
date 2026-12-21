@@ -69,7 +69,7 @@ export default translation<"pl", typeof en>()({
         directTitle: "Połączenie bezpośrednie",
         unavailableTitle: "Happy Agent jest niedostępny",
         heading: "Połącz telefon",
-        scanHint: "Na telefonie stuknij Connect › Local Happy, a potem zeskanuj ten kod.",
+        scanHint: "W aplikacji Happy na telefonie stuknij „{button}” i zeskanuj ten kod.",
     },
     mobilePairing: {
         copyLink: "Kopiuj link logowania",
@@ -1051,7 +1051,8 @@ export default translation<"pl", typeof en>()({
         failedDetail: "Parowanie zostało przerwane przed ukończeniem.",
         failedTitle: "Parowanie nie powiodło się",
         compareLabel: "Porównaj emoji z telefonem",
-        tapMatch: "Jeśli są zgodne, stuknij na telefonie „Emoji są zgodne”.",
+        tapMatch:
+            "Potwierdź na telefonie tylko wtedy, gdy wszystkie cztery emoji są takie same i w tej samej kolejności.",
         sameEmoji: "Czy telefon pokazuje te same cztery emoji w tej kolejności?",
         waitingForPhone: "Oczekiwanie na potwierdzenie na telefonie…",
         thisComputer: "Ten komputer",

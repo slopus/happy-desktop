@@ -70,7 +70,7 @@ export default translation<"ru", typeof en>()({
         directTitle: "Прямое подключение",
         unavailableTitle: "Happy Agent недоступен",
         heading: "Подключить телефон",
-        scanHint: "На телефоне нажмите Connect › Local Happy и отсканируйте этот код.",
+        scanHint: "В Happy на телефоне нажмите «{button}» и отсканируйте этот код.",
     },
     mobilePairing: {
         copyLink: "Скопировать ссылку для входа",
@@ -1048,7 +1048,8 @@ export default translation<"ru", typeof en>()({
         failedDetail: "Сопряжение прервалось до завершения.",
         failedTitle: "Сбой сопряжения",
         compareLabel: "Сравните эмодзи с телефоном",
-        tapMatch: "Если они совпадают, нажмите на телефоне «Эмодзи совпадают».",
+        tapMatch:
+            "Подтвердите на телефоне, только если все четыре эмодзи совпадают и идут в том же порядке.",
         sameEmoji: "На телефоне те же четыре эмодзи в том же порядке?",
         waitingForPhone: "Ожидание подтверждения на телефоне…",
         thisComputer: "Этот компьютер",

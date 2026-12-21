@@ -59,7 +59,7 @@ it("offers Emoji match on this computer for a Happy Agent that waits for both", 
     confirm?.click();
     expect(view.onDirectConfirm).toHaveBeenCalledTimes(1);
     expect(view.button("happy-mobile-direct-reject")?.textContent).toBe("Don't match");
-    expect(view.element.textContent).not.toContain("tap Emoji match on your phone");
+    expect(view.element.textContent).not.toContain("Confirm on your phone only if");
     expect(
         desktopMobilePairingOptionsCopy({
             view: null,
@@ -84,7 +84,9 @@ it("offers Emoji match on this computer while the Happy Agent's version is unkno
 it("leaves the answer to the phone for a Happy Agent that completes on it alone", () => {
     const view = shown(true);
     expect(view.button("happy-mobile-direct-confirm")).toBeNull();
-    expect(view.element.textContent).toContain("If they match, tap Emoji match on your phone.");
+    expect(view.element.textContent).toContain(
+        "Confirm on your phone only if all four emoji match in the same order.",
+    );
     const reject = view.button("happy-mobile-direct-reject");
     expect(reject?.textContent).toBe("Cancel");
     reject?.click();

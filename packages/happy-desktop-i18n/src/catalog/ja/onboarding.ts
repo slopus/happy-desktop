@@ -70,7 +70,7 @@ export default translation<"ja", typeof en>()({
         unavailableTitle: "Happy Agent を利用できません",
         heading: "スマートフォンを接続",
         scanHint:
-            "スマートフォンで Connect › Local Happy をタップして、このコードをスキャンしてください。",
+            "スマートフォンの Happy で「{button}」をタップし、このコードをスキャンしてください。",
     },
     mobilePairing: {
         copyLink: "認証リンクをコピー",
@@ -404,7 +404,7 @@ export default translation<"ja", typeof en>()({
         encryptionCopy: "エンドツーエンドで暗号化されています。{link}",
         howItWorks: "仕組み",
         stepOpen: "スマートフォンで Happy を開きます。",
-        stepPress: "{button}をタップします。",
+        stepPress: "「{button}」をタップします。",
         scanQrCode: "QR コードをスキャン",
         stepScan: "{fromHappy}、下のコードをスキャンします。",
         fromHappy: "Happy から",
@@ -1044,7 +1044,8 @@ export default translation<"ja", typeof en>()({
         failedDetail: "ペアリングが完了前に停止しました。",
         failedTitle: "ペアリングに失敗しました",
         compareLabel: "スマートフォンの絵文字と比べる",
-        tapMatch: "一致する場合は、スマートフォンで「絵文字が一致」をタップしてください。",
+        tapMatch:
+            "4つの絵文字が順番も含めてすべて一致する場合のみ、スマートフォンで承認してください。",
         sameEmoji: "スマートフォンに同じ4つの絵文字が同じ順番で表示されていますか？",
         waitingForPhone: "スマートフォンでの確認を待っています…",
         thisComputer: "このコンピュータ",

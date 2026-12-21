@@ -856,8 +856,10 @@ export default translation<"ru", typeof en>()({
         backToInvites: "Назад к приглашениям",
         inviteInto: "Пригласить в",
         revokeTitle: "Отозвать это приглашение?",
-        theLink: "Ссылка",
-        revokeNote: "{subject} перестанет действовать. Позже можно пригласить снова.",
+        revokeEmailNote:
+            "Приглашение для {email} перестанет действовать. Позже можно будет отправить новое приглашение.",
+        revokeLinkNote:
+            "Эта ссылка-приглашение перестанет действовать. Позже можно будет создать новую ссылку.",
         emailToInvite: "Адрес электронной почты для приглашения",
         emailPlaceholder: "name@example.com",
         sendInvite: "Отправить приглашение",

@@ -68,7 +68,7 @@ export default source({
         directTitle: "Direct connection",
         unavailableTitle: "Happy Agent unavailable",
         heading: "Connect a phone",
-        scanHint: "On your phone, tap Connect › Local Happy, then scan this code.",
+        scanHint: "In Happy on your phone, tap “{button}” and scan this code.",
     },
     mobilePairing: {
         copyLink: "Copy auth link",
@@ -1006,7 +1006,7 @@ export default source({
         failedDetail: "The pairing stopped before it finished.",
         failedTitle: "Pairing failed",
         compareLabel: "Compare the emoji with your phone",
-        tapMatch: "If they match, tap Emoji match on your phone.",
+        tapMatch: "Confirm on your phone only if all four emoji match in the same order.",
         sameEmoji: "Does your phone show the same four emoji, in this order?",
         waitingForPhone: "Waiting for the phone to confirm…",
         thisComputer: "This computer",

@@ -853,9 +853,10 @@ export default translation<"fr", typeof en>()({
         backToInvites: "Retour aux invitations",
         inviteInto: "Inviter dans",
         revokeTitle: "Révoquer cette invitation\u00a0?",
-        theLink: "Le lien",
-        revokeNote:
-            "{subject} cesse de fonctionner. Vous pourrez renvoyer une invitation plus tard.",
+        revokeEmailNote:
+            "L’invitation pour {email} ne sera plus valable. Vous pourrez envoyer une nouvelle invitation plus tard.",
+        revokeLinkNote:
+            "Ce lien d’invitation ne sera plus valable. Vous pourrez créer un nouveau lien plus tard.",
         emailToInvite: "Adresse e-mail à inviter",
         emailPlaceholder: "nom@exemple.com",
         sendInvite: "Envoyer l’invitation",
@@ -879,7 +880,7 @@ export default translation<"fr", typeof en>()({
         link: "Lien",
         deliveryDetail: "{delivery} · {detail}",
         resendWaiting: "Son e-mail est parti il y a moins d’une minute",
-        revokeInviteTo: "Révoquer l’invitation envoyée à {email}",
+        revokeInviteTo: "Révoquer l’invitation pour {email}",
         revokeInviteLink: "Révoquer le lien d’invitation",
         leaveServer: "Quitter le serveur",
         leaveTitle: "Quitter @{name}\u00a0?",

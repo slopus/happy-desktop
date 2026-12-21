@@ -242,7 +242,12 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 <MobileLinkCodes
                     code={props.pairingOptions.view}
                     scanned={props.pairingOptions.verifying}
-                    {...(phoneApp ? { steps: pairingSteps() } : {})}
+                    {...(phoneApp
+                        ? {
+                              steps: pairingSteps(),
+                              title: t().onboarding.mobileLinkCodes.scanWithAppLabel,
+                          }
+                        : {})}
                     {...(result ? { result } : {})}
                 />
             ),

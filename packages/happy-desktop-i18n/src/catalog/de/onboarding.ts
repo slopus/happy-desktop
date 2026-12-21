@@ -71,8 +71,7 @@ export default translation<"de", typeof en>()({
         directTitle: "Direktverbindung",
         unavailableTitle: "Happy Agent nicht verfügbar",
         heading: "Telefon verbinden",
-        scanHint:
-            "Tippe auf deinem Telefon auf „Connect › Local Happy“ und scanne dann diesen Code.",
+        scanHint: "Tippe in Happy auf deinem Telefon auf „{button}“ und scanne diesen Code.",
     },
     mobilePairing: {
         copyLink: "Anmeldelink kopieren",
@@ -411,7 +410,7 @@ export default translation<"de", typeof en>()({
         howItWorks: "So funktioniert’s",
         stepOpen: "Öffne Happy auf deinem Telefon.",
         stepPress: "Tippe auf {button}.",
-        scanQrCode: "Scan QR code",
+        scanQrCode: "QR-Code scannen",
         stepScan: "{fromHappy}: Scanne den Code unten.",
         fromHappy: "In Happy",
         skip: "Mobile Einrichtung überspringen",
@@ -1062,7 +1061,8 @@ export default translation<"de", typeof en>()({
         failedDetail: "Die Kopplung wurde vor dem Abschluss abgebrochen.",
         failedTitle: "Kopplung fehlgeschlagen",
         compareLabel: "Vergleiche die Emojis mit deinem Telefon",
-        tapMatch: "Wenn sie übereinstimmen, tippe auf deinem Telefon auf „Emoji match“.",
+        tapMatch:
+            "Bestätige auf deinem Telefon nur, wenn alle vier Emojis in derselben Reihenfolge übereinstimmen.",
         sameEmoji: "Zeigt dein Telefon dieselben vier Emojis in dieser Reihenfolge?",
         waitingForPhone: "Warten auf die Bestätigung des Telefons…",
         thisComputer: "Dieser Computer",
