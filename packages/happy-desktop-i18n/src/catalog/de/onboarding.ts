@@ -627,6 +627,7 @@ export default translation<"de", typeof en>()({
         signedInToCloud: "Bei Happy Cloud angemeldet",
         serverPrivate: "Privat · nur du",
         serverNeedsOnboarding: "Einrichtung ausstehend",
+        serverOnboardingTitle: "Neuer Server",
         openNamed: "{server} öffnen",
         joinNamed: "{server} beitreten",
         continueNamed: "{server} weiter einrichten",
