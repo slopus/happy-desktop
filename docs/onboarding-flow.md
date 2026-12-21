@@ -28,6 +28,11 @@ in the background. `complete` ends the walk even if a step was pinned. It also
 applies to a regular sign-in after setup finishes elsewhere. A fresh server
 answer can bring back required work after a role change.
 
+While the server's onboarding chat is open (`chat.status`), a QR target follows
+the chat instead: the walk goes to whichever step the chat's card offers,
+optional ones included, and never sends Complete, which the chat does. The
+rules above apply once the chat is completed.
+
 When present, the opaque `sessionBinding` travels in the request body of Skip
 and Complete. Token refresh preserves it. A replacement sign-in changes it
 even on the same server. Desktop rechecks it when the host reports a sign-in

@@ -580,6 +580,7 @@ export function happyAgentOnboardingStoreCreate(
                     ? happyAgentOnboardingGatesComputerFirst(gates)
                     : gates,
             ...happyAgentOnboardingSummaryRead(state),
+            chatOpen: state.chat?.status === "open",
         });
         if (walk.handoff !== "submitted") {
             clearTimeout(handoffRetry);

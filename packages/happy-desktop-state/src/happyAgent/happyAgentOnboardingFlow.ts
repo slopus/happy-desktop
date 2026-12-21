@@ -21,6 +21,8 @@ export type OnboardingEvent =
           finished?: boolean;
           owners?: readonly string[];
           desktopHandoff?: HappyAgentOnboardingDesktopHandoff;
+          /** The onboarding chat is open: its cards ask for the steps, and it completes setup. */
+          chatOpen?: boolean;
           /** A kept answer may draw a step but cannot authorize a write. */
           cached?: boolean;
           /** First fresh answer after a failed completion's backoff. */
@@ -36,8 +38,12 @@ export interface OnboardingFlow {
     readonly screen: Screen;
     readonly top: Top;
     readonly answer?: Extract<OnboardingEvent, { type: "read" }>;
-    /** Who owes completion on a QR target, then whether it was sent or confirmed. */
-    readonly handoff?: "phone" | "desktop" | "submitted" | "complete";
+    /**
+     * Who owes completion on a QR target, then whether it was sent or
+     * confirmed. `chat` while the onboarding chat is open: it asks for any
+     * step, not only blockers, and completes setup itself.
+     */
+    readonly handoff?: "chat" | "phone" | "desktop" | "submitted" | "complete";
     readonly pinned?: string;
     readonly passed: ReadonlySet<string>;
     readonly joined: boolean;
@@ -65,7 +71,7 @@ function requiredBlocker(gate: HappyAgentOnboardingGate): boolean {
 
 export function plan({ answer, pinned, passed, handoff }: OnboardingFlow) {
     const gates = answer?.gates ?? [];
-    if (handoff) {
+    if (handoff && handoff !== "chat") {
         // Keep the whole answer for observers, but never replay the phone's
         // walk. An AI sign-in unlocks Continue on the step already on screen.
         const steps =
@@ -173,6 +179,16 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
             return settle({ ...flow, top: event.top });
         case "read": {
             const state = event.desktopHandoff?.state;
+            if (
+                event.chatOpen &&
+                (state === "desktop" || state === "paired" || state === "complete")
+            )
+                return settle({
+                    ...flow,
+                    answer: event,
+                    handoff: "chat",
+                    pinned: !flow.handoff || flow.handoff === "chat" ? pinned : undefined,
+                });
             if (state === "complete") {
                 return {
                     flow: {
@@ -202,7 +218,9 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
             // Ownership can move to the paired desktop if a new blocker
             // appears. Never inherit a pin or an obligation from disk.
             const previous =
-                flow.answer?.cached || flow.handoff === "complete" ? undefined : flow.handoff;
+                flow.answer?.cached || flow.handoff === "complete" || flow.handoff === "chat"
+                    ? undefined
+                    : flow.handoff;
             let handoff = previous ?? "phone";
             if (
                 event.retry ||
@@ -227,11 +245,17 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
             );
         case "offered": {
             // The chat's agent offers steps in its own order, and a card only
-            // works on the step the walk is on: the walk follows the card.
-            if (screen.kind !== "walking" || flow.handoff || pinned === event.gate) return { flow };
+            // works on the step the walk is on: the walk follows the card. On a
+            // QR target it also comes back for a card once it had no step left.
+            const chat = flow.handoff === "chat";
+            if (flow.handoff && !chat) return { flow };
+            const follows =
+                screen.kind === "walking" ||
+                (chat && screen.kind === "away" && flow.top !== "other");
+            if (!follows || pinned === event.gate) return { flow };
             const gate = flow.answer?.gates?.find((gate) => gate.id === event.gate);
             if (!gate || !happyAgentOnboardingGateShown(gate)) return { flow };
-            return { flow: { ...flow, pinned: gate.id } };
+            return { flow: { ...flow, screen: { kind: "walking" }, pinned: gate.id } };
         }
         case "exit": {
             // Closing never leaves the server: the reader stays on it, and
