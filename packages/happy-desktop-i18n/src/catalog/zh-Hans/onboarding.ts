@@ -875,7 +875,7 @@ export default translation<"zh-Hans", typeof en>()({
         otherTools: "其他工具",
         codeHosts: "代码托管平台",
         waitingPhone: "正在等待你的手机…",
-        scanPhone: "用手机相机扫描二维码。你登录后会自动继续。",
+        scanPhone: "用手机相机扫描二维码。手机上的 Happy 开启通知后会自动继续。",
         profileLabel: "你的名字和照片",
         profileDetail: "你可以稍后更改。",
         profileOpen: "添加你的名字",

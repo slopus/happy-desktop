@@ -876,7 +876,7 @@ export default translation<"zh-Hant", typeof en>()({
         otherTools: "其他工具",
         codeHosts: "程式碼代管平台",
         waitingPhone: "正在等待你的手機…",
-        scanPhone: "用手機相機掃描 QR 碼。你登入後會自動繼續。",
+        scanPhone: "用手機相機掃描 QR 碼。手機上的 Happy 開啟通知後會自動繼續。",
         profileLabel: "你的名字和照片",
         profileDetail: "你可以稍後變更。",
         profileOpen: "加入你的名字",

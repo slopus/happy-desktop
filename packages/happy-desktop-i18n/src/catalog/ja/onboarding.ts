@@ -922,8 +922,7 @@ export default translation<"ja", typeof en>()({
         otherTools: "ほかのツール",
         codeHosts: "コードホスティング",
         waitingPhone: "スマートフォンを待っています…",
-        scanPhone:
-            "スマートフォンのカメラでコードをスキャンしてください。サインインすると次に進みます。",
+        scanPhone: "スマートフォンのカメラでコードをスキャンしてください。そこでHappyの通知がオンになると次に進みます。",
         profileLabel: "名前と写真",
         profileDetail: "後で変更できます。",
         profileOpen: "名前を追加",

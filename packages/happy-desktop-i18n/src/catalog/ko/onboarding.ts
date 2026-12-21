@@ -895,7 +895,7 @@ export default translation<"ko", typeof en>()({
         otherTools: "기타 도구",
         codeHosts: "코드 호스팅",
         waitingPhone: "휴대폰을 기다리는 중…",
-        scanPhone: "휴대폰 카메라로 코드를 스캔하세요. 로그인하면 다음으로 넘어가요.",
+        scanPhone: "휴대폰 카메라로 코드를 스캔하세요. 휴대폰의 Happy에서 알림을 켜면 다음으로 넘어가요.",
         profileLabel: "이름과 사진",
         profileDetail: "나중에 바꿀 수 있어요.",
         profileOpen: "이름 추가",

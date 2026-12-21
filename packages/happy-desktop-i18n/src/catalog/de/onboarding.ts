@@ -937,7 +937,7 @@ export default translation<"de", typeof en>()({
         codeHosts: "Code-Hosts",
         waitingPhone: "Warten auf dein Telefon…",
         scanPhone:
-            "Scanne den Code mit der Kamera deines Telefons. Sobald du angemeldet bist, geht es automatisch weiter.",
+            "Scanne den Code mit der Kamera deines Telefons. Sobald Happy dort Mitteilungen senden darf, geht es automatisch weiter.",
         profileLabel: "Dein Name und Foto",
         profileDetail: "Du kannst sie später ändern.",
         profileOpen: "Namen hinzufügen",
