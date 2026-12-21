@@ -135,6 +135,8 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         { readonly invite: FakeHappyCloudAccountInvite; status: InviteStatus; used: number }
     >();
 
+    /** The server each create's idempotency key made, by its creator and the key. */
+    const keyed = new Map<string, string>();
     /** Each open or completed onboarding chat, by its server's ID. */
     const chats = new Map<
         string,
@@ -293,13 +295,17 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                     .map(serverView),
             });
         if (method === "POST" && path === "/v1/servers" && body.onboarding_chat === true) {
+            const key = body.idempotency_key;
+            if (typeof key !== "string" || !/^[\w-]{16,128}$/u.test(key))
+                return Response.json({ code: "invalid", error: "invalid" }, { status: 400 });
+            // The same key again: the server it made, while the caller is its member.
+            const made = keyed.get(`${email}\n${key}`);
+            if (made !== undefined && membersOf(made).has(email))
+                return Response.json({ server: serverView(servers.get(made)!) });
             if (!fake.onboardingChat)
                 return Response.json({ error: "unavailable" }, { status: 409 });
-            const open = [...chats].find(
-                ([, chat]) => chat.creator === email && chat.status !== "completed",
-            );
-            if (open) return Response.json({ server: serverView(servers.get(open[0])!) });
             const id = `chat-${String(chats.size + 1)}`;
+            keyed.set(`${email}\n${key}`, id);
             const server = { id, name: `new-${"a".repeat(25)}${String(chats.size + 2)}` };
             servers.set(id, server);
             membersOf(id).add(email);

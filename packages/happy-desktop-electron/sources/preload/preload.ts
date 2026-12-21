@@ -110,8 +110,8 @@ const bridge: HappyDesktopBridge = {
                   ) => ipcRenderer.invoke(desktopIpc.happyCloudOnboardingChatCall, call),
                   availability: (name: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudAvailability, name),
-                  serverCreate: (name: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudServerCreate, name),
+                  serverCreate: (name: string, idempotencyKey: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudServerCreate, name, idempotencyKey),
                   serverJoin: (name: string, code: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudServerJoin, name, code),
                   serverConnect: (serverId: string) =>

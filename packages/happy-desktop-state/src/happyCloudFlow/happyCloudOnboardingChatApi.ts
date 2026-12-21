@@ -197,7 +197,14 @@ export type HappyCloudOnboardingChatContent =
  * `/v1/servers/{serverId}/onboarding-chat`.
  */
 export type HappyCloudOnboardingChatCall =
-    | { readonly kind: "create" }
+    | {
+          readonly kind: "create";
+          /**
+           * One create the person asked for: the same key on every attempt of
+           * it, so the account API answers a repeat with the server it made.
+           */
+          readonly idempotencyKey: string;
+      }
     | {
           readonly kind: "read";
           readonly serverId: string;
@@ -593,15 +600,18 @@ const callSafe = (
 ): Promise<HappyCloudOnboardingChatReply> => host.call(call).catch(callRefused);
 
 /**
- * `POST /v1/servers {onboarding_chat: true}`: a server with a temporary name
- * whose chat is open, or the caller's own open one. `refused` when the chat
- * is off or the account may not create another server.
+ * `POST /v1/servers {onboarding_chat: true, idempotency_key}`: a server with a
+ * temporary name whose chat is open; a repeat of `idempotencyKey` answers the
+ * server it made. `refused` when the chat is off or the account may not
+ * create another server.
  */
 export async function happyCloudOnboardingChatCreate(
     host: HappyCloudOnboardingChatHost,
+    idempotencyKey: string,
 ): Promise<Result<HappyCloudOnboardingChatServer>> {
     const fallback = t().desktop.cloud.createFailed;
-    return replied(await callSafe(host, { kind: "create" }), fallback, (status, body) => {
+    const call = { kind: "create", idempotencyKey } as const;
+    return replied(await callSafe(host, call), fallback, (status, body) => {
         if (status === 200 || status === 201) return found(serverRead(objectOf(body)?.server));
         if (status === 409) return refusal({ kind: "refused", message: errorOf(body) ?? "" });
         return undefined;

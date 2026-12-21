@@ -35,6 +35,7 @@ import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
 import {
     HAPPY_CLOUD_ONBOARDING_CHAT_INVALID,
     happyCloudCreate,
+    happyCloudIdempotencyKeyValid,
     happyCloudOnboardingChatCallRead,
 } from "./happyCloud";
 import { happyCloudOnboardingContextHeader } from "./happyCloudOnboardingContext";
@@ -2539,10 +2540,15 @@ void app
                 desktopDaemonSenderRequire(event.sender);
                 return cloud.availability(name(value));
             });
-            ipcMain.handle(desktopIpc.happyCloudServerCreate, (event, value: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
-                return cloud.serverCreate(name(value));
-            });
+            ipcMain.handle(
+                desktopIpc.happyCloudServerCreate,
+                (event, value: unknown, idempotencyKey: unknown) => {
+                    desktopDaemonSenderRequire(event.sender);
+                    if (!happyCloudIdempotencyKeyValid(idempotencyKey))
+                        throw new Error("Happy asked to create a server with an invalid key.");
+                    return cloud.serverCreate(name(value), idempotencyKey);
+                },
+            );
             ipcMain.handle(
                 desktopIpc.happyCloudServerJoin,
                 (event, value: unknown, code: unknown) => {

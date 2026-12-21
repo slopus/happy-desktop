@@ -51,7 +51,14 @@ export interface HappyCloud {
         call: DesktopHappyCloudOnboardingChatCall,
     ): Promise<DesktopServerSignInResult<{ readonly status: number; readonly body: unknown }>>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
-    serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
+    /**
+     * `POST /v1/servers {name, idempotency_key}`. Every attempt of one create
+     * the person asked for sends the same key; a repeat answers the server it made.
+     */
+    serverCreate(
+        name: string,
+        idempotencyKey: string,
+    ): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     /**
      * Has the account API issue tokens for a server the account belongs to,
@@ -524,7 +531,7 @@ export function happyCloudCreate(input: {
                         return {
                             method: "POST",
                             path: "v1/servers",
-                            body: { onboarding_chat: true },
+                            body: { onboarding_chat: true, idempotency_key: call.idempotencyKey },
                             timeoutMs: CHAT_TIMEOUT_MS,
                         };
                     case "read": {
@@ -629,10 +636,12 @@ export function happyCloudCreate(input: {
                 ),
             );
         },
-        async serverCreate(name) {
+        async serverCreate(name, idempotencyKey) {
+            const body = { name, idempotency_key: idempotencyKey };
             return result(
-                await accountsCall("POST", "v1/servers", { name }, (status, json) =>
-                    status === 201
+                await accountsCall("POST", "v1/servers", body, (status, json) =>
+                    // 201 made it; 200 is the server this key, or this name, made before.
+                    status === 201 || status === 200
                         ? (serverSeen(json.server, seen) ??
                           failure(json, "The server couldn't be created."))
                         : failure(
@@ -1049,6 +1058,14 @@ function identityTokenForApp(token: string): boolean {
 export const HAPPY_CLOUD_ONBOARDING_CHAT_INVALID = "invalid_request";
 
 /**
+ * A create's idempotency key as the account API takes it: 16 to 128 of
+ * `[A-Za-z0-9_-]`. The window sends a UUID v4.
+ */
+export function happyCloudIdempotencyKeyValid(value: unknown): value is string {
+    return typeof value === "string" && /^[\w-]{16,128}$/u.test(value);
+}
+
+/**
  * An onboarding chat call as the window sent it, checked before anything is
  * asked of the account API, or why it was refused. The server's ID is a
  * plain ID; the agent's message IDs, the cursor and option IDs are the
@@ -1090,7 +1107,9 @@ function callRead(value: unknown): DesktopHappyCloudOnboardingChatCall {
     const after = call.after === undefined ? {} : { after: token(call.after) };
     switch (call.kind) {
         case "create":
-            return { kind: "create" };
+            if (!happyCloudIdempotencyKeyValid(call.idempotencyKey))
+                throw new Error("Happy asked to create a server with an invalid key.");
+            return { kind: "create", idempotencyKey: call.idempotencyKey };
         case "read": {
             const wait = typeof call.wait === "number" ? Math.trunc(call.wait) : NaN;
             if (!(wait >= 0 && wait <= 25))

@@ -228,7 +228,15 @@ export interface DesktopHappyCloud {
      */
     youtubeEmbedOrigin?(): Promise<string>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
-    serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
+    /**
+     * Creates a server named `name`. `idempotencyKey` is one create the
+     * person asked for, the same on every attempt of it; a repeat answers
+     * the server it made.
+     */
+    serverCreate(
+        name: string,
+        idempotencyKey: string,
+    ): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     /**
      * Signs in to a server the account was seen to belong to, by its ID, with
