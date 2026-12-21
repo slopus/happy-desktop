@@ -621,6 +621,10 @@ export function happyAgentOnboardingStoreCreate(
             offered: !!current && (!walk.later || steps.blocked),
             owners: walk.answer.owners ?? [],
             ...(gate ? { current: gate, stance: happyAgentOnboardingGateStance(gate) } : {}),
+            ...(gate?.blocking &&
+            step(walk, { type: "leave", gate: gate.id }).flow.pinned === gate.id
+                ? { skipUnavailable: true as const }
+                : {}),
             ...(!walk.handoff && options.creator?.() ? { creator: true } : {}),
             pending: gatePending,
             error: gateError?.gate === gate?.id ? gateError?.message : undefined,
@@ -1234,6 +1238,7 @@ export function happyAgentOnboardingStoreCreate(
         });
     }
     function gateSkip(gateId: string) {
+        if (snapshot.flow?.current?.id === gateId && snapshot.flow.skipUnavailable) return;
         const gate = snapshot.flow?.gates.find((gate) => gate.id === gateId);
         if (gatePending || signInRequired || walk.answer?.cached || !controller || !gate) return;
         // Leaves the step on screen once the server has (or has not) recorded it.

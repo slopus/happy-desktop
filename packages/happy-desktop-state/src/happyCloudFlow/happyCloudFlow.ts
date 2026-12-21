@@ -21,7 +21,8 @@ export type HappyCloudFlowProblem = "taken" | "refused" | "failed";
 type AtServer = { readonly home: HappyCloudFlowHome | undefined; readonly server: string };
 
 export type HappyCloudFlowScreen =
-    | { readonly kind: "closed" | "signedOut" | "loadFailed" }
+    | { readonly kind: "closed" | "signedOut" }
+    | { readonly kind: "loadFailed"; readonly retryChat?: HappyCloudFlowHome }
     | { readonly kind: "loading"; readonly ticket: number }
     | {
           readonly kind: "list";
@@ -49,6 +50,7 @@ export type HappyCloudFlowScreen =
 
 export type HappyCloudFlowResult =
     | { readonly type: "home"; readonly home: HappyCloudFlowHome }
+    | { readonly type: "chatUnconfirmed" }
     | { readonly type: "created"; readonly server: string }
     | { readonly type: "rejected"; readonly problem: HappyCloudFlowProblem }
     | {
@@ -220,7 +222,13 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
                     return leave(screen.home);
             }
         case "retry":
-            if (screen.kind === "loadFailed") return load();
+            if (screen.kind === "loadFailed") {
+                if (!screen.retryChat) return load();
+                return issue(
+                    { kind: "creatingChat", home: screen.retryChat, ticket },
+                    { type: "createChat", ticket },
+                );
+            }
             return screen.kind === "failed" ? connect(screen.home, screen.server) : stay;
         case "serverTapped":
             if (screen.kind !== "list" || !screen.home.servers.includes(event.server)) return stay;
@@ -301,9 +309,11 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
             const problem = result.type === "rejected" ? result.problem : "failed";
             return go({ kind: "naming", home, problem });
         }
-        // Refused, or not answered: the name form, as without the chat.
+        // A definitive refusal can fall back to the name form. A lost answer may have created a server.
         case "creatingChat": {
             const { home } = screen;
+            if (result.type === "chatUnconfirmed")
+                return go({ kind: "loadFailed", retryChat: home });
             if (result.type === "created")
                 return go({
                     kind: "chatting",

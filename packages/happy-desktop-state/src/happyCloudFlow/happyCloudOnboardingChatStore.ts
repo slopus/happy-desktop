@@ -249,8 +249,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     let work: AbortController | undefined;
     // The work under way is a read of the chat.
     let reading = false;
-    // A read the API refused for good: nothing is read again.
+    // A refused read pauses polling until the person retries.
     let readRefused = false;
+    let retryRead = false;
     // The input an answer on its way hid, and whether text was open, for when it is refused.
     let lastInput: HappyCloudOnboardingChatInput = { kind: "none" };
     let lastTextOpen = false;
@@ -523,7 +524,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
 
     const readStep = async (live: () => boolean): Promise<Step> => {
         // The first read starts the chat and answers at once.
-        const wait = snapshot.loaded ? HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX : 0;
+        const wait = snapshot.loaded && !retryRead ? HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX : 0;
         const read = await happyCloudOnboardingChatRead(host, serverId, cursor, wait);
         if (!live()) return "done";
         if (!read.ok) {
@@ -532,9 +533,19 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             if (problem && "failed" in problem) return problem;
             // Do not repeat a refused read without an explicit retry.
             readRefused = true;
-            set({ ...snapshot, error: { message: problem?.refused ?? "", retry: true } });
+            refusedStep = undefined;
+            // Keep the transcript and draft, but stale controls must not replace Retry.
+            set({
+                ...snapshot,
+                input: { kind: "none" },
+                awaiting: null,
+                textOpen: false,
+                typing: false,
+                error: { message: problem?.refused ?? "", retry: true },
+            });
             return "done";
         }
+        retryRead = false;
         set(reconciled(read.value));
         if (read.value.status === "completed") {
             finish(read.value.server);
@@ -746,6 +757,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         answerRetry() {
             if (readRefused && !over()) {
                 readRefused = false;
+                retryRead = true;
                 const { error: _error, ...rest } = snapshot;
                 set(rest);
                 go();
@@ -797,7 +809,14 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             );
         },
         completeTap() {
-            if (snapshot.status !== "completable" || pending || snapshot.completing || over())
+            if (
+                readRefused ||
+                retryRead ||
+                snapshot.status !== "completable" ||
+                pending ||
+                snapshot.completing ||
+                over()
+            )
                 return;
             set({ ...settled(), completing: true });
             if (present) run(completeStep);

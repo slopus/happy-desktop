@@ -339,8 +339,7 @@ function useAppCloudOnboardingStep(
         disabled: !done,
         onSelect: () => store.gateContinue(gate.id),
     };
-    // Every step may be skipped, whatever it requires, so Skip is decided by
-    // nothing that can change while the step is on screen.
+    // A blocker can be deferred only while the walk has somewhere else to go.
     const skip = { disabled: flow.pending !== undefined, onSelect: () => store.gateSkip(gate.id) };
     const open = (url: string) =>
         props.onExternalOpen ? props.onExternalOpen(url) : window.open(url, "_blank", "noopener");
@@ -734,7 +733,7 @@ function useAppCloudOnboardingStep(
     const screen: Pick<
         CloudOnboardingScreenProps,
         "view" | "action" | "skip" | "footnote" | "alternative"
-    > = { ...page, skip };
+    > = { ...page, ...(flow.skipUnavailable ? {} : { skip }) };
     const dialogs = (
         <>
             {tools

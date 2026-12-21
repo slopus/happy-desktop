@@ -478,6 +478,8 @@ export interface HappyAgentOnboardingFlow {
      * with that step.
      */
     readonly creator?: true;
+    /** Passing this blocking gate would put the reader straight back on it. */
+    readonly skipUnavailable?: true;
     /** The gate whose skip, rename or continue the server has not answered yet. */
     readonly pending?: string;
     /** Why the last action on the current gate was refused. */

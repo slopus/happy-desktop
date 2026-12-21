@@ -371,6 +371,9 @@ export function desktopCloudConnectStoreCreate(input: {
     let said: string | undefined;
     let networkUnsubscribe: (() => void) | undefined;
     let form: NameForm | undefined;
+    // A timeout ends a screen's wait, not necessarily the server's create.
+    let namedAttempt: { name: string; key: string } | undefined;
+    let chatAttempt: string | undefined;
     let made: { readonly server: string; picture?: HappyAgentAvatarImage } | undefined;
     let drawnAs: "form" | "row" | "reservation" | "device" | "chat" = "row";
     // What the accounts service said of each server, by handle, and their pictures by ID.
@@ -740,7 +743,8 @@ export function desktopCloudConnectStoreCreate(input: {
      * server the first attempt made, if it made one.
      */
     const serverMake = async (name: string): Promise<Answer> => {
-        const idempotencyKey = crypto.randomUUID();
+        if (namedAttempt?.name !== name) namedAttempt = { name, key: crypto.randomUUID() };
+        const idempotencyKey = namedAttempt.key;
         await signedOut;
         const startedAt = now();
         const attempt = () =>
@@ -790,7 +794,7 @@ export function desktopCloudConnectStoreCreate(input: {
      * for once more with the same key, so it never makes a second server.
      */
     const chatMake = async (): Promise<Answer> => {
-        const idempotencyKey = crypto.randomUUID();
+        const idempotencyKey = (chatAttempt ??= crypto.randomUUID());
         await signedOut;
         if (!chatHost) return { result: { type: "rejected", problem: "refused" } };
         let answer = await happyCloudOnboardingChatCreate(chatHost, idempotencyKey);
@@ -1032,7 +1036,11 @@ export function desktopCloudConnectStoreCreate(input: {
             if (!waiting) return;
             waiting = false;
             clearTimeout(timer);
-            send({ type: "answer", ticket, result: answered.result }, answered);
+            const result =
+                flow.screen.kind === "creatingChat" && answered.result.type === "failed"
+                    ? { type: "chatUnconfirmed" as const }
+                    : answered.result;
+            send({ type: "answer", ticket, result }, answered);
         };
         const timer = setTimeout(
             () =>
@@ -1154,6 +1162,13 @@ export function desktopCloudConnectStoreCreate(input: {
         expired: boolean,
         words: string | undefined,
     ): void => {
+        if (after.kind !== "creatingChat" && !(after.kind === "loadFailed" && after.retryChat))
+            chatAttempt = undefined;
+        if (
+            after.kind !== "creating" &&
+            (after.kind !== "naming" || (after.problem !== undefined && after.problem !== "failed"))
+        )
+            namedAttempt = undefined;
         if ((before.kind === "signedOut") !== (after.kind === "signedOut")) signInReset();
         if (after.kind === "signedOut" && before.kind !== "signedOut") {
             surface = expired && accountSeen ? "sign_in_again" : opened;
