@@ -37,6 +37,7 @@ import {
     happyCloudCreate,
     happyCloudOnboardingChatCallRead,
 } from "./happyCloud";
+import { happyCloudOnboardingContextHeader } from "./happyCloudOnboardingContext";
 import { happyCloudDeviceCreate, happyCloudInstallIdRead } from "./happyCloudDevice";
 import { happyCloudDeviceSignInCreate } from "./happyCloudDeviceSignIn";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
@@ -540,6 +541,11 @@ const happyCloud = happyCloudCreate({
     },
     fetch: cloudDevice.fetch,
     sessions: () => serverSessions,
+    onboardingContext: (appLanguage) =>
+        happyCloudOnboardingContextHeader({
+            appVersion: cloudDevice.appVersion,
+            ...(appLanguage === undefined ? {} : { appLanguage }),
+        }),
     vault: happyCloudVaultCreate({
         path: join(app.getPath("userData"), "happy-cloud-sessions.bin"),
         cipher: safeStorage,

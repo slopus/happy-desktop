@@ -14,7 +14,7 @@ const DEVICE_READ_TIMEOUT_MS = 1_000;
 const ACCOUNT_ORIGIN = new URL(HAPPY_CLOUD_API_URL).origin;
 
 /** A bounded, visible label with no control, zero-width or text-direction characters. */
-function label(value: string, limit: number): string {
+export function happyCloudLabel(value: string, limit: number): string {
     const visible = value
         .normalize("NFC")
         .replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu, " ")
@@ -86,15 +86,32 @@ export function happyCloudInstallIdRead(path: string): string {
 const PLACEHOLDER =
     /^(?:unknown|default string|not specified|system product name|to be filled by o\.e\.m\.)$/iu;
 
-async function deviceHeader(appVersion: string, installId: string | undefined): Promise<string> {
-    const [product, version] = await Promise.all([
+let hardware: Promise<{ readonly model: string; readonly osVersion: string }> | undefined;
+
+/**
+ * The product model and system version, read once per run and shared by every
+ * caller. `model` is empty when the computer names no real product.
+ */
+export function happyCloudHardwareRead(): Promise<{
+    readonly model: string;
+    readonly osVersion: string;
+}> {
+    return (hardware ??= Promise.all([
         hardwareModel().catch(() => ""),
         systemVersion().catch(() => ""),
-    ]);
-    let model = label(product, 100);
-    if (!model || PLACEHOLDER.test(model) || model.includes("\uFFFD"))
-        model = label(`${machine()} ${cpus()[0]?.model || "CPU"}`, 100);
-    const osVersion = label(version, 64) || label(release(), 64);
+    ]).then(([product, version]) => {
+        const model = happyCloudLabel(product, 100);
+        return {
+            model: !model || PLACEHOLDER.test(model) || model.includes("\uFFFD") ? "" : model,
+            osVersion: happyCloudLabel(version, 64),
+        };
+    }));
+}
+
+async function deviceHeader(appVersion: string, installId: string | undefined): Promise<string> {
+    const read = await happyCloudHardwareRead();
+    const model = read.model || happyCloudLabel(`${machine()} ${cpus()[0]?.model || "CPU"}`, 100);
+    const osVersion = read.osVersion || happyCloudLabel(release(), 64);
     return Buffer.from(
         JSON.stringify({
             deviceKind: "desktop",
@@ -114,7 +131,7 @@ export function happyCloudDeviceCreate(
     send: typeof globalThis.fetch,
     installId?: string,
 ) {
-    const appVersion = label(version, 40);
+    const appVersion = happyCloudLabel(version, 40);
     let header: Promise<string> | undefined;
     const fetch: typeof globalThis.fetch = async (input, init) => {
         if (!appVersion || init?.method !== "POST" || input instanceof Request)

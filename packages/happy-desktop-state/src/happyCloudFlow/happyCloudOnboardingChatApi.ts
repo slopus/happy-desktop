@@ -1,4 +1,4 @@
-import { t } from "happy-desktop-i18n";
+import { localeCurrent, t } from "happy-desktop-i18n";
 import { happyCloudOnboardingChatYoutubeRead } from "./happyCloudOnboardingChatYoutube.js";
 /*
  * Happy Cloud's onboarding chat, as the account API serves it: the one typed
@@ -204,6 +204,8 @@ export type HappyCloudOnboardingChatCall =
           readonly after?: string;
           /** Seconds to long-poll, 0..25. */
           readonly wait: number;
+          /** The window's language (BCP 47), for the chat's agent. */
+          readonly appLanguage?: string;
       }
     | {
           readonly kind: "message";
@@ -618,6 +620,7 @@ export async function happyCloudOnboardingChatRead(
         serverId,
         wait: Math.max(0, Math.min(HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX, Math.round(wait))),
         ...(after === undefined ? {} : { after }),
+        appLanguage: localeCurrent(),
     } as const;
     return replied(await callSafe(host, call), t().desktop.cloudChat.readFailed, (status, body) =>
         status === 200 ? found(happyCloudOnboardingChatReadParse(body)) : undefined,

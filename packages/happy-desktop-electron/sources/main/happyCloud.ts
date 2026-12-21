@@ -159,6 +159,12 @@ export function happyCloudCreate(input: {
     readonly sessions: () => ServerSessions;
     /** Where the servers' sign-ins are kept across restarts, when this computer can. */
     readonly vault?: HappyCloudVault;
+    /**
+     * `Happy-Onboarding-Context` for each onboarding chat `read`: what this
+     * computer says about the person's language and device, in the window's
+     * `appLanguage`. Undefined sends no header.
+     */
+    readonly onboardingContext?: (appLanguage: string | undefined) => Promise<string | undefined>;
 }): HappyCloud {
     let names = listRead(input.listPath);
     /** Each listed server's picture address, from the last list; only the account API's origin. */
@@ -175,6 +181,7 @@ export function happyCloudCreate(input: {
         timeoutMs?: number,
         /** `bytes`: an answer that went through is read as a picture's type and bytes, not JSON. */
         as: "json" | "bytes" = "json",
+        headers: Readonly<Record<string, string>> = {},
     ): Promise<T | Failure> => {
         const sessions = input.sessions();
         const credential = sessions.credential(HAPPY_CLOUD_ACCOUNT_ID);
@@ -185,6 +192,7 @@ export function happyCloudCreate(input: {
             response = await input.fetch(new URL(path, HAPPY_CLOUD_API_URL), {
                 method,
                 headers: {
+                    ...headers,
                     accept: as === "bytes" ? "image/*" : "application/json",
                     authorization: `Bearer ${credential.accessToken}`,
                     ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -509,6 +517,7 @@ export function happyCloudCreate(input: {
                 readonly path: string;
                 readonly body?: unknown;
                 readonly timeoutMs: number;
+                readonly context?: true;
             } => {
                 switch (call.kind) {
                     case "create":
@@ -526,6 +535,7 @@ export function happyCloudCreate(input: {
                             path: `${base(call.serverId)}?${query.toString()}`,
                             // The long poll's own wait, and then some.
                             timeoutMs: call.wait * 1000 + CHAT_TIMEOUT_MS,
+                            context: true,
                         };
                     }
                     case "message":
@@ -551,6 +561,14 @@ export function happyCloudCreate(input: {
                         };
                 }
             })();
+            // What the computer says about the person never holds up or fails the read.
+            const context =
+                request.context && call.kind === "read" && input.onboardingContext
+                    ? await input.onboardingContext(call.appLanguage).catch((error: unknown) => {
+                          console.error("[Happy Cloud] onboarding context unreadable.", error);
+                          return undefined;
+                      })
+                    : undefined;
             const answered = await accountsCall(
                 request.method,
                 request.path,
@@ -561,6 +579,8 @@ export function happyCloudCreate(input: {
                     return { status, body: json as unknown, unreadable: json === UNREADABLE };
                 },
                 request.timeoutMs,
+                "json",
+                context === undefined ? {} : { "Happy-Onboarding-Context": context },
             );
             // Every call that did not go through, for whoever reads this app's
             // output: what it was and how it failed, never a token or what was said.
@@ -1075,7 +1095,20 @@ function callRead(value: unknown): DesktopHappyCloudOnboardingChatCall {
             const wait = typeof call.wait === "number" ? Math.trunc(call.wait) : NaN;
             if (!(wait >= 0 && wait <= 25))
                 throw new Error("Happy asked the onboarding chat to wait too long.");
-            return { kind: "read", serverId: id(call.serverId), wait, ...after };
+            // The window's language, as a BCP 47 tag.
+            const appLanguage =
+                call.appLanguage === undefined
+                    ? {}
+                    : typeof call.appLanguage === "string" &&
+                        /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,6}$/u.test(call.appLanguage) &&
+                        call.appLanguage.length <= 64
+                      ? { appLanguage: call.appLanguage }
+                      : (() => {
+                            throw new Error(
+                                "Happy asked the onboarding chat in an invalid language.",
+                            );
+                        })();
+            return { kind: "read", serverId: id(call.serverId), wait, ...after, ...appLanguage };
         }
         case "message": {
             const content = (call.content ?? {}) as Record<string, unknown>;
