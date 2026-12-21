@@ -209,6 +209,12 @@ export interface HappyCloudOnboardingChatRead {
      * offers it.
      */
     readonly textOpen: boolean;
+    /**
+     * The agent is at work: the typing indicator. While `working`, and while
+     * `waiting` with its turn open on something the person never sees (a step
+     * that changed: consent given, a device present), its card still live.
+     */
+    readonly typing: boolean;
     readonly server: HappyCloudOnboardingChatServer;
     readonly cursor: string;
     /** The face beside the agent's messages; absent where the server assigns none. */
@@ -588,6 +594,7 @@ export function happyCloudOnboardingChatReadParse(
             typeof json.text_open === "boolean"
                 ? json.text_open
                 : asked.kind === "text" || (asked.kind === "options" && asked.text !== undefined),
+        typing: status === "working" || (status === "waiting" && json.typing === true),
         server,
         cursor,
         ...(avatar ? { avatar } : {}),

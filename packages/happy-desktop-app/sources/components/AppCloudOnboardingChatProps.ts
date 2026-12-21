@@ -166,10 +166,7 @@ export function appCloudOnboardingChatProps(
                 : []),
         ],
         // Before the first read the agent is starting; after, it is typing while it works.
-        working:
-            !over &&
-            !chat.error &&
-            (!chat.loaded || chat.status === "working" || pending !== undefined),
+        working: !over && !chat.error && (!chat.loaded || chat.typing || pending !== undefined),
         input:
             chat.input.kind === "options"
                 ? {

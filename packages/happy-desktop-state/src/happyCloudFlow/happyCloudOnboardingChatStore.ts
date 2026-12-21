@@ -55,6 +55,8 @@ export interface HappyCloudOnboardingChatSnapshot {
      * beside options (the server's word). Not while an answer is on its way.
      */
     readonly textOpen: boolean;
+    /** The agent is at work (the server's word): the typing indicator. */
+    readonly typing: boolean;
     /** What is typed into the text field. */
     readonly text: string;
     /**
@@ -257,6 +259,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         input: { kind: "none" },
         awaiting: null,
         textOpen: false,
+        typing: true,
         text: "",
         picked: [],
         media: new Map(),
@@ -362,6 +365,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             server: read.server,
             loaded: true,
             status: read.status,
+            typing: read.typing,
             items: fresh.length === 0 ? snapshot.items : [...snapshot.items, ...fresh],
             // An answer on its way hides the input it answers; a step's card stays, whatever is typed beside it.
             input: pending && read.input.kind !== "step" ? { kind: "none" } : read.input,
