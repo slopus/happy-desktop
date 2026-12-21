@@ -654,7 +654,7 @@ export default translation<"ja", typeof en>()({
         caughtUpDetail: "このHappy Agentからの質問にはすべて回答済みです。",
         answered: "回答済み",
         noQuestions: "質問なし",
-        allAnswered: plural({ other: "{count} 件すべて回答済み" }),
+        allAnswered: plural({ other: "{count}件に回答済み" }),
         waitingCount: plural({ other: "{count} 件待機中" }),
         answeredCount: plural({ other: "{count} 件回答済み" }),
         untitledSession: "無題のセッション",
