@@ -148,10 +148,39 @@ export interface HappyCloudOnboardingChatTheme {
     readonly label: string;
 }
 
+/** The fixed subjects the server puts on a question (`input.topic`), beside its words. */
+const TOPICS = [
+    "space_kind",
+    "team_size",
+    "private_tasks",
+    "work",
+    "website",
+    "ai_account",
+    "theme",
+    "server_name",
+    "assistant_name",
+    "avatar_style",
+    "avatar_pick",
+    "code_host",
+    "heard_from",
+    "other",
+] as const;
+export type HappyCloudOnboardingChatTopic = (typeof TOPICS)[number];
+
+/** What a question is about, as the server says: absent where it says nothing, `other` for a newer subject. */
+function topicRead(value: unknown): { readonly topic?: HappyCloudOnboardingChatTopic } {
+    if (typeof value !== "string" || value === "") return {};
+    return { topic: TOPICS.find((topic) => topic === value) ?? "other" };
+}
+
 /** What may be answered, while the chat is `waiting`; `none` otherwise. */
 export type HappyCloudOnboardingChatInput =
     | { readonly kind: "none" }
-    | { readonly kind: "text"; readonly placeholder: string | null }
+    | {
+          readonly kind: "text";
+          readonly placeholder: string | null;
+          readonly topic?: HappyCloudOnboardingChatTopic;
+      }
     /**
      * Options to tap; with `text`, an answer may be typed instead. `multiple`:
      * one or more are ticked, then sent together.
@@ -161,12 +190,17 @@ export type HappyCloudOnboardingChatInput =
           readonly options: readonly HappyCloudOnboardingChatOption[];
           readonly multiple?: true;
           readonly text?: { readonly placeholder: string | null };
+          readonly topic?: HappyCloudOnboardingChatTopic;
       }
     /**
      * The theme picker: the looks to choose from, in the server's order. The
      * answer is one of them, sent as an option by its ID.
      */
-    | { readonly kind: "theme"; readonly themes: readonly HappyCloudOnboardingChatTheme[] }
+    | {
+          readonly kind: "theme";
+          readonly themes: readonly HappyCloudOnboardingChatTheme[];
+          readonly topic?: HappyCloudOnboardingChatTopic;
+      }
     /**
      * A setup step, by its onboarding gate's ID: its card under the agent's
      * message. The step's own actions finish it; text may still be typed.
@@ -314,6 +348,15 @@ export interface HappyCloudOnboardingChatHost {
     youtubePage?(): Promise<string>;
 }
 
+/**
+ * What a call that did not work met: the HTTP status it was answered with, or
+ * the host's code for one that was never answered.
+ */
+export interface HappyCloudOnboardingChatFault {
+    readonly status?: number;
+    readonly code?: string;
+}
+
 /** Why a call did not do what it asked. */
 export type HappyCloudOnboardingChatProblem =
     /** The account's session is over. */
@@ -329,6 +372,31 @@ export type HappyCloudOnboardingChatProblem =
           readonly cause: "network" | "server";
           readonly message: string;
       };
+
+/** A host for one call, and what that call met where it did not work. */
+export function happyCloudOnboardingChatFaulted(host: HappyCloudOnboardingChatHost): {
+    readonly host: HappyCloudOnboardingChatHost;
+    /** For an answer sent another way than by the host: its reply. */
+    readonly replied: (reply: HappyCloudOnboardingChatReply) => void;
+    fault(): HappyCloudOnboardingChatFault;
+} {
+    let fault: HappyCloudOnboardingChatFault = {};
+    const heard = (reply: HappyCloudOnboardingChatReply): void => {
+        fault = reply.ok ? { status: reply.value.status } : { code: reply.code };
+    };
+    return {
+        host: {
+            ...(host.picks ? { picks: true as const } : {}),
+            async call(call) {
+                const reply = await host.call(call).catch(callRefused);
+                heard(reply);
+                return reply;
+            },
+        },
+        replied: heard,
+        fault: () => fault,
+    };
+}
 
 export type HappyCloudOnboardingChatResult<T> =
     | { readonly ok: true; readonly value: T }
@@ -482,7 +550,11 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
         case "none":
             return { kind: "none" };
         case "text":
-            return { kind: "text", placeholder: stringOf(input.placeholder) ?? null };
+            return {
+                kind: "text",
+                placeholder: stringOf(input.placeholder) ?? null,
+                ...topicRead(input.topic),
+            };
         case "options": {
             if (!Array.isArray(input.options)) return undefined;
             const options = input.options.flatMap((value): HappyCloudOnboardingChatOption[] => {
@@ -500,6 +572,7 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
                 options,
                 ...(input.multiple === true ? { multiple: true as const } : {}),
                 ...(text ? { text: { placeholder: stringOf(text.placeholder) ?? null } } : {}),
+                ...topicRead(input.topic),
             };
         }
         case "step": {
@@ -528,13 +601,21 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
             const themes = listed.filter(
                 (theme, index) => listed.findIndex((other) => other.id === theme.id) === index,
             );
-            return { kind: "theme", themes: themes.length > 0 ? themes : THEMES_DEFAULT };
+            return {
+                kind: "theme",
+                themes: themes.length > 0 ? themes : THEMES_DEFAULT,
+                ...topicRead(input.topic),
+            };
         }
         default:
             // A kind from a newer server than this app: its words still ask
             // something, and text answers it.
             return input && typeof input.kind === "string"
-                ? { kind: "text", placeholder: stringOf(input.placeholder) ?? null }
+                ? {
+                      kind: "text",
+                      placeholder: stringOf(input.placeholder) ?? null,
+                      ...topicRead(input.topic),
+                  }
                 : undefined;
     }
 }
@@ -670,7 +751,11 @@ export async function happyCloudOnboardingChatCreate(
     const call = { kind: "create", idempotencyKey } as const;
     return replied(await callSafe(host, call), fallback, (status, body) => {
         if (status === 200 || status === 201) return found(serverRead(objectOf(body)?.server));
-        if (status === 409) return refusal({ kind: "refused", message: errorOf(body) ?? "" });
+        if (status === 409)
+            return refusal({
+                kind: "refused",
+                message: errorOf(body) ?? "",
+            });
         return undefined;
     });
 }
@@ -780,7 +865,10 @@ export async function happyCloudOnboardingChatComplete(
             if (status === 200) return found(serverRead(objectOf(body)?.server));
             // Not completable: final; anything else is sent again.
             if (status === 409)
-                return refusal({ kind: "refused", message: t().desktop.cloudChat.notReady });
+                return refusal({
+                    kind: "refused",
+                    message: t().desktop.cloudChat.notReady,
+                });
             return undefined;
         },
     );

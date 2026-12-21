@@ -123,6 +123,26 @@ export interface CloudOnboardingChatStepProps {
     readonly alternative?: SetupPageSecondaryAction;
     /** Why the action waits, said in the status line while it does. */
     readonly footnote?: string;
+    /** The dialog the card opens over the chat; without it, the card keeps its own. */
+    readonly form?: CloudOnboardingChatStepForm;
+    /** The browser page of the sign-in the card waits for was opened again. */
+    onSignInReopen?(): void;
+    /** The command for another machine was copied. */
+    onCommandCopy?(): void;
+}
+
+/** A card's own dialog: whether it is open, and what opens and closes it. */
+export interface CloudOnboardingChatStepForm {
+    readonly open: boolean;
+    /** `main`: the card's main button; `other`: the one beside it. */
+    onOpen(opener: "main" | "other"): void;
+    /** `closed`: dismissed; `chosen`: left for what was chosen in it. */
+    onClose(closing: "closed" | "chosen"): void;
+}
+
+function useForm(step: CloudOnboardingChatStepProps): CloudOnboardingChatStepForm {
+    const [open, openSet] = useState(false);
+    return step.form ?? { open, onOpen: () => openSet(true), onClose: () => openSet(false) };
 }
 
 type Kind = CloudOnboardingChatStepKind;
@@ -445,7 +465,7 @@ function ComputerCard(props: {
     readonly settled: Settled | undefined;
 }) {
     const { step, view, settled } = props;
-    const [commandOpen, commandOpenSet] = useState(false);
+    const form = useForm(step);
     const os = view?.hostOs ?? step.hostOs;
     const app = view?.setup === "app";
     const progress = (app ? view.progress : undefined) ?? { kind: "idle" as const };
@@ -508,7 +528,7 @@ function ComputerCard(props: {
     );
     const commandShow = {
         label: step.copy?.primaryLabel ?? words.showCommand,
-        onSelect: () => commandOpenSet(true),
+        onSelect: () => form.onOpen("main"),
     };
     const actions = !view ? (
         <StepCardActions later={laterOf(step)} />
@@ -530,7 +550,7 @@ function ComputerCard(props: {
                           label: words.advanced,
                           disabled: working,
                           onSelect: () => {
-                              commandOpenSet(true);
+                              form.onOpen("other");
                               view.onRemote?.();
                           },
                       },
@@ -540,7 +560,7 @@ function ComputerCard(props: {
     ) : (
         <StepCardActions later={laterOf(step)} primary={commandShow} />
     );
-    const commandClose = () => commandOpenSet(false);
+    const commandClose = () => form.onClose("closed");
     return (
         <>
             <Card
@@ -557,7 +577,7 @@ function ComputerCard(props: {
                     {rows.map((row) => rowDraw(row, "computer"))}
                 </StepCardRows>
             </Card>
-            {view && !app && !settled && commandOpen ? (
+            {view && !app && !settled && form.open ? (
                 <ModalOverlay onDismiss={commandClose} onEscape={commandClose}>
                     <Modal
                         onClose={commandClose}
@@ -569,11 +589,23 @@ function ComputerCard(props: {
                                 kind: _kind,
                                 required: _required,
                                 shared: _shared,
+                                onLocal,
                                 ...body
                             } = view;
                             return (
                                 <CloudOnboardingComputerBody
                                     {...body}
+                                    {...(onLocal
+                                        ? {
+                                              onLocal: () => {
+                                                  form.onClose("chosen");
+                                                  onLocal();
+                                              },
+                                          }
+                                        : {})}
+                                    {...(step.onCommandCopy
+                                        ? { onCommandCopy: step.onCommandCopy }
+                                        : {})}
                                     serverName={
                                         step.serverLabel ??
                                         t().onboarding.cloudOnboarding.yourServer
@@ -630,7 +662,7 @@ function AiCard(props: {
     readonly settled: Settled | undefined;
 }) {
     const { step, settled, view } = props;
-    const [others, othersSet] = useState(false);
+    const form = useForm(step);
     const open = view !== undefined && !settled;
     const viewRows = view?.rows ?? [];
     const words = t().onboarding.chatStepMore;
@@ -700,7 +732,11 @@ function AiCard(props: {
                           kind: "action",
                           label: words.openAgain,
                           disabled: !signingIn.signIn,
-                          onSelect: () => signingIn.signIn && browse(signingIn.signIn.url),
+                          onSelect: () => {
+                              if (!signingIn.signIn) return;
+                              step.onSignInReopen?.();
+                              browse(signingIn.signIn.url);
+                          },
                       },
                   };
         const first = own[0];
@@ -830,15 +866,15 @@ function AiCard(props: {
     ) : (
         <StepCardStatus>{standingNote(step)}</StepCardStatus>
     );
-    const othersClose = () => othersSet(false);
+    const othersClose = () => form.onClose("closed");
     // A provider picked in the dialog opens its own form in the dialog's place.
     const otherRows: CloudOnboardingProviderRow[] = viewRows.map((row) => ({
         ...row,
         ...(row.onOpen
             ? {
                   onOpen: () => {
-                      othersSet(false);
                       row.onOpen?.();
+                      form.onClose("chosen");
                   },
               }
             : {}),
@@ -865,7 +901,7 @@ function AiCard(props: {
                                 : {
                                       label: connected ? words.addAnother : words.useSomethingElse,
                                       disabled: viewRows.length === 0,
-                                      onSelect: () => othersSet(true),
+                                      onSelect: () => form.onOpen("other"),
                                   }
                         }
                     />
@@ -883,7 +919,7 @@ function AiCard(props: {
                 </StepCardRows>
                 {open ? <span hidden ref={lookRef} /> : null}
             </Card>
-            {others && open && !signingIn && !complete ? (
+            {form.open && open && !signingIn && !complete ? (
                 <ModalOverlay onDismiss={othersClose} onEscape={othersClose}>
                     <Modal
                         onClose={othersClose}
@@ -935,7 +971,7 @@ function CodeCard(props: {
     readonly settled: Settled | undefined;
 }) {
     const { step, settled, view } = props;
-    const [others, othersSet] = useState(false);
+    const form = useForm(step);
     const open = view !== undefined && !settled;
     const order =
         step.focus === "gitlab" ? (["gitlab", "github"] as const) : (["github", "gitlab"] as const);
@@ -991,7 +1027,7 @@ function CodeCard(props: {
     ) : (
         <StepCardStatus>{standingNote(step)}</StepCardStatus>
     );
-    const othersClose = () => othersSet(false);
+    const othersClose = () => form.onClose("closed");
     return (
         <>
             <Card
@@ -1001,7 +1037,7 @@ function CodeCard(props: {
                         secondary={{
                             label: words.otherTools,
                             disabled: !view || view.jobs.length === 0,
-                            onSelect: () => othersSet(true),
+                            onSelect: () => form.onOpen("other"),
                         }}
                     />
                 }
@@ -1017,7 +1053,7 @@ function CodeCard(props: {
                     {rows.map((row, index) => rowDraw(row, order[index]))}
                 </StepCardRows>
             </Card>
-            {others && open && !complete ? (
+            {form.open && open && !complete ? (
                 <ModalOverlay onDismiss={othersClose} onEscape={othersClose}>
                     <Modal onClose={othersClose} size="medium" title={words.otherTools}>
                         <CloudOnboardingToolsBody {...view} />
@@ -1216,7 +1252,7 @@ function OtherCard(props: {
     readonly settled: Settled | undefined;
 }) {
     const { step, kind, view } = props;
-    const [sheet, sheetSet] = useState(false);
+    const form = useForm(step);
     const open = view !== undefined && !props.settled;
     const row = otherRows()[kind];
     const mark = <Ionicon name={row.glyph} size={20} />;
@@ -1256,7 +1292,7 @@ function OtherCard(props: {
           : view.kind === "profile"
             ? view.message
             : undefined;
-    const close = () => sheetSet(false);
+    const close = () => form.onClose("closed");
     const action = step.action;
     return (
         <>
@@ -1274,7 +1310,7 @@ function OtherCard(props: {
                                       busy: action.busy === true,
                                       onSelect: action.onSelect,
                                   }
-                                : { label: row.open, onSelect: () => sheetSet(true) }
+                                : { label: row.open, onSelect: () => form.onOpen("main") }
                         }
                     />
                 }
@@ -1298,7 +1334,7 @@ function OtherCard(props: {
             >
                 <StepCardRows reserve={1}>{rows.map((entry) => rowDraw(entry, kind))}</StepCardRows>
             </Card>
-            {sheet && page && !notice && !settled ? (
+            {form.open && page && !notice && !settled ? (
                 <ModalOverlay onDismiss={close} onEscape={close}>
                     <Modal
                         {...(action

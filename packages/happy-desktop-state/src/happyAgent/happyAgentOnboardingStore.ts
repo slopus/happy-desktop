@@ -47,6 +47,7 @@ import { UserError } from "../types.js";
 import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
 import {
     happyCloudOnboardingChatStoreCreate,
+    type HappyCloudOnboardingChatActivity,
     type HappyCloudOnboardingChatStore,
 } from "../happyCloudFlow/happyCloudOnboardingChatStore.js";
 import { happyCloudOnboardingChatServerHostCreate } from "../happyCloudFlow/happyCloudOnboardingChatServerHost.js";
@@ -454,6 +455,8 @@ export function happyAgentOnboardingStoreCreate(
             readonly landing?: HappyAgentOnboardingLanding;
             readonly first: boolean;
         }) => void;
+        /** What happened in the server's onboarding chat, on its own API. */
+        readonly onChatActivity?: (activity: HappyCloudOnboardingChatActivity) => void;
     } = {},
 ): HappyAgentOnboardingStore {
     // A window can restart after another window changed the sign-in. A kept
@@ -1638,6 +1641,7 @@ export function happyAgentOnboardingStoreCreate(
                 host: happyCloudOnboardingChatServerHostCreate(request),
                 // The chat's own reads name the server; the server's own API needs no ID.
                 server: { id: "", name: "", displayName: "" },
+                ...(options.onChatActivity ? { onActivity: options.onChatActivity } : {}),
                 onOutput(output) {
                     // Completed here: the Chief of Staff's first prompt goes by itself.
                     if (output.type === "chatCompleted") {

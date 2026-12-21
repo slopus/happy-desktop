@@ -111,6 +111,8 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
         "setting.auto_download",
         "setting.grouping",
     ],
+    // The desktop never says the chat's agent has stalled.
+    "onboarding_chat_failed.action": ["agent_stalled"],
     "control_used.screen": RAIL_PLACES_UNSENT,
     "control_used.target": PLACES_UNSENT,
     // Desktop has neither secret moves nor a push token.
@@ -176,6 +178,7 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
         "ui_render",
     ],
     "error_shown.code": ["version_mismatch", "invalid_response", "unsupported"],
+    "onboarding_chat_failed.error_code": ["version_mismatch", "invalid_response", "unsupported"],
 };
 
 function catalogValues(property: CatalogProperty): readonly string[] | undefined {

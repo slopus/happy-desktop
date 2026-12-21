@@ -143,6 +143,8 @@ export interface CloudOnboardingChatProps {
     onLinkOpen?(url: string): void;
     /** Saves a picture or recording opened full size. */
     onMediaDownload?(url: string, name: string): Promise<void>;
+    /** A recording of an agent message was played. */
+    onVideoPlay?(): void;
     /** The shell's page for YouTube's player, for a `file:` window (`CloudOnboardingChatAttachments`). */
     youtubePage?: CloudOnboardingChatYoutubePage;
 }
@@ -897,6 +899,9 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                                   onMediaDownload:
                                                                       props.onMediaDownload,
                                                               }
+                                                            : {})}
+                                                        {...(props.onVideoPlay
+                                                            ? { onVideoPlay: props.onVideoPlay }
                                                             : {})}
                                                     />
                                                 </div>

@@ -845,6 +845,10 @@ export function AppCloudOnboardingChatCard(props: {
     readonly copy?: HappyCloudOnboardingChatStepCopy;
     /** Answers the card as done by this app, hidden, as the step's result. */
     readonly answer?: () => void;
+    /** The dialog the card opens over the chat. */
+    readonly form?: CloudOnboardingChatStepProps["form"];
+    readonly onSignInReopen?: () => void;
+    readonly onCommandCopy?: () => void;
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
@@ -925,6 +929,9 @@ export function AppCloudOnboardingChatCard(props: {
                 {...(props.superseded ? { superseded: true } : {})}
                 {...(props.copy ? { copy: props.copy } : {})}
                 {...(open && props.skip ? { later: props.skip } : {})}
+                {...(open && props.form ? { form: props.form } : {})}
+                {...(props.onSignInReopen ? { onSignInReopen: props.onSignInReopen } : {})}
+                {...(props.onCommandCopy ? { onCommandCopy: props.onCommandCopy } : {})}
                 {...(gate?.requirement === "required" ? { required: true } : {})}
                 {...(step
                     ? {

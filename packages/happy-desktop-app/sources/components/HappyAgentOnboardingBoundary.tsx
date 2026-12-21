@@ -394,6 +394,13 @@ export function appCloudChatCards(
                           disabled: chat.pending !== undefined,
                           onSelect: () => chatStore.stepSkip(card.gate, replyTo),
                       },
+                      form: {
+                          open: chat.form?.replyTo === replyTo,
+                          onOpen: (opener) => chatStore.formOpen(card.gate, replyTo, opener),
+                          onClose: (closing) => chatStore.formClose(replyTo, closing),
+                      },
+                      onSignInReopen: chatStore.signInReopened,
+                      onCommandCopy: chatStore.commandCopied,
                       answer: () => {
                           if (chat.awaiting)
                               setup?.onboarding.onboardingChatAnswer(

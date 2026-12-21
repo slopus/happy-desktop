@@ -1,5 +1,6 @@
 import type { CloudNetworkEvent } from "happy-desktop-state";
 import {
+    ANALYTICS_CHAT_ANSWERS,
     ANALYTICS_CORE_SCREENS,
     ANALYTICS_EFFORTS,
     ANALYTICS_GETTING_IN_STEPS,
@@ -23,6 +24,7 @@ import {
     analyticsVersion,
     type AnalyticsAccount,
     type AnalyticsArtifactType,
+    type AnalyticsChatStep,
     type AnalyticsAssistantStatus,
     type AnalyticsClient,
     type AnalyticsConfigAction,
@@ -123,7 +125,12 @@ import {
     type HappyAgentWorkspaceSnapshot,
     type HappyAgentWorkspaceStore,
     type HappyCloudInviteSnapshot,
-    type HappyCloudOnboardingChatAvatar,
+    type HappyAgentInferenceDiscoveryStore,
+    type HappyAgentThisComputerStore,
+    type HappyCloudOnboardingChatActivity,
+    type HappyCloudOnboardingChatAnswerHow,
+    type HappyCloudOnboardingChatFault,
+    type HappyCloudOnboardingChatStore,
     type HappyDesktopMobileStep,
     type HappyMobileOnboardingSnapshot,
     type HappyMobileOnboardingStore,
@@ -277,6 +284,8 @@ export interface HappyAgentCloudObserve {
         readonly landing?: HappyAgentOnboardingLanding;
         readonly first: boolean;
     }): void;
+    /** What happened in the server's onboarding chat, on its own API. */
+    onboardingChatActivity(activity: HappyCloudOnboardingChatActivity): void;
     /** Settings › Members, whose invites are counted as the server makes them. */
     members(store: HappyAgentMembersStore): HappyAgentMembersStore;
     /** How to read who the reader is on the server; asked only while analytics is on. */
@@ -314,6 +323,7 @@ export interface DesktopScreensSource {
     readonly cloudConnect?: {
         get(): CloudConnectView | undefined;
         chat: DesktopCloudConnectStore["chat"];
+        chatConnectFault: DesktopCloudConnectStore["chatConnectFault"];
         subscribe(listener: () => void): () => void;
         surface(): DesktopCloudConnectSurface;
     };
@@ -876,6 +886,85 @@ const ONBOARDING_GATES = {
     unknown: "unknown",
 } as const satisfies Record<HappyAgentOnboardingGateKind, AnalyticsOnboardingGate>;
 
+/** The signup chat's setup steps, by their gate's ID; any other is `unknown`. */
+const CHAT_STEPS: ReadonlyMap<string, AnalyticsChatStep> = new Map([
+    ["profile", "profile"],
+    ["computer", "computer"],
+    ["mobileApp", "mobile_app"],
+    ["notifications", "notifications"],
+    ["inference", "inference"],
+    ["plugins", "plugins"],
+    ["teammates", "teammates"],
+    ["paymentMethod", "payment_method"],
+    ["payment", "payment"],
+]);
+const chatStepOf = (gate: string): AnalyticsChatStep => CHAT_STEPS.get(gate) ?? "unknown";
+
+/** The dialog each of the chat's cards opens, as the catalog names it. */
+const CHAT_FORM_SCREENS: Partial<Record<AnalyticsChatStep, AnalyticsConfigScreen>> = {
+    profile: "settings_profile",
+    computer: "computer_add",
+    inference: "provider_add",
+    // The list of tools; the one picked in it opens `plugin_install` over it.
+    plugins: "plugins",
+    teammates: "invite_create",
+    payment_method: "payment_method_add",
+    payment: "credit_purchase",
+};
+
+/** Why a call of the chat did not work: never its message. */
+function chatErrorCode(fault: HappyCloudOnboardingChatFault): AnalyticsErrorCode {
+    // Answered well, with something this app could not read.
+    if (fault.status !== undefined)
+        return fault.status < 400 ? "unknown" : analyticsErrorCodeOfStatus(fault.status);
+    switch (fault.code) {
+        case "timed_out":
+            return "timeout";
+        case "unreachable":
+        case "remote_unavailable":
+            return "offline";
+        case "sign_in_required":
+            return "unauthorized";
+        default:
+            return "unknown";
+    }
+}
+
+/** What was answered in the chat: an option by its ID only where the catalog lists it. */
+function chatAnswerOf(
+    how: HappyCloudOnboardingChatAnswerHow,
+): Pick<
+    AnalyticsEvents["onboarding_chat_prompt_answered"],
+    "how" | "answer" | "option_index" | "picked_count" | "theme"
+> {
+    switch (how.kind) {
+        case "option":
+            return {
+                how: "option",
+                answer:
+                    ANALYTICS_CHAT_ANSWERS.find((answer) => answer === how.optionId) ?? "unlisted",
+                option_index: how.place,
+            };
+        case "options":
+            return { how: "options", picked_count: how.picked };
+        case "text":
+            return { how: "text" };
+        case "theme":
+            return { how: "theme", theme: how.theme };
+        case "stepDone":
+            return { how: "step_done" };
+        case "stepSkipped":
+            return { how: "step_skipped" };
+    }
+}
+
+/** The vendor of a sign-in found on this computer, as the catalog names it. */
+function foundProviderKind(provider: string | undefined): AnalyticsProviderKind | undefined {
+    if (provider === "claude-code") return "claude";
+    if (provider === "xai") return "grok";
+    return analyticsProviderKind(provider) ?? undefined;
+}
+
 const GATE_BLOCKS = {
     waitForAdmin: "waiting_on_owner",
     update: "update_required",
@@ -1197,6 +1286,8 @@ interface StoreUse<S extends ObservedStore> {
     readonly ended?: (snapshot: StoreSnapshot<S>) => DesktopConfigEnding | undefined;
     /** How long `ended` is waited for; `CONFIG_WAIT_MS` by default. */
     readonly limitMs?: number;
+    /** In the signup chat: it is the chat's own, and on no card. */
+    readonly chatWide?: true;
     /** It leaves the onboarding step on top unfinished. */
     readonly leave?: AnalyticsLeaving;
 }
@@ -1499,6 +1590,7 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
         cloudObserve: () => ({
             onboarding: (store) => store,
             onboardingCompleted: () => undefined,
+            onboardingChatActivity: () => undefined,
             members: (store) => store,
             viewerSource: () => undefined,
         }),
@@ -1885,9 +1977,70 @@ export function desktopAnalyticsCreate(options: {
         if (!options.sheet) placeBase = placeTop;
         return previous;
     };
-    /** The gate a place under any sheet is, if it is one. */
-    const placeGate = (): AnalyticsOnboardingGate | undefined =>
-        ANALYTICS_ONBOARDING_GATES.find((gate) => placeBase.place === `gate_${gate}`);
+    /**
+     * The signup chat on screen, one opening of it, in memory only: the
+     * prompts shown, and when it was asked for, arrived, and last answered.
+     */
+    interface ChatOpening {
+        readonly store: HappyCloudOnboardingChatStore;
+        readonly subject: AnalyticsSubject;
+        readonly surface: AnalyticsSignInSurface;
+        /** When its first request went; absent where analytics came on after it. */
+        readonly openedAt?: number;
+        arrivedAt?: number;
+        answeredAt?: number;
+        /** Each prompt shown, by the agent item it belongs to. */
+        readonly prompts: Map<string, ChatPromptShown>;
+        /** The cards something was pressed on here, by their agent item. */
+        readonly acted: Set<string>;
+        /** The screen says its server did not connect. */
+        connectFailing: boolean;
+        readonly stop: () => void;
+    }
+    type ChatPromptAbout = Pick<
+        AnalyticsEvents["onboarding_chat_prompt_shown"],
+        "prompt" | "topic" | "step" | "focus" | "option_count" | "prompt_index"
+    >;
+    interface ChatPromptShown {
+        readonly about: ChatPromptAbout;
+        readonly at: number;
+    }
+    let chatOpening: ChatOpening | undefined;
+    /** Chats analytics was turned off over: when they were asked for is forgotten. */
+    const chatsForgotten = new WeakSet<HappyCloudOnboardingChatStore>();
+    offResets.add(() => {
+        if (!chatOpening) return;
+        chatOpening.stop();
+        chatsForgotten.add(chatOpening.store);
+        chatOpening = undefined;
+    });
+    /** The chat, or a sheet over it. */
+    const inChat = (): boolean => chatOpening !== undefined && placeBase.place === "step_interview";
+    /** The chat itself, with no sheet over it: what is pressed is a card's, or the chat's own. */
+    const onChat = (): boolean => inChat() && placeTop.place === "step_interview";
+    /** The setup step whose card the chat has open. */
+    const chatStep = (): AnalyticsChatStep | undefined => {
+        const input = chatOpening?.store.get().input;
+        return input?.kind === "step" ? chatStepOf(input.step) : undefined;
+    };
+    /** Complete is under way or done: leaving the chat now is no leaving. */
+    const chatFinishing = (store: HappyCloudOnboardingChatStore): boolean => {
+        const chat = store.get();
+        return chat.completed !== undefined || (chat.completing && chat.trouble === undefined);
+    };
+    /** What every event of the chat says of its opening. */
+    const chatAbout = (opening: ChatOpening) => {
+        const { avatar } = opening.store.get();
+        return { surface: opening.surface, ...(avatar ? { interview_avatar: avatar } : {}) };
+    };
+
+    /** The gate a place under any sheet is, if it is one; in the chat, its card's. */
+    const placeGate = (): AnalyticsOnboardingGate | undefined => {
+        const step = inChat() ? chatStep() : undefined;
+        return ANALYTICS_ONBOARDING_GATES.find(
+            (gate) => gate === step || placeBase.place === `gate_${gate}`,
+        );
+    };
     const placeStep = (): AnalyticsStep | undefined =>
         ([...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS] as const).find(
             (step) => placeBase.place === `step_${step}`,
@@ -1900,11 +2053,14 @@ export function desktopAnalyticsCreate(options: {
     const sheets: { readonly key: object; readonly screen: AnalyticsConfigScreen }[] = [];
     /** What says the place under the sheets again, once the last of them closes. */
     const baseForgets = new Set<() => void>();
-    const sheetSay = (screen: AnalyticsConfigScreen): void =>
+    const sheetSay = (screen: AnalyticsConfigScreen): void => {
+        // One sheet handing over to another of the same screen is one arrival.
+        if (placeTop !== placeBase && placeTop.place === screen) return;
         track(placeBase.subject, "screen_viewed", {
             screen,
             previous_screen: placeArrive(screen, placeBase.subject, { sheet: true }),
         });
+    };
     /** A store's sheet opened, changed, or closed: undefined is none open. */
     const sheetUpdate = (key: object, screen: AnalyticsConfigScreen | undefined): void => {
         const index = sheets.findIndex((sheet) => sheet.key === key);
@@ -1940,15 +2096,25 @@ export function desktopAnalyticsCreate(options: {
         readonly provider_kind?: AnalyticsProviderKind;
     }
     /** A control was used on the place on top; nothing on a core screen. */
-    const controlUse = (control: AnalyticsControl, detail: ControlDetail = {}): void => {
+    const controlUse = (
+        control: AnalyticsControl,
+        detail: ControlDetail = {},
+        /** The signup chat's own, on none of its cards. */
+        chatWide = false,
+    ): void => {
         const screen = placeTop.place;
         if (!reporting() || !analyticsPlaceTracked(screen)) return;
-        const gate = placeGate();
+        // On the chat itself a control says its card's step; on a sheet, its gate.
+        const step = onChat() && !chatWide ? chatStep() : undefined;
+        const gate = onChat() ? undefined : placeGate();
+        const card = inChat() && !chatWide ? chatOpening?.store.get().awaiting : undefined;
+        if (card) chatOpening?.acted.add(card);
         track(placeTop.subject, "control_used", {
             screen,
             control,
             ...detail,
             ...(gate ? { gate } : {}),
+            ...(step ? { step } : {}),
             ...(placeTop.surface ? { surface: placeTop.surface } : {}),
         });
     };
@@ -1964,6 +2130,72 @@ export function desktopAnalyticsCreate(options: {
         });
         // Said once: what comes next is a new arrival.
         placeBase = { ...placeBase, at: Date.now() };
+    };
+
+    /** What happened in a signup chat, told only of the one on screen. */
+    const chatActivity = (
+        subject: AnalyticsSubject,
+        activity: HappyCloudOnboardingChatActivity,
+    ): void => {
+        const opening = chatOpening;
+        if (!reporting() || !opening || opening.subject !== subject) return;
+        switch (activity.kind) {
+            case "answered": {
+                opening.answeredAt = activity.at;
+                const shown = opening.prompts.get(activity.replyTo);
+                if (!shown) return;
+                const { prompt, ...about } = shown.about;
+                if (prompt === "complete") return;
+                // A step finished on another device is answered by this app too.
+                if (activity.how.kind === "stepDone" && !opening.acted.has(activity.replyTo))
+                    return;
+                track(subject, "onboarding_chat_prompt_answered", {
+                    ...about,
+                    prompt,
+                    ...chatAnswerOf(activity.how),
+                    duration: analyticsDuration(Math.max(0, activity.at - shown.at)),
+                    ...chatAbout(opening),
+                });
+                return;
+            }
+            case "failed": {
+                const asked =
+                    activity.replyTo === null
+                        ? undefined
+                        : opening.prompts.get(activity.replyTo)?.about;
+                track(subject, "onboarding_chat_failed", {
+                    action: activity.action,
+                    error_code: chatErrorCode(activity.fault),
+                    ...(activity.action === "complete"
+                        ? { prompt: "complete" as const }
+                        : asked
+                          ? {
+                                prompt: asked.prompt,
+                                ...(asked.step ? { step: asked.step } : {}),
+                            }
+                          : {}),
+                    ...chatAbout(opening),
+                });
+                return;
+            }
+            case "completed":
+                if (opening.arrivedAt === undefined) return;
+                track(subject, "onboarding_chat_completed", {
+                    duration: analyticsDuration(Date.now() - opening.arrivedAt),
+                    prompt_count: opening.prompts.size,
+                    ...chatAbout(opening),
+                });
+                return;
+            case "linkOpened":
+                return controlUse("chat.open_link", {}, true);
+            case "videoPlayed":
+                return controlUse("chat.play_video", {}, true);
+            case "signInReopened":
+                // ChatGPT's is the one sign-in a card waits for itself.
+                return controlUse("sign_in.open_browser", { provider_kind: "codex" });
+            case "commandCopied":
+                return controlUse("gate.computer.copy_command");
+        }
     };
 
     /** How one change to configuration ended. */
@@ -2104,7 +2336,7 @@ export function desktopAnalyticsCreate(options: {
                 const use = reporting()
                     ? useOf(store.get() as StoreSnapshot<S>, ...args)
                     : undefined;
-                if (use?.control) controlUse(use.control, use.detail);
+                if (use?.control) controlUse(use.control, use.detail, use.chatWide);
                 const end = use?.config ? configBegin(use.config, use.provider) : undefined;
                 if (use?.leave) stepLeave(use.leave);
                 const result: unknown = (action as (...args: never[]) => unknown)(...args);
@@ -2165,6 +2397,23 @@ export function desktopAnalyticsCreate(options: {
     /** On a server's profile gate its own words, elsewhere the account's. */
     const profileControl = (gate: AnalyticsControl, account: AnalyticsControl): AnalyticsControl =>
         placeGate() === "profile" ? gate : account;
+
+    /**
+     * ChatGPT signing in in the browser, which the chat's AI card waits for
+     * itself, with no dialog; nor is there one once it is done.
+     */
+    const chatGptInCard = (snapshot: HappyAgentCloudProvidersSnapshot): boolean => {
+        const add = snapshot.add;
+        if (!inChat() || add?.flow.kind !== "chatgpt" || add.anchor) return false;
+        if (add.phase === "done") return true;
+        return add.signIn
+            ? add.signIn.method === "browser"
+            : snapshot.browserSignIns.has("codex") && add.deviceChosen !== true;
+    };
+    /** A provider was just opened, which may start its sign-in with the same press. */
+    let providerOpening = false;
+    /** An amount was just chosen in the chat, by the person or by the purchase about to follow. */
+    let amountChosen = false;
 
     /** What each Settings and configuration store says, by its kind. */
     const CONFIG_SPECS: {
@@ -2291,7 +2540,8 @@ export function desktopAnalyticsCreate(options: {
         },
         cloudProviders: {
             sheet: (snapshot) => {
-                if (snapshot.add) return snapshot.add.signIn ? "provider_sign_in" : "provider_add";
+                if (snapshot.add && !chatGptInCard(snapshot))
+                    return snapshot.add.signIn ? "provider_sign_in" : "provider_add";
                 if (snapshot.pluginEditor) return "provider_models";
                 switch (snapshot.detail?.action?.kind) {
                     case undefined:
@@ -2305,12 +2555,18 @@ export function desktopAnalyticsCreate(options: {
                 }
             },
             uses: {
-                addOpen: (_snapshot, options) => ({
-                    control: "provider.add",
-                    ...(options?.flow
-                        ? { detail: { provider_kind: cloudFlowKind(options.flow) } }
-                        : {}),
-                }),
+                addOpen: (_snapshot, options) => {
+                    providerOpening = true;
+                    queueMicrotask(() => {
+                        providerOpening = false;
+                    });
+                    return {
+                        control: onChat() ? "chat.step_start" : "provider.add",
+                        ...(options?.flow
+                            ? { detail: { provider_kind: cloudFlowKind(options.flow) } }
+                            : {}),
+                    };
+                },
                 credentialAddOpen: () => ({ control: "provider.add" }),
                 credentialReauthStart: () => ({
                     control: "provider.sign_in",
@@ -2320,11 +2576,26 @@ export function desktopAnalyticsCreate(options: {
                     control: "provider.add",
                     detail: { provider_kind: cloudFlowKind(flow) },
                 }),
-                addClose: () => ({ control: "close" }),
+                addClose: (snapshot) => {
+                    if (!snapshot.add || (chatGptInCard(snapshot) && snapshot.add.phase === "done"))
+                        return undefined;
+                    return { control: onChat() ? "chat.step_cancel" : "close" };
+                },
                 apiKeySubmit: (snapshot) => cloudAddUse(snapshot, "provider.connect"),
                 awsKeysSubmit: (snapshot) => cloudAddUse(snapshot, "provider.connect"),
                 setupTokenSubmit: (snapshot) => cloudAddUse(snapshot, "provider.connect"),
-                signInStart: (snapshot) => cloudAddUse(snapshot, "provider.sign_in"),
+                signInStart: (snapshot) => {
+                    const use = cloudAddUse(snapshot, "provider.sign_in");
+                    if (!inChat()) return use;
+                    const { control, ...change } = use;
+                    // One press in the chat is one control, whatever it starts.
+                    if (providerOpening) return change;
+                    if (!onChat()) return { control, ...change };
+                    return {
+                        ...change,
+                        control: snapshot.add?.error ? "retry" : "chat.step_start",
+                    };
+                },
                 signInCodeSubmit: () => ({ control: "continue" }),
                 signInCallbackSubmit: () => ({ control: "continue" }),
                 credentialRemove: (_snapshot, _connectionId, credentialId) => ({
@@ -2630,19 +2901,36 @@ export function desktopAnalyticsCreate(options: {
         },
         payments: {
             uses: {
-                topUpPresetSelect: () => ({ control: "billing.buy_credit" }),
+                topUpPresetSelect: () => {
+                    if (!inChat()) return { control: "billing.buy_credit" };
+                    // Buying the amount on show chooses it first, with the same press.
+                    amountChosen = true;
+                    queueMicrotask(() => {
+                        if (amountChosen) controlUse("billing.buy_credit");
+                        amountChosen = false;
+                    });
+                    return undefined;
+                },
                 topUpCustomSelect: () => ({ control: "billing.buy_credit" }),
-                topUpSubmit: (snapshot) => ({
-                    control: placeGate() === "payment" ? "gate.payment.buy" : "billing.buy_credit",
-                    config: "credit_purchase",
-                    limitMs: 30 * 60_000,
-                    ended: paymentEnding("topUp", snapshot),
-                }),
+                topUpSubmit: (snapshot) => {
+                    amountChosen = false;
+                    return {
+                        control: onChat()
+                            ? "chat.step_start"
+                            : placeGate() === "payment"
+                              ? "gate.payment.buy"
+                              : "billing.buy_credit",
+                        config: "credit_purchase",
+                        limitMs: 30 * 60_000,
+                        ended: paymentEnding("topUp", snapshot),
+                    };
+                },
                 methodSetup: (snapshot) => ({
-                    control:
-                        placeGate() === "payment_method"
-                            ? "gate.payment_method.add"
-                            : "billing.add_payment_method",
+                    control: onChat()
+                        ? "chat.step_start"
+                        : placeGate() === "payment_method"
+                          ? "gate.payment_method.add"
+                          : "billing.add_payment_method",
                     config: "payment_method_add",
                     limitMs: 30 * 60_000,
                     ended: paymentEnding("setup", snapshot),
@@ -2934,7 +3222,8 @@ export function desktopAnalyticsCreate(options: {
         },
         appearance: {
             uses: {
-                appearanceSelect: () => setting("setting.theme"),
+                // In the signup chat a look picked is its question's answer.
+                appearanceSelect: () => (inChat() ? undefined : setting("setting.theme")),
                 appearanceToggle: () => setting("setting.theme"),
                 avatarsAnimatedUpdate: (_snapshot, animated) =>
                     setting("setting.animated_avatars", animated),
@@ -2987,6 +3276,8 @@ export function desktopAnalyticsCreate(options: {
                   : "plugin_install",
         uses: {
             gateContinue: (snapshot, gateId) => {
+                // The chat leaves a step that is done by itself.
+                if (inChat()) return undefined;
                 const gate = snapshot.flow?.gates.find((entry) => entry.id === gateId);
                 if (!gate || gate.status === "done" || gate.status === "skipped")
                     return { control: "gate.continue" };
@@ -3016,11 +3307,17 @@ export function desktopAnalyticsCreate(options: {
                           ? { result: "failed", error_code: "unknown" }
                           : CONFIG_OK,
             }),
-            pluginDialogOpen: () => ({ control: "gate.plugins.install" }),
+            pluginDialogOpen: () => ({
+                control: onChat() ? "chat.step_start" : "gate.plugins.install",
+            }),
             pluginDialogClose: () => ({ control: "close" }),
             pluginDialogBack: () => ({ control: "back" }),
             pluginFormOpen: () => ({ control: "gate.plugins.configure" }),
-            pluginToolOpen: () => ({ control: "gate.plugins.install" }),
+            pluginToolOpen: (snapshot) =>
+                // A tool opens only from its job's dialog.
+                snapshot.pluginDialog?.kind === "job"
+                    ? { control: "gate.plugins.install" }
+                    : undefined,
             pluginFormSubmit: (snapshot) => {
                 const pluginId = snapshot.pluginDialog?.form?.pluginId;
                 return {
@@ -3038,9 +3335,72 @@ export function desktopAnalyticsCreate(options: {
             pluginSignInOpen: () => ({ control: "gate.plugins.install" }),
         },
     };
-    const GATE_COMPUTER_SPEC: StoreSpec<HappyAgentOnboardingComputerStore> = {
-        uses: { thisComputerUse: () => ({ control: "gate.computer.add" }) },
+    const gateComputerSpec = (
+        store: HappyAgentOnboardingComputerStore,
+    ): StoreSpec<HappyAgentOnboardingComputerStore> => ({
+        uses: {
+            thisComputerUse: () => {
+                if (!onChat()) return { control: "gate.computer.add" };
+                const local = store.thisComputer?.get();
+                const stopped =
+                    local?.state.kind === "failed" ||
+                    local?.state.kind === "revoked" ||
+                    local?.error !== undefined;
+                return { control: stopped ? "retry" : "chat.step_start" };
+            },
+            // The chat's dialog for another machine, left for this computer.
+            remoteUpdate: (_snapshot, remote) =>
+                inChat() && !remote ? { control: "back" } : undefined,
+        },
+    });
+    /** What was found on this computer, imported or looked for again from the signup chat. */
+    const DISCOVERY_SPEC: StoreSpec<HappyAgentInferenceDiscoveryStore> = {
+        uses: {
+            itemImport: (snapshot, itemId) => {
+                if (!inChat()) return undefined;
+                const kind = foundProviderKind(
+                    snapshot.items.find((item) => item.id === itemId)?.provider,
+                );
+                return {
+                    control: "chat.import_found",
+                    ...(kind ? { detail: { provider_kind: kind } } : {}),
+                };
+            },
+            searchStart: () => (inChat() ? { control: "retry" } : undefined),
+        },
     };
+    /** The signup chat's own buttons; an answer is never one. */
+    const CHAT_SPEC: StoreSpec<HappyCloudOnboardingChatStore> = {
+        sheet: (snapshot) =>
+            snapshot.form ? CHAT_FORM_SCREENS[chatStepOf(snapshot.form.step)] : undefined,
+        uses: {
+            completeTap: (snapshot) =>
+                snapshot.status === "completable" &&
+                !snapshot.pending &&
+                !snapshot.completing &&
+                !snapshot.completed
+                    ? { control: "chat.complete", chatWide: true }
+                    : undefined,
+            handoffOpen: (snapshot, _gateId, replyTo) =>
+                snapshot.awaiting === replyTo && !snapshot.handoff && !snapshot.completed
+                    ? { control: "chat.handoff_open" }
+                    : undefined,
+            handoffClose: (snapshot) => (snapshot.handoff ? { control: "close" } : undefined),
+            answerRetry: (snapshot) => (snapshot.error?.retry ? { control: "retry" } : undefined),
+            formOpen: (snapshot, gateId, replyTo, opener) => {
+                if (snapshot.awaiting !== replyTo || snapshot.form) return undefined;
+                const target = CHAT_FORM_SCREENS[chatStepOf(gateId)];
+                return opener === "main"
+                    ? { control: "chat.step_start" }
+                    : { control: "open", ...(target ? { detail: { target } } : {}) };
+            },
+            formClose: (snapshot, _replyTo, closing) =>
+                snapshot.form && closing === "closed" ? { control: "close" } : undefined,
+        },
+    };
+    /** Leaving the signup chat, unless it is finishing or has not come on screen yet. */
+    const chatLeave = (leave: AnalyticsLeaving): { readonly leave?: AnalyticsLeaving } =>
+        chatOpening && inChat() && !chatFinishing(chatOpening.store) ? { leave } : {};
     /** Local setup's phone step, or a server's mobile app gate. */
     const MOBILE_STEP_SPEC: StoreSpec<HappyMobileOnboardingStore> = {
         uses: {
@@ -3129,7 +3489,21 @@ export function desktopAnalyticsCreate(options: {
     /** Happy Cloud's screens: signing in, the account's servers, and making one. */
     const CLOUD_CONNECT_SPEC: StoreSpec<DesktopCloudConnectStore> = {
         uses: {
-            connectCancel: () => ({ control: "close", leave: "close" }),
+            connectCancel: (view) => {
+                if (view === undefined) return undefined;
+                if (view.kind !== "chat") return { control: "close", leave: "close" };
+                return { control: "close", chatWide: true, ...chatLeave("close") };
+            },
+            connectRestart: (view) =>
+                view?.kind === "chat"
+                    ? { control: "confirm", chatWide: true, ...chatLeave("signed_out") }
+                    : undefined,
+            chatBack: (view) =>
+                view?.kind === "chat" && view.back
+                    ? { control: "back", chatWide: true, ...chatLeave("back") }
+                    : undefined,
+            chatConnectRetry: (view) =>
+                view?.kind === "chat" && view.connectionFailed ? { control: "retry" } : undefined,
             connectConfirm: () => ({ control: "retry" }),
             signInStart: (_snapshot, method) => ({ control: CLOUD_SIGN_INS[method] }),
             serverPick: () => ({ control: "servers.open" }),
@@ -3163,10 +3537,13 @@ export function desktopAnalyticsCreate(options: {
     };
     /** A way on the welcome was just chosen, which closes the "+"'s ways: no leaving. */
     let wayJustChosen = false;
+    /** Happy Cloud's screen on show, once `screensFollow` says. */
+    let cloudShown = (): CloudConnectView | undefined => undefined;
     const WAYS_SPEC: StoreSpec<DesktopWaysStore> = {
         uses: {
             waysClose: (snapshot) => {
-                if (!snapshot.open || wayJustChosen) return undefined;
+                // Happy Cloud's screen in the ways' place is closed, and left, as itself.
+                if (!snapshot.open || wayJustChosen || cloudShown()) return undefined;
                 return { control: "close", leave: "close" };
             },
         },
@@ -3174,6 +3551,20 @@ export function desktopAnalyticsCreate(options: {
 
     /** Each store wrapped once, so every surface shares one. */
     const configObserved = new WeakMap<object, object>();
+    const observedOnce = <S extends object>(store: S, observe: (store: S) => S): S => {
+        const known = configObserved.get(store);
+        if (known) return known as S;
+        const wrapped = observe(store);
+        configObserved.set(store, wrapped);
+        return wrapped;
+    };
+    const chatObserve = (store: HappyCloudOnboardingChatStore): HappyCloudOnboardingChatStore =>
+        observedOnce(store, (chat) => storeObserve(chat, CHAT_SPEC));
+    const thisComputerObserve = (store: HappyAgentThisComputerStore): HappyAgentThisComputerStore =>
+        observedOnce(store, (computer) => ({
+            ...computer,
+            discovery: storeObserve(computer.discovery, DISCOVERY_SPEC),
+        }));
     const configStoreObserve = <K extends keyof DesktopConfigStores>(
         kind: K,
         store: DesktopConfigStores[K],
@@ -3211,6 +3602,8 @@ export function desktopAnalyticsCreate(options: {
         invites?: { readonly sent: ReadonlySet<string>; readonly link?: string };
         /** Rechecks the gate on screen, while the setup is subscribed. */
         check?: () => void;
+        /** The server's own onboarding chat while it stands in its setup's place, likewise. */
+        chat?: () => HappyCloudOnboardingChatStore | undefined;
     }
     const walkReset = (walk: CloudWalk): void => {
         delete walk.startedAt;
@@ -3312,7 +3705,10 @@ export function desktopAnalyticsCreate(options: {
             const gate =
                 flow !== undefined &&
                 happyAgentOnboardingCovers(snapshot) &&
-                activeId() === happyAgentId
+                activeId() === happyAgentId &&
+                // The chat covers its server's gates, and asks for them itself.
+                cloudShown()?.kind !== "chat" &&
+                walk.chat?.() === undefined
                     ? flow.current
                     : undefined;
             const now = Date.now();
@@ -3411,12 +3807,22 @@ export function desktopAnalyticsCreate(options: {
                     invitesObserve(walk, snapshot);
                     gateObserve(walk, snapshot);
                 };
+                // As the setup's own boundary decides it.
+                const chat = (): HappyCloudOnboardingChatStore | undefined => {
+                    const snapshot = store.get();
+                    return happyAgentOnboardingCovers(snapshot) &&
+                        (snapshot.state?.chat?.status === "open" || snapshot.chatLanding)
+                        ? store.onboardingChat()
+                        : undefined;
+                };
+                const computer = storeObserve(store.computer, gateComputerSpec(store.computer));
                 let subscribers = 0;
                 const observed: HappyAgentOnboardingStore = {
                     ...store,
                     subscribe(listener) {
                         subscribers += 1;
                         walk.check = observe;
+                        walk.chat = chat;
                         const unsubscribe = store.subscribe(() => {
                             observe();
                             listener();
@@ -3428,14 +3834,26 @@ export function desktopAnalyticsCreate(options: {
                             released = true;
                             unsubscribe();
                             subscribers -= 1;
-                            if (subscribers === 0 && walk.check === observe) delete walk.check;
+                            if (subscribers > 0 || walk.check !== observe) return;
+                            delete walk.check;
+                            delete walk.chat;
                         };
                     },
                 };
                 return storeObserve(
                     {
                         ...observed,
-                        computer: storeObserve(store.computer, GATE_COMPUTER_SPEC),
+                        onboardingChat: () => {
+                            const shown = store.onboardingChat();
+                            return shown && chatObserve(shown);
+                        },
+                        computer: {
+                            ...computer,
+                            get thisComputer() {
+                                const own = store.computer.thisComputer;
+                                return own && thisComputerObserve(own);
+                            },
+                        },
                         mobile: storeObserve(store.mobile, MOBILE_STEP_SPEC),
                     },
                     GATE_SPEC,
@@ -3463,6 +3881,7 @@ export function desktopAnalyticsCreate(options: {
                 viewers.delete(happyAgentId);
                 viewerRead(happyAgentId);
             },
+            onboardingChatActivity: (activity) => chatActivity(happyAgentId, activity),
             members(store) {
                 let noticeId: string | undefined;
                 const observe = (): void => {
@@ -3501,6 +3920,8 @@ export function desktopAnalyticsCreate(options: {
 
     /** What follows which screen is on top, once `screensFollow` starts it. */
     let screenCheck = (): void => undefined;
+    /** What follows which signup chat is on screen, likewise. */
+    let chatCheck = (): void => undefined;
     /**
      * Whether this computer's setup is the screen on top; until
      * `screensFollow` says otherwise, whenever setup has a step to show.
@@ -3595,6 +4016,8 @@ export function desktopAnalyticsCreate(options: {
         connectionCheck();
         conversationFollow();
         viewersRead();
+        // First, so leaving a chat is said before what took its place.
+        chatCheck();
         walksCheck();
         screenCheck();
     };
@@ -3654,7 +4077,13 @@ export function desktopAnalyticsCreate(options: {
             configObserved.set(store, wrapped);
             return wrapped;
         },
-        cloudConnectObserve: (store) => storeObserve(store, CLOUD_CONNECT_SPEC),
+        cloudConnectObserve: (store) => ({
+            ...storeObserve(store, CLOUD_CONNECT_SPEC),
+            chat() {
+                const shown = store.chat();
+                return shown && chatObserve(shown);
+            },
+        }),
         waysObserve: (store) => storeObserve(store, WAYS_SPEC),
         inviteObserve: (store) => storeObserve(store, INVITE_SPEC),
         agentBrokenObserve(store) {
@@ -4104,6 +4533,9 @@ export function desktopAnalyticsCreate(options: {
                         error_code: joinErrorCode(report.code),
                     });
                     return;
+                case "chat":
+                    // The account's own flow, as its arrival is.
+                    return chatActivity(HAPPY_CLOUD_SERVERLESS, report.activity);
             }
         },
         cloudInviteReport(report) {
@@ -4216,8 +4648,6 @@ export function desktopAnalyticsCreate(options: {
             const sentAt = new Map<AnalyticsScreen, number>();
             /** The step on the way in last on top, likewise. */
             let gettingIn: AnalyticsGettingInStep | undefined;
-            /** Waiting for the onboarding chat's first read, to know its face. */
-            let interviewUnsubscribe: (() => void) | undefined;
             const forget = (): void => {
                 arrival = undefined;
                 sentAt.clear();
@@ -4235,8 +4665,6 @@ export function desktopAnalyticsCreate(options: {
              * own welcome.
              */
             const gettingInCheck = (): void => {
-                interviewUnsubscribe?.();
-                interviewUnsubscribe = undefined;
                 // An invitation stands over the way in, its own step once per
                 // arrival; what is under it arrives again once it is gone.
                 const invite = source.invite?.get();
@@ -4261,27 +4689,16 @@ export function desktopAnalyticsCreate(options: {
                       }
                     | undefined;
                 const cloud = source.cloudConnect?.get();
-                let avatar: HappyCloudOnboardingChatAvatar | undefined;
                 if (cloud !== undefined) {
                     const step = cloudStepOf(cloud);
                     if (step === undefined) return;
-                    // The chat is on screen once its first read answered,
-                    // with the face the server assigned it.
-                    if (step === "interview" && step !== gettingIn) {
-                        const chat = source.cloudConnect!.chat();
-                        const read = chat?.get();
-                        if (!read?.loaded) {
-                            interviewUnsubscribe = chat?.subscribe(() => {
-                                if (chat.get().loaded) check();
-                            });
-                            return;
-                        }
-                        avatar = read.avatar;
-                    }
                     if (step !== null)
                         next = {
                             step,
-                            surface: source.cloudConnect!.surface(),
+                            // The chat's is read once, as it opens.
+                            surface:
+                                (step === "interview" ? chatOpening?.surface : undefined) ??
+                                source.cloudConnect!.surface(),
                             // The account's own flow, which is no server's.
                             subject: HAPPY_CLOUD_SERVERLESS,
                         };
@@ -4297,17 +4714,159 @@ export function desktopAnalyticsCreate(options: {
                         surface: "sign_in_again",
                         subject: activeId(),
                     };
+                // A server's own chat, in its setup's place.
+                else if (chatOpening)
+                    next = {
+                        step: "interview",
+                        surface: chatOpening.surface,
+                        subject: chatOpening.subject,
+                    };
                 if (next?.step === gettingIn) return;
+                // The chat is on screen once its first read answered, with
+                // the face the server assigned it.
+                const chat = next?.step === "interview" ? chatOpening?.store.get() : undefined;
+                if (next?.step === "interview" && !chat?.loaded) return;
                 gettingIn = next?.step;
                 if (next)
                     track(next.subject, "onboarding_step_viewed", {
                         step: next.step,
                         surface: next.surface,
-                        ...(avatar ? { interview_avatar: avatar } : {}),
+                        ...(chat?.avatar ? { interview_avatar: chat.avatar } : {}),
                         previous_screen: placeArrive(`step_${next.step}`, next.subject, {
                             surface: next.surface,
                         }),
                     });
+                if (chat && chatOpening) chatOpening.arrivedAt ??= Date.now();
+            };
+            /** The signup chat on screen, and whose: the account's, or the server's own. */
+            const chatCurrent = ():
+                | Pick<ChatOpening, "store" | "subject" | "surface">
+                | undefined => {
+                const cloud = source.cloudConnect?.get();
+                if (cloud !== undefined) {
+                    const store = cloud.kind === "chat" ? source.cloudConnect?.chat() : undefined;
+                    return (
+                        store && {
+                            store,
+                            subject: HAPPY_CLOUD_SERVERLESS,
+                            surface: source.cloudConnect!.surface(),
+                        }
+                    );
+                }
+                if (source.ways?.get().open || source.welcomeShown() || serverSignInShown())
+                    return undefined;
+                const id = activeId();
+                const store = walks.get(id)?.chat?.();
+                // Its account is on this device already.
+                return store && { store, subject: id, surface: "add_account" };
+            };
+            /** Follows the chat on screen: one opening each, from its first request until it goes. */
+            const chatFollow = (): void => {
+                if (!reporting()) return;
+                const next = chatCurrent();
+                const ended = chatOpening;
+                if (ended?.store === next?.store) return;
+                if (ended) {
+                    ended.stop();
+                    // The account's chat says itself how it is left; a
+                    // server's goes with its account, or as another is opened.
+                    if (
+                        typeof ended.subject === "string" &&
+                        inChat() &&
+                        !chatFinishing(ended.store)
+                    ) {
+                        const listed = options.happyAgents
+                            .get()
+                            .happyAgents.some((item) => item.id === ended.subject);
+                        if (!listed) stepLeave("signed_out");
+                        else if (activeId() !== ended.subject) stepLeave("account_switched");
+                    }
+                    chatOpening = undefined;
+                }
+                if (next) {
+                    const { store } = next;
+                    chatOpening = {
+                        ...next,
+                        ...(chatsForgotten.has(store) ? {} : { openedAt: Date.now() }),
+                        prompts: new Map(),
+                        acted: new Set(),
+                        connectFailing: false,
+                        stop: store.subscribe(() => {
+                            if (chatOpening?.store !== store) return;
+                            if (chatOpening.arrivedAt === undefined) check();
+                            else chatPromptCheck();
+                        }),
+                    };
+                }
+                // The gates a chat stood over may show now.
+                if (ended) walksCheck();
+            };
+            chatCheck = chatFollow;
+            /** What the chat on screen asks now, said once per opening, and its server's failing. */
+            const chatPromptCheck = (): void => {
+                const opening = chatOpening;
+                if (!reporting() || !opening || !onChat() || !windowVisible()) return;
+                const chat = opening.store.get();
+                const { input } = chat;
+                const cloud = source.cloudConnect?.get();
+                const now = Date.now();
+                if (input.kind !== "none" && chat.awaiting !== null) {
+                    if (!opening.prompts.has(chat.awaiting))
+                        chatPromptSay(opening, chat.awaiting, now, {
+                            prompt: input.kind,
+                            ...("topic" in input && input.topic ? { topic: input.topic } : {}),
+                            ...(input.kind === "step" ? { step: chatStepOf(input.step) } : {}),
+                            ...(input.kind === "step" && input.focus ? { focus: input.focus } : {}),
+                            ...(input.kind === "options"
+                                ? { option_count: input.options.length }
+                                : {}),
+                        });
+                } else if (
+                    chat.status === "completable" &&
+                    !chat.completing &&
+                    // A message beside it changes nothing asked.
+                    [...opening.prompts.values()].at(-1)?.about.prompt !== "complete"
+                )
+                    chatPromptSay(opening, `complete:${String(opening.prompts.size)}`, now, {
+                        prompt: "complete",
+                    });
+                // As the screen says it: in the way of a card, and of nothing else.
+                const failing =
+                    cloud?.kind === "chat" &&
+                    cloud.connectionFailed === true &&
+                    input.kind === "step" &&
+                    !chat.error;
+                if (failing && !opening.connectFailing)
+                    track(opening.subject, "onboarding_chat_failed", {
+                        action: "connect",
+                        error_code: chatErrorCode(source.cloudConnect?.chatConnectFault() ?? {}),
+                        prompt: "step",
+                        step: chatStepOf(input.step),
+                        ...chatAbout(opening),
+                    });
+                opening.connectFailing = failing;
+            };
+            const chatPromptSay = (
+                opening: ChatOpening,
+                key: string,
+                at: number,
+                asked: Omit<ChatPromptAbout, "prompt_index">,
+            ): void => {
+                const { input } = opening.store.get();
+                const from = opening.prompts.size === 0 ? opening.openedAt : opening.answeredAt;
+                const about = { ...asked, prompt_index: opening.prompts.size + 1 };
+                opening.prompts.set(key, { about, at });
+                track(opening.subject, "onboarding_chat_prompt_shown", {
+                    ...about,
+                    ...(input.kind === "options"
+                        ? {
+                              is_multiple: input.multiple === true,
+                              has_text: input.text !== undefined,
+                          }
+                        : {}),
+                    ...(from === undefined ? {} : { wait: analyticsDuration(at - from) }),
+                    ...chatAbout(opening),
+                });
             };
             offResets.add(forget);
             /** The last move was a step back through history. */
@@ -4327,10 +4886,12 @@ export function desktopAnalyticsCreate(options: {
                     };
                 }
                 if (!reporting()) return;
+                chatFollow();
                 // A sheet stands over whatever is under it, which arrives
                 // again once the last sheet closes.
                 if (sheets.length > 0) return;
                 gettingInCheck();
+                chatPromptCheck();
                 localStepCheck();
                 const happyAgentId = activeId();
                 const cloud = source.cloudConnect?.get();
@@ -4341,6 +4902,7 @@ export function desktopAnalyticsCreate(options: {
                     source.covered() ||
                     gateCovers(happyAgentId) ||
                     serverSignInShown() ||
+                    (cloud === undefined && chatOpening !== undefined) ||
                     (cloud !== undefined && cloud.start === true)
                 ) {
                     arrival = undefined;
@@ -4349,6 +4911,11 @@ export function desktopAnalyticsCreate(options: {
                 const pathname = history.location.pathname;
                 const key = cloud !== undefined ? "account_add" : `${happyAgentId}\n${pathname}`;
                 if (key === arrival) return;
+                // The chat, arrived at again as a dialog over it closed, is still the step on top.
+                if (cloud !== undefined && gettingIn === "interview") {
+                    arrival = key;
+                    return;
+                }
                 const from = arrival;
                 arrival = key;
                 const placeBefore = placeTop.place;
@@ -4390,8 +4957,10 @@ export function desktopAnalyticsCreate(options: {
                 // control: a step back in history is `back`, leaving Settings
                 // for the app is `close`, and anything else opened it.
                 const next = viewed?.screen ?? "other";
+                // Happy Cloud's screen says itself how it is left.
                 if (
                     from !== undefined &&
+                    from !== "account_add" &&
                     placeBefore !== next &&
                     analyticsPlaceTracked(placeBefore)
                 )
@@ -4422,6 +4991,7 @@ export function desktopAnalyticsCreate(options: {
             const cloudUnsubscribe = source.cloudConnect?.subscribe(check);
             const waysUnsubscribe = source.ways?.subscribe(check);
             const inviteUnsubscribe = source.invite?.subscribe(check);
+            cloudShown = () => source.cloudConnect?.get();
             localSetupOnTop = () =>
                 source.localSetupShown() &&
                 !source.welcomeShown() &&
@@ -4432,10 +5002,13 @@ export function desktopAnalyticsCreate(options: {
             screenCheck = check;
             screensStop = () => {
                 screenCheck = () => undefined;
+                chatCheck = () => undefined;
+                cloudShown = () => undefined;
+                chatOpening?.stop();
+                chatOpening = undefined;
                 followed?.stop();
                 followed = undefined;
                 cloudUnsubscribe?.();
-                interviewUnsubscribe?.();
                 waysUnsubscribe?.();
                 inviteUnsubscribe?.();
                 localSetupOnTop = () => true;
