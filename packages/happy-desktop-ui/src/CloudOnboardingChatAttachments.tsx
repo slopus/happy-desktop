@@ -3,6 +3,10 @@ import { useState } from "react";
 import type { ConversationMediaItem } from "happy-desktop-state";
 import { ConversationMedia } from "./ConversationMedia";
 import { ConversationMediaLightbox } from "./ConversationMediaLightbox";
+import {
+    CloudOnboardingChatYoutube,
+    cloudOnboardingChatYoutubeFramable,
+} from "./CloudOnboardingChatYoutube";
 import { MESSAGE_MEDIA_LIMITS, MESSAGE_MEDIA_MAX_WIDTH } from "./mediaLayout";
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
 import { Icon } from "./Icon";
@@ -23,12 +27,21 @@ export interface CloudOnboardingChatImage {
 
 /**
  * What an agent message shows under its words: a picture or a recording
- * inline, as every other chat shows them; a link or a file as a row that
- * opens it as any other link in the app does.
+ * inline, as every other chat shows them; a YouTube video in YouTube's own
+ * player; a link or a file as a row that opens it as any other link in the
+ * app does.
  */
 export type CloudOnboardingChatAttachment =
     | { readonly kind: "image"; readonly image: CloudOnboardingChatImage }
     | { readonly kind: "video"; readonly url: string; readonly title?: string }
+    | {
+          readonly kind: "youtube";
+          /** The video's page, opened as a link where the player cannot be shown. */
+          readonly url: string;
+          readonly id: string;
+          readonly start?: number;
+          readonly title?: string;
+      }
     | { readonly kind: "link" | "file"; readonly url: string; readonly title?: string };
 
 /** A web address's host, for a row that names where it leads. */
@@ -90,20 +103,40 @@ export interface CloudOnboardingChatAttachmentsProps {
  * photos take in every other chat (`MESSAGE_MEDIA_LIMITS`, up to
  * `MESSAGE_MEDIA_MAX_WIDTH`): one alone takes the message's width, several
  * share it. Each opens full size in `ConversationMediaLightbox`, whose player
- * goes full screen. Links
- * and files follow, each a `ResultCard` row naming its title (else its
- * host) over its host, which opens it as any other link in the app opens:
- * in the system's browser. A picture still being read is left out until it
+ * goes full screen. YouTube videos follow, each in YouTube's own player
+ * (`CloudOnboardingChatYoutube`) across the same width. Links and files come
+ * last, each a `ResultCard` row naming its title (else its host) over its
+ * host, which opens it as any other link in the app opens: in the system's
+ * browser. A YouTube video whose player failed, or that this window cannot
+ * hold, is such a row too. A picture still being read is left out until it
  * has arrived; its run then glides open to take it.
  */
 export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachmentsProps) {
     const [opened, setOpened] = useState<number | null>(null);
+    // The YouTube videos, by their place among the attachments, whose player failed.
+    const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
+    const framable = cloudOnboardingChatYoutubeFramable();
     const media = props.attachments.flatMap((attachment) => {
         const item = mediaItemOf(attachment);
         return item ? [item] : [];
     });
-    const rows = props.attachments.flatMap((attachment) =>
-        attachment.kind === "link" || attachment.kind === "file" ? [attachment] : [],
+    const players = props.attachments.flatMap((attachment, index) =>
+        attachment.kind === "youtube" && framable && !failed.has(index)
+            ? [{ attachment, index }]
+            : [],
+    );
+    const rows = props.attachments.flatMap((attachment, index) =>
+        attachment.kind === "link" ||
+        attachment.kind === "file" ||
+        (attachment.kind === "youtube" && (!framable || failed.has(index)))
+            ? [
+                  {
+                      kind: attachment.kind === "file" ? ("file" as const) : ("link" as const),
+                      url: attachment.url,
+                      title: attachment.title,
+                  },
+              ]
+            : [],
     );
     const shown = opened === null ? undefined : media[opened];
     const download = props.onMediaDownload;
@@ -120,6 +153,15 @@ export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachm
                     onItemOpen={setOpened}
                 />
             ) : null}
+            {players.map(({ attachment, index }) => (
+                <CloudOnboardingChatYoutube
+                    id={attachment.id}
+                    key={`${attachment.id}:${String(index)}`}
+                    onFailed={() => setFailed((current) => new Set(current).add(index))}
+                    {...(attachment.start === undefined ? {} : { start: attachment.start })}
+                    title={attachment.title ?? t().conversation.media.video}
+                />
+            ))}
             {rows.map((row, index) => {
                 const host = hostOf(row.url);
                 const title = row.title ?? (row.kind === "file" ? fileNameOf(row.url) : host);

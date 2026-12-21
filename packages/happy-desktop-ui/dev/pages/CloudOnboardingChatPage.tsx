@@ -68,6 +68,19 @@ const TOUR: CloudOnboardingChatMessage = {
     text: "Here's a quick tour of your team's day in Happy.",
     attachments: [{ kind: "video", url: asset("tour.webm"), title: "A quick tour" }],
 };
+const YOUTUBE: CloudOnboardingChatMessage = {
+    id: "a9",
+    role: "agent",
+    text: "Before we start, here's a short film our team loves.",
+    attachments: [
+        {
+            kind: "youtube",
+            url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+            id: "aqz-KE-bpKQ",
+            title: "Big Buck Bunny",
+        },
+    ],
+};
 const READING: CloudOnboardingChatMessage = {
     id: "a6",
     role: "agent",
@@ -197,6 +210,17 @@ const SPECIMENS: readonly {
         chat: {
             ...HANDLERS,
             messages: [HELLO, TEAM, TOUR],
+            working: false,
+            input: { kind: "none" },
+            composer: { value: "" },
+        },
+    },
+    {
+        label: "YouTube",
+        detail: "a YouTube video · YouTube's own player and branding, 16:9 across the message, its thumbnail until it loads",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, YOUTUBE],
             working: false,
             input: { kind: "none" },
             composer: { value: "" },

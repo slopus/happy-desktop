@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { happyCloudOnboardingChatYoutubeRead } from "./happyCloudOnboardingChatYoutube.js";
 /*
  * Happy Cloud's onboarding chat, as the account API serves it: the one typed
  * module that knows its wire shapes. The shell holds the account's bearer and
@@ -51,11 +52,22 @@ export type HappyCloudOnboardingChatImage =
 
 /**
  * What an agent item shows under its words. A picture or a recording plays
- * inline; a link or a file is a row that opens it in a sheet inside the app.
+ * inline; a link or a file is a row that opens it as any link opens. A
+ * recording on YouTube is `youtube`, read from its address here, so that only
+ * YouTube's own player ever gets it; a YouTube page with no video in it is a
+ * `link`.
  */
 export type HappyCloudOnboardingChatAttachment =
     | ({ readonly kind: "image" } & HappyCloudOnboardingChatImage)
-    | { readonly kind: "video" | "link" | "file"; readonly url: string; readonly title?: string };
+    | { readonly kind: "video" | "link" | "file"; readonly url: string; readonly title?: string }
+    | {
+          readonly kind: "youtube";
+          readonly url: string;
+          /** The video's 11-character ID, and where to start it, in whole seconds. */
+          readonly id: string;
+          readonly start?: number;
+          readonly title?: string;
+      };
 
 /**
  * What the agent puts first on a step's card: on the code step the code host,
@@ -331,7 +343,18 @@ function attachmentRead(value: unknown): HappyCloudOnboardingChatAttachment | un
     const url = httpsRead(attachment?.url);
     if (url === undefined) return undefined;
     const title = stringOf(attachment?.title)?.trim();
-    return { kind, url, ...(title ? { title } : {}) };
+    const named = title ? { title } : {};
+    if (kind !== "video") return { kind, url, ...named };
+    const youtube = happyCloudOnboardingChatYoutubeRead(url);
+    if (youtube.kind === "elsewhere") return { kind, url, ...named };
+    if (youtube.kind === "page") return { kind: "link", url, ...named };
+    return {
+        kind: "youtube",
+        url,
+        id: youtube.id,
+        ...(youtube.start ? { start: youtube.start } : {}),
+        ...named,
+    };
 }
 
 function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
