@@ -2,16 +2,16 @@
  * C-412 CloudOnboardingChatAttachments — under an agent message of the
  * onboarding chat, in its run: the pictures and recordings as the
  * conversation draws them, then a 64px `ResultCard` row per link or file,
- * 8 apart. As wide as an agent bubble may be, up to 480.
+ * 8 apart. As wide as a message's photos are in every chat, 560
+ * (`MESSAGE_MEDIA_MAX_WIDTH`), within the lane.
  */
 
 .happy-cloud-chat-attachments {
     display: flex;
-    flex: 0 1 480px;
+    flex: 0 1 560px;
     flex-direction: column;
     gap: 8px;
     min-width: 0;
-    max-width: 80%;
 }
 
 .happy-cloud-chat-attachments > .happy-conversation-media {

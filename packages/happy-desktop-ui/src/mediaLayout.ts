@@ -293,15 +293,17 @@ function justifiedPartition(ratios: readonly number[]): number[][] {
 /**
  * The plan for one call's pictures: the grid its producer asked for, or
  * justified rows when it asked for none. A tree is not a flow; it is laid out
- * by `MediaTree` and has no plan.
+ * by `MediaTree` and has no plan. `limits` are the surface's own, a tool
+ * call's at the transcript's full measure unless it says.
  */
 export function conversationMediaPlan(
     images: readonly MediaFlowImage[],
     layout: ConversationMediaLayout | undefined,
+    limits: MediaFlowLimits = TOOL_MEDIA_LIMITS,
 ): MediaFlowPlan {
     return layout?.type === "columns"
-        ? mediaColumnsPlan(images, layout.columns)
-        : mediaJustifiedPlan(images);
+        ? mediaColumnsPlan(images, layout.columns, limits)
+        : mediaJustifiedPlan(images, limits);
 }
 
 /**
