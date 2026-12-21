@@ -417,7 +417,7 @@
     .happy-cloud-connect__mobile.happy-button[data-size="large"] {
     position: relative;
     justify-content: center;
-    width: 280px;
+    min-width: 280px;
     overflow: hidden;
     border-color: transparent;
     background: linear-gradient(
