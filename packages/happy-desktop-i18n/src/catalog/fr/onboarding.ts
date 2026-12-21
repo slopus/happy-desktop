@@ -865,7 +865,7 @@ export default translation<"fr", typeof en>()({
         titleProfile: "Créez votre profil",
         titleComputer: "Associez votre ordinateur",
         titleMobileApp: "Installez Happy sur votre téléphone",
-        titleNotifications: "Activer les notifications",
+        titleNotifications: "Notifications",
         titleInference: "Connectez votre IA",
         titlePlugins: "Connectez votre code",
         titleTeammates: "Invitez votre équipe",
@@ -876,7 +876,7 @@ export default translation<"fr", typeof en>()({
         whyComputer:
             "Les agents travaillent dans vos vrais projets et continuent pendant votre absence.",
         whyMobileApp: "Approuvez, répondez et relisez où que vous soyez.",
-        whyNotifications: "Sachez où que vous soyez quand un agent a besoin de vous.",
+        whyNotifications: "Facultatif",
         whyInference:
             "Utilisez un forfait que vous payez déjà, pour que Happy ne soit pas un abonnement de plus.",
         whyPlugins:
@@ -898,7 +898,6 @@ export default translation<"fr", typeof en>()({
         skippedNote: "Remis à plus tard. Vous pouvez le faire à tout moment dans les Réglages.",
         superseded: "Suite plus bas",
         supersededNote: "Cette étape est proposée à nouveau plus bas.",
-        later: "Plus tard",
         privateNote: "Réservé à vous et à vos agents, pas au reste de l’équipe.",
         hereNote: select("os", {
             mac: "Ce Mac. {note}",
@@ -956,6 +955,11 @@ export default translation<"fr", typeof en>()({
             "Scannez le code avec l’appareil photo de votre téléphone. L’étape avance dès que la connexion est établie.",
         notificationsLabel: "Happy sur votre téléphone",
         notificationsDetail: "Ouvrez Happy sur votre téléphone et autorisez les notifications.",
+        notificationsTurnOn: "Activer les notifications mobiles",
+        notificationsTurningOn: "Activation",
+        notificationsBody:
+            "Sachez où que vous soyez quand un agent termine, attend une réponse ou quand quelqu’un vous mentionne.",
+        notificationsSkippedNote: "Activez-les plus tard dans les Réglages.",
         profileLabel: "Votre nom et votre photo",
         profileDetail: "Vous pourrez les modifier plus tard.",
         profileOpen: "Ajouter votre nom",

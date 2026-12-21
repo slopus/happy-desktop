@@ -283,10 +283,20 @@ export interface HappyAgentOnboardingStore {
     onboardingChat(): HappyCloudOnboardingChatStore | undefined;
     gateContinue(gateId: string): void;
     /**
-     * Leaves an optional, open step the walk does not stand on for later, as
-     * the chat's Later does for notifications, which only the phone turns on.
+     * Skip: leaves a step for later, whatever its requirement. An optional,
+     * open step's skip is recorded by the server; any other is only passed by
+     * this walk, and a step that still holds the reader back comes back once
+     * none other is left. The walk moves on from it either way.
      */
     gateSkip(gateId: string): void;
+    /**
+     * Turn on mobile notifications: records the reader's consent on this
+     * server, shared by every device they use it on. The notifications gate
+     * (`gateId`) is done once it is; the phone asks for its permission the
+     * next time Happy comes to the front there. Nothing is asked of this
+     * computer.
+     */
+    notificationsConsentGrant(gateId: string): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite to the typed address; a server without email makes a link instead. */
     inviteEmailSend(): void;
@@ -1182,19 +1192,51 @@ export function happyAgentOnboardingStoreCreate(
             }
         });
     }
+    function notificationsConsentGrant(gateId: string) {
+        if (gatePending || signInRequired || walk.answer?.cached || !controller) return;
+        gatePending = gateId;
+        gateError = undefined;
+        const authorized = authorization.signal;
+        publish(snapshot);
+        enqueue(async (signal) => {
+            try {
+                if (authorized.aborted) return;
+                await bounded(AbortSignal.any([signal, authorized]), (signal) =>
+                    cloud()(
+                        "PUT",
+                        "v0/notifications/consent",
+                        { consent: "granted" },
+                        undefined,
+                        signal,
+                    ),
+                );
+                // The gate turns done on the server: the step reads it from there.
+                if (!signal.aborted && !authorized.aborted) refresh();
+            } catch (error) {
+                if (!signal.aborted && !authorized.aborted && !refused(error))
+                    gateError = { gate: gateId, message: happyAgentUserError(error).message };
+            } finally {
+                if (!signal.aborted) {
+                    gatePending = undefined;
+                    publish(snapshot);
+                }
+            }
+        });
+    }
     function gateSkip(gateId: string) {
         const gate = snapshot.flow?.gates.find((gate) => gate.id === gateId);
-        if (
-            gatePending ||
-            signInRequired ||
-            walk.answer?.cached ||
-            !controller ||
-            !gate ||
-            gate.blocking ||
-            gate.requirement !== "optional" ||
-            gate.status !== "open"
-        )
+        if (gatePending || signInRequired || walk.answer?.cached || !controller || !gate) return;
+        // Leaves the step on screen once the server has (or has not) recorded it.
+        const leave = () => {
+            if (walk.screen.kind === "walking" && walk.pinned === gateId)
+                send({ type: "leave", gate: gateId });
+        };
+        if (gate.blocking || gate.requirement !== "optional" || gate.status !== "open") {
+            gateError = undefined;
+            leave();
+            publish(snapshot);
             return;
+        }
         gatePending = gateId;
         gateError = undefined;
         const authorized = authorization.signal;
@@ -1216,7 +1258,9 @@ export function happyAgentOnboardingStoreCreate(
                 );
                 if (signal.aborted || authorized.aborted || current !== revision) return;
                 receive(state);
-                if (!signal.aborted) refresh();
+                if (signal.aborted) return;
+                refresh();
+                leave();
             } catch (error) {
                 if (!signal.aborted && !authorized.aborted && !refused(error))
                     gateError = { gate: gateId, message: happyAgentUserError(error).message };
@@ -1228,7 +1272,6 @@ export function happyAgentOnboardingStoreCreate(
             }
         });
     }
-    /** Makes one invite with the member role; `email` absent makes a link. */
     function inviteCreate(email: string | undefined, notice?: string): void {
         const request = options.cloudRequest;
         if (!request || disposed) return;
@@ -1596,6 +1639,7 @@ export function happyAgentOnboardingStoreCreate(
         },
         gateContinue,
         gateSkip,
+        notificationsConsentGrant,
         inviteEmailUpdate(value) {
             const { error: _cleared, ...invites } = snapshot.invites;
             publish({ ...snapshot, invites: { ...invites, email: value } });

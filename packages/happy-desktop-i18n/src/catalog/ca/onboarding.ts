@@ -849,7 +849,7 @@ export default translation<"ca", typeof en>()({
         titleProfile: "Crea el teu perfil",
         titleComputer: "Vincula l'ordinador",
         titleMobileApp: "Instal·la Happy al telèfon",
-        titleNotifications: "Activa les notificacions",
+        titleNotifications: "Notificacions",
         titleInference: "Connecta la teva IA",
         titlePlugins: "Connecta el teu codi",
         titleTeammates: "Convida el teu equip",
@@ -860,7 +860,7 @@ export default translation<"ca", typeof en>()({
         whyComputer:
             "Els agents treballen en els teus projectes reals i continuen mentre no hi ets.",
         whyMobileApp: "Aprova, respon i revisa des de qualsevol lloc.",
-        whyNotifications: "Assabenta't de quan un agent et necessita, siguis on siguis.",
+        whyNotifications: "Opcional",
         whyInference:
             "Fes servir un pla que ja pagues, perquè Happy no sigui una altra subscripció.",
         whyPlugins:
@@ -880,7 +880,6 @@ export default translation<"ca", typeof en>()({
         skippedNote: "Queda per a més tard. Ho pots fer quan vulguis a Configuració.",
         superseded: "Continua a sota",
         supersededNote: "Aquest pas es torna a oferir més avall.",
-        later: "Més tard",
         privateNote: "Només el fas servir tu i els teus agents, no el teu equip.",
         hereNote: select("os", {
             mac: "Aquest Mac. {note}",
@@ -938,6 +937,11 @@ export default translation<"ca", typeof en>()({
             "Escaneja el codi amb la càmera del telèfon. Això avançarà quan iniciïs la sessió.",
         notificationsLabel: "Happy al teu telèfon",
         notificationsDetail: "Obre Happy al teu telèfon i permet les notificacions.",
+        notificationsTurnOn: "Activa les notificacions al mòbil",
+        notificationsTurningOn: "Activant",
+        notificationsBody:
+            "Assabenta't de quan un agent acaba, necessita una resposta o algú et menciona, siguis on siguis.",
+        notificationsSkippedNote: "Activa-les més tard a Configuració.",
         profileLabel: "El teu nom i la teva foto",
         profileDetail: "Els pots canviar més tard.",
         profileOpen: "Afegeix el teu nom",

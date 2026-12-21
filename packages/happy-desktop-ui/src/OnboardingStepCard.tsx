@@ -256,6 +256,8 @@ export function StepCardBody(props: {
 
 export interface StepCardAction {
     readonly label: string;
+    /** Words too long for the primary's box: it is wider, still one width whatever it says. */
+    readonly wide?: boolean;
     readonly busy?: boolean;
     readonly disabled?: boolean;
     readonly onSelect?: () => void;
@@ -293,6 +295,7 @@ export function StepCardActions(props: {
             {primary ? (
                 <Button
                     className="happy-step-card__primary"
+                    data-wide={primary.wide ? "" : undefined}
                     disabled={primary.disabled || !primary.onSelect}
                     loading={primary.busy}
                     onClick={primary.onSelect}

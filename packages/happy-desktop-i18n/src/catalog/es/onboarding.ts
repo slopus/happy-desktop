@@ -848,7 +848,7 @@ export default translation<"es", typeof en>()({
         titleProfile: "Crea tu perfil",
         titleComputer: "Vincula tu ordenador",
         titleMobileApp: "Instala Happy en tu teléfono",
-        titleNotifications: "Activa las notificaciones",
+        titleNotifications: "Notificaciones",
         titleInference: "Conecta tu IA",
         titlePlugins: "Conecta tu código",
         titleTeammates: "Invita a tu equipo",
@@ -859,7 +859,7 @@ export default translation<"es", typeof en>()({
         whyComputer:
             "Los agentes trabajan en tus proyectos reales y siguen trabajando cuando no estás.",
         whyMobileApp: "Aprueba, responde y revisa desde cualquier lugar.",
-        whyNotifications: "Entérate de cuándo un agente te necesita, estés donde estés.",
+        whyNotifications: "Opcional",
         whyInference: "Usa un plan que ya pagas, para que Happy no sea otra suscripción más.",
         whyPlugins:
             "Para que los agentes puedan leer tu código, abrir merge requests y seguir la CI.",
@@ -879,7 +879,6 @@ export default translation<"es", typeof en>()({
         skippedNote: "Pendiente para más tarde. Puedes hacerlo cuando quieras en Ajustes.",
         superseded: "Continúa más abajo",
         supersededNote: "Este paso se vuelve a ofrecer más abajo.",
-        later: "Más tarde",
         privateNote: "Solo lo usáis tú y tus agentes, no el resto del equipo.",
         hereNote: select("os", {
             mac: "Este Mac. {note}",
@@ -937,6 +936,11 @@ export default translation<"es", typeof en>()({
             "Escanea el código con la cámara del teléfono. Esto avanzará cuando inicies sesión.",
         notificationsLabel: "Happy en tu teléfono",
         notificationsDetail: "Abre Happy en tu teléfono y permite las notificaciones.",
+        notificationsTurnOn: "Activa las notificaciones móviles",
+        notificationsTurningOn: "Activando",
+        notificationsBody:
+            "Entérate de cuándo un agente termina, necesita una respuesta o alguien te menciona, estés donde estés.",
+        notificationsSkippedNote: "Actívalas más tarde en Ajustes.",
         profileLabel: "Tu nombre y tu foto",
         profileDetail: "Puedes cambiarlos más adelante.",
         profileOpen: "Añadir tu nombre",

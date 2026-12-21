@@ -845,7 +845,7 @@ export default translation<"ru", typeof en>()({
         titleProfile: "Создайте профиль",
         titleComputer: "Подключите компьютер",
         titleMobileApp: "Установите Happy на телефон",
-        titleNotifications: "Включите уведомления",
+        titleNotifications: "Уведомления",
         titleInference: "Подключите ИИ",
         titlePlugins: "Подключите код",
         titleTeammates: "Пригласите команду",
@@ -855,7 +855,7 @@ export default translation<"ru", typeof en>()({
         whyProfile: "Чтобы команда знала, с кем работает.",
         whyComputer: "Агенты работают в ваших настоящих проектах и продолжают, пока вас нет.",
         whyMobileApp: "Подтверждайте, отвечайте и проверяйте откуда угодно.",
-        whyNotifications: "Узнавайте, когда агенту нужна ваша помощь, где бы вы ни были.",
+        whyNotifications: "Необязательно",
         whyInference:
             "Используйте план, за который уже платите, — без ещё одной подписки на Happy.",
         whyPlugins: "Чтобы агенты могли читать код, открывать merge request и следить за CI.",
@@ -874,7 +874,6 @@ export default translation<"ru", typeof en>()({
         skippedNote: "Отложено. Это можно сделать в любой момент в настройках.",
         superseded: "Продолжение ниже",
         supersededNote: "Этот шаг предложен снова ниже.",
-        later: "Позже",
         privateNote: "Им пользуетесь только вы и ваши агенты, а не коллеги.",
         hereNote: select("os", {
             mac: "Этот Mac. {note}",
@@ -931,6 +930,11 @@ export default translation<"ru", typeof en>()({
         scanPhone: "Отсканируйте код камерой телефона. Всё продолжится, как только вы войдёте.",
         notificationsLabel: "Happy на телефоне",
         notificationsDetail: "Откройте Happy на телефоне и разрешите уведомления.",
+        notificationsTurnOn: "Включить мобильные уведомления",
+        notificationsTurningOn: "Включаем",
+        notificationsBody:
+            "Узнавайте, когда агент закончил, ждёт ответа или вас упомянули, где бы вы ни были.",
+        notificationsSkippedNote: "Включите их позже в настройках.",
         profileLabel: "Ваше имя и фото",
         profileDetail: "Их можно изменить позже.",
         profileOpen: "Добавить имя",

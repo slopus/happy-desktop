@@ -818,7 +818,7 @@ export default translation<"ko", typeof en>()({
         titleProfile: "프로필 만들기",
         titleComputer: "컴퓨터 페어링",
         titleMobileApp: "휴대폰에 Happy 설치하기",
-        titleNotifications: "알림 켜기",
+        titleNotifications: "알림",
         titleInference: "AI 연결하기",
         titlePlugins: "코드 연결하기",
         titleTeammates: "팀 초대하기",
@@ -828,7 +828,7 @@ export default translation<"ko", typeof en>()({
         whyProfile: "팀이 누구와 함께 일하는지 알 수 있도록요.",
         whyComputer: "에이전트가 실제 프로젝트에서 일하고, 자리를 비운 동안에도 계속 작업해요.",
         whyMobileApp: "어디서든 승인하고, 답하고, 검토하세요.",
-        whyNotifications: "어디에 있든 에이전트가 도움을 요청하면 알 수 있어요.",
+        whyNotifications: "선택 사항",
         whyInference:
             "이미 결제 중인 요금제를 쓰면 Happy 때문에 구독을 하나 더 늘릴 필요가 없어요.",
         whyPlugins: "에이전트가 코드를 읽고, 머지 리퀘스트를 열고, CI를 확인할 수 있도록요.",
@@ -847,7 +847,6 @@ export default translation<"ko", typeof en>()({
         skippedNote: "나중으로 미뤘어요. 설정에서 언제든 할 수 있어요.",
         superseded: "아래에서 계속",
         supersededNote: "이 단계는 아래에서 다시 나와요.",
-        later: "나중에",
         privateNote: "팀원이 아닌 나와 내 에이전트만 사용해요.",
         hereNote: select("os", {
             mac: "이 Mac. {note}",
@@ -904,6 +903,11 @@ export default translation<"ko", typeof en>()({
         scanPhone: "휴대폰 카메라로 코드를 스캔하세요. 로그인하면 다음으로 넘어가요.",
         notificationsLabel: "휴대폰의 Happy",
         notificationsDetail: "휴대폰에서 Happy를 열고 알림을 허용하세요.",
+        notificationsTurnOn: "모바일 알림 켜기",
+        notificationsTurningOn: "켜는 중",
+        notificationsBody:
+            "에이전트가 작업을 마치거나 답이 필요할 때, 누군가 나를 멘션할 때 어디서든 알 수 있어요.",
+        notificationsSkippedNote: "나중에 설정에서 켤 수 있어요.",
         profileLabel: "이름과 사진",
         profileDetail: "나중에 바꿀 수 있어요.",
         profileOpen: "이름 추가",

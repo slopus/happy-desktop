@@ -843,7 +843,7 @@ export default translation<"ja", typeof en>()({
         titleProfile: "プロフィールを作成",
         titleComputer: "コンピュータをペアリング",
         titleMobileApp: "スマートフォンに Happy を入れる",
-        titleNotifications: "通知をオンにする",
+        titleNotifications: "通知",
         titleInference: "AI を接続",
         titlePlugins: "コードを接続",
         titleTeammates: "チームを招待",
@@ -854,7 +854,7 @@ export default translation<"ja", typeof en>()({
         whyComputer:
             "エージェントは実際のプロジェクトで作業し、あなたが離れている間も作業を続けます。",
         whyMobileApp: "どこからでも承認、回答、レビューができます。",
-        whyNotifications: "どこにいても、エージェントが助けを必要とするときにわかります。",
+        whyNotifications: "任意",
         whyInference:
             "すでに支払っているプランを使えば、Happy のために新たなサブスクリプションは不要です。",
         whyPlugins: "エージェントがコードを読み、マージリクエストを作成し、CI を確認できるように。",
@@ -874,7 +874,6 @@ export default translation<"ja", typeof en>()({
         skippedNote: "後回しにしました。設定からいつでも行えます。",
         superseded: "下に続きます",
         supersededNote: "このステップは下で改めて提示されます。",
-        later: "後で",
         privateNote: "使用するのはあなたとあなたのエージェントだけで、チームメイトは使用しません。",
         hereNote: select("os", {
             mac: "この Mac。{note}",
@@ -932,6 +931,11 @@ export default translation<"ja", typeof en>()({
             "スマートフォンのカメラでコードをスキャンしてください。サインインすると次に進みます。",
         notificationsLabel: "スマートフォンの Happy",
         notificationsDetail: "スマートフォンで Happy を開き、通知を許可してください。",
+        notificationsTurnOn: "モバイル通知をオンにする",
+        notificationsTurningOn: "オンにしています",
+        notificationsBody:
+            "エージェントの完了、返答が必要なとき、メンションされたときを、どこにいても知ることができます。",
+        notificationsSkippedNote: "あとで設定からオンにできます。",
         profileLabel: "名前と写真",
         profileDetail: "後で変更できます。",
         profileOpen: "名前を追加",

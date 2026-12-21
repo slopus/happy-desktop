@@ -192,9 +192,10 @@ export type CloudOnboardingView =
           /**
            * `waitForAdmin`: only someone else can complete this step. `update`:
            * this Happy is too old to show it. `unavailable`: the server cannot
-           * check it yet. `phone`: only the phone can do it, as notifications.
+           * check it yet. `notifications`: the reader's consent to mobile
+           * notifications, which the page's action records.
            */
-          readonly reason: "waitForAdmin" | "update" | "unavailable" | "phone";
+          readonly reason: "waitForAdmin" | "update" | "unavailable" | "notifications";
           /** The step, as the bar names it. */
           readonly step: string;
           /** For `waitForAdmin`: the owners who can finish it, by name. */
@@ -748,10 +749,11 @@ function notices(): Readonly<
             copy: words.almostCopy({ step }),
             body: <NoticeMark icon="clock" next={words.almostNext} />,
         }),
-        phone: () => ({
+        // The same words as the chat's card; its action turns them on.
+        notifications: () => ({
             title: t().onboarding.chatStep.titleNotifications,
-            copy: t().onboarding.chatStepMore.notificationsDetail,
-            body: <NoticeMark icon="clock" next={t().onboarding.chatStepMore.waitingPhone} />,
+            copy: t().onboarding.chatStepMore.notificationsBody,
+            body: null,
         }),
     };
 }

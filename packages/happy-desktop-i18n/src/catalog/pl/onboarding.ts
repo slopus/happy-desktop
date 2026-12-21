@@ -848,7 +848,7 @@ export default translation<"pl", typeof en>()({
         titleProfile: "Utwórz profil",
         titleComputer: "Sparuj komputer",
         titleMobileApp: "Zainstaluj Happy na telefonie",
-        titleNotifications: "Włącz powiadomienia",
+        titleNotifications: "Powiadomienia",
         titleInference: "Połącz AI",
         titlePlugins: "Połącz kod",
         titleTeammates: "Zaproś zespół",
@@ -859,7 +859,7 @@ export default translation<"pl", typeof en>()({
         whyComputer:
             "Agenci pracują w Twoich prawdziwych projektach i działają dalej pod Twoją nieobecność.",
         whyMobileApp: "Zatwierdzaj, odpowiadaj i przeglądaj z dowolnego miejsca.",
-        whyNotifications: "Wiedz, kiedy agent cię potrzebuje, gdziekolwiek jesteś.",
+        whyNotifications: "Opcjonalne",
         whyInference: "Użyj planu, za który już płacisz, aby Happy nie było kolejną subskrypcją.",
         whyPlugins: "Aby agenci mogli czytać kod, otwierać merge requesty i śledzić CI.",
         whyTeammates: "Wszyscy widzą pracę tych samych agentów i nią kierują.",
@@ -877,7 +877,6 @@ export default translation<"pl", typeof en>()({
         skippedNote: "Odłożono na później. Możesz to zrobić w dowolnej chwili w Ustawieniach.",
         superseded: "Kontynuacja poniżej",
         supersededNote: "Ten krok jest ponownie proponowany niżej.",
-        later: "Później",
         privateNote: "Korzystasz z niego tylko Ty i Twoi agenci, nie członkowie zespołu.",
         hereNote: select("os", {
             mac: "Ten Mac. {note}",
@@ -934,6 +933,11 @@ export default translation<"pl", typeof en>()({
         scanPhone: "Zeskanuj kod aparatem telefonu. Po zalogowaniu wszystko przejdzie dalej.",
         notificationsLabel: "Happy na telefonie",
         notificationsDetail: "Otwórz Happy na telefonie i zezwól na powiadomienia.",
+        notificationsTurnOn: "Włącz powiadomienia mobilne",
+        notificationsTurningOn: "Włączanie",
+        notificationsBody:
+            "Wiedz, kiedy agent skończy, potrzebuje odpowiedzi albo ktoś cię wspomni, gdziekolwiek jesteś.",
+        notificationsSkippedNote: "Włącz je później w Ustawieniach.",
         profileLabel: "Twoje imię i zdjęcie",
         profileDetail: "Możesz je później zmienić.",
         profileOpen: "Dodaj imię",

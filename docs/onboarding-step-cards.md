@@ -32,7 +32,7 @@ them: the **marks** (44px) and the **words** (12px after it).
 | ------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted. The same words in every state.                                                                                                           |
 | Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last. |
-| Actions or summary | 36         | Open: `StepCardActions`, a primary in a 168px box, one ghost secondary, and the quiet way out (Later) with its ink on the right inset. No longer open: `StepCardSummary` in the same box.                                                           |
+| Actions or summary | 36         | Open: `StepCardActions`, a primary in a 168px box, one ghost secondary, and the quiet way out (Skip) with its ink on the right inset. No longer open: `StepCardSummary` in the same box.                                                           |
 | Status             | 20         | `StepCardStatus`, one line, 13/20, 8px under the actions. It always says something.                                                                                                                                                                 |
 
 - Frame: 1px edge (`--onboarding-panel-edge`) plus 19px padding, so content is
@@ -72,7 +72,7 @@ words in place and nothing drops.
 | State                      | Rows                                                                                                                          | Actions box                                                           | Status line                                           |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------- |
 | waiting for its server     | The step's opening lines, quiet                                                                                               | Nothing yet                                                           | Nothing yet                                           |
-| `idle`                     | Live, each with its action                                                                                                    | The step's buttons and Later                                          | Optional or required, or what the step still needs    |
+| `idle`                     | Live, each with its action                                                                                                    | The step's buttons and Skip                                           | Optional or required, or what the step still needs    |
 | `loading`                  | "Looking" in each row's end                                                                                                   | Buttons (those that work already)                                     | Spinner, what is being looked for                     |
 | `working`                  | The row at work shows it in its end; its button spins in place                                                                | Primary busy; others disabled                                         | Spinner, how far it is                                |
 | `failed`                   | The row says what stopped, in the problem colour                                                                              | "Try again" in the primary's box                                      | Why, in the problem colour                            |
@@ -155,15 +155,28 @@ parsed for it.
 | Connect your AI                      | 2: ChatGPT, Claude (what was found on this computer, or their own sign-in), the agent's focus (the AI they said) first and suggested | none: each row acts                     | Use something else | Other providers; a provider's own form |
 | Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                                                                             | none: each row acts                     | Other tools        | The other tools                        |
 | Get Happy on your phone              | The code and its four steps (176px)                                                                                                  | none: "Waiting for your phone…"         |                    |                                        |
-| Turn on notifications                | 1: Happy on your phone, quiet                                                                                                        | none: only Later                        |                    |                                        |
+| Notifications                        | none: two lines of why in a 40px body                                                                                                | Turn on mobile notifications (240px)    |                    |                                        |
 | Profile, team, card, credit, unknown | 1: what the step is and where it stands                                                                                              | Opens the step's form                   |                    | The step's form                        |
 
-Notifications are the phone's step: the chat offers them only to someone
-writing from a phone, and Desktop's setup never stands on them unless they
-hold the reader back. Offered here all the same, their card is open from the
-start, waits on nothing in this window, and says to turn them on in Happy on
-the phone, with Later (`gateSkip`, which skips an optional gate the setup is
-not on). Held back by them, the setup shows a notice that the phone does it.
+Every open card has Skip, on every step whatever it requires, from the
+card's first frame: it comes from the chat alone, never from the step's gate,
+so nothing appears and then goes. Skip answers the card in the chat
+(`stepSkip`, `option_id: "skip"`); the server writes the step's skipped
+result, and records the skip where the step is optional. A required step
+stays open, and the agent may offer it again: a newer card for the same step
+is live, and the earlier one says "Continued below". On the setup screens,
+Skip (`gateSkip`) records an optional, open step's skip, and otherwise only
+passes the step; one that still holds the reader back comes back once none
+other is left.
+
+Notifications are the same card on every device: its words, Turn on mobile
+notifications and Skip. Turning them on records the reader's consent on the
+server (`PUT /v0/notifications/consent`, `notificationsConsentGrant`), shared
+by every device they use it on; the phone asks for its permission the next
+time Happy comes to the front there, and nothing is asked of this computer.
+The gate is done once consent is granted. Desktop's setup never stands on
+notifications unless they hold the reader back; then the setup shows the
+same words with the same action.
 
 ## The lane and the dock
 

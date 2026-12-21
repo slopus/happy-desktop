@@ -97,8 +97,13 @@ export interface CloudOnboardingChatStepProps {
     readonly complete?: boolean;
     /** The step's own action, for the form a card opens over the chat, such as Add credit. */
     readonly action?: SetupPageAction;
-    /** Leaving an optional step for later; a required step has none. */
+    /**
+     * Skip: leaving the step for later, on every step's card whether or not
+     * it is required, from the moment the card is drawn.
+     */
     readonly later?: Omit<SetupPageSecondaryAction, "label">;
+    /** The server needs the step to finish setup, as its gate says once it is read. */
+    readonly required?: boolean;
     /** Another way through the step, in Later's place. */
     readonly alternative?: SetupPageSecondaryAction;
     /** Why the action waits, said in the status line while it does. */
@@ -339,7 +344,7 @@ function laterOf(
 ): StepCardAction | undefined {
     const way =
         step.alternative ??
-        (step.later ? { ...step.later, label: t().onboarding.chatStep.later } : undefined);
+        (step.later ? { ...step.later, label: t().common.action.skip } : undefined);
     if (!way) return undefined;
     return {
         label: way.label,
@@ -357,7 +362,7 @@ function stepComplete(step: CloudOnboardingChatStepProps): boolean {
 function standingNote(step: CloudOnboardingChatStepProps): string {
     if (step.footnote && step.action?.disabled) return step.footnote;
     const words = t().onboarding.chatStep;
-    return step.later || step.alternative ? words.optional : words.required;
+    return step.required ? words.required : words.optional;
 }
 
 /* ---- Pair your computer ---------------------------------------------------- */
@@ -478,7 +483,9 @@ function ComputerCard(props: {
         <StepCardStatus>{newest ? standingNote(step) : words.runOnce}</StepCardStatus>
     );
     const commandShow = { label: words.showCommand, onSelect: () => commandOpenSet(true) };
-    const actions = !view ? null : app ? (
+    const actions = !view ? (
+        <StepCardActions later={laterOf(step)} />
+    ) : app ? (
         <StepCardActions
             later={laterOf(step, working)}
             primary={{
@@ -808,7 +815,7 @@ function AiCard(props: {
             <Card
                 actions={
                     <StepCardActions
-                        later={signingIn ? undefined : laterOf(step)}
+                        later={laterOf(step, signingIn !== undefined)}
                         secondary={
                             signingIn
                                 ? { label: t().common.action.cancel, onSelect: signingIn.onClose }
@@ -1039,9 +1046,10 @@ function PhoneCard(props: {
 /* ---- Notifications ------------------------------------------------------------ */
 
 /**
- * Notifications are turned on in Happy on the phone, so the chat offers them
- * from a phone. Offered here all the same, the card says where, quietly, with
- * Later; it waits on nothing in this window, so it is open from the start.
+ * Notifications: the same card on every device. Turn on mobile notifications
+ * records the reader's consent on the server, and the phone asks for its
+ * permission the next time Happy comes to the front there; nothing is asked
+ * of this computer. It says why in two lines of its own, in the rows' place.
  */
 function NotificationsCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -1050,26 +1058,35 @@ function NotificationsCard(props: {
     const { step } = props;
     const words = t().onboarding.chatStepMore;
     const settled = props.settled?.state === "waiting" ? undefined : props.settled;
+    const action = step.action;
+    const busy = action?.busy === true;
     return (
         <Card
-            actions={<StepCardActions later={laterOf(step)} />}
+            actions={
+                <StepCardActions
+                    later={laterOf(step, busy)}
+                    primary={{
+                        label: busy ? words.notificationsTurningOn : words.notificationsTurnOn,
+                        wide: true,
+                        busy,
+                        disabled: action?.disabled === true,
+                        ...(action ? { onSelect: action.onSelect } : {}),
+                    }}
+                />
+            }
             kind="notifications"
             moving={stepComplete(step)}
-            settled={settled}
-            state="idle"
+            settled={
+                settled?.state === "skipped"
+                    ? { ...settled, note: words.notificationsSkippedNote }
+                    : settled
+            }
+            state={busy ? "working" : "idle"}
             status={<StepCardStatus>{standingNote(step)}</StepCardStatus>}
         >
-            <StepCardRows reserve={1}>
-                {rowDraw(
-                    {
-                        mark: <Ionicon name="phone-portrait-outline" size={20} />,
-                        label: words.notificationsLabel,
-                        detail: words.notificationsDetail,
-                        quiet: true,
-                    },
-                    "notifications",
-                )}
-            </StepCardRows>
+            <StepCardBody height={40} quiet={settled !== undefined}>
+                <p className="happy-step-card__body-text">{words.notificationsBody}</p>
+            </StepCardBody>
         </Card>
     );
 }

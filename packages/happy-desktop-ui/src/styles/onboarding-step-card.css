@@ -222,6 +222,15 @@
     min-width: 0;
 }
 
+/* A body's words, in the words column, as many lines as its height holds. */
+.happy-step-card__body-text {
+    margin: 0;
+    padding-inline-start: 56px;
+    color: var(--onboarding-foreground);
+    font-size: 14px;
+    line-height: 20px;
+}
+
 .happy-step-card__body[data-quiet] {
     opacity: 0.56;
 }
@@ -248,6 +257,10 @@
 /* One width whatever it says, so nothing beside it moves when its words change. */
 .happy-step-card__primary.happy-button {
     width: 168px;
+}
+
+.happy-step-card__primary.happy-button[data-wide] {
+    width: 240px;
 }
 
 /* Later's ink ends on the frame's inset; its hover pill reaches past it. */

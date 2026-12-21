@@ -146,6 +146,9 @@ export function HappyAgentOnboardingBoundary(props: {
         chatStore?.get ?? chatNone,
         chatStore?.get ?? chatNone,
     );
+    // The server as its onboarding chat names it on every read, its display
+    // name, where there is one; otherwise as the rail does.
+    const serverLabel = chat?.server.displayName.trim() || props.serverLabel;
     // The connector is read only while the phone step's code is on screen.
     const pairing =
         snapshot.state?.completed === false &&
@@ -193,7 +196,16 @@ export function HappyAgentOnboardingBoundary(props: {
                       : { result: { outcome: card.state, label: card.label } })}
                 placeholderSeed={props.placeholderSeed}
                 setup={setup}
-                {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+                // Skip answers the card in the chat, from the chat alone.
+                {...(card.state === "live"
+                    ? {
+                          skip: {
+                              disabled: chat.pending !== undefined,
+                              onSelect: () => chatStore.stepSkip(card.gate),
+                          },
+                      }
+                    : {})}
+                {...(serverLabel ? { serverLabel } : {})}
                 {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
             />
         );
@@ -255,7 +267,7 @@ export function HappyAgentOnboardingBoundary(props: {
                     {...(props.plugins ? { plugins: props.plugins } : {})}
                     {...(props.payments ? { payments: props.payments } : {})}
                     {...(props.providers ? { providers: props.providers } : {})}
-                    {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+                    {...(serverLabel ? { serverLabel } : {})}
                     {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
                 />
             </SetupCover>
@@ -308,7 +320,7 @@ export function HappyAgentOnboardingBoundary(props: {
                       : {})}
                 photoOpening={profile.photoActivity === "opening"}
                 placeholderSeed={profile.userId ?? props.placeholderSeed}
-                {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+                {...(serverLabel ? { serverLabel } : {})}
                 onCreate={() => void props.profile.profileCreate()}
                 onExternalOpen={props.onExternalOpen}
                 onNameChange={props.profile.displayNameUpdate}

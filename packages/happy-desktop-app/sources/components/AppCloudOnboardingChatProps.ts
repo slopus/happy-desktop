@@ -153,7 +153,8 @@ export function appCloudOnboardingChatProps(
                     },
                 ];
             }),
-            ...(pending
+            // A skip on its way is no words of the person's: its card says it.
+            ...(pending && !pending.skip
                 ? [
                       {
                           id: pending.key,

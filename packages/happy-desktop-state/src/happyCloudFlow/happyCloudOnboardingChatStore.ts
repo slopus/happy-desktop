@@ -79,7 +79,16 @@ export interface HappyCloudOnboardingChatSnapshot {
      * The person's answer on its way, drawn as theirs until the transcript has
      * it. `key` names its row, which the item it becomes keeps: see `rowKeys`.
      */
-    readonly pending?: { readonly key: string; readonly replyTo: string; readonly text: string };
+    readonly pending?: {
+        readonly key: string;
+        readonly replyTo: string;
+        readonly text: string;
+        /**
+         * The answer leaves this setup step for later (`stepSkip`): no words of
+         * the person's, only the step's card, which says it is skipping.
+         */
+        readonly skip?: true;
+    };
     /**
      * The row key of each item that was an answer sent from here, by item ID:
      * the key its answer had on its way, so the bubble turns into the item in
@@ -142,6 +151,12 @@ export interface HappyCloudOnboardingChatStore {
     optionToggle(optionId: string): void;
     /** Answers a `multiple` input with the options ticked. */
     optionsSubmit(): void;
+    /**
+     * Leaves the setup step the agent asks for (`gateId`) for later: answers
+     * its card with the chat's `skip`, which the server writes as the step's
+     * skipped result, whether or not the step is required.
+     */
+    stepSkip(gateId: string): void;
     /** Answers the theme picker with one of the looks it offers. */
     themePick(themeId: HappyCloudOnboardingChatThemeId): void;
     /** Completes a completable chat. */
@@ -155,6 +170,9 @@ export interface HappyCloudOnboardingChatStore {
      */
     gateChange(): void;
 }
+
+/** The answer that leaves a setup step's card for later. */
+const HAPPY_CLOUD_ONBOARDING_CHAT_SKIP = "skip";
 
 /** Tries that fail in a row before the chat says so. */
 const RECONNECTING_AFTER = 3;
@@ -221,7 +239,14 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         picked: [],
         media: new Map(),
         ...(pending
-            ? { pending: { key: pendingKey, replyTo: pending.replyTo, text: pending.text } }
+            ? {
+                  pending: {
+                      key: pendingKey,
+                      replyTo: pending.replyTo,
+                      text: pending.text,
+                      ...(happyCloudOnboardingChatSkips(pending.content) ? { skip: true } : {}),
+                  },
+              }
             : {}),
         rowKeys: new Map(),
         completing: false,
@@ -570,7 +595,12 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             ...settled(),
             text: "text" in content ? "" : snapshot.text,
             picked: [],
-            pending: { key: pendingKey, replyTo, text },
+            pending: {
+                key: pendingKey,
+                replyTo,
+                text,
+                ...(happyCloudOnboardingChatSkips(content) ? { skip: true } : {}),
+            },
             input: snapshot.input.kind === "step" ? snapshot.input : { kind: "none" },
             textOpen: false,
         });
@@ -645,6 +675,16 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             );
             answer(snapshot.awaiting, { optionIds: snapshot.picked }, labels.join(", "));
         },
+        stepSkip(gateId) {
+            const input = snapshot.input;
+            if (input.kind !== "step" || input.step !== gateId) return;
+            if (pending || over() || snapshot.awaiting === null) return;
+            answer(
+                snapshot.awaiting,
+                { optionId: HAPPY_CLOUD_ONBOARDING_CHAT_SKIP },
+                t().common.action.skip,
+            );
+        },
         themePick(themeId) {
             if (snapshot.status !== "waiting" || snapshot.input.kind !== "theme") return;
             const theme = snapshot.input.themes.find((theme) => theme.id === themeId);
@@ -671,11 +711,18 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     };
 }
 
+/** Whether an answer leaves a setup step for later. */
+function happyCloudOnboardingChatSkips(content: HappyCloudOnboardingChatContent): boolean {
+    return "optionId" in content && content.optionId === HAPPY_CLOUD_ONBOARDING_CHAT_SKIP;
+}
+
 /** Whether a person's item is what `content` sent: the same words, the same option, or the same ticks. */
 function happyCloudOnboardingChatSays(
     item: HappyCloudOnboardingChatItem,
     content: HappyCloudOnboardingChatContent,
 ): boolean {
+    // A step left for later comes back as that step's skipped result.
+    if (happyCloudOnboardingChatSkips(content) && item.step) return item.step.outcome === "skipped";
     const ids = item.optionIds ?? (item.optionId === null ? [] : [item.optionId]);
     if ("text" in content) return ids.length === 0 && item.text === content.text;
     const sent = "optionId" in content ? [content.optionId] : content.optionIds;

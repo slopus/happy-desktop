@@ -332,13 +332,9 @@ function useAppCloudOnboardingStep(
         disabled: !done,
         onSelect: () => store.gateContinue(gate.id),
     };
-    const skip =
-        gate.requirement === "optional" &&
-        !gate.blocking &&
-        gate.status === "open" &&
-        gate.canComplete
-            ? { disabled: flow.pending !== undefined, onSelect: () => store.gateContinue(gate.id) }
-            : undefined;
+    // Every step may be skipped, whatever it requires, so Skip is decided by
+    // nothing that can change while the step is on screen.
+    const skip = { disabled: flow.pending !== undefined, onSelect: () => store.gateSkip(gate.id) };
     const open = (url: string) =>
         props.onExternalOpen ? props.onExternalOpen(url) : window.open(url, "_blank", "noopener");
     const tools =
@@ -354,9 +350,9 @@ function useAppCloudOnboardingStep(
                   open,
               })
             : undefined;
-    const screen = ((): Pick<
+    const page = ((): Pick<
         CloudOnboardingScreenProps,
-        "view" | "action" | "skip" | "footnote" | "alternative"
+        "view" | "action" | "footnote" | "alternative"
     > => {
         if (flow.stance && flow.stance !== "act")
             return {
@@ -478,7 +474,7 @@ function useAppCloudOnboardingStep(
                         ...proceed,
                         disabled: proceed.disabled || !!providers?.credentialsSaving.size,
                     },
-                    ...(skip ? { skip } : {}),
+
                     ...(!done && gate.requirement === "required"
                         ? { footnote: words.connectOne }
                         : {}),
@@ -494,7 +490,7 @@ function useAppCloudOnboardingStep(
                             : {}),
                     },
                     action: proceed,
-                    ...(skip ? { skip } : {}),
+
                     footnote: pluginsFootnote(gate),
                 };
             case "computer": {
@@ -547,7 +543,7 @@ function useAppCloudOnboardingStep(
                             : {}),
                     },
                     action: proceed,
-                    ...(skip ? { skip } : {}),
+
                     footnote: reader === "owner" ? words.runCommand : words.askOwner({ owner }),
                 };
             }
@@ -569,7 +565,7 @@ function useAppCloudOnboardingStep(
                         onLinkCreate: store.inviteLinkCreate,
                     },
                     action: proceed,
-                    ...(skip ? { skip } : {}),
+
                     footnote: words.invite,
                 };
             }
@@ -583,14 +579,22 @@ function useAppCloudOnboardingStep(
                         ...(profileSnapshot.email ? { email: profileSnapshot.email } : {}),
                     },
                     action: proceed,
-                    ...(skip ? { skip } : {}),
+
                     footnote: words.signInPhone,
                 };
-            // The phone's step: here only while it holds the reader back.
+            // Consent to mobile notifications, shared by every device the
+            // reader uses this server on; the phone asks for its permission.
             case "notifications":
                 return {
-                    view: { kind: "notice", reason: "phone", step: stepLabel(gate.kind) },
-                    ...(skip ? { skip } : {}),
+                    view: { kind: "notice", reason: "notifications", step: stepLabel(gate.kind) },
+                    action: done
+                        ? proceed
+                        : {
+                              label: t().onboarding.chatStepMore.notificationsTurnOn,
+                              busy: pending,
+                              disabled: flow.pending !== undefined,
+                              onSelect: () => store.notificationsConsentGrant(gate.id),
+                          },
                 };
             case "paymentMethod":
             case "payment": {
@@ -603,7 +607,6 @@ function useAppCloudOnboardingStep(
                             reason: "unavailable",
                             step: stepLabel(gate.kind),
                         },
-                        ...(skip ? { skip } : {}),
                     };
                 const account = payments.account;
                 const kind = gate.kind === "paymentMethod" ? "setup" : "topUp";
@@ -658,7 +661,6 @@ function useAppCloudOnboardingStep(
                                   busy: payments.redirecting === "setup" || payments.loading,
                                   onSelect: () => paymentsStore.methodSetup(target),
                               },
-                        ...(skip ? { skip } : {}),
                     };
                 // The server's amounts, in its currency; the one picked in
                 // Settings stands when it is one of them, else the middle one.
@@ -698,7 +700,7 @@ function useAppCloudOnboardingStep(
                                   paymentsStore.topUpSubmit(target);
                               },
                           },
-                    ...(skip ? { skip } : {}),
+
                     footnote: words.pickAmount,
                 };
             }
@@ -708,6 +710,10 @@ function useAppCloudOnboardingStep(
                 };
         }
     })();
+    const screen: Pick<
+        CloudOnboardingScreenProps,
+        "view" | "action" | "skip" | "footnote" | "alternative"
+    > = { ...page, skip };
     const dialogs = (
         <>
             {tools
@@ -725,15 +731,11 @@ function useAppCloudOnboardingStep(
             ) : null}
         </>
     );
-    // The app's own runner pairs this computer by itself; the chat still
-    // lets the person leave it for later where the server allows.
-    const later = screen.skip ?? (gate.kind === "computer" ? skip : undefined);
     return {
         gate,
         flow,
         screen,
         dialogs,
-        later,
         done,
         finishing,
         proceed,
@@ -812,6 +814,11 @@ export function AppCloudOnboardingChatCard(props: {
     readonly result?: CloudOnboardingChatStepResult;
     /** Asked again further down. */
     readonly superseded?: true;
+    /**
+     * Skip, which the chat answers the card with: on every open card, from
+     * the chat alone, so it is there from the card's first frame.
+     */
+    readonly skip?: CloudOnboardingChatStepProps["later"];
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
@@ -863,22 +870,10 @@ export function AppCloudOnboardingChatCard(props: {
         if (node && onboarding && leaves !== undefined)
             queueMicrotask(() => onboarding.gateContinue(leaves));
     };
-    // Notifications are the phone's: the walk does not stand on them, so the
-    // card reads its gate itself, and Later skips it from here.
-    const notifications =
-        !step && open && props.kind === "notifications"
-            ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate)
-            : undefined;
-    const notificationsLater =
-        onboarding &&
-        notifications?.requirement === "optional" &&
-        !notifications.blocking &&
-        notifications.status === "open"
-            ? {
-                  disabled: snapshot?.flow?.pending !== undefined,
-                  onSelect: () => onboarding.gateSkip(notifications.id),
-              }
-            : undefined;
+    // The step's gate as the server last said, read by every open card: its
+    // requirement, and, for notifications, which the walk does not stand on,
+    // whether it is done.
+    const gate = open ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate) : undefined;
     return (
         <div className="happy-cloud-chat__card-live">
             {/* Always the first child, and always this one component: the
@@ -889,25 +884,37 @@ export function AppCloudOnboardingChatCard(props: {
                 {...(props.focus ? { focus: props.focus } : {})}
                 {...(props.result ? { result: props.result } : {})}
                 {...(props.superseded ? { superseded: true } : {})}
+                {...(open && props.skip ? { later: props.skip } : {})}
+                {...(gate?.requirement === "required" ? { required: true } : {})}
                 {...(step
                     ? {
                           view: step.screen.view,
                           // Done: the card says it is moving on, and leaves the step.
                           ...(step.done ? { complete: true } : {}),
                           ...(step.screen.action ? { action: step.screen.action } : {}),
-                          ...(step.later ? { later: step.later } : {}),
                           ...(step.screen.alternative
                               ? { alternative: step.screen.alternative }
                               : {}),
                           ...(step.screen.footnote ? { footnote: step.screen.footnote } : {}),
                       }
-                    : notifications
+                    : props.kind === "notifications" && open
                       ? {
-                            ...(notifications.status === "done" ||
-                            notifications.status === "skipped"
+                            // Notifications are no step the walk stands on: the
+                            // card reads its gate and records consent itself.
+                            ...(gate?.status === "done" || gate?.status === "skipped"
                                 ? { complete: true }
                                 : {}),
-                            ...(notificationsLater ? { later: notificationsLater } : {}),
+                            action: {
+                                label: t().onboarding.chatStepMore.notificationsTurnOn,
+                                busy: gate !== undefined && snapshot?.flow?.pending === gate.id,
+                                disabled:
+                                    !onboarding ||
+                                    gate?.status !== "open" ||
+                                    snapshot?.flow?.pending !== undefined,
+                                onSelect: () => {
+                                    if (gate) onboarding?.notificationsConsentGrant(gate.id);
+                                },
+                            },
                         }
                       : {})}
                 {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
