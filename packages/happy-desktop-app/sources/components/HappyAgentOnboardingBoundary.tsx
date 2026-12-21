@@ -208,19 +208,17 @@ export function HappyAgentOnboardingBoundary(props: {
                               onSelect: () => chatStore.stepSkip(card.gate),
                           },
                           answer: () => chatStore.stepAnswer(card.gate),
-                          ...(kind === "mobileApp"
-                              ? { handoff: () => chatStore.handoffOpen(card.gate, "completed") }
-                              : kind === "notifications"
-                                ? { handoff: () => chatStore.handoffOpen(card.gate, "answered") }
-                                : {}),
+                          ...(kind === "mobileApp" || kind === "notifications"
+                              ? { handoff: () => chatStore.handoffOpen(card.gate) }
+                              : {}),
                       }
                     : {})}
                 {...(serverLabel ? { serverLabel } : {})}
                 {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
             />
         );
-        // The phone's step taken to the phone: its handoff stands in the
-        // chat's place until setup finishes there, or it is skipped.
+        // Keep the transcript mounted. Registration can arrive before the chat answer.
+        let instructions;
         const handoff = chat.handoff;
         if (handoff) {
             const gate = snapshot.flow?.gates.find((gate) => gate.id === handoff.step);
@@ -229,21 +227,20 @@ export function HappyAgentOnboardingBoundary(props: {
             const copy = [...happyCloudOnboardingChatCards(chat).values()]
                 .filter((card) => card.gate === handoff.step)
                 .at(-1)?.copy;
-            return (
-                <SetupCover>
-                    <span hidden ref={chatPresence(chatStore)} />
+            if (
+                !phone?.phone &&
+                gate?.status !== "done" &&
+                !chat.completing &&
+                !chat.completed &&
+                !snapshot.chatLanding
+            )
+                instructions = (
                     <CloudOnboardingPhoneHandoff
-                        appearance={appearance.mode}
+                        onClose={chatStore.handoffClose}
                         purpose={gate?.kind === "notifications" ? "notifications" : "app"}
                         appStoreUrl={phone?.appStoreUrl ?? null}
                         playStoreUrl={phone?.playStoreUrl ?? null}
                         {...(profile.email ? { email: profile.email } : {})}
-                        continuing={phone?.phone === true || phone?.status === "done"}
-                        finishing={
-                            chat.completing ||
-                            chat.completed !== undefined ||
-                            snapshot.chatLanding === true
-                        }
                         skip={{
                             disabled: chat.pending !== undefined,
                             onSelect: chatStore.handoffSkip,
@@ -258,10 +255,8 @@ export function HappyAgentOnboardingBoundary(props: {
                               }
                             : {})}
                         {...(serverLabel ? { serverLabel } : {})}
-                        {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
                     />
-                </SetupCover>
-            );
+                );
         }
         return (
             <SetupCover>
@@ -278,6 +273,7 @@ export function HappyAgentOnboardingBoundary(props: {
                         { appearance: props.appearance, keep: () => undefined },
                     )}
                 />
+                {instructions}
             </SetupCover>
         );
     }

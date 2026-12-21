@@ -375,6 +375,8 @@ export type CloudOnboardingDiscover =
           readonly kind: "ask";
           /** The last look offered nothing to import. */
           readonly none: boolean;
+          /** A previous look failed. The person can start a new one. */
+          readonly failed?: true;
           onSearch(): void;
       }
     | { readonly kind: "searching" }

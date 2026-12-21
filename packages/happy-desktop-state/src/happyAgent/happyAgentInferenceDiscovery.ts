@@ -130,6 +130,7 @@ export interface HappyAgentInferenceDiscoverySnapshot {
     readonly importing: readonly string[];
     /** Why the run, or the last request about it, failed. */
     readonly error?: string;
+    readonly accessDenied?: true;
 }
 
 /**
@@ -143,7 +144,7 @@ export interface HappyAgentInferenceDiscoveryStore {
     get(): HappyAgentInferenceDiscoverySnapshot;
     subscribe(listener: () => void): () => void;
     /** Looks at this computer now. */
-    searchStart(): void;
+    searchStart(source?: "onboarding"): void;
     /** Looks once for this computer, when nothing was looked for yet here. */
     searchEnsure(): void;
     itemSelectedUpdate(itemId: string, value: boolean): void;
@@ -264,6 +265,7 @@ function discoveryRead(answer: unknown): {
     readonly scopes: HappyAgentInferenceDiscoveryScopes;
     readonly missing: readonly string[];
     readonly error?: string;
+    readonly accessDenied?: true;
 } {
     const body = recordOf(answer);
     const status = STATUSES.find((entry) => entry === body?.status) ?? "none";
@@ -281,6 +283,9 @@ function discoveryRead(answer: unknown): {
             ? body.missing.filter((entry): entry is string => typeof entry === "string")
             : [],
         ...(status === "failed" && error !== "" ? { error } : {}),
+        ...(status === "failed" && failure?.code === "desktop_access_denied"
+            ? { accessDenied: true }
+            : {}),
     };
 }
 
@@ -445,7 +450,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     let touched = new Set<string>();
     /** A search was asked for this computer, here or by `searchEnsure` before it joined. */
     let searched = false;
-    let searchWanted = false;
+    let searchWanted: "onboarding" | "standard" | undefined;
 
     const followStart = (): void => {
         const sync = deps.sync;
@@ -498,7 +503,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
 
     const answerApply = (answer: unknown): void => {
         const read = discoveryRead(answer);
-        const { error: _previous, ...rest } = snapshot;
+        const { error: _previous, accessDenied: _denied, ...rest } = snapshot;
         const scopes = read.scopes;
         // An import answers only for what it picked: the search's other findings stay listed.
         const merged =
@@ -548,6 +553,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             scopes,
             missing: read.missing,
             ...(read.error ? { error: read.error } : {}),
+            ...(read.accessDenied ? { accessDenied: true } : {}),
         };
         for (const listener of listeners) listener();
     };
@@ -574,15 +580,16 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         );
     };
 
-    const post = (sending: "search" | "import", body: unknown): void => {
+    const post = (sending: "search" | "import", body: unknown, onboarding = false): void => {
         const id = computerId;
         if (disposed || id === undefined || snapshot.sending !== null) return;
         ++generation;
         reading?.abort();
-        const { error: _previous, ...rest } = snapshot;
+        const { error: _previous, accessDenied: _denied, ...rest } = snapshot;
         snapshot = { ...rest, sending };
         for (const listener of listeners) listener();
-        deps.request("POST", path(id), body).then(
+        const endpoint = onboarding ? `${path(id)}?onboarding=true` : path(id);
+        deps.request("POST", endpoint, body).then(
             (answer) => {
                 if (disposed || id !== computerId) return;
                 snapshot = { ...snapshot, sending: null };
@@ -607,12 +614,12 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     const busy = (): boolean =>
         snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
 
-    const search = (): void => {
+    const search = (source: "onboarding" | "standard" = "standard"): void => {
         searched = true;
-        searchWanted = false;
+        searchWanted = undefined;
         touched = new Set();
         set({ manual: false });
-        post("search", {});
+        post("search", {}, source === "onboarding");
     };
 
     return {
@@ -633,14 +640,14 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                 }
             };
         },
-        searchStart() {
+        searchStart(source) {
             if (disposed) return;
-            if (computerId === undefined) searchWanted = true;
-            else search();
+            if (computerId === undefined) searchWanted = source ?? "standard";
+            else search(source);
         },
         searchEnsure() {
             if (disposed || searched) return;
-            if (computerId === undefined) searchWanted = true;
+            if (computerId === undefined) searchWanted ??= "standard";
             else search();
         },
         itemSelectedUpdate(itemId, value) {
@@ -708,7 +715,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                 manual: snapshot.manual,
             };
             for (const listener of listeners) listener();
-            if (next !== undefined && wanted) search();
+            if (next !== undefined && wanted) search(wanted);
             else if (listeners.size > 0) read();
         },
         [Symbol.dispose]() {

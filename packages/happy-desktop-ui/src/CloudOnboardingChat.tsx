@@ -389,20 +389,6 @@ function Glide(props: {
 
 /** How long the transcript's own scroll to what came takes. */
 const SCROLL_MS = 420;
-/**
- * Where the conversation comes to rest: its end, the lane under the agent's
- * last words, this far down what shows, a little under its middle. The
- * stage's room beneath (`.happy-cloud-chat__stage`) is exactly what puts the
- * end there at the foot of the scroll, so the transcript scrolls no further.
- */
-const END_AT = 0.6;
-/**
- * The dock's room at the foot of what shows: 16px over the field, the
- * field's 44px, 40px under it (`.happy-cloud-chat__dock` and the fade over
- * it in the CSS say the same).
- */
-const DOCK_ROOM = 100;
-
 /** An ease-out: fast at first, settling into place; at its start three times its average speed. */
 const scrollEase = (t: number): number => 1 - (1 - t) ** 3;
 
@@ -411,23 +397,22 @@ const scrolling = new WeakMap<HTMLElement, { frame: number }>();
 /** Scrollports the person has scrolled since the transcript's own last glide. */
 const personScrolled = new WeakSet<HTMLElement>();
 
-/** How tall what shows of the transcript is: the window less the dock's lift and its room. */
-function transcriptShown(scroll: HTMLElement): number {
-    const height = scroll.clientHeight;
-    return height - Math.max(0, height / 2 - 320) - DOCK_ROOM;
-}
-
-/** An element's top in the transcript's own coordinates. */
 function transcriptTop(scroll: HTMLElement, element: Element): number {
     return (
         element.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop
     );
 }
 
-/** Where the conversation ends, in the transcript's own coordinates: the lane's foot. */
-function transcriptEnd(scroll: HTMLElement): number {
-    const lane = scroll.querySelector(".happy-cloud-chat__lane");
-    return lane ? transcriptTop(scroll, lane) + lane.getBoundingClientRect().height : 0;
+/** Put the first active control halfway down, lifting tall cards just enough to fit. */
+function transcriptRest(scroll: HTMLElement): number {
+    const active = scroll.querySelector(
+        "[data-active-step], .happy-cloud-chat__slot, .happy-cloud-chat__compose",
+    );
+    const dock = scroll.querySelector(".happy-cloud-chat__dock");
+    if (!dock) return 0;
+    const end = transcriptTop(scroll, dock) + dock.getBoundingClientRect().height;
+    const start = active ? transcriptTop(scroll, active) : end;
+    return Math.max(0, start - scroll.clientHeight / 2, end + 40 - scroll.clientHeight);
 }
 
 /**
@@ -502,7 +487,8 @@ function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): v
  * The transcript's scrollport: the person's own scroll cuts the transcript's
  * short, and every extent it shows is kept as room beneath.
  */
-function scrollAttach(scroll: HTMLElement): () => void {
+function scrollAttach(scroll: HTMLElement | null): (() => void) | undefined {
+    if (!scroll) return undefined;
     const stop = () => {
         scrollStop(scroll);
         personScrolled.add(scroll);
@@ -611,14 +597,7 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
  * at all. A step's card is one height in every state of its step, and the
  * lane is one height for everything but options and the theme picker.
  *
- * Where it sits: the dock's foot is one line of the window for the whole
- * chat, lifted off the window's foot by half of whatever the window has over
- * 640px, and the transcript scrolls above it, fading out over it rather than
- * cut off. The conversation comes to rest with its end, the lane under the
- * agent's last words, 60% down what shows, a little under its middle, the
- * transcript scrolling there in one glide. The room beneath is exactly
- * what lets the end rest there, so the transcript scrolls from its first
- * message to its end and no further into empty room.
+ * The active card, choices or text field start near the middle of the window.
  */
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input, composer } = props;
@@ -726,7 +705,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const lastHead = [...heads].at(-1);
     /**
      * A row as it is first drawn. A new batch of the agent's comes to rest
-     * with the conversation's end `END_AT` down what shows; the latest batch
+     * with the active step halfway down the window; the latest batch
      * of a chat opened with its transcript stands there from the start, and
      * of one read later, once that read has opened. An answer that comes is
      * scrolled into sight.
@@ -740,7 +719,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             const chat = scroll.closest(".happy-cloud-chat");
             if (came && chat && entry.kind === "message" && entry.role === "agent")
                 typingStart(chat, entry.message.text);
-            const rest = () => transcriptEnd(scroll) - END_AT * transcriptShown(scroll);
+            const rest = () => transcriptRest(scroll);
             if (entry.role === "user") {
                 if (came) scrollOn(scroll, rest, false);
                 return;
@@ -802,7 +781,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                 <div
                     className="happy-cloud-chat__scroll"
                     data-happy-desktop-ui="cloud-chat-scroll"
-                    ref={(scroll) => (scroll ? scrollAttach(scroll) : undefined)}
+                    ref={scrollAttach}
                 >
                     <div className="happy-cloud-chat__stage">
                         <div
@@ -890,7 +869,8 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     >
                                         <div className="happy-cloud-chat__row">
                                             {entry.role === "agent" && props.avatar ? (
-                                                closes ? (
+                                                closes &&
+                                                !(slot === "typing" && entry === latest) ? (
                                                     <AgentFace avatar={props.avatar} />
                                                 ) : (
                                                     <span
@@ -922,6 +902,11 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                 </div>
                                             ) : entry.kind === "step" ? (
                                                 <div
+                                                    data-active-step={
+                                                        entry === latest && stepOpen
+                                                            ? ""
+                                                            : undefined
+                                                    }
                                                     className="happy-cloud-chat__card-slot"
                                                     ref={came ? typingAfter : undefined}
                                                 >
@@ -974,15 +959,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     ) : null}
                                     {slot === "typing" ? (
                                         <>
-                                            {/* The face already stands by the agent's last row; the dots keep its lane. */}
-                                            {props.avatar && latest?.role === "agent" ? (
-                                                <span
-                                                    aria-hidden
-                                                    className="happy-cloud-chat__face"
-                                                />
-                                            ) : (
-                                                <AgentFace avatar={props.avatar} />
-                                            )}
+                                            <AgentFace avatar={props.avatar} />
                                             <div
                                                 aria-label={words.typing}
                                                 className="happy-cloud-chat__typing"
@@ -1028,54 +1005,50 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                 </div>
                             )}
                         </Glide>
+                        <Glide
+                            className="happy-cloud-chat__dock"
+                            data-happy-desktop-ui="cloud-chat-dock"
+                            from="open"
+                        >
+                            {composer ? (
+                                <form
+                                    className="happy-cloud-chat__compose"
+                                    ref={typingAfter}
+                                    data-happy-desktop-ui="cloud-chat-compose"
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        submit();
+                                    }}
+                                >
+                                    <TextField
+                                        aria-label={words.answerLabel}
+                                        // The field comes when the agent asks for words: the caret is in it.
+                                        autoFocus
+                                        className="happy-cloud-chat__field"
+                                        focusOnType
+                                        fullWidth
+                                        multiline
+                                        onSubmit={submit}
+                                        onValueChange={props.onTextChange}
+                                        placeholder={placeholder}
+                                        rows={lines}
+                                        size="large"
+                                        value={composer.value}
+                                    />
+                                    <Button
+                                        aria-label={t().common.action.send}
+                                        className="happy-cloud-chat__send"
+                                        disabled={composer.value.trim() === ""}
+                                        icon="arrow-up"
+                                        iconOnly
+                                        size="large"
+                                        type="submit"
+                                        variant="secondary"
+                                    />
+                                </form>
+                            ) : null}
+                        </Glide>
                     </div>
-                </div>
-                {/* The dock: the text field, at one line of the window for the
-                whole chat, the transcript fading out above it. */}
-                <div className="happy-cloud-chat__dock-line">
-                    <Glide
-                        className="happy-cloud-chat__dock"
-                        data-happy-desktop-ui="cloud-chat-dock"
-                        from="open"
-                    >
-                        {composer ? (
-                            <form
-                                className="happy-cloud-chat__compose"
-                                ref={typingAfter}
-                                data-happy-desktop-ui="cloud-chat-compose"
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    submit();
-                                }}
-                            >
-                                <TextField
-                                    aria-label={words.answerLabel}
-                                    // The field comes when the agent asks for words: the caret is in it.
-                                    autoFocus
-                                    className="happy-cloud-chat__field"
-                                    focusOnType
-                                    fullWidth
-                                    multiline
-                                    onSubmit={submit}
-                                    onValueChange={props.onTextChange}
-                                    placeholder={placeholder}
-                                    rows={lines}
-                                    size="large"
-                                    value={composer.value}
-                                />
-                                <Button
-                                    aria-label={t().common.action.send}
-                                    className="happy-cloud-chat__send"
-                                    disabled={composer.value.trim() === ""}
-                                    icon="arrow-up"
-                                    iconOnly
-                                    size="large"
-                                    type="submit"
-                                    variant="secondary"
-                                />
-                            </form>
-                        ) : null}
-                    </Glide>
                 </div>
                 {props.back ? (
                     <div className="happy-cloud-chat__back">

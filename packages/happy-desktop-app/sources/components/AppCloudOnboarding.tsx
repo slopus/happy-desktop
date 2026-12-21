@@ -257,6 +257,7 @@ function computerCommand(
 
 /** What a step is drawn from: the server's onboarding and the stores its steps use. */
 interface AppCloudOnboardingStepInput {
+    readonly chat?: true;
     readonly store: HappyAgentOnboardingStore;
     readonly snapshot: HappyAgentOnboardingSnapshot;
     readonly profile: HappyAgentProfileStore;
@@ -463,12 +464,20 @@ function useAppCloudOnboardingStep(
                     },
                 );
                 // What a look at this computer found goes under its provider.
-                const discovered = appCloudDiscovered(rows, providers, discovery, discoveryStore);
+                const discovered = appCloudDiscovered(
+                    rows,
+                    providers,
+                    discovery,
+                    discoveryStore,
+                    input.chat ? "onboarding" : undefined,
+                );
                 const error =
                     gateError ??
                     providers?.saveError?.message ??
                     providers?.error?.message ??
-                    discovery?.error;
+                    // Automatic discovery is optional. Its diagnostics do not belong on the
+                    // card. Keep errors from explicit imports, sign-ins and saves visible.
+                    (input.chat && discovery?.mode !== "import" ? undefined : discovery?.error);
                 return {
                     view: {
                         kind: "inference",
@@ -850,6 +859,7 @@ export function AppCloudOnboardingChatCard(props: {
     const step = useAppCloudOnboardingStep(
         setup && snapshot && profile
             ? {
+                  chat: true,
                   store: setup.onboarding,
                   snapshot,
                   profile: setup.profile,

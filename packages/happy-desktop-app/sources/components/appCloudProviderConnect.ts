@@ -280,11 +280,13 @@ export function appCloudDiscovered(
     providers: HappyAgentCloudProvidersSnapshot | undefined,
     snapshot: HappyAgentInferenceDiscoverySnapshot | undefined,
     store: HappyAgentInferenceDiscoveryStore | undefined,
+    source?: "onboarding",
 ): {
     readonly rows: readonly CloudOnboardingProviderRow[];
     readonly discover?: CloudOnboardingDiscover;
 } {
     if (!snapshot || !store || snapshot.status === "unavailable") return { rows };
+    if (source === "onboarding" && snapshot.accessDenied) return { rows };
     const listed = (providers?.connections ?? []).flatMap((connection) =>
         (connection.credentials ?? []).filter(credentialListed).map((credential) => ({
             // As `appCloudProviderRows` names an account.
@@ -340,7 +342,10 @@ export function appCloudDiscovered(
                           snapshot.mode === "search" &&
                           snapshot.status === "done" &&
                           shown.length === 0,
-                      onSearch: () => store.searchStart(),
+                      ...(snapshot.mode === "search" && snapshot.status === "failed"
+                          ? { failed: true as const }
+                          : {}),
+                      onSearch: () => store.searchStart(source),
                   },
     };
 }

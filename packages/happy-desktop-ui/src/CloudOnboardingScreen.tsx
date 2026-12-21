@@ -999,7 +999,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
 }
 
 export interface CloudOnboardingPhoneHandoffProps {
-    readonly appearance: ThemeMode;
+    onClose(): void;
     /**
      * What is taken to the phone: getting Happy there (`app`), or allowing
      * notifications in Happy there (`notifications`), whose consent is
@@ -1012,10 +1012,6 @@ export interface CloudOnboardingPhoneHandoffProps {
     readonly playStoreUrl: string | null;
     /** The email the reader signs in with, to use on the phone too. */
     readonly email?: string;
-    /** The phone signed in: setup goes on there, and this page waits for it. */
-    readonly continuing: boolean;
-    /** Setup finished on the phone: the window goes on into the app. */
-    readonly finishing?: boolean;
     /** Back to the chat, leaving the step for later. */
     readonly skip?: Omit<SetupPageSecondaryAction, "label">;
     /** The agent's own words for the page and its Skip, where it gave them. */
@@ -1024,14 +1020,9 @@ export interface CloudOnboardingPhoneHandoffProps {
         readonly body?: string;
         readonly skipLabel?: string;
     };
-    onExternalOpen?(url: string): void;
 }
 
-/**
- * C-345b The phone's step taken to the phone: in the onboarding chat's place,
- * how to get Happy there and sign in, then that setup goes on there. It
- * stays until setup is finished, wherever that happens, or it is skipped.
- */
+/** Phone instructions over the live conversation. Only Skip answers the card. */
 export function CloudOnboardingPhoneHandoff(props: CloudOnboardingPhoneHandoffProps) {
     const words = t().onboarding.cloudOnboarding;
     const page = cloudOnboardingStepPage(
@@ -1039,48 +1030,43 @@ export function CloudOnboardingPhoneHandoff(props: CloudOnboardingPhoneHandoffPr
             kind: "mobileApp",
             appStoreUrl: props.appStoreUrl,
             playStoreUrl: props.playStoreUrl,
-            registered: props.continuing,
+            registered: false,
             ...(props.email ? { email: props.email } : {}),
         },
         props.serverLabel,
         () => undefined,
         () => undefined,
     );
+    const notifications = props.purpose === "notifications";
     return (
-        <SetupPage
-            {...(props.skip && !props.finishing
-                ? {
-                      secondary: {
-                          ...props.skip,
-                          label: props.copy?.skipLabel ?? t().common.action.skip,
-                      },
-                  }
-                : {})}
-            {...(props.finishing
-                ? { status: { label: t().app.onboarding.finishingSetup, busy: true } }
-                : {})}
-            backdrop={{ appearance: props.appearance, kind: "sky" }}
-            className="happy-cloud-onboarding"
-            copy={
-                props.copy?.body && !props.continuing
-                    ? props.copy.body
-                    : props.purpose === "notifications"
-                      ? t().onboarding.chatStepMore.notificationsDetail
-                      : props.continuing
-                        ? words.handoffPhoneWaitingCopy
-                        : page.copy
-            }
-            data-testid="cloud-onboarding-phone-handoff"
-            help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
-            placement="top"
-            title={
-                props.continuing && props.purpose === "app"
-                    ? words.handoffPhoneWaitingTitle
-                    : (props.copy?.title ?? words.handoffPhoneTitle)
-            }
-            transitionKey={props.continuing ? "continuing" : "handoff"}
-        >
-            {props.purpose === "notifications" ? null : page.body}
-        </SetupPage>
+        <ModalOverlay onDismiss={props.onClose} onEscape={props.onClose}>
+            <Modal
+                data-testid="cloud-onboarding-phone-handoff"
+                onClose={props.onClose}
+                size={notifications ? "medium" : "large"}
+                title={props.copy?.title ?? words.handoffPhoneTitle}
+                footer={
+                    props.skip ? (
+                        <Button
+                            disabled={props.skip.disabled}
+                            onClick={props.skip.onSelect}
+                            variant="secondary"
+                        >
+                            {props.copy?.skipLabel ?? t().common.action.skip}
+                        </Button>
+                    ) : undefined
+                }
+            >
+                <div className="happy-step-card-sheet">
+                    <p>
+                        {props.copy?.body ??
+                            (notifications
+                                ? t().onboarding.chatStepMore.notificationsDetail
+                                : page.copy)}
+                    </p>
+                    {notifications ? null : page.body}
+                </div>
+            </Modal>
+        </ModalOverlay>
     );
 }

@@ -644,14 +644,26 @@ function AiCard(props: {
     const connected = accounts.length > 0;
     const complete = stepComplete(step);
     const discover = open ? view.discover : undefined;
-    const looking = discover?.kind === "searching" || (discover?.kind === "ask" && !discover.none);
+    // An invitation to search can also be a finished or failed search.
+    const looking = discover?.kind === "searching";
     const dialog = open ? view.dialog : undefined;
     const signingIn = dialog && chatGptSigningIn(dialog) ? dialog : undefined;
     const signInFailed = signingIn?.phase === "idle" && signingIn.error !== undefined;
+    const retry =
+        discover?.kind === "ask" && discover.failed && !complete && !connected && !signingIn
+            ? discover.onSearch
+            : undefined;
     const lookRef = (node: HTMLElement | null) => {
-        if (!node || looked.has(node)) return;
+        if (!node || !discover || looked.has(node)) return;
         looked.add(node);
-        if (discover?.kind === "ask" && !discover.none) discover.onSearch();
+        if (
+            discover.kind === "ask" &&
+            !discover.none &&
+            !discover.failed &&
+            !connected &&
+            !complete
+        )
+            discover.onSearch();
     };
     const browse = (url: string) => {
         if (signingIn?.onExternalOpen) signingIn.onExternalOpen(url);
@@ -785,14 +797,8 @@ function AiCard(props: {
                     };
             }
         }
-        if (looking)
-            return {
-                mark,
-                label,
-                detail: words.lookingDetail,
-                passing: true,
-                end: { kind: "working", label: words.looking },
-            };
+        // A look may be waiting for computer access. Keep manual sign-in available
+        // while the status line shows the search, without changing the card's height.
         return { mark, label, detail: row.offer ?? offers[id], ...ended(connect) };
     };
     const { rows, had, remember } = useRows(
@@ -844,6 +850,9 @@ function AiCard(props: {
                 actions={
                     <StepCardActions
                         later={laterOf(step, signingIn !== undefined)}
+                        {...(retry
+                            ? { primary: { label: t().common.action.tryAgain, onSelect: retry } }
+                            : {})}
                         secondary={
                             signingIn
                                 ? { label: t().common.action.cancel, onSelect: signingIn.onClose }
@@ -1019,7 +1028,7 @@ type PhoneView = Extract<CloudOnboardingView, { readonly kind: "mobileApp" }>;
 
 /**
  * Getting the phone app, as an offer to take the step to the phone: Continue
- * on the phone opens the handoff in the chat's place (`action`), with how to
+ * on the phone opens the instructions over the chat (`action`), with how to
  * get Happy there and sign in. Signed in on the phone, the card waits for the
  * server's word, then says it.
  */

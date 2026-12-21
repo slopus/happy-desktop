@@ -3,15 +3,8 @@
  * sky. One readable column, centred: the transcript, its lane inline under the
  * agent's last message, and room beneath. Every dimension is on the 4px grid.
  *
- * The dock stands over the window's foot, lifted by half of what the window
- * has over 640px, 100px whatever it holds:
- *   room      16
- *   field     44   only while the agent's question takes typed words;
- *                  more lines grow it upwards
- *   foot      40
- * The transcript scrolls above it and fades out over it. The conversation's
- * end comes to rest 60% down what shows; the room under the transcript
- * (`--happy-cloud-chat-floor`, set by the chat) is what shows, no more.
+ * The active card, choices or field start halfway down the window. The
+ * transcript can move up to keep their actions in view.
  */
 
 .happy-cloud-chat {
@@ -32,18 +25,8 @@
 }
 
 .happy-cloud-chat__scroll {
-    /* The dock's lift and its room, which the transcript fades out over. */
-    --happy-cloud-chat-lift: max(0px, calc(50% - 320px));
-    --happy-cloud-chat-dock: 100px;
     position: absolute;
     inset: 0;
-    mask-image: linear-gradient(
-        to bottom,
-        transparent,
-        black 24px,
-        black calc(100% - var(--happy-cloud-chat-lift) - var(--happy-cloud-chat-dock) - 48px),
-        transparent calc(100% - var(--happy-cloud-chat-lift) - var(--happy-cloud-chat-dock) + 16px)
-    );
     display: flex;
     flex-direction: column;
     container-type: size;
@@ -54,11 +37,6 @@
     scrollbar-gutter: stable both-edges;
 }
 
-/*
- * The conversation: messages, then the lane, from the top down. The first
- * message stands 30% down what shows, less the room over it; under the last
- * is room for the dock, and never less room than the chat has shown.
- */
 .happy-cloud-chat__stage {
     box-sizing: border-box;
     display: flex;
@@ -68,10 +46,9 @@
     max-width: 640px;
     min-height: max(100%, var(--happy-cloud-chat-floor, 0px));
     margin: 0 auto;
-    /* Under the end, the room that puts it 60% down what shows (`END_AT`)
-       at the foot of the scroll. */
-    padding: max(72px, calc((100cqh - max(0px, 50cqh - 320px) - 100px) * 0.3 - 12px)) 24px
-        calc(100cqh - 0.6 * (100cqh - max(0px, 50cqh - 320px) - 100px));
+    /* Even the first card can start at the midpoint. */
+    padding: calc(50cqh - 12px) 24px 40px;
+    overflow-anchor: none;
 }
 
 .happy-cloud-chat__column {
@@ -193,6 +170,14 @@
 .happy-cloud-chat__bubble ul,
 .happy-cloud-chat__bubble ol {
     padding-left: 20px;
+}
+
+.happy-cloud-chat__bubble ul {
+    list-style: disc outside;
+}
+
+.happy-cloud-chat__bubble ol {
+    list-style: decimal outside;
 }
 
 .happy-cloud-chat__bubble a {
@@ -370,34 +355,17 @@
     margin: 0;
 }
 
-/* The dock's line: over the window's foot by the lift, the column's width. */
-.happy-cloud-chat__dock-line {
-    position: absolute;
-    right: 0;
-    bottom: max(0px, calc(50% - 320px));
-    left: 0;
-    z-index: 1;
-    display: flex;
-    justify-content: center;
-    pointer-events: none;
+/* The field follows the choices, aligned with the agent's words. */
+.happy-cloud-chat__dock > .happy-cloud-chat__glide-inner:has(form) {
+    padding-top: 12px;
 }
 
-/* The dock: room above the field, the field, and the foot. */
-.happy-cloud-chat__dock {
-    --happy-cloud-chat-glide-room: 16px;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 640px;
-    padding: 0 24px;
-    pointer-events: auto;
+.happy-cloud-chat[data-avatar] .happy-cloud-chat__dock {
+    padding-left: 36px;
 }
 
-.happy-cloud-chat__dock > .happy-cloud-chat__glide-inner {
-    box-sizing: content-box;
-    display: flex;
-    flex-direction: column;
-    min-height: 44px;
-    padding: var(--happy-cloud-chat-glide-room) 0 40px;
+.happy-cloud-chat__slot[data-slot="typing"] .happy-cloud-chat__face {
+    align-self: center;
 }
 
 /* The field and Send, under the lane, or at the dock's top when only words

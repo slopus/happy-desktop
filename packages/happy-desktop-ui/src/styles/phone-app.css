@@ -92,6 +92,7 @@
 }
 
 .happy-phone-app__steps {
+    list-style: decimal outside;
     display: flex;
     flex-direction: column;
     gap: 8px;

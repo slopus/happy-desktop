@@ -110,21 +110,8 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly completed?: HappyCloudOnboardingChatServer;
     /** The face beside the agent's messages, once a read named one. */
     readonly avatar?: HappyCloudOnboardingChatAvatar;
-    /**
-     * The person took a step to another device (Continue on the phone): the
-     * window shows that handoff in the chat's place, and stays on it until
-     * the chat is completed there, or the person skips it. `step` is the
-     * gate whose card offered it.
-     */
-    readonly handoff?: {
-        readonly step: string;
-        /**
-         * `answered`: the handoff ends once its card is answered, wherever.
-         * `completed`: it stays until the chat is completed, as the phone
-         * app's own does. Either ends when the agent asks for something else.
-         */
-        readonly until: "answered" | "completed";
-    };
+    /** The active card whose phone instructions are open over this chat. */
+    readonly handoff?: { readonly step: string };
 }
 
 /** One of the chat's own pictures, as this window has it: read, at an address of its own, or not to be. */
@@ -178,8 +165,9 @@ export interface HappyCloudOnboardingChatStore {
      * added, an AI connected): answers its card so, hidden, as its result.
      */
     stepAnswer(gateId: string): void;
-    /** Takes the step `gateId` to another device: the handoff stands in the chat's place. */
-    handoffOpen(gateId: string, until: "answered" | "completed"): void;
+    handoffOpen(gateId: string): void;
+    /** Dismiss the instructions without answering the card. */
+    handoffClose(): void;
     /** Leaves the handoff for the chat again, answering its step's card as skipped. */
     handoffSkip(): void;
     /** Answers the theme picker with one of the looks it offers. */
@@ -737,9 +725,14 @@ export function happyCloudOnboardingChatStoreCreate(input: {
                     if (present && !over() && work && reading && snapshot.loaded) run(readStep);
                 });
         },
-        handoffOpen(gateId, until) {
+        handoffOpen(gateId) {
             if (over() || snapshot.handoff?.step === gateId) return;
-            set({ ...snapshot, handoff: { step: gateId, until } });
+            set({ ...snapshot, handoff: { step: gateId } });
+        },
+        handoffClose() {
+            if (!snapshot.handoff) return;
+            const { handoff: _handoff, ...rest } = snapshot;
+            set(rest);
         },
         handoffSkip() {
             const handoff = snapshot.handoff;
@@ -774,11 +767,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     };
 }
 
-/**
- * A snapshot whose handoff still stands: none once the card that offered it
- * is no longer the open one, by being asked past or, for a handoff that ends
- * on its answer, by being answered.
- */
+/** Close the instructions when the card is answered or superseded. */
 function happyCloudOnboardingChatHandoffSettle(
     snapshot: HappyCloudOnboardingChatSnapshot,
 ): HappyCloudOnboardingChatSnapshot {
@@ -787,11 +776,7 @@ function happyCloudOnboardingChatHandoffSettle(
     const card = [...happyCloudOnboardingChatCards(snapshot).values()]
         .filter((card) => card.gate === handoff.step)
         .at(-1);
-    const stands =
-        card !== undefined &&
-        card.state !== "superseded" &&
-        (card.state === "live" || handoff.until === "completed");
-    if (stands) return snapshot;
+    if (card?.state === "live") return snapshot;
     const { handoff: _handoff, ...rest } = snapshot;
     return rest;
 }
