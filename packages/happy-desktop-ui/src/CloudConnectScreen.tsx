@@ -1063,13 +1063,17 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                             </span>
                                                             <Button
                                                                 aria-label={
-                                                                    server.inApp
-                                                                        ? words.openNamed({
+                                                                    server.onboarding
+                                                                        ? words.continueNamed({
                                                                               server: server.displayName,
                                                                           })
-                                                                        : words.joinNamed({
-                                                                              server: server.displayName,
-                                                                          })
+                                                                        : server.inApp
+                                                                          ? words.openNamed({
+                                                                                server: server.displayName,
+                                                                            })
+                                                                          : words.joinNamed({
+                                                                                server: server.displayName,
+                                                                            })
                                                                 }
                                                                 autoFocus={index === 0}
                                                                 // One server is connected at a time.
@@ -1081,9 +1085,11 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                                 variant="secondary"
                                                                 width={104}
                                                             >
-                                                                {server.inApp
-                                                                    ? t().common.action.open
-                                                                    : words.join}
+                                                                {server.onboarding
+                                                                    ? t().common.action.continue
+                                                                    : server.inApp
+                                                                      ? t().common.action.open
+                                                                      : words.join}
                                                             </Button>
                                                         </div>
                                                     );

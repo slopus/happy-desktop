@@ -612,6 +612,7 @@ export default translation<"pl", typeof en>()({
         serverNeedsOnboarding: "Wymaga konfiguracji",
         openNamed: "Otwórz {server}",
         joinNamed: "Dołącz do {server}",
+        continueNamed: "Kontynuuj konfigurację {server}",
         join: "Dołącz",
         createOwn: "Utwórz własny",
         setAvatar: "Ustaw awatar serwera",

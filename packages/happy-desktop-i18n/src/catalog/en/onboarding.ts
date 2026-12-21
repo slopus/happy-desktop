@@ -593,6 +593,7 @@ export default source({
         serverNeedsOnboarding: "Needs onboarding",
         openNamed: "Open {server}",
         joinNamed: "Join {server}",
+        continueNamed: "Continue setting up {server}",
         join: "Join",
         createOwn: "Create your own",
         setAvatar: "Set server avatar",

@@ -610,6 +610,7 @@ export default translation<"ru", typeof en>()({
         serverNeedsOnboarding: "Нужно завершить настройку",
         openNamed: "Открыть {server}",
         joinNamed: "Присоединиться к {server}",
+        continueNamed: "Продолжить настройку {server}",
         join: "Присоединиться",
         createOwn: "Создать свой",
         setAvatar: "Задать аватар сервера",

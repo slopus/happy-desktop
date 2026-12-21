@@ -622,6 +622,7 @@ export default translation<"ja", typeof en>()({
         serverNeedsOnboarding: "セットアップが必要です",
         openNamed: "{server}を開く",
         joinNamed: "{server}に参加",
+        continueNamed: "{server} のセットアップを続ける",
         join: "参加",
         createOwn: "自分のサーバーを作成",
         setAvatar: "サーバーのアバターを設定",

@@ -581,6 +581,7 @@ export default translation<"zh-Hans", typeof en>()({
         serverNeedsOnboarding: "需要完成设置",
         openNamed: "打开 {server}",
         joinNamed: "加入 {server}",
+        continueNamed: "继续设置 {server}",
         join: "加入",
         createOwn: "创建你自己的服务器",
         setAvatar: "设置服务器头像",
