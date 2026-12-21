@@ -44,6 +44,10 @@ export interface CloudConnectServer {
     readonly image?: { readonly thumbhash: string; readonly url?: string };
     /** Already in this app: its row opens it rather than joining. */
     readonly inApp?: true;
+    /** The person's own private server: said under its title instead of its handle. */
+    readonly private?: true;
+    /** Its onboarding is not finished: picking it continues onboarding. */
+    readonly onboarding?: true;
 }
 
 /** What the accounts service said about a new server's name. */
@@ -1050,7 +1054,11 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                                     {server.displayName}
                                                                 </span>
                                                                 <span className="happy-cloud-connect__server-detail">
-                                                                    @{server.name}
+                                                                    {server.onboarding
+                                                                        ? words.serverNeedsOnboarding
+                                                                        : server.private
+                                                                          ? words.serverPrivate
+                                                                          : `@${server.name}`}
                                                                 </span>
                                                             </span>
                                                             <Button

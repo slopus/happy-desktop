@@ -589,6 +589,8 @@ export default source({
         loadingServers: "Loading your servers…",
         serversTitle: "Your servers",
         signedInToCloud: "Signed in to Happy Cloud",
+        serverPrivate: "Private · only you",
+        serverNeedsOnboarding: "Needs onboarding",
         openNamed: "Open {server}",
         joinNamed: "Join {server}",
         join: "Join",

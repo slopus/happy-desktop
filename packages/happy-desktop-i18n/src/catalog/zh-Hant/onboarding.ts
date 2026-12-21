@@ -578,6 +578,8 @@ export default translation<"zh-Hant", typeof en>()({
         loadingServers: "正在載入你的伺服器…",
         serversTitle: "你的伺服器",
         signedInToCloud: "已登入 Happy Cloud",
+        serverPrivate: "私人 · 僅限你",
+        serverNeedsOnboarding: "需要完成設定",
         openNamed: "開啟 {server}",
         joinNamed: "加入 {server}",
         join: "加入",

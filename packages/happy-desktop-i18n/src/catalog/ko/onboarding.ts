@@ -595,6 +595,8 @@ export default translation<"ko", typeof en>()({
         loadingServers: "서버를 불러오는 중…",
         serversTitle: "내 서버",
         signedInToCloud: "Happy Cloud에 로그인됨",
+        serverPrivate: "비공개 · 나만",
+        serverNeedsOnboarding: "설정이 필요합니다",
         openNamed: "{server} 열기",
         joinNamed: "{server} 참여",
         join: "참여",

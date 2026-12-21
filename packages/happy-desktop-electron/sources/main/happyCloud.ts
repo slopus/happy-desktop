@@ -906,6 +906,7 @@ function serverRead(value: unknown): HappyCloudServer | undefined {
         url: happyCloudServerUrl(server.name),
         ...(typeof image?.thumbhash === "string" ? { image: { thumbhash: image.thumbhash } } : {}),
         ...(server.onboarding_chat_open === true ? { onboardingChatOpen: true as const } : {}),
+        ...(server.private === true ? { private: true as const } : {}),
     };
 }
 

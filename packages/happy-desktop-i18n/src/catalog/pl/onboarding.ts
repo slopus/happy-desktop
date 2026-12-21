@@ -608,6 +608,8 @@ export default translation<"pl", typeof en>()({
         loadingServers: "Wczytywanie serwerów…",
         serversTitle: "Twoje serwery",
         signedInToCloud: "Zalogowano do Happy Cloud",
+        serverPrivate: "Prywatny · tylko ty",
+        serverNeedsOnboarding: "Wymaga konfiguracji",
         openNamed: "Otwórz {server}",
         joinNamed: "Dołącz do {server}",
         join: "Dołącz",
