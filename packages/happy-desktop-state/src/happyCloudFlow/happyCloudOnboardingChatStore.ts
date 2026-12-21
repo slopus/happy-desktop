@@ -15,6 +15,7 @@ import {
     type HappyCloudOnboardingChatThemeId,
 } from "./happyCloudOnboardingChatApi.js";
 import { t } from "happy-desktop-i18n";
+import { happyCloudOnboardingChatCards } from "./happyCloudOnboardingChatSteps.js";
 
 /** An answer on its way: to which agent item, what it says, and how it reads in its bubble. */
 export interface HappyCloudOnboardingChatPending {
@@ -84,10 +85,10 @@ export interface HappyCloudOnboardingChatSnapshot {
         readonly replyTo: string;
         readonly text: string;
         /**
-         * The answer leaves this setup step for later (`stepSkip`): no words of
-         * the person's, only the step's card, which says it is skipping.
+         * The answer is a step card's own (`stepSkip`, `stepAnswer`): no words
+         * of the person's, only the step's card, which says what became of it.
          */
-        readonly skip?: true;
+        readonly hidden?: true;
     };
     /**
      * The row key of each item that was an answer sent from here, by item ID:
@@ -115,7 +116,15 @@ export interface HappyCloudOnboardingChatSnapshot {
      * the chat is completed there, or the person skips it. `step` is the
      * gate whose card offered it.
      */
-    readonly handoff?: { readonly step: string };
+    readonly handoff?: {
+        readonly step: string;
+        /**
+         * `answered`: the handoff ends once its card is answered, wherever.
+         * `completed`: it stays until the chat is completed, as the phone
+         * app's own does. Either ends when the agent asks for something else.
+         */
+        readonly until: "answered" | "completed";
+    };
 }
 
 /** One of the chat's own pictures, as this window has it: read, at an address of its own, or not to be. */
@@ -164,8 +173,13 @@ export interface HappyCloudOnboardingChatStore {
      * skipped result, whether or not the step is required.
      */
     stepSkip(gateId: string): void;
+    /**
+     * The step `gateId` the agent asks for was done by this app (a card
+     * added, an AI connected): answers its card so, hidden, as its result.
+     */
+    stepAnswer(gateId: string): void;
     /** Takes the step `gateId` to another device: the handoff stands in the chat's place. */
-    handoffOpen(gateId: string): void;
+    handoffOpen(gateId: string, until: "answered" | "completed"): void;
     /** Leaves the handoff for the chat again, answering its step's card as skipped. */
     handoffSkip(): void;
     /** Answers the theme picker with one of the looks it offers. */
@@ -207,7 +221,16 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     readonly pendingKeeper?: HappyCloudOnboardingChatPendingKeeper;
     /** Waits `ms`; answers false at once when `signal` is aborted. */
     readonly sleep?: (ms: number, signal: AbortSignal) => Promise<boolean>;
+    /**
+     * Answers the step card `replyTo` as done by this app (`installed`),
+     * hidden: only the chat's own server takes it. Absent, `stepAnswer` does
+     * nothing.
+     */
+    readonly stepAnswer?: (replyTo: string, gateId: string) => Promise<unknown>;
 }): HappyCloudOnboardingChatStore {
+    const input_ = input;
+    // The step cards answered from here, by item, each once.
+    const answering = new Set<string>();
     const { host } = input;
     const output = input.onOutput ?? (() => undefined);
     const sleep = input.sleep ?? sleepFor;
@@ -255,7 +278,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
                       key: pendingKey,
                       replyTo: pending.replyTo,
                       text: pending.text,
-                      ...(happyCloudOnboardingChatSkips(pending.content) ? { skip: true } : {}),
+                      ...(happyCloudOnboardingChatQuiet(pending.content) ? { hidden: true } : {}),
                   },
               }
             : {}),
@@ -266,7 +289,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     // The chat's own pictures asked of the host, each once.
     const mediaAsked = new Set<string>();
     const set = (next: HappyCloudOnboardingChatSnapshot): void => {
-        snapshot = next;
+        snapshot = happyCloudOnboardingChatHandoffSettle(next);
         for (const listener of listeners) listener();
         mediaFollow();
     };
@@ -610,7 +633,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
                 key: pendingKey,
                 replyTo,
                 text,
-                ...(happyCloudOnboardingChatSkips(content) ? { skip: true } : {}),
+                ...(happyCloudOnboardingChatQuiet(content) ? { hidden: true } : {}),
             },
             input: snapshot.input.kind === "step" ? snapshot.input : { kind: "none" },
             textOpen: false,
@@ -699,9 +722,24 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             answer(snapshot.awaiting, { optionIds: snapshot.picked }, labels.join(", "));
         },
         stepSkip,
-        handoffOpen(gateId) {
+        stepAnswer(gateId) {
+            const input = snapshot.input;
+            const send = input_.stepAnswer;
+            if (!send || input.kind !== "step" || input.step !== gateId) return;
+            const replyTo = snapshot.awaiting;
+            if (pending || over() || replyTo === null || answering.has(replyTo)) return;
+            // Once per card: its answer is the server's to write, and the
+            // read that follows brings it.
+            answering.add(replyTo);
+            void send(replyTo, gateId)
+                .catch(() => answering.delete(replyTo))
+                .then(() => {
+                    if (present && !over() && work && reading && snapshot.loaded) run(readStep);
+                });
+        },
+        handoffOpen(gateId, until) {
             if (over() || snapshot.handoff?.step === gateId) return;
-            set({ ...snapshot, handoff: { step: gateId } });
+            set({ ...snapshot, handoff: { step: gateId, until } });
         },
         handoffSkip() {
             const handoff = snapshot.handoff;
@@ -736,6 +774,33 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     };
 }
 
+/**
+ * A snapshot whose handoff still stands: none once the card that offered it
+ * is no longer the open one, by being asked past or, for a handoff that ends
+ * on its answer, by being answered.
+ */
+function happyCloudOnboardingChatHandoffSettle(
+    snapshot: HappyCloudOnboardingChatSnapshot,
+): HappyCloudOnboardingChatSnapshot {
+    const handoff = snapshot.handoff;
+    if (!handoff || !snapshot.loaded) return snapshot;
+    const card = [...happyCloudOnboardingChatCards(snapshot).values()]
+        .filter((card) => card.gate === handoff.step)
+        .at(-1);
+    const stands =
+        card !== undefined &&
+        card.state !== "superseded" &&
+        (card.state === "live" || handoff.until === "completed");
+    if (stands) return snapshot;
+    const { handoff: _handoff, ...rest } = snapshot;
+    return rest;
+}
+
+/** Whether an answer is a step card's own, drawn as no bubble. */
+function happyCloudOnboardingChatQuiet(content: HappyCloudOnboardingChatContent): boolean {
+    return happyCloudOnboardingChatSkips(content);
+}
+
 /** Whether an answer leaves a setup step for later. */
 function happyCloudOnboardingChatSkips(content: HappyCloudOnboardingChatContent): boolean {
     return "optionId" in content && content.optionId === HAPPY_CLOUD_ONBOARDING_CHAT_SKIP;
@@ -746,7 +811,7 @@ function happyCloudOnboardingChatSays(
     item: HappyCloudOnboardingChatItem,
     content: HappyCloudOnboardingChatContent,
 ): boolean {
-    // A step left for later comes back as that step's skipped result.
+    // A step left for later, or answered, comes back as that step's result.
     if (happyCloudOnboardingChatSkips(content) && item.step) return item.step.outcome === "skipped";
     const ids = item.optionIds ?? (item.optionId === null ? [] : [item.optionId]);
     if ("text" in content) return ids.length === 0 && item.text === content.text;

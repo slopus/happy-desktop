@@ -16,7 +16,7 @@ export type HappyCloudOnboardingChatCard = {
     /** Still open: the card is live, from the connected server's own state. */
     (
         | { readonly state: "live" }
-        /** The agent asked for the same step again further down. */
+        /** The agent asked for this step again, or for something else, further down. */
         | { readonly state: "superseded" }
         /** The server's result for it: the card, finished, with the server's words. */
         | { readonly state: "done" | "skipped"; readonly label: string }
@@ -46,6 +46,8 @@ export function happyCloudOnboardingChatCards(chat: {
             results.get(item.id)?.step?.id;
         return gate === undefined ? [] : [{ item, gate }];
     });
+    const awaited =
+        chat.awaiting === null ? -1 : chat.items.findIndex((item) => item.id === chat.awaiting);
     const cards = new Map<string, HappyCloudOnboardingChatCard>();
     offers.forEach(({ item, gate }, index) => {
         const focus =
@@ -62,7 +64,11 @@ export function happyCloudOnboardingChatCards(chat: {
             cards.set(item.id, { ...common, state: result.outcome, label: result.label });
             return;
         }
-        const again = offers.slice(index + 1).some((later) => later.gate === gate);
+        // One card or question is open at a time: whatever the agent asked
+        // after this card, of any kind, closes it.
+        const again =
+            offers.slice(index + 1).length > 0 ||
+            (awaited !== -1 && awaited > chat.items.indexOf(item));
         cards.set(item.id, { ...common, state: again ? "superseded" : "live" });
     });
     return cards;

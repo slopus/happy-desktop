@@ -831,10 +831,12 @@ export function AppCloudOnboardingChatCard(props: {
      * the chat alone, so it is there from the card's first frame.
      */
     readonly skip?: CloudOnboardingChatStepProps["later"];
-    /** Takes the step to the phone: Continue on the phone, on the phone's card. */
+    /** Takes the step to the phone: the phone's and the notifications' cards. */
     readonly handoff?: () => void;
     /** The agent's own words for the card. */
     readonly copy?: HappyCloudOnboardingChatStepCopy;
+    /** Answers the card as done by this app, hidden, as the step's result. */
+    readonly answer?: () => void;
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
@@ -891,6 +893,18 @@ export function AppCloudOnboardingChatCard(props: {
     // requirement, and, for notifications, which the walk does not stand on,
     // whether it is done.
     const gate = open ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate) : undefined;
+    // A step this app finished is answered on its card by this app, once its
+    // gate says so; the phone answers its own and the notifications' cards.
+    const answers =
+        open &&
+        gate?.status === "done" &&
+        props.kind !== "mobileApp" &&
+        props.kind !== "notifications"
+            ? props.answer
+            : undefined;
+    const answered = (node: HTMLElement | null) => {
+        if (node && answers) queueMicrotask(answers);
+    };
     return (
         <div className="happy-cloud-chat__card-live">
             {/* Always the first child, and always this one component: the
@@ -928,18 +942,19 @@ export function AppCloudOnboardingChatCard(props: {
                       ? {
                             // Notifications are no step the walk stands on: the
                             // card reads its gate and records consent itself.
-                            ...(gate?.status === "done" || gate?.status === "skipped"
-                                ? { complete: true }
-                                : {}),
+                            // Consent is recorded here, and the phone answers
+                            // the card once it has asked: a handoff, open until then.
                             action: {
                                 label: t().onboarding.chatStepMore.notificationsTurnOn,
                                 busy: gate !== undefined && snapshot?.flow?.pending === gate.id,
                                 disabled:
                                     !onboarding ||
-                                    gate?.status !== "open" ||
+                                    !props.handoff ||
                                     snapshot?.flow?.pending !== undefined,
                                 onSelect: () => {
-                                    if (gate) onboarding?.notificationsConsentGrant(gate.id);
+                                    if (gate?.status === "open")
+                                        onboarding?.notificationsConsentGrant(gate.id);
+                                    props.handoff?.();
                                 },
                             },
                         }
@@ -949,6 +964,7 @@ export function AppCloudOnboardingChatCard(props: {
             {step?.dialogs}
             {open && onboarding ? <span hidden ref={shown} /> : null}
             {open && onboarding ? <span hidden ref={follow} /> : null}
+            {answers ? <span hidden ref={answered} /> : null}
         </div>
     );
 }

@@ -133,7 +133,7 @@ export function appCloudOnboardingChatProps(
         messages: [
             // A step's result is no bubble: the card it finished says it, in place.
             ...chat.items.flatMap((item) => {
-                if (item.step) return [];
+                if (item.step || item.hidden) return [];
                 const card = cards.get(item.id);
                 return [
                     {
@@ -153,8 +153,8 @@ export function appCloudOnboardingChatProps(
                     },
                 ];
             }),
-            // A skip on its way is no words of the person's: its card says it.
-            ...(pending && !pending.skip
+            // A card's own answer on its way is no words of the person's: its card says it.
+            ...(pending && !pending.hidden
                 ? [
                       {
                           id: pending.key,

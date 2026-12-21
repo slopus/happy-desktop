@@ -1000,6 +1000,12 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
 
 export interface CloudOnboardingPhoneHandoffProps {
     readonly appearance: ThemeMode;
+    /**
+     * What is taken to the phone: getting Happy there (`app`), or allowing
+     * notifications in Happy there (`notifications`), whose consent is
+     * already recorded.
+     */
+    readonly purpose: "app" | "notifications";
     /** The server, as its rail tile names it. */
     readonly serverLabel?: string;
     readonly appStoreUrl: string | null;
@@ -1056,19 +1062,25 @@ export function CloudOnboardingPhoneHandoff(props: CloudOnboardingPhoneHandoffPr
             backdrop={{ appearance: props.appearance, kind: "sky" }}
             className="happy-cloud-onboarding"
             copy={
-                props.continuing ? words.handoffPhoneWaitingCopy : (props.copy?.body ?? page.copy)
+                props.copy?.body && !props.continuing
+                    ? props.copy.body
+                    : props.purpose === "notifications"
+                      ? t().onboarding.chatStepMore.notificationsDetail
+                      : props.continuing
+                        ? words.handoffPhoneWaitingCopy
+                        : page.copy
             }
             data-testid="cloud-onboarding-phone-handoff"
             help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
             placement="top"
             title={
-                props.continuing
+                props.continuing && props.purpose === "app"
                     ? words.handoffPhoneWaitingTitle
                     : (props.copy?.title ?? words.handoffPhoneTitle)
             }
             transitionKey={props.continuing ? "continuing" : "handoff"}
         >
-            {page.body}
+            {props.purpose === "notifications" ? null : page.body}
         </SetupPage>
     );
 }

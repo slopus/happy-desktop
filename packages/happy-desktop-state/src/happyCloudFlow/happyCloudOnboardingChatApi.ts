@@ -28,6 +28,8 @@ export interface HappyCloudOnboardingChatItem {
      * for finished: drawn as that step's card, done or skipped, not as words.
      */
     readonly step?: HappyCloudOnboardingChatStepResult;
+    /** Written by an app as a card's answer: in the transcript as that card's result, never a bubble. */
+    readonly hidden?: true;
     /** An agent item that asked for a setup step: the gate's ID, where the server says it. */
     readonly offers?: string;
     /** What it put first on the step it asked for: a code host, or the AI the person uses. */
@@ -448,6 +450,7 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
         ...(role === "agent" && offers !== undefined ? { offers } : {}),
         ...(role === "agent" && offersFocus ? { offersFocus } : {}),
         ...(role === "agent" && offersCopy ? { offersCopy } : {}),
+        ...(item?.hidden === true ? { hidden: true as const } : {}),
         ...(role === "user" && optionIds.length > 0 ? { optionIds } : {}),
         ...(role === "agent" && attachments.length > 0 ? { attachments } : {}),
     };

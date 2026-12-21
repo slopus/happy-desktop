@@ -1611,6 +1611,14 @@ export function happyAgentOnboardingStoreCreate(
                 host: happyCloudOnboardingChatServerHostCreate(request),
                 // The chat's own reads name the server; the server's own API needs no ID.
                 server: { id: "", name: "", displayName: "" },
+                stepAnswer: (replyTo, gateId) =>
+                    request(
+                        "POST",
+                        "v0/onboarding/chat/messages",
+                        { reply_to: replyTo, step: { id: gateId, outcome: "installed" } },
+                        undefined,
+                        undefined,
+                    ),
                 onOutput(output) {
                     // Completed here: the Chief of Staff's first prompt goes by itself.
                     if (output.type === "chatCompleted") {

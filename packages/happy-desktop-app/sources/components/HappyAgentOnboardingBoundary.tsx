@@ -207,9 +207,12 @@ export function HappyAgentOnboardingBoundary(props: {
                               disabled: chat.pending !== undefined,
                               onSelect: () => chatStore.stepSkip(card.gate),
                           },
+                          answer: () => chatStore.stepAnswer(card.gate),
                           ...(kind === "mobileApp"
-                              ? { handoff: () => chatStore.handoffOpen(card.gate) }
-                              : {}),
+                              ? { handoff: () => chatStore.handoffOpen(card.gate, "completed") }
+                              : kind === "notifications"
+                                ? { handoff: () => chatStore.handoffOpen(card.gate, "answered") }
+                                : {}),
                       }
                     : {})}
                 {...(serverLabel ? { serverLabel } : {})}
@@ -231,6 +234,7 @@ export function HappyAgentOnboardingBoundary(props: {
                     <span hidden ref={chatPresence(chatStore)} />
                     <CloudOnboardingPhoneHandoff
                         appearance={appearance.mode}
+                        purpose={gate?.kind === "notifications" ? "notifications" : "app"}
                         appStoreUrl={phone?.appStoreUrl ?? null}
                         playStoreUrl={phone?.playStoreUrl ?? null}
                         {...(profile.email ? { email: profile.email } : {})}
