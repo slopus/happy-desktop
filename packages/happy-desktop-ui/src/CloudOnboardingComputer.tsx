@@ -96,6 +96,8 @@ export interface CloudOnboardingComputerBodyProps {
     readonly command?: CloudOnboardingComputerCommand;
     /** Every computer of the reader's that joined or is joining, newest last. */
     readonly computers: readonly CloudOnboardingComputerRow[];
+    /** The command was copied. */
+    onCommandCopy?(): void;
 }
 
 /** The title and the line under it. */
@@ -217,6 +219,7 @@ function systemNote(system: CommandSystem): string {
 function Command(props: {
     readonly command: CloudOnboardingComputerCommand | undefined;
     readonly system: CommandSystem;
+    onCopy?(): void;
 }) {
     const { command } = props;
     const words = t().onboarding.computer;
@@ -225,6 +228,7 @@ function Command(props: {
             <SetupCommand
                 command={props.system === "windows" ? command.windows : command.unix}
                 label={props.system === "windows" ? words.windowsCommand : words.unixCommand}
+                {...(props.onCopy ? { onCopy: props.onCopy } : {})}
             />
         );
     return (
@@ -286,7 +290,11 @@ function ConnectMachine(props: CloudOnboardingComputerBodyProps) {
                     size="compact"
                     value={system}
                 />
-                <Command command={props.command} system={system} />
+                <Command
+                    command={props.command}
+                    system={system}
+                    {...(props.onCommandCopy ? { onCopy: props.onCommandCopy } : {})}
+                />
                 <span className="happy-computer-step__command-note">{systemNote(system)}</span>
             </div>
             <ul className="happy-computer-step__choices">

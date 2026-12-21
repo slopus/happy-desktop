@@ -835,6 +835,13 @@ export const ANALYTICS_CONTROLS = [
     "setting.mobile_access",
     "setting.direct_connection",
     "setting.experiment",
+    "chat.complete",
+    "chat.step_start",
+    "chat.step_cancel",
+    "chat.handoff_open",
+    "chat.import_found",
+    "chat.open_link",
+    "chat.play_video",
 ] as const;
 export type AnalyticsControl = (typeof ANALYTICS_CONTROLS)[number];
 
@@ -950,6 +957,121 @@ export const ANALYTICS_ARTIFACT_TYPES = [
 ] as const;
 export type AnalyticsArtifactType = (typeof ANALYTICS_ARTIFACT_TYPES)[number];
 
+/** What the signup chat asked for, by the kind of input it showed. */
+export const ANALYTICS_CHAT_PROMPTS = ["text", "options", "step", "theme", "complete"] as const;
+export type AnalyticsChatPrompt = (typeof ANALYTICS_CHAT_PROMPTS)[number];
+
+/** The setup step on one of the chat's cards, by its gate; one not listed is `unknown`. */
+export const ANALYTICS_CHAT_STEPS = [
+    "profile",
+    "computer",
+    "mobile_app",
+    "notifications",
+    "inference",
+    "plugins",
+    "teammates",
+    "payment_method",
+    "payment",
+    "unknown",
+] as const;
+export type AnalyticsChatStep = (typeof ANALYTICS_CHAT_STEPS)[number];
+
+/** What the agent put first on a card. */
+export const ANALYTICS_CHAT_FOCUSES = ["github", "gitlab", "claude", "chatgpt"] as const;
+export type AnalyticsChatFocus = (typeof ANALYTICS_CHAT_FOCUSES)[number];
+
+/** A question's fixed subject, as the server names it; one not listed is `other`. */
+export const ANALYTICS_CHAT_TOPICS = [
+    "space_kind",
+    "team_size",
+    "private_tasks",
+    "work",
+    "website",
+    "ai_account",
+    "theme",
+    "server_name",
+    "assistant_name",
+    "avatar_style",
+    "avatar_pick",
+    "code_host",
+    "heard_from",
+    "other",
+] as const;
+export type AnalyticsChatTopic = (typeof ANALYTICS_CHAT_TOPICS)[number];
+
+/** The options an answer may name; any other option's ID is `unlisted`. */
+export const ANALYTICS_CHAT_ANSWERS = [
+    "just_me",
+    "shared",
+    "team_2_99",
+    "team_100_999",
+    "team_1000_plus",
+    "yes",
+    "no",
+    "engineer",
+    "founder",
+    "product_design",
+    "student",
+    "hobby",
+    "no_website",
+    "claude",
+    "chatgpt",
+    "github",
+    "gitlab",
+    "neither",
+    "friend",
+    "x",
+    "search",
+    "youtube",
+    "community",
+    "use_this",
+    "try_another",
+    "change_style",
+    "type_my_own",
+    "skip",
+    "other",
+    "unlisted",
+] as const;
+export type AnalyticsChatAnswer = (typeof ANALYTICS_CHAT_ANSWERS)[number];
+
+/** The looks the chat's theme picker offers. */
+export const ANALYTICS_CHAT_THEMES = ["system", "light", "dark"] as const;
+export type AnalyticsChatTheme = (typeof ANALYTICS_CHAT_THEMES)[number];
+
+/** How a prompt of the signup chat was answered. */
+export const ANALYTICS_CHAT_HOWS = [
+    "option",
+    "options",
+    "text",
+    "theme",
+    "step_done",
+    "step_skipped",
+] as const;
+export type AnalyticsChatHow = (typeof ANALYTICS_CHAT_HOWS)[number];
+
+/** Why the signup chat could not go on. The desktop has no word for a stalled agent. */
+export const ANALYTICS_CHAT_FAILED_ACTIONS = ["read", "answer", "complete", "connect"] as const;
+export type AnalyticsChatFailedAction = (typeof ANALYTICS_CHAT_FAILED_ACTIONS)[number];
+
+/** What every event of the signup chat says of the opening it happened in. */
+interface AnalyticsChatOpening {
+    readonly surface: AnalyticsSignInSurface;
+    readonly interview_avatar?: (typeof INTERVIEW_AVATARS)[number];
+}
+
+/** What a prompt of the signup chat was, never a word of it. */
+interface AnalyticsChatPromptAbout {
+    /** Absent for a card, Complete, and a question the server gave no topic. */
+    readonly topic?: AnalyticsChatTopic;
+    /** For `step` only, as is `focus`. */
+    readonly step?: AnalyticsChatStep;
+    readonly focus?: AnalyticsChatFocus;
+    /** For `options` only. */
+    readonly option_count?: number;
+    /** Its place among the prompts this opening showed, from 1. */
+    readonly prompt_index: number;
+}
+
 /** Event-specific properties, by event name. */
 export interface AnalyticsEvents {
     readonly app_opened: {
@@ -1001,6 +1123,43 @@ export interface AnalyticsEvents {
               /** From the walk's first gate on screen here; absent when none showed. */
               readonly duration?: AnalyticsDuration;
           };
+    /** The signup chat asked something new, on screen: once per question and opening. */
+    readonly onboarding_chat_prompt_shown: AnalyticsChatOpening &
+        AnalyticsChatPromptAbout & {
+            readonly prompt: AnalyticsChatPrompt;
+            /** For `options` only, as is `has_text`. */
+            readonly is_multiple?: boolean;
+            readonly has_text?: boolean;
+            /** How long the agent kept the person waiting for it. */
+            readonly wait?: AnalyticsDuration;
+        };
+    /** The server took this window's answer to a prompt, once per answer. */
+    readonly onboarding_chat_prompt_answered: AnalyticsChatOpening &
+        AnalyticsChatPromptAbout & {
+            readonly prompt: Exclude<AnalyticsChatPrompt, "complete">;
+            readonly how: AnalyticsChatHow;
+            /** For how `option` only, as is `option_index`, from 1. */
+            readonly answer?: AnalyticsChatAnswer;
+            readonly option_index?: number;
+            /** For how `options` only. */
+            readonly picked_count?: number;
+            /** For how `theme` only. */
+            readonly theme?: AnalyticsChatTheme;
+            /** From the prompt showing to the person's press, not the server's word. */
+            readonly duration: AnalyticsDuration;
+        };
+    /** The signup chat could not go on and said so, once per episode. */
+    readonly onboarding_chat_failed: AnalyticsChatOpening & {
+        readonly action: AnalyticsChatFailedAction;
+        readonly error_code?: AnalyticsErrorCode;
+        readonly prompt?: AnalyticsChatPrompt;
+        readonly step?: AnalyticsChatStep;
+    };
+    /** The server completed the signup chat after Complete was pressed here. */
+    readonly onboarding_chat_completed: AnalyticsChatOpening & {
+        readonly duration: AnalyticsDuration;
+        readonly prompt_count: number;
+    };
     /** The person continued from a welcome with one of its ways. */
     readonly onboarding_way_chosen: {
         readonly way: AnalyticsWay;
@@ -1194,6 +1353,8 @@ export interface AnalyticsEvents {
         readonly gate?: AnalyticsOnboardingGate;
         /** On a getting-in step, as its `onboarding_step_viewed` says. */
         readonly surface?: AnalyticsSignInSurface;
+        /** In the signup chat only: the setup card it is on. */
+        readonly step?: AnalyticsChatStep;
     };
     /** The person began one change to configuration. */
     readonly config_started: AnalyticsConfigChange;
@@ -1278,6 +1439,17 @@ const CONFIG_RULES = {
     provider_kind: optional(oneOf(ANALYTICS_PROVIDER_KINDS)),
     gate: optional(oneOf(ANALYTICS_ONBOARDING_GATES)),
 } as const;
+const CHAT_OPENING_RULES = {
+    surface: oneOf(ANALYTICS_SIGN_IN_SURFACES),
+    interview_avatar: optional(oneOf(INTERVIEW_AVATARS)),
+} as const;
+const CHAT_PROMPT_RULES = {
+    topic: optional(oneOf(ANALYTICS_CHAT_TOPICS)),
+    step: optional(oneOf(ANALYTICS_CHAT_STEPS)),
+    focus: optional(oneOf(ANALYTICS_CHAT_FOCUSES)),
+    option_count: optional(COUNT),
+    prompt_index: COUNT,
+} as const;
 const OUTCOME_RULES = {
     result: oneOf(["ok", "failed"]),
     error_code: optional(oneOf(ANALYTICS_CREATE_ERROR_CODES)),
@@ -1330,6 +1502,37 @@ export const ANALYTICS_EVENT_RULES: {
         interview_avatar: optional(oneOf(INTERVIEW_AVATARS)),
         lands_on: optional(oneOf(ANALYTICS_LANDINGS)),
         duration: optional(oneOf(ANALYTICS_DURATIONS)),
+    },
+    onboarding_chat_prompt_shown: {
+        ...CHAT_OPENING_RULES,
+        ...CHAT_PROMPT_RULES,
+        prompt: oneOf(ANALYTICS_CHAT_PROMPTS),
+        is_multiple: optional(BOOL),
+        has_text: optional(BOOL),
+        wait: optional(oneOf(ANALYTICS_DURATIONS)),
+    },
+    onboarding_chat_prompt_answered: {
+        ...CHAT_OPENING_RULES,
+        ...CHAT_PROMPT_RULES,
+        prompt: oneOf(ANALYTICS_CHAT_PROMPTS.filter((prompt) => prompt !== "complete")),
+        how: oneOf(ANALYTICS_CHAT_HOWS),
+        answer: optional(oneOf(ANALYTICS_CHAT_ANSWERS)),
+        option_index: optional(COUNT),
+        picked_count: optional(COUNT),
+        theme: optional(oneOf(ANALYTICS_CHAT_THEMES)),
+        duration: oneOf(ANALYTICS_DURATIONS),
+    },
+    onboarding_chat_failed: {
+        ...CHAT_OPENING_RULES,
+        action: oneOf(ANALYTICS_CHAT_FAILED_ACTIONS),
+        error_code: optional(oneOf(ANALYTICS_ERROR_CODES)),
+        prompt: optional(oneOf(ANALYTICS_CHAT_PROMPTS)),
+        step: optional(oneOf(ANALYTICS_CHAT_STEPS)),
+    },
+    onboarding_chat_completed: {
+        ...CHAT_OPENING_RULES,
+        duration: oneOf(ANALYTICS_DURATIONS),
+        prompt_count: COUNT,
     },
     onboarding_way_chosen: {
         way: oneOf(ANALYTICS_WAYS),
@@ -1464,6 +1667,7 @@ export const ANALYTICS_EVENT_RULES: {
         provider_kind: optional(oneOf(ANALYTICS_PROVIDER_KINDS)),
         gate: optional(oneOf(ANALYTICS_ONBOARDING_GATES)),
         surface: optional(oneOf(ANALYTICS_SIGN_IN_SURFACES)),
+        step: optional(oneOf(ANALYTICS_CHAT_STEPS)),
     },
     config_started: CONFIG_RULES,
     config_ended: {

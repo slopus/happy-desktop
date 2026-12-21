@@ -197,7 +197,12 @@ export function appCloudOnboardingChatProps(
         ...(chat.error ? { error: chat.error, onRetry: store.answerRetry } : {}),
         ...(chat.trouble ? { trouble: chat.trouble } : {}),
         ...(back ? { back: { onSelect: back } } : {}),
-        ...(externalOpen ? { onLinkOpen: externalOpen } : {}),
+        onLinkOpen(url) {
+            store.linkOpened();
+            if (externalOpen) externalOpen(url);
+            else window.open(url, "_blank", "noopener,noreferrer");
+        },
+        onVideoPlay: store.videoPlayed,
         onTextChange: store.textUpdate,
         onTextSubmit: store.textSubmit,
         onOptionPick: store.optionPick,

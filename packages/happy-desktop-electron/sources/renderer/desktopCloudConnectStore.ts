@@ -18,6 +18,8 @@ import {
     type HappyCloudFlowProblem,
     type HappyCloudFlowResult,
     type HappyCloudFlowScreen,
+    type HappyCloudOnboardingChatActivity,
+    type HappyCloudOnboardingChatFault,
     type HappyCloudOnboardingChatHost,
     type HappyCloudOnboardingChatPendingKeeper,
     type HappyCloudOnboardingChatServer,
@@ -89,6 +91,8 @@ export interface DesktopCloudConnectStore {
     /** Back from the onboarding chat, to the account's other servers. */
     chatBack(): void;
     chatConnectRetry(): void;
+    /** What connecting the chat's server met, while the view says it failed. */
+    chatConnectFault(): HappyCloudOnboardingChatFault | undefined;
     /** `happy://cloud/servers`: the account's servers, opened or read again. */
     serversShow(): void;
     /** A press on the welcome's logo; ten within four seconds reveal test sign-in. */
@@ -154,7 +158,9 @@ export type DesktopCloudConnectReport =
       }
     | { readonly kind: "serverJoined"; readonly connectionId: string }
     /** A server of the account's, new to this app, could not be added; with the shell's code. */
-    | { readonly kind: "serverJoinFailed"; readonly code: string };
+    | { readonly kind: "serverJoinFailed"; readonly code: string }
+    /** What happened in the onboarding chat on screen. */
+    | { readonly kind: "chat"; readonly activity: HappyCloudOnboardingChatActivity };
 
 type Done = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
@@ -400,6 +406,7 @@ export function desktopCloudConnectStoreCreate(input: {
     let chatShown: (() => void) | undefined;
     let chatConnected: string | undefined;
     let chatConnectionFailed = false;
+    let chatConnectionFault: HappyCloudOnboardingChatFault = {};
     let chatGates: (() => void) | undefined;
     // A chat that was completed, standing as Complete left it over the
     // server it opened, until that server has its own surface to show: the
@@ -823,9 +830,10 @@ export function desktopCloudConnectStoreCreate(input: {
         const current = chat;
         const open = () => chat === current && flow.screen.kind === "chatting";
         if (!current || !listed || !happyCloudServerNameValid(server)) return;
-        const fail = () => {
+        const fail = (code?: string) => {
             if (!open()) return;
             chatConnectionFailed = true;
+            chatConnectionFault = code === undefined ? {} : { code };
             publish();
         };
         if (sessionOf(pass) === "restoring") return fail();
@@ -833,8 +841,11 @@ export function desktopCloudConnectStoreCreate(input: {
             await signedOut;
             if (!open() || sessionOf(pass) !== "signedOut") return fail();
             if (input.inApp?.(pass) !== true) fresh.add(server);
-            const added = await cloud.serverConnect(listed.id).catch(() => undefined);
-            if (!added?.ok || added.value !== pass || !open()) return fail();
+            const added = await cloud
+                .serverConnect(listed.id)
+                .catch(() => ({ ok: false as const, code: "unreachable" }));
+            if (!added.ok) return fail(added.code);
+            if (added.value !== pass || !open()) return fail();
             acquiredClear();
             acquired = {
                 connectionId: pass,
@@ -844,6 +855,8 @@ export function desktopCloudConnectStoreCreate(input: {
             };
         }
         const asked = await input.servers.ask(pass).catch(() => undefined);
+        // Its word on the member did not come: the server was not reached.
+        if (asked?.ok && asked.access === undefined) return fail("unreachable");
         if (!asked?.ok || asked.access !== "active" || !open()) return fail();
         const entered = await input.servers.enter(pass).catch(() => undefined);
         if (!entered?.ok || !open()) return fail();
@@ -876,6 +889,9 @@ export function desktopCloudConnectStoreCreate(input: {
             host: chatHost,
             server: { id: listed.id, name: listed.name, displayName: listed.displayName },
             ...(input.chatKeeper ? { pendingKeeper: input.chatKeeper } : {}),
+            onActivity(activity) {
+                if (chat?.store === store) report({ kind: "chat", activity });
+            },
             onOutput(output) {
                 if (chat?.store !== store) return;
                 if (output.type === "sessionExpired") return void send({ type: "sessionEnded" });
@@ -1671,6 +1687,7 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         serversRetry: () => void send({ type: "retry" }),
         chat: () => chat?.store,
+        chatConnectFault: () => (chatConnectionFailed ? chatConnectionFault : undefined),
         chatConnectRetry() {
             if (!chatConnectionFailed || !chat || flow.screen.kind !== "chatting") return;
             chatConnectionFailed = false;

@@ -95,6 +95,8 @@ export interface CloudOnboardingChatAttachmentsProps {
     onLinkOpen?(url: string): void;
     /** Saves a picture or recording opened full size. Absent, the viewer offers to save nothing. */
     onMediaDownload?(url: string, name: string): Promise<void>;
+    /** A recording was opened to play, or YouTube's player first played one. */
+    onVideoPlay?(): void;
     /**
      * The shell's page for YouTube's player, for a `file:` window, which
      * cannot frame it itself: being asked for, or its origin. Absent, such a
@@ -170,7 +172,10 @@ export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachm
                     items={media}
                     limits={MESSAGE_MEDIA_LIMITS}
                     maxWidth={MESSAGE_MEDIA_MAX_WIDTH}
-                    onItemOpen={setOpened}
+                    onItemOpen={(index) => {
+                        if (media[index]?.kind === "video") props.onVideoPlay?.();
+                        setOpened(index);
+                    }}
                 />
             ) : null}
             {players.map(({ attachment, index, source: from }) => (
@@ -179,6 +184,7 @@ export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachm
                     id={attachment.id}
                     key={`${attachment.id}:${String(index)}`}
                     onFailed={() => setFailed((current) => new Set(current).add(index))}
+                    {...(props.onVideoPlay ? { onPlay: props.onVideoPlay } : {})}
                     {...(attachment.start === undefined ? {} : { start: attachment.start })}
                     title={attachment.title ?? t().conversation.media.video}
                 />

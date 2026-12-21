@@ -3639,7 +3639,7 @@ if (cloudWebJoinOpened) {
             : {
                   onRestart() {
                       if (cloudConnect?.get()) {
-                          void cloudConnect.connectRestart().then((id) => {
+                          void (cloudConnectShown ?? cloudConnect).connectRestart().then((id) => {
                               if (id !== undefined) void disconnect(id);
                           });
                       }

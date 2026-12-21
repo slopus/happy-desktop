@@ -31,6 +31,8 @@ export function happyCloudOnboardingChatServerHostCreate(
         replyTo: string,
         gate: string,
         after: string | undefined,
+        /** Told the server's reply as it came. */
+        onReply?: (reply: HappyCloudOnboardingChatReply) => void,
     ): Promise<ReturnType<typeof happyCloudOnboardingChatSent>>;
 } {
     const send = async (
@@ -57,7 +59,7 @@ export function happyCloudOnboardingChatServerHostCreate(
     };
     return {
         picks: true,
-        async installed(serverId, replyTo, gate, after) {
+        async installed(serverId, replyTo, gate, after, onReply) {
             const reply = await send(
                 "POST",
                 "v0/onboarding/chat/messages",
@@ -68,6 +70,7 @@ export function happyCloudOnboardingChatServerHostCreate(
                 },
                 CALL_TIMEOUT_MS,
             );
+            onReply?.(reply);
             return happyCloudOnboardingChatSent(reply, replyTo, serverId);
         },
         async media(_serverId, digest) {

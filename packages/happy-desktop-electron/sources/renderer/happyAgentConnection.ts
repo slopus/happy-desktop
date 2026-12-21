@@ -765,7 +765,10 @@ export function happyAgentConnectionOpen(input: {
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
                   chiefStartsBySelf: inChat,
                   ...(input.deps.cloudObserve
-                      ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }
+                      ? {
+                            onCompleted: input.deps.cloudObserve.onboardingCompleted,
+                            onChatActivity: input.deps.cloudObserve.onboardingChatActivity,
+                        }
                       : {}),
                   onFinished: async (landing, signal) => {
                       // The workspace and its route are published when the model

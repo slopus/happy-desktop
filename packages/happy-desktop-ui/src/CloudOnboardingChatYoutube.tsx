@@ -33,6 +33,23 @@ export interface CloudOnboardingChatYoutubeProps {
     readonly title: string;
     /** YouTube's player reported it cannot play the video: removed, or not to be embedded. */
     onFailed(): void;
+    /** YouTube's player began to play the video, the first time it does. */
+    onPlay?(): void;
+}
+
+/** The player's own number for a video that is playing (YouTube's iframe API). */
+const PLAYING = 1;
+
+/** Whether one of the player's messages says the video is playing. */
+function playingSaid(message: { readonly event?: unknown; readonly info?: unknown }): boolean {
+    if (message.event === "onStateChange") return message.info === PLAYING;
+    const info = message.info;
+    return (
+        message.event === "infoDelivery" &&
+        typeof info === "object" &&
+        info !== null &&
+        (info as { playerState?: unknown }).playerState === PLAYING
+    );
 }
 
 /**
@@ -43,10 +60,13 @@ export interface CloudOnboardingChatYoutubeProps {
  * the player has loaded, the video's own thumbnail holds the same box, so
  * nothing moves when it arrives. Its logo and title open YouTube as any link
  * in the app opens. The player's messages are heard only to learn that it
- * cannot play the video, which its owner then shows as a link.
+ * cannot play the video, which its owner then shows as a link, and that it
+ * began to.
  */
 export function CloudOnboardingChatYoutube(props: CloudOnboardingChatYoutubeProps) {
     const [loaded, setLoaded] = useState(false);
+    // The player as this video has it: told once that it played, however often it is paused.
+    const [played] = useState(() => new Set<string>());
     const source = props.source;
     // The player directly, or the shell's page, which frames it and passes its messages on.
     const frame =
@@ -63,7 +83,7 @@ export function CloudOnboardingChatYoutube(props: CloudOnboardingChatYoutubeProp
     }
     if (frame && props.start !== undefined) frame.searchParams.set("start", String(props.start));
     const speaker = frame?.origin;
-    const onFailed = props.onFailed;
+    const { id, onFailed, onPlay } = props;
     return (
         <div
             className="happy-cloud-chat-youtube"
@@ -111,12 +131,13 @@ export function CloudOnboardingChatYoutube(props: CloudOnboardingChatYoutubeProp
                                     typeof event.data === "string"
                                         ? JSON.parse(event.data)
                                         : event.data;
-                                if (
-                                    typeof data === "object" &&
-                                    data !== null &&
-                                    (data as { event?: unknown }).event === "onError"
-                                )
-                                    onFailed();
+                                if (typeof data !== "object" || data === null) return;
+                                const message = data as { event?: unknown; info?: unknown };
+                                if (message.event === "onError") onFailed();
+                                if (playingSaid(message) && !played.has(id)) {
+                                    played.add(id);
+                                    onPlay?.();
+                                }
                             } catch {
                                 // Not the player's JSON: nothing it said about this video.
                             }
