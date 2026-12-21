@@ -48,17 +48,7 @@ export function happyCloudOnboardingChatServerHostCreate(
         }
     };
     return {
-        picks: (picks) =>
-            send(
-                "POST",
-                "v0/onboarding/chat/messages",
-                {
-                    reply_to: picks.replyTo,
-                    option_ids: picks.optionIds,
-                    ...(picks.after === undefined ? {} : { after: picks.after }),
-                },
-                CALL_TIMEOUT_MS,
-            ),
+        picks: true,
         async media(_serverId, digest) {
             // The bytes, not JSON: `request` answers a Blob for any other `accept`.
             const answer = await request(
@@ -96,7 +86,9 @@ export function happyCloudOnboardingChatServerHostCreate(
                             reply_to: call.replyTo,
                             ...("text" in call.content
                                 ? { text: call.content.text }
-                                : { option_id: call.content.optionId }),
+                                : "optionId" in call.content
+                                  ? { option_id: call.content.optionId }
+                                  : { option_ids: call.content.optionIds }),
                             ...(call.after === undefined ? {} : { after: call.after }),
                         },
                         CALL_TIMEOUT_MS,

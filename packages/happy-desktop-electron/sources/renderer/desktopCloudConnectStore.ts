@@ -18,6 +18,7 @@ import {
     type HappyCloudFlowProblem,
     type HappyCloudFlowResult,
     type HappyCloudFlowScreen,
+    type HappyCloudOnboardingChatHost,
     type HappyCloudOnboardingChatPendingKeeper,
     type HappyCloudOnboardingChatServer,
     type HappyCloudOnboardingChatStore,
@@ -35,6 +36,7 @@ import type {
 import type {
     DesktopHappyCloud,
     DesktopHappyCloudAccount,
+    DesktopHappyCloudOnboardingChatMediaBody,
     HappyDesktopBridge,
 } from "../shared/desktopContract";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
@@ -400,10 +402,29 @@ export function desktopCloudConnectStoreCreate(input: {
     // Only a shell that supports the chat (`onboardingChat`: its
     // serverConnect keeps the account session while the chat is open) has
     // one; on any other the chat is off and the usual onboarding screens show.
-    const chatHost =
-        cloud.onboardingChat === true && cloud.onboardingChatCall
-            ? { call: cloud.onboardingChatCall.bind(cloud) }
-            : undefined;
+    const chatCall = cloud.onboardingChat === true ? cloud.onboardingChatCall : undefined;
+    const chatHost: HappyCloudOnboardingChatHost | undefined = chatCall
+        ? {
+              call: chatCall.bind(cloud),
+              // Only a shell that says so takes several options, or reads the chat's pictures.
+              ...(cloud.onboardingChatPicks ? { picks: true as const } : {}),
+              ...(cloud.onboardingChatMedia
+                  ? {
+                        async media(serverId: string, digest: string) {
+                            const reply = await chatCall
+                                .call(cloud, { kind: "media", serverId, digest })
+                                .catch(() => undefined);
+                            if (!reply?.ok || reply.value.status !== 200) return undefined;
+                            const body = reply.value
+                                .body as Partial<DesktopHappyCloudOnboardingChatMediaBody>;
+                            return body.bytes instanceof Uint8Array && typeof body.mime === "string"
+                                ? new Blob([body.bytes], { type: body.mime })
+                                : undefined;
+                        },
+                    }
+                  : {}),
+          }
+        : undefined;
 
     // The sign-in itself: its step while the flow is signed out, absent on
     // the welcome; the provider chosen; the browser's attempt; the request on

@@ -179,12 +179,6 @@ export type HappyCloudOnboardingChatContent =
     | { readonly optionId: string }
     | { readonly optionIds: readonly string[] };
 
-/** What one `message` call sends: text or one option; several go by the host's `picks`. */
-export type HappyCloudOnboardingChatCallContent = Exclude<
-    HappyCloudOnboardingChatContent,
-    { readonly optionIds: readonly string[] }
->;
-
 /**
  * One call of the account API's onboarding chat. `create` is
  * `POST /v1/servers {onboarding_chat: true}`; the rest are under
@@ -208,19 +202,11 @@ export type HappyCloudOnboardingChatCall =
            * same item is one message however often it is sent, so a retry is safe.
            */
           readonly replyTo: string;
-          readonly content: HappyCloudOnboardingChatCallContent;
+          /** Several options (`option_ids`) only to a host that says it `picks`. */
+          readonly content: HappyCloudOnboardingChatContent;
           readonly after?: string;
       }
     | { readonly kind: "complete"; readonly serverId: string };
-
-/** Several ticked options as one answer (`option_ids`) to the agent item `replyTo`. */
-export interface HappyCloudOnboardingChatPicks {
-    readonly serverId: string;
-    readonly replyTo: string;
-    /** 1 to 8 distinct IDs of the awaited input's options. */
-    readonly optionIds: readonly string[];
-    readonly after?: string;
-}
 
 /** The account API's answer, untouched; or why it gave none. */
 export type HappyCloudOnboardingChatReply =
@@ -235,11 +221,12 @@ export type HappyCloudOnboardingChatReply =
 export interface HappyCloudOnboardingChatHost {
     call(call: HappyCloudOnboardingChatCall): Promise<HappyCloudOnboardingChatReply>;
     /**
-     * Sends several ticked options as one answer, answered as `message` is.
-     * Absent where the host cannot (a shell from before it): a `multiple`
-     * input is then offered one option at a time, each sent as a pick.
+     * A `message` may send several ticked options as one answer
+     * (`option_ids`). Absent where the host cannot (a shell from before it):
+     * a `multiple` input is then offered one option at a time, each sent as
+     * a pick.
      */
-    picks?(picks: HappyCloudOnboardingChatPicks): Promise<HappyCloudOnboardingChatReply>;
+    readonly picks?: true;
     /**
      * The bytes of one of the chat's own media, by its SHA-256, with the
      * chat's sign-in; `undefined` when they could not be read. Absent where
@@ -631,16 +618,16 @@ export async function happyCloudOnboardingChatSend(
     content: HappyCloudOnboardingChatContent,
     after: string | undefined,
 ): Promise<Result<HappyCloudOnboardingChatSent>> {
-    const at = after === undefined ? {} : { after };
-    const sent =
-        "optionIds" in content
-            ? host.picks
-                ? host
-                      .picks({ serverId, replyTo, optionIds: content.optionIds, ...at })
-                      .catch(callRefused)
-                : Promise.resolve(callRefused())
-            : callSafe(host, { kind: "message", serverId, replyTo, content, ...at });
-    return replied(await sent, t().desktop.cloudChat.answerNotSent, (status, body) => {
+    const call = {
+        kind: "message",
+        serverId,
+        replyTo,
+        content,
+        ...(after === undefined ? {} : { after }),
+    } as const;
+    // Several options go only to a host that takes them.
+    const sent = "optionIds" in content && !host.picks ? callRefused() : await callSafe(host, call);
+    return replied(sent, t().desktop.cloudChat.answerNotSent, (status, body) => {
         switch (status) {
             case 200:
                 return found(sentParse(body));

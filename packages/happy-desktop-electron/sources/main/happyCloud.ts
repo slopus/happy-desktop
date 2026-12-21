@@ -13,6 +13,8 @@ import type {
     DesktopHappyCloudAccount,
     DesktopHappyCloudAvailability,
     DesktopHappyCloudEmailCodeResult,
+    DesktopHappyCloudOnboardingChatCall,
+    DesktopHappyCloudOnboardingChatMediaBody,
     DesktopServerSignInResult,
 } from "../shared/desktopContract";
 import { completeOAuthSignIn, type OAuthCredential } from "./oauthSignIn";
@@ -21,7 +23,6 @@ import type {
     HappyCloudInviteClosedCode,
     HappyCloudInvitePreview,
     HappyCloudInvitePreviewResult,
-    HappyCloudOnboardingChatCall,
 } from "happy-desktop-state";
 import type { ServerSessions, ServerSessionsDeps } from "./serverSessions";
 import type { HappyCloudVault } from "./happyCloudVault";
@@ -47,7 +48,7 @@ export interface HappyCloud {
      * typed reader. A server in the body is known as the account's.
      */
     onboardingChatCall(
-        call: HappyCloudOnboardingChatCall,
+        call: DesktopHappyCloudOnboardingChatCall,
     ): Promise<DesktopServerSignInResult<{ readonly status: number; readonly body: unknown }>>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
@@ -104,9 +105,23 @@ export interface HappyCloud {
 
 /** How long an onboarding chat call may take, past a read's own long poll. */
 const CHAT_TIMEOUT_MS = 10_000;
+/** How long one of the chat's pictures may take, and how large it may be. */
+const CHAT_MEDIA_TIMEOUT_MS = 30_000;
+const CHAT_MEDIA_MAX_BYTES = 16 * 1024 * 1024;
 
 /** The body of an account API answer that was not JSON; told apart by identity. */
 const UNREADABLE: Record<string, unknown> = Object.freeze({});
+
+/** A chat picture's answer as its type and bytes: only a picture, and not past the bound. */
+async function chatMediaRead(response: Response): Promise<Record<string, unknown>> {
+    const mime = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+    const length = Number(response.headers.get("content-length") ?? "0");
+    if (!mime.startsWith("image/") || length > CHAT_MEDIA_MAX_BYTES) return UNREADABLE;
+    const buffer = await response.arrayBuffer().catch(() => undefined);
+    if (!buffer || buffer.byteLength > CHAT_MEDIA_MAX_BYTES) return UNREADABLE;
+    const body: DesktopHappyCloudOnboardingChatMediaBody = { mime, bytes: new Uint8Array(buffer) };
+    return { ...body };
+}
 
 type Failure = { readonly ok: false; readonly message: string; readonly code: string };
 
@@ -158,6 +173,8 @@ export function happyCloudCreate(input: {
         read: (status: number, json: Record<string, unknown>) => T | Failure,
         /** How long to wait for the answer before giving up on it. */
         timeoutMs?: number,
+        /** `bytes`: an answer that went through is read as a picture's type and bytes, not JSON. */
+        as: "json" | "bytes" = "json",
     ): Promise<T | Failure> => {
         const sessions = input.sessions();
         const credential = sessions.credential(HAPPY_CLOUD_ACCOUNT_ID);
@@ -168,7 +185,7 @@ export function happyCloudCreate(input: {
             response = await input.fetch(new URL(path, HAPPY_CLOUD_API_URL), {
                 method,
                 headers: {
-                    accept: "application/json",
+                    accept: as === "bytes" ? "image/*" : "application/json",
                     authorization: `Bearer ${credential.accessToken}`,
                     ...(body === undefined ? {} : { "content-type": "application/json" }),
                 },
@@ -179,7 +196,10 @@ export function happyCloudCreate(input: {
         } catch {
             return deadline?.aborted ? TIMED_OUT : UNREACHABLE;
         }
-        const json = (await response.json().catch(() => UNREADABLE)) as Record<string, unknown>;
+        const json =
+            as === "bytes" && response.ok
+                ? await chatMediaRead(response)
+                : ((await response.json().catch(() => UNREADABLE)) as Record<string, unknown>);
         // The account's session is never refreshed: a refused one ends it,
         // and the person signs in again.
         if (response.status === 401) {
@@ -472,6 +492,18 @@ export function happyCloudCreate(input: {
         async onboardingChatCall(call) {
             const base = (serverId: string) =>
                 `v1/servers/${encodeURIComponent(serverId)}/onboarding-chat`;
+            // One of the chat's own pictures: its type and bytes, or the status that refused it.
+            if (call.kind === "media")
+                return result(
+                    await accountsCall(
+                        "GET",
+                        `${base(call.serverId)}/media/${call.digest}`,
+                        undefined,
+                        (status, body) => ({ status, body: body as unknown }),
+                        CHAT_MEDIA_TIMEOUT_MS,
+                        "bytes",
+                    ),
+                );
             const request = ((): {
                 readonly method: "GET" | "POST";
                 readonly path: string;
@@ -504,7 +536,9 @@ export function happyCloudCreate(input: {
                                 reply_to: call.replyTo,
                                 ...("text" in call.content
                                     ? { text: call.content.text }
-                                    : { option_id: call.content.optionId }),
+                                    : "optionId" in call.content
+                                      ? { option_id: call.content.optionId }
+                                      : { option_ids: call.content.optionIds }),
                                 ...(call.after === undefined ? {} : { after: call.after }),
                             },
                             timeoutMs: CHAT_TIMEOUT_MS,
@@ -1003,7 +1037,7 @@ export const HAPPY_CLOUD_ONBOARDING_CHAT_INVALID = "invalid_request";
 export function happyCloudOnboardingChatCallRead(
     value: unknown,
 ):
-    | { readonly ok: true; readonly call: HappyCloudOnboardingChatCall }
+    | { readonly ok: true; readonly call: DesktopHappyCloudOnboardingChatCall }
     | { readonly ok: false; readonly message: string } {
     try {
         return { ok: true, call: callRead(value) };
@@ -1015,7 +1049,7 @@ export function happyCloudOnboardingChatCallRead(
     }
 }
 
-function callRead(value: unknown): HappyCloudOnboardingChatCall {
+function callRead(value: unknown): DesktopHappyCloudOnboardingChatCall {
     const call = (typeof value === "object" && value !== null ? value : {}) as Record<
         string,
         unknown
@@ -1044,11 +1078,23 @@ function callRead(value: unknown): HappyCloudOnboardingChatCall {
         }
         case "message": {
             const content = (call.content ?? {}) as Record<string, unknown>;
-            let read: { readonly text: string } | { readonly optionId: string };
+            let read:
+                | { readonly text: string }
+                | { readonly optionId: string }
+                | { readonly optionIds: readonly string[] };
             if (typeof content.text === "string" && content.text.length <= 65_536)
                 read = { text: content.text };
             else if (content.optionId !== undefined) read = { optionId: token(content.optionId) };
-            else throw new Error("Happy sent the onboarding chat an invalid answer.");
+            else if (
+                Array.isArray(content.optionIds) &&
+                content.optionIds.length >= 1 &&
+                content.optionIds.length <= 8
+            ) {
+                const optionIds = content.optionIds.map(token);
+                if (new Set(optionIds).size !== optionIds.length)
+                    throw new Error("Happy sent the onboarding chat the same option twice.");
+                read = { optionIds };
+            } else throw new Error("Happy sent the onboarding chat an invalid answer.");
             return {
                 kind: "message",
                 serverId: id(call.serverId),
@@ -1059,6 +1105,10 @@ function callRead(value: unknown): HappyCloudOnboardingChatCall {
         }
         case "complete":
             return { kind: "complete", serverId: id(call.serverId) };
+        case "media":
+            if (typeof call.digest !== "string" || !/^[0-9a-f]{64}$/u.test(call.digest))
+                throw new Error("Happy asked the onboarding chat for an invalid picture.");
+            return { kind: "media", serverId: id(call.serverId), digest: call.digest };
         default:
             throw new Error("Happy asked the onboarding chat for something it doesn't do.");
     }

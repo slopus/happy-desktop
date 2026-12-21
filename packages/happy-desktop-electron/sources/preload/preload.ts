@@ -119,6 +119,9 @@ const bridge: HappyDesktopBridge = {
                   // This shell supports the onboarding chat: serverConnect keeps
                   // the account session while the server's onboarding chat is open.
                   onboardingChat: true,
+                  // A message may send several options, and a picture is read by its digest.
+                  onboardingChatPicks: true,
+                  onboardingChatMedia: true,
                   imageRead: (serverId: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudImageRead, serverId),
                   serverRemove: (name: string) =>
