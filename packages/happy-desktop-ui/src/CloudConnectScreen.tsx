@@ -208,6 +208,8 @@ export type CloudConnectView = (
      */
     | {
           readonly kind: "chat";
+          readonly connectedServer?: string;
+          readonly connectionFailed?: true;
           /** The account has other servers: Back goes to them. */
           readonly back?: true;
       }

@@ -930,6 +930,7 @@ export default translation<"it", typeof en>()({
         looking: "Ricerca",
         signInFailed: "L’accesso a ChatGPT non è stato completato.",
         importing: "Importazione…",
+        privateSearch: "Solo attività private impedisce la ricerca. Accedi direttamente.",
         lookingHere: "Ricerca su questo computer…",
         addAnother: "Aggiungi un altro",
         useSomethingElse: "Usa qualcos’altro",

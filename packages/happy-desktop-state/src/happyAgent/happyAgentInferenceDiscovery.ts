@@ -130,7 +130,7 @@ export interface HappyAgentInferenceDiscoverySnapshot {
     readonly importing: readonly string[];
     /** Why the run, or the last request about it, failed. */
     readonly error?: string;
-    readonly accessDenied?: true;
+    readonly accessDenied?: "scope" | "denied";
 }
 
 /**
@@ -146,7 +146,7 @@ export interface HappyAgentInferenceDiscoveryStore {
     /** Looks at this computer now. */
     searchStart(source?: "onboarding"): void;
     /** Looks once for this computer, when nothing was looked for yet here. */
-    searchEnsure(): void;
+    searchEnsure(source?: "onboarding"): void;
     itemSelectedUpdate(itemId: string, value: boolean): void;
     itemScopeUpdate(itemId: string, value: HappyAgentInferenceDiscoveryScope): void;
     /** Imports what is chosen, each for whom it is chosen. */
@@ -242,6 +242,10 @@ function itemRead(value: unknown): HappyAgentInferenceDiscoveryItem | undefined 
 function runFailure(code: string): string | undefined {
     const words = t().desktop.inferenceDiscovery;
     switch (code) {
+        case "desktop_access_scope":
+            return t().onboarding.chatStepMore.privateSearch;
+        case "desktop_access_denied":
+            return t().onboarding.inferenceDiscovery.failed;
         case "forbidden":
             return words.runForbidden;
         case "unavailable":
@@ -257,6 +261,12 @@ function runFailure(code: string): string | undefined {
     }
 }
 
+function accessIssue(code: unknown): Pick<HappyAgentInferenceDiscoverySnapshot, "accessDenied"> {
+    if (code === "desktop_access_scope") return { accessDenied: "scope" };
+    if (code === "desktop_access_denied") return { accessDenied: "denied" };
+    return {};
+}
+
 /** `GET /v0/computers/{id}/inference-discovery`, as this store keeps it. */
 function discoveryRead(answer: unknown): {
     readonly status: Exclude<HappyAgentInferenceDiscoveryStatus, "unknown" | "unavailable">;
@@ -265,7 +275,7 @@ function discoveryRead(answer: unknown): {
     readonly scopes: HappyAgentInferenceDiscoveryScopes;
     readonly missing: readonly string[];
     readonly error?: string;
-    readonly accessDenied?: true;
+    readonly accessDenied?: "scope" | "denied";
 } {
     const body = recordOf(answer);
     const status = STATUSES.find((entry) => entry === body?.status) ?? "none";
@@ -283,9 +293,7 @@ function discoveryRead(answer: unknown): {
             ? body.missing.filter((entry): entry is string => typeof entry === "string")
             : [],
         ...(status === "failed" && error !== "" ? { error } : {}),
-        ...(status === "failed" && failure?.code === "desktop_access_denied"
-            ? { accessDenied: true }
-            : {}),
+        ...(status === "failed" ? accessIssue(failure?.code) : {}),
     };
 }
 
@@ -553,14 +561,14 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             scopes,
             missing: read.missing,
             ...(read.error ? { error: read.error } : {}),
-            ...(read.accessDenied ? { accessDenied: true } : {}),
+            ...(read.accessDenied ? { accessDenied: read.accessDenied } : {}),
         };
         for (const listener of listeners) listener();
     };
 
     const read = (): void => {
         const id = computerId;
-        if (disposed || id === undefined) return;
+        if (disposed || id === undefined || snapshot.sending) return;
         reading?.abort();
         const controller = new AbortController();
         reading = controller;
@@ -573,7 +581,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             },
             (error: unknown) => {
                 if (disposed || controller.signal.aborted || mine !== generation) return;
-                if (unavailable(error)) set({ ...empty(), status: "unavailable" });
+                if (unavailable(error)) set({ ...empty(), computerId: id, status: "unavailable" });
                 else set({ error: happyAgentUserError(error).message });
                 pollSchedule();
             },
@@ -600,9 +608,17 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                 if (disposed || id !== computerId) return;
                 snapshot = { ...snapshot, sending: null, importing: [] };
                 // One already going is read instead.
-                if (unavailable(error)) set({ ...empty(), status: "unavailable" });
+                if (unavailable(error)) set({ ...empty(), computerId: id, status: "unavailable" });
                 else if (error instanceof HappyCloudRequestRefusal && error.status === 409) read();
-                else set({ error: happyAgentUserError(error).message });
+                else {
+                    const code = error instanceof HappyCloudRequestRefusal ? error.code : undefined;
+                    set({
+                        mode: sending,
+                        status: "failed",
+                        error: runFailure(code ?? "") ?? happyAgentUserError(error).message,
+                        ...accessIssue(code),
+                    });
+                }
                 pollSchedule();
             },
         );
@@ -641,14 +657,21 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             };
         },
         searchStart(source) {
-            if (disposed) return;
+            if (disposed || busy()) return;
             if (computerId === undefined) searchWanted = source ?? "standard";
             else search(source);
         },
-        searchEnsure() {
-            if (disposed || searched) return;
+        searchEnsure(source) {
+            if (disposed || searched || busy()) return;
+            // A chat first reads this computer's last run. A previous failure or
+            // denial waits for an explicit retry. Never queue a search after leaving.
+            if (
+                source === "onboarding" &&
+                (computerId === undefined || snapshot.status !== "none" || snapshot.error)
+            )
+                return;
             if (computerId === undefined) searchWanted ??= "standard";
-            else search();
+            else search(source);
         },
         itemSelectedUpdate(itemId, value) {
             const pick = snapshot.picks.get(itemId);
@@ -669,7 +692,9 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                 return;
             const chosen = snapshot.items.flatMap((item) => {
                 const pick = snapshot.picks.get(item.id);
-                return pick?.selected && happyAgentInferenceDiscoveryImportable(item)
+                return pick?.selected &&
+                    snapshot.scopes[pick.scope] &&
+                    happyAgentInferenceDiscoveryImportable(item)
                     ? [[item.id, pick.scope] as const]
                     : [];
             });
@@ -679,7 +704,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         itemImport(itemId) {
             const item = snapshot.items.find((entry) => entry.id === itemId);
             const pick = snapshot.picks.get(itemId);
-            if (!item || !pick || !takeable(item) || busy()) return;
+            if (!item || !pick || !snapshot.scopes[pick.scope] || !takeable(item) || busy()) return;
             snapshot = { ...snapshot, importing: [itemId] };
             post("import", importBody([[itemId, pick.scope]]));
         },
@@ -687,7 +712,10 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             if (busy()) return;
             const chosen = snapshot.items.flatMap((item) => {
                 const pick = snapshot.picks.get(item.id);
-                return pick && itemIds.includes(item.id) && takeable(item)
+                return pick &&
+                    snapshot.scopes[pick.scope] &&
+                    itemIds.includes(item.id) &&
+                    takeable(item)
                     ? [[item.id, pick.scope] as const]
                     : [];
             });

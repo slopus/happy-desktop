@@ -727,10 +727,25 @@ export async function happyCloudOnboardingChatSend(
     } as const;
     // Several options go only to a host that takes them.
     const sent = "optionIds" in content && !host.picks ? callRefused() : await callSafe(host, call);
+    return happyCloudOnboardingChatSent(sent, replyTo, serverId);
+}
+
+/** Server and account answers have the same transcript and cursor. */
+export function happyCloudOnboardingChatSent(
+    sent: HappyCloudOnboardingChatReply,
+    replyTo: string,
+    serverId: string,
+): Result<HappyCloudOnboardingChatSent> {
     return replied(sent, t().desktop.cloudChat.answerNotSent, (status, body) => {
         switch (status) {
-            case 200:
-                return found(sentParse(body));
+            case 200: {
+                const answer = sentParse(body);
+                return answer &&
+                    answer.answer.replyTo === replyTo &&
+                    (!serverId || answer.read.server.id === serverId)
+                    ? found(answer)
+                    : undefined;
+            }
             case 404:
                 return refusal({
                     kind: "refused",

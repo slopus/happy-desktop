@@ -75,6 +75,34 @@ const SPECIMENS: readonly {
     readonly mode: "light" | "dark";
     readonly messages: readonly CloudOnboardingChatMessage[];
 }[] = [
+    {
+        screen: "steps-discovery",
+        label: "AI sign-in recovery",
+        detail: "Waiting, failed, empty and restricted searches keep direct sign-in available.",
+        mode: "light",
+        messages: (
+            [
+                { kind: "searching", waiting: true },
+                { kind: "ask", failed: true, none: false, onSearch: noop },
+                { kind: "ask", none: true, onSearch: noop },
+                { kind: "unavailable", reason: "scope" },
+            ] as const
+        ).map((discover, index) =>
+            agent(`ai-${index}`, "", {
+                id: "inference",
+                kind: "inference",
+                view: {
+                    kind: "inference",
+                    rows: [
+                        { id: "chatgpt", accounts: [], onOpen: noop },
+                        { id: "claude", accounts: [], onOpen: noop },
+                    ],
+                    discover,
+                },
+                later: { onSelect: noop },
+            }),
+        ),
+    },
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,
         label: "Steps in the chat",

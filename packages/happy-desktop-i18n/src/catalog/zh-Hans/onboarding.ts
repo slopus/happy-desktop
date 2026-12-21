@@ -873,6 +873,7 @@ export default translation<"zh-Hans", typeof en>()({
         looking: "正在查找",
         signInFailed: "ChatGPT 登录未完成。",
         importing: "正在导入…",
+        privateSearch: "仅限私密任务时无法搜索。请直接登录。",
         lookingHere: "正在这台电脑上查找…",
         addAnother: "再添加一个",
         useSomethingElse: "使用其他方式",

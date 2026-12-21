@@ -3,10 +3,11 @@ import {
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentNetworkFailed } from "../happyAgent/happyAgentSupport.js";
-import type {
-    HappyCloudOnboardingChatCall,
-    HappyCloudOnboardingChatHost,
-    HappyCloudOnboardingChatReply,
+import {
+    happyCloudOnboardingChatSent,
+    type HappyCloudOnboardingChatCall,
+    type HappyCloudOnboardingChatHost,
+    type HappyCloudOnboardingChatReply,
 } from "./happyCloudOnboardingChatApi.js";
 import { t } from "happy-desktop-i18n";
 
@@ -24,7 +25,14 @@ const MEDIA_TIMEOUT_MS = 30_000;
  */
 export function happyCloudOnboardingChatServerHostCreate(
     request: HappyCloudRequest,
-): HappyCloudOnboardingChatHost {
+): HappyCloudOnboardingChatHost & {
+    installed(
+        serverId: string,
+        replyTo: string,
+        gate: string,
+        after: string | undefined,
+    ): Promise<ReturnType<typeof happyCloudOnboardingChatSent>>;
+} {
     const send = async (
         method: "GET" | "POST",
         path: string,
@@ -49,6 +57,19 @@ export function happyCloudOnboardingChatServerHostCreate(
     };
     return {
         picks: true,
+        async installed(serverId, replyTo, gate, after) {
+            const reply = await send(
+                "POST",
+                "v0/onboarding/chat/messages",
+                {
+                    reply_to: replyTo,
+                    step: { id: gate, outcome: "installed" },
+                    ...(after === undefined ? {} : { after }),
+                },
+                CALL_TIMEOUT_MS,
+            );
+            return happyCloudOnboardingChatSent(reply, replyTo, serverId);
+        },
         async media(_serverId, digest) {
             // The bytes, not JSON: `request` answers a Blob for any other `accept`.
             const answer = await request(

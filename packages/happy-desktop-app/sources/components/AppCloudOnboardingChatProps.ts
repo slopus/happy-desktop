@@ -133,17 +133,17 @@ export function appCloudOnboardingChatProps(
         messages: [
             // A step's result is no bubble: the card it finished says it, in place.
             ...chat.items.flatMap((item) => {
-                if (item.step || item.hidden) return [];
                 const card = cards.get(item.id);
+                if (item.step || (item.hidden && !card)) return [];
                 return [
                     {
                         // Several messages may answer one agent item: each is keyed by
                         // its own ID, or by the row it had while it was on its way.
                         id: chat.rowKeys.get(item.id) ?? item.id,
                         role: item.role,
-                        text: item.text,
+                        text: item.hidden ? "" : item.text,
                         ...(card ? { step: appCloudOnboardingChatStep(card, stepLive) } : {}),
-                        ...(item.attachments
+                        ...(!item.hidden && item.attachments
                             ? {
                                   attachments: item.attachments.map((attachment) =>
                                       appCloudOnboardingChatAttachment(attachment, chat),
@@ -194,7 +194,7 @@ export function appCloudOnboardingChatProps(
             : {}),
         // Once tapped it spins, the chat standing until the Chief of Staff's conversation is ready.
         ...(chat.status === "completable" || over ? { complete: { busy: over } } : {}),
-        ...(chat.error ? { error: { message: chat.error.message } } : {}),
+        ...(chat.error ? { error: chat.error, onRetry: store.answerRetry } : {}),
         ...(chat.trouble ? { trouble: chat.trouble } : {}),
         ...(back ? { back: { onSelect: back } } : {}),
         ...(externalOpen ? { onLinkOpen: externalOpen } : {}),

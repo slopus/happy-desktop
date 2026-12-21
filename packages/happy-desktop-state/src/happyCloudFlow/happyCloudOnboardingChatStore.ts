@@ -14,10 +14,18 @@ import {
     type HappyCloudOnboardingChatStatus,
     type HappyCloudOnboardingChatThemeId,
 } from "./happyCloudOnboardingChatApi.js";
+import type { happyCloudOnboardingChatServerHostCreate } from "./happyCloudOnboardingChatServerHost.js";
 import { t } from "happy-desktop-i18n";
 import { happyCloudOnboardingChatCards } from "./happyCloudOnboardingChatSteps.js";
 
 /** An answer on its way: to which agent item, what it says, and how it reads in its bubble. */
+type Installed = {
+    readonly gate: string;
+    readonly send: ReturnType<typeof happyCloudOnboardingChatServerHostCreate>["installed"];
+};
+type AnswerContent = HappyCloudOnboardingChatContent | Installed;
+type Answer = { readonly replyTo: string; readonly content: AnswerContent; readonly text: string };
+
 export interface HappyCloudOnboardingChatPending {
     readonly replyTo: string;
     readonly content: HappyCloudOnboardingChatContent;
@@ -107,13 +115,13 @@ export interface HappyCloudOnboardingChatSnapshot {
      */
     readonly trouble?: "network" | "server";
     /** Why the last answer or Complete was not taken. Final: nothing is sent again for it. */
-    readonly error?: { readonly message: string };
+    readonly error?: { readonly message: string; readonly retry?: true };
     /** Completed: the server under its real name. */
     readonly completed?: HappyCloudOnboardingChatServer;
     /** The face beside the agent's messages, once a read named one. */
     readonly avatar?: HappyCloudOnboardingChatAvatar;
     /** The active card whose phone instructions are open over this chat. */
-    readonly handoff?: { readonly step: string };
+    readonly handoff?: { readonly step: string; readonly replyTo: string };
 }
 
 /** One of the chat's own pictures, as this window has it: read, at an address of its own, or not to be. */
@@ -166,7 +174,8 @@ export interface HappyCloudOnboardingChatStore {
      * The step `gateId` the agent asks for was done by this app (a card
      * added, an AI connected): answers its card so, hidden, as its result.
      */
-    stepAnswer(gateId: string): void;
+    stepAnswer(gateId: string, replyTo: string, send: Installed["send"]): void;
+    answerRetry(): void;
     handoffOpen(gateId: string): void;
     /** Dismiss the instructions without answering the card. */
     handoffClose(): void;
@@ -211,16 +220,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     readonly pendingKeeper?: HappyCloudOnboardingChatPendingKeeper;
     /** Waits `ms`; answers false at once when `signal` is aborted. */
     readonly sleep?: (ms: number, signal: AbortSignal) => Promise<boolean>;
-    /**
-     * Answers the step card `replyTo` as done by this app (`installed`),
-     * hidden: only the chat's own server takes it. Absent, `stepAnswer` does
-     * nothing.
-     */
-    readonly stepAnswer?: (replyTo: string, gateId: string) => Promise<unknown>;
 }): HappyCloudOnboardingChatStore {
-    const input_ = input;
-    // The step cards answered from here, by item, each once.
-    const answering = new Set<string>();
+    // A refused automatic answer waits for an explicit retry, even across rerenders.
+    let refusedStep: { replyTo: string; content: Installed } | undefined;
+    const answeredSteps = new Set<string>();
     const { host } = input;
     const output = input.onOutput ?? (() => undefined);
     const sleep = input.sleep ?? sleepFor;
@@ -236,7 +239,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     // Where the chat was last read up to, the answer on its way, whether the
     // screen shows, and the work under way, which aborting lets go.
     let cursor: string | undefined;
-    let pending = keeper.get(serverId);
+    let pending: Answer | undefined = keeper.get(serverId);
     // The row key of the answer on its way, new for each one made here.
     let sends = 0;
     let pendingKey = "sent-0";
@@ -342,9 +345,12 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         const { pending: _pending, error: _error, ...rest } = snapshot;
         return rest;
     };
-    const pendingSet = (next: HappyCloudOnboardingChatPending | undefined): void => {
+    const pendingSet = (next: Answer | undefined): void => {
         pending = next;
-        keeper.set(serverId, next);
+        // Installed is derived from the live gate again on reopen. Never persist a transport.
+        if (!next) keeper.set(serverId, undefined);
+        else if (!("gate" in next.content))
+            keeper.set(serverId, { ...next, content: next.content });
     };
 
     /** A read's items joined to the transcript, each once, and where the chat stands now. */
@@ -354,6 +360,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     ): HappyCloudOnboardingChatSnapshot => {
         const read = offered(answered);
         cursor = read.cursor;
+        if (pending && read.awaiting === pending.replyTo) {
+            lastInput = read.input;
+            lastTextOpen = read.textOpen;
+        }
         const seen = new Set(snapshot.items.map((item) => item.id));
         const fresh = [...read.items, ...(extra ? [extra] : [])].filter((item) => {
             if (seen.has(item.id)) return false;
@@ -394,6 +404,11 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         const read = offered(answered);
         const next = merge(read, extra);
         const answer = pending;
+        if (refusedStep && refusedStep.replyTo !== read.awaiting) {
+            refusedStep = undefined;
+            const { error: _error, ...rest } = next;
+            return rest;
+        }
         if (!answer) return next;
         // Several messages may answer one item: the one on its way is the one
         // that says the same. An item that does not name what it answers is
@@ -413,14 +428,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         const asked = read.awaiting === answer.replyTo || ("text" in content && read.textOpen);
         if (!taken && asked) return next;
         pendingSet(undefined);
-        if (!taken)
-            void happyCloudOnboardingChatSend(
-                host,
-                serverId,
-                answer.replyTo,
-                answer.content,
-                undefined,
-            );
+        if (!taken && !("gate" in content) && !happyCloudOnboardingChatSkips(content))
+            void happyCloudOnboardingChatSend(host, serverId, answer.replyTo, content, undefined);
         const { pending: _pending, ...rest } = next;
         return {
             ...rest,
@@ -521,9 +530,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             const problem = problemOf(read);
             if (problem === "expired") return expired();
             if (problem && "failed" in problem) return problem;
-            // Final: said, and the chat is not read again until it is reopened.
+            // Do not repeat a refused read without an explicit retry.
             readRefused = true;
-            set({ ...snapshot, error: { message: problem?.refused ?? "" } });
+            set({ ...snapshot, error: { message: problem?.refused ?? "", retry: true } });
             return "done";
         }
         set(reconciled(read.value));
@@ -538,17 +547,26 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     const sendStep = async (live: () => boolean): Promise<Step> => {
         const answer = pending;
         if (!answer) return "done";
-        const sent = await happyCloudOnboardingChatSend(
-            host,
-            serverId,
-            answer.replyTo,
-            answer.content,
-            cursor,
-        );
+        const sent =
+            "gate" in answer.content
+                ? await answer.content.send(
+                      snapshot.server.id,
+                      answer.replyTo,
+                      answer.content.gate,
+                      cursor,
+                  )
+                : await happyCloudOnboardingChatSend(
+                      host,
+                      serverId,
+                      answer.replyTo,
+                      answer.content,
+                      cursor,
+                  );
         if (!live() || pending !== answer) return "done";
         if (sent.ok) {
             // Taken, or no longer asked for: the transcript shows what became of it.
             const { read, answer: outcome } = sent.value;
+            if (happyCloudOnboardingChatQuiet(answer.content)) answeredSteps.add(answer.replyTo);
             pendingSet(undefined);
             const item = outcome.outcome === "accepted" ? outcome.item : undefined;
             // The item the answer became takes over its row, unless it already shows.
@@ -578,14 +596,16 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             }
             return pending === answer ? problem : "done";
         }
-        // Final: the words go back where they were typed, and the chat reads on.
+        // Only the person retries a refused installed answer. A rerender must not loop.
+        if ("gate" in answer.content)
+            refusedStep = { replyTo: answer.replyTo, content: answer.content };
         pendingSet(undefined);
         set({
             ...settled(),
             input: snapshot.awaiting === answer.replyTo ? lastInput : snapshot.input,
             textOpen: snapshot.awaiting === answer.replyTo ? lastTextOpen : snapshot.textOpen,
             text: "text" in answer.content ? answer.content.text : snapshot.text,
-            error: { message: problem.refused },
+            error: { message: problem.refused, ...(refusedStep ? { retry: true as const } : {}) },
         });
         return "done";
     };
@@ -606,11 +626,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     };
 
     /** An answer to the agent item `replyTo`, as the person's own, on its way until it is answered. */
-    const answer = (
-        replyTo: string,
-        content: HappyCloudOnboardingChatContent,
-        text: string,
-    ): void => {
+    const answer = (replyTo: string, content: AnswerContent, text: string): void => {
+        refusedStep = undefined;
         lastInput = snapshot.input;
         lastTextOpen = snapshot.textOpen;
         pendingSince = snapshot.items.length;
@@ -638,7 +655,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     const stepSkip = (gateId: string): void => {
         const input = snapshot.input;
         if (input.kind !== "step" || input.step !== gateId) return;
-        if (pending || over() || snapshot.awaiting === null) return;
+        if (pending || over() || snapshot.awaiting === null || answeredSteps.has(snapshot.awaiting))
+            return;
         answer(
             snapshot.awaiting,
             { optionId: HAPPY_CLOUD_ONBOARDING_CHAT_SKIP },
@@ -714,24 +732,46 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             answer(snapshot.awaiting, { optionIds: snapshot.picked }, labels.join(", "));
         },
         stepSkip,
-        stepAnswer(gateId) {
-            const input = snapshot.input;
-            const send = input_.stepAnswer;
-            if (!send || input.kind !== "step" || input.step !== gateId) return;
-            const replyTo = snapshot.awaiting;
-            if (pending || over() || replyTo === null || answering.has(replyTo)) return;
-            // Once per card: its answer is the server's to write, and the
-            // read that follows brings it.
-            answering.add(replyTo);
-            void send(replyTo, gateId)
-                .catch(() => answering.delete(replyTo))
-                .then(() => {
-                    if (present && !over() && work && reading && snapshot.loaded) run(readStep);
-                });
+        stepAnswer(gateId, replyTo, send) {
+            if (
+                snapshot.input.kind !== "step" ||
+                snapshot.input.step !== gateId ||
+                snapshot.awaiting !== replyTo
+            )
+                return;
+            if (pending || over() || refusedStep?.replyTo === replyTo || answeredSteps.has(replyTo))
+                return;
+            answer(replyTo, { gate: gateId, send }, "");
+        },
+        answerRetry() {
+            if (readRefused && !over()) {
+                readRefused = false;
+                const { error: _error, ...rest } = snapshot;
+                set(rest);
+                go();
+                return;
+            }
+            if (
+                !refusedStep ||
+                snapshot.awaiting !== refusedStep.replyTo ||
+                pending ||
+                over() ||
+                snapshot.input.kind !== "step" ||
+                snapshot.input.step !== refusedStep.content.gate
+            )
+                return;
+            answer(refusedStep.replyTo, refusedStep.content, "");
         },
         handoffOpen(gateId) {
-            if (over() || snapshot.handoff?.step === gateId) return;
-            set({ ...snapshot, handoff: { step: gateId } });
+            if (
+                over() ||
+                !snapshot.awaiting ||
+                snapshot.input.kind !== "step" ||
+                snapshot.input.step !== gateId ||
+                snapshot.handoff?.step === gateId
+            )
+                return;
+            set({ ...snapshot, handoff: { step: gateId, replyTo: snapshot.awaiting } });
         },
         handoffClose() {
             if (!snapshot.handoff) return;
@@ -757,7 +797,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             );
         },
         completeTap() {
-            if (snapshot.status !== "completable" || snapshot.completing || over()) return;
+            if (snapshot.status !== "completable" || pending || snapshot.completing || over())
+                return;
             set({ ...settled(), completing: true });
             if (present) run(completeStep);
         },
@@ -777,17 +818,16 @@ function happyCloudOnboardingChatHandoffSettle(
 ): HappyCloudOnboardingChatSnapshot {
     const handoff = snapshot.handoff;
     if (!handoff || !snapshot.loaded) return snapshot;
-    const card = [...happyCloudOnboardingChatCards(snapshot).values()]
-        .filter((card) => card.gate === handoff.step)
-        .at(-1);
-    if (card?.state === "live") return snapshot;
+    const card = happyCloudOnboardingChatCards(snapshot).get(handoff.replyTo);
+    if (card?.state === "live" && handoff.replyTo === snapshot.awaiting && !snapshot.error)
+        return snapshot;
     const { handoff: _handoff, ...rest } = snapshot;
     return rest;
 }
 
 /** Whether an answer is a step card's own, drawn as no bubble. */
-function happyCloudOnboardingChatQuiet(content: HappyCloudOnboardingChatContent): boolean {
-    return happyCloudOnboardingChatSkips(content);
+function happyCloudOnboardingChatQuiet(content: AnswerContent): boolean {
+    return "gate" in content || happyCloudOnboardingChatSkips(content);
 }
 
 /** Whether an answer leaves a setup step for later. */
@@ -798,9 +838,9 @@ function happyCloudOnboardingChatSkips(content: HappyCloudOnboardingChatContent)
 /** Whether a person's item is what `content` sent: the same words, the same option, or the same ticks. */
 function happyCloudOnboardingChatSays(
     item: HappyCloudOnboardingChatItem,
-    content: HappyCloudOnboardingChatContent,
+    content: AnswerContent,
 ): boolean {
-    // A step left for later, or answered, comes back as that step's result.
+    if ("gate" in content) return item.step?.id === content.gate && item.step.outcome === "done";
     if (happyCloudOnboardingChatSkips(content) && item.step) return item.step.outcome === "skipped";
     const ids = item.optionIds ?? (item.optionId === null ? [] : [item.optionId]);
     if ("text" in content) return ids.length === 0 && item.text === content.text;

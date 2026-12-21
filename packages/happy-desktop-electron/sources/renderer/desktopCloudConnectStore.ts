@@ -88,6 +88,7 @@ export interface DesktopCloudConnectStore {
     chat(): HappyCloudOnboardingChatStore | undefined;
     /** Back from the onboarding chat, to the account's other servers. */
     chatBack(): void;
+    chatConnectRetry(): void;
     /** `happy://cloud/servers`: the account's servers, opened or read again. */
     serversShow(): void;
     /** A press on the welcome's logo; ten within four seconds reveal test sign-in. */
@@ -394,6 +395,8 @@ export function desktopCloudConnectStoreCreate(input: {
         | { readonly server: string; readonly store: HappyCloudOnboardingChatStore }
         | undefined;
     let chatShown: (() => void) | undefined;
+    let chatConnected: string | undefined;
+    let chatConnectionFailed = false;
     let chatGates: (() => void) | undefined;
     // A chat that was completed, standing as Complete left it over the
     // server it opened, until that server has its own surface to show: the
@@ -601,6 +604,8 @@ export function desktopCloudConnectStoreCreate(input: {
             case "chatting":
                 return {
                     kind: "chat",
+                    ...(chatConnected ? { connectedServer: chatConnected } : {}),
+                    ...(chatConnectionFailed ? { connectionFailed: true as const } : {}),
                     // Back where the account has servers besides its open chats.
                     ...(screen.home.servers.some((server) => !screen.home.chats?.includes(server))
                         ? { back: true as const }
@@ -805,21 +810,27 @@ export function desktopCloudConnectStoreCreate(input: {
      * The chat's server, connected behind the chat while it is open: its name
      * is final from creation, so the setup steps the agent asks for are drawn
      * from its own stores, and completing the chat finds it signed in already.
-     * Nothing is shown or selected; a failure leaves the steps waiting, and
-     * completing connects it as any server. The shell keeps the account's
-     * pass the chat runs on: it supports the chat, or there is none.
+     * Only the chat that opened the connection can use its result. Failure
+     * keeps the account chat usable and offers to retry the connection.
      */
     const chatConnect = async (server: string): Promise<void> => {
         const pass = happyCloudConnectionId(server);
         const listed = known.get(server);
-        const open = () => chat?.server === server;
-        if (!chatHost || !listed || !happyCloudServerNameValid(server)) return;
+        const current = chat;
+        const open = () => chat === current && flow.screen.kind === "chatting";
+        if (!current || !listed || !happyCloudServerNameValid(server)) return;
+        const fail = () => {
+            if (!open()) return;
+            chatConnectionFailed = true;
+            publish();
+        };
+        if (sessionOf(pass) === "restoring") return fail();
         if (sessionOf(pass) === "signedOut" && acquired?.connectionId !== pass) {
             await signedOut;
-            if (!open() || sessionOf(pass) !== "signedOut") return;
+            if (!open() || sessionOf(pass) !== "signedOut") return fail();
             if (input.inApp?.(pass) !== true) fresh.add(server);
             const added = await cloud.serverConnect(listed.id).catch(() => undefined);
-            if (!added?.ok || added.value !== pass || !open()) return;
+            if (!added?.ok || added.value !== pass || !open()) return fail();
             acquiredClear();
             acquired = {
                 connectionId: pass,
@@ -828,10 +839,12 @@ export function desktopCloudConnectStoreCreate(input: {
                 }),
             };
         }
-        if (sessionOf(pass) === "restoring") return;
         const asked = await input.servers.ask(pass).catch(() => undefined);
-        if (!asked?.ok || asked.access !== "active" || !open()) return;
-        await input.servers.enter(pass).catch(() => undefined);
+        if (!asked?.ok || asked.access !== "active" || !open()) return fail();
+        const entered = await input.servers.enter(pass).catch(() => undefined);
+        if (!entered?.ok || !open()) return fail();
+        chatConnected = listed.id;
+        publish();
     };
 
     /** The chat comes on screen for `server`, or goes when it is not on show. */
@@ -868,6 +881,8 @@ export function desktopCloudConnectStoreCreate(input: {
                 send({ type: "chatCompleted", server: output.server.name });
             },
         });
+        chatConnected = undefined;
+        chatConnectionFailed = false;
         chat = { server, store };
         // The account works a step's result out as a read starts: a gate
         // that changes on the chat's server starts the chat's read again.
@@ -1641,6 +1656,12 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         serversRetry: () => void send({ type: "retry" }),
         chat: () => chat?.store,
+        chatConnectRetry() {
+            if (!chatConnectionFailed || !chat || flow.screen.kind !== "chatting") return;
+            chatConnectionFailed = false;
+            publish();
+            void chatConnect(chat.server);
+        },
         chatBack() {
             if (flow.screen.kind === "chatting") send({ type: "back" });
         },

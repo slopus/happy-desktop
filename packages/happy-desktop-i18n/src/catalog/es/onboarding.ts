@@ -926,6 +926,7 @@ export default translation<"es", typeof en>()({
         looking: "Buscando",
         signInFailed: "El inicio de sesión de ChatGPT no ha terminado.",
         importing: "Importando…",
+        privateSearch: "Solo tareas privadas impide la búsqueda. Inicia sesión directamente.",
         lookingHere: "Buscando en este ordenador…",
         addAnother: "Añadir otra",
         useSomethingElse: "Usar otra cosa",

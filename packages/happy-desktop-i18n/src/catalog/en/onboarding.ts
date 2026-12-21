@@ -886,6 +886,7 @@ export default source({
         looking: "Looking",
         signInFailed: "ChatGPT’s sign-in didn’t finish.",
         importing: "Importing…",
+        privateSearch: "Private tasks only prevents a search. Sign in directly.",
         lookingHere: "Looking on this computer…",
         addAnother: "Add another",
         useSomethingElse: "Use something else",

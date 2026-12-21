@@ -274,7 +274,13 @@ export interface HappyAgentOnboardingStore {
      * It is read on the server's events, on a reconnect and when the window
      * comes back.
      */
-    onboardingChatShow(shown: boolean): void;
+    onboardingChatShow(shown: boolean, gate?: string): void;
+    /** Answer only a confirmed gate of this server, in the chat showing its card. */
+    onboardingChatAnswer(
+        chat: HappyCloudOnboardingChatStore,
+        replyTo: string,
+        gateId: string,
+    ): void;
     /**
      * The server's onboarding chat, on its own API with this server's
      * sign-in, while the server says the reader's chat is open; made on first
@@ -559,6 +565,7 @@ export function happyAgentOnboardingStoreCreate(
 
     // The server's onboarding chat, once asked for, and what the walk follows in it.
     let chat: HappyCloudOnboardingChatStore | undefined;
+    let shownGate: string | undefined;
     let chatRelease: (() => void) | undefined;
     function read(state: HappyAgentOnboardingState, cached = false) {
         const gates = happyAgentOnboardingGatesRead(state);
@@ -593,9 +600,12 @@ export function happyAgentOnboardingStoreCreate(
      * nothing behind it.
      */
     function chatFollow() {
-        if (!chat) return;
-        const cards = [...happyCloudOnboardingChatCards(chat.get()).values()];
-        const gate = cards.filter((card) => card.state === "live").at(-1)?.gate;
+        const gate =
+            shownGate ??
+            (chat &&
+                [...happyCloudOnboardingChatCards(chat.get()).values()].find(
+                    (card) => card.state === "live",
+                )?.gate);
         if (gate !== undefined) walk = step(walk, { type: "offered", gate }).flow;
     }
     function flowOf(): HappyAgentOnboardingFlow | undefined {
@@ -1599,10 +1609,22 @@ export function happyAgentOnboardingStoreCreate(
             if (owed) completeOwedSynchronize();
             else completeOwedStop();
         },
-        onboardingChatShow(shown) {
+        onboardingChatShow(shown, gate) {
             if (disposed) return;
+            shownGate = shown ? gate : undefined;
             chatShown = shown;
             show(shown, false);
+        },
+        onboardingChatAnswer(store, replyTo, gateId) {
+            if (disposed || !options.cloudRequest || walk.answer?.cached || shownGate !== gateId)
+                return;
+            const gate = snapshot.flow?.gates.find((gate) => gate.id === gateId);
+            if (gate?.status !== "done") return;
+            store.stepAnswer(
+                gateId,
+                replyTo,
+                happyCloudOnboardingChatServerHostCreate(options.cloudRequest).installed,
+            );
         },
         onboardingChat() {
             const request = options.cloudRequest;
@@ -1611,14 +1633,6 @@ export function happyAgentOnboardingStoreCreate(
                 host: happyCloudOnboardingChatServerHostCreate(request),
                 // The chat's own reads name the server; the server's own API needs no ID.
                 server: { id: "", name: "", displayName: "" },
-                stepAnswer: (replyTo, gateId) =>
-                    request(
-                        "POST",
-                        "v0/onboarding/chat/messages",
-                        { reply_to: replyTo, step: { id: gateId, outcome: "installed" } },
-                        undefined,
-                        undefined,
-                    ),
                 onOutput(output) {
                     // Completed here: the Chief of Staff's first prompt goes by itself.
                     if (output.type === "chatCompleted") {

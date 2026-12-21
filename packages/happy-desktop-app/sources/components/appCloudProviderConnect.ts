@@ -285,8 +285,38 @@ export function appCloudDiscovered(
     readonly rows: readonly CloudOnboardingProviderRow[];
     readonly discover?: CloudOnboardingDiscover;
 } {
-    if (!snapshot || !store || snapshot.status === "unavailable") return { rows };
-    if (source === "onboarding" && snapshot.accessDenied) return { rows };
+    if (!snapshot || !store) return { rows };
+    if (source === "onboarding" && !snapshot.sending) {
+        if (
+            snapshot.status === "unavailable" ||
+            snapshot.accessDenied === "scope" ||
+            (!snapshot.scopes.team && !snapshot.scopes.personal)
+        )
+            return {
+                rows,
+                discover: {
+                    kind: "unavailable",
+                    reason: snapshot.accessDenied === "scope" ? "scope" : "unavailable",
+                },
+            };
+        if (
+            snapshot.status === "failed" ||
+            (snapshot.error && snapshot.status !== "running" && snapshot.status !== "waiting")
+        )
+            return {
+                rows,
+                discover: {
+                    kind: "ask",
+                    failed: true,
+                    none: false,
+                    onSearch: () => store.searchStart(source),
+                },
+            };
+        if (!snapshot.computerId || snapshot.status === "waiting")
+            return { rows, discover: { kind: "searching", waiting: true } };
+        if (snapshot.status === "unknown") return { rows, discover: { kind: "searching" } };
+    }
+    if (snapshot.status === "unavailable") return { rows };
     const listed = (providers?.connections ?? []).flatMap((connection) =>
         (connection.credentials ?? []).filter(credentialListed).map((credential) => ({
             // As `appCloudProviderRows` names an account.
@@ -344,6 +374,9 @@ export function appCloudDiscovered(
                           shown.length === 0,
                       ...(snapshot.mode === "search" && snapshot.status === "failed"
                           ? { failed: true as const }
+                          : {}),
+                      ...(source === "onboarding" && snapshot.status === "none"
+                          ? { onFirstSearch: () => store.searchEnsure(source) }
                           : {}),
                       onSearch: () => store.searchStart(source),
                   },

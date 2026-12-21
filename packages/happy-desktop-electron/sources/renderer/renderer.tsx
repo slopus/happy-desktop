@@ -55,11 +55,11 @@ import {
     type HappyAgentRouter,
     type CallMicrophoneAccess,
     viewersActivityCreate,
-    AppCloudOnboardingChatCard,
+    appCloudChatCards,
+    AppCloudChatHandoff,
     appCloudOnboardingChatProps,
     appCloudServerCreateSteps,
     happyNetworkProbeBrowser,
-    type AppCloudOnboardingChatStepLive,
 } from "happy-desktop-app";
 import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
@@ -2189,95 +2189,114 @@ function DesktopCloudConnect(props: {
         () => props.happyAgents.get().happyAgents.find((entry) => entry.id === chatServerId),
         () => props.happyAgents.get().happyAgents.find((entry) => entry.id === chatServerId),
     );
-    const chatSetup = chatServer?.setup;
-    // One element per card in every state of its step and of its server, so
-    // the card is the same node from the moment its message asks for it.
-    const stepLive: AppCloudOnboardingChatStepLive = (card, kind) => (
-        <AppCloudOnboardingChatCard
-            gate={card.gate}
-            kind={kind}
-            {...(card.focus ? { focus: card.focus } : {})}
-            {...(card.state === "superseded"
-                ? { superseded: true }
-                : card.state === "live"
-                  ? {}
-                  : { result: { outcome: card.state, label: card.label } })}
-            placeholderSeed={chatServer?.remoteId ?? chatServer?.id ?? card.gate}
-            {...(chatSetup ? { setup: chatSetup } : {})}
-            {...(chatServer?.label ? { serverLabel: chatServer.label } : {})}
-            {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
-        />
-    );
+    // Only the connection belonging to this account chat can answer its cards.
+    const chatSetup =
+        chat &&
+        chatServer?.remoteId === happyCloudConnectionId(chat.server.name) &&
+        view?.kind === "chat" &&
+        view.connectedServer === chat.server.id
+            ? chatServer.setup
+            : undefined;
+    const cardProps =
+        chat && chatStore
+            ? { chatStore, chat, setup: chatSetup, serverLabel: chatServer?.label }
+            : undefined;
+    const stepLive = cardProps
+        ? appCloudChatCards({
+              ...cardProps,
+              placeholderSeed: chatServerId ?? cardProps.chat.server.name,
+              onExternalOpen: props.externalOpen,
+          })
+        : undefined;
     if (!view) return null;
     // The tab draws what may stand in it while it is selected; the window, the rest.
     if ((tabSelected && desktopCloudConnectInTab(view)) !== (props.tab === true)) return null;
     return (
-        <CloudConnectScreen
-            appearance={appearance.mode}
-            {...(props.tab ? { tab: true } : {})}
-            createSteps={appCloudServerCreateSteps}
-            {...(chatStore && chat && view.kind === "chat"
-                ? {
-                      chat: appCloudOnboardingChatProps(
-                          chatStore,
-                          chat,
-                          view.back ? props.store.chatBack : undefined,
-                          props.externalOpen,
-                          stepLive,
-                          {
-                              appearance: props.appearance,
-                              keep: (mode) =>
-                                  chatServerId === undefined
-                                      ? undefined
-                                      : props.appearanceTheme.connectionThemeUpdate(
-                                            chatServerId,
-                                            mode,
-                                        ),
+        <>
+            <CloudConnectScreen
+                appearance={appearance.mode}
+                {...(props.tab ? { tab: true } : {})}
+                createSteps={appCloudServerCreateSteps}
+                {...(chatStore && chat && view.kind === "chat"
+                    ? {
+                          chat: {
+                              ...appCloudOnboardingChatProps(
+                                  chatStore,
+                                  chat,
+                                  view.back ? props.store.chatBack : undefined,
+                                  props.externalOpen,
+                                  stepLive,
+                                  {
+                                      appearance: props.appearance,
+                                      keep: (mode) =>
+                                          chatServerId === undefined
+                                              ? undefined
+                                              : props.appearanceTheme.connectionThemeUpdate(
+                                                    chatServerId,
+                                                    mode,
+                                                ),
+                                  },
+                              ),
+                              ...(!chat.error &&
+                              !chatSetup &&
+                              chat.input.kind === "step" &&
+                              view.connectionFailed
+                                  ? {
+                                        error: {
+                                            message: t().desktop.directory.openFailed,
+                                            retry: true,
+                                        },
+                                        onRetry: props.store.chatConnectRetry,
+                                    }
+                                  : {}),
                           },
-                      ),
-                  }
-                : {})}
-            {...(localSetUp || remoteUsable ? {} : { local: { onOpen: props.localHappy.open } })}
-            {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
-            {...(pictureStore && picture
-                ? {
-                      picture: {
-                          opening: picture.opening,
-                          ...(picture.picked ? { url: picture.picked.imageUrl } : {}),
-                          ...(picture.crop ? { crop: picture.crop } : {}),
-                          ...(picture.error ? { error: picture.error } : {}),
-                          onChoose: (file: File) => void pictureStore.pictureChoose(file),
-                          onCropCancel: pictureStore.pictureCropCancel,
-                          onCropConfirm: (
-                              region: Parameters<typeof pictureStore.pictureCropConfirm>[0],
-                          ) => void pictureStore.pictureCropConfirm(region),
-                      },
-                  }
-                : {})}
-            onClose={props.store.connectCancel}
-            onContinue={props.store.connectConfirm}
-            onSignIn={props.store.signInStart}
-            onCreate={props.store.serverCreate}
-            onCreateNameChange={props.store.createNameUpdate}
-            onCreateOpen={props.store.createOpen}
-            onLogoPress={props.store.logoPress}
-            onTestLoginChange={props.store.testLoginUpdate}
-            onTestPasswordChange={props.store.testPasswordUpdate}
-            onTestSignIn={props.store.testSignIn}
-            onEmailOpen={props.store.emailOpen}
-            onEmailChange={props.store.emailUpdate}
-            onEmailCodeSend={props.store.emailCodeSend}
-            onEmailCodeChange={props.store.emailCodeUpdate}
-            onEmailCodeVerify={props.store.emailCodeVerify}
-            onEmailCodeResend={props.store.emailCodeResend}
-            onEmailChangeOpen={props.store.emailChangeOpen}
-            onServerPick={props.store.serverPick}
-            onReplacementAnswer={props.store.replacementAnswer}
-            onServersRetry={props.store.serversRetry}
-            onDeviceSignInOpen={props.store.deviceSignInOpen}
-            onDeviceCodeRenew={props.store.deviceCodeRenew}
-            view={view}
-        />
+                      }
+                    : {})}
+                {...(localSetUp || remoteUsable
+                    ? {}
+                    : { local: { onOpen: props.localHappy.open } })}
+                {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
+                {...(pictureStore && picture
+                    ? {
+                          picture: {
+                              opening: picture.opening,
+                              ...(picture.picked ? { url: picture.picked.imageUrl } : {}),
+                              ...(picture.crop ? { crop: picture.crop } : {}),
+                              ...(picture.error ? { error: picture.error } : {}),
+                              onChoose: (file: File) => void pictureStore.pictureChoose(file),
+                              onCropCancel: pictureStore.pictureCropCancel,
+                              onCropConfirm: (
+                                  region: Parameters<typeof pictureStore.pictureCropConfirm>[0],
+                              ) => void pictureStore.pictureCropConfirm(region),
+                          },
+                      }
+                    : {})}
+                onClose={props.store.connectCancel}
+                onContinue={props.store.connectConfirm}
+                onSignIn={props.store.signInStart}
+                onCreate={props.store.serverCreate}
+                onCreateNameChange={props.store.createNameUpdate}
+                onCreateOpen={props.store.createOpen}
+                onLogoPress={props.store.logoPress}
+                onTestLoginChange={props.store.testLoginUpdate}
+                onTestPasswordChange={props.store.testPasswordUpdate}
+                onTestSignIn={props.store.testSignIn}
+                onEmailOpen={props.store.emailOpen}
+                onEmailChange={props.store.emailUpdate}
+                onEmailCodeSend={props.store.emailCodeSend}
+                onEmailCodeChange={props.store.emailCodeUpdate}
+                onEmailCodeVerify={props.store.emailCodeVerify}
+                onEmailCodeResend={props.store.emailCodeResend}
+                onEmailChangeOpen={props.store.emailChangeOpen}
+                onServerPick={props.store.serverPick}
+                onReplacementAnswer={props.store.replacementAnswer}
+                onServersRetry={props.store.serversRetry}
+                onDeviceSignInOpen={props.store.deviceSignInOpen}
+                onDeviceCodeRenew={props.store.deviceCodeRenew}
+                view={view}
+            />
+            {cardProps?.chat.handoff ? <AppCloudChatHandoff {...cardProps} /> : null}
+        </>
     );
 }
 /** An invitation to a Happy Cloud server, opened from its link, over everything else. */

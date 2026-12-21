@@ -1,5 +1,5 @@
 import { formatList, t } from "happy-desktop-i18n";
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import {
     type HappyAgentOnboardingComputerSnapshot,
     type HappyAgentThisComputerSnapshot,
@@ -879,11 +879,15 @@ export function AppCloudOnboardingChatCard(props: {
             ? current
             : undefined,
     );
-    const shown = (node: HTMLElement | null) => {
-        if (!node || !onboarding) return undefined;
-        onboarding.onboardingChatShow(true);
-        return () => onboarding.onboardingChatShow(false);
-    };
+    // A new ref closes and reopens the walk, which itself publishes a snapshot.
+    const shown = useCallback(
+        (node: HTMLElement | null) => {
+            if (!node || !onboarding) return undefined;
+            onboarding.onboardingChatShow(true, props.gate);
+            return () => onboarding.onboardingChatShow(false);
+        },
+        [onboarding, props.gate],
+    );
     // In the chat nothing asks for Continue: a step the server counts done (or
     // skipped) is left as soon as it is, so the setup behind the chat is on
     // the step the agent asks for next by the time its card is drawn.
@@ -903,15 +907,10 @@ export function AppCloudOnboardingChatCard(props: {
     // requirement, and, for notifications, which the walk does not stand on,
     // whether it is done.
     const gate = open ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate) : undefined;
-    // A step this app finished is answered on its card by this app, once its
-    // gate says so; the phone answers its own and the notifications' cards.
+    // The server confirms completion, including work done on a different device.
+    // Notification consent does not confirm that the phone has enabled push.
     const answers =
-        open &&
-        gate?.status === "done" &&
-        props.kind !== "mobileApp" &&
-        props.kind !== "notifications"
-            ? props.answer
-            : undefined;
+        gate?.status === "done" && gate.kind !== "notifications" ? props.answer : undefined;
     const answered = (node: HTMLElement | null) => {
         if (node && answers) queueMicrotask(answers);
     };

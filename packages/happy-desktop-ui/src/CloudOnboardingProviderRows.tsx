@@ -377,9 +377,12 @@ export type CloudOnboardingDiscover =
           readonly none: boolean;
           /** A previous look failed. The person can start a new one. */
           readonly failed?: true;
+          /** The chat can start the first search once this computer has joined. */
+          onFirstSearch?(): void;
           onSearch(): void;
       }
-    | { readonly kind: "searching" }
+    | { readonly kind: "searching"; readonly waiting?: true }
+    | { readonly kind: "unavailable"; readonly reason: "scope" | "unavailable" }
     | {
           readonly kind: "found";
           /** One finding is importing on its own: the rest wait for it. */
@@ -399,7 +402,8 @@ export function CloudOnboardingDiscoverControl(props: {
     const words = t().onboarding.providerRows;
     return (
         <span className="happy-cloud-discover" data-happy-desktop-ui="cloud-onboarding-discover">
-            {discover === undefined ? null : discover.kind === "ask" ? (
+            {discover === undefined || discover.kind === "unavailable" ? null : discover.kind ===
+              "ask" ? (
                 discover.none ? (
                     <>
                         <span className="happy-cloud-discover__none" role="status">

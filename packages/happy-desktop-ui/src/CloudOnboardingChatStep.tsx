@@ -615,9 +615,6 @@ function chatGptSigningIn(dialog: CloudOnboardingProviderDialogProps | undefined
     );
 }
 
-/** Cards that already asked for a look at this computer, so each asks once. */
-const looked = new WeakSet<Element>();
-
 /**
  * Connecting the AI: ChatGPT and Claude, one row each, in every state. A row
  * says what a look at this computer found for it and offers to import that;
@@ -649,21 +646,11 @@ function AiCard(props: {
     const dialog = open ? view.dialog : undefined;
     const signingIn = dialog && chatGptSigningIn(dialog) ? dialog : undefined;
     const signInFailed = signingIn?.phase === "idle" && signingIn.error !== undefined;
-    const retry =
-        discover?.kind === "ask" && discover.failed && !complete && !connected && !signingIn
-            ? discover.onSearch
-            : undefined;
+    const ask =
+        !connected && !complete && !signingIn && discover?.kind === "ask" ? discover : undefined;
+    const retry = ask && (ask.failed || ask.none) ? ask.onSearch : undefined;
     const lookRef = (node: HTMLElement | null) => {
-        if (!node || !discover || looked.has(node)) return;
-        looked.add(node);
-        if (
-            discover.kind === "ask" &&
-            !discover.none &&
-            !discover.failed &&
-            !connected &&
-            !complete
-        )
-            discover.onSearch();
+        if (node) ask?.onFirstSearch?.();
     };
     const browse = (url: string) => {
         if (signingIn?.onExternalOpen) signingIn.onExternalOpen(url);
@@ -811,7 +798,7 @@ function AiCard(props: {
         row.found?.some((item) => item.state.kind === "importing"),
     );
     const state: OnboardingStepCardState =
-        view?.error || signInFailed
+        view?.error || signInFailed || ask?.failed
             ? "failed"
             : signingIn || importing || complete
               ? "working"
@@ -826,8 +813,20 @@ function AiCard(props: {
         <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
     ) : importing ? (
         <StepCardStatus tone="working">{words.importing}</StepCardStatus>
-    ) : looking ? (
-        <StepCardStatus tone="working">{words.lookingHere}</StepCardStatus>
+    ) : !connected && !complete && discover?.kind === "unavailable" ? (
+        <StepCardStatus>
+            {discover.reason === "scope"
+                ? words.privateSearch
+                : t().desktop.inferenceDiscovery.runUnavailable}
+        </StepCardStatus>
+    ) : ask?.failed ? (
+        <StepCardStatus tone="problem">{t().onboarding.inferenceDiscovery.failed}</StepCardStatus>
+    ) : ask?.none ? (
+        <StepCardStatus>{t().onboarding.providerRows.nothingToImport}</StepCardStatus>
+    ) : looking && !connected && !complete ? (
+        <StepCardStatus tone="working">
+            {discover.waiting ? t().onboarding.inferenceDiscovery.waiting : words.lookingHere}
+        </StepCardStatus>
     ) : (
         <StepCardStatus>{standingNote(step)}</StepCardStatus>
     );
@@ -851,7 +850,14 @@ function AiCard(props: {
                     <StepCardActions
                         later={laterOf(step, signingIn !== undefined)}
                         {...(retry
-                            ? { primary: { label: t().common.action.tryAgain, onSelect: retry } }
+                            ? {
+                                  primary: {
+                                      label: ask?.none
+                                          ? t().onboarding.providerRows.lookAgain
+                                          : t().common.action.tryAgain,
+                                      onSelect: retry,
+                                  },
+                              }
                             : {})}
                         secondary={
                             signingIn

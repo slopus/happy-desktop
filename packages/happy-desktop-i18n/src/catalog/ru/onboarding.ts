@@ -921,6 +921,7 @@ export default translation<"ru", typeof en>()({
         looking: "Поиск",
         signInFailed: "Вход в ChatGPT не завершён.",
         importing: "Импорт…",
+        privateSearch: "В режиме личных задач поиск недоступен. Войдите напрямую.",
         lookingHere: "Поиск на этом компьютере…",
         addAnother: "Добавить ещё",
         useSomethingElse: "Использовать другое",

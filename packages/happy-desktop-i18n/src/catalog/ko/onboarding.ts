@@ -894,6 +894,7 @@ export default translation<"ko", typeof en>()({
         looking: "찾는 중",
         signInFailed: "ChatGPT 로그인이 완료되지 않았어요.",
         importing: "가져오는 중…",
+        privateSearch: "비공개 작업만 허용되어 검색할 수 없어요. 직접 로그인하세요.",
         lookingHere: "이 컴퓨터에서 찾는 중…",
         addAnother: "하나 더 추가",
         useSomethingElse: "다른 방법 사용",

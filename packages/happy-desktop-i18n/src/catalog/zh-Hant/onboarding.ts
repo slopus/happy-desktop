@@ -874,6 +874,7 @@ export default translation<"zh-Hant", typeof en>()({
         looking: "正在尋找",
         signInFailed: "ChatGPT 登入未完成。",
         importing: "正在匯入…",
+        privateSearch: "僅限私人工作時無法搜尋。請直接登入。",
         lookingHere: "正在這台電腦上尋找…",
         addAnother: "再新增一個",
         useSomethingElse: "使用其他方式",

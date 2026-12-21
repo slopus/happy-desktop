@@ -1,3 +1,4 @@
+import type { AppHappyAgentSetup } from "../AppHappyAgentView";
 import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
@@ -12,6 +13,7 @@ import {
     type HappyAgentClockStore,
     type HappyAgentOnboardingStore,
     type HappyCloudOnboardingChatStore,
+    type HappyCloudOnboardingChatSnapshot,
     type HappyAgentProfileStore,
     type WelcomeStore,
 } from "happy-desktop-state";
@@ -184,80 +186,14 @@ export function HappyAgentOnboardingBoundary(props: {
             ...(props.payments ? { payments: props.payments } : {}),
             ...(props.providers ? { providers: props.providers } : {}),
         };
-        // One element per card in every state of its step, so the card is
-        // the same node from the moment its message asks for it.
-        const stepLive: AppCloudOnboardingChatStepLive = (card, kind) => (
-            <AppCloudOnboardingChatCard
-                gate={card.gate}
-                kind={kind}
-                {...(card.focus ? { focus: card.focus } : {})}
-                {...(card.copy ? { copy: card.copy } : {})}
-                {...(card.state === "superseded"
-                    ? { superseded: true }
-                    : card.state === "live"
-                      ? {}
-                      : { result: { outcome: card.state, label: card.label } })}
-                placeholderSeed={props.placeholderSeed}
-                setup={setup}
-                // Skip answers the card in the chat, from the chat alone; a
-                // step done on the phone is taken there by its handoff.
-                {...(card.state === "live"
-                    ? {
-                          skip: {
-                              disabled: chat.pending !== undefined,
-                              onSelect: () => chatStore.stepSkip(card.gate),
-                          },
-                          answer: () => chatStore.stepAnswer(card.gate),
-                          ...(kind === "mobileApp" || kind === "notifications"
-                              ? { handoff: () => chatStore.handoffOpen(card.gate) }
-                              : {}),
-                      }
-                    : {})}
-                {...(serverLabel ? { serverLabel } : {})}
-                {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
-            />
-        );
-        // Keep the transcript mounted. Registration can arrive before the chat answer.
-        let instructions;
-        const handoff = chat.handoff;
-        if (handoff) {
-            const gate = snapshot.flow?.gates.find((gate) => gate.id === handoff.step);
-            const phone = gate?.kind === "mobileApp" ? gate : undefined;
-            // The agent's words for the page, from the card that offered it.
-            const copy = [...happyCloudOnboardingChatCards(chat).values()]
-                .filter((card) => card.gate === handoff.step)
-                .at(-1)?.copy;
-            if (
-                !phone?.phone &&
-                gate?.status !== "done" &&
-                !chat.completing &&
-                !chat.completed &&
-                !snapshot.chatLanding
-            )
-                instructions = (
-                    <CloudOnboardingPhoneHandoff
-                        onClose={chatStore.handoffClose}
-                        purpose={gate?.kind === "notifications" ? "notifications" : "app"}
-                        appStoreUrl={phone?.appStoreUrl ?? null}
-                        playStoreUrl={phone?.playStoreUrl ?? null}
-                        {...(profile.email ? { email: profile.email } : {})}
-                        skip={{
-                            disabled: chat.pending !== undefined,
-                            onSelect: chatStore.handoffSkip,
-                        }}
-                        {...(copy
-                            ? {
-                                  copy: {
-                                      ...(copy.screenTitle ? { title: copy.screenTitle } : {}),
-                                      ...(copy.screenBody ? { body: copy.screenBody } : {}),
-                                      ...(copy.skipLabel ? { skipLabel: copy.skipLabel } : {}),
-                                  },
-                              }
-                            : {})}
-                        {...(serverLabel ? { serverLabel } : {})}
-                    />
-                );
-        }
+        const stepLive = appCloudChatCards({
+            chatStore,
+            chat,
+            setup,
+            placeholderSeed: props.placeholderSeed,
+            serverLabel,
+            onExternalOpen: props.onExternalOpen,
+        });
         return (
             <SetupCover>
                 <span hidden ref={chatPresence(chatStore)} />
@@ -273,7 +209,12 @@ export function HappyAgentOnboardingBoundary(props: {
                         { appearance: props.appearance, keep: () => undefined },
                     )}
                 />
-                {instructions}
+                <AppCloudChatHandoff
+                    chatStore={chatStore}
+                    chat={chat}
+                    setup={setup}
+                    serverLabel={serverLabel}
+                />
             </SetupCover>
         );
     }
@@ -414,4 +355,114 @@ export function HappyAgentOnboardingBoundary(props: {
             happyMobilePairingOptions={pairingOptions}
         />
     );
+}
+
+type ChatProps = {
+    chatStore: HappyCloudOnboardingChatStore;
+    chat: HappyCloudOnboardingChatSnapshot;
+    setup: AppHappyAgentSetup | undefined;
+    serverLabel: string | undefined;
+};
+export function appCloudChatCards(
+    props: ChatProps & {
+        placeholderSeed: string;
+        onExternalOpen: ((url: string) => void) | undefined;
+    },
+): AppCloudOnboardingChatStepLive {
+    const { chatStore, chat, setup, serverLabel } = props;
+    // One element per card in every state of its step, so the card is
+    // the same node from the moment its message asks for it.
+    return (card, kind) => (
+        <AppCloudOnboardingChatCard
+            gate={card.gate}
+            kind={kind}
+            {...(card.focus ? { focus: card.focus } : {})}
+            {...(card.copy ? { copy: card.copy } : {})}
+            {...(card.state === "superseded"
+                ? { superseded: true }
+                : card.state === "live"
+                  ? {}
+                  : { result: { outcome: card.state, label: card.label } })}
+            placeholderSeed={props.placeholderSeed}
+            {...(setup ? { setup } : {})}
+            // Skip answers the card in the chat, from the chat alone; a
+            // step done on the phone is taken there by its handoff.
+            {...(card.state === "live"
+                ? {
+                      skip: {
+                          disabled: chat.pending !== undefined,
+                          onSelect: () => chatStore.stepSkip(card.gate),
+                      },
+                      answer: () => {
+                          if (chat.awaiting)
+                              setup?.onboarding.onboardingChatAnswer(
+                                  chatStore,
+                                  chat.awaiting,
+                                  card.gate,
+                              );
+                      },
+                      ...(kind === "mobileApp" || kind === "notifications"
+                          ? { handoff: () => chatStore.handoffOpen(card.gate) }
+                          : {}),
+                  }
+                : {})}
+            {...(serverLabel ? { serverLabel } : {})}
+            {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
+        />
+    );
+}
+export function AppCloudChatHandoff(props: ChatProps) {
+    const { chatStore, chat, setup, serverLabel } = props;
+    const snapshot = useSyncExternalStore(
+        setup?.onboarding.subscribe ?? chatSubscribeNone,
+        setup?.onboarding.get ?? chatNone,
+        setup?.onboarding.get ?? chatNone,
+    );
+    const profile = useSyncExternalStore(
+        setup?.profile.subscribe ?? chatSubscribeNone,
+        setup?.profile.get ?? chatNone,
+        setup?.profile.get ?? chatNone,
+    );
+    // Keep the transcript mounted. Registration can arrive before the chat answer.
+    let instructions;
+    const handoff = chat.handoff;
+    if (handoff) {
+        const gate = snapshot?.flow?.gates.find((gate) => gate.id === handoff.step);
+        const phone = gate?.kind === "mobileApp" ? gate : undefined;
+        // The agent's words for the page, from the card that offered it.
+        const copy = [...happyCloudOnboardingChatCards(chat).values()]
+            .filter((card) => card.gate === handoff.step)
+            .at(-1)?.copy;
+        if (
+            !phone?.phone &&
+            (handoff.step === "notifications" || gate?.status !== "done") &&
+            !chat.completing &&
+            !chat.completed &&
+            !snapshot?.chatLanding
+        )
+            instructions = (
+                <CloudOnboardingPhoneHandoff
+                    onClose={chatStore.handoffClose}
+                    purpose={handoff.step === "notifications" ? "notifications" : "app"}
+                    appStoreUrl={phone?.appStoreUrl ?? null}
+                    playStoreUrl={phone?.playStoreUrl ?? null}
+                    {...(profile?.email ? { email: profile.email } : {})}
+                    skip={{
+                        disabled: chat.pending !== undefined,
+                        onSelect: chatStore.handoffSkip,
+                    }}
+                    {...(copy
+                        ? {
+                              copy: {
+                                  ...(copy.screenTitle ? { title: copy.screenTitle } : {}),
+                                  ...(copy.screenBody ? { body: copy.screenBody } : {}),
+                                  ...(copy.skipLabel ? { skipLabel: copy.skipLabel } : {}),
+                              },
+                          }
+                        : {})}
+                    {...(serverLabel ? { serverLabel } : {})}
+                />
+            );
+    }
+    return instructions ?? null;
 }

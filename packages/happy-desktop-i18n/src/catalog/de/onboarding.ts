@@ -934,6 +934,7 @@ export default translation<"de", typeof en>()({
         looking: "Suche läuft",
         signInFailed: "Die Anmeldung bei ChatGPT wurde nicht abgeschlossen.",
         importing: "Wird importiert…",
+        privateSearch: "„Nur private Aufgaben“ blockiert die Suche. Melde dich direkt an.",
         lookingHere: "Suche auf diesem Computer…",
         addAnother: "Weiteres hinzufügen",
         useSomethingElse: "Etwas anderes nutzen",

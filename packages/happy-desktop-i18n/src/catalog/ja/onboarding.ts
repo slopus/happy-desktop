@@ -921,6 +921,7 @@ export default translation<"ja", typeof en>()({
         looking: "検索中",
         signInFailed: "ChatGPT のサインインが完了しませんでした。",
         importing: "読み込み中…",
+        privateSearch: "非公開タスクのみの設定では検索できません。直接ログインしてください。",
         lookingHere: "このコンピュータを探しています…",
         addAnother: "別のものを追加",
         useSomethingElse: "ほかのものを使う",
