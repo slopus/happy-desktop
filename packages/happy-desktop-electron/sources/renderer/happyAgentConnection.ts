@@ -970,10 +970,7 @@ export function happyAgentConnectionOpen(input: {
     // A chat completed after setup finished still lands in the Chief of Staff's conversation.
     const onboardingChatLand = desktopCloudOnboardingChatCompletedSubscribe(
         input.happyAgentId,
-        () => {
-            const intro = onboarding.get().chiefIntro;
-            if (intro && !intro.starting && !intro.error) onboarding.chiefStart();
-        },
+        onboarding.onboardingChatCompleted,
     );
     // Keep account authentication subscribed for this connection's lifetime so
     // browser callbacks are handled even when Settings is closed or reloading.

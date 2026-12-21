@@ -118,6 +118,8 @@ export interface HappyAgentOnboardingState {
      * it cannot be read now.
      */
     readonly chat?: { readonly status: "open" | "completed" } | null;
+    /** Whether Happy Cloud has recorded the reader's own onboarding as finished. */
+    readonly person?: { readonly finished: boolean };
     /**
      * Happy Cloud's server-wide setup: complete once the Chief of Staff is named.
      * Absent on a Happy Agent, where `completed` is the whole answer.
@@ -287,6 +289,11 @@ export interface HappyAgentOnboardingStore {
      * ask, one per store. Absent off Happy Cloud and where there is none.
      */
     onboardingChat(): HappyCloudOnboardingChatStore | undefined;
+    /**
+     * The onboarding chat was completed in this window outside this store, on
+     * the account's own API: the Chief of Staff's conversation opens by itself.
+     */
+    onboardingChatCompleted(): void;
     gateContinue(gateId: string): void;
     /**
      * Skip: leaves a step for later, whatever its requirement. An optional,
@@ -373,6 +380,8 @@ const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
 const CHIEF_OPEN_LIMIT_MS = 30_000;
 /** The longest a completed onboarding chat stands over its server waiting for the Chief of Staff. */
 const CHAT_LANDING_MS = 10_000;
+/** How long the server may take to finish the setup its completed chat leaves open. */
+const CHAT_STEPS_MS = 3_000;
 
 /** Release the read queue even if a disconnected transport ignores cancellation. */
 async function bounded<T>(
@@ -643,11 +652,12 @@ export function happyAgentOnboardingStoreCreate(
     ): HappyAgentOnboardingChiefIntro | undefined {
         if (!options.cloudRequest || chiefStarted) return undefined;
         const chief = state?.steps.chiefOfStaff;
-        if (chief?.started === true) return undefined;
+        // Started from another device, a chat completed here still opens it.
+        if (chief?.started === true && !chatCompletedHere) return undefined;
         const finished = state
             ? (happyAgentOnboardingSummaryRead(state).finished ?? state.completed)
             : false;
-        if (!chiefWaiting && !(chief?.started === false && finished)) return undefined;
+        if (!chiefWaiting && !(chief?.started !== undefined && finished)) return undefined;
         return {
             ...(chief?.name ? { name: chief.name } : {}),
             starting: chiefStarting !== undefined,
@@ -690,6 +700,7 @@ export function happyAgentOnboardingStoreCreate(
         // the server still asks for.
         if (chatLanding && next.state?.chat?.status === "completed") {
             const asked =
+                chatStepsWaited &&
                 flow?.screen === "walking" &&
                 flow.current !== undefined &&
                 (flow.current.blocking ||
@@ -716,7 +727,12 @@ export function happyAgentOnboardingStoreCreate(
             chiefIntro &&
             !chiefIntro.starting &&
             !chiefIntro.error &&
-            (chatCompletedHere || options.chiefStartsBySelf?.())
+            // The server refuses the first prompt until it has recorded this.
+            next.state?.person?.finished !== false &&
+            (chatCompletedHere ||
+                options.chiefStartsBySelf?.() ||
+                // As after a restart: the chat was the setup, on whichever device it ended.
+                (selected && !walk.answer?.cached && next.state?.chat?.status === "completed"))
         )
             queueMicrotask(chiefStart);
         computer.gateUpdate(
@@ -810,10 +826,34 @@ export function happyAgentOnboardingStoreCreate(
     // The completed chat standing over the server, and its cap.
     let chatLanding = false;
     let chatLandingTimer: ReturnType<typeof setTimeout> | undefined;
+    // The server has had time to finish the setup, so a step still open is the reader's.
+    let chatStepsWaited = false;
+    let chatStepsTimer: ReturnType<typeof setTimeout> | undefined;
+    // This server is the one the window has selected.
+    let selected = false;
     function chatLandingEnd(): void {
         chatLanding = false;
         clearTimeout(chatLandingTimer);
-        chatLandingTimer = undefined;
+        clearTimeout(chatStepsTimer);
+    }
+    /**
+     * The chat this window shows is over, as its own Complete was answered or
+     * as the server's onboarding said first: the server announces what
+     * completing changed before it answers, and the chat may have been
+     * completed on another device.
+     */
+    function chatLand(): void {
+        if (chatCompletedHere) return;
+        chatCompletedHere = true;
+        chatLanding = true;
+        chatLandingTimer = setTimeout(() => {
+            chatLandingEnd();
+            publish(snapshot);
+        }, CHAT_LANDING_MS);
+        chatStepsTimer = setTimeout(() => {
+            chatStepsWaited = true;
+            publish(snapshot);
+        }, CHAT_STEPS_MS);
     }
     function pollStop() {
         clearTimeout(gatePoll);
@@ -944,6 +984,13 @@ export function happyAgentOnboardingStoreCreate(
         const changed = !deepEqual(snapshot.state, state);
         // A gate that changed is a step's result the chat's next read brings.
         if (changed && chat) chat.gateChange();
+        if (
+            chat &&
+            selected &&
+            snapshot.state?.chat?.status === "open" &&
+            state.chat?.status === "completed"
+        )
+            chatLand();
         if (changed || walk.answer?.cached || handoffRetry === "ready") {
             read(state);
             if (changed) options.onStateChange?.(state);
@@ -1642,12 +1689,7 @@ export function happyAgentOnboardingStoreCreate(
                 onOutput(output) {
                     // Completed here: the Chief of Staff's first prompt goes by itself.
                     if (output.type === "chatCompleted") {
-                        chatCompletedHere = true;
-                        chatLanding = true;
-                        chatLandingTimer = setTimeout(() => {
-                            chatLandingEnd();
-                            publish(snapshot);
-                        }, CHAT_LANDING_MS);
+                        chatLand();
                         publish(snapshot);
                     }
                     // Completed, or the sign-in ended: the server says where setup stands now.
@@ -1661,8 +1703,15 @@ export function happyAgentOnboardingStoreCreate(
             });
             return chat;
         },
+        onboardingChatCompleted() {
+            if (disposed || chatCompletedHere) return;
+            chatCompletedHere = true;
+            publish(snapshot);
+            refresh();
+        },
         onboardingShow(shown, joined = false) {
             if (disposed) return;
+            selected = shown;
             show(shown, joined);
         },
         gateContinue,
