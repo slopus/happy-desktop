@@ -215,6 +215,8 @@
 @import "./styles/onboarding-step-card.css";
 @import "./styles/cloud-onboarding-chat.css";
 @import "./styles/cloud-onboarding-chat-themes.css";
+@import "./styles/cloud-onboarding-chat-attachments.css";
+@import "./styles/cloud-onboarding-chat-choices.css";
 @import "./styles/theme-crossfade.css";
 @import "./styles/cloud-server-access.css";
 @import "./styles/cloud-waitlist.css";

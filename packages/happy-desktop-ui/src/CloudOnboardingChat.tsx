@@ -4,7 +4,18 @@ import Markdown, { type Components } from "react-markdown";
 import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
 import { happyLogoBlackUrl } from "./assets";
 import { Avatar } from "./Avatar";
+import type { BrowserContentRenderer } from "./BrowserPanel";
 import { Button } from "./Button";
+import {
+    CloudOnboardingChatAttachments,
+    CloudOnboardingChatPageSheet,
+    type CloudOnboardingChatAttachment,
+    type CloudOnboardingChatPage,
+} from "./CloudOnboardingChatAttachments";
+import {
+    CloudOnboardingChatChoices,
+    type CloudOnboardingChatOption,
+} from "./CloudOnboardingChatChoices";
 import {
     CloudOnboardingChatStep,
     CloudOnboardingChatStepMemory,
@@ -34,12 +45,11 @@ export interface CloudOnboardingChatMessage {
      * words, in the agent's run, where it stays, live and then done or skipped.
      */
     readonly step?: CloudOnboardingChatStepProps;
+    /** What an agent message shows under its words: pictures, recordings, links and files. */
+    readonly attachments?: readonly CloudOnboardingChatAttachment[];
 }
 
-export interface CloudOnboardingChatOption {
-    readonly id: string;
-    readonly label: string;
-}
+export type { CloudOnboardingChatOption };
 
 /**
  * What the agent offers to tap, in the dock's lane: options, or the app's
@@ -47,7 +57,14 @@ export interface CloudOnboardingChatOption {
  */
 export type CloudOnboardingChatInput =
     | { readonly kind: "none" }
-    | { readonly kind: "options"; readonly options: readonly CloudOnboardingChatOption[] }
+    | {
+          readonly kind: "options";
+          readonly options: readonly CloudOnboardingChatOption[];
+          /** One or more are ticked, then sent together with Continue. */
+          readonly multiple?: true;
+          /** The options ticked so far, of a `multiple` input. */
+          readonly picked?: readonly string[];
+      }
     | {
           readonly kind: "theme";
           readonly themes: readonly CloudOnboardingChatTheme[];
@@ -107,6 +124,10 @@ export interface CloudOnboardingChatProps {
     onTextChange(value: string): void;
     onTextSubmit(): void;
     onOptionPick(id: string): void;
+    /** Ticks an option of a `multiple` input, or takes its tick off. */
+    onOptionToggle?(id: string): void;
+    /** Sends the ticked options of a `multiple` input. */
+    onOptionsSubmit?(): void;
     /**
      * The theme picker's choice moved: the app is shown in that look, which
      * spreads from `from`, the tile chosen.
@@ -119,6 +140,13 @@ export interface CloudOnboardingChatProps {
     onRetry?(): void;
     /** Opens a link from an agent message. Absent, links open in a new window. */
     onLinkOpen?(url: string): void;
+    /**
+     * The app's browser, for the sheet a link or a file attached to a
+     * message opens in. Absent (the blueprint), the sheet draws a frame.
+     */
+    readonly browserContent?: BrowserContentRenderer;
+    /** Saves a picture or recording opened full size. */
+    onMediaDownload?(url: string, name: string): Promise<void>;
 }
 
 /** The Markdown an agent message may use; anything else reads as its text. */
@@ -482,6 +510,14 @@ type Entry =
       }
     | {
           readonly key: string;
+          readonly kind: "attachments";
+          readonly role: "agent";
+          /** The message they belong to. */
+          readonly of: string;
+          readonly attachments: readonly CloudOnboardingChatAttachment[];
+      }
+    | {
+          readonly key: string;
           readonly kind: "step";
           readonly role: "agent";
           /** The message that asked for it. */
@@ -554,6 +590,8 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input, composer } = props;
     const loaded = props.loaded ?? true;
+    // The link or file open in the sheet over the chat: the chat's own, as a menu's open state is.
+    const [page, setPage] = useState<CloudOnboardingChatPage | undefined>(undefined);
     // Whether the chat had been read as it came on screen: if not, what the
     // first read shows opens as one glide.
     const [loadedAtMount] = useState(loaded);
@@ -566,13 +604,26 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
         // A message and the card of the step it asks for are rows of one run.
         loaded
             ? messages.flatMap((message): Entry[] => [
-                  ...(message.text !== "" || !message.step || message.role !== "agent"
+                  ...(message.text !== "" ||
+                  message.role !== "agent" ||
+                  (!message.step && !message.attachments?.length)
                       ? [
                             {
                                 key: message.id,
                                 kind: "message" as const,
                                 role: message.role,
                                 message,
+                            },
+                        ]
+                      : []),
+                  ...(message.attachments?.length && message.role === "agent"
+                      ? [
+                            {
+                                key: `${message.id}:attachments`,
+                                kind: "attachments" as const,
+                                role: "agent" as const,
+                                of: message.id,
+                                attachments: message.attachments,
                             },
                         ]
                       : []),
@@ -747,7 +798,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                         ? arriving(entry.message.id) || !loadedAtMount
                                             ? "closed"
                                             : "open"
-                                        : entry.kind === "step"
+                                        : entry.kind === "step" || entry.kind === "attachments"
                                           ? arriving(entry.of) || !loadedAtMount
                                               ? "closed"
                                               : "open"
@@ -801,7 +852,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                 const opens = shown[index - 1]?.entry.role !== entry.role;
                                 const closes = shown[index + 1]?.entry.role !== entry.role;
                                 const came = arriving(
-                                    entry.kind === "step" ? entry.of : entry.message.id,
+                                    entry.kind === "message" ? entry.message.id : entry.of,
                                 );
                                 return (
                                     <Glide
@@ -830,7 +881,23 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                     />
                                                 )
                                             ) : null}
-                                            {entry.kind === "step" ? (
+                                            {entry.kind === "attachments" ? (
+                                                <div
+                                                    className="happy-cloud-chat__card-slot"
+                                                    ref={came ? typingAfter : undefined}
+                                                >
+                                                    <CloudOnboardingChatAttachments
+                                                        attachments={entry.attachments}
+                                                        onPageOpen={setPage}
+                                                        {...(props.onMediaDownload
+                                                            ? {
+                                                                  onMediaDownload:
+                                                                      props.onMediaDownload,
+                                                              }
+                                                            : {})}
+                                                    />
+                                                </div>
+                                            ) : entry.kind === "step" ? (
                                                 <div
                                                     className="happy-cloud-chat__card-slot"
                                                     ref={came ? typingAfter : undefined}
@@ -905,23 +972,14 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                         </>
                                     ) : null}
                                     {input.kind === "options" && slot === "options" ? (
-                                        <div
-                                            className="happy-cloud-chat__options"
-                                            role="group"
-                                            aria-label={words.answers}
-                                        >
-                                            {input.options.map((option) => (
-                                                <Button
-                                                    className="happy-cloud-chat__option"
-                                                    key={option.id}
-                                                    onClick={() => props.onOptionPick(option.id)}
-                                                    size="large"
-                                                    variant="secondary"
-                                                >
-                                                    {option.label}
-                                                </Button>
-                                            ))}
-                                        </div>
+                                        <CloudOnboardingChatChoices
+                                            multiple={input.multiple === true}
+                                            onPick={props.onOptionPick}
+                                            onSubmit={() => props.onOptionsSubmit?.()}
+                                            onToggle={(id) => props.onOptionToggle?.(id)}
+                                            options={input.options}
+                                            picked={input.picked ?? []}
+                                        />
                                     ) : null}
                                     {input.kind === "theme" && slot === "theme" ? (
                                         <CloudOnboardingChatThemes
@@ -996,6 +1054,13 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                         ) : null}
                     </Glide>
                 </div>
+                {page ? (
+                    <CloudOnboardingChatPageSheet
+                        {...(props.browserContent ? { browserContent: props.browserContent } : {})}
+                        onClose={() => setPage(undefined)}
+                        page={page}
+                    />
+                ) : null}
                 {props.back ? (
                     <div className="happy-cloud-chat__back">
                         <Button

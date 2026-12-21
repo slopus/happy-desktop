@@ -15,8 +15,10 @@ export interface HappyCloudOnboardingChatItem {
     readonly role: "agent" | "user";
     /** Markdown for the agent; for a picked option, the option's label. */
     readonly text: string;
-    /** The option a user item was sent by picking; `null` for typed text. */
+    /** The option a user item was sent by picking; `null` for typed text or several picked. */
     readonly optionId: string | null;
+    /** The options a user item was sent by ticking several of a `multiple` input, in the server's order. */
+    readonly optionIds?: readonly string[];
     /** The agent item a user item answers; `null` for agent items, or where the server leaves it out. */
     readonly replyTo: string | null;
     readonly createdAt: string;
@@ -29,7 +31,31 @@ export interface HappyCloudOnboardingChatItem {
     readonly offers?: string;
     /** What it put first on the step it asked for: a code host, or the AI the person uses. */
     readonly offersFocus?: HappyCloudOnboardingChatFocus;
+    /** What an agent item shows under its words: pictures, recordings, links and files. */
+    readonly attachments?: readonly HappyCloudOnboardingChatAttachment[];
 }
+
+/**
+ * One picture, the same wherever the chat shows one: in a message, on an
+ * option, as the Chief of Staff's face. An address on the web, or the chat's
+ * own media by its SHA-256, read with the chat's own sign-in.
+ */
+export type HappyCloudOnboardingChatImage =
+    | { readonly url: string }
+    | {
+          readonly media: string;
+          readonly mime: string;
+          readonly width?: number;
+          readonly height?: number;
+      };
+
+/**
+ * What an agent item shows under its words. A picture or a recording plays
+ * inline; a link or a file is a row that opens it in a sheet inside the app.
+ */
+export type HappyCloudOnboardingChatAttachment =
+    | ({ readonly kind: "image" } & HappyCloudOnboardingChatImage)
+    | { readonly kind: "video" | "link" | "file"; readonly url: string; readonly title?: string };
 
 /**
  * What the agent puts first on a step's card: on the code step the code host,
@@ -55,6 +81,8 @@ export interface HappyCloudOnboardingChatStepResult {
 export interface HappyCloudOnboardingChatOption {
     readonly id: string;
     readonly label: string;
+    /** Drawn as a tile with the label under it, such as a face for the Chief of Staff. */
+    readonly image?: HappyCloudOnboardingChatImage;
 }
 
 /** A look of the app the chat's theme picker offers, by the theme setting's own value. */
@@ -69,10 +97,14 @@ export interface HappyCloudOnboardingChatTheme {
 export type HappyCloudOnboardingChatInput =
     | { readonly kind: "none" }
     | { readonly kind: "text"; readonly placeholder: string | null }
-    /** Options to tap; with `text`, an answer may be typed instead. */
+    /**
+     * Options to tap; with `text`, an answer may be typed instead. `multiple`:
+     * one or more are ticked, then sent together.
+     */
     | {
           readonly kind: "options";
           readonly options: readonly HappyCloudOnboardingChatOption[];
+          readonly multiple?: true;
           readonly text?: { readonly placeholder: string | null };
       }
     /**
@@ -141,10 +173,17 @@ export interface HappyCloudOnboardingChatSent {
     readonly answer: HappyCloudOnboardingChatAnswer;
 }
 
-/** What the person sends: typed text, or a picked option. */
+/** What the person sends: typed text, a picked option, or several ticked ones. */
 export type HappyCloudOnboardingChatContent =
     | { readonly text: string }
-    | { readonly optionId: string };
+    | { readonly optionId: string }
+    | { readonly optionIds: readonly string[] };
+
+/** What one `message` call sends: text or one option; several go by the host's `picks`. */
+export type HappyCloudOnboardingChatCallContent = Exclude<
+    HappyCloudOnboardingChatContent,
+    { readonly optionIds: readonly string[] }
+>;
 
 /**
  * One call of the account API's onboarding chat. `create` is
@@ -169,10 +208,19 @@ export type HappyCloudOnboardingChatCall =
            * same item is one message however often it is sent, so a retry is safe.
            */
           readonly replyTo: string;
-          readonly content: HappyCloudOnboardingChatContent;
+          readonly content: HappyCloudOnboardingChatCallContent;
           readonly after?: string;
       }
     | { readonly kind: "complete"; readonly serverId: string };
+
+/** Several ticked options as one answer (`option_ids`) to the agent item `replyTo`. */
+export interface HappyCloudOnboardingChatPicks {
+    readonly serverId: string;
+    readonly replyTo: string;
+    /** 1 to 8 distinct IDs of the awaited input's options. */
+    readonly optionIds: readonly string[];
+    readonly after?: string;
+}
 
 /** The account API's answer, untouched; or why it gave none. */
 export type HappyCloudOnboardingChatReply =
@@ -186,6 +234,18 @@ export type HappyCloudOnboardingChatReply =
 /** The desktop shell's side: it adds the account's bearer and sends the call. */
 export interface HappyCloudOnboardingChatHost {
     call(call: HappyCloudOnboardingChatCall): Promise<HappyCloudOnboardingChatReply>;
+    /**
+     * Sends several ticked options as one answer, answered as `message` is.
+     * Absent where the host cannot (a shell from before it): a `multiple`
+     * input is then offered one option at a time, each sent as a pick.
+     */
+    picks?(picks: HappyCloudOnboardingChatPicks): Promise<HappyCloudOnboardingChatReply>;
+    /**
+     * The bytes of one of the chat's own media, by its SHA-256, with the
+     * chat's sign-in; `undefined` when they could not be read. Absent where
+     * the host cannot read them: such a picture shows that it is missing.
+     */
+    media?(serverId: string, digest: string): Promise<Blob | undefined>;
 }
 
 /** Why a call did not do what it asked. */
@@ -234,6 +294,59 @@ function serverRead(value: unknown): HappyCloudOnboardingChatServer | undefined 
     return { id, name, displayName: displayName?.trim() ? displayName : name };
 }
 
+const MEDIA_DIGEST = /^[0-9a-f]{64}$/u;
+
+/** An address the chat may show or open: the web, over HTTPS only. */
+function httpsRead(value: unknown): string | undefined {
+    const url = stringOf(value);
+    if (url === undefined || url.length > 2048) return undefined;
+    try {
+        return new URL(url).protocol === "https:" ? url : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+const sizeOf = (value: unknown): number | undefined =>
+    typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
+
+/** A picture: either an address or the chat's own media, never both. */
+export function happyCloudOnboardingChatImageRead(
+    value: unknown,
+): HappyCloudOnboardingChatImage | undefined {
+    const image = objectOf(value);
+    if (!image) return undefined;
+    const media = stringOf(image.media);
+    if (media !== undefined) {
+        const mime = stringOf(image.mime);
+        if (image.url !== undefined || !MEDIA_DIGEST.test(media) || !mime?.startsWith("image/"))
+            return undefined;
+        const width = sizeOf(image.width);
+        const height = sizeOf(image.height);
+        return {
+            media,
+            mime,
+            ...(width !== undefined && height !== undefined ? { width, height } : {}),
+        };
+    }
+    const url = httpsRead(image.url);
+    return url === undefined ? undefined : { url };
+}
+
+function attachmentRead(value: unknown): HappyCloudOnboardingChatAttachment | undefined {
+    const attachment = objectOf(value);
+    const kind = attachment?.kind;
+    if (kind === "image") {
+        const image = happyCloudOnboardingChatImageRead(attachment);
+        return image ? { kind, ...image } : undefined;
+    }
+    if (kind !== "video" && kind !== "link" && kind !== "file") return undefined;
+    const url = httpsRead(attachment?.url);
+    if (url === undefined) return undefined;
+    const title = stringOf(attachment?.title)?.trim();
+    return { kind, url, ...(title ? { title } : {}) };
+}
+
 function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
     const item = objectOf(value);
     const id = stringOf(item?.id);
@@ -245,6 +358,15 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
     // The step an agent item offered: `offers_step`, the gate's ID.
     const offers = stepIdRead(item?.offers_step);
     const offersFocus = focusRead(item?.offers_focus);
+    const optionIds = Array.isArray(item?.option_ids)
+        ? item.option_ids.filter((id): id is string => typeof id === "string")
+        : [];
+    const attachments = Array.isArray(item?.attachments)
+        ? item.attachments.flatMap((value) => {
+              const attachment = attachmentRead(value);
+              return attachment ? [attachment] : [];
+          })
+        : [];
     return {
         id,
         role,
@@ -255,6 +377,8 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
         ...(step && role === "user" ? { step: { ...step, label: step.label || text } } : {}),
         ...(role === "agent" && offers !== undefined ? { offers } : {}),
         ...(role === "agent" && offersFocus ? { offersFocus } : {}),
+        ...(role === "user" && optionIds.length > 0 ? { optionIds } : {}),
+        ...(role === "agent" && attachments.length > 0 ? { attachments } : {}),
     };
 }
 
@@ -281,16 +405,20 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
             return { kind: "text", placeholder: stringOf(input.placeholder) ?? null };
         case "options": {
             if (!Array.isArray(input.options)) return undefined;
-            const options = input.options.flatMap((value) => {
+            const options = input.options.flatMap((value): HappyCloudOnboardingChatOption[] => {
                 const option = objectOf(value);
                 const id = stringOf(option?.id);
                 const label = stringOf(option?.label);
-                return id === undefined || label === undefined ? [] : [{ id, label }];
+                const image = happyCloudOnboardingChatImageRead(option?.image);
+                return id === undefined || label === undefined
+                    ? []
+                    : [{ id, label, ...(image ? { image } : {}) }];
             });
             const text = objectOf(input.text);
             return {
                 kind: "options",
                 options,
+                ...(input.multiple === true ? { multiple: true as const } : {}),
                 ...(text ? { text: { placeholder: stringOf(text.placeholder) ?? null } } : {}),
             };
         }
@@ -433,16 +561,17 @@ function replied<T>(
     );
 }
 
+/** The host itself refusing the call: this window's mistake, not the network's. */
+const callRefused = (): HappyCloudOnboardingChatReply => ({
+    ok: false,
+    code: "invalid_request",
+    message: t().desktop.cloudChat.sendFailed,
+});
+
 const callSafe = (
     host: HappyCloudOnboardingChatHost,
     call: HappyCloudOnboardingChatCall,
-): Promise<HappyCloudOnboardingChatReply> =>
-    // The host itself refusing the call is this window's mistake, not the network's.
-    host.call(call).catch(() => ({
-        ok: false,
-        code: "invalid_request",
-        message: t().desktop.cloudChat.sendFailed,
-    }));
+): Promise<HappyCloudOnboardingChatReply> => host.call(call).catch(callRefused);
 
 /**
  * `POST /v1/servers {onboarding_chat: true}`: a server with a temporary name
@@ -502,41 +631,39 @@ export async function happyCloudOnboardingChatSend(
     content: HappyCloudOnboardingChatContent,
     after: string | undefined,
 ): Promise<Result<HappyCloudOnboardingChatSent>> {
-    const call = {
-        kind: "message",
-        serverId,
-        replyTo,
-        content,
-        ...(after === undefined ? {} : { after }),
-    } as const;
-    return replied(
-        await callSafe(host, call),
-        t().desktop.cloudChat.answerNotSent,
-        (status, body) => {
-            switch (status) {
-                case 200:
-                    return found(sentParse(body));
-                case 404:
-                    return refusal({
-                        kind: "refused",
-                        message: t().desktop.cloudChat.questionClosed,
-                    });
-                case 422:
-                    return refusal({
-                        kind: "refused",
-                        message: t().desktop.cloudChat.answerRefused,
-                    });
-                case 413:
-                case 429:
-                    return refusal({
-                        kind: "refused",
-                        message: t().desktop.cloudChat.answerTooLong,
-                    });
-                default:
-                    return undefined;
-            }
-        },
-    );
+    const at = after === undefined ? {} : { after };
+    const sent =
+        "optionIds" in content
+            ? host.picks
+                ? host
+                      .picks({ serverId, replyTo, optionIds: content.optionIds, ...at })
+                      .catch(callRefused)
+                : Promise.resolve(callRefused())
+            : callSafe(host, { kind: "message", serverId, replyTo, content, ...at });
+    return replied(await sent, t().desktop.cloudChat.answerNotSent, (status, body) => {
+        switch (status) {
+            case 200:
+                return found(sentParse(body));
+            case 404:
+                return refusal({
+                    kind: "refused",
+                    message: t().desktop.cloudChat.questionClosed,
+                });
+            case 422:
+                return refusal({
+                    kind: "refused",
+                    message: t().desktop.cloudChat.answerRefused,
+                });
+            case 413:
+            case 429:
+                return refusal({
+                    kind: "refused",
+                    message: t().desktop.cloudChat.answerTooLong,
+                });
+            default:
+                return undefined;
+        }
+    });
 }
 
 /** `POST …/onboarding-chat/complete`: the server under its real name, the same when repeated. */

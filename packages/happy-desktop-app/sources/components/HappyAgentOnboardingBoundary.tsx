@@ -23,6 +23,7 @@ import {
     SetupPage,
     WelcomeScreen,
     windowCrossfade,
+    type BrowserContentRenderer,
     type LocalOnboardingView,
 } from "happy-desktop-ui";
 import { happyAgentWelcomeSlides } from "../onboarding/happyAgentWelcomeSlides";
@@ -106,6 +107,8 @@ export function HappyAgentOnboardingBoundary(props: {
     readonly placeholderSeed: string;
     readonly onRetry: () => void;
     readonly onExternalOpen?: (url: string) => void;
+    /** The app's browser, for the sheet a chat message's link or file opens in. */
+    readonly browserContent?: BrowserContentRenderer;
     /** A Happy Cloud server's AI connections, plugins and payments, for its gates. */
     readonly cloudProviders?: () => HappyAgentCloudProvidersStore | undefined;
     readonly plugins?: () => HappyAgentPluginsStore | undefined;
@@ -210,6 +213,7 @@ export function HappyAgentOnboardingBoundary(props: {
                         stepLive,
                         // The server is this window's own: choosing a look keeps it there.
                         { appearance: props.appearance, keep: () => undefined },
+                        props.browserContent,
                     )}
                 />
             </SetupCover>

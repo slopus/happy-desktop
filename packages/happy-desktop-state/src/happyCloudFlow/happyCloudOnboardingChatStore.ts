@@ -57,6 +57,16 @@ export interface HappyCloudOnboardingChatSnapshot {
     /** What is typed into the text field. */
     readonly text: string;
     /**
+     * The options ticked so far of a `multiple` input, in the options' order;
+     * sent together by `optionsSubmit`. Empty for any other input.
+     */
+    readonly picked: readonly string[];
+    /**
+     * The chat's own media as read so far, by SHA-256: each picture a
+     * message or an option names. Absent while it is being read.
+     */
+    readonly media: ReadonlyMap<string, HappyCloudOnboardingChatMediaShown>;
+    /**
      * The person's answer on its way, drawn as theirs until the transcript has
      * it. `key` names its row, which the item it becomes keeps: see `rowKeys`.
      */
@@ -82,6 +92,11 @@ export interface HappyCloudOnboardingChatSnapshot {
     /** The face beside the agent's messages, once a read named one. */
     readonly avatar?: HappyCloudOnboardingChatAvatar;
 }
+
+/** One of the chat's own pictures, as this window has it: read, at an address of its own, or not to be. */
+export type HappyCloudOnboardingChatMediaShown =
+    | { readonly state: "ready"; readonly url: string }
+    | { readonly state: "failed" };
 
 export type HappyCloudOnboardingChatOutput =
     /** Over: the server, under its real name, is connected as any server is. */
@@ -114,6 +129,10 @@ export interface HappyCloudOnboardingChatStore {
     textSubmit(): void;
     /** Answers with an option the agent offers. */
     optionPick(optionId: string): void;
+    /** Ticks an option of a `multiple` input, or takes its tick off. */
+    optionToggle(optionId: string): void;
+    /** Answers a `multiple` input with the options ticked. */
+    optionsSubmit(): void;
     /** Answers the theme picker with one of the looks it offers. */
     themePick(themeId: HappyCloudOnboardingChatThemeId): void;
     /** Completes a completable chat. */
@@ -190,6 +209,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         awaiting: null,
         textOpen: false,
         text: "",
+        picked: [],
+        media: new Map(),
         ...(pending
             ? { pending: { key: pendingKey, replyTo: pending.replyTo, text: pending.text } }
             : {}),
@@ -197,9 +218,44 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         completing: false,
     };
 
+    // The chat's own pictures asked of the host, each once.
+    const mediaAsked = new Set<string>();
     const set = (next: HappyCloudOnboardingChatSnapshot): void => {
         snapshot = next;
         for (const listener of listeners) listener();
+        mediaFollow();
+    };
+    /** Every picture of the chat's own media the transcript or the input names, read while on screen. */
+    const mediaFollow = (): void => {
+        if (!present) return;
+        for (const digest of happyCloudOnboardingChatMediaNamed(snapshot)) {
+            if (mediaAsked.has(digest)) continue;
+            mediaAsked.add(digest);
+            void mediaRead(digest);
+        }
+    };
+    const mediaRead = async (digest: string): Promise<void> => {
+        const bytes = await host.media?.(serverId, digest).catch(() => undefined);
+        const url =
+            bytes && typeof URL.createObjectURL === "function"
+                ? URL.createObjectURL(bytes)
+                : undefined;
+        set({
+            ...snapshot,
+            media: new Map(snapshot.media).set(
+                digest,
+                url === undefined ? { state: "failed" } : { state: "ready", url },
+            ),
+        });
+    };
+    /**
+     * A read as this host can answer it: a host that cannot send several
+     * ticks offers a `multiple` input as plain options, one sent per tap.
+     */
+    const offered = (read: HappyCloudOnboardingChatRead): HappyCloudOnboardingChatRead => {
+        if (host.picks || read.input.kind !== "options" || !read.input.multiple) return read;
+        const { multiple: _multiple, ...input } = read.input;
+        return { ...read, input };
     };
     const over = (): boolean => snapshot.completed !== undefined;
     const untroubled = (): HappyCloudOnboardingChatSnapshot => {
@@ -217,9 +273,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
 
     /** A read's items joined to the transcript, each once, and where the chat stands now. */
     const merge = (
-        read: HappyCloudOnboardingChatRead,
+        answered: HappyCloudOnboardingChatRead,
         extra?: HappyCloudOnboardingChatItem,
     ): HappyCloudOnboardingChatSnapshot => {
+        const read = offered(answered);
         cursor = read.cursor;
         const seen = new Set(snapshot.items.map((item) => item.id));
         const fresh = [...read.items, ...(extra ? [extra] : [])].filter((item) => {
@@ -238,6 +295,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             awaiting: read.awaiting,
             // Nothing more is typed while an answer is on its way.
             textOpen: pending ? false : read.textOpen,
+            // Ticks belong to the question they were made for.
+            picked: read.awaiting === snapshot.awaiting ? snapshot.picked : [],
             ...(read.avatar ? { avatar: read.avatar } : {}),
         };
     };
@@ -252,9 +311,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
      * and what that send comes to is left to the reads.
      */
     const reconciled = (
-        read: HappyCloudOnboardingChatRead,
+        answered: HappyCloudOnboardingChatRead,
         extra?: HappyCloudOnboardingChatItem,
     ): HappyCloudOnboardingChatSnapshot => {
+        const read = offered(answered);
         const next = merge(read, extra);
         const answer = pending;
         if (!answer) return next;
@@ -269,14 +329,11 @@ export function happyCloudOnboardingChatStoreCreate(input: {
                     item.role === "user" &&
                     (item.replyTo === answer.replyTo ||
                         (item.replyTo === null && index >= pendingSince)) &&
-                    ("optionId" in content
-                        ? item.optionId === content.optionId
-                        : item.optionId === null && item.text === content.text),
+                    happyCloudOnboardingChatSays(item, content),
             )
             .at(-1);
         const taken = became !== undefined;
-        const asked =
-            read.awaiting === answer.replyTo || (!("optionId" in content) && read.textOpen);
+        const asked = read.awaiting === answer.replyTo || ("text" in content && read.textOpen);
         if (!taken && asked) return next;
         pendingSet(undefined);
         if (!taken)
@@ -486,6 +543,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         set({
             ...settled(),
             text: "text" in content ? "" : snapshot.text,
+            picked: [],
             pending: { key: pendingKey, replyTo, text },
             input: snapshot.input.kind === "step" ? snapshot.input : { kind: "none" },
             textOpen: false,
@@ -503,7 +561,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         presenceUpdate(next) {
             if (present === next) return;
             present = next;
-            if (present) return go();
+            if (present) {
+                mediaFollow();
+                return go();
+            }
             // Off screen nothing is sent or read; an answer waits in its keeper.
             work?.abort();
             work = undefined;
@@ -530,6 +591,34 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             if (!option || pending || over() || snapshot.awaiting === null) return;
             answer(snapshot.awaiting, { optionId }, option.label);
         },
+        optionToggle(optionId) {
+            const input = snapshot.input;
+            if (snapshot.status !== "waiting" || input.kind !== "options" || !input.multiple)
+                return;
+            if (!input.options.some((option) => option.id === optionId) || pending || over())
+                return;
+            const ticked = snapshot.picked.includes(optionId)
+                ? snapshot.picked.filter((id) => id !== optionId)
+                : [...snapshot.picked, optionId];
+            set({
+                ...snapshot,
+                picked: input.options.flatMap((option) =>
+                    ticked.includes(option.id) ? [option.id] : [],
+                ),
+            });
+        },
+        optionsSubmit() {
+            const input = snapshot.input;
+            if (snapshot.status !== "waiting" || input.kind !== "options" || !input.multiple)
+                return;
+            if (snapshot.picked.length === 0 || pending || over() || snapshot.awaiting === null)
+                return;
+            // The bubble on its way reads as the item the server writes: the labels, in order.
+            const labels = input.options.flatMap((option) =>
+                snapshot.picked.includes(option.id) ? [option.label] : [],
+            );
+            answer(snapshot.awaiting, { optionIds: snapshot.picked }, labels.join(", "));
+        },
         themePick(themeId) {
             if (snapshot.status !== "waiting" || snapshot.input.kind !== "theme") return;
             const theme = snapshot.input.themes.find((theme) => theme.id === themeId);
@@ -554,6 +643,30 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             run(readStep);
         },
     };
+}
+
+/** Whether a person's item is what `content` sent: the same words, the same option, or the same ticks. */
+function happyCloudOnboardingChatSays(
+    item: HappyCloudOnboardingChatItem,
+    content: HappyCloudOnboardingChatContent,
+): boolean {
+    const ids = item.optionIds ?? (item.optionId === null ? [] : [item.optionId]);
+    if ("text" in content) return ids.length === 0 && item.text === content.text;
+    const sent = "optionId" in content ? [content.optionId] : content.optionIds;
+    return ids.length === sent.length && sent.every((id) => ids.includes(id));
+}
+
+/** The chat's own media a snapshot names: its messages' pictures and its options'. */
+function happyCloudOnboardingChatMediaNamed(
+    snapshot: HappyCloudOnboardingChatSnapshot,
+): readonly string[] {
+    const images = [
+        ...snapshot.items.flatMap((item) => item.attachments ?? []),
+        ...(snapshot.input.kind === "options"
+            ? snapshot.input.options.flatMap((option) => (option.image ? [option.image] : []))
+            : []),
+    ];
+    return images.flatMap((image) => ("media" in image ? [image.media] : []));
 }
 
 function sleepFor(ms: number, signal: AbortSignal): Promise<boolean> {

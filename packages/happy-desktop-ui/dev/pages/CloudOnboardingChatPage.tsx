@@ -6,6 +6,7 @@ import type {
 } from "../../src/CloudOnboardingChat";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { videoClipWide } from "./videoClips";
 
 export const componentNumber = "C-405";
 
@@ -52,6 +53,39 @@ const DONE: CloudOnboardingChatMessage = {
     text: "All set. Your server **@acme-robotics** is ready. Press Complete to open it.",
 };
 
+const asset = (name: string) => new URL(`../assets/onboarding-chat/${name}`, import.meta.url).href;
+const WELCOME: CloudOnboardingChatMessage = {
+    id: "a5",
+    role: "agent",
+    text: "Here's what your team's day in Happy looks like, and a quick tour.",
+    attachments: [
+        { kind: "image", image: { url: asset("welcome.webp"), width: 768, height: 512 } },
+        { kind: "video", url: videoClipWide, title: "A quick tour" },
+    ],
+};
+const READING: CloudOnboardingChatMessage = {
+    id: "a6",
+    role: "agent",
+    text: "Two things worth a look before we start:",
+    attachments: [
+        { kind: "link", url: "https://happy.engineering/docs", title: "How Happy works" },
+        { kind: "file", url: "https://happy.engineering/security.pdf", title: "Security overview" },
+    ],
+};
+const FACE: CloudOnboardingChatMessage = {
+    id: "a7",
+    role: "agent",
+    text: "Your Chief of Staff is **Ada**. Pick a face for them:",
+};
+const TERMS: CloudOnboardingChatMessage = {
+    ...DONE,
+    attachments: [{ kind: "link", url: "https://happy.engineering/terms", title: "Terms of use" }],
+};
+const WORK_SEVERAL: CloudOnboardingChatMessage = {
+    ...WORK,
+    text: "Nice to meet *Acme Robotics*. What will your agents work on? Pick all that apply.",
+};
+
 type Chat = Omit<CloudOnboardingChatProps, "appearance">;
 const HANDLERS = {
     onTextChange: noop,
@@ -59,6 +93,8 @@ const HANDLERS = {
     onOptionPick: noop,
     onComplete: noop,
     onRetry: noop,
+    onOptionToggle: noop,
+    onOptionsSubmit: noop,
 } as const;
 
 const SPECIMENS: readonly {
@@ -130,6 +166,91 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "Several options",
+        detail: "multiple · ticks toggle, Continue sends them together; the field still answers in words",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, WORK_SEVERAL],
+            working: false,
+            input: {
+                kind: "options",
+                multiple: true,
+                picked: ["code", "research"],
+                options: [
+                    { id: "code", label: "Code" },
+                    { id: "research", label: "Research" },
+                    { id: "ops", label: "Operations" },
+                    { id: "support", label: "Customer support" },
+                ],
+            },
+            composer: { value: "" },
+        },
+    },
+    {
+        label: "Picture and video",
+        detail: "attachments · drawn by ConversationMedia under the words, each opening full size",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, WELCOME],
+            working: false,
+            input: { kind: "none" },
+            composer: { value: "" },
+        },
+    },
+    {
+        label: "Links",
+        detail: "link and file · a ResultCard row each, opening in a sheet inside the app",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, READING],
+            working: false,
+            input: { kind: "none" },
+            composer: { value: "" },
+        },
+    },
+    {
+        label: "Picture options",
+        detail: "options with pictures · square tiles, the label under each; a plain option as a pill",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, FACE],
+            working: false,
+            input: {
+                kind: "options",
+                options: [
+                    { id: "calm", label: "Calm", image: { url: asset("avatar-calm.webp") } },
+                    { id: "bright", label: "Bright", image: { url: asset("avatar-bright.webp") } },
+                    {
+                        id: "focused",
+                        label: "Focused",
+                        image: { url: asset("avatar-focused.webp") },
+                    },
+                    { id: "again", label: "Try again" },
+                ],
+            },
+            composer: { value: "" },
+        },
+    },
+    {
+        label: "Picture options several",
+        detail: "options with pictures, multiple · a tick in each tile's corner, the ring on the ticked",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, FACE],
+            working: false,
+            input: {
+                kind: "options",
+                multiple: true,
+                picked: ["bright"],
+                options: [
+                    { id: "calm", label: "Calm", image: { url: asset("avatar-calm.webp") } },
+                    { id: "bright", label: "Bright", image: { url: asset("avatar-bright.webp") } },
+                    { id: "focused", label: "Focused", image: {} },
+                ],
+            },
+        },
+    },
+    {
         label: "Input none",
         detail: "waiting with nothing asked · the dock empty, its room kept, so nothing moved",
         chat: {
@@ -145,6 +266,17 @@ const SPECIMENS: readonly {
         chat: {
             ...HANDLERS,
             messages: [HELLO, TEAM, WORK, PICKED, NAME, DONE],
+            working: false,
+            input: { kind: "none" },
+            complete: {},
+        },
+    },
+    {
+        label: "Completable with terms",
+        detail: "completable · the terms of use row under the last words, over Complete",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, WORK, PICKED, NAME, TERMS],
             working: false,
             input: { kind: "none" },
             complete: {},
