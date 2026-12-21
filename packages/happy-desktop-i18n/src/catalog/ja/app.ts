@@ -316,6 +316,7 @@ export default translation<"ja", typeof en>()({
         archiveProject: "プロジェクトをアーカイブ",
         unmuteBot: "ボットのミュートを解除",
         muteBot: "ボットをミュート",
+        openInNewWindow: "新しいウインドウで開く",
         copyLinkTo: select("noun", {
             task: "タスクへのリンクをコピー",
             bot: "ボットへのリンクをコピー",

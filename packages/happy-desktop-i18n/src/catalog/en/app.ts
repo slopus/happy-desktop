@@ -308,6 +308,7 @@ export default source({
         archiveProject: "Archive project",
         unmuteBot: "Unmute bot",
         muteBot: "Mute bot",
+        openInNewWindow: "Open in new window",
         copyLinkTo: select("noun", {
             task: "Copy link to task",
             bot: "Copy link to bot",

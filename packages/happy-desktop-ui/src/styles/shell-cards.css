@@ -115,6 +115,13 @@
     --happy-shell-card-lead: var(--happy-shell-card-gap);
 }
 
+/* Under a window's own title there is no sidebar to stand beside, and the
+   title's band is the gap above. */
+.happy-desktop-app-shell[data-window-title] .happy-desktop-app-shell__workspace {
+    --happy-shell-card-lead: var(--happy-shell-card-gap);
+    margin-top: 0;
+}
+
 /*
  * Whatever the workspace shows is one card: a tabbed pane, Activity,
  * Artifacts, a settings page, a document, an error. The card is the

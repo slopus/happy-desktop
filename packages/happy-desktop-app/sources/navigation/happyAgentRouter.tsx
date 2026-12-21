@@ -16,7 +16,12 @@ import {
     useRouter,
 } from "@tanstack/react-router";
 import { happyAgentHistoryCreate, type HappyAgentRouterHistory } from "./happyAgentHistory";
-import { happyAgentRoutePathParse, type HappyAgentRoute } from "./happyAgentRoute";
+import type { HappyAgentChatWindow } from "./happyAgentChatWindow";
+import {
+    happyAgentRoutePath,
+    happyAgentRoutePathParse,
+    type HappyAgentRoute,
+} from "./happyAgentRoute";
 import {
     happyAgentBesideCreate,
     type HappyAgentBeside,
@@ -180,6 +185,13 @@ export interface HappyAgentRouterContext {
     readonly sidebarAnnouncement?: AppSidebarAnnouncementStore;
     readonly profiler?: AppHappyAgentProfilerStore;
     readonly happyAgents: AppHappyAgentDirectoryStore;
+    /** Present in a window that shows one conversation and nothing else. */
+    readonly chatWindow?: HappyAgentChatWindow;
+    /**
+     * Opens a conversation, by its route path, in a window of its own. Present
+     * only in a shell with such windows, and only in its main window.
+     */
+    readonly chatWindowOpen?: (path: string) => void;
     /** This build's development identity; absent in the packaged product. */
     readonly buildIdentity?: AppBuildIdentity;
     /** What the host knows about this app, for a bug report's context line. */
@@ -1182,7 +1194,17 @@ function HappyAgentWorkspaceLayout() {
     if (!context.happyAgents) return null;
     const view = (
         <AppHappyAgentView
-            onHappyLinkOpen={(url) => happyAgentRouterHappyLinkOpen(router, url)}
+            onHappyLinkOpen={(url) => {
+                if (context.chatWindow?.linkTake(url)) return;
+                happyAgentRouterHappyLinkOpen(router, url);
+            }}
+            {...(context.chatWindow ? { chatWindow: context.chatWindow } : {})}
+            {...(context.chatWindowOpen
+                ? {
+                      onChatWindowOpen: (route: HappyAgentRoute) =>
+                          context.chatWindowOpen?.(happyAgentRoutePath(route)),
+                  }
+                : {})}
             navigationHistory={{
                 canGoBack: steps.startsWith("1"),
                 canGoForward: steps.endsWith("1"),
@@ -1191,18 +1213,25 @@ function HappyAgentWorkspaceLayout() {
             }}
             {...(context.beside
                 ? { pane: "beside" as const }
-                : {
-                      beside: {
-                          focus: beside.focus,
-                          adopt: beside.adopt,
-                          paneOf: (happyAgentId, item) => {
-                              const pane = beside.paneOf(context.happyAgents, happyAgentId, item);
-                              return pane ? (
-                                  <HappyAgentBesideView context={context} key={item} pane={pane} />
-                              ) : undefined;
-                          },
-                      },
-                  })}
+                : // A window of one conversation shows it alone, in a split or not.
+                  context.chatWindow
+                  ? {}
+                  : {
+                        beside: {
+                            focus: beside.focus,
+                            adopt: beside.adopt,
+                            paneOf: (happyAgentId, item) => {
+                                const pane = beside.paneOf(context.happyAgents, happyAgentId, item);
+                                return pane ? (
+                                    <HappyAgentBesideView
+                                        context={context}
+                                        key={item}
+                                        pane={pane}
+                                    />
+                                ) : undefined;
+                            },
+                        },
+                    })}
             workspacePlace={router.history.workspacePlace}
             appearance={context.appearance}
             browserContent={context.browserContent}

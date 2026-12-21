@@ -352,6 +352,7 @@ export default translation<"it", typeof en>()({
         archiveProject: "Archivia progetto",
         unmuteBot: "Riattiva notifiche del bot",
         muteBot: "Silenzia bot",
+        openInNewWindow: "Apri in una nuova finestra",
         copyLinkTo: select("noun", {
             task: "Copia link al task",
             bot: "Copia link al bot",

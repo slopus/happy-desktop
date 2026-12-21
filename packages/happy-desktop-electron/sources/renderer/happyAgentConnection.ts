@@ -126,7 +126,9 @@ const RETRY_MS = 1_000;
 /** Every conversation the sidebar lists is read ahead, so none opens on a loading transcript. */
 const PRELOADED_SESSIONS = Number.POSITIVE_INFINITY;
 
-function workspaceMemoryPersistence(happyAgentId: string): HappyAgentWorkspaceMemoryPersistence {
+export function workspaceMemoryPersistence(
+    happyAgentId: string,
+): HappyAgentWorkspaceMemoryPersistence {
     const key = `${WORKSPACE_MEMORY_PREFIX}${happyAgentId}`;
     return {
         read() {
@@ -626,6 +628,11 @@ export function happyAgentConnectionOpen(input: {
     readonly terminalColorScheme: () => TerminalColorScheme;
     /** Whether the person is at this window, for what it tells the Happy Agent it views. */
     readonly viewersActivity?: HappyAgentViewersActivity;
+    /**
+     * Present in a window that shows one conversation: it keeps its own record
+     * of where the reader was, and reads no other conversation ahead.
+     */
+    readonly workspaceMemory?: HappyAgentWorkspaceMemoryPersistence;
 }): HappyAgentConnectionHandle {
     let disposed = false;
     let session: HappyAgentSession | undefined;
@@ -669,7 +676,7 @@ export function happyAgentConnectionOpen(input: {
             : {}),
         // Read ahead the sessions most likely opened next, so a first open, of a remote's
         // session above all, shows its transcript instead of a loading line.
-        preloadedSessions: PRELOADED_SESSIONS,
+        preloadedSessions: input.workspaceMemory ? 0 : PRELOADED_SESSIONS,
         environment: () =>
             userEnvironmentReportRead({
                 deviceId: desktopDeviceId(),
@@ -933,7 +940,8 @@ export function happyAgentConnectionOpen(input: {
         connection: agentConnection,
         hostServices,
         modelPreferencePersistence: input.modelPreferencePersistence,
-        workspaceMemoryPersistence: workspaceMemoryPersistence(input.happyAgentId),
+        workspaceMemoryPersistence:
+            input.workspaceMemory ?? workspaceMemoryPersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,
         profilePhotoCodec: { open: imageCropOpen },

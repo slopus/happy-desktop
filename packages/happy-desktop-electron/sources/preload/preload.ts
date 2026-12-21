@@ -345,6 +345,14 @@ const bridge: HappyDesktopBridge = {
         };
     },
     mediaPreviewOpen: (url: string) => ipcRenderer.invoke(desktopIpc.mediaPreviewOpen, url),
+    chatWindowOpen: (path: string) => ipcRenderer.invoke(desktopIpc.chatWindowOpen, path),
+    mainWindowOpen: (target) => ipcRenderer.invoke(desktopIpc.mainWindowOpen, target),
+    mainWindowOpenSubscribe(listener: () => void) {
+        const receive = () => listener();
+        ipcRenderer.on(desktopIpc.mainWindowOpenReceived, receive);
+        return () => ipcRenderer.removeListener(desktopIpc.mainWindowOpenReceived, receive);
+    },
+    mainWindowOpenTake: () => ipcRenderer.invoke(desktopIpc.mainWindowOpenTake),
     directoryPick: () => ipcRenderer.invoke(desktopIpc.directoryPick),
     desktopConfigGet: () => ipcRenderer.invoke(desktopIpc.desktopConfigGet),
     desktopConfigWrite: (config) => ipcRenderer.invoke(desktopIpc.desktopConfigWrite, config),

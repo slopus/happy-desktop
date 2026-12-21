@@ -321,6 +321,7 @@ export default translation<"de", typeof en>()({
         archiveProject: "Projekt archivieren",
         unmuteBot: "Stummschaltung aufheben",
         muteBot: "Bot stummschalten",
+        openInNewWindow: "In neuem Fenster öffnen",
         copyLinkTo: select("noun", {
             task: "Link zur Aufgabe kopieren",
             bot: "Link zum Bot kopieren",

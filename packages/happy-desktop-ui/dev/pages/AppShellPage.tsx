@@ -269,6 +269,19 @@ export function AppShellPage() {
                     </AppShell>,
                 )}
             </Specimen>
+
+            <Specimen
+                detail="A window that shows one thing and has no sidebar names it in a band over the workspace, level with the native controls. The name is centred in the window and truncates before it reaches them."
+                label="A window that names itself"
+                number="12"
+                stage="chrome"
+            >
+                {window1024(
+                    <AppShell windowTitle="Release checklist">
+                        <Slot label="children" note="the only card" />
+                    </AppShell>,
+                )}
+            </Specimen>
         </ComponentPage>
     );
 }

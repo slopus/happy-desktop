@@ -76,6 +76,7 @@ import {
     desktopMacosTrafficLightPosition,
     happyArtifactPartition,
     happyHtmlPreviewPartition,
+    chatWindowView,
     mediaPreviewArgument,
     liveWindowArgument,
     mediaPreviewView,
@@ -92,6 +93,7 @@ import {
     type DesktopDebugSnapshot,
     type DesktopGuestKeyEvent,
     type DesktopMediaPreview,
+    type DesktopMainWindowTarget,
     type DesktopNavigationStep,
     type DesktopPreviewNavigation,
     type DesktopPreviewNavigationStep,
@@ -113,6 +115,12 @@ import {
     mediaPreviewResolve,
     mediaPreviewTitle,
 } from "./mediaPreviewWindow";
+import {
+    chatWindowBounds,
+    chatWindowResolve,
+    mainWindowTargetRead,
+    type ChatWindowSubject,
+} from "./chatWindow";
 import { localHappyAgentConnectorCreate, localRuntimeProbe } from "./localHappyAgent";
 import { LocalOnboarding } from "./localOnboarding";
 import { WindowsSandbox } from "./windowsSandbox";
@@ -476,6 +484,8 @@ let desktopDebugController: DesktopDebugController | undefined;
 let desktopDebugDaemonAttemptedConnectionId: number | undefined;
 let desktopProfilerController: DesktopProfilerController;
 let desktopWindowStateStore: DesktopWindowStateStore;
+/** Where chat windows are left, one place for all of them. */
+let chatWindowStateStore: DesktopWindowStateStore;
 let onboarding: LocalOnboarding;
 let quitting = false;
 let desktopUpdater: DesktopUpdater | undefined;
@@ -619,9 +629,7 @@ supervisorHost.subscribe(() => {
     window.webContents.send(desktopIpc.happyCloudSupervisorChanged, supervisorHost.get());
 });
 serverSessions.subscribe(() => {
-    const window = windowLifecycle.get();
-    if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
-    window.webContents.send(desktopIpc.serverSessionsChanged);
+    for (const window of appWindows()) window.webContents.send(desktopIpc.serverSessionsChanged);
 });
 /**
  * `happy://` links the system opened Happy with, oldest first, held until the
@@ -772,6 +780,19 @@ async function callMicrophoneSystemAccess(): Promise<DesktopCallMicrophoneAccess
  */
 let mediaPreviewWindow: BrowserWindow | undefined;
 let mediaPreviewSubject: DesktopMediaPreview | undefined;
+/** The windows each showing one conversation, by the conversation (chatWindow.ts). */
+const chatWindows = new Map<string, BrowserWindow>();
+/** What chat windows left for the main window to open, oldest first. */
+const mainWindowTargets: DesktopMainWindowTarget[] = [];
+const MAIN_WINDOW_TARGETS_MAX = 16;
+
+/** Every live window that shows the app: the main one, then each chat window. */
+function appWindows(): BrowserWindow[] {
+    const main = windowLifecycle.get();
+    return [...(main ? [main] : []), ...chatWindows.values()].filter(
+        (window) => !window.isDestroyed() && !window.webContents.isDestroyed(),
+    );
+}
 function desktopDebugPublish(snapshot: DesktopDebugSnapshot): void {
     const window = windowLifecycle.get();
     if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
@@ -782,6 +803,16 @@ function desktopDaemonSenderRequire(sender: WebContents): void {
     const presenting = windowLifecycle.get();
     if (!presenting || presenting.webContents !== sender)
         throw new Error("This window cannot control Happy Agent.");
+}
+
+/**
+ * For what a conversation itself needs, in the main window or in one of its
+ * own: browser tabs beside it, pasted pictures, links out, the servers it is
+ * signed in to. Everything about the app itself stays the main window's.
+ */
+function desktopWindowSenderRequire(sender: WebContents): void {
+    if (!appWindows().some((window) => window.webContents === sender))
+        throw new Error("This window is not showing Happy.");
 }
 
 /**
@@ -968,11 +999,8 @@ async function browserProxyApply(request: DesktopBrowserProfileRequest): Promise
         await browserSessionConfigure(browserSession);
         let candidate: HappyAgentBrowser | undefined;
         try {
-            const windowSend = (send: (window: BrowserWindow) => void) => {
-                const window = windowLifecycle.get();
-                if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
-                send(window);
-            };
+            const windowSend = (send: (window: BrowserWindow) => void) =>
+                appWindows().forEach(send);
             candidate = await HappyAgentBrowser.create(browserSession, network, runtime, {
                 networkMissing: () =>
                     windowSend((window) =>
@@ -1562,22 +1590,69 @@ function windowTitleHold(window: BrowserWindow): void {
     hold();
 }
 
-function windowGeometryRemember(window: BrowserWindow): void {
+function windowGeometryRemember(window: BrowserWindow, store: DesktopWindowStateStore): void {
     const remember = () => {
-        if (!window.isDestroyed()) desktopWindowStateStore.remember(window.getNormalBounds());
+        if (!window.isDestroyed()) store.remember(window.getNormalBounds());
     };
     window.on("move", remember);
     window.on("resize", remember);
     remember();
 }
 
-function localWindowCreate(bounds?: DesktopWindowBounds) {
+/**
+ * Follows the main window's document for what belongs to whoever presents
+ * Happy: first-run setup, the profiler, and the Dock's mark.
+ */
+function windowPresentationFollow(window: BrowserWindow): void {
+    const ownerId = window.webContents.id;
+    // A document is not a window. The same `webContents` survives a reload and a
+    // main-frame navigation, so setup's idea of who it is working for advances
+    // with the document rather than with the window: work started by the page
+    // that was here a moment ago is not owed to the page that replaced it.
+    window.webContents.on("did-start-navigation", (details) => {
+        if (!details.isMainFrame) return;
+        if (!details.isSameDocument) desktopProfilerController?.navigationStarted();
+        presentationAdvance();
+    });
+    presentationAdvance();
+    const cleanup = () => {
+        presentationAdvance();
+        desktopProfilerController?.refresh();
+        // The mark on the Dock belongs to the window that reported it. This one
+        // is going away — reloaded, gone, or replaced — so it takes its own mark
+        // with it, unless another window is already presenting and has set its
+        // own; wiping that would leave the icon lying about the live window.
+        const presenting = windowLifecycle.get();
+        if (!presenting || presenting.webContents.id === ownerId) dockBadgeClear();
+    };
+    window.webContents.on("render-process-gone", cleanup);
+    window.webContents.on("destroyed", cleanup);
+    window.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
+        if (isMainFrame && !isInPlace) cleanup();
+    });
+}
+
+/** The app's own address `base`, asked to show one conversation alone. */
+function chatWindowAddress(base: string, chat: ChatWindowSubject): string {
+    const url = new URL(base);
+    url.searchParams.set(chatWindowView.key, chatWindowView.value);
+    url.searchParams.set(chatWindowView.path, chat.path);
+    return url.toString();
+}
+
+/**
+ * A window showing the app: the main one, or with `chat` one that shows a
+ * single conversation. Both are the same document under the same rules; the
+ * chat is only part of the address, which the renderer reads.
+ */
+function localWindowCreate(bounds?: DesktopWindowBounds, chat?: ChatWindowSubject) {
     const hostedOrigin =
         desktopFlavor.kind === "local-web" ? desktopFlavor.rendererOrigin : undefined;
     const developmentUrl = hostedOrigin ? undefined : process.env.VITE_DEV_SERVER_URL;
     const rendererPath = join(dirname, "renderer", "index.html");
     const hostedUrl = hostedOrigin ? `${hostedOrigin}/?desktop=1&mode=local` : undefined;
-    const rendererUrl = hostedUrl ?? developmentUrl ?? pathToFileURL(rendererPath).toString();
+    const appUrl = hostedUrl ?? developmentUrl ?? pathToFileURL(rendererPath).toString();
+    const rendererUrl = chat ? chatWindowAddress(appUrl, chat) : appUrl;
     const liveWindowId = randomUUID();
     const window = new BrowserWindow({
         ...windowOptions(bounds, {
@@ -1654,8 +1729,9 @@ function localWindowCreate(bounds?: DesktopWindowBounds) {
         );
         window.webContents.on("responsive", () => desktopDebugLog("renderer responsive again"));
     }
-    windowTitleHold(window);
-    windowGeometryRemember(window);
+    // A chat window wears its page's title, which is the conversation's name.
+    if (!chat) windowTitleHold(window);
+    windowGeometryRemember(window, chat ? chatWindowStateStore : desktopWindowStateStore);
     // Where a plain click on a web link goes is the reader's choice, read here
     // because this is the one door every such click passes through — a message,
     // a sidebar link, an MCP app asking for one. A link's own menu bypasses it
@@ -1683,29 +1759,7 @@ function localWindowCreate(bounds?: DesktopWindowBounds) {
     };
     window.webContents.on("will-navigate", preventUntrustedNavigation);
     window.webContents.on("will-redirect", preventUntrustedNavigation);
-    const ownerId = window.webContents.id;
-    // A document is not a window. The same `webContents` survives a reload and a
-    // main-frame navigation, so setup's idea of who it is working for advances
-    // with the document rather than with the window: work started by the page
-    // that was here a moment ago is not owed to the page that replaced it.
-    window.webContents.on("did-start-navigation", (details) => {
-        if (!details.isMainFrame) return;
-        if (!details.isSameDocument) desktopProfilerController?.navigationStarted();
-        presentationAdvance();
-    });
-    presentationAdvance();
-    const cleanup = () => {
-        presentationAdvance();
-        desktopProfilerController?.refresh();
-        // The mark on the Dock belongs to the window that reported it. This one
-        // is going away — reloaded, gone, or replaced — so it takes its own mark
-        // with it, unless another window is already presenting and has set its
-        // own; wiping that would leave the icon lying about the live window.
-        const presenting = windowLifecycle.get();
-        if (!presenting || presenting.webContents.id === ownerId) dockBadgeClear();
-    };
-    window.webContents.on("render-process-gone", cleanup);
-    window.webContents.on("destroyed", cleanup);
+    if (!chat) windowPresentationFollow(window);
     // macOS full screen hides the traffic lights without changing anything the
     // renderer can query, so the window tells it directly and the shell drops the
     // lane it reserves for them.
@@ -1736,16 +1790,12 @@ function localWindowCreate(bounds?: DesktopWindowBounds) {
         if (direction === "right") navigationStepPublish("back");
         if (direction === "left") navigationStepPublish("forward");
     });
-    window.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
-        if (isMainFrame && !isInPlace) cleanup();
-    });
     return {
         load: () => {
-            const load = hostedUrl
-                ? window.loadURL(hostedUrl)
-                : developmentUrl
-                  ? window.loadURL(developmentUrl)
-                  : window.loadFile(rendererPath);
+            const load =
+                hostedUrl || developmentUrl || chat
+                    ? window.loadURL(rendererUrl)
+                    : window.loadFile(rendererPath);
             return load.catch((error) => {
                 desktopDebugError("renderer load promise rejected", error);
                 throw error;
@@ -1915,6 +1965,44 @@ function mediaPreviewRevalidate(): void {
     mediaPreviewSubject = undefined;
     mediaPreviewWindow = undefined;
     window.destroy();
+}
+
+function windowRaise(window: BrowserWindow): void {
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+}
+
+/** Raises the window a conversation already has, or opens one onto it. */
+function chatWindowShow(chat: ChatWindowSubject): void {
+    const existing = chatWindows.get(chat.key);
+    if (existing && !existing.isDestroyed()) {
+        windowRaise(existing);
+        return;
+    }
+    const main = windowLifecycle.get();
+    const { load, window } = localWindowCreate(
+        chatWindowBounds(
+            chatWindowStateStore.restore(screen.getAllDisplays(), screen.getPrimaryDisplay()),
+            main ? screen.getDisplayMatching(main.getBounds()) : screen.getPrimaryDisplay(),
+            [...chatWindows.values()]
+                .filter((other) => !other.isDestroyed())
+                .map((other) => other.getNormalBounds()),
+        ),
+        chat,
+    );
+    chatWindows.set(chat.key, window);
+    window.once("ready-to-show", () => window.show());
+    window.on("closed", () => {
+        if (chatWindows.get(chat.key) === window) chatWindows.delete(chat.key);
+    });
+    // One whose page never came, or died, is retired, so asking again opens a
+    // live one instead of raising a blank frame.
+    const failed = () => {
+        if (!window.isDestroyed()) window.destroy();
+    };
+    window.webContents.on("render-process-gone", failed);
+    void load().catch(failed);
 }
 
 function windowSynchronize(snapshot: ReturnType<DesktopRuntime["get"]>): BrowserWindow {
@@ -2193,6 +2281,9 @@ void app
         desktopWindowStateStore = await DesktopWindowStateStore.create(
             join(desktopRoot, "window-state.json"),
         );
+        chatWindowStateStore = await DesktopWindowStateStore.create(
+            join(desktopRoot, "chat-window-state.json"),
+        );
         desktopConfigStore = await DesktopConfigStore.create(desktopConfigPath(), (message) =>
             desktopDebugError(message),
         );
@@ -2380,10 +2471,17 @@ void app
                 browserProxyConnectionId = connectionId;
             }
             mediaPreviewRevalidate();
+            for (const chat of chatWindows.values())
+                if (!chat.isDestroyed()) chat.webContents.send(desktopIpc.runtimeChanged, snapshot);
             const previous = windowLifecycle.get();
-            const window = windowSynchronize(snapshot);
+            // A main window closed beside open chats stays closed until it is asked for.
+            const window =
+                previous === undefined && chatWindows.size > 0
+                    ? undefined
+                    : windowSynchronize(snapshot);
             applicationMenuInstall(snapshot);
             if (
+                window !== undefined &&
                 window === previous &&
                 (desktopFlavor.kind === "local-web" ||
                     desktopWindowTarget(snapshot).kind === "local")
@@ -2533,7 +2631,7 @@ void app
             });
             const youtubeEmbedHost = youtubeEmbedHostCreate();
             ipcMain.handle(desktopIpc.happyCloudYoutubeEmbedOrigin, (event) => {
-                desktopDaemonSenderRequire(event.sender);
+                desktopWindowSenderRequire(event.sender);
                 return youtubeEmbedHost.origin();
             });
             ipcMain.handle(desktopIpc.happyCloudAvailability, (event, value: unknown) => {
@@ -2785,7 +2883,7 @@ void app
             });
         }
         ipcMain.handle(desktopIpc.serverSessionsGet, (event) => {
-            desktopDaemonSenderRequire(event.sender);
+            desktopWindowSenderRequire(event.sender);
             return serverSessions.get();
         });
         ipcMain.handle(desktopIpc.happyLinkExternalTake, (event) => {
@@ -2797,11 +2895,11 @@ void app
             return cloudAuthCallbacks.length > 0;
         });
         ipcMain.handle(desktopIpc.cloudAuthConfigurationGet, (event) => {
-            desktopDaemonSenderRequire(event.sender);
+            desktopWindowSenderRequire(event.sender);
             return cloudAuthConfiguration;
         });
         ipcMain.handle(desktopIpc.cloudAuthOpen, (event, candidate: unknown) => {
-            desktopDaemonSenderRequire(event.sender);
+            desktopWindowSenderRequire(event.sender);
             if (typeof candidate !== "string")
                 throw new Error("Happy Agent returned an invalid Cloud authorization URL.");
             const url = new URL(candidate);
@@ -2914,7 +3012,7 @@ void app
             if (message) desktopProfilerController.reactMessage(message);
         });
         ipcMain.handle(desktopIpc.browserNetworkResolve, (event, target: unknown) => {
-            desktopDaemonSenderRequire(event.sender);
+            desktopWindowSenderRequire(event.sender);
             if (event.senderFrame !== event.sender.mainFrame)
                 throw new Error("Only Happy can open a browser tab.");
             return runtime.browserNetworkResolve(
@@ -2923,19 +3021,19 @@ void app
             );
         });
         ipcMain.handle(desktopIpc.browserNetworkProfileOpen, (event, network: unknown) => {
-            desktopDaemonSenderRequire(event.sender);
+            desktopWindowSenderRequire(event.sender);
             if (event.senderFrame !== event.sender.mainFrame)
                 throw new Error("Only Happy can configure a browser profile.");
             return browserProxyApply(desktopBrowserProfileRequestValidate(network));
         });
         ipcMain.handle(desktopIpc.browserPreviewProfileOpen, (event, preview: unknown) => {
-            desktopDaemonSenderRequire(event.sender);
+            desktopWindowSenderRequire(event.sender);
             if (event.senderFrame !== event.sender.mainFrame)
                 throw new Error("Only Happy can configure a browser profile.");
             return browserPreviewProfileOpen(desktopBrowserPreviewRequestValidate(preview));
         });
         ipcMain.handle(desktopIpc.browserLocalProfileOpen, (event) => {
-            desktopDaemonSenderRequire(event.sender);
+            desktopWindowSenderRequire(event.sender);
             if (event.senderFrame !== event.sender.mainFrame)
                 throw new Error("Only Happy can configure a browser profile.");
             return browserLocalProfileOpen();
@@ -2949,7 +3047,7 @@ void app
         ipcMain.handle(
             desktopIpc.guestFitMeasure,
             async (event, guestId: unknown, previous: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
+                desktopWindowSenderRequire(event.sender);
                 if (
                     event.senderFrame !== event.sender.mainFrame ||
                     !Number.isSafeInteger(guestId) ||
@@ -2973,7 +3071,7 @@ void app
         ipcMain.handle(
             desktopIpc.browserNetworkCommand,
             (event, partition: unknown, guestId: unknown, rawCommand: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
+                desktopWindowSenderRequire(event.sender);
                 if (
                     event.senderFrame !== event.sender.mainFrame ||
                     typeof partition !== "string" ||
@@ -2994,7 +3092,7 @@ void app
             },
         );
         ipcMain.handle(desktopIpc.clipboardImagesRead, (event) => {
-            desktopDaemonSenderRequire(event.sender);
+            desktopWindowSenderRequire(event.sender);
             return clipboardImagesRead();
         });
         ipcMain.handle(desktopIpc.applicationMenuOpen, () => {
@@ -3046,12 +3144,10 @@ void app
             }
         });
         ipcMain.handle(desktopIpc.mediaPreviewOpen, (event, raw: unknown) => {
-            // Only the window this shell is presenting opens a preview window, so
+            // Only a window this shell is presenting opens a preview window, so
             // a superseded renderer still shutting down cannot put one on screen
             // after the window that asked for it is gone.
-            const presenting = windowLifecycle.get();
-            if (!presenting || presenting.webContents !== event.sender)
-                throw new Error("This window cannot open a preview window.");
+            desktopWindowSenderRequire(event.sender);
             // The renderer names the file; this process decides whether that
             // name is one of its own Happy Agent's, so a window is never opened onto an
             // address this build is not already serving.
@@ -3070,6 +3166,32 @@ void app
         ipcMain.handle(desktopIpc.mediaPreviewClose, (event) => {
             const window = BrowserWindow.fromWebContents(event.sender);
             if (window && window === mediaPreviewWindow) window.close();
+        });
+        ipcMain.handle(desktopIpc.chatWindowOpen, (event, raw: unknown) => {
+            desktopWindowSenderRequire(event.sender);
+            const chat = chatWindowResolve(raw);
+            if (!chat) throw new Error("That is not a conversation Happy can open in a window.");
+            chatWindowShow(chat);
+        });
+        // A link in a chat window that leads anywhere else opens in the main
+        // window, made again if it was closed: its page takes what waits here.
+        ipcMain.handle(desktopIpc.mainWindowOpen, (event, raw: unknown) => {
+            desktopWindowSenderRequire(event.sender);
+            const target = mainWindowTargetRead(raw);
+            if (!target) throw new Error("Happy was asked to open an invalid place.");
+            mainWindowTargets.push(target);
+            if (mainWindowTargets.length > MAIN_WINDOW_TARGETS_MAX) mainWindowTargets.shift();
+            const main = windowLifecycle.get();
+            if (!main) {
+                windowSynchronize(runtime.get());
+                return;
+            }
+            main.webContents.send(desktopIpc.mainWindowOpenReceived);
+            windowRaise(main);
+        });
+        ipcMain.handle(desktopIpc.mainWindowOpenTake, (event) => {
+            desktopDaemonSenderRequire(event.sender);
+            return mainWindowTargets.shift();
         });
         ipcMain.handle(desktopIpc.directoryPick, async (event) => {
             const owner = BrowserWindow.fromWebContents(event.sender);
@@ -3171,7 +3293,11 @@ app.on("second-instance", (_event, argv, _directory, launch) => {
     // the instance lock and forwards its arguments here.
     systemUrlFromArguments(argv);
     const window = windowLifecycle.get();
-    if (!window) return;
+    if (!window) {
+        // Only chat windows are open: asking for Happy brings the main one back.
+        if (chatWindows.size > 0) windowSynchronize(runtime.get());
+        return;
+    }
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();
@@ -3185,6 +3311,7 @@ app.on("before-quit", (event) => {
     void Promise.all([
         runtime.close(),
         desktopWindowStateStore?.flush(),
+        chatWindowStateStore?.flush(),
         desktopConfigStore?.flush(),
         desktopProfilerController?.close(),
         // Closing a bridge's WebSocket is what detaches its device and stops its listener.
