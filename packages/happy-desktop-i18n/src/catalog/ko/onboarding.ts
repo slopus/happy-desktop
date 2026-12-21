@@ -599,6 +599,7 @@ export default translation<"ko", typeof en>()({
         serverNeedsOnboarding: "설정이 필요합니다",
         openNamed: "{server} 열기",
         joinNamed: "{server} 참여",
+        continueNamed: "{server} 설정 계속하기",
         join: "참여",
         createOwn: "직접 만들기",
         setAvatar: "서버 아바타 설정",

@@ -619,6 +619,7 @@ export default translation<"ca", typeof en>()({
         serverNeedsOnboarding: "Cal completar la configuració",
         openNamed: "Obre {server}",
         joinNamed: "Uneix-te a {server}",
+        continueNamed: "Continua configurant {server}",
         join: "Uneix-t'hi",
         createOwn: "Crea'n un de propi",
         setAvatar: "Defineix l'avatar del servidor",

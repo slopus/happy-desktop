@@ -582,6 +582,7 @@ export default translation<"zh-Hant", typeof en>()({
         serverNeedsOnboarding: "需要完成設定",
         openNamed: "開啟 {server}",
         joinNamed: "加入 {server}",
+        continueNamed: "繼續設定 {server}",
         join: "加入",
         createOwn: "建立你自己的伺服器",
         setAvatar: "設定伺服器頭像",

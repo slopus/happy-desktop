@@ -629,6 +629,7 @@ export default translation<"de", typeof en>()({
         serverNeedsOnboarding: "Einrichtung ausstehend",
         openNamed: "{server} öffnen",
         joinNamed: "{server} beitreten",
+        continueNamed: "{server} weiter einrichten",
         join: "Beitreten",
         createOwn: "Eigenen erstellen",
         setAvatar: "Server-Avatar festlegen",
