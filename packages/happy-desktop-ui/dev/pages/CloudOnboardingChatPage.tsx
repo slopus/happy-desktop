@@ -6,7 +6,6 @@ import type {
 } from "../../src/CloudOnboardingChat";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
-import { videoClipWide } from "./videoClips";
 
 export const componentNumber = "C-405";
 
@@ -60,8 +59,14 @@ const WELCOME: CloudOnboardingChatMessage = {
     text: "Here's what your team's day in Happy looks like, and a quick tour.",
     attachments: [
         { kind: "image", image: { url: asset("welcome.webp"), width: 768, height: 512 } },
-        { kind: "video", url: videoClipWide, title: "A quick tour" },
+        { kind: "video", url: asset("tour.webm"), title: "A quick tour" },
     ],
+};
+const TOUR: CloudOnboardingChatMessage = {
+    id: "a8",
+    role: "agent",
+    text: "Here's a quick tour of your team's day in Happy.",
+    attachments: [{ kind: "video", url: asset("tour.webm"), title: "A quick tour" }],
 };
 const READING: CloudOnboardingChatMessage = {
     id: "a6",
@@ -187,8 +192,19 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "Video only",
+        detail: "one recording · the message's full width, as a message's photos take it; opens full size",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, TEAM, TOUR],
+            working: false,
+            input: { kind: "none" },
+            composer: { value: "" },
+        },
+    },
+    {
         label: "Picture and video",
-        detail: "attachments · drawn by ConversationMedia under the words, each opening full size",
+        detail: "attachments · drawn by ConversationMedia under the words, sharing the message's width, each opening full size",
         chat: {
             ...HANDLERS,
             messages: [HELLO, TEAM, WELCOME],

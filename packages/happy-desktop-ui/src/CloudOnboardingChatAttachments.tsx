@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ConversationMediaItem } from "happy-desktop-state";
 import { ConversationMedia } from "./ConversationMedia";
 import { ConversationMediaLightbox } from "./ConversationMediaLightbox";
+import { MESSAGE_MEDIA_LIMITS, MESSAGE_MEDIA_MAX_WIDTH } from "./mediaLayout";
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
 import { Icon } from "./Icon";
 import { ResultCard } from "./ResultCard";
@@ -85,8 +86,11 @@ export interface CloudOnboardingChatAttachmentsProps {
 /**
  * C-412 CloudOnboardingChatAttachments — what an agent message of the
  * onboarding chat shows under its words, in the agent's run. Pictures and
- * recordings come first, drawn by `ConversationMedia` exactly as every other
- * chat draws them, and open full size in `ConversationMediaLightbox`. Links
+ * recordings come first, drawn by `ConversationMedia` at the size a message's
+ * photos take in every other chat (`MESSAGE_MEDIA_LIMITS`, up to
+ * `MESSAGE_MEDIA_MAX_WIDTH`): one alone takes the message's width, several
+ * share it. Each opens full size in `ConversationMediaLightbox`, whose player
+ * goes full screen. Links
  * and files follow, each a `ResultCard` row naming its title (else its
  * host) over its host, which opens it as any other link in the app opens:
  * in the system's browser. A picture still being read is left out until it
@@ -108,7 +112,14 @@ export function CloudOnboardingChatAttachments(props: CloudOnboardingChatAttachm
             className="happy-cloud-chat-attachments"
             data-happy-desktop-ui="cloud-chat-attachments"
         >
-            {media.length > 0 ? <ConversationMedia items={media} onItemOpen={setOpened} /> : null}
+            {media.length > 0 ? (
+                <ConversationMedia
+                    items={media}
+                    limits={MESSAGE_MEDIA_LIMITS}
+                    maxWidth={MESSAGE_MEDIA_MAX_WIDTH}
+                    onItemOpen={setOpened}
+                />
+            ) : null}
             {rows.map((row, index) => {
                 const host = hostOf(row.url);
                 const title = row.title ?? (row.kind === "file" ? fileNameOf(row.url) : host);

@@ -12,6 +12,7 @@ import { artifactSizeText } from "./pages/artifacts/artifactPresentation";
 import {
     conversationMediaPlan,
     mediaFlowPointSize,
+    type MediaFlowLimits,
     MEDIA_MODEL_TILE_HEIGHT,
     MEDIA_MODEL_TILE_MAX_WIDTH,
 } from "./mediaLayout";
@@ -229,6 +230,14 @@ export type ConversationMediaProps = {
     /** How the producer asked the items to be arranged; absent, justified rows. */
     layout?: ConversationMediaLayout;
     /**
+     * The bounds its pictures and recordings are drawn within, and the widest
+     * their flow grows, where they sit in a message rather than under a tool
+     * call: `MESSAGE_MEDIA_LIMITS` within `MESSAGE_MEDIA_MAX_WIDTH`. Absent, a
+     * tool call's, at the full measure.
+     */
+    limits?: MediaFlowLimits;
+    maxWidth?: number;
+    /**
      * Opens one item by its position in `items`: a picture full size, a
      * recording or a file in its preview.
      */
@@ -421,6 +430,7 @@ export function ConversationMedia(props: ConversationMediaProps) {
     const plan = conversationMediaPlan(
         visuals.map(({ item }) => item),
         layout,
+        props.limits,
     );
     return (
         <div
@@ -435,6 +445,7 @@ export function ConversationMedia(props: ConversationMediaProps) {
                     data-testid={
                         props["data-testid"] ? `${props["data-testid"]}-images` : undefined
                     }
+                    {...(props.maxWidth === undefined ? {} : { maxWidth: props.maxWidth })}
                     plan={plan}
                     renderTile={(position, style) => {
                         const index = visuals[position]!.index;
