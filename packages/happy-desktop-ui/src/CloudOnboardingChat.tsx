@@ -386,8 +386,13 @@ function Glide(props: {
 
 /** How long the transcript's own scroll to what came takes. */
 const SCROLL_MS = 420;
-/** Where a new batch of the agent's messages comes to rest: its first message's top, this far down what shows. */
-const BATCH_AT = 0.3;
+/**
+ * Where the conversation comes to rest: its end, the lane under the agent's
+ * last words, this far down what shows, a little under its middle. The
+ * stage's room beneath (`.happy-cloud-chat__stage`) is exactly what puts the
+ * end there at the foot of the scroll, so the transcript scrolls no further.
+ */
+const END_AT = 0.6;
 /**
  * The dock's room at the foot of what shows: 16px over the field, the
  * field's 44px, 40px under it (`.happy-cloud-chat__dock` and the fade over
@@ -400,6 +405,8 @@ const scrollEase = (t: number): number => 1 - (1 - t) ** 3;
 
 /** The transcript's scroll under way, by scrollport. */
 const scrolling = new WeakMap<HTMLElement, { frame: number }>();
+/** Scrollports the person has scrolled since the transcript's own last glide. */
+const personScrolled = new WeakSet<HTMLElement>();
 
 /** How tall what shows of the transcript is: the window less the dock's lift and its room. */
 function transcriptShown(scroll: HTMLElement): number {
@@ -414,10 +421,17 @@ function transcriptTop(scroll: HTMLElement, element: Element): number {
     );
 }
 
+/** Where the conversation ends, in the transcript's own coordinates: the lane's foot. */
+function transcriptEnd(scroll: HTMLElement): number {
+    const lane = scroll.querySelector(".happy-cloud-chat__lane");
+    return lane ? transcriptTop(scroll, lane) + lane.getBoundingClientRect().height : 0;
+}
+
 /**
- * The room under the transcript: never less than any extent it has shown,
- * so it only ever grows, and nothing that goes from under what shows pulls
- * the transcript down.
+ * The room under the transcript: never less than what shows now, so nothing
+ * that goes from under what shows pulls the transcript down. Raised as the
+ * chat moves on its own; set to what shows where the person scrolls
+ * (`floorKeep`).
  */
 function floorRaise(scroll: HTMLElement, bottom: number): void {
     const stage = scroll.firstElementChild as HTMLElement | null;
@@ -425,6 +439,13 @@ function floorRaise(scroll: HTMLElement, bottom: number): void {
     const floor = parseFloat(stage.style.getPropertyValue("--happy-cloud-chat-floor")) || 0;
     if (bottom > floor + 0.5)
         stage.style.setProperty("--happy-cloud-chat-floor", `${String(Math.ceil(bottom))}px`);
+}
+
+function floorKeep(scroll: HTMLElement): void {
+    const stage = scroll.firstElementChild as HTMLElement | null;
+    if (!stage) return;
+    const bottom = Math.ceil(scroll.scrollTop + scroll.clientHeight);
+    stage.style.setProperty("--happy-cloud-chat-floor", `${String(bottom)}px`);
 }
 
 function scrollStop(scroll: HTMLElement): void {
@@ -445,11 +466,15 @@ function scrollStop(scroll: HTMLElement): void {
  */
 function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): void {
     scrollStop(scroll);
+    personScrolled.delete(scroll);
     const from = scroll.scrollTop;
+    // Only ever further on, within one glide too: a lane closing as the
+    // person answers would otherwise draw the end back up.
+    let reach = from;
     const target = (): number => {
-        const to = Math.max(from, place());
-        floorRaise(scroll, to + scroll.clientHeight);
-        return to;
+        reach = Math.max(reach, place());
+        floorRaise(scroll, reach + scroll.clientHeight);
+        return reach;
     };
     if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
         if (place() > from + 0.5) scroll.scrollTop = target();
@@ -475,8 +500,17 @@ function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): v
  * short, and every extent it shows is kept as room beneath.
  */
 function scrollAttach(scroll: HTMLElement): () => void {
-    const stop = () => scrollStop(scroll);
-    const kept = () => floorRaise(scroll, scroll.scrollTop + scroll.clientHeight);
+    const stop = () => {
+        scrollStop(scroll);
+        personScrolled.add(scroll);
+    };
+    // The room only grows while the chat moves on its own, so nothing that
+    // goes pulls the transcript back; where the person scrolls, it is what
+    // shows and no more, so there is no empty room to scroll into.
+    const kept = () =>
+        personScrolled.has(scroll)
+            ? floorKeep(scroll)
+            : floorRaise(scroll, scroll.scrollTop + scroll.clientHeight);
     scroll.addEventListener("wheel", stop, { passive: true });
     scroll.addEventListener("touchstart", stop, { passive: true });
     scroll.addEventListener("pointerdown", stop);
@@ -577,10 +611,11 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
  * Where it sits: the dock's foot is one line of the window for the whole
  * chat, lifted off the window's foot by half of whatever the window has over
  * 640px, and the transcript scrolls above it, fading out over it rather than
- * cut off. A new batch of the agent's messages comes to rest with its first
- * message's top 30% down what shows, the transcript scrolling there in one
- * glide; room is added beneath where it is too short to, and room once added
- * is never taken away, so nothing is ever pulled back.
+ * cut off. The conversation comes to rest with its end, the lane under the
+ * agent's last words, 60% down what shows, a little under its middle, the
+ * transcript scrolling there in one glide. The room beneath is exactly
+ * what lets the end rest there, so the transcript scrolls from its first
+ * message to its end and no further into empty room.
  */
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input, composer } = props;
@@ -688,7 +723,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const lastHead = [...heads].at(-1);
     /**
      * A row as it is first drawn. A new batch of the agent's comes to rest
-     * with its first row's top `BATCH_AT` down what shows; the latest batch
+     * with the conversation's end `END_AT` down what shows; the latest batch
      * of a chat opened with its transcript stands there from the start, and
      * of one read later, once that read has opened. An answer that comes is
      * scrolled into sight.
@@ -702,26 +737,13 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             const chat = scroll.closest(".happy-cloud-chat");
             if (came && chat && entry.kind === "message" && entry.role === "agent")
                 typingStart(chat, entry.message.text);
+            const rest = () => transcriptEnd(scroll) - END_AT * transcriptShown(scroll);
             if (entry.role === "user") {
-                if (came)
-                    scrollOn(
-                        scroll,
-                        () =>
-                            transcriptTop(scroll, outer) +
-                            inner.getBoundingClientRect().height -
-                            transcriptShown(scroll),
-                        false,
-                    );
+                if (came) scrollOn(scroll, rest, false);
                 return;
             }
             if (!heads.has(entry.key) || (!came && entry.key !== lastHead)) return;
-            const room = parseFloat(getComputedStyle(inner).paddingTop) || 0;
-            const settle = (instant: boolean) =>
-                scrollOn(
-                    scroll,
-                    () => transcriptTop(scroll, outer) + room - BATCH_AT * transcriptShown(scroll),
-                    instant,
-                );
+            const settle = (instant: boolean) => scrollOn(scroll, rest, instant);
             if (came) settle(false);
             else if (loadedAtMount) settle(true);
             else setTimeout(() => settle(false), GLIDE_MS);

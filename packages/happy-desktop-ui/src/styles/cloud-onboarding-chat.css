@@ -9,9 +9,9 @@
  *   field     44   only while the agent's question takes typed words;
  *                  more lines grow it upwards
  *   foot      40
- * The transcript scrolls above it and fades out over it. A new batch of the
- * agent's messages comes to rest 30% down what shows; the room under the
- * transcript (`--happy-cloud-chat-floor`, set by the chat) only ever grows.
+ * The transcript scrolls above it and fades out over it. The conversation's
+ * end comes to rest 60% down what shows; the room under the transcript
+ * (`--happy-cloud-chat-floor`, set by the chat) is what shows, no more.
  */
 
 .happy-cloud-chat {
@@ -68,8 +68,10 @@
     max-width: 640px;
     min-height: max(100%, var(--happy-cloud-chat-floor, 0px));
     margin: 0 auto;
+    /* Under the end, the room that puts it 60% down what shows (`END_AT`)
+       at the foot of the scroll. */
     padding: max(72px, calc((100cqh - max(0px, 50cqh - 320px) - 100px) * 0.3 - 12px)) 24px
-        calc(max(0px, 50cqh - 320px) + 100px);
+        calc(100cqh - 0.6 * (100cqh - max(0px, 50cqh - 320px) - 100px));
 }
 
 .happy-cloud-chat__column {
