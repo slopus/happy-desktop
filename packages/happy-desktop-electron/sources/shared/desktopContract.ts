@@ -160,6 +160,27 @@ export interface DesktopHappyCloudDeviceSignIn {
     cancel(attemptId: string): Promise<void>;
 }
 
+/**
+ * One of a chat's own pictures, by its SHA-256, read with the account's
+ * session: `GET /v1/servers/{serverId}/onboarding-chat/media/{digest}`.
+ */
+export interface DesktopHappyCloudOnboardingChatMediaCall {
+    readonly kind: "media";
+    readonly serverId: string;
+    readonly digest: string;
+}
+
+/** A call of the onboarding chat as the window sends it to the shell. */
+export type DesktopHappyCloudOnboardingChatCall =
+    | HappyCloudOnboardingChatCall
+    | DesktopHappyCloudOnboardingChatMediaCall;
+
+/** A `media` call's body, at status 200: the picture's type and bytes. */
+export interface DesktopHappyCloudOnboardingChatMediaBody {
+    readonly mime: string;
+    readonly bytes: Uint8Array<ArrayBuffer>;
+}
+
 export interface DesktopHappyCloud {
     /**
      * Who the signed-in account is. Absent on a shell from before it could
@@ -185,7 +206,19 @@ export interface DesktopHappyCloud {
      * them. A server in a body is seen as the account's, for `serverConnect`.
      * Absent with `serversRead`.
      */
-    onboardingChatCall?(call: HappyCloudOnboardingChatCall): Promise<HappyCloudOnboardingChatReply>;
+    onboardingChatCall?(
+        call: DesktopHappyCloudOnboardingChatCall,
+    ): Promise<HappyCloudOnboardingChatReply>;
+    /**
+     * A `message` call may send several options (`option_ids`). Absent on a
+     * shell from before it, where the window offers one option at a time.
+     */
+    readonly onboardingChatPicks?: true;
+    /**
+     * `onboardingChatCall` takes `media`, answering the bytes as
+     * `DesktopHappyCloudOnboardingChatMediaBody`. Absent on a shell from before it.
+     */
+    readonly onboardingChatMedia?: true;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
