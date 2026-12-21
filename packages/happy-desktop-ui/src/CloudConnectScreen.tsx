@@ -1051,7 +1051,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                             />
                                                             <span className="happy-cloud-connect__server-text">
                                                                 <span className="happy-cloud-connect__server-name">
-                                                                    {server.displayName}
+                                                                    {server.onboarding
+                                                                        ? words.serverOnboardingTitle
+                                                                        : server.displayName}
                                                                 </span>
                                                                 <span className="happy-cloud-connect__server-detail">
                                                                     {server.onboarding

@@ -597,6 +597,7 @@ export default translation<"ko", typeof en>()({
         signedInToCloud: "Happy Cloud에 로그인됨",
         serverPrivate: "비공개 · 나만",
         serverNeedsOnboarding: "설정이 필요합니다",
+        serverOnboardingTitle: "새 서버",
         openNamed: "{server} 열기",
         joinNamed: "{server} 참여",
         continueNamed: "{server} 설정 계속하기",
