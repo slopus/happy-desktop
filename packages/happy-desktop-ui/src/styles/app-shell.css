@@ -1073,27 +1073,22 @@
 /*
  * A task whose chat runs under the band stands its corner controls in pills
  * (TaskLayout's `controlsAppearance`, C-392 HeaderPill). A folded sidebar's
- * toggle and new-work action join them in a pill of their own, drawn as
- * HeaderPill draws one (header-pill.css has its geometry); back and forward
- * stay with the open sidebar. The pill's 2px inset stands left of the
- * toggle, so the toggle holds its place.
+ * toggle and new-work action join them in a pill of their own, and back and
+ * forward in another, 8px apart as main's own pills are, each drawn as
+ * HeaderPill draws one (header-pill.css has its geometry). The first pill's
+ * 2px inset stands left of the toggle, so the toggle holds its place.
  */
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed] {
     align-items: flex-start;
+    gap: 8px;
     padding-top: var(--happy-header-pill-top);
     padding-left: calc(var(--happy-integrated-leading-inset) - var(--happy-header-pill-inset));
 }
 
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
-    > .happy-desktop-app-shell__history {
-    align-self: center;
-}
-
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
-    > .happy-desktop-app-shell__sidebar-pill {
+    > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history) {
     box-sizing: border-box;
     display: flex;
     flex: none;
@@ -1104,17 +1099,17 @@
     border-radius: var(--happy-radius-pill);
 }
 
-/* Its shadow, as a capsule HeaderPill has one (header-pill.css). */
+/* Their shadow, as a capsule HeaderPill has one (header-pill.css). */
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
-    > .happy-desktop-app-shell__sidebar-pill {
+    > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history) {
     position: relative;
     isolation: isolate;
 }
 
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
-    > .happy-desktop-app-shell__sidebar-pill::before {
+    > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history)::before {
     position: absolute;
     z-index: -1;
     inset: 0;
@@ -1127,8 +1122,8 @@
 
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
-    > .happy-desktop-app-shell__sidebar-pill
-    :is(.happy-desktop-app-shell__sidebar-toggle, .happy-desktop-app-shell__new-work) {
+    > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history)
+    button {
     width: var(--happy-header-pill-control);
     height: var(--happy-header-pill-control);
     border-radius: var(--happy-radius-pill);
