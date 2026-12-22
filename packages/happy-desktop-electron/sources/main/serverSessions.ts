@@ -29,6 +29,14 @@ const REFRESH_MIN_MS = 10_000;
 /** A refresh that could not reach the server is tried again after this long, doubling. */
 const REFRESH_RETRY_MIN_MS = 5_000;
 const REFRESH_RETRY_MAX_MS = 5 * 60_000;
+/**
+ * Whether a refresh failed without the server refusing it: it was out of
+ * reach, or its answer could not be read. The token is kept and asked again;
+ * Happy Cloud takes one it already replaced for another 60 seconds.
+ */
+const refreshUnanswered = (error: unknown): boolean =>
+    error instanceof HappyAgentOAuthError &&
+    (error.code === "network_error" || error.code === "unreadable_response");
 /** While anything is signed in or signing in, the roster is read again this often. */
 const ROSTER_WATCH_MS = 5_000;
 const SERVER_MOVED = "This server's address changed. Sign in again.";
@@ -339,7 +347,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             },
             (error: unknown) => {
                 if (closed || !restoring.has(stored.connectionId)) return;
-                if (error instanceof HappyAgentOAuthError && error.code === "network_error") {
+                if (refreshUnanswered(error)) {
                     const entry = restoring.get(stored.connectionId)!;
                     entry.timer = setTimeout(() => {
                         // Only a waiting entry has a timer, so a wake never sends
@@ -528,7 +536,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 return credentialOf(session);
             } catch (error) {
                 if (sessions.get(connectionId) !== session) return undefined;
-                if (error instanceof HappyAgentOAuthError && error.code === "network_error") {
+                if (refreshUnanswered(error)) {
                     // The token is kept; the server may simply be out of reach.
                     refreshSchedule(connectionId, session, session.retryDelay);
                     session.retryDelay = Math.min(session.retryDelay * 2, REFRESH_RETRY_MAX_MS);
