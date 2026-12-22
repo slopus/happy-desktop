@@ -489,6 +489,8 @@ let chatWindowStateStore: DesktopWindowStateStore;
 let onboarding: LocalOnboarding;
 let quitting = false;
 let desktopUpdater: DesktopUpdater | undefined;
+/** The held sleep assertion, while the presented window asks for one. */
+let keepAwakeBlocker: number | undefined;
 /** Each workspace keeps its own network profile, including while its tabs are hidden. */
 const browserProxies = new Map<string, HappyAgentBrowser>();
 /** The isolated world inline guests are measured in, apart from the page's own. */
@@ -1600,6 +1602,12 @@ function windowGeometryRemember(window: BrowserWindow, store: DesktopWindowState
     remember();
 }
 
+function keepAwakeRelease(): void {
+    if (keepAwakeBlocker === undefined) return;
+    powerSaveBlocker.stop(keepAwakeBlocker);
+    keepAwakeBlocker = undefined;
+}
+
 /**
  * Follows the main window's document for what belongs to whoever presents
  * Happy: first-run setup, the profiler, and the Dock's mark.
@@ -1624,7 +1632,12 @@ function windowPresentationFollow(window: BrowserWindow): void {
         // with it, unless another window is already presenting and has set its
         // own; wiping that would leave the icon lying about the live window.
         const presenting = windowLifecycle.get();
-        if (!presenting || presenting.webContents.id === ownerId) dockBadgeClear();
+        if (!presenting || presenting.webContents.id === ownerId) {
+            dockBadgeClear();
+            // Nobody is left to say an agent has finished. A choice to always
+            // stay awake needs no window, and the next one says its own.
+            if (desktopConfigStore.get().keepAwake !== "on") keepAwakeRelease();
+        }
     };
     window.webContents.on("render-process-gone", cleanup);
     window.webContents.on("destroyed", cleanup);
@@ -3132,17 +3145,13 @@ void app
         // letting the display sleep, which is what "keep the computer awake"
         // means on every platform Electron runs on; the assertion dies with the
         // process, so quitting never leaves a machine that cannot sleep.
-        let keepAwakeBlocker: number | undefined;
         ipcMain.on(desktopIpc.keepAwakeSet, (event, raw: unknown) => {
             const presenting = windowLifecycle.get();
             if (!presenting || presenting.webContents !== event.sender) return;
             if (typeof raw !== "boolean") return;
             if (raw && keepAwakeBlocker === undefined)
                 keepAwakeBlocker = powerSaveBlocker.start("prevent-app-suspension");
-            else if (!raw && keepAwakeBlocker !== undefined) {
-                powerSaveBlocker.stop(keepAwakeBlocker);
-                keepAwakeBlocker = undefined;
-            }
+            else if (!raw) keepAwakeRelease();
         });
         ipcMain.handle(desktopIpc.mediaPreviewOpen, (event, raw: unknown) => {
             // Only a window this shell is presenting opens a preview window, so
