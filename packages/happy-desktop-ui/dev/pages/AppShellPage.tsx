@@ -271,13 +271,13 @@ export function AppShellPage() {
             </Specimen>
 
             <Specimen
-                detail="A window that shows one thing and has no sidebar names it in a band over the workspace, level with the native controls. The name is centred in the window and truncates before it reaches them."
-                label="A window that names itself"
+                detail="A window that shows one conversation has no sidebar and no band of its own: the card stands 8px in from every edge, as beside a folded sidebar, and its own top row is the window's."
+                label="No sidebar"
                 number="12"
                 stage="chrome"
             >
                 {window1024(
-                    <AppShell windowTitle="Release checklist">
+                    <AppShell navigationChrome="integrated" sidebarCollapsedLayout="overlay">
                         <Slot label="children" note="the only card" />
                     </AppShell>,
                 )}
