@@ -25,6 +25,12 @@ const icons: SidebarItem[] = [
     { id: "growth", kind: "agent", label: "Growth seeker", placeholderSeed: "growth", badge: 2 },
 ];
 
+const iconsFill: SidebarItem[] = [
+    { icon: "inbox", tint: "blue", id: "fill-inbox", kind: "project", label: "Inbox" },
+    { icon: "doc", tint: "purple", id: "fill-artifacts", kind: "project", label: "Artifacts" },
+    ...icons.map((item) => ({ ...item, id: `fill-${item.id}`, status: undefined })),
+];
+
 const avatars: SidebarItem[] = [
     {
         id: "chief-large",
@@ -491,6 +497,27 @@ export function SidebarSpacesPage() {
                     >
                         <SplitSidebar focusedHalfId="split-dashboard" />
                     </div>
+                </div>
+            </Specimen>
+            <Specimen
+                label="Icon tiles fill their row"
+                detail="Up to four to a row. However many a row holds, they share its whole width equally, the last row too; the face keeps its size in the middle."
+                number="05"
+                stage="chrome"
+            >
+                <div
+                    data-screen="icons-fill"
+                    style={{ display: "flex", flexWrap: "wrap", gap: 24 }}
+                >
+                    {[1, 2, 3, 4, 5, 6].map((count) => (
+                        <div data-count={count} key={count} style={{ width: 276 }}>
+                            <SidebarIconGrid
+                                activeItemId=""
+                                items={iconsFill.slice(0, count)}
+                                onSelect={noop}
+                            />
+                        </div>
+                    ))}
                 </div>
             </Specimen>
         </ComponentPage>

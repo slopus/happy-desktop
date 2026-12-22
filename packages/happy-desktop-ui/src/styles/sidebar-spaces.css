@@ -105,9 +105,10 @@
 /* ---- Icon tiles -------------------------------------------------------- */
 
 .happy-sidebar-icon-grid {
-    /* eslint-disable-next-line happy-layout/use-flex-layout -- a genuine two-dimensional grid: four equal tiles to a row, whose rows and columns both align */
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* The most tiles a row takes, which a carried row's aim reads too. */
+    --happy-sidebar-icon-grid-row: 4;
+    display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     /* Edge to edge with the search field and the rows' pill above and below.
        The field's margin above is the tiles' own gap; the next section's
@@ -115,9 +116,17 @@
     padding: 0;
 }
 
+/* Every row is filled, the last one too: its tiles share the width equally,
+   however few they are. The pixel off the share leaves rounding no way to
+   push a full row's last tile onto the next. */
 .happy-sidebar-icon-grid__cell {
     position: relative;
     display: flex;
+    flex: 1 1
+        calc(
+            (100% - (var(--happy-sidebar-icon-grid-row) - 1) * 6px) /
+                var(--happy-sidebar-icon-grid-row) - 1px
+        );
     min-width: 0;
 }
 
@@ -135,7 +144,9 @@
     background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--text-secondary);
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+    transition:
+        transform 160ms cubic-bezier(0.2, 0, 0, 1),
+        width 160ms cubic-bezier(0.2, 0, 0, 1);
     touch-action: none;
 }
 
@@ -241,11 +252,9 @@
 }
 
 /* Large avatar tiles: three to a row, the face big over its name. A row
-   short of three tiles sits centered, so the tiles wrap in a centered flex
-   row rather than fill grid columns from the left. */
+   short of three tiles sits centered rather than stretched. */
 .happy-sidebar-icon-grid[data-large] {
-    display: flex;
-    flex-wrap: wrap;
+    --happy-sidebar-icon-grid-row: 3;
     justify-content: center;
 }
 

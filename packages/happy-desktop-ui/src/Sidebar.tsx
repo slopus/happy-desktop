@@ -4427,16 +4427,24 @@ export function Sidebar(props: SidebarProps) {
             if (!held) gridAimed.current = { sectionId: section.id, bounds };
             const others = section.items.filter((item) => item.id !== heldId);
             const style = getComputedStyle(grid);
-            const columns = style.gridTemplateColumns.split(" ").length;
+            const most = Number(style.getPropertyValue("--happy-sidebar-icon-grid-row")) || 1;
             const gap = Number.parseFloat(style.rowGap) || 0;
             const inner = bounds.top + (Number.parseFloat(style.paddingTop) || 0);
             const step = (tile?.getBoundingClientRect().height ?? bounds.height) + gap;
-            const row = Math.max(0, Math.floor((clientY - inner) / step));
+            // Counted with the row's own tile in, so opening it changes no aim.
+            const count = others.length + 1;
+            const row = Math.min(
+                Math.ceil(count / most) - 1,
+                Math.max(0, Math.floor((clientY - inner) / step)),
+            );
+            // A row of icons is filled by the tiles it has; large ones keep their size.
+            const columns =
+                section.layout === "avatars" ? most : Math.min(most, count - row * most);
             const column = Math.min(
                 columns - 1,
                 Math.max(0, Math.floor(((clientX - bounds.left) / bounds.width) * columns)),
             );
-            const at = Math.min(others.length, row * columns + column);
+            const at = Math.min(others.length, row * most + column);
             return {
                 sectionId: section.id,
                 afterId: at === 0 ? null : others[at - 1]!.id,
