@@ -988,6 +988,33 @@ function browserProxySerial<T>(work: () => Promise<T>): Promise<T> {
     return next;
 }
 
+/** The open profile, marked as the one used last. */
+function browserProxyUse(partition: string): HappyAgentBrowser | undefined {
+    const browser = browserProxies.get(partition);
+    if (browser) {
+        browserProxies.delete(partition);
+        browserProxies.set(partition, browser);
+    }
+    return browser;
+}
+
+/**
+ * Makes room for one more profile by closing the one unused longest that shows
+ * no page. Only its connection goes: what its sites stored stays, and opening
+ * the profile again finds it.
+ */
+async function browserProxyRoomMake(): Promise<void> {
+    if (browserProxies.size < 128) return;
+    for (const [partition, browser] of browserProxies) {
+        if (partition === HappyAgentBrowser.localPartition || browser.guests().length > 0) continue;
+        browserProxies.delete(partition);
+        browser.close();
+        await browserProxyFailClosed(browser.session);
+        return;
+    }
+    throw new Error("Too many workspace browser profiles are open.");
+}
+
 async function browserProxyApply(request: DesktopBrowserProfileRequest): Promise<string> {
     const { agent: _agent, ...network } = request;
     // Whether the network is this computer's own is settled before the profile
@@ -995,9 +1022,8 @@ async function browserProxyApply(request: DesktopBrowserProfileRequest): Promise
     const direct = await runtime.browserNetworkDirect(request, AbortSignal.timeout(10_000));
     return browserProxySerial(async () => {
         const partition = HappyAgentBrowser.partition(network, direct);
-        if (browserProxies.has(partition)) return partition;
-        if (browserProxies.size >= 128)
-            throw new Error("Too many workspace browser profiles are open.");
+        if (browserProxyUse(partition)) return partition;
+        await browserProxyRoomMake();
         const browserSession = electronSession.fromPartition(partition, { cache: true });
         await browserSessionConfigure(browserSession);
         let candidate: HappyAgentBrowser | undefined;
@@ -1045,7 +1071,7 @@ async function browserPreviewProfileOpen(
     request: DesktopBrowserPreviewRequest,
 ): Promise<DesktopBrowserPreviewProfile> {
     const partition = HappyAgentBrowser.previewPartition(request.connectionId, request.previewId);
-    const held = browserProxies.get(partition)?.pinned;
+    const held = browserProxyUse(partition)?.pinned;
     if (held) return { partition, origin: held.origin };
     const preview = await runtime.browserPreviewRead(
         request.connectionId,
@@ -1054,10 +1080,9 @@ async function browserPreviewProfileOpen(
     );
     if (!preview.open) throw new Error("This preview is closed.");
     return browserProxySerial(async () => {
-        const opened = browserProxies.get(partition)?.pinned;
+        const opened = browserProxyUse(partition)?.pinned;
         if (opened) return { partition, origin: opened.origin };
-        if (browserProxies.size >= 128)
-            throw new Error("Too many workspace browser profiles are open.");
+        await browserProxyRoomMake();
         const browserSession = electronSession.fromPartition(partition, { cache: true });
         await browserSessionConfigure(browserSession);
         try {
