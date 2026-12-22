@@ -4,6 +4,7 @@ import type {
     DesktopDrainComponent,
 } from "../shared/desktopContract";
 import { execFileHidden } from "./childProcess";
+import type { HealthResponse } from "./happyAgentApi";
 import type { HappyAgentBinary } from "./happyAgentBinaryConfig";
 import type { HappyDaemonPaths } from "./happyAgentBinaryPaths";
 import { happyAgentDataRefusal, HappyAgentDataNewerError } from "./happyAgentDataVersion";
@@ -41,6 +42,8 @@ const KILL_GRACE_MS = 5_000;
 const START_TIMEOUT_MS = 5 * 60_000;
 const START_POLL_MS = 250;
 const HEALTH_TIMEOUT_MS = 5_000;
+/** How long a running daemon may take to accept a drain or a shutdown. */
+const REQUEST_TIMEOUT_MS = 15_000;
 const MAXIMUM_COMMAND_OUTPUT_BYTES = 1024 * 1024;
 
 export interface HappyAgentRestartOptions {
@@ -76,7 +79,7 @@ export async function happyAgentRestartRun(options: HappyAgentRestartOptions): P
             waitingFor: [],
             waitingPeak: 0,
         });
-        const drainStarted = await drainBeginAwait(client, options.killSignal, (killable) =>
+        const drain = await drainBeginAwait(client, options.killSignal, (killable) =>
             options.onStep({
                 killable,
                 phase: "draining",
@@ -86,7 +89,7 @@ export async function happyAgentRestartRun(options: HappyAgentRestartOptions): P
                 waitingPeak: 0,
             }),
         );
-        if (drainStarted) {
+        if (drain) {
             await drainAwait(client, options.killSignal, (waitingFor, waitingPeak, killable) =>
                 options.onStep({
                     killable,
@@ -99,7 +102,7 @@ export async function happyAgentRestartRun(options: HappyAgentRestartOptions): P
             );
             const killed = options.killSignal.aborted;
             options.onStep({ killed, phase: "stopping", reason, version });
-            await daemonStop(client, killed);
+            await daemonStop(client, killed, drain.pid);
         }
     }
     options.onStep({ phase: "starting", reason, version });
@@ -134,9 +137,27 @@ export async function happyAgentRestartRun(options: HappyAgentRestartOptions): P
  * A killed daemon is asked to stop the same way — it still has a database and
  * sockets to close — but it is not given the long wait, and the signal escalates
  * if it does not take the hint.
+ *
+ * One too frozen to answer the request is known only by the pid it named when
+ * it accepted the drain. Without that, no process is safe to signal.
  */
-async function daemonStop(client: HappyAgentDaemonClient, killed: boolean): Promise<void> {
-    const { pid } = await client.shutdown();
+async function daemonStop(
+    client: HappyAgentDaemonClient,
+    killed: boolean,
+    drainPid: number | undefined,
+): Promise<void> {
+    const limit = AbortSignal.timeout(killed ? KILL_GRACE_MS : REQUEST_TIMEOUT_MS);
+    const pid = await client.shutdown(limit).then(
+        (response) => response.pid,
+        (error: unknown) => {
+            if (!limit.aborted) throw error;
+            if (drainPid !== undefined) return drainPid;
+            throw new Error(
+                "Happy Agent is running but not answering, so Happy could not restart it. Quit its process, then try again.",
+                { cause: error },
+            );
+        },
+    );
     if (!killed) {
         await processExitAwait(pid, EXIT_TIMEOUT_MS);
         return;
@@ -154,7 +175,8 @@ async function daemonStop(client: HappyAgentDaemonClient, killed: boolean): Prom
  *
  * An unreachable daemon is deliberately indistinguishable from a stopped one
  * here: either way there is no process holding work that must be allowed to
- * finish, which is the only question this step is asking.
+ * finish, which is the only question this step is asking. One that takes the
+ * request and never answers is there, though, and is drained like any other.
  */
 async function daemonClientOpen(
     paths: HappyDaemonPaths,
@@ -162,12 +184,22 @@ async function daemonClientOpen(
     const token = await happyAgentDaemonTokenRead(paths.tokenPath);
     if (!token) return undefined;
     const client = new HappyAgentDaemonClient({ socketPath: paths.socketPath, token });
-    try {
-        await client.health();
-        return client;
-    } catch {
-        return undefined;
-    }
+    return (await healthRead(client)) === undefined ? undefined : client;
+}
+
+/**
+ * The daemon's health: `silent` while it is there but does not answer in time,
+ * and `undefined` once nothing is there to ask.
+ */
+async function healthRead(
+    client: HappyAgentDaemonClient,
+    killSignal?: AbortSignal,
+): Promise<HealthResponse | "silent" | undefined> {
+    const signal = AbortSignal.any([
+        AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+        ...(killSignal ? [killSignal] : []),
+    ]);
+    return client.health(signal).catch(() => (signal.aborted ? "silent" : undefined));
 }
 
 /**
@@ -184,32 +216,43 @@ async function drainBeginAwait(
     client: HappyAgentDaemonClient,
     killSignal: AbortSignal,
     onStarting: (killable: boolean) => void,
-): Promise<boolean> {
+): Promise<{ readonly pid?: number } | undefined> {
     const started = Date.now();
     const deadline = started + START_TIMEOUT_MS;
+    let silent = false;
     for (;;) {
         // Stopping the wait still needs the live client so the caller can ask
         // that exact process to shut down immediately.
-        if (killSignal.aborted) return true;
-        const health = await client.health().catch(() => undefined);
-        if (health === undefined) return false;
-        if (health.draining === true) return true;
-        if (health.ready) {
+        if (killSignal.aborted) return {};
+        const health = await healthRead(client, killSignal);
+        if (health === undefined) return undefined;
+        silent = health === "silent";
+        if (health !== "silent" && health.draining === true) return {};
+        if (health !== "silent" && health.ready) {
+            const limit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
             try {
-                await client.drain();
-                return true;
+                const { pid } = await client.drain(AbortSignal.any([limit, killSignal]));
+                return { pid };
             } catch (error) {
-                const current = await client.health().catch(() => undefined);
-                if (current === undefined) return false;
-                if (current.draining === true) return true;
-                // A daemon that still reports ready has refused the drain for
-                // a real reason. Only its explicit starting state is retried.
-                if (current.ready) throw error;
+                const current = await healthRead(client, killSignal);
+                if (current === undefined) return undefined;
+                silent = current === "silent";
+                if (current !== "silent") {
+                    if (current.draining === true) return {};
+                    // A daemon that still reports ready has refused the drain for
+                    // a real reason. Only its explicit starting state is retried,
+                    // and a drain it had no time to answer.
+                    if (current.ready && !limit.aborted && !killSignal.aborted) throw error;
+                }
             }
         }
         onStarting(Date.now() - started >= KILLABLE_AFTER_MS);
         if (Date.now() >= deadline) {
-            throw new Error("Happy Agent was still starting after 5 minutes.");
+            throw new Error(
+                silent
+                    ? "Happy Agent did not answer for 5 minutes."
+                    : "Happy Agent was still starting after 5 minutes.",
+            );
         }
         await killableDelay(START_POLL_MS, killSignal);
     }
@@ -238,14 +281,18 @@ async function drainAwait(
     const started = Date.now();
     const deadline = started + DRAIN_TIMEOUT_MS;
     let peak = 0;
+    let waitingFor: readonly DrainWaitingFor[] = [];
     for (;;) {
         if (killSignal.aborted) return;
-        const health = await client.health().catch(() => undefined);
+        const health = await healthRead(client, killSignal);
         // The daemon stopped answering mid-drain, which is the same outcome the
         // drain was waiting for: nothing of its work is still running.
         if (health === undefined) return;
-        const waitingFor = health.drainWaitingFor ?? [];
-        if (waitingFor.length === 0) return;
+        // One that did not answer in time still holds what it last reported.
+        if (health !== "silent") {
+            waitingFor = health.drainWaitingFor ?? [];
+            if (waitingFor.length === 0) return;
+        }
         peak = Math.max(peak, waitingCount(waitingFor));
         onWaiting(
             waitingFor.map(drainComponentProject),
@@ -254,7 +301,9 @@ async function drainAwait(
         );
         if (Date.now() >= deadline) {
             throw new Error(
-                `Happy Agent was still finishing ${waitingSummary(waitingFor)} after 15 minutes.`,
+                waitingFor.length === 0
+                    ? "Happy Agent did not answer for 15 minutes."
+                    : `Happy Agent was still finishing ${waitingSummary(waitingFor)} after 15 minutes.`,
             );
         }
         await killableDelay(DRAIN_POLL_MS, killSignal);
