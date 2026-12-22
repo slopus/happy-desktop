@@ -1,3 +1,4 @@
+import { cloudRetryable } from "../happyAgentConnection/cloudRequest.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
@@ -24,7 +25,7 @@ import {
     type HappyAgentSidebarSplitSide,
     type HappyAgentSidebarWidgetKind,
 } from "./happyAgentSidebarLayout.js";
-import { happyAgentUserError } from "./happyAgentSupport.js";
+import { HAPPY_AGENT_NETWORK_FAILURE_CODES, happyAgentUserError } from "./happyAgentSupport.js";
 
 export interface HappyAgentSidebarLayoutSnapshot {
     /** `loading` until the server's layout has been read; a default Home is drawn meanwhile. */
@@ -115,7 +116,10 @@ interface Queued {
 }
 
 const EVENTS = ["sidebar.updated"] as const;
+/** How often a change the server answered with an error of its own is sent. */
 const RETRIES = 3;
+/** A request with no answer for this long never reached the server. */
+const RESPONSE_MS = 30_000;
 /** IDs given to a space, widget or split made here, until the server names it. */
 const LOCAL_PREFIX = "local-";
 const noop = () => undefined;
@@ -154,6 +158,16 @@ function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
             resolve();
         }
     });
+}
+
+/**
+ * Whether the server was never reached, rather than having answered with an error: no answer at
+ * all, or a gateway's word that it could not get through.
+ */
+function serverUnreached(error: unknown): boolean {
+    if (!(error instanceof HappyCloudRequestRefusal)) return true;
+    if (error.code !== undefined) return HAPPY_AGENT_NETWORK_FAILURE_CODES.has(error.code);
+    return error.status === 502 || error.status === 503 || error.status === 504;
 }
 
 /**
@@ -271,6 +285,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     let following: AbortController | undefined;
     let spaceChosen: string | undefined;
     let failure: UserError | undefined;
+    /** The space shown when each space made here was asked for, to go back to if it is refused. */
+    const spaceBefore = new Map<string, string>();
     /** What the server named the things made here, by the ID they were shown under. */
     const named = new Map<string, string>();
     const idOf = (id: string): string => named.get(id) ?? id;
@@ -384,6 +400,34 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         })().catch(noop);
     };
 
+    /**
+     * Sends one change, repeated with the same body until the server answers it. Losing the
+     * connection is no refusal, so it is waited out; an error the server itself answers with is
+     * tried again only a few times.
+     */
+    const send = async (method: string, path: string, body?: unknown): Promise<unknown> => {
+        let answered = 0;
+        for (let wait = 500; ; wait = Math.min(wait * 2, 5_000)) {
+            try {
+                return await request(
+                    method,
+                    path,
+                    body,
+                    undefined,
+                    AbortSignal.any([life.signal, AbortSignal.timeout(RESPONSE_MS)]),
+                );
+            } catch (caught) {
+                life.signal.throwIfAborted();
+                if (!serverUnreached(caught)) {
+                    answered += 1;
+                    if (!cloudRetryable(caught) || answered >= RETRIES) throw caught;
+                }
+                await pause(wait, life.signal);
+                life.signal.throwIfAborted();
+            }
+        }
+    };
+
     /** Sends the queued changes one at a time, in the order they were made. */
     const write = async (): Promise<void> => {
         if (writing) return;
@@ -400,18 +444,10 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 const sent = happyAgentSidebarOpRequest(head.op, head.mutationId, idOf);
                 let answer: unknown;
                 let error: unknown;
-                for (let attempt = 0; ; attempt += 1) {
-                    try {
-                        answer = await request(sent.method, sent.path, sent.body);
-                        error = undefined;
-                        break;
-                    } catch (caught) {
-                        error = caught;
-                        if (caught instanceof HappyCloudRequestRefusal || attempt + 1 >= RETRIES)
-                            break;
-                        await pause(500 * 2 ** attempt, life.signal);
-                        if (life.signal.aborted) return;
-                    }
+                try {
+                    answer = await send(sent.method, sent.path, sent.body);
+                } catch (caught) {
+                    error = caught;
                 }
                 if (life.signal.aborted) return;
                 const held = happyAgentSidebarLayoutRead(answer);
@@ -425,6 +461,17 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 if (head.op.kind === "spaceCreate" && typeof answered?.spaceId === "string") {
                     named.set(head.op.spaceId, answered.spaceId);
                     if (spaceChosen === head.op.spaceId) spaceChosen = answered.spaceId;
+                }
+                if (head.op.kind === "spaceCreate") {
+                    const id = head.op.spaceId;
+                    const before = spaceBefore.get(id);
+                    spaceBefore.delete(id);
+                    if (!named.has(id) && before !== undefined) {
+                        // Refused, it goes, and the reader is back where they were.
+                        if (spaceChosen === id) spaceChosen = idOf(before);
+                        for (const [made, from] of spaceBefore)
+                            if (from === id) spaceBefore.set(made, before);
+                    }
                 }
                 if (head.op.kind === "widgetCreate" && typeof answered?.widgetId === "string")
                     named.set(head.op.widgetId, answered.widgetId);
@@ -487,16 +534,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
 
     /** Tells the server a share was seen, under one mutation ID for all its attempts. */
     const seenSend = async (item: HappyAgentSidebarItemKey): Promise<void> => {
-        const body = { item, mutationId: deps.idCreate() };
-        for (let attempt = 0; attempt < RETRIES && !life.signal.aborted; attempt += 1) {
-            try {
-                await request("POST", "v0/shares/seen", body);
-                return;
-            } catch (caught) {
-                if (caught instanceof HappyCloudRequestRefusal) return;
-                await pause(500 * 2 ** attempt, life.signal);
-            }
-        }
+        await send("POST", "v0/shares/seen", { item, mutationId: deps.idCreate() }).catch(noop);
     };
 
     const shownSpace = (): HappyAgentSidebarSpace => snapshot.space;
@@ -546,7 +584,9 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         spaceCreate() {
             const spaceId = `${LOCAL_PREFIX}${deps.idCreate()}`;
             const name = `Space ${snapshot.spaces.length + 1}`;
+            spaceBefore.set(spaceId, snapshot.space.id);
             if (enqueue({ kind: "spaceCreate", spaceId, name })) activate(spaceId);
+            else spaceBefore.delete(spaceId);
         },
         spaceRename(spaceId, name) {
             const trimmed = name.trim().slice(0, 64);

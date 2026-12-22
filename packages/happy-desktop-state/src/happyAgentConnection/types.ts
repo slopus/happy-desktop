@@ -1480,6 +1480,8 @@ export interface HappyAgentConnection {
     renameWait(mutationId: MutationId): Promise<void>;
     /** Waits for the host to take a bot's or task's new or removed picture, rejecting when it refuses. */
     avatarWait(mutationId: MutationId): Promise<void>;
+    /** Waits for the host to take a task's new privacy, rejecting when it refuses. */
+    taskPrivacyWait?(mutationId: MutationId): Promise<void>;
     /** `messageId` is the newest message the reader has on screen; the read goes no further. */
     markSessionRead(sessionId: string, messageId?: string): MutationId;
     sendMessage(

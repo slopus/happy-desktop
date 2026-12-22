@@ -116,6 +116,22 @@ export function deepEqual(left: unknown, right: unknown): boolean {
         }
         return true;
     }
+    // Neither a map's nor a set's contents are among its keys. Both are compared in
+    // insertion order, which is an order this product shows.
+    if (left instanceof Map || right instanceof Map)
+        return (
+            left instanceof Map &&
+            right instanceof Map &&
+            left.size === right.size &&
+            deepEqual([...left], [...right])
+        );
+    if (left instanceof Set || right instanceof Set)
+        return (
+            left instanceof Set &&
+            right instanceof Set &&
+            left.size === right.size &&
+            deepEqual([...left], [...right])
+        );
     const leftKeys = Object.keys(left as Record<string, unknown>);
     const rightKeys = Object.keys(right as Record<string, unknown>);
     if (leftKeys.length !== rightKeys.length) return false;

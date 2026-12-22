@@ -91,6 +91,9 @@ export function happyAgentConversationSummaryProject(
         updatedAt: session.lastMessageAt ?? session.updatedAt,
         ...(session.lastActivityAt === undefined ? {} : { lastActivityAt: session.lastActivityAt }),
         ...(session.unreadReason === undefined ? {} : { unread: true }),
+        ...(session.unreadReason === undefined || session.unreadSince === undefined
+            ? {}
+            : { unreadSince: session.unreadSince }),
         ...(session.unreadReason === undefined || session.unreadCount === undefined
             ? {}
             : { unreadCount: session.unreadCount }),

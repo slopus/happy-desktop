@@ -150,6 +150,19 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
         set(agentId, next);
     };
     const complete = async (item: CloudOutgoing, answer?: Answer) => {
+        // What was said to a task the server never made goes before the task does, so
+        // no message is ever left without the task it is for.
+        if (item.kind === "task" && discard.has(item.id))
+            for (const said of entries(item.agentId)) {
+                if (said.id === item.id) continue;
+                await journal?.remove(said.id);
+                if (signal.aborted) return;
+                options.refused(said);
+                set(
+                    item.agentId,
+                    entries(item.agentId).filter((other) => other.id !== said.id),
+                );
+            }
         const removed = !journal || (await journal.remove(item.id));
         if (signal.aborted) return;
         confirmed.delete(item.id);
@@ -344,7 +357,7 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
             const head = entries(agentId)[0];
             if (head?.id !== id || sending.has(id)) return;
             if (action === "discard") {
-                if (!head.failed || head.kind === "task") return;
+                if (!head.failed) return;
                 discard.add(id);
             } else retry.add(id);
             wake(agentId);

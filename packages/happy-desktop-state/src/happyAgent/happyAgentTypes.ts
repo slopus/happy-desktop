@@ -1007,6 +1007,8 @@ export interface HappyAgentSessionSummary {
     readonly pendingQuestion: boolean;
     /** Why this chat is waiting for the person, as durably tracked by Happy Agent. */
     readonly unreadReason?: "attention_needed" | "turn_finished";
+    /** When the host marked it unread, in epoch milliseconds; a later mark is a new one. */
+    readonly unreadSince?: number;
     /** How many messages are unread, when the daemon counts them; capped at 100. */
     readonly unreadCount?: number;
     /** A teammate's message named the reader in what is unread. */
