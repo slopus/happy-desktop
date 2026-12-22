@@ -60,6 +60,7 @@ import {
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceMemoryDocument,
     type HappyAgentWorkspaceMemoryPersistence,
+    type HappyAgentWorkspaceOutput,
     type HappyAgentWorkspaceStore,
     type HappyAgentThisComputerHost,
     type ServerCompatibility,
@@ -68,6 +69,7 @@ import {
     userEnvironmentReportRead,
     happyAgentProfileRead,
     happyAgentProfileWireSaved,
+    happyAgentSidebarSplitOf,
     happyAgentSidebarWidgetOf,
 } from "happy-desktop-state";
 import { composerTypingFocusAtEnd, imageCropOpen } from "happy-desktop-ui";
@@ -247,6 +249,15 @@ export interface HappyAgentSession {
     readonly taskSettings: () => import("happy-desktop-state").HappyAgentTaskSettingsStore;
     readonly surfaceSettings: () => import("happy-desktop-state").HappyAgentSurfaceSettingsStore;
     readonly workspace: HappyAgentWorkspaceStore;
+    /**
+     * The workspace of the pane beside the window's own, made the first time a
+     * split shows. It is a workspace of its own over the same connection, so
+     * each pane has its own open conversation, composer and side pane. What it
+     * asks to open goes to the latest `output` given.
+     */
+    readonly workspaceBeside: (
+        output: (event: HappyAgentWorkspaceOutput) => void,
+    ) => HappyAgentWorkspaceStore;
     readonly instructions: HappyAgentInstructionsStore;
     readonly securityPolicy: HappyAgentSecurityPolicyStore;
     readonly secrets: () => HappyAgentSecretsStore;
@@ -1004,6 +1015,44 @@ export function happyAgentConnectionOpen(input: {
 
     let workspace: HappyAgentWorkspaceStore | undefined;
     let workspaceKeepWarm: (() => void) | undefined;
+    /**
+     * Puts a draft opened again on top of the shown space's recents, where a new
+     * draft stands; a pinned one stays in its widget, and one in a split there.
+     */
+    const draftReopened = (taskId: string): void => {
+        const layout = disposed ? undefined : client.sidebarLayout();
+        const key = `task:${taskId}` as const;
+        const space = layout?.get().space;
+        if (
+            layout &&
+            space &&
+            space.recents[0] !== key &&
+            !happyAgentSidebarWidgetOf(space, key) &&
+            !happyAgentSidebarSplitOf(space, key)
+        )
+            layout.itemMove(key, null, null);
+    };
+    let besideWorkspace: HappyAgentWorkspaceStore | undefined;
+    let besideOutput: ((event: HappyAgentWorkspaceOutput) => void) | undefined;
+    const workspaceBeside = (
+        output: (event: HappyAgentWorkspaceOutput) => void,
+    ): HappyAgentWorkspaceStore => {
+        besideOutput = output;
+        // Arrangements and reading places are kept apart from the window's own
+        // pane, whose record this one would otherwise write over.
+        const kept = `${input.happyAgentId}:beside`;
+        besideWorkspace ??= happyAgentWorkspaceStoreCreate(client, {
+            host: input.host,
+            viewPreferences: desktopViewPreferencesPersistence(kept),
+            scrollMemory: desktopScrollMemoryPersistence(kept),
+            output: (event) => {
+                if (event.type === "activityRecorded") input.deps.activity?.(event.activity);
+                else if (event.type === "taskDraftReopened") draftReopened(event.taskId);
+                else besideOutput?.(event);
+            },
+        });
+        return besideWorkspace;
+    };
     let modelsLoading = false;
     const modelsLoad = (): void => {
         retry = undefined;
@@ -1061,21 +1110,9 @@ export function happyAgentConnectionOpen(input: {
                         case "subtasksRemoved":
                             input.deps.subtasksForget(event.removed, event.open);
                             return;
-                        case "taskDraftReopened": {
-                            // On top of the shown space's recents, where a new
-                            // draft stands; a pinned one stays in its widget.
-                            const layout = disposed ? undefined : client.sidebarLayout();
-                            const key = `task:${event.taskId}` as const;
-                            const space = layout?.get().space;
-                            if (
-                                layout &&
-                                space &&
-                                space.recents[0] !== key &&
-                                !happyAgentSidebarWidgetOf(space, key)
-                            )
-                                layout.itemMove(key, null, null);
+                        case "taskDraftReopened":
+                            draftReopened(event.taskId);
                             return;
-                        }
                         case "activityRecorded":
                             input.deps.activity?.(event.activity);
                             return;
@@ -1195,6 +1232,7 @@ export function happyAgentConnectionOpen(input: {
                     surfaceSettings: () =>
                         configObserved("surfaceSettings", client.surfaceSettings()),
                     workspace: preparedWorkspace,
+                    workspaceBeside,
                     instructions: client.instructions(),
                     securityPolicy: client.securityPolicy(),
                     secrets: () => configObserved("secrets", client.secrets()),
@@ -1326,6 +1364,7 @@ export function happyAgentConnectionOpen(input: {
             if (retry) clearTimeout(retry);
             workspaceKeepWarm?.();
             workspace?.[Symbol.dispose]();
+            besideWorkspace?.[Symbol.dispose]();
             if (session) {
                 session.connection[Symbol.dispose]();
                 session = undefined;

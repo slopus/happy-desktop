@@ -491,3 +491,137 @@
 .happy-sidebar[data-row-size="roomy"] .happy-sidebar__footer {
     border-top: 0;
 }
+
+/* ---- Split rows -------------------------------------------------------- */
+
+/* Two entries in one row, half of its whole width each, with a hairline on the
+   seam. Each half is a row of its own; this box is only what the two share. */
+.happy-sidebar__split,
+.happy-sidebar__split:hover {
+    gap: 0;
+    padding: 0;
+    /* Faint, so a pair reads as one row before either half is pointed at. */
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    cursor: default;
+}
+
+.happy-sidebar__split-half {
+    position: relative;
+    display: flex;
+    flex: 1 1 50%;
+    min-width: 0;
+    height: 100%;
+}
+
+.happy-sidebar__split-half > .happy-sidebar__item {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+}
+
+/* Open, the row is selected whole and the half the keyboard is in stands on it
+   a step darker, so which of the two panes is typed into reads from here. */
+.happy-sidebar__split[data-active] {
+    background: color-mix(in srgb, var(--surface-selected) 55%, transparent);
+}
+
+.happy-sidebar__split-half > .happy-sidebar__item[data-active] {
+    background: var(--surface-selected);
+}
+
+/* The hairline is the seam; the box around it is what carries the row whole. */
+.happy-sidebar__split-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 10px;
+    cursor: grab;
+}
+
+.happy-sidebar__split-divider::before {
+    width: 1px;
+    height: 16px;
+    background: var(--divider);
+    content: "";
+}
+
+.happy-sidebar__split-divider:hover::before {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--text-secondary);
+}
+
+/* A half in the hand rises over every row and section it passes. */
+.happy-sidebar__split-half[data-carried] {
+    z-index: 1;
+    border-radius: var(--happy-sidebar-row-radius, var(--happy-hover-radius));
+    background: var(--groupped-background);
+    box-shadow:
+        inset 0 0 0 999px var(--surface-ripple),
+        0 4px 12px var(--shadow-subtle);
+}
+
+.happy-sidebar__split-half[data-carried] > .happy-sidebar__item {
+    background: transparent;
+    cursor: grabbing;
+}
+
+.happy-sidebar__tree > .happy-sidebar__split[data-carrying] {
+    z-index: 3;
+}
+
+.happy-sidebar__section:has(.happy-sidebar__split[data-carrying]) {
+    position: relative;
+    z-index: 2;
+}
+
+/* ---- Joining two rows -------------------------------------------------- */
+
+/* A row another is held over the middle of draws itself in the half it keeps,
+   exactly where the split row will, inside the outline the two will share. */
+.happy-sidebar__item[data-joining] {
+    background: color-mix(in srgb, var(--text-link) 10%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--text-link);
+}
+
+.happy-sidebar__item[data-joining="leading"] {
+    padding-left: calc(50% + var(--happy-sidebar-row-leading));
+}
+
+.happy-sidebar__item[data-joining="trailing"] {
+    padding-right: calc(50% + var(--happy-panel-row-padding));
+}
+
+/* A card keeps its shape: the row held over it covers the half it takes. */
+.happy-sidebar__widget[data-joining] {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+/* The carried row, and the lift under it, stand in the half they will take. */
+.happy-sidebar__tree[data-joining] > .happy-sidebar__item[data-grabbed] {
+    width: 50%;
+}
+
+.happy-sidebar__tree[data-joining="trailing"] > .happy-sidebar__item[data-grabbed] {
+    margin-left: 50%;
+}
+
+.happy-sidebar__tree[data-joining="leading"] > .happy-sidebar__tree-drag-surface,
+.happy-sidebar__tree[data-joining="leading"] > .happy-sidebar__tree-carried-surface {
+    right: 50%;
+}
+
+.happy-sidebar__tree[data-joining="trailing"] > .happy-sidebar__tree-drag-surface,
+.happy-sidebar__tree[data-joining="trailing"] > .happy-sidebar__tree-carried-surface {
+    left: 50%;
+}
+
+/* What it carries with it goes into the split and has no row there. */
+.happy-sidebar__tree[data-joining] > .happy-sidebar__item[data-grabbed][data-depth] {
+    visibility: hidden;
+}

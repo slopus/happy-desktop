@@ -871,6 +871,11 @@ export default translation<"ru", typeof en>()({
         moveTo: "Переместить: {place}",
         moved: "«{name}» теперь здесь: {place}",
     },
+    splitPanes: {
+        separate: "Разделить вкладки",
+        swapSides: "Поменять стороны",
+        close: "Закрыть эту сторону",
+    },
     taskLayout: {
         showSidePane: "Показать дополнительную панель",
         hideSidePane: "Скрыть дополнительную панель",

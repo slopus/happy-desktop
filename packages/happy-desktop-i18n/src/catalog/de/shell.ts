@@ -799,6 +799,11 @@ export default translation<"de", typeof en>()({
         moveTo: "Verschieben nach: {place}",
         moved: "{name} verschoben nach: {place}",
     },
+    splitPanes: {
+        separate: "Tabs trennen",
+        swapSides: "Seiten tauschen",
+        close: "Diese Seite schließen",
+    },
     taskLayout: {
         showSidePane: "Seitenbereich einblenden",
         hideSidePane: "Seitenbereich ausblenden",

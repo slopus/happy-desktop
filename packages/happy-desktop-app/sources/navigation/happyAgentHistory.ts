@@ -68,6 +68,13 @@ export interface HappyAgentRouterHistory extends RouterHistory {
      */
     readonly workspacePlace: HappyAgentWorkspacePlaceStore;
     /**
+     * Gives another stack the first word on every place this one is asked to
+     * go: one it takes is shown there, and nothing moves here. A window showing
+     * a split passes places between its two panes this way. `undefined` takes
+     * it back.
+     */
+    placeClaimUpdate(claim: ((place: HappyAgentRoute) => boolean) | undefined): void;
+    /**
      * Removes every remembered visit to one file tab. A selected file falls
      * back through the surviving stack, or to the session/workspace behind it
      * when it was the only place in the window.
@@ -555,6 +562,7 @@ export function happyAgentHistoryCreate(
         return { from, to };
     };
 
+    let placeClaim: ((place: HappyAgentRoute) => boolean) | undefined;
     let blockers: Parameters<NonNullable<Parameters<typeof createHistory>[0]["setBlockers"]>>[0] =
         [];
 
@@ -598,6 +606,9 @@ export function happyAgentHistoryCreate(
                 persist();
                 return;
             }
+
+            // Shown by the other pane of a split, this place is not here.
+            if (placeClaim?.(route) === true) return;
 
             // Another page leaves the places inside this one behind: Back
             // returns to it with focus in main.
@@ -899,6 +910,9 @@ export function happyAgentHistoryCreate(
 
     return Object.assign(history, {
         workspacePlace: place.store,
+        placeClaimUpdate: (claim: ((place: HappyAgentRoute) => boolean) | undefined): void => {
+            placeClaim = claim;
+        },
         fileForget: (happyAgentId: string, groupId: string, path: string): boolean => {
             const standing = entries[index];
             const fallback: HappyAgentRoute =

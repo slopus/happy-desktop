@@ -854,6 +854,11 @@ export default translation<"ca", typeof en>()({
         moveTo: "Mou a {place}",
         moved: "«{name}» s'ha mogut a {place}",
     },
+    splitPanes: {
+        separate: "Separa les pestanyes",
+        swapSides: "Intercanvia els costats",
+        close: "Tanca aquest costat",
+    },
     taskLayout: {
         showSidePane: "Mostra el panell lateral",
         hideSidePane: "Amaga el panell lateral",

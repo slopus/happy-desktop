@@ -8,18 +8,20 @@ import type { SidebarRowsVisible } from "happy-desktop-ui";
  */
 export function sidebarReadAheadRows(
     rows: SidebarRowsVisible,
-    agentOf: (itemId: string) => string | undefined,
+    /** The conversations a row opens: one, or a split's two. */
+    agentsOf: (itemId: string) => readonly string[],
 ): SidebarReadAheadRows {
     const agentIds: string[] = [];
     const seen = new Set<string>();
     let firstVisible = -1;
     let lastVisible = -1;
     rows.itemIds.forEach((itemId, index) => {
-        const agentId = agentOf(itemId);
-        if (agentId === undefined || seen.has(agentId)) return;
-        seen.add(agentId);
-        const at = agentIds.push(agentId) - 1;
-        if (rows.firstVisible >= 0 && index >= rows.firstVisible && index <= rows.lastVisible) {
+        for (const agentId of agentsOf(itemId)) {
+            if (seen.has(agentId)) continue;
+            seen.add(agentId);
+            const at = agentIds.push(agentId) - 1;
+            if (rows.firstVisible < 0 || index < rows.firstVisible || index > rows.lastVisible)
+                continue;
             if (firstVisible < 0) firstVisible = at;
             lastVisible = at;
         }

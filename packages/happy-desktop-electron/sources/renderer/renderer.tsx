@@ -39,6 +39,8 @@ import {
     happyAgentRouterWebLinkOpen,
     happyAgentRouterSubtasksForget,
     happyAgentRouterCreate,
+    happyAgentRouterFocused,
+    happyAgentRouterStepping,
     HappyAgentConnectionBoundary,
     happyAgentRouterConnectionChanged,
     happyAgentRouterSettingsClose,
@@ -2528,7 +2530,7 @@ if (cloudWebJoinOpened) {
         const happyAgentRouter = happyAgentRouterCreate(happyAgentHistory);
         // The shell's Back and Forward arrive as a direction and are walked here.
         desktopNavigationStep = (step) => {
-            const history = activeRouter().history;
+            const { history } = happyAgentRouterStepping(activeRouter(), step);
             if (step === "back") history.back();
             else history.forward();
         };
@@ -2804,7 +2806,8 @@ if (cloudWebJoinOpened) {
             appLinkTake: (url) => appLinkTake(url, "popup"),
             // Beside the conversation on screen: a channel among people has
             // a side pane of its own.
-            webLinkOpen: (url) => happyAgentRouterWebLinkOpen(activeRouter(), url),
+            webLinkOpen: (url) =>
+                happyAgentRouterWebLinkOpen(happyAgentRouterFocused(activeRouter()), url),
             ...(serverHost
                 ? { servers: serverHost.source, serverSessions: serverHost.sessions }
                 : {}),
@@ -3448,7 +3451,7 @@ if (cloudWebJoinOpened) {
                 return;
             }
             if (parseHappyUrl(url)?.instanceId !== undefined) happyLinkInbox.linkReceive(url);
-            else happyAgentRouterHappyLinkOpen(activeRouter(), url);
+            else happyAgentRouterHappyLinkOpen(happyAgentRouterFocused(activeRouter()), url);
         });
         if (happyLinkUnsubscribe) appDisposers.push(happyLinkUnsubscribe);
         // A link from outside the conversation it would open in: the Cloud's

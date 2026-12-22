@@ -873,6 +873,11 @@ export default translation<"pl", typeof en>()({
         moveTo: "Przenieś: {place}",
         moved: "Przeniesiono „{name}”: {place}",
     },
+    splitPanes: {
+        separate: "Rozdziel karty",
+        swapSides: "Zamień strony",
+        close: "Zamknij tę stronę",
+    },
     taskLayout: {
         showSidePane: "Pokaż panel boczny",
         hideSidePane: "Ukryj panel boczny",

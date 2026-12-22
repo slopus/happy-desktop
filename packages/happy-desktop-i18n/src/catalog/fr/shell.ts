@@ -853,6 +853,11 @@ export default translation<"fr", typeof en>()({
         moveTo: "Déplacer vers {place}",
         moved: "Déplacement de {name} vers {place}",
     },
+    splitPanes: {
+        separate: "Séparer les onglets",
+        swapSides: "Inverser les côtés",
+        close: "Fermer ce côté",
+    },
     taskLayout: {
         showSidePane: "Afficher le panneau latéral",
         hideSidePane: "Masquer le panneau latéral",

@@ -784,6 +784,11 @@ export default source({
         moveTo: "Move to {place}",
         moved: "{name} moved to {place}",
     },
+    splitPanes: {
+        separate: "Separate tabs",
+        swapSides: "Swap sides",
+        close: "Close this side",
+    },
     taskLayout: {
         showSidePane: "Show side pane",
         hideSidePane: "Hide side pane",

@@ -6,15 +6,22 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import {
+    HAPPY_AGENT_SIDEBAR_SPLIT_RATIO,
+    happyAgentSidebarItemRenamed,
+    happyAgentSidebarItemsPlaced,
     happyAgentSidebarLayoutRead,
     happyAgentSidebarOpApply,
     happyAgentSidebarOpRequest,
     happyAgentSidebarSharesSeen,
+    happyAgentSidebarSplitIdOf,
+    happyAgentSidebarSplitKey,
+    happyAgentSidebarSplitOf,
     type HappyAgentSidebarItemKey,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayout,
     type HappyAgentSidebarOp,
     type HappyAgentSidebarSpace,
+    type HappyAgentSidebarSplitSide,
     type HappyAgentSidebarWidgetKind,
 } from "./happyAgentSidebarLayout.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
@@ -34,6 +41,8 @@ export interface HappyAgentSidebarLayoutSnapshot {
      * opened here no longer new. Keeps its identity while nothing in it changes.
      */
     readonly shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>;
+    /** Whether this server joins two items side by side; without it no split is offered. */
+    readonly splitsOffered: boolean;
     /** The last change the server refused or could not be reached for. */
     readonly failure?: UserError;
 }
@@ -76,6 +85,21 @@ export interface HappyAgentSidebarLayoutStore {
     /** An item was opened: it joins the top of the recents unless it already stands in the space; one hidden there is shown again. */
     itemOpened(key: HappyAgentSidebarItemKey): void;
     /**
+     * Joins `key` onto `onto`: a split of the two stands where `onto` stood,
+     * with `key` on `side`. Nothing on a server without splits.
+     */
+    splitCreate(
+        key: HappyAgentSidebarItemKey,
+        onto: HappyAgentSidebarItemKey,
+        side: HappyAgentSidebarSplitSide,
+    ): void;
+    /** Gives a split's leading pane this share of the width, within the ratio's bounds. */
+    splitResize(splitId: string, ratio: number): void;
+    /** Swaps a split's two sides. */
+    splitSwap(splitId: string): void;
+    /** Separates a split: its leading item takes its place, the trailing one right after it. */
+    splitSeparate(splitId: string): void;
+    /**
      * A shared item is on screen: it stops being new at once, and the server
      * is told (`POST /v0/shares/seen`) unless it already knew. Nothing for an
      * item nobody shared, or one already seen.
@@ -92,7 +116,7 @@ interface Queued {
 
 const EVENTS = ["sidebar.updated"] as const;
 const RETRIES = 3;
-/** IDs given to a space or widget made here, until the server names it. */
+/** IDs given to a space, widget or split made here, until the server names it. */
 const LOCAL_PREFIX = "local-";
 const noop = () => undefined;
 
@@ -114,6 +138,7 @@ const LAYOUT_LOADING: HappyAgentSidebarLayout = {
                 },
             ],
             recents: [],
+            splits: [],
             hidden: [],
         },
     ],
@@ -159,7 +184,22 @@ function opRenamed(op: HappyAgentSidebarOp, idOf: (id: string) => string): Happy
                 ...op,
                 spaceId: idOf(op.spaceId),
                 widgetId: op.widgetId === null ? null : idOf(op.widgetId),
+                item: happyAgentSidebarItemRenamed(op.item, idOf),
+                ...(op.afterItem
+                    ? { afterItem: happyAgentSidebarItemRenamed(op.afterItem, idOf) }
+                    : {}),
             };
+        case "itemRemove":
+        case "itemOpen":
+            return {
+                ...op,
+                spaceId: idOf(op.spaceId),
+                item: happyAgentSidebarItemRenamed(op.item, idOf),
+            };
+        case "splitResize":
+        case "splitArrange":
+        case "splitRemove":
+            return { ...op, spaceId: idOf(op.spaceId), splitId: idOf(op.splitId) };
         default:
             return { ...op, spaceId: idOf(op.spaceId) };
     }
@@ -172,6 +212,15 @@ function opUnnamed(op: HappyAgentSidebarOp): boolean {
         op.spaceId,
         ...(op.kind === "widgetMove" || op.kind === "widgetRemove" ? [op.widgetId] : []),
         ...(op.kind === "itemMove" && op.widgetId !== null ? [op.widgetId] : []),
+        ...(op.kind === "itemMove" || op.kind === "itemRemove" || op.kind === "itemOpen"
+            ? [happyAgentSidebarSplitIdOf(op.item) ?? ""]
+            : []),
+        ...(op.kind === "itemMove" && op.afterItem
+            ? [happyAgentSidebarSplitIdOf(op.afterItem) ?? ""]
+            : []),
+        ...(op.kind === "splitResize" || op.kind === "splitArrange" || op.kind === "splitRemove"
+            ? [op.splitId]
+            : []),
     ];
     return ids.some((id) => id.startsWith(LOCAL_PREFIX));
 }
@@ -206,6 +255,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
     readonly idCreate: () => string;
+    /** Whether the server joins items into splits (`capabilities.sidebarSplits`). */
+    readonly splitsOffered: () => boolean;
 }): HappyAgentSidebarLayoutStore {
     const { request, sync } = deps;
     const listeners = new Set<() => void>();
@@ -242,6 +293,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         spaces: LAYOUT_LOADING.spaces,
         space: LAYOUT_LOADING.spaces[0]!,
         shared: SHARED_NONE,
+        splitsOffered: deps.splitsOffered(),
     };
 
     /** Recomputes the snapshot; spaces that did not change keep their identity, so nothing showing them redraws. */
@@ -260,15 +312,24 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 : kept;
         const space = spaces.find((entry) => entry.id === spaceChosen) ?? spaces[0]!;
         const status = confirmed ? "ready" : "loading";
+        const splitsOffered = deps.splitsOffered();
         if (
             spaces === snapshot.spaces &&
             space === snapshot.space &&
             shared === snapshot.shared &&
             status === snapshot.status &&
+            splitsOffered === snapshot.splitsOffered &&
             failure === snapshot.failure
         )
             return;
-        snapshot = { status, spaces, space, shared, ...(failure ? { failure } : {}) };
+        snapshot = {
+            status,
+            spaces,
+            space,
+            shared,
+            splitsOffered,
+            ...(failure ? { failure } : {}),
+        };
         for (const listener of listeners) listener();
     };
 
@@ -331,7 +392,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             while (queue.length > 0 && !life.signal.aborted) {
                 const head = queue[0]!;
                 if (opUnnamed(head.op)) {
-                    // It names a space or widget the server refused to make: nowhere to send it.
+                    // It names a space, widget or split the server refused to make: nowhere to send it.
                     queue = queue.slice(1);
                     publish();
                     continue;
@@ -356,13 +417,19 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 const held = happyAgentSidebarLayoutRead(answer);
                 if (held !== undefined) adopt(held);
                 // A creation answers with what the server named it; later changes follow it.
-                const answered = answer as { spaceId?: unknown; widgetId?: unknown } | null;
+                const answered = answer as {
+                    spaceId?: unknown;
+                    widgetId?: unknown;
+                    splitId?: unknown;
+                } | null;
                 if (head.op.kind === "spaceCreate" && typeof answered?.spaceId === "string") {
                     named.set(head.op.spaceId, answered.spaceId);
                     if (spaceChosen === head.op.spaceId) spaceChosen = answered.spaceId;
                 }
                 if (head.op.kind === "widgetCreate" && typeof answered?.widgetId === "string")
                     named.set(head.op.widgetId, answered.widgetId);
+                if (head.op.kind === "splitCreate" && typeof answered?.splitId === "string")
+                    named.set(head.op.splitId, answered.splitId);
                 queue = queue
                     .slice(1)
                     .map((entry) => ({ ...entry, op: opRenamed(entry.op, idOf) }));
@@ -537,16 +604,66 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             itemLeave(item, { kind: "itemRemove", spaceId: shownSpace().id, item });
         },
         itemMove(item, widgetId, afterItem) {
+            const space = shownSpace();
+            // Moved to just after the split it was in, which goes as the item
+            // leaves it: it goes after the item that takes the split's place.
+            const split = happyAgentSidebarSplitOf(space, item);
+            const after =
+                split && afterItem === happyAgentSidebarSplitKey(split.id)
+                    ? split.items.find((entry) => entry !== item)!
+                    : afterItem;
             itemLeave(item, {
                 kind: "itemMove",
-                spaceId: shownSpace().id,
+                spaceId: space.id,
                 item,
                 widgetId,
-                afterItem,
+                afterItem: after,
             });
         },
         itemOpened(item) {
             enqueue({ kind: "itemOpen", spaceId: shownSpace().id, item });
+        },
+        splitCreate(item, onto, side) {
+            if (!deps.splitsOffered()) return;
+            const space = shownSpace();
+            // One the server lists on its own but has not placed yet is given
+            // its place, on top of the recents, for the split to take.
+            if (!happyAgentSidebarItemsPlaced(space).includes(onto))
+                enqueue({ kind: "itemOpen", spaceId: space.id, item: onto });
+            itemLeave(item, {
+                kind: "splitCreate",
+                spaceId: space.id,
+                splitId: `${LOCAL_PREFIX}${deps.idCreate()}`,
+                item,
+                onto,
+                side,
+            });
+        },
+        splitResize(splitId, ratio) {
+            const { minimum, maximum } = HAPPY_AGENT_SIDEBAR_SPLIT_RATIO;
+            if (!Number.isFinite(ratio)) return;
+            enqueue({
+                kind: "splitResize",
+                spaceId: shownSpace().id,
+                splitId,
+                // Kept to a tenth of a percent, so a divider put back where it was changes nothing.
+                ratio: Math.round(Math.min(maximum, Math.max(minimum, ratio)) * 1_000) / 1_000,
+            });
+        },
+        splitSwap(splitId) {
+            const split = shownSpace().splits.find((entry) => entry.id === splitId);
+            if (split)
+                enqueue({
+                    kind: "splitArrange",
+                    spaceId: shownSpace().id,
+                    splitId,
+                    items: [split.items[1], split.items[0]],
+                    // Each pane keeps its own width as it changes sides.
+                    ratio: Math.round((1 - split.ratio) * 1_000) / 1_000,
+                });
+        },
+        splitSeparate(splitId) {
+            enqueue({ kind: "splitRemove", spaceId: shownSpace().id, splitId });
         },
         itemSeen(item) {
             if (life.signal.aborted) return;
@@ -582,6 +699,7 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         spaces: LAYOUT_LOADING.spaces,
         space: LAYOUT_LOADING.spaces[0]!,
         shared: SHARED_NONE,
+        splitsOffered: false,
     };
     return {
         get: () => snapshot,
@@ -600,6 +718,10 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         itemRemove: noop,
         itemMove: noop,
         itemOpened: noop,
+        splitCreate: noop,
+        splitResize: noop,
+        splitSwap: noop,
+        splitSeparate: noop,
         itemSeen: noop,
         failureDismiss: noop,
         [Symbol.dispose]: noop,

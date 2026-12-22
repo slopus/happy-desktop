@@ -65,6 +65,8 @@ export {
 export {
     happyAgentMemoryHistoryCreate,
     happyAgentRouterConversationOpen,
+    happyAgentRouterFocused,
+    happyAgentRouterStepping,
     happyAgentRouterGroupOpen,
     happyAgentRouterHappyLinkOpen,
     happyAgentRouterWebLinkOpen,

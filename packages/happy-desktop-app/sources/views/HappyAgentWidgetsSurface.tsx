@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { t } from "happy-desktop-i18n";
 import {
-    happyAgentSidebarWidgetOf,
+    happyAgentSidebarItemsPlaced,
     type HappyAgentSidebarLayoutSnapshot,
     type HappyAgentSidebarLayoutStore,
     type HappyAgentWidget,
@@ -21,13 +21,9 @@ export function widgetSidebarKey(id: string): `widget:${string}` {
     return `widget:${id}`;
 }
 
-/** Whether the shown space holds a widget: pinned in a widget of it, or in its recents. */
+/** Whether the shown space holds a widget: pinned in a widget of it, in its recents, or in a split of either. */
 export function widgetInSidebar(layout: HappyAgentSidebarLayoutSnapshot, id: string): boolean {
-    const key = widgetSidebarKey(id);
-    return (
-        happyAgentSidebarWidgetOf(layout.space, key) !== undefined ||
-        layout.space.recents.includes(key)
-    );
+    return happyAgentSidebarItemsPlaced(layout.space).includes(widgetSidebarKey(id));
 }
 
 /**

@@ -1332,7 +1332,22 @@ export function Composer(props: ComposerProps) {
     // eslint-disable-next-line happy-react/no-layout-effect -- claiming a file drop no surface wants requires window-level drag listeners whose lifetime follows the mounted composer, which no handler on a rendered element can express
     useLayoutEffect(() => {
         if (!props.focusOnType || !dropAccepted()) return;
+        // In a split each pane's composer answers for its own pane, and a drop
+        // over neither, such as on the sidebar, is the focused pane's.
+        const elsewhere = (event: DragEvent): boolean => {
+            const pane = textareaEl.current?.closest(".happy-split-panes__pane[data-side]");
+            if (!pane) return false;
+            const over =
+                event.target instanceof Element
+                    ? event.target.closest(".happy-split-panes__pane[data-side]")
+                    : null;
+            return over ? over !== pane : !pane.hasAttribute("data-focused");
+        };
         const onDragOver = (event: DragEvent) => {
+            if (elsewhere(event)) {
+                setDropActive(false);
+                return;
+            }
             if (!dropAvailable() || event.defaultPrevented || !dragCarriesFiles(event.dataTransfer))
                 return;
             event.preventDefault();
@@ -1355,6 +1370,7 @@ export function Composer(props: ComposerProps) {
         };
         const onDrop = (event: DragEvent) => {
             setDropActive(false);
+            if (elsewhere(event)) return;
             if (!dropAvailable() || event.defaultPrevented || !dragCarriesFiles(event.dataTransfer))
                 return;
             event.preventDefault();
