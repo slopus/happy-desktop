@@ -87,23 +87,54 @@ async function contentSave(name: string, blob: Blob): Promise<void> {
         blobSave(name, blob);
         return;
     }
-    const writable = await target.createWritable();
-    try {
-        await writable.write(new Uint8Array(await blob.arrayBuffer()));
-        await writable.close();
-    } catch (error) {
-        await writable.abort().catch(() => undefined);
-        throw error;
-    }
+    let id: FileDownloadId | undefined;
+    const attempt = async (): Promise<void> => {
+        let writable: SaveFileWritable | undefined;
+        try {
+            writable = await target.createWritable();
+            await writable.write(new Uint8Array(await blob.arrayBuffer()));
+            await writable.close();
+            if (id === undefined) return;
+            downloads.downloadSaved(id);
+            transfers.delete(id);
+        } catch (error) {
+            await writable?.abort().catch(() => undefined);
+            id ??= transferShow(name, transfer, blob.size);
+            downloads.downloadFailed(id, failureMessage(error));
+            throw error;
+        }
+    };
+    const transfer: Transfer = {
+        abort: new AbortController(),
+        restart: () => void attempt().catch(() => undefined),
+    };
+    await attempt();
+}
+
+/** Puts a transfer in the downloads list, where it can be stopped or started over. */
+function transferShow(
+    name: string,
+    transfer: Transfer,
+    total: number | undefined,
+    received = 0,
+): FileDownloadId {
+    const id = downloads.downloadStarted(name, received, total);
+    transfers.set(id, transfer);
+    return id;
+}
+
+function failureMessage(error: unknown): string {
+    return error instanceof Error ? error.message : t().app.download.failed;
 }
 
 /** The part of the File System Access API a save uses; not yet in TypeScript's DOM types. */
+interface SaveFileWritable {
+    write(chunk: Uint8Array<ArrayBuffer>): Promise<void>;
+    close(): Promise<void>;
+    abort(): Promise<void>;
+}
 interface SaveFileHandle {
-    createWritable(): Promise<{
-        write(chunk: Uint8Array<ArrayBuffer>): Promise<void>;
-        close(): Promise<void>;
-        abort(): Promise<void>;
-    }>;
+    createWritable(): Promise<SaveFileWritable>;
 }
 type SaveFilePicker = (options: {
     readonly id: string;
@@ -141,8 +172,9 @@ async function saveTargetPick(name: string): Promise<SaveFileHandle | "cancelled
 /**
  * Streams an address to the file the reader picked, or, where the window
  * cannot ask, leaves a same-origin address to the browser's own download and
- * reads only a cross-origin one whole. Once shown, the row follows the read;
- * a retry from the row reads the address again into the same row and the same
+ * reads only a cross-origin one whole. A read that fails is shown however
+ * soon it does, as the reader picked a file and is owed the reason it is not
+ * there. Once shown, the row follows the read; a retry from the row reads the address again into the same row and the same
  * file.
  */
 async function urlDownload(name: string, address: string | Promise<string>): Promise<void> {
@@ -162,18 +194,18 @@ async function urlDownload(name: string, address: string | Promise<string>): Pro
     }
     let id: FileDownloadId | undefined;
     const attempt = async (abort: AbortController): Promise<"saved" | "cancelled"> => {
-        const writable = await target?.createWritable();
+        let writable: SaveFileWritable | undefined;
         let received = 0;
         let total: number | undefined;
         let reported = 0;
         const shownTimer =
             id === undefined
                 ? setTimeout(() => {
-                      id = downloads.downloadStarted(name, received, total);
-                      transfers.set(id, transfer);
+                      id = transferShow(name, transfer, total, received);
                   }, SHOWN_AFTER_MS)
                 : undefined;
         try {
+            writable = await target?.createWritable();
             const response = await fetch(url, { signal: abort.signal });
             if (!response.ok) throw new Error(await refusalRead(response));
             // A preview may stream ranges, but a save must contain the whole file.
@@ -224,11 +256,8 @@ async function urlDownload(name: string, address: string | Promise<string>): Pro
             // A file left half-written is worse than none: the partial bytes go.
             await writable?.abort().catch(() => undefined);
             if (abort.signal.aborted) return "cancelled";
-            if (id !== undefined)
-                downloads.downloadFailed(
-                    id,
-                    error instanceof Error ? error.message : t().app.download.failed,
-                );
+            id ??= transferShow(name, transfer, total, received);
+            downloads.downloadFailed(id, failureMessage(error));
             throw error;
         }
     };
