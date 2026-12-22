@@ -18,6 +18,7 @@ import type {
 } from "../modules/terminal/terminalState.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import { happyExternalLinkFormat } from "../happyLinks/happyInstanceLink.js";
+import { happyCloudWebLinkFormat, happyCloudWebOrigin } from "../happyLinks/happyCloudWebLink.js";
 import { happyShareLinkFormat } from "../happyLinks/happyShareLink.js";
 import {
     endpointUrl,
@@ -2823,7 +2824,11 @@ export function happyAgentWorkspaceClientCreate(
                 ...(request === undefined ? {} : { request }),
                 itemShareable: () =>
                     happyAgentHealthCapability(deps.connection.sync.health(), "shares"),
+                // A Happy Cloud server's links go into its web app; elsewhere, a share link.
                 linkFormat: (url, as) => {
+                    const cloud = deps.cloudServer;
+                    if (cloud !== undefined)
+                        return happyCloudWebLinkFormat(happyCloudWebOrigin(cloud.serverName), url);
                     const instanceId = deps.connection.sync.health()?.instanceId;
                     return instanceId === undefined
                         ? undefined

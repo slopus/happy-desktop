@@ -2367,19 +2367,18 @@ interface LinkHome {
 }
 
 /**
- * The link someone with access to the same thing is given to open it: the
+ * The link someone with access to the same thing is given to open it. On a
+ * Happy Cloud server, a plain link into its web app,
+ * `https://<name>.happybases.com/agents/<agentId>`. Anywhere else, the
  * instance link `happy://<instanceId>/agents/<agentId>`, carried by a
- * link.happy.page share link that says what an agent is, which every Happy
- * app opens and previews alike. A Happy Cloud server that reports no instance
- * is given a plain link into its web app,
- * `https://<name>.happybases.com/agents/<agentId>`. A daemon with neither has
- * no link that leaves the app, so it is offered nothing.
+ * link.happy.page share link that says what an agent is. A daemon that
+ * reports no instance has no link that leaves the app, so it is offered
+ * nothing.
  */
 function shareLink(home: LinkHome, internal: string, as?: AgentNoun): string | undefined {
-    if (home.instanceId !== undefined)
-        return happyShareLinkFormat(happyExternalLinkFormat(home.instanceId, internal), as);
     if (home.webOrigin !== undefined) return happyCloudWebLinkFormat(home.webOrigin, internal);
-    return undefined;
+    if (home.instanceId === undefined) return undefined;
+    return happyShareLinkFormat(happyExternalLinkFormat(home.instanceId, internal), as);
 }
 
 function agentLink(home: LinkHome, agentId: string, noun: AgentNoun): string | undefined {

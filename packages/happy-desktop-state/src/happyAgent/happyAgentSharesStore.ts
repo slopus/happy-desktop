@@ -311,7 +311,11 @@ export function happyAgentSharesStoreCreate(deps: {
             sending = undefined;
             set({
                 target,
-                link: deps.linkFormat(target.url, target.as) ?? target.url,
+                // A settings page is the reader's own, so its link names the page alone.
+                link:
+                    target.kind === "settings"
+                        ? target.url
+                        : (deps.linkFormat(target.url, target.as) ?? target.url),
                 copied: false,
                 sendable: deps.request !== undefined,
                 query: "",
