@@ -6259,10 +6259,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 );
             },
             // What it forwards was deleted meanwhile: no retry can send it, so
-            // its own words go back to the composer.
+            // its own words go back to the composer that waits for them. After a
+            // restart none does, and it stays a failed message, words and all.
             unsendable: (item, error) =>
                 item.kind === "message" &&
                 item.request.forward !== undefined &&
+                cloudAcceptances.has(item.id) &&
                 error instanceof HappyAgentApiError &&
                 error.status === 409 &&
                 error.code === "deleted"
