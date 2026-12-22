@@ -160,6 +160,14 @@ button.happy-messaging-about__members:focus-visible {
     gap: 8px;
 }
 
+.happy-messaging-channel__refused {
+    max-height: 120px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    user-select: text;
+}
+
 .happy-messaging-channel__editing {
     display: flex;
     align-items: center;

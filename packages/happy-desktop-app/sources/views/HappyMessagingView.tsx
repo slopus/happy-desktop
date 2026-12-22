@@ -731,6 +731,8 @@ export function HappyMessagingView(props: {
                     : {})}
                 {...(personOpen ? { onPersonOpen: personOpen } : {})}
                 onFailureDismiss={store.failureDismiss}
+                onRefusedRetry={store.refusedRetry}
+                onRefusedDismiss={store.refusedDismiss}
                 onJoin={() => void store.channelJoin().catch(() => undefined)}
                 {...(calls ? { calls } : {})}
             />

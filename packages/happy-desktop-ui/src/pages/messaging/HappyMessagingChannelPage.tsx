@@ -31,7 +31,7 @@ import { HappyCallRowActionsContext, type HappyCallRowActions } from "../../Happ
 import { ConversationFileActionsContext, type ConversationFileActions } from "../../FileMenu";
 import type { MessageListScrollPosition } from "../../Message";
 import type { LinkOpenHandler, LinkOpenPlacement } from "../../MessageMarkdown";
-import type { MessageReferences } from "../../messageReferences";
+import { messageReferencesPlainText, type MessageReferences } from "../../messageReferences";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import {
@@ -141,6 +141,9 @@ export interface HappyMessagingChannelPageProps {
      */
     onPersonOpen?: (userId: string) => void;
     onFailureDismiss: () => void;
+    /** Sends a refused message again, or puts it away. */
+    onRefusedRetry?: (id: string) => void;
+    onRefusedDismiss?: (id: string) => void;
     /** Joins a public channel the reader is looking at from outside. */
     onJoin: () => void;
     /**
@@ -333,6 +336,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const callBanner = props.calls?.banner;
     const aboveComposer =
         snapshot.failure === undefined &&
+        snapshot.refused === undefined &&
         editing === undefined &&
         callBanner === undefined &&
         props.notice === undefined &&
@@ -352,6 +356,28 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         {snapshot.failure.message}
                     </Banner>
                 )}
+                {snapshot.refused?.map((refused) => (
+                    <Banner
+                        action={{
+                            label: t().common.action.tryAgain,
+                            onClick: () => props.onRefusedRetry?.(refused.id),
+                        }}
+                        data-testid="happy-messaging-refused"
+                        key={refused.id}
+                        onDismiss={() => props.onRefusedDismiss?.(refused.id)}
+                        title={refused.error.message}
+                        tone="danger"
+                    >
+                        <div className="happy-messaging-channel__refused">
+                            {[
+                                messageReferencesPlainText(refused.text, references),
+                                ...refused.attachments.map((file) => file.name),
+                            ]
+                                .filter((line) => line !== "")
+                                .join("\n")}
+                        </div>
+                    </Banner>
+                ))}
                 {editing === undefined ? null : (
                     <div
                         className="happy-messaging-channel__editing"

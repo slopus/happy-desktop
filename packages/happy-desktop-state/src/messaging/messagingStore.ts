@@ -361,6 +361,10 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
     let follow: AbortController | undefined;
     let reading = false;
     let readAgain = false;
+    /** The list has been read, so what the next read adds to it is news. */
+    let listed = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let retryDelay = 1_000;
     let disposed = false;
 
     const publish = (next: Partial<HappyMessagingSnapshot>): void => {
@@ -465,6 +469,8 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             readAgain = true;
             return;
         }
+        clearTimeout(retry);
+        retry = undefined;
         reading = true;
         readAgain = false;
         // Only a channel held before the read was asked for can be gone from
@@ -475,20 +481,32 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 ([channels, permitted]) => {
                     if (disposed) return;
                     const arrived =
-                        deps.messageArrived === undefined || snapshot.status !== "ready"
+                        deps.messageArrived === undefined || !listed
                             ? []
                             : channels.filter((entry) =>
                                   arrivedIn(joined.get(entry.channel.id), entry),
                               );
-                    const listed = new Set(channels.map((entry) => entry.channel.id));
-                    const removed =
-                        snapshot.status !== "ready"
-                            ? []
-                            : [...joined.keys()].filter(
-                                  (channelId) =>
-                                      joinedAsked.has(channelId) && !listed.has(channelId),
-                              );
-                    joined = new Map(channels.map((entry) => [entry.channel.id, entry]));
+                    const answered = new Set(channels.map((entry) => entry.channel.id));
+                    const removed = !listed
+                        ? []
+                        : [...joined.keys()].filter(
+                              (channelId) => joinedAsked.has(channelId) && !answered.has(channelId),
+                          );
+                    // One joined meanwhile stays, and one left meanwhile stays gone.
+                    joined = new Map([
+                        ...channels
+                            .filter(
+                                ({ channel }) =>
+                                    joined.has(channel.id) || !joinedAsked.has(channel.id),
+                            )
+                            .map((entry) => [entry.channel.id, entry] as const),
+                        ...[...joined].filter(
+                            ([channelId]) =>
+                                !joinedAsked.has(channelId) && !answered.has(channelId),
+                        ),
+                    ]);
+                    listed = true;
+                    retryDelay = 1_000;
                     const { error: _cleared, ...rest } = snapshot;
                     snapshot = rest;
                     republish({
@@ -502,6 +520,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                     if (disposed) return;
                     if (happyMessagingMissing(error)) {
                         joined = new Map();
+                        listed = false;
                         republish({ status: "unavailable" });
                         return;
                     }
@@ -510,6 +529,9 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                         error: happyAgentUserError(error),
                         ...(snapshot.status === "loading" ? { status: "ready" } : {}),
                     });
+                    if (listeners.size === 0) return;
+                    retry = setTimeout(load, retryDelay);
+                    retryDelay = Math.min(retryDelay * 2, 30_000);
                 },
             )
             .finally(() => {
@@ -709,6 +731,8 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 released = true;
                 listeners.delete(listener);
                 if (listeners.size > 0) return;
+                clearTimeout(retry);
+                retryDelay = 1_000;
                 follow?.abort();
                 follow = undefined;
             };
@@ -898,6 +922,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             for (const history of callsHistoryStores.values()) history[Symbol.dispose]();
             callsHistoryStores.clear();
             disposed = true;
+            clearTimeout(retry);
             follow?.abort();
             follow = undefined;
             listeners.clear();
