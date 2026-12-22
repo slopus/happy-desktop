@@ -88,6 +88,7 @@ import {
     FileDownloadContext,
     FileRevealContext,
     LinkCopyContext,
+    ShareOpenContext,
     MessageSettingsLinksContext,
     messageFileLinkFromHref,
     messageReferenceFromHref,
@@ -9169,6 +9170,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                         <MessageSettingsLinksContext.Provider value={settingsLinks}>
                                             <AccountsManageContext value={accountsManage}>
                                                 <AppSharesContext.Provider value={sidebarShares}>
+                                                <ShareOpenContext.Provider value={sidebarShares?.shareOpen}>
                                                 <LinkCopyContext.Provider value={linkCopy}>
                                                     <SpaceOpenContext
                                                         value={
@@ -9450,6 +9452,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                         </WindowSearchContext>
                                                     </SpaceOpenContext>
                                                 </LinkCopyContext.Provider>
+                                                </ShareOpenContext.Provider>
                                                 </AppSharesContext.Provider>
                                             </AccountsManageContext>
                                         </MessageSettingsLinksContext.Provider>
@@ -10721,6 +10724,7 @@ function HappyAgentSurfaceContent(props: {
         catalogStore.get,
         catalogStore.get,
     );
+    const shares = use(AppSharesContext);
     const surface = catalog.surfaces.find((entry) => entry.id === props.surfaceId);
     // Until the catalog names it the page is simply empty: a list made here is
     // in the catalog the moment it is asked for, and one opened on launch
@@ -10801,11 +10805,31 @@ function HappyAgentSurfaceContent(props: {
     // Surface's own field gives it up, and keeps it while the chat is still
     // being opened or could not be, and takes it back when the chat closes.
     const conversationShown = chatFound !== undefined && opening?.phase !== "failed";
+    // Every Surface's header carries who else is here, and Share before them.
     const viewers = (
-        <HappyAgentViewersSlot
-            target={{ type: "surface", id: surface.id }}
-            viewers={props.viewers}
-        />
+        <>
+            {shares ? (
+                <Button
+                    aria-label={t().app.sidebar.share}
+                    icon="users"
+                    iconOnly
+                    onClick={() =>
+                        shares.shareOpen({
+                            kind: "surface",
+                            title: view.name,
+                            url: `happy://surfaces/${surface.id}`,
+                        })
+                    }
+                    size="small"
+                    title={t().app.sidebar.share}
+                    variant="ghost"
+                />
+            ) : null}
+            <HappyAgentViewersSlot
+                target={{ type: "surface", id: surface.id }}
+                viewers={props.viewers}
+            />
+        </>
     );
     const page = () => {
         if (surface.type.kind === "vault")

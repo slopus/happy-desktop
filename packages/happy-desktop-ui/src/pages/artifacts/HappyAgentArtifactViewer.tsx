@@ -45,6 +45,7 @@ import {
     type FileMenuActions,
 } from "../../FileMenu";
 import { LinkCopyContext } from "../../LinkContextMenu";
+import { ShareOpenContext } from "../../ShareOpenContext";
 import { Lightbox } from "../../Lightbox";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
@@ -430,6 +431,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         artifact.status === "active" ? (
                             <ArtifactLinkAndMore
                                 artifactId={artifact.id}
+                                shareTitle={artifact.title}
                                 deleting={viewer.deletion.phase !== "idle"}
                                 history={
                                     collaborative
@@ -501,6 +503,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     {artifact.status === "active" ? (
                                         <ArtifactLinkAndMore
                                             artifactId={artifact.id}
+                                            shareTitle={artifact.title}
                                             deleting={viewer.deletion.phase !== "idle"}
                                             history={
                                                 collaborative
@@ -691,6 +694,7 @@ const MORE_ICON_REMOVE = "artifact-icon-remove";
 const MORE_LIVE_OPEN = "artifact-live-open";
 const MORE_MEMORY = "artifact-memory";
 const MORE_DELETE = "artifact-delete";
+const MORE_SHARE = "artifact-share";
 
 /**
  * The header's last controls: the link icon, which copies the artifact's
@@ -702,6 +706,8 @@ const MORE_DELETE = "artifact-delete";
  */
 function ArtifactLinkAndMore(props: {
     readonly artifactId: HappyAgentArtifactId;
+    /** What the artifact is called, for the Share sheet. */
+    readonly shareTitle: string;
     /** Absent for an artifact edited live, which keeps no versions to read. */
     readonly history?: { readonly shown: boolean; readonly onToggle: () => void };
     /** A document, todo list, or calendar, renamed in a dialog. */
@@ -738,6 +744,7 @@ function ArtifactLinkAndMore(props: {
 }) {
     const words = t().content.artifactViewer;
     const link = useArtifactLinkCopy(props.artifactId);
+    const shareOpen = useContext(ShareOpenContext);
     const history = props.history;
     const rename = props.rename;
     const onLiveOpen = props.onLiveOpen;
@@ -751,6 +758,16 @@ function ArtifactLinkAndMore(props: {
                       id: MORE_LINK,
                       label: t().common.action.copyLink,
                       icon: "link" as const,
+                  },
+              ]
+            : []),
+        ...(shareOpen
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: MORE_SHARE,
+                      label: t().app.sidebar.share,
+                      icon: "users" as const,
                   },
               ]
             : []),
@@ -834,6 +851,12 @@ function ArtifactLinkAndMore(props: {
     ];
     const select = (id: string) => {
         if (id === MORE_LINK) link?.copy();
+        else if (id === MORE_SHARE)
+            shareOpen?.({
+                kind: "artifact",
+                title: props.shareTitle,
+                url: `happy://artifacts/${props.artifactId}`,
+            });
         else if (id === MORE_HISTORY) history?.onToggle();
         else if (id === MORE_RENAME) rename?.onOpen();
         else if (id === MORE_ICON_CHANGE) icon?.onChange();
