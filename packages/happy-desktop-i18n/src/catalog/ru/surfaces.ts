@@ -256,6 +256,15 @@ export default translation<"ru", typeof en>()({
             show: "Показать",
             join: "Присоединиться",
         },
+        forward: {
+            title: "Переслать в…",
+            comment: "Добавить сообщение",
+            search: "Поиск каналов и людей",
+            none: "Пока нет чатов для пересылки.",
+            noMatch: "Нет чатов по запросу «{query}».",
+            submit: "Переслать",
+            sent: "Переслано",
+        },
         picker: {
             search: "Поиск людей",
             noMatch: "По запросу «{query}» никого нет.",
@@ -1121,7 +1130,13 @@ export default translation<"ru", typeof en>()({
     channelReplies: {
         earlierMessage: "Более раннее сообщение",
         deletedMessage: "Удалённое сообщение",
-        attachment: "Вложение",
+        photo: "Фото",
+        video: "Видео",
+        replyingTo: "Ответ на сообщение ({name})",
+        cancelReply: "Отменить ответ",
+        forwardedFrom: "Переслано от {name}",
+        forwardedFromChannel: "Переслано от {name} из #{channel}",
+        agentFor: "Happy (для {name})",
         card: "Карточка",
     },
 });

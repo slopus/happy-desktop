@@ -199,6 +199,15 @@ export default source({
             show: "Show",
             join: "Join",
         },
+        forward: {
+            title: "Forward to…",
+            comment: "Add a message",
+            search: "Search channels and people",
+            none: "No chats to forward to yet.",
+            noMatch: "No chat matches “{query}”.",
+            submit: "Forward",
+            sent: "Forwarded",
+        },
         picker: {
             search: "Search people",
             noMatch: "Nobody matches “{query}”.",
@@ -973,7 +982,13 @@ export default source({
     channelReplies: {
         earlierMessage: "Earlier message",
         deletedMessage: "Deleted message",
-        attachment: "Attachment",
+        photo: "Photo",
+        video: "Video",
+        replyingTo: "Replying to {name}",
+        cancelReply: "Cancel reply",
+        forwardedFrom: "Forwarded from {name}",
+        forwardedFromChannel: "Forwarded from {name} in #{channel}",
+        agentFor: "Happy (for {name})",
         card: "Card",
     },
 });

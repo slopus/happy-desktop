@@ -985,6 +985,9 @@ export default translation<"pt", typeof en>()({
         attachmentsMax: "Uma mensagem pode ter até 10 anexos.",
         downloadsUnavailable: "Downloads de arquivos não estão disponíveis aqui.",
         fileNotReturned: "O servidor não retornou o arquivo.",
+        replyDeleted: "A mensagem que você está respondendo foi excluída.",
+        forwardFailed: "Não foi possível encaminhar para {names}: {reason}",
+        forwardDeleted: "Essa mensagem foi excluída.",
         messageUnavailable:
             "Esta mensagem não está disponível. Ela pode ter sido excluída, ou você pode não ter acesso a ela.",
         browser: "Navegador",

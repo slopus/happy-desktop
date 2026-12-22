@@ -753,7 +753,13 @@ export interface ConversationRequestOption {
  * What a message's menu offers. `agentOpen` is on the messages of the reader's
  * own @happy agent in a channel, and opens that agent's conversation.
  */
-export type ConversationMessageAction = "markUnread" | "edit" | "delete" | "agentOpen";
+export type ConversationMessageAction =
+    | "reply"
+    | "forward"
+    | "markUnread"
+    | "edit"
+    | "delete"
+    | "agentOpen";
 
 /**
  * The message a message answers, as the line over it names it: who wrote it
@@ -764,6 +770,20 @@ export interface ConversationMessageReplyTo {
     readonly authorName: string;
     /** Its words on one line, or what stands for them, such as that it was deleted. */
     readonly excerpt: string;
+    /** Its first photo or recording, drawn small beside its words. */
+    readonly thumbnail?: { readonly url?: string; readonly thumbhash?: string };
+    /** It was deleted: there is nothing to take the reader to. */
+    readonly deleted?: true;
+}
+
+/**
+ * Where a forwarded message's words come from, as the line over it says:
+ * already in the words the surface says.
+ */
+export interface ConversationMessageForwardedFrom {
+    readonly text: string;
+    /** The message it was forwarded from, where the reader may be taken to it. */
+    readonly origin?: { readonly channelId: string; readonly messageId: string };
 }
 
 export interface ConversationMessageEntry {
@@ -788,6 +808,8 @@ export interface ConversationMessageEntry {
     readonly contextNote?: string;
     /** The message it answers, drawn as a line over its words that takes the reader there. */
     readonly replyTo?: ConversationMessageReplyTo;
+    /** Whose words it forwards, drawn as a line over them. */
+    readonly forwardedFrom?: ConversationMessageForwardedFrom;
     /** The durable message an agent's text came from, when the Happy Agent served it. */
     readonly messageId?: string;
     /** The run that produced it, when the Happy Agent served it. */
@@ -818,6 +840,8 @@ export interface ConversationActivityEntry {
      * itself is one of the folded steps, and is drawn as one once they open.
      */
     readonly shownAlone?: true;
+    /** It belongs to the reader's own message, and stands on their side under it. */
+    readonly own?: true;
 }
 
 /**

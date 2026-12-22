@@ -3,6 +3,7 @@ import {
     HAPPY_MESSAGING_AGENT_CANDIDATE,
     HAPPY_MESSAGING_CHANNEL_CANDIDATE,
     HAPPY_MESSAGING_AGENT_NAME,
+    happyMessagingAuthorName,
     happyMessagingChannelTitle,
     type HappyCall,
     type HappyCallId,
@@ -10,6 +11,7 @@ import {
     type ComposerSnapshot,
     type ConversationMessageEntry,
     type HappyMessagingAgentWorking,
+    type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
     type HappyMessagingMessageId,
@@ -27,9 +29,10 @@ import {
 import { ConversationView, type ConversationViewProps } from "../../ConversationView";
 import type { ConversationInlinePages } from "../../conversationInlinePages";
 import { EmptyState } from "../../EmptyState";
+import { Icon } from "../../Icon";
 import { HappyCallRowActionsContext, type HappyCallRowActions } from "../../HappyCallRow";
 import { ConversationFileActionsContext, type ConversationFileActions } from "../../FileMenu";
-import type { MessageListScrollPosition } from "../../Message";
+import { MessageQuoteContent, type MessageListScrollPosition } from "../../Message";
 import type { LinkOpenHandler, LinkOpenPlacement } from "../../MessageMarkdown";
 import type { MessageReferences } from "../../messageReferences";
 import { Modal } from "../../Modal";
@@ -42,6 +45,8 @@ import {
     messagingCallEntries,
     messagingConversationEntries,
     messagingConversationReferences,
+    messagingMessageExcerpt,
+    messagingMessageThumbnail,
 } from "./messagingConversation";
 import { formatDate, t } from "happy-desktop-i18n";
 
@@ -128,6 +133,18 @@ export interface HappyMessagingChannelPageProps {
     /** Something said over the composer besides the channel's own, such as a pin that failed. */
     notice?: ReactNode;
     onScrollPositionChange?: (position: MessageListScrollPosition) => void;
+    /** Makes the draft an answer to a message; absent, no message offers it. */
+    onMessageReplyStart?: (messageId: HappyMessagingMessageId) => void;
+    onMessageReplyCancel?: () => void;
+    /** Asks where to forward a message; absent, no message offers it. */
+    onMessageForward?: (messageId: HappyMessagingMessageId) => void;
+    /** The names of the channels the reader knows, for where messages were forwarded from. */
+    channelNames?: ReadonlyMap<HappyMessagingChannelId, string>;
+    /** Opens where a forwarded message was written. */
+    onForwardedFromOpen?: (
+        channelId: HappyMessagingChannelId,
+        messageId: HappyMessagingMessageId,
+    ) => void;
     onMessageEditStart: (messageId: HappyMessagingMessageId) => void;
     onMessageEditTextChange: (text: string) => void;
     onMessageEditCommit: () => void;
@@ -174,7 +191,8 @@ export interface HappyMessagingChannelPageProps {
  * and a message sent lands at the bottom: nobody replies in the room an
  * agent's answer would take, so none is held. Scrolling to the top reads the
  * history before it. Any message can be marked unread from; the reader's own
- * can be edited, in the composer, or deleted. `@` in the composer names the
+ * can be edited, in the composer, or deleted. One can be answered, which a bar
+ * over the composer says until it is sent or put away, or forwarded. `@` in the composer names the
  * people in it. What the server posts itself, such as someone joining, is a
  * quiet centered line between the bubbles, which only the channel's admins
  * may remove.
@@ -199,6 +217,10 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             : undefined;
     const viewerId = snapshot.viewerId;
     const { channelId, messages, sending, people, unreadFromSeq, membership, reactions } = snapshot;
+    const { referenced } = snapshot;
+    const { channelNames } = props;
+    const replyOffered = props.onMessageReplyStart !== undefined && membership !== null;
+    const forwardOffered = props.onMessageForward !== undefined;
     const mediaSource = props.attachmentMediaSource;
     const callsHeld = props.calls?.calls;
     const recordings = props.calls?.recordings;
@@ -229,6 +251,10 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     membership,
                     reactions,
                     references,
+                    replyOffered,
+                    forwardOffered,
+                    ...(referenced ? { referenced } : {}),
+                    ...(channelNames ? { channelNames } : {}),
                     ...(callEntries
                         ? { calls: callEntries, callsAll: callsAll && snapshot.older === "none" }
                         : {}),
@@ -244,6 +270,10 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             membership,
             reactions,
             references,
+            replyOffered,
+            forwardOffered,
+            referenced,
+            channelNames,
             mediaSource,
             callEntries,
             callsAll,
@@ -257,13 +287,32 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                 : [
                       ...history,
                       ...messagingConversationEntries(
-                          { channelId, messages: [], sending, people, viewerId },
+                          {
+                              channelId,
+                              messages: [],
+                              held: messages,
+                              sending,
+                              people,
+                              viewerId,
+                              references,
+                              ...(referenced ? { referenced } : {}),
+                          },
                           mediaSource,
                           undefined,
                           messages.at(-1)?.createdAt,
                       ),
                   ],
-        [history, channelId, messages, sending, people, viewerId, mediaSource],
+        [
+            history,
+            channelId,
+            messages,
+            sending,
+            people,
+            viewerId,
+            mediaSource,
+            references,
+            referenced,
+        ],
     );
     const photos = [...messages, ...sending].flatMap((message) =>
         message.attachments.flatMap((file, index) => {
@@ -331,9 +380,17 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
               : `${props.typing} ${thinking}`;
     const pendingAttachments = draftAttachments.some((attachment) => attachment.status !== "ready");
     const callBanner = props.calls?.banner;
+    const { replyingToId } = snapshot;
+    // An edit takes the composer over; the answer waits under it with its draft.
+    const replyingTo =
+        replyingToId === undefined || editing !== undefined
+            ? undefined
+            : (messages.find((message) => message.id === replyingToId) ??
+              referenced?.get(replyingToId));
     const aboveComposer =
         snapshot.failure === undefined &&
         editing === undefined &&
+        replyingTo === undefined &&
         callBanner === undefined &&
         props.notice === undefined &&
         props.unavailable === undefined ? undefined : (
@@ -351,6 +408,33 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     >
                         {snapshot.failure.message}
                     </Banner>
+                )}
+                {replyingTo === undefined ? null : (
+                    <div
+                        className="happy-messaging-channel__replying"
+                        data-happy-desktop-ui="messaging-channel-replying"
+                        data-testid="happy-messaging-replying"
+                    >
+                        <span className="happy-messaging-channel__replying-mark">
+                            <Icon name="reply" size={16} />
+                        </span>
+                        <MessageQuoteContent
+                            author={t().surfaces.channelReplies.replyingTo({
+                                name: happyMessagingAuthorName(replyingTo, people),
+                            })}
+                            excerpt={messagingMessageExcerpt(replyingTo, references)}
+                            thumbnail={messagingMessageThumbnail(replyingTo, mediaSource)}
+                        />
+                        <Button
+                            aria-label={t().surfaces.channelReplies.cancelReply}
+                            className="happy-messaging-channel__replying-close"
+                            icon="close"
+                            iconOnly
+                            onClick={props.onMessageReplyCancel}
+                            size="small"
+                            variant="ghost"
+                        />
+                    </div>
                 )}
                 {editing === undefined ? null : (
                     <div
@@ -427,9 +511,11 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             data-happy-desktop-ui="messaging-channel"
             data-testid={props["data-testid"]}
             onKeyDown={(event) => {
-                if (event.key !== "Escape" || editing === undefined) return;
+                if (event.key !== "Escape" || event.defaultPrevented) return;
+                if (editing === undefined && replyingTo === undefined) return;
                 event.preventDefault();
-                props.onMessageEditCancel();
+                if (editing === undefined) props.onMessageReplyCancel?.();
+                else props.onMessageEditCancel();
             }}
             style={props.style}
         >
@@ -455,6 +541,18 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                           message?.id ?? (messageId as HappyMessagingMessageId),
                                       );
                                   },
+                              }
+                            : {})}
+                        {...(props.onForwardedFromOpen
+                            ? {
+                                  onForwardedFromOpen: (origin: {
+                                      channelId: string;
+                                      messageId: string;
+                                  }) =>
+                                      props.onForwardedFromOpen?.(
+                                          origin.channelId as HappyMessagingChannelId,
+                                          origin.messageId as HappyMessagingMessageId,
+                                      ),
                               }
                             : {})}
                         viewerId={viewerId}
@@ -509,7 +607,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         onMessageAction={(id, action) => {
                             const message = messages.find((entry) => entry.id === id);
                             if (!message) return;
-                            if (action === "markUnread") props.onMessageUnreadMark(message.id);
+                            if (action === "reply") props.onMessageReplyStart?.(message.id);
+                            else if (action === "forward") props.onMessageForward?.(message.id);
+                            else if (action === "markUnread") props.onMessageUnreadMark(message.id);
                             else if (action === "agentOpen") {
                                 if (message.agent) props.onAgentOpen?.(message.agent.agentId);
                             } else if (action === "edit") props.onMessageEditStart(message.id);
@@ -593,9 +693,11 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     composer={composer}
                                     composerAboveControl={aboveComposer}
                                     composerFocusKey={
-                                        editing === undefined
-                                            ? snapshot.channelId
-                                            : `edit:${editing.messageId}`
+                                        editing !== undefined
+                                            ? `edit:${editing.messageId}`
+                                            : replyingTo !== undefined
+                                              ? `reply:${replyingTo.id}`
+                                              : snapshot.channelId
                                     }
                                     composerFocusOnType={props.focusOnType}
                                     composerPlaceholder={

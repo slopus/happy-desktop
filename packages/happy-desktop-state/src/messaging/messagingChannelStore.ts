@@ -30,10 +30,12 @@ import {
     messagingMessageRead,
     messagingPageRead,
     messagingReadStateRead,
+    messagingReferencedRead,
     messagingListOf,
     messagingRecordOf,
     type MessagingPage,
 } from "./messagingRead.js";
+import { messagingTextClean } from "./messagingText.js";
 import {
     messagingUpload,
     messagingUploadPosterSend,
@@ -73,8 +75,6 @@ import {
 } from "./messagingTypes.js";
 import { t } from "happy-desktop-i18n";
 
-/** The longest message this client sends, in UTF-16 units. */
-export const HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT = 20_000;
 /** How many messages one page of history holds when the reader scrolls back. */
 const PAGE_LIMIT = 50;
 /** The largest page, used to catch up after a gap or a reconnect. */
@@ -112,18 +112,13 @@ export const HAPPY_MESSAGING_CHANNEL_CANDIDATE: ComposerMention = {
     subject: { kind: "everyone" },
     insertion: HAPPY_MESSAGING_CHANNEL_MENTION,
 };
-/**
- * The control characters a message never carries: everything below a space
- * except tab and line feed, and DEL. They become spaces before it is sent.
- */
-// eslint-disable-next-line no-control-regex
-const MESSAGE_TEXT_FORBIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f]/gu;
 
 const NO_MESSAGES: readonly HappyMessagingMessage[] = [];
 const NO_OUTGOING: readonly HappyMessagingOutgoingMessage[] = [];
 const NO_MEMBERS: readonly HappyMessagingMember[] = [];
 const NO_MENTIONS: readonly ComposerMention[] = [];
 const NO_PEOPLE: ReadonlyMap<string, HappyMessagingPerson> = new Map();
+const NO_REFERENCED: ReadonlyMap<HappyMessagingMessageId, HappyMessagingMessage> = new Map();
 const NO_REACTIONS: ReadonlyMap<HappyMessagingMessageId, readonly HappyReactionShown[]> = new Map();
 
 /** A message posted here that the server has not taken yet. */
@@ -134,6 +129,8 @@ export interface HappyMessagingOutgoingMessage {
     /** It mentions everyone in the channel, as `HappyMessagingMessage.mentionsChannel`. */
     readonly mentionsChannel: boolean;
     readonly attachments: readonly HappyMessagingFile[];
+    /** The message it answers, as `HappyMessagingMessage.replyToId`. */
+    readonly replyToId: HappyMessagingMessageId | null;
     readonly createdAt: number;
 }
 
@@ -176,6 +173,11 @@ export interface HappyMessagingChannelSnapshot {
      * deletions applied as they are made. Deleted ones keep their place.
      */
     readonly messages: readonly HappyMessagingMessage[];
+    /**
+     * Messages that held ones answer and that are not themselves held, by ID:
+     * only for the quotes over their replies, never part of the history.
+     */
+    readonly referenced?: ReadonlyMap<HappyMessagingMessageId, HappyMessagingMessage>;
     /** Messages posted here and still on their way, in posting order. */
     readonly sending: readonly HappyMessagingOutgoingMessage[];
     /**
@@ -194,6 +196,11 @@ export interface HappyMessagingChannelSnapshot {
     /** What is typed for a new message: Markdown, with mentions as `happy://users/…` links. */
     readonly draft: string;
     readonly draftAttachments: readonly HappyMessagingDraftAttachment[];
+    /**
+     * The message the draft answers, kept with it: always one of `messages`
+     * or `referenced`, and let go of once that message is deleted.
+     */
+    readonly replyingToId?: HappyMessagingMessageId;
     /** The message being edited, whose text the composer holds instead of the draft. */
     readonly editing?: HappyMessagingMessageEditing;
     /** The `@` token being typed, while there is one. */
@@ -252,6 +259,9 @@ export interface HappyMessagingChannelStore {
     mentionSelect(userId: string): void;
     /** The reader picked `@channel` for the draft, in a channel. */
     channelMentionSelect(): void;
+    /** Makes the draft an answer to this message, ending an edit; needs `capabilities.channelReplies`. */
+    messageReplyStart(messageId: HappyMessagingMessageId): void;
+    messageReplyCancel(): void;
     /** Posts the draft at the end of the channel and empties the composer. */
     draftSubmit(): void;
     /** Reads the page of history before the oldest message held, once. */
@@ -321,6 +331,7 @@ type MessageOp =
           readonly mentions: readonly string[];
           readonly mentionsChannel: boolean;
           readonly attachments: readonly HappyMessagingFile[];
+          readonly replyToId: HappyMessagingMessageId | null;
           readonly at: number;
       }
     | {
@@ -462,6 +473,8 @@ export function happyMessagingChannelStoreCreate(
     let authoritative = new Map<HappyMessagingMessageId, HappyMessagingMessage>();
     /** The same messages in channel order, kept with the map. */
     let ordered: readonly HappyMessagingMessage[] = NO_MESSAGES;
+    /** Messages answered by held ones and not held themselves; no ID is in both. */
+    let referenced = NO_REFERENCED;
     let snapshot: HappyMessagingChannelSnapshot = {
         channelId,
         status: "loading",
@@ -792,6 +805,7 @@ export function happyMessagingChannelStoreCreate(
                             mentions: op.mentions,
                             mentionsChannel: op.mentionsChannel,
                             attachments: op.attachments,
+                            replyToId: op.replyToId,
                             createdAt: op.at,
                         });
                     continue;
@@ -802,6 +816,16 @@ export function happyMessagingChannelStoreCreate(
             if (changed.size > 0)
                 messages = ordered.map((message) => changed.get(message.id) ?? message);
         }
+        // An answer to a message that was deleted since answers nothing.
+        const replyingToId = snapshot.replyingToId;
+        if (
+            replyingToId !== undefined &&
+            (
+                messages.find((message) => message.id === replyingToId) ??
+                referenced.get(replyingToId)
+            )?.status !== "active"
+        )
+            replyEnd();
         // Unchanged lists keep their identity, and so does every unchanged
         // message, so nothing downstream redraws for a change that moved nothing.
         const same = <Item>(left: readonly Item[], right: readonly Item[]): boolean =>
@@ -815,6 +839,7 @@ export function happyMessagingChannelStoreCreate(
             );
         publish({
             messages: same(messages, snapshot.messages) ? snapshot.messages : messages,
+            referenced,
             sending: sameOutgoing ? snapshot.sending : sending.length === 0 ? NO_OUTGOING : sending,
             older: olderOf(),
             reactions: reactionsOf(),
@@ -829,6 +854,8 @@ export function happyMessagingChannelStoreCreate(
     const messagesAdopt = (
         messages: readonly HappyMessagingMessage[],
         held?: ReadonlyMap<HappyMessagingMessageId, HappyMessageReactions>,
+        /** The messages they answer, as the server gave them beside these. */
+        answered: readonly HappyMessagingMessage[] = [],
     ): boolean => {
         let reactionsChanged = false;
         for (const message of messages)
@@ -844,10 +871,37 @@ export function happyMessagingChannelStoreCreate(
             next ??= new Map(authoritative);
             next.set(message.id, message);
         }
-        if (next === undefined) return reactionsChanged;
-        authoritative = next;
-        ordered = [...next.values()].sort((left, right) => left.seq - right.seq);
-        return true;
+        if (next !== undefined) {
+            authoritative = next;
+            ordered = [...next.values()].sort((left, right) => left.seq - right.seq);
+        }
+        const referencedChanged = referencedAdopt(answered);
+        return next !== undefined || reactionsChanged || referencedChanged;
+    };
+
+    /**
+     * Takes messages the server gave only because others answer them. One
+     * that is held is left to the history, and one the history took in leaves
+     * the lookup; answers whether anything changed.
+     */
+    const referencedAdopt = (messages: readonly HappyMessagingMessage[]): boolean => {
+        const next = new Map(
+            [...referenced].filter(([messageId]) => !authoritative.has(messageId)),
+        );
+        let changed = next.size !== referenced.size;
+        for (const message of messages) {
+            if (message.channelId !== channelId || authoritative.has(message.id)) continue;
+            if (next.get(message.id)?.version === message.version) continue;
+            next.set(message.id, message);
+            changed = true;
+        }
+        if (changed) referenced = next.size === 0 ? NO_REFERENCED : next;
+        return changed;
+    };
+
+    const replyEnd = (): void => {
+        const { replyingToId: _replying, ...rest } = snapshot;
+        snapshot = rest;
     };
 
     /** The last message of the unbroken run from the oldest held. */
@@ -876,6 +930,7 @@ export function happyMessagingChannelStoreCreate(
         videoJobs.clear();
         authoritative = new Map();
         ordered = NO_MESSAGES;
+        referenced = NO_REFERENCED;
         reactionsKeeper.retain(() => false);
         deps.list?.channelGone(channelId);
         republish({ status: "missing", draftAttachments: [] });
@@ -1096,7 +1151,7 @@ export function happyMessagingChannelStoreCreate(
                 if (signal.aborted) return;
                 readSucceeded();
                 if (page === undefined) return missing();
-                messagesAdopt(page.messages, page.reactions);
+                messagesAdopt(page.messages, page.reactions, page.referenced);
                 visitPageRead = true;
                 unreadFromDecide();
                 readCatchUp();
@@ -1111,7 +1166,7 @@ export function happyMessagingChannelStoreCreate(
                 // Past the visit's first read, what lies beyond the newest held
                 // message is news; the list decides whether it is heard.
                 const newest = visitPageRead && !again ? ordered.at(-1)?.seq : undefined;
-                messagesAdopt(page.messages, page.reactions);
+                messagesAdopt(page.messages, page.reactions, page.referenced);
                 if (newest !== undefined) {
                     const arrived = page.messages.filter(
                         (message) => message.seq > newest && message.status === "active",
@@ -1139,13 +1194,19 @@ export function happyMessagingChannelStoreCreate(
             });
     };
 
-    /** Reads one held message again, by its number. */
-    const messageReread = (seq: number): void => {
+    /**
+     * Reads one message again, by its number: a held one, or one held only
+     * for the replies to it, which stays out of the history.
+     */
+    const messageReread = (seq: number, messageId: HappyMessagingMessageId): void => {
         const signal = reads.signal;
         void pageRead(signal, { afterSeq: seq - 1, limit: 1 })
             .then((page) => {
                 if (signal.aborted || page === undefined) return;
-                if (messagesAdopt(page.messages, page.reactions)) republish();
+                const changed = authoritative.has(messageId)
+                    ? messagesAdopt(page.messages, page.reactions, page.referenced)
+                    : referencedAdopt(page.messages.filter(({ id }) => id === messageId));
+                if (changed) republish();
             })
             .catch(() => undefined);
     };
@@ -1205,8 +1266,12 @@ export function happyMessagingChannelStoreCreate(
                         if (snapshot.status === "ready") forwardRead(false);
                         break;
                     case "messaging.message.updated":
-                        if (named.message && authoritative.has(named.message.id))
-                            messageReread(named.message.seq);
+                        if (
+                            named.message &&
+                            (authoritative.has(named.message.id) ||
+                                referenced.has(named.message.id))
+                        )
+                            messageReread(named.message.seq, named.message.id);
                         break;
                     case "messaging.reactions.updated": {
                         const change = happyReactionsChangeRead(event.payload);
@@ -1264,8 +1329,22 @@ export function happyMessagingChannelStoreCreate(
         // Only the newest page is kept for the next visit, which reads it
         // again; changes still on their way keep everything they name.
         if (ordered.length > PAGE_LIMIT && queue.length === 0 && scrollPosition?.type !== "row") {
+            const before = authoritative;
             ordered = ordered.slice(-PAGE_LIMIT);
             authoritative = new Map(ordered.map((message) => [message.id, message]));
+            // What the kept ones and the draft answer stays known, for their quotes.
+            const answered = [
+                ...ordered.map((message) => message.replyToId),
+                snapshot.replyingToId ?? null,
+            ].flatMap((messageId) => {
+                const message =
+                    messageId === null
+                        ? undefined
+                        : (before.get(messageId) ?? referenced.get(messageId));
+                return message ? [message] : [];
+            });
+            referenced = NO_REFERENCED;
+            referencedAdopt(answered);
             reactionsKeeper.retain((messageId) =>
                 authoritative.has(messageId as HappyMessagingMessageId),
             );
@@ -1289,6 +1368,7 @@ export function happyMessagingChannelStoreCreate(
                 text: op.text,
                 mentions: op.mentions,
                 ...(op.mentionsChannel ? { mentionsChannel: true } : {}),
+                ...(op.replyToId === null ? {} : { replyToId: op.replyToId }),
                 ...(op.attachments.length === 0
                     ? {}
                     : {
@@ -1308,8 +1388,14 @@ export function happyMessagingChannelStoreCreate(
         return deps.request("DELETE", messagePath, undefined, ifMatch);
     };
 
+    /** Whether a post was refused because the message it answers was deleted. */
+    const replyRefused = (error: unknown): boolean =>
+        error instanceof HappyCloudRequestRefusal && error.code === "reply_deleted";
+
     /** Why a change was refused, in words for the reader. */
     const refusal = (op: MessageOp, error: unknown): UserError => {
+        if (op.kind === "create" && replyRefused(error))
+            return new UserError(t().desktop.messaging.replyDeleted, undefined, error);
         const reason = happyMessagingRefusal(error).message;
         switch (op.kind) {
             case "create":
@@ -1333,6 +1419,44 @@ export function happyMessagingChannelStoreCreate(
         }
     };
 
+    /**
+     * Puts a refused post back into the composer, so what was written is not
+     * lost with it: its words where nothing is typed since, and its files too
+     * where none were added. One whose answered message was deleted
+     * (`always`) is put back before whatever was typed since, and answers
+     * nothing any more.
+     */
+    const draftRestore = (
+        op: Extract<MessageOp, { readonly kind: "create" }>,
+        always: boolean,
+    ): void => {
+        const typed = snapshot.draft !== "";
+        if (typed && !always) return;
+        const files = always || snapshot.draftAttachments.length === 0 ? op.attachments : [];
+        for (const userId of op.mentions) draftMentions.add(userId);
+        draftMentionsChannel ||= op.mentionsChannel;
+        snapshot = {
+            ...snapshot,
+            draft: [op.text, snapshot.draft].filter((text) => text !== "").join("\n\n"),
+            draftAttachments: [
+                ...files.map(
+                    (file): HappyMessagingDraftAttachment => ({
+                        id: idCreate(),
+                        name: file.name,
+                        size: file.size,
+                        mime: file.mime,
+                        status: "ready",
+                        file,
+                    }),
+                ),
+                ...snapshot.draftAttachments,
+            ],
+            ...(!always && op.replyToId !== null && snapshot.replyingToId === undefined
+                ? { replyingToId: op.replyToId }
+                : {}),
+        };
+    };
+
     const queueRun = async (): Promise<void> => {
         if (queueRunning) return;
         queueRunning = true;
@@ -1347,13 +1471,13 @@ export function happyMessagingChannelStoreCreate(
                 }
                 entry.sent = true;
                 try {
-                    const message = messagingMessageRead(
-                        messagingRecordOf(await opSend(entry))?.message,
-                    );
+                    const answer = await opSend(entry);
+                    const message = messagingMessageRead(messagingRecordOf(answer)?.message);
                     if (disposed) return;
                     delay = 1_000;
                     const end = ordered.at(-1);
-                    if (message) messagesAdopt([message]);
+                    if (message)
+                        messagesAdopt([message], undefined, messagingReferencedRead(answer));
                     if (entry.op.kind === "create")
                         for (const { digest } of entry.op.attachments) videoJobs.delete(digest);
                     queue = queue.filter((queued) => queued !== entry);
@@ -1409,11 +1533,13 @@ export function happyMessagingChannelStoreCreate(
                     }
                     if (status === 409 && entry.op.kind === "create" && entry.postersSent) {
                         // Refused for a poster: the whole draft goes back.
+                    } else if (replyRefused(error)) {
+                        // The message it answers is gone: sending it again changes nothing.
                     } else if (status === 409 || status === 412) {
                         // The message moved on under the change: read it again
                         // and send the change once more if it still changes it.
                         const held = authoritative.get(entry.op.messageId);
-                        if (held) messageReread(held.seq);
+                        if (held) messageReread(held.seq, held.id);
                         entry.sent = false;
                         entry.conflicts += 1;
                         if (entry.conflicts <= CONFLICT_RETRIES) {
@@ -1423,29 +1549,8 @@ export function happyMessagingChannelStoreCreate(
                     }
                     if (status !== undefined && status >= 400 && status < 500) {
                         queue = queue.filter((queued) => queued !== entry);
-                        // A refused post goes back into an empty composer, so
-                        // what was written is not lost with it.
-                        const draft =
-                            entry.op.kind === "create" &&
-                            snapshot.draft === "" &&
-                            snapshot.draftAttachments.length === 0
-                                ? {
-                                      draft: entry.op.text,
-                                      draftAttachments: entry.op.attachments.map(
-                                          (file): HappyMessagingDraftAttachment => ({
-                                              id: idCreate(),
-                                              name: file.name,
-                                              size: file.size,
-                                              mime: file.mime,
-                                              status: "ready",
-                                              file,
-                                          }),
-                                      ),
-                                  }
-                                : entry.op.kind === "create" && snapshot.draft === ""
-                                  ? { draft: entry.op.text }
-                                  : {};
-                        republish({ ...draft, failure: refusal(entry.op, error) });
+                        if (entry.op.kind === "create") draftRestore(entry.op, replyRefused(error));
+                        republish({ failure: refusal(entry.op, error) });
                         continue;
                     }
                     // Never arrived, or the server failed: the same change, under
@@ -1487,13 +1592,6 @@ export function happyMessagingChannelStoreCreate(
         else queue = [...queue, { op, mutationId: idCreate(), sent: false, conflicts: 0 }];
         republish();
         void queueRun();
-    };
-
-    /** The text a message may hold: within its bound and not blank. */
-    const textClean = (text: string): string | undefined => {
-        const clean = text.replace(MESSAGE_TEXT_FORBIDDEN, " ").trim();
-        if (clean.length === 0) return undefined;
-        return clean.slice(0, HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT);
     };
 
     const editEnd = (): void => {
@@ -1666,6 +1764,24 @@ export function happyMessagingChannelStoreCreate(
                 return;
             draftMentionsChannel = true;
         },
+        messageReplyStart(messageId) {
+            if (
+                disposed ||
+                snapshot.membership === null ||
+                !happyAgentHealthCapability(deps.sync.health(), "channelReplies")
+            )
+                return;
+            const message = snapshot.messages.find((entry) => entry.id === messageId);
+            if (message === undefined || message.status === "deleted" || message.service !== null)
+                return;
+            editEnd();
+            composerPublish({ replyingToId: messageId });
+        },
+        messageReplyCancel() {
+            if (disposed || snapshot.replyingToId === undefined) return;
+            replyEnd();
+            publish({});
+        },
         draftSubmit() {
             if (disposed || snapshot.status === "missing" || snapshot.membership === null) return;
             const attachments: HappyMessagingFile[] = [];
@@ -1673,7 +1789,7 @@ export function happyMessagingChannelStoreCreate(
                 if (attachment.status !== "ready") return;
                 attachments.push(attachment.file);
             }
-            const text = textClean(snapshot.draft) ?? "";
+            const text = messagingTextClean(snapshot.draft) ?? "";
             if (!text && attachments.length === 0) {
                 if (snapshot.draft !== "") composerPublish({ draft: "" });
                 draftMentions.clear();
@@ -1686,7 +1802,7 @@ export function happyMessagingChannelStoreCreate(
                 draftMentionsChannel && happyMessagingChannelMentions(text).length > 0;
             draftMentions.clear();
             draftMentionsChannel = false;
-            const { mentionQuery: _query, ...rest } = snapshot;
+            const { mentionQuery: _query, replyingToId, ...rest } = snapshot;
             // The sent message draws its pictures from the server from here on.
             attachmentPreviewsRelease(snapshot.draftAttachments);
             snapshot = { ...rest, draft: "", draftAttachments: [], mentionCandidates: NO_MENTIONS };
@@ -1697,6 +1813,7 @@ export function happyMessagingChannelStoreCreate(
                 mentions,
                 mentionsChannel,
                 attachments,
+                replyToId: replyingToId ?? null,
                 at: now(),
             });
         },
@@ -1720,7 +1837,7 @@ export function happyMessagingChannelStoreCreate(
                     readSucceeded();
                     olderReading = false;
                     if (page === undefined) return missing();
-                    messagesAdopt(page.messages, page.reactions);
+                    messagesAdopt(page.messages, page.reactions, page.referenced);
                     republish();
                 })
                 .catch(() => undefined);
@@ -1739,6 +1856,8 @@ export function happyMessagingChannelStoreCreate(
                 message.status === "deleted" ||
                 message.service !== null ||
                 message.agent !== null ||
+                // It holds someone else's words.
+                message.forwardedFrom !== null ||
                 message.authorUserId !== snapshot.viewerId
             )
                 return;
@@ -1755,7 +1874,7 @@ export function happyMessagingChannelStoreCreate(
             const editing = snapshot.editing;
             if (disposed || editing === undefined) return;
             const message = snapshot.messages.find((entry) => entry.id === editing.messageId);
-            const text = textClean(editing.text);
+            const text = messagingTextClean(editing.text);
             // A message is never edited down to nothing; that is a deletion.
             if (text === undefined) return;
             editEnd();
@@ -1939,7 +2058,7 @@ export function happyMessagingChannelStoreCreate(
                     return unavailable();
                 // The window stands before what is held; reading forward from
                 // its end closes the run between them.
-                if (messagesAdopt(page.messages, page.reactions)) republish();
+                if (messagesAdopt(page.messages, page.reactions, page.referenced)) republish();
                 forwardRead(false);
             }
             const position: HappyAgentScrollPosition = {

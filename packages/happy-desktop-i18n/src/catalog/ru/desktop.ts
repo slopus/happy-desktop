@@ -983,6 +983,9 @@ export default translation<"ru", typeof en>()({
         attachmentsMax: "К сообщению можно прикрепить не более 10 вложений.",
         downloadsUnavailable: "Скачивание файлов здесь недоступно.",
         fileNotReturned: "Сервер не вернул файл.",
+        replyDeleted: "Сообщение, на которое вы отвечаете, удалено.",
+        forwardFailed: "Не удалось переслать ({names}): {reason}",
+        forwardDeleted: "Это сообщение удалено.",
         messageUnavailable:
             "Это сообщение недоступно. Возможно, оно удалено или у вас нет к нему доступа.",
         browser: "Браузер",

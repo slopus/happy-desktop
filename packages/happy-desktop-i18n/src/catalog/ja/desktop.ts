@@ -981,6 +981,9 @@ export default translation<"ja", typeof en>()({
         attachmentsMax: "1 件のメッセージに添付できるのは最大 10 個です。",
         downloadsUnavailable: "ここではファイルをダウンロードできません。",
         fileNotReturned: "サーバーからファイルが返されませんでした。",
+        replyDeleted: "返信先のメッセージは削除されました。",
+        forwardFailed: "{names}に転送できませんでした：{reason}",
+        forwardDeleted: "そのメッセージは削除されました。",
         messageUnavailable:
             "このメッセージは利用できません。削除されたか、アクセス権がない可能性があります。",
         browser: "ブラウザー",

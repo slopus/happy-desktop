@@ -593,6 +593,8 @@ export default translation<"ko", typeof en>()({
         }),
     },
     entryView: {
+        reply: "답장",
+        forward: "전달",
         newerMessages: "최근 메시지",
         unreadMessages: "읽지 않은 메시지",
         unknownAuthor: "알 수 없음",

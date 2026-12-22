@@ -714,6 +714,8 @@ export default translation<"ru", typeof en>()({
         }),
     },
     entryView: {
+        reply: "Ответить",
+        forward: "Переслать",
         newerMessages: "Более новые сообщения",
         unreadMessages: "Непрочитанные сообщения",
         unknownAuthor: "Неизвестно",

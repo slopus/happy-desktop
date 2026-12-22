@@ -1026,6 +1026,9 @@ export default translation<"de", typeof en>()({
         attachmentsMax: "Eine Nachricht kann bis zu 10 Anhänge haben.",
         downloadsUnavailable: "Datei-Downloads sind hier nicht verfügbar.",
         fileNotReturned: "Der Server hat die Datei nicht zurückgegeben.",
+        replyDeleted: "Die Nachricht, auf die du antwortest, wurde gelöscht.",
+        forwardFailed: "Weiterleiten an {names} nicht möglich: {reason}",
+        forwardDeleted: "Diese Nachricht wurde gelöscht.",
         messageUnavailable:
             "Diese Nachricht ist nicht verfügbar. Sie wurde eventuell gelöscht, oder du hast keinen Zugriff darauf.",
         browser: "Browser",

@@ -261,11 +261,92 @@
     margin-left: 12px;
 }
 
-/* The message this one answers (`MessageReplyTo`): one quiet line over the
-   words, the context note's own 16px line and 5px under it, so the row model
-   reads it as one (`MESSAGE_REPLY_TO_HEIGHT`). The other author is set in the
-   text's ink, their words cut to the line. */
+/* The message this one answers (`MessageReplyTo`): a 44px card and the 4px
+   under it, which the row model reads as one (`MESSAGE_REPLY_TO_HEIGHT`)
+   whatever it says, so an answer found, edited, or deleted moves nothing. */
 .happy-message__reply-to {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    box-sizing: border-box;
+    max-width: min(100%, 360px);
+    height: 44px;
+    margin: 0 0 4px;
+    padding: 6px 12px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 10px;
+    background: var(--happy-messaging-incoming-background);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    text-align: start;
+}
+
+.happy-message__reply-to:has(> .happy-message-quote__thumbnail) {
+    padding-left: 6px;
+}
+
+button.happy-message__reply-to {
+    cursor: pointer;
+}
+
+button.happy-message__reply-to:hover .happy-message-quote__excerpt {
+    color: var(--text);
+}
+
+button.happy-message__reply-to:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-message[data-own] .happy-message__reply-to {
+    align-self: flex-end;
+}
+
+/* A quoted message's own content, in the card over its answer and in the
+   composer's bar: a 32px picture, then its author over how it begins. */
+.happy-message-quote__thumbnail {
+    display: flex;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--surface-ripple) center / cover no-repeat;
+}
+
+.happy-message-quote__thumbnail > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.happy-message-quote__text {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-message-quote__author,
+.happy-message-quote__excerpt {
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-message-quote__author {
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* Whose words these are, over a forwarded message: the context note's own
+   16px line and 5px under it (`MESSAGE_FORWARDED_HEIGHT`). */
+.happy-message__forwarded {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -274,7 +355,6 @@
     height: 16px;
     margin: 0 0 5px;
     padding: 0;
-    overflow: hidden;
     border: 0;
     background: none;
     color: var(--text-secondary);
@@ -282,41 +362,31 @@
     font-size: 12px;
     line-height: 16px;
     text-align: start;
-    white-space: nowrap;
 }
 
-button.happy-message__reply-to {
-    cursor: pointer;
-}
-
-button.happy-message__reply-to:hover .happy-message__reply-to-excerpt,
-button.happy-message__reply-to:focus-visible .happy-message__reply-to-excerpt {
-    color: var(--text);
-}
-
-.happy-message__reply-to-glyph {
-    display: flex;
-    flex: none;
-}
-
-.happy-message__reply-to-author {
-    flex: none;
-    color: var(--text);
-    font-weight: 600;
-}
-
-.happy-message__reply-to-excerpt {
+.happy-message__forwarded-text {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.happy-message:not([data-agent]):not([data-own]) .happy-message__reply-to {
+button.happy-message__forwarded {
+    cursor: pointer;
+}
+
+button.happy-message__forwarded:hover,
+button.happy-message__forwarded:focus-visible {
+    color: var(--text);
+}
+
+.happy-message:not([data-agent]):not([data-own]) .happy-message__forwarded {
     margin-left: 12px;
 }
 
-.happy-message[data-own] .happy-message__reply-to {
+.happy-message[data-own] .happy-message__forwarded {
     align-self: flex-end;
+    margin-right: 12px;
 }
 
 .happy-message__meta-separator {

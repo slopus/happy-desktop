@@ -245,6 +245,15 @@ export default translation<"ca", typeof en>()({
             show: "Mostra",
             join: "Uneix-t'hi",
         },
+        forward: {
+            title: "Reenvia a…",
+            comment: "Afegeix un missatge",
+            search: "Cerca canals i persones",
+            none: "Encara no hi ha xats on reenviar.",
+            noMatch: "Cap xat coincideix amb «{query}».",
+            submit: "Reenvia",
+            sent: "Missatge reenviat",
+        },
         picker: {
             search: "Cerca persones",
             noMatch: "Ningú coincideix amb «{query}».",
@@ -1079,7 +1088,13 @@ export default translation<"ca", typeof en>()({
     channelReplies: {
         earlierMessage: "Missatge anterior",
         deletedMessage: "Missatge eliminat",
-        attachment: "Fitxer adjunt",
+        photo: "Foto",
+        video: "Vídeo",
+        replyingTo: "Resposta a {name}",
+        cancelReply: "Cancel·la la resposta",
+        forwardedFrom: "Reenviat de {name}",
+        forwardedFromChannel: "Reenviat de {name} a #{channel}",
+        agentFor: "Happy (per a {name})",
         card: "Targeta",
     },
 });

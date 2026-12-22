@@ -186,6 +186,15 @@ export default translation<"ja", typeof en>()({
             show: "表示",
             join: "参加",
         },
+        forward: {
+            title: "転送先…",
+            comment: "メッセージを追加",
+            search: "チャンネルとメンバーを検索",
+            none: "転送できるチャットはまだありません。",
+            noMatch: "「{query}」に一致するチャットはありません。",
+            submit: "転送",
+            sent: "転送しました",
+        },
         picker: {
             search: "メンバーを検索",
             noMatch: "「{query}」に一致する人はいません。",
@@ -958,7 +967,13 @@ export default translation<"ja", typeof en>()({
     channelReplies: {
         earlierMessage: "以前のメッセージ",
         deletedMessage: "削除されたメッセージ",
-        attachment: "添付ファイル",
+        photo: "写真",
+        video: "動画",
+        replyingTo: "{name}に返信",
+        cancelReply: "返信をキャンセル",
+        forwardedFrom: "{name}からの転送",
+        forwardedFromChannel: "#{channel}の{name}からの転送",
+        agentFor: "Happy（{name}用）",
         card: "カード",
     },
 });

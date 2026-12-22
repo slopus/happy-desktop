@@ -427,6 +427,17 @@
     margin-left: calc(-1 * var(--happy-chat-frame-outset));
 }
 
+/* What the reader forwarded stands on their side, under their own bubble. Only
+   its place changes: every card keeps the width its height was measured at. */
+.happy-conversation
+    [data-own-activity]
+    .happy-agent-activity-row
+    .happy-agent-activity
+    > .happy-artifact-card {
+    align-self: flex-end;
+    margin-right: calc(48px - var(--happy-activity-row-end));
+}
+
 /* A lead row already ends where the reply's text does… */
 .happy-conversation
     .happy-message--activity-lead

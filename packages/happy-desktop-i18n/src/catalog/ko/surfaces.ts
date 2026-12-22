@@ -188,6 +188,15 @@ export default translation<"ko", typeof en>()({
             show: "보기",
             join: "참여",
         },
+        forward: {
+            title: "전달할 채팅…",
+            comment: "메시지 추가",
+            search: "채널 및 사람 검색",
+            none: "아직 전달할 채팅이 없어요.",
+            noMatch: "‘{query}’와(과) 일치하는 채팅이 없어요.",
+            submit: "전달",
+            sent: "전달했어요",
+        },
         picker: {
             search: "사람 검색",
             noMatch: "‘{query}’와(과) 일치하는 사람이 없어요.",
@@ -942,7 +951,13 @@ export default translation<"ko", typeof en>()({
     channelReplies: {
         earlierMessage: "이전 메시지",
         deletedMessage: "삭제된 메시지",
-        attachment: "첨부 파일",
+        photo: "사진",
+        video: "동영상",
+        replyingTo: "{name}에게 답장",
+        cancelReply: "답장 취소",
+        forwardedFrom: "{name}의 메시지 전달됨",
+        forwardedFromChannel: "#{channel}에서 {name}의 메시지 전달됨",
+        agentFor: "Happy({name} 담당)",
         card: "카드",
     },
 });

@@ -8,6 +8,7 @@ import type {
     HappyMessagingChannel,
     HappyMessagingChannelId,
     HappyMessagingEmbed,
+    HappyMessagingForwardedFrom,
     HappyMessagingGenUiMedia,
     HappyMessagingJoinedChannel,
     HappyMessagingMember,
@@ -371,6 +372,25 @@ function serviceRead(value: unknown): HappyMessagingService {
     return { type: "unknown", serverType, userId };
 }
 
+/** A forwarded message's first author; `null` for a message written where it stands. */
+function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom | null {
+    const from = messagingRecordOf(value);
+    if (from === undefined || typeof from.authorUserId !== "string") return null;
+    const { channelId, messageId } = from;
+    return {
+        authorUserId: from.authorUserId,
+        agent: agentRead(from.agent) ?? null,
+        createdAt: timeOf(from.createdAt) ?? 0,
+        origin:
+            typeof channelId === "string" && typeof messageId === "string"
+                ? {
+                      channelId: channelId as HappyMessagingChannelId,
+                      messageId: messageId as HappyMessagingMessageId,
+                  }
+                : null,
+    };
+}
+
 export function messagingMessageRead(value: unknown): HappyMessagingMessage | undefined {
     const message = messagingRecordOf(value);
     if (
@@ -399,6 +419,7 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
             typeof message.replyToId === "string" && message.replyToId !== ""
                 ? (message.replyToId as HappyMessagingMessageId)
                 : null,
+        forwardedFrom: deleted ? null : forwardedFromRead(message.forwardedFrom),
         embeds: deleted
             ? []
             : messagingListOf(message.embeds).flatMap((entry) => {
@@ -426,12 +447,25 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
 /** One page of messages, oldest first, and where the pages before and after it start. */
 export interface MessagingPage {
     readonly messages: readonly HappyMessagingMessage[];
+    /** The messages the page's answer that are not in it; never history of their own. */
+    readonly referenced: readonly HappyMessagingMessage[];
     /** The reactions of the page's messages that were ever reacted to. */
     readonly reactions: ReadonlyMap<HappyMessagingMessageId, HappyMessageReactions>;
     readonly nextBeforeSeq: number | null;
     readonly nextAfterSeq: number | null;
     /** The previews of the page's links, as the server wrote them. */
     readonly linkPreviews: unknown;
+}
+
+/**
+ * The `referencedMessages` beside a page or a message: those answered there.
+ * A server older than replies sends none.
+ */
+export function messagingReferencedRead(value: unknown): readonly HappyMessagingMessage[] {
+    return messagingListOf(messagingRecordOf(value)?.referencedMessages).flatMap((entry) => {
+        const message = messagingMessageRead(entry);
+        return message ? [message] : [];
+    });
 }
 
 export function messagingPageRead(value: unknown): MessagingPage {
@@ -447,6 +481,7 @@ export function messagingPageRead(value: unknown): MessagingPage {
             if (held !== undefined) reactions.set(message.id, held);
             return [message];
         }),
+        referenced: messagingReferencedRead(value),
         reactions,
         nextBeforeSeq: seqOf(page?.nextBeforeSeq),
         nextAfterSeq: seqOf(page?.nextAfterSeq),

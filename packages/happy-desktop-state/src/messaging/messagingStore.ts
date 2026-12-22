@@ -12,6 +12,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
+import { cuid2Create } from "../utils/cuid2Create.js";
 import { happyAgentUserError, referencesPreserve } from "../happyAgent/happyAgentSupport.js";
 import { UserError } from "../types.js";
 import {
@@ -22,8 +23,10 @@ import {
     messagingReadStateRead,
     messagingRecordOf,
 } from "./messagingRead.js";
+import { messagingTextClean } from "./messagingText.js";
 import {
     happyMessagingChannelNameFinish,
+    happyMessagingChannelTitle,
     HAPPY_MESSAGING_DM_PEOPLE_LIMIT,
     type HappyMessagingChannel,
     type HappyMessagingChannelDraft,
@@ -35,7 +38,7 @@ import {
     type HappyMessagingPerson,
     type HappyMessagingReadState,
 } from "./messagingTypes.js";
-import { t } from "happy-desktop-i18n";
+import { formatList, t } from "happy-desktop-i18n";
 
 /** The events that say something in the reader's channels may have changed. */
 export const HAPPY_MESSAGING_EVENT_TYPES = [
@@ -66,6 +69,20 @@ export type HappyMessagingDialog =
           readonly channels: readonly HappyMessagingChannel[];
           /** Joins this window asked for that the server has not answered. */
           readonly joining: readonly HappyMessagingChannelId[];
+          readonly error?: UserError;
+      }
+    | {
+          readonly kind: "forward";
+          /** The message being forwarded, which stands in `message.channelId`. */
+          readonly message: HappyMessagingMessage;
+          /** `sent` for a moment once every chat has it, before the dialog closes itself. */
+          readonly status: "picking" | "sending" | "sent";
+          /** The chats that have it. */
+          readonly sent: readonly HappyMessagingChannelId[];
+          /** The chats the last try did not reach, which `error` names. */
+          readonly failed: readonly HappyMessagingChannelId[];
+          /** Something was sent with the comment, which stays as it was from then on. */
+          readonly commentHeld: boolean;
           readonly error?: UserError;
       };
 
@@ -123,6 +140,14 @@ export interface HappyMessagingStore {
     dmCreateOpen(): void;
     /** Opens the public channels the reader is not in, reading them as it opens. */
     browseOpen(): void;
+    /** Opens the chats this message can be forwarded to; needs `capabilities.channelForwards`. */
+    messageForwardOpen(message: HappyMessagingMessage): void;
+    /**
+     * Forwards the message the dialog holds to each of these chats, after the
+     * comment where there is one. Chats answer on their own: those that fail
+     * can be sent again, as the same messages.
+     */
+    messageForward(channelIds: readonly HappyMessagingChannelId[], comment: string): void;
     dialogClose(): void;
     /** Makes a channel; resolves with it once made, or rejects with why not. */
     channelCreate(draft: HappyMessagingChannelDraft): Promise<HappyMessagingChannelId>;
@@ -203,6 +228,25 @@ export interface HappyMessagingStoreDeps {
      * the owner can take it off screen and out of its navigation.
      */
     readonly channelRemoved?: (channelId: HappyMessagingChannelId) => void;
+}
+
+/** How long the forward dialog says it is done before it closes. */
+const FORWARD_SENT_MS = 1_400;
+
+/** One forward in progress: what is sent to each chat, the same on every try. */
+interface MessagingForward {
+    readonly source: HappyMessagingMessage;
+    /** Set by the first try, `null` for no comment. */
+    comment: string | null | undefined;
+    readonly targets: Map<HappyMessagingChannelId, MessagingForwardTarget>;
+}
+
+interface MessagingForwardTarget {
+    readonly commentId: string;
+    readonly forwardId: string;
+    readonly commentMutationId: string;
+    readonly forwardMutationId: string;
+    commentSent: boolean;
 }
 
 const NO_CHANNELS: readonly HappyMessagingJoinedChannel[] = [];
@@ -297,6 +341,9 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         voiceCalls: false,
     };
     const listeners = new Set<() => void>();
+    const idCreate = cuid2Create(Date.now);
+    let forwarding: MessagingForward | undefined;
+    let forwardSentTimer: ReturnType<typeof setTimeout> | undefined;
     /** Every joined channel as last read or answered, by ID. */
     let joined = new Map<HappyMessagingChannelId, HappyMessagingJoinedChannel>();
     /**
@@ -627,6 +674,69 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         );
     };
 
+    /** Sends one chat the comment, once, and then the message. */
+    const forwardSend = async (
+        forward: MessagingForward,
+        channelId: HappyMessagingChannelId,
+    ): Promise<void> => {
+        let target = forward.targets.get(channelId);
+        if (target === undefined) {
+            target = {
+                commentId: idCreate(),
+                forwardId: idCreate(),
+                commentMutationId: idCreate(),
+                forwardMutationId: idCreate(),
+                commentSent: false,
+            };
+            forward.targets.set(channelId, target);
+        }
+        const path = `${happyMessagingChannelPath(channelId)}/messages`;
+        if (typeof forward.comment === "string" && !target.commentSent) {
+            await deps.request("POST", path, {
+                id: target.commentId,
+                text: forward.comment,
+                mentions: [],
+                mutationId: target.commentMutationId,
+            });
+            target.commentSent = true;
+        }
+        await deps.request("POST", path, {
+            id: target.forwardId,
+            forward: { channelId: forward.source.channelId, messageId: forward.source.id },
+            mutationId: target.forwardMutationId,
+        });
+    };
+
+    /** Which chats a forward did not reach and why, a sentence for each reason. */
+    const forwardRefusal = (
+        failures: readonly {
+            readonly channelId: HappyMessagingChannelId;
+            readonly error: unknown;
+        }[],
+    ): UserError => {
+        const reasons = new Map<string, string[]>();
+        for (const { channelId, error } of failures) {
+            const reason =
+                error instanceof HappyCloudRequestRefusal && error.code === "deleted"
+                    ? t().desktop.messaging.forwardDeleted
+                    : happyMessagingRefusal(error).message;
+            const channel = joined.get(channelId)?.channel;
+            const name = channel
+                ? happyMessagingChannelTitle(channel, snapshot.people, snapshot.viewerId)
+                : t().desktop.messaging.someone;
+            reasons.set(reason, [...(reasons.get(reason) ?? []), name]);
+        }
+        return new UserError(
+            [...reasons]
+                .map(([reason, names]) =>
+                    t().desktop.messaging.forwardFailed({ names: formatList(names), reason }),
+                )
+                .join(" "),
+            undefined,
+            failures[0]?.error,
+        );
+    };
+
     const joinedOf = (channelId: HappyMessagingChannelId) =>
         disposed ? undefined : joined.get(channelId);
 
@@ -726,8 +836,81 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             dialogUpdate({ kind: "browse", status: "loading", channels: [], joining: [] });
             browseRead();
         },
+        messageForwardOpen(message) {
+            if (
+                disposed ||
+                message.status === "deleted" ||
+                message.service !== null ||
+                !happyAgentHealthCapability(deps.sync.health(), "channelForwards")
+            )
+                return;
+            clearTimeout(forwardSentTimer);
+            forwarding = { source: message, comment: undefined, targets: new Map() };
+            dialogUpdate({
+                kind: "forward",
+                message,
+                status: "picking",
+                sent: [],
+                failed: [],
+                commentHeld: false,
+            });
+        },
+        messageForward(channelIds, comment) {
+            const forward = forwarding;
+            const opened = snapshot.dialog;
+            if (
+                disposed ||
+                forward === undefined ||
+                opened?.kind !== "forward" ||
+                opened.status !== "picking"
+            )
+                return;
+            const targets = [...new Set(channelIds)].filter(
+                (channelId) => joined.has(channelId) && !opened.sent.includes(channelId),
+            );
+            if (targets.length === 0) return;
+            if (forward.comment === undefined)
+                forward.comment = messagingTextClean(comment) ?? null;
+            const { error: _error, ...rest } = opened;
+            dialogUpdate({ ...rest, status: "sending", failed: [], commentHeld: true });
+            void Promise.all(
+                targets.map((channelId) =>
+                    forwardSend(forward, channelId).then(
+                        () => ({ channelId, error: undefined }),
+                        (error: unknown) => ({ channelId, error: error ?? new Error() }),
+                    ),
+                ),
+            ).then((results) => {
+                const dialog = snapshot.dialog;
+                if (disposed || forwarding !== forward || dialog?.kind !== "forward") return;
+                const failures = results.filter(({ error }) => error !== undefined);
+                const sent = [
+                    ...dialog.sent,
+                    ...results.flatMap(({ channelId, error }) =>
+                        error === undefined ? [channelId] : [],
+                    ),
+                ];
+                if (failures.length > 0) {
+                    dialogUpdate({
+                        ...dialog,
+                        status: "picking",
+                        sent,
+                        failed: failures.map(({ channelId }) => channelId),
+                        error: forwardRefusal(failures),
+                    });
+                    return;
+                }
+                dialogUpdate({ ...dialog, status: "sent", sent });
+                forwardSentTimer = setTimeout(() => {
+                    if (!disposed && forwarding === forward && snapshot.dialog?.kind === "forward")
+                        dialogUpdate(undefined);
+                }, FORWARD_SENT_MS);
+            });
+        },
         dialogClose() {
             if (disposed || snapshot.dialog === undefined) return;
+            clearTimeout(forwardSentTimer);
+            forwarding = undefined;
             dialogUpdate(undefined);
         },
         channelCreate(draft) {
@@ -897,6 +1080,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             callsStore = undefined;
             for (const history of callsHistoryStores.values()) history[Symbol.dispose]();
             callsHistoryStores.clear();
+            clearTimeout(forwardSentTimer);
             disposed = true;
             follow?.abort();
             follow = undefined;
@@ -972,6 +1156,8 @@ export const happyMessagingStoreNoop: HappyMessagingStore = {
     channelCreateOpen: () => undefined,
     dmCreateOpen: () => undefined,
     browseOpen: () => undefined,
+    messageForwardOpen: () => undefined,
+    messageForward: () => undefined,
     dialogClose: () => undefined,
     channelCreate: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),
     dmOpen: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),

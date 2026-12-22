@@ -29,6 +29,7 @@ import { ReactionChip } from "./Badge";
 import { Tooltip } from "./Tooltip";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import { Button } from "./Button";
+import { thumbhashDataUrl } from "./thumbhashDataUrl";
 import { Icon, type IconName } from "./Icon";
 import {
     MESSAGE_MEDIA_LIMITS,
@@ -198,6 +199,13 @@ export type MessageReplyTo = {
     readonly author: string;
     /** Its words on one line, or what stands for them. */
     readonly excerpt: string;
+    /** Its first picture or recording, drawn small beside its words. */
+    readonly thumbnail?: { readonly url?: string; readonly thumbhash?: string };
+    onOpen?(): void;
+};
+/** Whose words a forwarded message holds, as `Message` says over them. */
+export type MessageForwardedFrom = {
+    readonly text: string;
     onOpen?(): void;
 };
 /**
@@ -303,11 +311,14 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      */
     contextNote?: string;
     /**
-     * The message this one answers, as a quiet line over its words: who wrote
-     * it and how it begins, on one line. With `onOpen` the line takes the
-     * reader to it. It is the same height as `contextNote`'s line.
+     * The message this one answers, as a small card over its words: who wrote
+     * it and how it begins, a line each, beside its picture. With `onOpen` the
+     * card takes the reader to it. Its height is always the same, whatever it
+     * says (`MESSAGE_REPLY_TO_HEIGHT`).
      */
     replyTo?: MessageReplyTo;
+    /** Says the words below were forwarded, on a line as tall as `contextNote`'s. */
+    forwardedFrom?: MessageForwardedFrom;
     /** Compact optional action placed in the author metadata before the time. */
     metaAccessory?: ReactNode;
     /**
@@ -583,6 +594,7 @@ export function Message(props: MessageProps) {
         "compact",
         "contextNote",
         "replyTo",
+        "forwardedFrom",
         "deliveryState",
         "emptyText",
         "generationStatus",
@@ -1118,7 +1130,10 @@ export function Message(props: MessageProps) {
                         {local.contextNote}
                     </span>
                 ) : null}
-                {local.replyTo ? <MessageReplyLine replyTo={local.replyTo} /> : null}
+                {local.replyTo ? <MessageReplyQuote replyTo={local.replyTo} /> : null}
+                {local.forwardedFrom ? (
+                    <MessageForwardedLine forwardedFrom={local.forwardedFrom} />
+                ) : null}
                 {ownBubbleLine ? (
                     <div
                         className="happy-message__bubble-line"
@@ -1264,21 +1279,14 @@ export function Message(props: MessageProps) {
     );
 }
 /**
- * The line over a message that answers another: a reply glyph, the other
- * message's author, and how it begins, cut to one line. It opens that message
- * where `onOpen` is given, and is quiet text otherwise.
+ * The card over a message that answers another: the other message's picture,
+ * its author, and how it begins, cut to one line. It opens that message where
+ * `onOpen` is given, and is still otherwise. One with no words, such as a
+ * message this client cannot name, says its author alone, at the same height.
  */
-function MessageReplyLine(props: { readonly replyTo: MessageReplyTo }) {
+function MessageReplyQuote(props: { readonly replyTo: MessageReplyTo }) {
     const { replyTo } = props;
-    const content = (
-        <>
-            <span aria-hidden="true" className="happy-message__reply-to-glyph">
-                <Icon name="reply" size={12} />
-            </span>
-            <span className="happy-message__reply-to-author">{replyTo.author}</span>
-            <span className="happy-message__reply-to-excerpt">{replyTo.excerpt}</span>
-        </>
-    );
+    const content = <MessageQuoteContent {...replyTo} />;
     return replyTo.onOpen ? (
         <button
             aria-label={t().conversation.channelReply.replyingTo({
@@ -1294,6 +1302,56 @@ function MessageReplyLine(props: { readonly replyTo: MessageReplyTo }) {
         </button>
     ) : (
         <span className="happy-message__reply-to" data-happy-desktop-ui="message-reply-to">
+            {content}
+        </span>
+    );
+}
+/** What a quoted message shows in a fixed box: its picture, then who wrote it over how it begins. */
+export function MessageQuoteContent(
+    props: Pick<MessageReplyTo, "author" | "excerpt" | "thumbnail">,
+) {
+    const { thumbnail } = props;
+    const placeholder = thumbnail?.thumbhash ? thumbhashDataUrl(thumbnail.thumbhash) : undefined;
+    return (
+        <>
+            {thumbnail ? (
+                <span
+                    className="happy-message-quote__thumbnail"
+                    data-happy-desktop-ui="message-quote-thumbnail"
+                    style={placeholder ? { backgroundImage: `url("${placeholder}")` } : undefined}
+                >
+                    {thumbnail.url ? <img alt="" draggable={false} src={thumbnail.url} /> : null}
+                </span>
+            ) : null}
+            <span className="happy-message-quote__text">
+                <span className="happy-message-quote__author">{props.author}</span>
+                {props.excerpt === "" ? null : (
+                    <span className="happy-message-quote__excerpt">{props.excerpt}</span>
+                )}
+            </span>
+        </>
+    );
+}
+/** The line over forwarded words, which opens where they were written when `onOpen` is given. */
+function MessageForwardedLine(props: { readonly forwardedFrom: MessageForwardedFrom }) {
+    const { forwardedFrom } = props;
+    const content = (
+        <>
+            <Icon name="forward" size={12} />
+            <span className="happy-message__forwarded-text">{forwardedFrom.text}</span>
+        </>
+    );
+    return forwardedFrom.onOpen ? (
+        <button
+            className="happy-message__forwarded"
+            data-happy-desktop-ui="message-forwarded"
+            onClick={() => forwardedFrom.onOpen?.()}
+            type="button"
+        >
+            {content}
+        </button>
+    ) : (
+        <span className="happy-message__forwarded" data-happy-desktop-ui="message-forwarded">
             {content}
         </span>
     );
