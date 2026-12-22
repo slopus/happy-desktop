@@ -88,7 +88,8 @@ export interface CloudOnboardingChatStepProps {
     readonly hostOs?: CloudOnboardingComputerOs;
     /**
      * What the agent put first: on the code step the code host, on the AI
-     * step the AI the person said they use. Its row leads, as the primary one.
+     * step the AI the person said they use. Its row leads; the code host's is
+     * also the primary one.
      */
     readonly focus?: "github" | "gitlab" | "chatgpt" | "claude";
     /** Asked again further down: this card points there. */
@@ -682,17 +683,11 @@ function AiCard(props: {
         if (signingIn?.onExternalOpen) signingIn.onExternalOpen(url);
         else window.open(url, "_blank", "noopener,noreferrer");
     };
-    // The AI the person said they use leads.
+    // The AI the person said they use leads; no row is highlighted over another.
     const order =
         step.focus === "claude"
             ? (["claude", "chatgpt"] as const)
             : (["chatgpt", "claude"] as const);
-    // The first finding ready to import is the one the card suggests, until one is connected.
-    const suggested = connected
-        ? undefined
-        : order.find(
-              (id) => viewRows.find((row) => row.id === id)?.found?.[0]?.state.kind === "ready",
-          );
     const openingOf = (id: (typeof AI_ROWS)[number]): Row => ({
         mark: <CloudOnboardingProviderMark provider={id} size={24} />,
         label: AI_NAMES[id],
@@ -754,10 +749,6 @@ function AiCard(props: {
                   kind: "action",
                   label: t().common.action.connect,
                   ariaLabel: words.connectNamed({ name: label }),
-                  // With nothing to import, the AI they said they use is the one to connect.
-                  ...(!connected && suggested === undefined && step.focus === id
-                      ? { emphasis: "primary" as const }
-                      : {}),
                   disabled: signingIn !== undefined,
                   ...(row.onOpen ? { onSelect: row.onOpen } : {}),
               };
@@ -777,7 +768,6 @@ function AiCard(props: {
                                       kind: "action",
                                       label: words.import,
                                       ariaLabel: words.importNamed({ label: found.label }),
-                                      ...(suggested === id ? { emphasis: "primary" as const } : {}),
                                       disabled: found.state.busy || signingIn !== undefined,
                                       onSelect: found.state.onImport,
                                   },
