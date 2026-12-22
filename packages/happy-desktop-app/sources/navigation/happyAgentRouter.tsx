@@ -91,6 +91,7 @@ import {
     type MediaWindowOpener,
 } from "happy-desktop-ui";
 import { artifactBesideOpen } from "../artifactOpen";
+import { WindowPlaceContext } from "../windowPlace";
 import { happyNetworkPortalSignInOpen } from "../happyNetworkBrowser";
 import { useFeatureAvailable } from "../featureAvailable";
 import { messageReferenceEntities, messageReferenceSurfaceNames } from "../messageReferences";
@@ -1578,7 +1579,7 @@ function HappyAgentWorkspaceLayout() {
                     surfaceId={params.surfaceId}
                 />
             ) : null}
-            {view}
+            <WindowPlaceContext value={router}>{view}</WindowPlaceContext>
         </>
     );
 }
@@ -2023,6 +2024,7 @@ export function happyAgentRouterHappyLinkOpen(
                 messagingSide.side.itemSelect(`artifact:${reference.id}`);
             } else if (happyAgentRouterWorkspaceVisible(router))
                 artifactBesideOpen({
+                    place: router,
                     artifacts: session.artifacts,
                     panel: session.workspace.panel,
                     artifactId: reference.id as HappyAgentArtifactId,

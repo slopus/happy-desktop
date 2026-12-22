@@ -146,6 +146,7 @@ import {
 } from "happy-desktop-state";
 import { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 import { artifactBesideOpen } from "./artifactOpen";
+import { WindowPlaceContext, windowPlaceHold } from "./windowPlace";
 import { activityIsRoot } from "./activityPresentation";
 import {
     artifactLiveRendererCreate,
@@ -5225,6 +5226,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // for its whole mounted lifetime, as a stack would.
     const ownPlace = useMemo(() => happyAgentWorkspacePlaceStoreCreate(), []);
     const workspacePlace = props.workspacePlace ?? ownPlace;
+    const windowPlace = use(WindowPlaceContext);
     const directory = useSyncExternalStore(
         props.happyAgents.subscribe,
         props.happyAgents.get,
@@ -5430,6 +5432,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   return;
               }
               artifactBesideOpen({
+                  place: windowPlace,
                   artifacts: session.artifacts,
                   panel: session.workspace.panel,
                   artifactId: artifactId as HappyAgentArtifactId,
@@ -10238,6 +10241,7 @@ function HappyAgentArtifactCatalogSurface(props: {
     onArtifactOpen(artifactId: string): void;
 }) {
     const spaceUi = use(SpaceOpenContext);
+    const windowPlace = use(WindowPlaceContext);
     const store = props.artifacts.catalog();
     const catalog = useSyncExternalStore(store.subscribe, store.get, store.get);
     const creationStore = props.artifacts.creation();
@@ -10291,8 +10295,11 @@ function HappyAgentArtifactCatalogSurface(props: {
                         // Opened once the Happy Agent has it, so the viewer
                         // never reads an artifact that is not there yet.
                         const made = creationStore.dialogSubmit(input.name, input.image);
+                        const stillHere = windowPlaceHold(windowPlace);
                         made?.created.then(
-                            () => props.onArtifactOpen(made.artifactId),
+                            () => {
+                                if (stillHere()) props.onArtifactOpen(made.artifactId);
+                            },
                             () => undefined,
                         );
                     }}
@@ -12120,6 +12127,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // this one, while file and terminal actions read the write refusal above it.
     const openGroupChatRefusal = access.conversationRefusal;
     const splitActions = use(SplitActionsContext);
+    const windowPlace = use(WindowPlaceContext);
     // The agents the list does not hold that were read by id, such as an
     // archived subtask a message links to: a reference names one, and opening
     // it shows its conversation.
@@ -12751,7 +12759,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     /** What is started from the new tab takes its place; from Activity it joins the strip. */
     const taskStartReplace = () => {
-        if (props.workspace.panel.get().taskSide?.front === "start")
+        const side = props.workspace.panel.get().taskSide;
+        // Another task's new tab may stand here by the time what was started is made.
+        if (side?.owner === taskOwnAgentId && side?.front === "start")
             props.workspace.panel.taskSideStartClose();
     };
     /** Whether a tab is one of the side pane's shared tabs. */
@@ -13303,6 +13313,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         if (taskArtifactBeside) taskArtifactBeside(artifactId);
                         else if (props.artifacts)
                             artifactBesideOpen({
+                                place: windowPlace,
                                 artifacts: props.artifacts,
                                 panel: props.workspace.panel,
                                 artifactId,
@@ -13683,6 +13694,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       taskArtifactBeside
                           ? taskArtifactBeside(artifactId, version)
                           : artifactBesideOpen({
+                                place: windowPlace,
                                 artifacts: props.artifacts!,
                                 panel: props.workspace.panel,
                                 artifactId,
@@ -14870,6 +14882,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             if (taskArtifactBeside) taskArtifactBeside(target.artifactId, target.version);
             else if (props.artifacts)
                 artifactBesideOpen({
+                    place: windowPlace,
                     artifacts: props.artifacts,
                     panel: props.workspace.panel,
                     artifactId: target.artifactId,
@@ -15247,8 +15260,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                               .documentCreate(props.chatId as HappyAgentSessionId);
                                           // The new tab goes first: closing it after would
                                           // hand the panel's front to its neighbour.
+                                          const stillHere = windowPlaceHold(windowPlace);
                                           made?.created.then(
                                               () => {
+                                                  if (!stillHere()) return;
                                                   panelStore.tabClose(replacing);
                                                   panelStore.artifactViewOpen(made.artifactId);
                                               },
@@ -17810,6 +17825,7 @@ function HappyAgentConversationSurface(props: {
      */
     composerOverride?: ComposerOverride;
 }) {
+    const windowPlace = use(WindowPlaceContext);
     const accountsManage = use(AccountsManageContext);
     const modelUses = useModelUses(props.modelUses);
     const widgets = useConversationWidgets();
@@ -18016,6 +18032,7 @@ function HappyAgentConversationSurface(props: {
                       if (props.onArtifactBeside) props.onArtifactBeside(artifactId, version);
                       else
                           artifactBesideOpen({
+                              place: windowPlace,
                               artifacts: props.artifacts!,
                               panel: workspace.panel,
                               artifactId,
@@ -18034,6 +18051,7 @@ function HappyAgentConversationSurface(props: {
                 ? props.onArtifactBeside(artifactId, version)
                 : props.artifacts
                   ? artifactBesideOpen({
+                        place: windowPlace,
                         artifacts: props.artifacts,
                         panel: workspace.panel,
                         artifactId,
