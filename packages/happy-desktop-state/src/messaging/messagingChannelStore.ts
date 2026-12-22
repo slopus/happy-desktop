@@ -42,6 +42,8 @@ import {
     messagingUploadRetryable,
     type MessagingUploadJob,
 } from "./messagingUpload.js";
+import { stickerRefusalMessage, stickerRefusalOf } from "../stickers/stickerRead.js";
+import type { HappyAgentSticker } from "../stickers/stickerTypes.js";
 import {
     HAPPY_MESSAGING_ATTACHMENTS_LIMIT,
     type HappyMessagingDraftAttachment,
@@ -134,6 +136,8 @@ export interface HappyMessagingOutgoingMessage {
     readonly replyToId: HappyMessagingMessageId | null;
     /** What it forwards, whose files are read from the chat it stands in. */
     readonly forwarding?: HappyMessagingForwarding;
+    /** The sticker it is, drawn from the picker's own picture until the server's arrives. */
+    readonly sticker?: HappyAgentSticker;
     readonly createdAt: number;
 }
 
@@ -281,6 +285,8 @@ export interface HappyMessagingChannelStore {
      * be forwarded, and empties the composer.
      */
     draftSubmit(): void;
+    /** Posts a sticker at once, as the reply that is open, leaving the draft and its attachments alone. */
+    stickerSend(sticker: HappyAgentSticker): void;
     /** Reads the page of history before the oldest message held, once. */
     olderLoad(): void;
     /**
@@ -333,6 +339,8 @@ export interface HappyMessagingChannelStoreDeps {
     readonly team: () => HappyAgentTeamRoster;
     /** The sidebar's list, told what this channel's reads and changes answered. */
     readonly list?: HappyMessagingStoreWriter;
+    /** Told that a sticker the reader's picker still offers is gone. */
+    readonly stickerGone?: () => void;
     readonly now?: () => number;
     readonly fileSave?: (data: Blob, name: string) => void;
     /** Told the link previews each read of messages carried, before its messages are shown. */
@@ -351,6 +359,8 @@ type MessageOp =
           readonly replyToId: HappyMessagingMessageId | null;
           /** The forward queued after it, which it is the comment on. */
           readonly commentOnId?: HappyMessagingMessageId;
+          /** A sticker, posted by its id in place of words and files. */
+          readonly sticker?: HappyAgentSticker;
           readonly at: number;
       }
     | {
@@ -832,6 +842,7 @@ export function happyMessagingChannelStoreCreate(
                             mentionsChannel: op.mentionsChannel,
                             attachments: op.attachments,
                             replyToId: op.replyToId,
+                            ...(op.sticker === undefined ? {} : { sticker: op.sticker }),
                             createdAt: op.at,
                         });
                     continue;
@@ -1415,6 +1426,13 @@ export function happyMessagingChannelStoreCreate(
 
     const opSend = async (entry: QueuedOp): Promise<unknown> => {
         const op = entry.op;
+        if (op.kind === "create" && op.sticker !== undefined)
+            return deps.request("POST", `${path}/messages`, {
+                id: op.messageId,
+                stickerId: op.sticker.id,
+                ...(op.replyToId === null ? {} : { replyToId: op.replyToId }),
+                mutationId: entry.mutationId,
+            });
         if (op.kind === "create")
             return deps.request("POST", `${path}/messages`, {
                 id: op.messageId,
@@ -1465,6 +1483,8 @@ export function happyMessagingChannelStoreCreate(
             return new UserError(t().desktop.messaging.replyDeleted, undefined, error);
         if (forwardedGone(op, error))
             return new UserError(t().desktop.messaging.forwardDeleted, undefined, error);
+        if (op.kind === "create" && op.sticker !== undefined && stickerRefusalOf(error))
+            return new UserError(stickerRefusalMessage(stickerRefusalOf(error)), undefined, error);
         const reason = happyMessagingRefusal(error).message;
         switch (op.kind) {
             case "create":
@@ -1644,12 +1664,16 @@ export function happyMessagingChannelStoreCreate(
                         if (held) messageReread(held.seq, held.id);
                         entry.sent = false;
                         entry.conflicts += 1;
-                        if (entry.conflicts <= CONFLICT_RETRIES) {
+                        // A sticker whose picture went under it goes once more, no oftener.
+                        const retries =
+                            stickerRefusalOf(error) === undefined ? CONFLICT_RETRIES : 1;
+                        if (entry.conflicts <= retries) {
                             await waitFor(300, life.signal);
                             continue;
                         }
                     }
                     if (status !== undefined && status >= 400 && status < 500) {
+                        if (stickerRefusalOf(error) === "sticker_not_found") deps.stickerGone?.();
                         queue = queue.filter((queued) => queued !== entry);
                         opRestore(entry.op, error);
                         republish({ failure: refusal(entry.op, error) });
@@ -1947,6 +1971,29 @@ export function happyMessagingChannelStoreCreate(
             });
             if (forward) enqueue(forward);
         },
+        stickerSend(sticker) {
+            // A forward goes with words and files alone, so a waiting one is sent first.
+            if (
+                disposed ||
+                snapshot.status !== "ready" ||
+                snapshot.membership === null ||
+                snapshot.forwarding !== undefined
+            )
+                return;
+            const replyToId = snapshot.replyingToId ?? null;
+            replyEnd();
+            enqueue({
+                kind: "create",
+                messageId: idCreate() as HappyMessagingMessageId,
+                text: "",
+                mentions: [],
+                mentionsChannel: false,
+                attachments: [],
+                replyToId,
+                sticker,
+                at: now(),
+            });
+        },
         olderLoad() {
             const oldest = ordered[0];
             if (
@@ -1988,6 +2035,8 @@ export function happyMessagingChannelStoreCreate(
                 message.agent !== null ||
                 // It holds someone else's words.
                 message.forwardedFrom !== null ||
+                // A sticker has no words.
+                message.attachments.some((file) => file.kind === "photo" && file.sticker) ||
                 message.authorUserId !== snapshot.viewerId
             )
                 return;

@@ -1456,7 +1456,9 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             if (existing?.role === "user") return { message: existing, cursor: latestCursor };
             const message: UserMessage = {
                 content: [
-                    { type: "text", text: request.text },
+                    ...(request.text === undefined
+                        ? []
+                        : [{ type: "text" as const, text: request.text }]),
                     ...(request.content ?? []).filter((block) => block.type !== "text"),
                 ],
                 createdAt: 1,

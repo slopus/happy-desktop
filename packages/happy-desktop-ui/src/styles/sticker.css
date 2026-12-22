@@ -1,0 +1,346 @@
+/*
+ * C-419 Sticker, C-420 EmojiStickerPicker, C-421 StickerPackModal.
+ *
+ * The outline and shadow are drawn with the picture (stickerWorker.ts), on a
+ * stage 8px larger than the picture's box on every side (STICKER_BLEED).
+ * Nothing here filters: scrolling moves one finished picture.
+ */
+
+.happy-sticker {
+    position: relative;
+    display: block;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: var(--happy-radius-sm);
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+button.happy-sticker {
+    cursor: pointer;
+}
+
+.happy-sticker:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 4px;
+}
+
+.happy-sticker__stage {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    display: block;
+    width: calc(100% + 16px);
+    height: calc(100% + 16px);
+    pointer-events: none;
+}
+
+.happy-sticker__stage[data-plain] {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.happy-sticker__drawn {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.happy-sticker__placeholder {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.happy-sticker__placeholder {
+    opacity: 0.5;
+}
+
+[data-drawn] > .happy-sticker__placeholder {
+    display: none;
+}
+
+/* Only where the page cannot read the bytes, or an engine cannot decode an
+   animation's frames: the browser's own picture in the picture's box, whose
+   outline then has to be a filter to follow it (stickerStage.ts). */
+.happy-sticker__own {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.happy-sticker__own--outlined {
+    box-sizing: border-box;
+    padding: 8px;
+}
+
+/* ---- To choose ---------------------------------------------------------- */
+
+.happy-sticker-art {
+    position: relative;
+    display: block;
+    flex: none;
+}
+
+.happy-sticker-cell {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 72px;
+    height: 72px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: var(--happy-radius-sm);
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.happy-sticker-cell:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-sticker-cell:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+/* One panel for emoji and stickers, the same size on either: 360px of cells
+   with 8px on every side, the trailing 8px being the scrollbar's lane. */
+.happy-emoji-sticker-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 378px;
+    height: min(440px, calc(100vh - 160px));
+    padding: 8px 0 0 8px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-md);
+    box-shadow: 0 2px 8px var(--shadow-color);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+}
+
+.happy-emoji-sticker-picker > .happy-segmented-control {
+    flex: none;
+    width: 360px;
+}
+
+.happy-emoji-sticker-picker__emoji {
+    display: contents;
+}
+
+/* The emoji picker gives its own card up to the panel's. */
+.happy-emoji-sticker-picker .happy-emoji-picker {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: auto !important;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.happy-emoji-sticker-picker .happy-emoji-picker__search {
+    width: 360px;
+}
+
+.happy-emoji-sticker-picker [data-happy-desktop-ui="emoji-picker-all-section"] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.happy-sticker-picker {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.happy-sticker-picker > .happy-text-field {
+    flex: none;
+    width: 360px;
+}
+
+.happy-sticker-picker__strip {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    width: 360px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.happy-sticker-picker__pack {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: var(--happy-radius-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.happy-sticker-picker__pack:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-sticker-picker__pack[aria-pressed="true"] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-sticker-picker__pack:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-sticker-picker__viewport {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    /* Rows come and go above what is on screen; their space is already kept. */
+    overflow-anchor: none;
+}
+
+.happy-sticker-picker__space {
+    flex: none;
+}
+
+.happy-sticker-picker__label {
+    flex: none;
+    height: 28px;
+    padding: 0 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 28px;
+    white-space: nowrap;
+}
+
+.happy-sticker-picker__row {
+    display: flex;
+    flex: none;
+    width: 360px;
+}
+
+.happy-sticker-picker__empty {
+    flex: none;
+    padding: 8px 6px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-sticker-picker__assistant {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 360px;
+    min-height: 36px;
+    margin: 0;
+    padding: 8px 6px;
+    background: none;
+    border: none;
+    border-radius: var(--happy-radius-sm);
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    text-align: left;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.happy-sticker-picker__assistant:hover {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+.happy-sticker-picker__assistant:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-sticker-suggestions {
+    display: flex;
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: var(--surface);
+    border: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-md);
+    box-shadow: 0 2px 8px var(--shadow-color);
+}
+
+/* ---- A pack to look at -------------------------------------------------- */
+
+.happy-sticker-pack {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+/* Four to the 480px card's row, each with the outline's room around it. */
+.happy-sticker-pack__cell {
+    display: flex;
+    flex: 0 0 25%;
+    align-items: center;
+    justify-content: center;
+    height: 104px;
+}
+
+.happy-sticker-pack__state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 104px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* ---- In the transcript -------------------------------------------------- */
+
+.happy-agent-activity__stickers {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding-top: 8px;
+}

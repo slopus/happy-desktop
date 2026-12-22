@@ -51,6 +51,7 @@ import {
     type ConversationErrorAssistanceEntry,
     type ConversationRetrying,
 } from "../conversation/conversationEntry.js";
+import type { HappyAgentSticker } from "../stickers/stickerTypes.js";
 import { happyAgentChatDraftAppend } from "./happyAgentChatDraftAppend.js";
 import {
     happyAgentChiefOfStaffRequestText,
@@ -446,6 +447,8 @@ export interface HappyAgentConversationSnapshot {
     readonly agentNoAccess?: true;
     /** The reader's last reaction here the server refused or could not be reached for. */
     readonly reactionFailure?: { readonly key: number; readonly message: string };
+    /** Why the last sticker was not sent, until dismissed or another is sent. */
+    readonly stickerFailure?: string;
     /**
      * Published as the conversation was left, standing in until it is read
      * back. Whatever it received while out of sight is not in it yet, so a
@@ -1817,6 +1820,12 @@ export interface HappyAgentWorkspaceStore {
     messageSendCurrent(message: string): Promise<void>;
     /** Sends agent-authored slot text to one explicitly addressed conversation. */
     messageSend(sessionId: HappyAgentSessionId, message: string): Promise<void>;
+    /**
+     * Sends a sticker to a conversation at once, leaving whatever is written
+     * in its composer alone. One the server refuses stays on its row, to try
+     * again or discard, as any message does.
+     */
+    stickerSend(sessionId: HappyAgentSessionId, sticker: HappyAgentSticker): void;
     /** Follows one conversation's transcript without opening it, until the handle is disposed. */
     conversationWatch(sessionId: HappyAgentSessionId): HappyAgentPanelChatHandle;
     /**
@@ -1830,6 +1839,8 @@ export interface HappyAgentWorkspaceStore {
      * and the draft keeps the Chief of Staff's own model and access mode.
      */
     chiefOfStaffDraftAppend(request: HappyAgentChiefOfStaffRequest): Promise<void>;
+    /** Asks the owner to open the Chief of Staff's conversation as it is; nothing where there is none. */
+    chiefOfStaffOpen(): void;
     /** Replaces one explicitly addressed conversation's composer draft. */
     draftUpdate(sessionId: HappyAgentSessionId, message: string): Promise<void>;
     /** Adds an unsent suggestion without replacing an existing draft or duplicating an unchanged retry. */
@@ -2604,6 +2615,7 @@ export interface HappyAgentWorkspaceStore {
     agentNoAccessDismiss(): void;
     /** Puts away what was said about a reaction that did not go through. */
     reactionFailureDismiss(conversationId: HappyAgentSessionId): void;
+    stickerFailureDismiss(conversationId: HappyAgentSessionId): void;
     /** A conversation's pinned messages, on a server that keeps them. */
     messagePins(conversationId: HappyAgentSessionId): HappyMessagePinsStore | undefined;
     /** The read receipts of the reader's own messages in a conversation, where the server keeps them. */
@@ -3694,6 +3706,7 @@ export function happyAgentWorkspaceStoreCreate(
             ...(revealMissing === chat.sessionId ? { messageUnavailable: true as const } : {}),
             ...(agentNoAccessIn === chat.sessionId ? { agentNoAccess: true as const } : {}),
             ...(chat.reactionFailure ? { reactionFailure: chat.reactionFailure } : {}),
+            ...(chat.stickerFailure ? { stickerFailure: chat.stickerFailure } : {}),
             ...(revealShown?.conversationId === chat.sessionId
                 ? {
                       revealKey: revealShown.nonce,
@@ -9715,6 +9728,12 @@ export function happyAgentWorkspaceStoreCreate(
             writeGuard(sessionConversationRefusal(sessionId), () =>
                 withAddressedChat(sessionId, (store) => store.messageSend(message, [])),
             ),
+        stickerSend(sessionId, sticker) {
+            if (disposed) return;
+            void writeGuard(sessionConversationRefusal(sessionId), () =>
+                withAddressedChat(sessionId, (store) => store.stickerSend(sticker)),
+            ).catch(() => undefined);
+        },
         conversationWatch: (sessionId) => happyAgentPanelChatOpen(() => client.chat(sessionId)),
         errorAssistanceRequest(entryId) {
             if (disposed || !openId || conversation.type !== "ready") return;
@@ -9789,6 +9808,17 @@ export function happyAgentWorkspaceStoreCreate(
                     recompute();
                 },
             );
+        },
+        chiefOfStaffOpen() {
+            const chief = chiefOfStaffBot();
+            if (disposed || !chief) return;
+            output({
+                type: "conversationOpenRequested",
+                location: {
+                    sessionId: chief.conversation.id as HappyAgentSessionId,
+                    groupId: chief.workspaceId,
+                },
+            });
         },
         async chiefOfStaffDraftAppend(request) {
             const chief = chiefOfStaffBot();
@@ -11747,6 +11777,10 @@ export function happyAgentWorkspaceStoreCreate(
         reactionFailureDismiss(conversationId) {
             if (disposed || openId !== conversationId) return;
             chatStore?.reactionFailureDismiss();
+        },
+        stickerFailureDismiss(conversationId) {
+            if (disposed || openId !== conversationId) return;
+            chatStore?.stickerFailureDismiss();
         },
         messageUnavailableDismiss() {
             if (disposed || revealMissing === undefined) return;

@@ -65,6 +65,8 @@ export type HappyCloudEventType =
     | "spaces.changed"
     | "sidebar.updated"
     | "widget.updated"
+    | "stickers.updated"
+    | "stickers.recents.updated"
     | "memory.changed"
     | "policies.changed"
     | "messaging.channel.updated"

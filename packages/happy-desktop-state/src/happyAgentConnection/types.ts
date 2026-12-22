@@ -36,11 +36,13 @@ import type {
 import type {
     ConversationGenUiCard,
     ConversationGenUiWidget,
+    ConversationSticker,
     ConversationGenUiDocument,
     ConversationGenUiForm,
     ConversationGenUiImage,
     ConversationMediaLayout,
 } from "../conversation/conversationEntry.js";
+import type { HappyAgentSticker } from "../stickers/stickerTypes.js";
 import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogStore.js";
 import type { HappyAgentFormRef } from "../happyAgent/happyAgentFormRequest.js";
 import type {
@@ -143,6 +145,8 @@ export type ToolPresentation =
               thumbhash?: string;
               /** The item's bytes on this connection's authenticated origin. */
               url: string;
+              /** Set when the agent sent the picture as a sticker. */
+              sticker?: ConversationSticker;
           }[];
           layout?: ConversationMediaLayout;
       }
@@ -209,6 +213,8 @@ export interface UserMessageFile {
         readonly height: number;
         readonly thumbhash: string;
     };
+    /** Set when the picture is a sticker, the message's only content. */
+    readonly sticker?: ConversationSticker;
 }
 
 /** Inline bytes or a picture served by the message's authenticated connection. */
@@ -1177,6 +1183,8 @@ export interface SendMessageInput {
      * Only a server that says `capabilities.agentForwards` takes it.
      */
     readonly forwarding?: HappyMessagingForwarding;
+    /** A sticker, sent by its id alone; `text` and `content` are then left out. */
+    readonly sticker?: HappyAgentSticker;
     content?: readonly (
         | { type: "text"; text: string }
         | { type: "image"; mediaType: string; data: string }

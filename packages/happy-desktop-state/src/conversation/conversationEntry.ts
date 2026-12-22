@@ -88,6 +88,44 @@ export interface ConversationReaction {
 }
 
 /**
+ * What makes a picture a sticker: it is drawn without a bubble at sticker
+ * size, by the server's word alone. A message holds its own copy, so a sticker
+ * or pack that is gone since changes nothing here.
+ */
+export interface ConversationSticker {
+    /** Lowercase hexadecimal SHA-256 of the bytes: the same digest is the same picture everywhere. */
+    readonly digest: string;
+    /** What it shows and means. */
+    readonly description: string;
+    /** The emoji it stands for, its main one first. */
+    readonly emoji: readonly string[];
+    /** Its picture moves, and is played once. */
+    readonly animated: boolean;
+    readonly stickerId?: string;
+    /** The pack its page shows, when it is one the reader may see. */
+    readonly packId?: string;
+}
+
+/** Whether a sticker stands the same as another. */
+export function conversationStickerEqual(
+    left: ConversationSticker | undefined,
+    right: ConversationSticker | undefined,
+): boolean {
+    if (left === right) return true;
+    return (
+        left !== undefined &&
+        right !== undefined &&
+        left.digest === right.digest &&
+        left.description === right.description &&
+        left.animated === right.animated &&
+        left.stickerId === right.stickerId &&
+        left.packId === right.packId &&
+        left.emoji.length === right.emoji.length &&
+        left.emoji.every((emoji, index) => emoji === right.emoji[index])
+    );
+}
+
+/**
  * One local attachment projected into a message.
  */
 export type ConversationAttachment =
@@ -134,6 +172,8 @@ export type ConversationAttachment =
           readonly applet?: string;
           readonly appletPath?: string;
           readonly appletQuery?: Readonly<Record<string, string>>;
+          /** Set when the picture is a sticker, always the message's only content. */
+          readonly sticker?: ConversationSticker;
       };
 
 /**
@@ -253,6 +293,8 @@ export interface ConversationMediaItem {
      * by either. Absent for media recorded before sources were kept.
      */
     readonly source?: ConversationMediaSource;
+    /** Set when the agent sent the picture as a sticker. */
+    readonly sticker?: ConversationSticker;
 }
 
 export interface ConversationMediaSource {
@@ -841,6 +883,7 @@ export interface ConversationActivityEntry {
      * Kept as what its turn produced while the turn's steps are folded away:
      * a Space or artifact, drawn alone as the reply's content. The call
      * itself is one of the folded steps, and is drawn as one once they open.
+     * A sticker the agent sent is always shown so: it is something said.
      */
     readonly shownAlone?: true;
     /** It belongs to the reader's own message, and stands on their side under it. */

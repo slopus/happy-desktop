@@ -353,6 +353,7 @@ import { happyAgentArtifactsCreate, type HappyAgentArtifacts } from "../artifact
 import { happyAgentFeedCreate, type HappyAgentFeed } from "../feed/feed.js";
 import { happyAgentActivitiesCreate } from "../activities/activities.js";
 import type { HappyAgentActivities } from "../activities/activityTypes.js";
+import { happyAgentStickersCreate, type HappyAgentStickers } from "../stickers/stickers.js";
 import { happyAgentWidgetsCreate } from "../widgets/widgets.js";
 import type { HappyAgentWidgets } from "../widgets/widgetTypes.js";
 import { happyAgentMemoryCreate } from "../memory/memoryStores.js";
@@ -753,6 +754,11 @@ export interface HappyAgentWorkspaceClient {
      * does not say `capabilities.widgets` says so through its availability.
      */
     widgets(): HappyAgentWidgets | undefined;
+    /**
+     * The stickers the reader may send, on a Happy Cloud server; one that does
+     * not say `capabilities.stickers` says so through its availability.
+     */
+    stickers(): HappyAgentStickers | undefined;
     /**
      * The team's memory on a Happy Cloud server, read-only: its graph and each
      * entity's page, live through `memory.changed`. Undefined anywhere but
@@ -1496,6 +1502,16 @@ export function happyAgentWorkspaceClientCreate(
             idCreate: () => globalThis.crypto.randomUUID(),
         }));
     };
+    let stickers: HappyAgentStickers | undefined;
+    const stickersOf = (): HappyAgentStickers | undefined => {
+        const request = deps.cloudRequest;
+        if (!request) return undefined;
+        return (stickers ??= happyAgentStickersCreate({
+            request,
+            sync: deps.connection.sync,
+            endpoint: deps.client.endpoint,
+        }));
+    };
     let teamMemory: HappyAgentMemory | undefined;
     const teamMemoryOf = (): HappyAgentMemory | undefined => {
         const request = deps.cloudRequest;
@@ -1892,6 +1908,10 @@ export function happyAgentWorkspaceClientCreate(
         widgets() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             return widgetsOf();
+        },
+        stickers() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            return stickersOf();
         },
         teamMemory() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2507,6 +2527,7 @@ export function happyAgentWorkspaceClientCreate(
                     sync: deps.connection.sync,
                     team: () => deps.connection.team(),
                     list: messagingOf(request).writer,
+                    stickerGone: () => stickers?.refresh(),
                     ...(deps.messagingFileSave ? { fileSave: deps.messagingFileSave } : {}),
                     linkPreviewsRead: deps.connection.historyLinkPreviews.previewsRead,
                 });
@@ -2851,6 +2872,7 @@ export function happyAgentWorkspaceClientCreate(
                         catalogFollow,
                         transcriptConnect: deps.transcriptConnect,
                         connectActions: deps.connection,
+                        stickerGone: () => stickers?.refresh(),
                         connectMutationSubscribe: deps.connectMutationSubscribe,
                         selectionUsed: (selection) => models.selectionUsed(selection),
                         providerPicked: (providerId) => models.providerPicked(providerId),
@@ -3024,6 +3046,7 @@ export function happyAgentWorkspaceClientCreate(
             handbookStore?.[Symbol.dispose]();
             activities?.[Symbol.dispose]();
             widgets?.[Symbol.dispose]();
+            stickers?.[Symbol.dispose]();
             teamMemory?.[Symbol.dispose]();
             teamMemory = undefined;
             previews?.[Symbol.dispose]();

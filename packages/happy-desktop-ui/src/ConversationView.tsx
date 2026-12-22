@@ -388,6 +388,8 @@ export type ConversationViewProps = {
     pinnedMessageIds?: ReadonlySet<string>;
     /** Lets the reader pin messages; see `ConversationEntryViewProps.onPinSet`. */
     onPinSet?: ConversationEntryViewProps["onPinSet"];
+    /** Shows a sticker's pack; see `ConversationEntryViewProps.onStickerPackOpen`. */
+    onStickerPackOpen?: ConversationEntryViewProps["onStickerPackOpen"];
     /**
      * The ticks after the time of the reader's own messages: each one's state
      * by message ID (one the owner has no state for reads `sent`), what its
@@ -1603,6 +1605,9 @@ export function ConversationView(props: ConversationViewProps) {
                                         ? { onReactionSet: props.onReactionSet }
                                         : {})}
                                     {...(props.onPinSet ? { onPinSet: props.onPinSet } : {})}
+                                    {...(props.onStickerPackOpen
+                                        ? { onStickerPackOpen: props.onStickerPackOpen }
+                                        : {})}
                                     {...(entry.kind === "message" &&
                                     props.pinnedMessageIds?.has(entry.messageId ?? entry.message.id)
                                         ? { pinned: true, pinMarked: pinMarks.has(entryKey(entry)) }

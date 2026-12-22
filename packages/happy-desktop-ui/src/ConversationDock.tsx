@@ -23,6 +23,7 @@ import {
     type ComposerDensity,
     type Mentionable,
 } from "./Composer";
+import type { ComposerStickers } from "./StickerPicker";
 import type { IconName } from "./Icon";
 import type { ComposerAttachmentPreview } from "./ComposerAttachmentPreviews";
 import { Lightbox } from "./Lightbox";
@@ -119,6 +120,8 @@ export type ConversationDockProps = {
     composerAttachmentPreviews?: readonly ComposerAttachmentPreview[];
     /** Tries a failed draft attachment again. */
     onComposerAttachmentRetry?: (attachmentId: string) => void;
+    /** The stickers the composer offers; see `Composer.stickers`. */
+    composerStickers?: ComposerStickers;
     onComposerSend: () => void;
     onComposerValueChange: (value: string) => void;
     running?: boolean;
@@ -609,6 +612,15 @@ export function ConversationDock(props: ConversationDockProps) {
                     placeholder={props.composerPlaceholder ?? t().conversation.dock.placeholder}
                     running={props.running}
                     subagentsRunning={props.subagentsRunning}
+                    {...(props.composerStickers
+                        ? {
+                              // A sticker goes with no forward: emoji only while one waits.
+                              stickers:
+                                  forward === undefined
+                                      ? props.composerStickers
+                                      : { ...props.composerStickers, onSend: undefined },
+                          }
+                        : {})}
                     sendEnabled={sendEnabled}
                     submitDisabled={props.submitDisabled === true}
                     value={composer.text}

@@ -1,6 +1,9 @@
 import { t } from "happy-desktop-i18n";
 import type { HappyAgentArtifactId, HappyAgentArtifactType } from "../artifacts/artifactTypes.js";
-import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+import type {
+    ConversationGenUiDocument,
+    ConversationSticker,
+} from "../conversation/conversationEntry.js";
 
 /**
  * Happy Messaging: channels, private channels, and direct messages among the
@@ -185,6 +188,8 @@ export type HappyMessagingFile = HappyMessagingFileBase &
                   readonly thumbhash: string;
                   readonly preview: HappyMessagingFileVariant | null;
               };
+              /** Set when the picture is a sticker, the message's only content. */
+              readonly sticker?: ConversationSticker;
           }
         | {
               readonly kind: "video";

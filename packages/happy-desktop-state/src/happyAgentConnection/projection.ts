@@ -10,6 +10,7 @@ import {
     happyAgentGenUiSecretRequestTermsOf,
 } from "../happyAgent/happyAgentGenUiActions.js";
 import type { ConversationGenUiImage } from "../conversation/conversationEntry.js";
+import { conversationStickerRead, happyAgentStickerImagePath } from "../stickers/stickerRead.js";
 import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import { happyAgentSpaceResultRead } from "../spaces/spaceResult.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
@@ -1903,17 +1904,28 @@ function messageText(content: Message["content"]): string {
 function userMessageFiles(
     content: Message["content"],
     reader: TranscriptReader,
+    pendingSend: boolean,
 ): readonly UserMessageFile[] {
     const files: UserMessageFile[] = [];
     for (const block of content as readonly { readonly type: string }[]) {
         if (block.type !== "file") continue;
         const file = block as Partial<
             Record<
-                keyof UserMessageFile | "kind" | "width" | "height" | "thumbhash" | "url",
+                | keyof UserMessageFile
+                | "kind"
+                | "width"
+                | "height"
+                | "thumbhash"
+                | "url"
+                | "animated",
                 unknown
             >
         >;
         if (typeof file.attachment !== "string" || typeof file.name !== "string") continue;
+        const sticker = conversationStickerRead(file.sticker, {
+            digest: file.attachment,
+            animated: file.animated === true,
+        });
         files.push({
             attachment: file.attachment,
             name: file.name,
@@ -1926,15 +1938,23 @@ function userMessageFiles(
             typeof file.thumbhash === "string"
                 ? {
                       image: {
-                          // A forwarded one on its way is still in its own chat.
+                          // A forwarded one on its way is still in its own chat, and
+                          // the server holds a sticker's bytes in the conversation
+                          // only once it has taken the message.
                           url:
                               typeof file.url === "string"
                                   ? file.url
-                                  : reader.attachmentUrl(reader.agentId, file.attachment),
+                                  : sticker !== undefined && pendingSend
+                                    ? endpointUrl(
+                                          reader.endpoint,
+                                          happyAgentStickerImagePath(file.attachment),
+                                      )
+                                    : reader.attachmentUrl(reader.agentId, file.attachment),
                           width: file.width,
                           height: file.height,
                           thumbhash: file.thumbhash,
                       },
+                      ...(sticker === undefined ? {} : { sticker }),
                   }
                 : {}),
         });
@@ -2000,10 +2020,11 @@ function messageElementsProject(
         const senderAgent = senderAgentOf(message, reader);
         const metadata = message.metadata as Readonly<Record<string, unknown>>;
         const forwarded = messageForwardedRead(metadata.forwarded);
+        const pendingSend = entry.pendingSend === true;
         // What its sender wrote and attached, after what they forwarded.
         const own =
             forwarded === undefined ? message.content : message.content.slice(forwarded.blocks);
-        const files = userMessageFiles(own, reader);
+        const files = userMessageFiles(own, reader, pendingSend);
         const text = messageText(own);
         // The server's own metadata, read once here into its typed shape.
         const genUiAction = happyAgentGenUiActionResultRead(metadata.genUiAction);
@@ -2048,7 +2069,7 @@ function messageElementsProject(
                               from: forwarded.from,
                               text: forwarded.text,
                               attachments: userMessageImages(content, message.id, reader),
-                              files: userMessageFiles(content, reader),
+                              files: userMessageFiles(content, reader, pendingSend),
                           },
                       }))(message.content.slice(0, forwarded.blocks))),
             },
@@ -2357,6 +2378,15 @@ function mediaItemProject(
         ...(item.source === undefined
             ? {}
             : { source: { path: item.source.path, absolutePath: item.source.absolutePath } }),
+        ...((sticker) => (sticker === undefined ? {} : { sticker }))(
+            item.kind === "image" && "sticker" in item
+                ? conversationStickerRead(item.sticker, {
+                      // An older daemon names no media by its digest; its address is as unique.
+                      digest: typeof item.id === "string" ? item.id : url,
+                      animated: item.animated === true,
+                  })
+                : undefined,
+        ),
     };
 }
 

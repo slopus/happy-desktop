@@ -109,6 +109,26 @@ export const messageCheck = (() => {
                                     : true) &&
                                 (value["animated"] !== undefined
                                     ? value["animated"] === true
+                                    : true) &&
+                                (value["sticker"] !== undefined
+                                    ? typeof value["sticker"] === "object" &&
+                                      value["sticker"] !== null &&
+                                      !Array.isArray(value["sticker"]) &&
+                                      typeof value["sticker"]["description"] === "string" &&
+                                      Array.isArray(value["sticker"]["emoji"]) &&
+                                      ((array) => {
+                                          for (const value of array)
+                                              if (!(typeof value === "string")) {
+                                                  return false;
+                                              }
+                                          return true;
+                                      })(value["sticker"]["emoji"]) &&
+                                      (value["sticker"]["stickerId"] !== undefined
+                                          ? typeof value["sticker"]["stickerId"] === "string"
+                                          : true) &&
+                                      (value["sticker"]["packId"] !== undefined
+                                          ? typeof value["sticker"]["packId"] === "string"
+                                          : true)
                                     : true)) ||
                             (typeof value === "object" &&
                                 value !== null &&
@@ -520,6 +540,26 @@ export const messageCheck = (() => {
                                           typeof value["source"]["absolutePath"] === "string" &&
                                           value["source"]["absolutePath"].length <= 4096 &&
                                           value["source"]["absolutePath"].length >= 1
+                                        : true) &&
+                                    (value["sticker"] !== undefined
+                                        ? typeof value["sticker"] === "object" &&
+                                          value["sticker"] !== null &&
+                                          !Array.isArray(value["sticker"]) &&
+                                          typeof value["sticker"]["description"] === "string" &&
+                                          Array.isArray(value["sticker"]["emoji"]) &&
+                                          ((array) => {
+                                              for (const value of array)
+                                                  if (!(typeof value === "string")) {
+                                                      return false;
+                                                  }
+                                              return true;
+                                          })(value["sticker"]["emoji"]) &&
+                                          (value["sticker"]["stickerId"] !== undefined
+                                              ? typeof value["sticker"]["stickerId"] === "string"
+                                              : true) &&
+                                          (value["sticker"]["packId"] !== undefined
+                                              ? typeof value["sticker"]["packId"] === "string"
+                                              : true)
                                         : true)) ||
                                 (typeof value === "object" &&
                                     value !== null &&
@@ -751,6 +791,7 @@ export const messageCheck = (() => {
                     value["artifactType"] === "image" ||
                     value["artifactType"] === "image_series" ||
                     value["artifactType"] === "video" ||
+                    value["artifactType"] === "model" ||
                     value["artifactType"] === "document" ||
                     value["artifactType"] === "gen_ui" ||
                     value["artifactType"] === "todo" ||

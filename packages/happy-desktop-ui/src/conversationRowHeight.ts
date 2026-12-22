@@ -12,6 +12,7 @@ import {
 import { toolCheckoutFailureLines } from "./toolCheckoutFailures";
 import { happyCallEntryCardHeight } from "./happyCallGeometry";
 import { MESSAGE_RECEIPT_WIDTH, UNREAD_DIVIDER_HEIGHT } from "./Message";
+import { conversationStickerSize, stickerBox, stickersOnly } from "./Sticker";
 import { CONVERSATION_VIDEO_WIDTH, conversationVideoAspect } from "./ConversationInlineVideo";
 import {
     conversationDeletedMessage,
@@ -1246,7 +1247,9 @@ const PEOPLE_ROWS: readonly ConversationMessagePeople[] = Array.from({ length: 6
 function attachmentIsPhoto(attachment: ConversationAttachment): boolean {
     return (
         attachment.kind === "inlineImage" ||
-        (attachment.attachmentKind === "image" && attachment.openUrl !== undefined)
+        (attachment.attachmentKind === "image" &&
+            attachment.openUrl !== undefined &&
+            attachment.sticker === undefined)
     );
 }
 
@@ -1555,7 +1558,10 @@ export function conversationMessageAttachmentTime(
     if (message.attachments.some(attachmentIsPhoto)) return undefined;
     const last = message.attachments.at(-1);
     if (last?.kind !== "linked") return undefined;
-    return last.inlinePlayback === true && last.openUrl ? "recording" : "file";
+    // A sticker keeps its time as a recording does, in a pill at its corner.
+    return (last.inlinePlayback === true || last.sticker !== undefined) && last.openUrl
+        ? "recording"
+        : "file";
 }
 
 /** Width of the one non-wrapping run Message appends to a grouped reply. */
@@ -1874,28 +1880,40 @@ export function conversationRowHeight(
                                     cache?.text,
                                 )
                               : entry.activity.kind === "tool" &&
-                                  ((entry.activity.tool.presentation?.type === "gen_ui" &&
-                                      context.inlinePage !== undefined) ||
-                                      context.inlinePage?.alone === true)
+                                  entry.activity.tool.presentation?.type === "media" &&
+                                  stickersOnly(entry.activity.tool.presentation.items)
                                 ? ACTIVITY_HEIGHT.tool -
                                   ACTIVITY_LINE_HEIGHT +
-                                  inlinePageHeight(context.inlinePage)
-                                : entry.activity.kind === "tool"
-                                  ? ACTIVITY_HEIGHT.tool +
-                                    toolResultHeight(
-                                        entry,
-                                        width - activityInset,
-                                        context.surface === "conversation"
-                                            ? toolMediaMeasure(width)
-                                            : width - activityInset,
-                                        context.inlinePage,
-                                        context.mediaRun,
-                                        context.mediaPlaced,
-                                        expanded,
-                                        context.references,
-                                        cache?.text,
-                                    )
-                                  : conversationActivityHeight(entry.activity.kind);
+                                  entry.activity.tool.presentation.items.reduce(
+                                      (total, item) =>
+                                          total +
+                                          TOOL_MEDIA_GAP +
+                                          stickerBox(conversationStickerSize(item)).height,
+                                      0,
+                                  )
+                                : entry.activity.kind === "tool" &&
+                                    ((entry.activity.tool.presentation?.type === "gen_ui" &&
+                                        context.inlinePage !== undefined) ||
+                                        context.inlinePage?.alone === true)
+                                  ? ACTIVITY_HEIGHT.tool -
+                                    ACTIVITY_LINE_HEIGHT +
+                                    inlinePageHeight(context.inlinePage)
+                                  : entry.activity.kind === "tool"
+                                    ? ACTIVITY_HEIGHT.tool +
+                                      toolResultHeight(
+                                          entry,
+                                          width - activityInset,
+                                          context.surface === "conversation"
+                                              ? toolMediaMeasure(width)
+                                              : width - activityInset,
+                                          context.inlinePage,
+                                          context.mediaRun,
+                                          context.mediaPlaced,
+                                          expanded,
+                                          context.references,
+                                          cache?.text,
+                                      )
+                                    : conversationActivityHeight(entry.activity.kind);
                 if (activityHeight === undefined) return undefined;
                 return startsGroup
                     ? ACTIVITY_LEAD_CHROME + ACTIVITY_LEAD_RUN_SEPARATION + activityHeight
@@ -2274,7 +2292,7 @@ export function conversationRowHeight(
         for (const attachment of message.attachments) {
             if (attachment.kind === "inlineImage") {
                 images.push({ width: attachment.width, height: attachment.height });
-            } else if (attachment.attachmentKind === "image" && attachment.openUrl !== undefined) {
+            } else if (attachmentIsPhoto(attachment)) {
                 images.push({
                     width: attachment.width,
                     height: attachment.height,
@@ -2282,7 +2300,11 @@ export function conversationRowHeight(
                 });
             } else {
                 cards += 1;
-                if (attachment.inlinePlayback && attachment.openUrl) {
+                if (attachment.sticker && attachment.openUrl)
+                    videos +=
+                        stickerBox(conversationStickerSize(attachment)).height -
+                        ATTACHMENT_CARD_HEIGHT;
+                else if (attachment.inlinePlayback && attachment.openUrl) {
                     videos +=
                         Math.min(
                             CONVERSATION_VIDEO_WIDTH,

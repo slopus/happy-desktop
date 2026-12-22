@@ -141,6 +141,7 @@ import {
     type TranscriptMessage,
     computeProject,
 } from "./projection.js";
+import { stickerEchoBlock, stickerRefusalOf } from "../stickers/stickerRead.js";
 import { messageAdmission, messageProblem } from "./messageValidate.js";
 import { happyAgentProfileRead } from "../happyAgent/happyAgentProfileContract.js";
 import type {
@@ -6031,11 +6032,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 id: item.id,
                 role: "user",
                 createdAt: item.createdAt,
-                content: [
-                    ...((item.forwarded?.content ?? []) as unknown as Message["content"]),
-                    { type: "text", text: request.text },
-                    ...(request.content ?? []),
-                ],
+                content: item.sticker
+                    ? [item.sticker]
+                    : [
+                          ...((item.forwarded?.content ?? []) as unknown as Message["content"]),
+                          { type: "text", text: request.text ?? "" },
+                          ...(request.content ?? []),
+                      ],
                 metadata: forwardedMetadata(item.forwarded),
                 status: "pending",
                 delivery: "steer",
@@ -6152,7 +6155,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                           ] as unknown as NonNullable<SendMessageRequest["content"]>,
                       }
                     : item.request;
-                const response = await client.sendMessage(item.agentId, request, { signal });
+                const response = await client
+                    .sendMessage(item.agentId, request, { signal })
+                    .catch((error: unknown) => {
+                        // Its picture went between being read and sent: once more, by itself.
+                        if (stickerRefusalOf(error) !== "sticker_changed") throw error;
+                        return client.sendMessage(item.agentId, request, { signal });
+                    });
                 if (response.message.id !== item.id)
                     throw new Error("The message identity did not match.");
                 return { kind: "message", response };
@@ -6258,18 +6267,23 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     reason ?? new UserError(t().desktop.cloudMessages.discarded),
                 );
             },
-            // What it forwards was deleted meanwhile: no retry can send it, so
-            // its own words go back to the composer that waits for them. After a
-            // restart none does, and it stays a failed message, words and all.
-            unsendable: (item, error) =>
-                item.kind === "message" &&
-                item.request.forward !== undefined &&
-                cloudAcceptances.has(item.id) &&
-                error instanceof HappyAgentApiError &&
-                error.status === 409 &&
-                error.code === "deleted"
+            unsendable(item, error) {
+                if (item.kind !== "message") return undefined;
+                // A sticker that is gone is gone at every retry, and must not hold up the chat.
+                const code = stickerRefusalOf(error);
+                if (code !== undefined)
+                    return new MessageRefusedError(t().desktop.cloudMessages.messageRefused, code);
+                // What it forwards was deleted meanwhile: no retry can send it, so
+                // its own words go back to the composer that waits for them. After a
+                // restart none does, and it stays a failed message, words and all.
+                return item.request.forward !== undefined &&
+                    cloudAcceptances.has(item.id) &&
+                    error instanceof HappyAgentApiError &&
+                    error.status === 409 &&
+                    error.code === "deleted"
                     ? new MessageForwardGoneError(t().desktop.messaging.forwardDeleted)
-                    : undefined,
+                    : undefined;
+            },
         });
         cloudDrafts = journal?.drafts;
         try {
@@ -7125,6 +7139,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                           }
                         : block,
                 ) ?? [{ type: "text" as const, text: input.text }];
+            // A sticker goes by its id alone; the row draws the block the
+            // server is about to resolve it to.
+            const sticker = input.sticker;
+            const stickerEcho = sticker === undefined ? undefined : stickerEchoBlock(sticker);
             const richContent = content.filter((block) => block.type !== "text");
             // The composer deliberately permits an image-only turn, while the
             // daemon's send contract requires non-empty display text. Happy Agent uses
@@ -7148,21 +7166,28 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const delivery = "steer" as const;
             const request: SendMessageRequest = {
                 id: mutationId,
-                text: requestText,
-                ...(input.forwarding === undefined
-                    ? {}
+                ...(sticker !== undefined
+                    ? { content: [{ type: "sticker" as const, stickerId: sticker.id }] }
                     : {
-                          forward: {
-                              channelId: input.forwarding.message.channelId,
-                              messageId: input.forwarding.message.id,
-                          },
-                      }),
-                ...(richContent.length === 0 && files.length === 0
-                    ? {}
-                    : {
-                          // The SDK's blocks are a Happy Agent daemon's; Happy
-                          // Cloud adds the file block, which only it is sent.
-                          content: [...richContent, ...files] as unknown as typeof richContent,
+                          text: requestText,
+                          ...(input.forwarding === undefined
+                              ? {}
+                              : {
+                                    forward: {
+                                        channelId: input.forwarding.message.channelId,
+                                        messageId: input.forwarding.message.id,
+                                    },
+                                }),
+                          ...(richContent.length === 0 && files.length === 0
+                              ? {}
+                              : {
+                                    // The SDK's blocks are a Happy Agent daemon's; Happy
+                                    // Cloud adds the file block, which only it is sent.
+                                    content: [
+                                        ...richContent,
+                                        ...files,
+                                    ] as unknown as typeof richContent,
+                                }),
                       }),
                 delivery,
                 mode,
@@ -7187,12 +7212,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         createdAt: now(),
                         // The files ride the echo too, so their cards show
                         // before the server answers.
-                        content: [
-                            ...(forwarded?.content ?? []),
-                            ...(input.uploads?.length
-                                ? [{ type: "text", text: requestText }, ...richContent]
-                                : [...content, ...files]),
-                        ] as unknown as typeof content,
+                        content: stickerEcho
+                            ? [stickerEcho]
+                            : ([
+                                  ...(forwarded?.content ?? []),
+                                  ...(input.uploads?.length
+                                      ? [{ type: "text", text: requestText }, ...richContent]
+                                      : [...content, ...files]),
+                              ] as unknown as typeof content),
                         metadata: forwardedMetadata(forwarded),
                         status: "pending",
                         delivery,
@@ -7214,6 +7241,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         createdAt: now(),
                         ...(input.uploads?.length ? { uploads: input.uploads } : {}),
                         ...(forwarded === undefined ? {} : { forwarded }),
+                        ...(stickerEcho ? { sticker: stickerEcho } : {}),
                         request,
                     })
                     .catch(() => {

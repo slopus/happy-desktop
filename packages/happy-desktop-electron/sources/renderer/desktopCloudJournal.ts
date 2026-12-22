@@ -38,6 +38,24 @@ const fileBlock = Type.Object(
     },
     { additionalProperties: false },
 );
+// Only shown, until the server's copy of a sticker sent by its id arrives.
+const stickerBlock = Type.Composite(
+    [
+        fileBlock,
+        Type.Object({
+            mimeType: Type.Optional(Type.String()),
+            size: Type.Optional(Type.Number()),
+            animated: Type.Optional(Type.Literal(true)),
+            sticker: Type.Object({
+                description: Type.String(),
+                emoji: Type.Array(Type.String()),
+                stickerId: Type.Optional(identifier),
+                packId: Type.Optional(identifier),
+            }),
+        }),
+    ],
+    { additionalProperties: false },
+);
 const upload = Type.Object(
     {
         name: Type.String({ minLength: 1 }),
@@ -83,10 +101,11 @@ const outgoingSchema = Type.Union([
                     content: Type.Array(Type.Object({ type: Type.Literal("file") })),
                 }),
             ),
+            sticker: Type.Optional(stickerBlock),
             request: Type.Object(
                 {
                     id: identifier,
-                    text: Type.String(),
+                    text: Type.Optional(Type.String()),
                     forward: Type.Optional(
                         Type.Object(
                             { channelId: identifier, messageId: identifier },
@@ -108,6 +127,10 @@ const outgoingSchema = Type.Union([
                                     { additionalProperties: false },
                                 ),
                                 fileBlock,
+                                Type.Object(
+                                    { type: Type.Literal("sticker"), stickerId: identifier },
+                                    { additionalProperties: false },
+                                ),
                             ]),
                         ),
                     ),
@@ -123,6 +146,11 @@ export function desktopCloudOutgoingRead(value: unknown): CloudOutgoing | undefi
     if (!Value.Check(outgoingSchema, value)) return undefined;
     if (value.kind === "message") {
         if (value.request.id !== value.id) return undefined;
+        // Only a sticker goes without words, and then alone.
+        const sticker = value.request.content?.some((block) => block.type === "sticker") === true;
+        if (sticker !== (value.request.text === undefined)) return undefined;
+        if (sticker && (value.request.content!.length > 1 || value.request.forward !== undefined))
+            return undefined;
         if (
             value.uploads?.some(
                 (upload) => !(upload.file instanceof Blob) || upload.file.size !== upload.size,

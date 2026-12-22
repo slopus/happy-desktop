@@ -140,6 +140,7 @@ export type {
 export * from "./feed/feed.js";
 export * from "./activities/activities.js";
 export * from "./widgets/widgets.js";
+export * from "./stickers/stickers.js";
 export * from "./memory/memory.js";
 export * from "./previews/previews.js";
 export * from "./automata/automata.js";

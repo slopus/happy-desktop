@@ -36,6 +36,7 @@ import { toolCheckoutFailureLines } from "./toolCheckoutFailures";
 import { agentBriefLines } from "./agentBrief";
 import { agentIdSegments, agentIdsNamed } from "./agentIdNames";
 import { TypedText } from "./TypedText";
+import { StickerCallBody, stickersOnly } from "./Sticker";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
 import { usePeekLink } from "./peekLinks";
 import { modelFormatOf } from "./modelViewer/modelFormat";
@@ -126,6 +127,8 @@ export type AgentActivityRowProps = {
      * whether a call shows one and keeps its height and collapse.
      */
     inlinePage?: InlinePageProps;
+    /** Shows the pack a sticker the call sent is from. */
+    onStickerPackOpen?: (packId: string) => void;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -1046,6 +1049,8 @@ function AgentToolActivity(props: {
     mediaPlaced?: ReadonlySet<number>;
     references?: MessageReferences;
     inlinePage?: InlinePageProps;
+    /** Shows the pack a sticker the call sent is from. */
+    onStickerPackOpen?: (packId: string) => void;
     singleLine?: boolean;
     time?: string;
 }) {
@@ -1066,7 +1071,8 @@ function AgentToolActivity(props: {
        work: drawn alone, with no line naming the call above it. */
     const contentOnly =
         (presentation?.type === "gen_ui" && props.inlinePage !== undefined) ||
-        props.inlinePage?.geometry.alone === true;
+        props.inlinePage?.geometry.alone === true ||
+        (presentation?.type === "media" && stickersOnly(presentation.items));
     const running = tool.status === "running";
     /* A call that holds the turn open without working — a scheduled wait, a
        question for the reader — keeps its still glyph while it runs. */
@@ -1632,9 +1638,15 @@ function AgentToolActivity(props: {
                 </ChildRow>
             ))}
 
-            {mediaVisible === undefined ||
-            mediaVisible.items.length === 0 ||
-            props.mediaRun?.type === "deferred" ? null : props.mediaRun?.type === "end" ? (
+            {presentation?.type === "media" && stickersOnly(presentation.items) ? (
+                <StickerCallBody
+                    items={presentation.items}
+                    {...(props.onStickerPackOpen ? { onPackOpen: props.onStickerPackOpen } : {})}
+                    toolCallId={tool.toolCallId}
+                />
+            ) : mediaVisible === undefined ||
+              mediaVisible.items.length === 0 ||
+              props.mediaRun?.type === "deferred" ? null : props.mediaRun?.type === "end" ? (
                 <ConversationMedia
                     items={props.mediaRun.items}
                     layout={{ type: "columns", columns: props.mediaRun.columns }}
@@ -2429,6 +2441,9 @@ export function AgentActivityRow(props: AgentActivityRowProps) {
                     {...(props.mediaPlaced ? { mediaPlaced: props.mediaPlaced } : {})}
                     {...(props.references ? { references: props.references } : {})}
                     {...(props.inlinePage ? { inlinePage: props.inlinePage } : {})}
+                    {...(props.onStickerPackOpen
+                        ? { onStickerPackOpen: props.onStickerPackOpen }
+                        : {})}
                     singleLine={props.singleLine}
                     time={props.time}
                     tool={activity.tool}

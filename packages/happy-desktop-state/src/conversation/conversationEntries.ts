@@ -1,4 +1,5 @@
 import {
+    conversationStickerEqual,
     entryKey,
     entrySequence,
     type ConversationActivity,
@@ -24,6 +25,7 @@ import {
     type ConversationRequestQuestion,
     type ConversationToolCall,
 } from "./conversationEntry.js";
+
 import type { AgentTurnTraceSummary } from "../types.js";
 
 /**
@@ -558,7 +560,8 @@ function attachmentEqual(
             left.openUrl === right.openUrl &&
             left.applet === right.applet &&
             left.appletPath === right.appletPath &&
-            JSON.stringify(left.appletQuery) === JSON.stringify(right.appletQuery)
+            JSON.stringify(left.appletQuery) === JSON.stringify(right.appletQuery) &&
+            conversationStickerEqual(left.sticker, right.sticker)
         );
     return false;
 }
@@ -770,7 +773,8 @@ function mediaItemEqual(left: ConversationMediaItem, right: ConversationMediaIte
         left.thumbhash === right.thumbhash &&
         left.url === right.url &&
         left.source?.path === right.source?.path &&
-        left.source?.absolutePath === right.source?.absolutePath
+        left.source?.absolutePath === right.source?.absolutePath &&
+        conversationStickerEqual(left.sticker, right.sticker)
     );
 }
 

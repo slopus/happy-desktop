@@ -45,6 +45,8 @@ import {
 } from "./composerHistory";
 import { ComposerMentionLayer } from "./ComposerMentionLayer";
 import { ConfirmPopover } from "./ConfirmPopover";
+import { type ComposerStickers, EmojiStickerPicker, StickerSuggestions } from "./StickerPicker";
+import { stickerEmojiOf, stickersFind } from "./stickerSearch";
 import { EmojiPicker, type EmojiItem } from "./EmojiPicker";
 import { Icon, type IconName } from "./Icon";
 import { commandModifier, commandModifierHeld } from "./keyboardShortcut";
@@ -423,6 +425,12 @@ export type ComposerProps = {
     subagentsRunning?: boolean;
     /** Emoji available to the composer's searchable picker. */
     emoji?: EmojiItem[];
+    /**
+     * The stickers this composer offers beside every emoji, from one panel;
+     * it takes the place of `emoji`. Stickers for a draft that is one emoji
+     * are offered above it.
+     */
+    stickers?: ComposerStickers;
     /** Emoji ids rendered in the picker's recent section. */
     recentEmoji?: string[];
     /** Overrides the text-only send check when attached context is sendable. */
@@ -640,6 +648,8 @@ export function Composer(props: ComposerProps) {
     const [commandIndex, setCommandIndex] = useState(0);
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [emojiQuery, setEmojiQuery] = useState("");
+    /* The one-emoji draft whose stickers were put away with Escape. */
+    const [suggestionDismissed, setSuggestionDismissed] = useState<string>();
     /* Whether Stop has asked to stop the subagents and is waiting for an answer. */
     const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
     const stopAnchorEl = useRef<HTMLDivElement>(null);
@@ -784,6 +794,7 @@ export function Composer(props: ComposerProps) {
         if (returnFocus === "draft") textareaEl.current?.focus();
     };
     const emoji = () => props.emoji ?? [];
+    const emojiOffered = () => props.stickers !== undefined || emoji().length > 0;
     const filteredEmoji = () => {
         const needle = emojiQuery.trim().toLowerCase();
         if (!needle) return emoji();
@@ -1073,7 +1084,7 @@ export function Composer(props: ComposerProps) {
         focusAt(nextCaret);
     };
     const triggerEmoji = () => {
-        if (busy || emoji().length === 0) return;
+        if (busy || !emojiOffered()) return;
         closeMention();
         rememberSelection();
         const open = !emojiOpen;
@@ -1121,6 +1132,18 @@ export function Composer(props: ComposerProps) {
             restoreFocusAfterSend.current = false;
         });
     };
+    /* The stickers that stand for the one emoji the draft is, offered over it. */
+    const suggestion = (() => {
+        const stickers = props.stickers;
+        if (!stickers?.onSend || busy || compact) return undefined;
+        if (emojiOpen || commandOpen() || mentionOpen()) return undefined;
+        const only = stickerEmojiOf(draft.text);
+        if (only === undefined || only === suggestionDismissed) return undefined;
+        const found = stickersFind(stickers.packs, only);
+        return found.length === 0 ? undefined : { emoji: only, found, send: stickers.onSend };
+    })();
+    if (suggestionDismissed !== undefined && stickerEmojiOf(draft.text) !== suggestionDismissed)
+        setSuggestionDismissed(undefined);
     const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
         // Every key of an IME composition is the IME's: Enter picks a candidate
         // rather than sending or running a command. 229 is the legacy "processing"
@@ -1205,6 +1228,11 @@ export function Composer(props: ComposerProps) {
                 closeMention();
                 return;
             }
+        }
+        if (suggestion && event.key === "Escape") {
+            event.preventDefault();
+            setSuggestionDismissed(suggestion.emoji);
+            return;
         }
         if (emojiOpen && event.key === "Escape") {
             event.preventDefault();
@@ -1463,7 +1491,9 @@ export function Composer(props: ComposerProps) {
             // While one of its own popovers is up, Escape is the composer's to
             // put it away, ahead of anything open around it.
             data-escape-own={
-                commandOpen() || mentionOpen() || (emojiOpen && !busy) ? "" : undefined
+                commandOpen() || mentionOpen() || (emojiOpen && !busy) || suggestion
+                    ? ""
+                    : undefined
             }
             data-happy-desktop-ui="composer"
             data-testid={props["data-testid"]}
@@ -1578,7 +1608,7 @@ export function Composer(props: ComposerProps) {
                                 variant="ghost"
                             />
                         ) : null}
-                        {emoji().length > 0 && !compact ? (
+                        {emojiOffered() && !compact ? (
                             <Button
                                 aria-expanded={emojiOpen ? "true" : "false"}
                                 aria-haspopup="dialog"
@@ -1586,6 +1616,7 @@ export function Composer(props: ComposerProps) {
                                 disabled={busy}
                                 icon="smile"
                                 iconOnly
+                                data-emoji-trigger=""
                                 onClick={triggerEmoji}
                                 size="small"
                                 variant="ghost"
@@ -1721,7 +1752,11 @@ export function Composer(props: ComposerProps) {
                 ) : null}
                 {emojiOpen && !busy ? (
                     <div
-                        aria-label={t().conversation.composer.chooseEmoji}
+                        aria-label={
+                            props.stickers
+                                ? t().conversation.stickers.choose
+                                : t().conversation.composer.chooseEmoji
+                        }
                         className="happy-composer__popover happy-composer__popover--emoji"
                         data-happy-desktop-ui="composer-emoji-popover"
                         onKeyDown={(event) => {
@@ -1730,14 +1765,59 @@ export function Composer(props: ComposerProps) {
                             closeEmoji();
                             textareaEl.current?.focus();
                         }}
+                        // A press anywhere else puts it away, one that takes no
+                        // focus included; its own button toggles it.
+                        ref={(node) => {
+                            if (!node) return;
+                            const pressed = (event: PointerEvent) => {
+                                const target = event.target;
+                                if (!(target instanceof Element) || node.contains(target)) return;
+                                if (target.closest("[data-emoji-trigger]")) return;
+                                closeEmoji();
+                            };
+                            document.addEventListener("pointerdown", pressed, true);
+                            return () => document.removeEventListener("pointerdown", pressed, true);
+                        }}
                         role="dialog"
                     >
-                        <EmojiPicker
-                            emoji={filteredEmoji()}
-                            onQueryChange={setEmojiQuery}
-                            onSelect={selectEmoji}
-                            query={emojiQuery}
-                            recent={props.recentEmoji}
+                        {props.stickers ? (
+                            <EmojiStickerPicker
+                                onEmojiSelect={(char) => {
+                                    closeEmoji();
+                                    replaceSelection(char);
+                                }}
+                                onSent={() => {
+                                    closeEmoji();
+                                    textareaEl.current?.focus();
+                                }}
+                                stickers={props.stickers}
+                            />
+                        ) : (
+                            <EmojiPicker
+                                emoji={filteredEmoji()}
+                                onQueryChange={setEmojiQuery}
+                                onSelect={selectEmoji}
+                                query={emojiQuery}
+                                recent={props.recentEmoji}
+                            />
+                        )}
+                    </div>
+                ) : null}
+                {suggestion ? (
+                    <div
+                        className="happy-composer__popover happy-composer__popover--stickers"
+                        data-happy-desktop-ui="composer-popover"
+                        onMouseDown={(event) => event.preventDefault()}
+                    >
+                        <StickerSuggestions
+                            emoji={suggestion.emoji}
+                            found={suggestion.found}
+                            onSelect={(sticker) => {
+                                // The sticker says what the emoji was typed to say.
+                                props.onValueChange("");
+                                suggestion.send(sticker);
+                                textareaEl.current?.focus();
+                            }}
                         />
                     </div>
                 ) : null}

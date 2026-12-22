@@ -2,6 +2,7 @@ import type { HappyCloudAttachmentFile } from "../happyAgent/happyAgentAttachmen
 import type { HappyCloudFileBlock } from "../happyAgent/happyAgentTypes.js";
 import type {
     AgentDraftSnapshot,
+    FileBlock,
     SendMessageRequest,
     SendMessageResponse,
     TaskResponse,
@@ -38,6 +39,11 @@ export type CloudOutgoing = {
           /** What `request.forward` forwards, for showing the message until the server's copy. */
           readonly forwarded?: MessageForwardedSend;
           readonly uploads?: readonly CloudUpload[];
+          /**
+           * The block a sticker's row is drawn from until the server's message
+           * arrives, a restart included: `request` names it by id alone.
+           */
+          readonly sticker?: FileBlock;
       }
 );
 

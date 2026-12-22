@@ -1,4 +1,5 @@
 import {
+    happyAgentStickerMark,
     happyMessagingAuthorName,
     HAPPY_MESSAGING_AGENT_NAME,
     happyReferencePlaceholder,
@@ -17,6 +18,8 @@ import {
     type HappyCallRecordingState,
     type ConversationMessageAction,
     type ConversationReaction,
+    type ConversationSticker,
+    type HappyAgentSticker,
     type HappyMessagingAgent,
     type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
@@ -37,8 +40,8 @@ const OWN_ACTIONS = [
     "edit",
     "delete",
 ] as const satisfies readonly ConversationMessageAction[];
-/* A forwarded message holds someone else's words, so nobody edits it. */
-const OWN_FORWARDED_ACTIONS = [
+/* A forwarded message holds someone else's words, and a sticker none, so nobody edits them. */
+const OWN_FIXED_ACTIONS = [
     "markUnread",
     "delete",
 ] as const satisfies readonly ConversationMessageAction[];
@@ -157,9 +160,30 @@ function attachmentOf(
                 : { thumbnailUrl }
             : {}),
         ...(thumbhash ? { thumbhash } : {}),
+        ...(file.kind === "photo" && file.sticker && openUrl ? { sticker: file.sticker } : {}),
         ...(file.kind === "video"
             ? { inlinePlayback: true, durationMs: file.video.durationMs }
             : {}),
+    };
+}
+
+/** A sticker on its way, drawn from the picker's own copy: the channel has none yet. */
+function stickerSendingAttachment(sticker: HappyAgentSticker): ConversationAttachment {
+    const { image } = sticker;
+    return {
+        kind: "linked",
+        // The id the server's own copy is given, so the row's picture stays as it is.
+        id: `sha256:${image.digest}:0`,
+        name: "sticker.webp",
+        source: image.digest,
+        mediaType: "image/webp",
+        bytes: image.size,
+        attachmentKind: "image",
+        width: image.width,
+        height: image.height,
+        thumbhash: image.thumbhash,
+        openUrl: image.url,
+        sticker: happyAgentStickerMark(sticker),
     };
 }
 
@@ -200,6 +224,13 @@ function agentAuthorOf(agent: HappyMessagingAgent): ConversationAuthor {
     };
 }
 
+/** The sticker a message is, or undefined. */
+function messageStickerOf(message: HappyMessagingMessage): ConversationSticker | undefined {
+    for (const file of message.attachments)
+        if (file.kind === "photo" && file.sticker) return file.sticker;
+    return undefined;
+}
+
 /** How long the words of a message that is answered may run on its line before it is cut. */
 const REPLY_EXCERPT_LIMIT = 160;
 
@@ -218,6 +249,11 @@ export function messagingMessageExcerpt(
         .trim()
         .slice(0, REPLY_EXCERPT_LIMIT);
     if (text !== "") return text;
+    const sticker = messageStickerOf(message);
+    if (sticker)
+        return t()
+            .conversation.stickers.excerpt({ emoji: sticker.emoji[0] ?? "" })
+            .trim();
     const file = message.attachments[0];
     if (file !== undefined)
         return file.kind === "photo"
@@ -234,7 +270,8 @@ export function messagingMessageThumbnail(
     source?: HappyMessagingMediaSource,
 ): ConversationMessageReplyTo["thumbnail"] {
     for (const file of message.attachments) {
-        if (file.kind === "document") continue;
+        // A sticker is named by its emoji; small, it would only play over and over.
+        if (file.kind === "document" || (file.kind === "photo" && file.sticker)) continue;
         const { url, thumbhash } =
             file.kind === "photo"
                 ? {
@@ -719,9 +756,10 @@ export function messagingConversationEntries(
                                   ? OWN_AGENT_ACTIONS
                                   : MESSAGE_ACTIONS
                               : own
-                                ? message.forwardedFrom === null
+                                ? message.forwardedFrom === null &&
+                                  messageStickerOf(message) === undefined
                                     ? OWN_ACTIONS
-                                    : OWN_FORWARDED_ACTIONS
+                                    : OWN_FIXED_ACTIONS
                                 : MESSAGE_ACTIONS),
                       ],
                   }),
@@ -817,9 +855,9 @@ export function messagingConversationEntries(
                 mentionUserIds: message.mentions,
                 ...(message.mentionsChannel ? { channelMention: { reader: false } } : {}),
                 reactions: [],
-                attachments: message.attachments.map((file, index) =>
-                    attachmentOf(file, index, files),
-                ),
+                attachments: message.sticker
+                    ? [stickerSendingAttachment(message.sticker)]
+                    : message.attachments.map((file, index) => attachmentOf(file, index, files)),
             },
         });
         // What it shows is there from the start, under the IDs it keeps once sent.

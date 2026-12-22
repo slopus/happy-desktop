@@ -262,6 +262,11 @@ export const healthResponseSchema = Type.Object({
              * `task.deleted`; offer private tasks only then.
              */
             privateTasks: Type.Optional(Type.Boolean()),
+            /**
+             * True when the server serves `/v0/stickers` and takes `sticker` blocks in `send`;
+             * offer stickers only then. Happy Agent does not report it.
+             */
+            stickers: Type.Optional(Type.Boolean()),
         }),
     ),
     /** Always `true`; a daemon that cannot answer does not answer. */

@@ -64,7 +64,9 @@ function runColumns(
     if (presentation?.type !== "media" || presentation.layout?.type !== "columns") return undefined;
     const items = presentation.items.filter((_, index) => !hidden?.has(index));
     if (items.length === 0) return undefined;
-    return items.every((item) => item.kind === "image") ? presentation.layout.columns : undefined;
+    return items.every((item) => item.kind === "image" && item.sticker === undefined)
+        ? presentation.layout.columns
+        : undefined;
 }
 
 /** A row a run continues across: exploration, or a call whose pictures all went to replies. */

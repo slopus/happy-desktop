@@ -57,6 +57,20 @@ const attachmentDetails = {
     animated: Type.Optional(Type.Literal(true)),
 };
 
+/**
+ * What marks a picture as a sticker: what it shows, as a model reads it, and the emoji it stands
+ * for. The server writes it; a client never states it itself. `stickerId` and `packId` are absent
+ * on a one-off sticker, and `packId` on one from another member's own pack.
+ */
+export const stickerMarkSchema = Type.Object({
+    description: Type.String(),
+    /** The first is its main one. */
+    emoji: Type.Array(Type.String()),
+    stickerId: Type.Optional(Type.String()),
+    packId: Type.Optional(Type.String()),
+});
+export type StickerMark = Static<typeof stickerMarkSchema>;
+
 /** One file uploaded to a conversation. */
 export const attachmentSchema = Type.Object({
     id: attachmentIdSchema,
@@ -113,5 +127,7 @@ export const fileBlockSchema = Type.Object({
     scale: attachmentDetails.scale,
     preview: attachmentDetails.preview,
     animated: attachmentDetails.animated,
+    /** Set when the picture is a sticker, drawn without a bubble at sticker size. */
+    sticker: Type.Optional(stickerMarkSchema),
 });
 export type FileBlock = Static<typeof fileBlockSchema>;

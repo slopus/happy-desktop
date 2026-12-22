@@ -1,6 +1,7 @@
 import { happyAgentArtifactTypeProject } from "../artifacts/artifactProject.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import { conversationStickerRead } from "../stickers/stickerRead.js";
 import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
 import type {
     HappyMessagingAgent,
@@ -273,6 +274,10 @@ export function messagingFileRead(
         case "photo": {
             const photo = messagingRecordOf(file.photo);
             const shape = photo && dimensions(photo);
+            const sticker = conversationStickerRead(file.sticker, {
+                digest,
+                animated: file.animated === true,
+            });
             return shape && photo && typeof photo.thumbhash === "string"
                 ? {
                       ...shared,
@@ -282,6 +287,7 @@ export function messagingFileRead(
                           thumbhash: photo.thumbhash,
                           preview: variantRead(photo.preview),
                       },
+                      ...(sticker === undefined ? {} : { sticker }),
                   }
                 : undefined;
         }

@@ -25,7 +25,11 @@ import {
     artifactTitleSchema,
     artifactTypeSchema,
 } from "./artifacts.js";
-import { attachmentKindSchema, type KnownAttachmentKind } from "./attachments.js";
+import {
+    attachmentKindSchema,
+    stickerMarkSchema,
+    type KnownAttachmentKind,
+} from "./attachments.js";
 import type { FileBlock } from "./attachments.js";
 import { mediaLayoutStyleSchema } from "./mediaLayoutStyle.js";
 import { mediaIdSchema } from "./media.js";
@@ -216,6 +220,8 @@ export const mediaImageItemSchema = Type.Object({
     scale: Type.Optional(Type.Number({ exclusiveMinimum: 1, maximum: 4 })),
     /** The file it was read, presented, or generated as; absent on older daemons. */
     source: Type.Optional(mediaItemSourceSchema),
+    /** Set when the agent sent the picture as a sticker. */
+    sticker: Type.Optional(stickerMarkSchema),
 });
 
 /** A decoded picture with its measured size, ThumbHash, and optional global media ID. */
@@ -895,6 +901,7 @@ type SendMessageBlock =
     | TextBlock
     | ImageBlock
     | FileBlock
+    | StickerBlock
     | ToolCallRequestBlock
     | ReasoningBlock
     | ToolCallBlock
@@ -906,6 +913,15 @@ type SendMessageBlock =
 export interface TextBlock {
     type: "text";
     text: string;
+}
+
+/**
+ * A sticker being sent, the message's only block. The server resolves it to a `file` block with
+ * `sticker`; send it only to one whose health reports `capabilities.stickers`.
+ */
+export interface StickerBlock {
+    type: "sticker";
+    stickerId: string;
 }
 
 /** An image travelling inline with the message. */
@@ -1146,8 +1162,11 @@ export interface HistoryRun extends Run {
 export interface SendMessageRequest {
     /** Optional client-chosen identity. Reusing it returns the existing message. */
     id?: Cuid2;
-    /** The message text. Required; may be empty beside `forward`, whose comment it is. */
-    text: string;
+    /**
+     * The message text. Required, except beside a `sticker` block, which is sent without any; may
+     * be empty beside `forward`, whose comment it is.
+     */
+    text?: string;
     /**
      * A Happy Messaging message to forward to the agent with this one. Send it only to a server
      * whose health reports `capabilities.agentForwards`: others refuse the whole send.

@@ -605,6 +605,12 @@
     right: auto;
 }
 
+/* As wide as what it offers, up to the composer's own width. */
+.happy-composer__popover--stickers {
+    right: auto;
+    max-width: calc(100% + 2px);
+}
+
 /* The stop circle's own box, so the question it asks can hang from it. The
  * anchor is exactly the circle: nothing in the toolbar moves when it wraps it. */
 .happy-composer__stop-anchor {

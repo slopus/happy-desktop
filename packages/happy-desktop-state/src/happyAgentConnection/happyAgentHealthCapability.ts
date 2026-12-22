@@ -9,8 +9,9 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * the account's devices, agents' live activities, computer owners' decisions on
  * inline join cards, voice calls in Happy Messaging, private tasks, computer previews, and the
  * server's home cards, widgets: named live Gen UI cards the whole server sees, and icons of
- * their own on tasks, Happy Spaces, channels, and artifacts (`entityAvatars`), and answering
- * and forwarding messages in Happy Messaging, and forwarding them to an agent (`agentForwards`).
+ * their own on tasks, Happy Spaces, channels, and artifacts (`entityAvatars`), answering
+ * and forwarding messages in Happy Messaging, forwarding them to an agent (`agentForwards`), and
+ * stickers.
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
@@ -60,7 +61,8 @@ export type HappyAgentHealthCapabilityName =
     | "channelMentions"
     | "channelReplies"
     | "channelForwards"
-    | "agentForwards";
+    | "agentForwards"
+    | "stickers";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

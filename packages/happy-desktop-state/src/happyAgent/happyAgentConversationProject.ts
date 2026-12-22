@@ -823,6 +823,7 @@ function userAttachments(
                           height: file.image.height,
                           thumbhash: file.image.thumbhash,
                       }),
+                ...(file.sticker === undefined ? {} : { sticker: file.sticker }),
             }),
         ),
     ];
@@ -1364,6 +1365,11 @@ function happyAgentConnectGroupProject(
                                 kind: "tool",
                                 tool: toolProject(element, groupSteered, input.agentIdentities),
                             },
+                            // A sticker is something the agent says, not a step it took.
+                            ...(element.presentation?.kind === "media" &&
+                            element.presentation.items.some((item) => item.sticker !== undefined)
+                                ? { shownAlone: true as const }
+                                : {}),
                         });
                 }
                 break;

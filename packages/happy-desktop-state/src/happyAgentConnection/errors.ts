@@ -14,7 +14,11 @@ export {
  * unknown, and are deliberately not this.
  */
 export class MessageRefusedError extends Error {
-    constructor(message: string) {
+    constructor(
+        message: string,
+        /** The host's own name for why, when it gave one. */
+        readonly code?: string,
+    ) {
         super(message);
         this.name = "MessageRefusedError";
     }

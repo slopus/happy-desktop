@@ -21,6 +21,7 @@ import {
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
+import type { ComposerStickers } from "../../StickerPicker";
 import { ConversationDock } from "../../ConversationDock";
 import {
     ConversationMediaLightbox,
@@ -109,6 +110,10 @@ export interface HappyMessagingChannelPageProps {
     onMessageLinkCopy?: (messageId: string) => void;
     /** Lets the reader react to messages, putting their own reaction with an emoji on or off. */
     onReactionSet?: (messageId: HappyMessagingMessageId, emoji: string, on: boolean) => void;
+    /** The stickers the composer offers, sent at a tap; see `Composer.stickers`. */
+    stickers?: ComposerStickers;
+    /** Shows the pack a sticker in the channel is from. */
+    onStickerPackOpen?: (packId: string) => void;
     /** The channel's pinned messages, each marked on its row. */
     pinnedMessageIds?: ReadonlySet<string>;
     /** The ticks of the reader's own messages; see `ConversationViewProps.receipts`. */
@@ -326,7 +331,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const photos = [...messages, ...sending].flatMap((message) =>
         message.attachments.flatMap((file, index) => {
             const url = file.kind === "photo" ? mediaSource?.(file.digest) : undefined;
-            if (file.kind !== "photo" || url === undefined) return [];
+            // A sticker is not a picture to open.
+            if (file.kind !== "photo" || url === undefined || file.sticker) return [];
             const preview = file.photo.preview ? mediaSource?.(file.digest, "preview") : undefined;
             const thumbhash = file.photo.preview?.thumbhash ?? file.photo.thumbhash;
             return [
@@ -585,6 +591,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         {...(props.pinnedMessageIds
                             ? { pinnedMessageIds: props.pinnedMessageIds }
                             : {})}
+                        {...(props.onStickerPackOpen
+                            ? { onStickerPackOpen: props.onStickerPackOpen }
+                            : {})}
                         {...(props.onPinSet
                             ? {
                                   onPinSet: (entry: ConversationMessageEntry, pinned: boolean) => {
@@ -720,6 +729,16 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     }
                                     data-testid="happy-messaging-dock"
                                     {...(typing === undefined ? {} : { typing })}
+                                    {...(props.stickers
+                                        ? {
+                                              composerStickers:
+                                                  editing === undefined && forwarding === undefined
+                                                      ? props.stickers
+                                                      : // An edited message keeps its kind, and a
+                                                        // sticker goes with no forward: emoji only.
+                                                        { ...props.stickers, onSend: undefined },
+                                          }
+                                        : {})}
                                     // A message to forward is sendable with nothing typed.
                                     composerHasAttachments={
                                         draftAttachments.length > 0 || forwarding !== undefined

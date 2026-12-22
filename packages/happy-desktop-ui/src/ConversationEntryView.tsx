@@ -101,6 +101,7 @@ import {
 import { systemNotificationLabel } from "./systemNotification";
 import { happyAgentCloudAccountNoticeText } from "./happyAgentCloudAccountNotice";
 import { formatBytes, formatList, formatTime, t } from "happy-desktop-i18n";
+import { conversationStickerPicture, Sticker, stickerPackMenuItem } from "./Sticker";
 
 /** A failure card's live state and actions, supplied by the conversation that owns it. */
 export type ConversationEntryFailureProps = ConversationFailureActions & {
@@ -211,6 +212,8 @@ export type ConversationEntryViewProps = {
     onReactionSet?: (entry: ConversationMessageEntry, emoji: string, on: boolean) => void;
     /** Lets the reader pin a sent message for everyone in the conversation, or unpin it. */
     onPinSet?: (entry: ConversationMessageEntry, pinned: boolean) => void;
+    /** Shows the pack a sticker is from; offered on one that names its pack. */
+    onStickerPackOpen?: (packId: string) => void;
     /** The message is pinned; the first of its rows wears the mark. */
     pinned?: boolean;
     /** This row is the first of its message's, which wears the pin mark. */
@@ -478,6 +481,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 {...(props.mediaPlaced ? { mediaPlaced: props.mediaPlaced } : {})}
                 {...(props.references ? { references: props.references } : {})}
                 {...(props.inlinePage ? { inlinePage: props.inlinePage } : {})}
+                {...(props.onStickerPackOpen ? { onStickerPackOpen: props.onStickerPackOpen } : {})}
                 singleLine={entry.activity.kind === "tool"}
                 time={
                     (entry.activity.kind === "tool" || entry.activity.kind === "agentMessage") &&
@@ -866,9 +870,17 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     /* Answering and passing on lead the menu; what changes the message follows. */
     const passes = (action: ConversationMessageAction) =>
         action === "reply" || action === "forward";
+    const stickerPack = message.deleted
+        ? undefined
+        : message.attachments
+              .map((attachment) =>
+                  attachment.kind === "linked" ? attachment.sticker?.packId : undefined,
+              )
+              .find((packId) => packId !== undefined);
     const menuItems: readonly MenuItem[] = [
         ...(actions ?? []).filter(passes).map((action) => messageActions()[action]),
         ...(reactionSet ? [messageReactionAdd()] : []),
+        ...(stickerPack !== undefined && props.onStickerPackOpen ? [stickerPackMenuItem()] : []),
         ...(sent && !message.deleted && props.onPinSet
             ? [props.pinned === true ? messageUnpin() : messagePin()]
             : []),
@@ -884,7 +896,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const linked = message.attachments.filter(
         (attachment): attachment is ConversationLinkedAttachment =>
             attachment.kind === "linked" &&
-            (attachment.attachmentKind !== "image" || attachment.openUrl === undefined),
+            (attachment.attachmentKind !== "image" ||
+                attachment.openUrl === undefined ||
+                attachment.sticker !== undefined),
     );
     const trace = message.agentTrace;
     const traceCollapsible = traceSettled(trace);
@@ -1211,7 +1225,16 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 time={conversationMessageTime(message)}
             >
                 {linked.map((attachment) =>
-                    attachment.inlinePlayback && attachment.openUrl ? (
+                    attachment.sticker && attachment.openUrl ? (
+                        <Sticker
+                            key={attachment.id}
+                            picture={conversationStickerPicture(attachment.sticker, {
+                                ...attachment,
+                                url: attachment.openUrl,
+                            })}
+                            playId={`${message.id}:${attachment.sticker.digest}`}
+                        />
+                    ) : attachment.inlinePlayback && attachment.openUrl ? (
                         <ConversationInlineVideo
                             key={attachment.id}
                             attachment={attachment}
@@ -1278,6 +1301,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         }
                         if (id === "messageReactionAdd") {
                             setReactionPicker(menu);
+                            return;
+                        }
+                        if (id === "stickerPackOpen") {
+                            if (stickerPack !== undefined) props.onStickerPackOpen?.(stickerPack);
                             return;
                         }
                         if (id === "messagePin" || id === "messageUnpin") {
@@ -1384,7 +1411,8 @@ function imagesOf(attachments: readonly ConversationAttachment[]): readonly Mess
             continue;
         }
         if (attachment.kind === "linked") {
-            if (attachment.attachmentKind !== "image" || !attachment.openUrl) continue;
+            if (attachment.attachmentKind !== "image" || !attachment.openUrl || attachment.sticker)
+                continue;
             images.push({
                 id: attachment.id,
                 url: attachment.imagePreviewUrl ?? attachment.openUrl,

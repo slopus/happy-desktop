@@ -53,6 +53,8 @@ import {
     happyAgentTranscriptSenderIds,
     type HappyAgentAgentIdentitySource,
 } from "./happyAgentAgentIdentities.js";
+import { stickerRefusalMessage } from "../stickers/stickerRead.js";
+import type { HappyAgentSticker } from "../stickers/stickerTypes.js";
 import type {
     ConversationAgentIdentity,
     ConversationRetrying,
@@ -451,7 +453,12 @@ function imageSourceOf(
                 height: attachment.height,
             },
         };
-    if (attachment.attachmentKind === "image" && attachment.openUrl)
+    if (
+        attachment.attachmentKind === "image" &&
+        attachment.openUrl &&
+        // A sticker is not a picture to open.
+        attachment.sticker === undefined
+    )
         return {
             kind: "image",
             url: attachment.openUrl,
@@ -530,6 +537,7 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
             presentation.layout,
         )) {
             const item = presentation.items[index];
+            if (item?.sticker !== undefined) continue;
             if (item?.kind === "image")
                 gallery.push({
                     ref: { kind: "toolMedia", entryId: entry.id, index },
@@ -784,6 +792,8 @@ export interface HappyAgentChatSnapshot {
     readonly failureSwitchSupported: boolean;
     /** The reader's last reaction here the server refused or could not be reached for, until dismissed. */
     readonly reactionFailure?: { readonly key: number; readonly message: string };
+    /** Why the last sticker was not sent, until dismissed or another is sent. */
+    readonly stickerFailure?: string;
 }
 
 export type HappyAgentChatOutput =
@@ -818,6 +828,7 @@ export interface HappyAgentChatStore {
     /** Turns the reader's own reaction with this emoji on one message on or off. */
     messageReactionSet(messageId: string, emoji: string, on: boolean): void;
     reactionFailureDismiss(): void;
+    stickerFailureDismiss(): void;
     /** Whether the reader follows the newest content, which lets a growing transcript shed its oldest. */
     historyFollowingSet(following: boolean): void;
     /**
@@ -835,6 +846,11 @@ export interface HappyAgentChatStore {
         /** A channel's message to forward, whose comment `text` is; `forwardGone` refuses it once deleted. */
         forwarding?: HappyMessagingForwarding,
     ): Promise<void>;
+    /**
+     * Sends a sticker at once, as a message of its own; the draft and its
+     * attachments stay as they are.
+     */
+    stickerSend(sticker: HappyAgentSticker): Promise<void>;
     /** Exact-text human confirmation from voice. Never routes text into a pending question. */
     voiceMessageSendConfirmed(
         text: string,
@@ -909,6 +925,8 @@ export interface HappyAgentTraceViewer {
 }
 
 export interface HappyAgentChatDeps {
+    /** Told that a sticker the reader's picker still offers is gone. */
+    readonly stickerGone?: () => void;
     readonly catalog: HappyAgentModelCatalog;
     /** Local presentation retained when an inactive chat store was evicted. */
     readonly initialExpandedMessageIds?: ReadonlySet<string>;
@@ -1064,6 +1082,7 @@ export function happyAgentChatStoreCreate(
     let mutationRejection: MutationRejectedDelta | undefined;
     /** The reaction failure the reader put away. */
     let reactionFailureDismissed: number | undefined;
+    let stickerFailure: string | undefined;
     const pendingMutationIds = new Set<string>();
     const pendingMutationOrder: { readonly id: string; readonly trackedAt: number }[] = [];
     /* Replaced rather than edited, so the transcript projection can settle
@@ -1396,6 +1415,7 @@ export function happyAgentChatStoreCreate(
                 : NO_AUTOMATON_LOG;
         const next: HappyAgentChatSnapshot = {
             sessionId,
+            ...(stickerFailure === undefined ? {} : { stickerFailure }),
             ...(reactionFailure === undefined
                 ? {}
                 : {
@@ -1750,6 +1770,104 @@ export function happyAgentChatStoreCreate(
         return mutations;
     };
 
+    /** One message on its way: a draft's words, pictures, files and forward, or a sticker by itself. */
+    const messageSendRun = (
+        text: string,
+        images?: readonly HappyAgentImageInput[],
+        refused?: (error: UserError, forwardGone: boolean, code?: string) => void,
+        files?: readonly HappyCloudFileBlock[],
+        uploads?: readonly HappyCloudAttachmentFile[],
+        forwarding?: HappyMessagingForwarding,
+        sticker?: HappyAgentSticker,
+    ): Promise<void> =>
+        rejecting(async () => {
+            if (!arrived()) await arrivalWait();
+            const pendingQuestion = store.getState().pendingUserInputs[0];
+            const steered = runStatus === "running";
+            const mutationId = deps.connectActions.sendMessage(
+                sessionId,
+                sticker
+                    ? { text, sticker }
+                    : (images && images.length > 0) ||
+                        (files && files.length > 0) ||
+                        uploads?.length ||
+                        forwarding !== undefined
+                      ? {
+                            text,
+                            ...(forwarding === undefined ? {} : { forwarding }),
+                            ...(uploads?.length ? { uploads } : {}),
+                            content: [
+                                { type: "text", text },
+                                ...(images ?? []).map((image) => ({
+                                    type: "image" as const,
+                                    mediaType: image.mediaType,
+                                    data: image.data,
+                                })),
+                                ...(files ?? []).map((file) => ({ ...file })),
+                            ],
+                        }
+                      : text,
+                (id) => {
+                    if (steered) steeringSendId = id;
+                },
+            );
+            if (images && images.length > 0) sentImagesRemember(mutationId, images);
+            sentMessageIds = new Set([...sentMessageIds, mutationId]);
+            connectMutationTrack(mutationId);
+            // A composer reply is always a real message, including its images
+            // and attachment references. Only release the question after that
+            // message is accepted, so the agent cannot resume before it exists.
+            // Steering may already have settled the request in the meantime.
+            if (pendingQuestion !== undefined)
+                void deps.connectActions.sendAcceptanceWait(mutationId).then(
+                    () => {
+                        if (
+                            !store
+                                .getState()
+                                .pendingUserInputs.some(
+                                    (request) => request.requestId === pendingQuestion.requestId,
+                                ) ||
+                            requestSubmissions.get(pendingQuestion.requestId)?.status === "pending"
+                        )
+                            return;
+                        // Failure belongs to the card's existing Retry action,
+                        // not the composer: its message has already been sent.
+                        // What the person ticked on the card goes with the
+                        // reply; a question with nothing ticked points at it.
+                        const ticked = requestSelections.get(pendingQuestion.requestId);
+                        void answerInputRun({
+                            requestId: pendingQuestion.requestId,
+                            answers: Object.fromEntries(
+                                pendingQuestion.questions.map((question) => {
+                                    const selected = ticked?.[question.id] ?? [];
+                                    return [
+                                        question.id,
+                                        selected.length > 0
+                                            ? [...selected]
+                                            : [
+                                                  "Replied in chat. Read the user's message and attachments.",
+                                              ],
+                                    ];
+                                }),
+                            ),
+                        }).catch(() => undefined);
+                    },
+                    () => undefined,
+                );
+            if (refused !== undefined)
+                void deps.connectActions.sendAcceptanceWait(mutationId).catch((error) => {
+                    if (error instanceof MessageRefusedError)
+                        refused(
+                            happyAgentUserError(error),
+                            error instanceof MessageForwardGoneError,
+                            error.code,
+                        );
+                });
+            const queued = deps.connectActions.sendQueuedWait?.(mutationId);
+            if (queued) await queued;
+            output({ type: "messageSent", sessionId, steered });
+        });
+
     return {
         get: () => store.getState(),
         hasPendingMutations: pendingMutationActive,
@@ -1817,93 +1935,24 @@ export function happyAgentChatStoreCreate(
                 });
                 output({ type: "messageSent", sessionId, steered });
             }),
-        messageSend: (text, images, refused, files, uploads, forwarding) =>
-            rejecting(async () => {
-                if (!arrived()) await arrivalWait();
-                const pendingQuestion = store.getState().pendingUserInputs[0];
-                const steered = runStatus === "running";
-                const mutationId = deps.connectActions.sendMessage(
-                    sessionId,
-                    (images && images.length > 0) ||
-                        (files && files.length > 0) ||
-                        uploads?.length ||
-                        forwarding !== undefined
-                        ? {
-                              text,
-                              ...(forwarding === undefined ? {} : { forwarding }),
-                              ...(uploads?.length ? { uploads } : {}),
-                              content: [
-                                  { type: "text", text },
-                                  ...(images ?? []).map((image) => ({
-                                      type: "image" as const,
-                                      mediaType: image.mediaType,
-                                      data: image.data,
-                                  })),
-                                  ...(files ?? []).map((file) => ({ ...file })),
-                              ],
-                          }
-                        : text,
-                    (id) => {
-                        if (steered) steeringSendId = id;
-                    },
-                );
-                if (images && images.length > 0) sentImagesRemember(mutationId, images);
-                sentMessageIds = new Set([...sentMessageIds, mutationId]);
-                connectMutationTrack(mutationId);
-                // A composer reply is always a real message, including its images
-                // and attachment references. Only release the question after that
-                // message is accepted, so the agent cannot resume before it exists.
-                // Steering may already have settled the request in the meantime.
-                if (pendingQuestion !== undefined)
-                    void deps.connectActions.sendAcceptanceWait(mutationId).then(
-                        () => {
-                            if (
-                                !store
-                                    .getState()
-                                    .pendingUserInputs.some(
-                                        (request) =>
-                                            request.requestId === pendingQuestion.requestId,
-                                    ) ||
-                                requestSubmissions.get(pendingQuestion.requestId)?.status ===
-                                    "pending"
-                            )
-                                return;
-                            // Failure belongs to the card's existing Retry action,
-                            // not the composer: its message has already been sent.
-                            // What the person ticked on the card goes with the
-                            // reply; a question with nothing ticked points at it.
-                            const ticked = requestSelections.get(pendingQuestion.requestId);
-                            void answerInputRun({
-                                requestId: pendingQuestion.requestId,
-                                answers: Object.fromEntries(
-                                    pendingQuestion.questions.map((question) => {
-                                        const selected = ticked?.[question.id] ?? [];
-                                        return [
-                                            question.id,
-                                            selected.length > 0
-                                                ? [...selected]
-                                                : [
-                                                      "Replied in chat. Read the user's message and attachments.",
-                                                  ],
-                                        ];
-                                    }),
-                                ),
-                            }).catch(() => undefined);
-                        },
-                        () => undefined,
-                    );
-                if (refused !== undefined)
-                    void deps.connectActions.sendAcceptanceWait(mutationId).catch((error) => {
-                        if (error instanceof MessageRefusedError)
-                            refused(
-                                happyAgentUserError(error),
-                                error instanceof MessageForwardGoneError,
-                            );
-                    });
-                const queued = deps.connectActions.sendQueuedWait?.(mutationId);
-                if (queued) await queued;
-                output({ type: "messageSent", sessionId, steered });
-            }),
+        messageSend: messageSendRun,
+        stickerSend(sticker) {
+            if (stickerFailure !== undefined) {
+                stickerFailure = undefined;
+                commit();
+            }
+            const refused = (_error: UserError, _forwardGone: boolean, code?: string) => {
+                stickerFailure = stickerRefusalMessage(code);
+                if (code === "sticker_not_found") deps.stickerGone?.();
+                commit();
+            };
+            return messageSendRun("", undefined, refused, undefined, undefined, undefined, sticker);
+        },
+        stickerFailureDismiss() {
+            if (stickerFailure === undefined) return;
+            stickerFailure = undefined;
+            commit();
+        },
         slashCommandInvoke: (command, argumentsValue) =>
             rejecting(() => {
                 // A skill is not a command the daemon runs on its own: it is a

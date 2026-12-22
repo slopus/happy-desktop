@@ -1,4 +1,5 @@
 import { forwardedFromRead } from "../messaging/messagingRead.js";
+import type { ConversationSticker } from "../conversation/conversationEntry.js";
 import type {
     HappyMessagingFile,
     HappyMessagingForwardedFrom,
@@ -39,6 +40,17 @@ interface MessageForwardedFile {
     readonly height?: number;
     readonly thumbhash?: string;
     readonly url?: string;
+    /** It is a sticker, and drawn as one. */
+    readonly sticker?: MessageForwardedSticker;
+    readonly animated?: true;
+}
+
+/** A sticker's mark, as the `file` block of the server's copy carries it. */
+interface MessageForwardedSticker {
+    readonly description: string;
+    readonly emoji: readonly string[];
+    readonly stickerId?: string;
+    readonly packId?: string;
 }
 
 /**
@@ -105,5 +117,24 @@ function fileOf(file: HappyMessagingFile, url: string): MessageForwardedFile {
         ...(width > 0 && height > 0 ? { width, height } : {}),
         ...(thumbhash ? { thumbhash } : {}),
         url,
+        ...(file.sticker === undefined ? {} : stickerFieldsOf(file.sticker)),
+    };
+}
+
+function stickerFieldsOf({
+    description,
+    emoji,
+    stickerId,
+    packId,
+    animated,
+}: ConversationSticker): Pick<MessageForwardedFile, "sticker" | "animated"> {
+    return {
+        sticker: {
+            description,
+            emoji: [...emoji],
+            ...(stickerId === undefined ? {} : { stickerId }),
+            ...(packId === undefined ? {} : { packId }),
+        },
+        ...(animated ? { animated: true } : {}),
     };
 }

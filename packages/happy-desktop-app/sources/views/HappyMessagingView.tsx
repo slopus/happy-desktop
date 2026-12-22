@@ -2,6 +2,7 @@ import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { imageCopy } from "../imageCopy";
 import { useLinkPreviews } from "../linkPreviews";
+import { useStickers } from "../stickersContext";
 import {
     artifactTitlesStoreNoop,
     messageReferencesCreate,
@@ -643,6 +644,7 @@ export function HappyMessagingView(props: {
     const sideStore = props.side?.store ?? SIDE_NONE;
     const side = useSyncExternalStore(sideStore.subscribe, sideStore.get, sideStore.get);
     const linkPreviews = useLinkPreviews();
+    const stickers = useStickers();
     const artifacts = props.artifacts;
     const titles = useSyncExternalStore(
         artifacts?.titles.subscribe ?? TITLES_NONE_SUBSCRIBE,
@@ -724,6 +726,12 @@ export function HappyMessagingView(props: {
                     void store.messageReveal(messageId).catch(() => undefined)
                 }
                 channel={snapshot}
+                {...(stickers
+                    ? {
+                          stickers: stickers.composer(store.stickerSend),
+                          onStickerPackOpen: stickers.packOpen,
+                      }
+                    : {})}
                 focusOnType={!settings}
                 {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
                 onDraftChange={(text) => {

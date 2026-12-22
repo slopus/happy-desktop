@@ -288,6 +288,8 @@ export interface HappyAgentSession {
     readonly reactionsSupported: () => boolean;
     readonly channelRepliesSupported: () => boolean;
     readonly channelForwardsSupported: () => boolean;
+    /** The stickers the reader may send, on Happy Cloud; undefined elsewhere. */
+    readonly stickers: () => import("happy-desktop-state").HappyAgentStickers | undefined;
     readonly sidebarSettings: () => import("happy-desktop-state").HappyAgentSidebarSettingsStore;
     readonly sidebarLayout: () =>
         | import("happy-desktop-state").HappyAgentSidebarLayoutStore
@@ -1261,6 +1263,7 @@ export function happyAgentConnectionOpen(input: {
                     reactionsSupported: () => client.reactionsSupported(),
                     channelRepliesSupported: () => client.channelRepliesSupported(),
                     channelForwardsSupported: () => client.channelForwardsSupported(),
+                    stickers: () => client.stickers(),
                     sidebarSettings: () => client.sidebarSettings(),
                     sidebarLayout: () => client.sidebarLayout(),
                     sidebarLayoutOffered: () => client.sidebarLayoutOffered(),
