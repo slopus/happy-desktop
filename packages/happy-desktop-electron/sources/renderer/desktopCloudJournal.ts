@@ -76,10 +76,23 @@ const outgoingSchema = Type.Union([
             ...common,
             kind: Type.Literal("message"),
             uploads: Type.Optional(Type.Array(upload, { maxItems: 32 })),
+            // Only shown, and read again where it is: what the send forwards.
+            forwarded: Type.Optional(
+                Type.Object({
+                    metadata: Type.Object({ text: Type.String(), blocks: Type.Integer() }),
+                    content: Type.Array(Type.Object({ type: Type.Literal("file") })),
+                }),
+            ),
             request: Type.Object(
                 {
                     id: identifier,
                     text: Type.String(),
+                    forward: Type.Optional(
+                        Type.Object(
+                            { channelId: identifier, messageId: identifier },
+                            { additionalProperties: false },
+                        ),
+                    ),
                     mode,
                     delivery: Type.Literal("steer"),
                     deviceId: Type.Optional(Type.String()),

@@ -33,7 +33,8 @@ import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
 import { HappyCallRowActionsContext, type HappyCallRowActions } from "../../HappyCallRow";
 import { ConversationFileActionsContext, type ConversationFileActions } from "../../FileMenu";
-import { MessageQuoteContent, type MessageListScrollPosition } from "../../Message";
+import { ComposerMessageBar, type ComposerMessageBarProps } from "../../ComposerMessageBar";
+import type { MessageListScrollPosition } from "../../Message";
 import type { LinkOpenHandler, LinkOpenPlacement } from "../../MessageMarkdown";
 import type { MessageReferences } from "../../messageReferences";
 import { Modal } from "../../Modal";
@@ -47,8 +48,6 @@ import {
     messagingConversationEntries,
     messagingConversationReferences,
     messagingForwardedName,
-    messagingMessageExcerpt,
-    messagingMessageThumbnail,
 } from "./messagingConversation";
 import { formatDate, t } from "happy-desktop-i18n";
 
@@ -800,48 +799,6 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     </Modal>
                 </ModalOverlay>
             )}
-        </div>
-    );
-}
-
-interface ComposerMessageBarProps {
-    readonly kind: "reply" | "forward";
-    /** "Replying to Ada", "Forwarding from Ada". */
-    readonly label: string;
-    readonly message: HappyMessagingMessage;
-    readonly closeLabel: string;
-    readonly onClose: (() => void) | undefined;
-    readonly references: MessageReferences;
-    readonly source: HappyMessagingMediaSource | undefined;
-}
-
-/** The message a draft carries with it, over the composer until it is sent or put away. */
-function ComposerMessageBar(props: ComposerMessageBarProps) {
-    return (
-        <div
-            className="happy-messaging-channel__carried"
-            data-happy-desktop-ui="messaging-channel-carried"
-            data-kind={props.kind}
-            data-testid={
-                props.kind === "reply" ? "happy-messaging-replying" : "happy-messaging-forwarding"
-            }
-        >
-            <span className="happy-messaging-channel__carried-mark">
-                <Icon name={props.kind} size={16} />
-            </span>
-            <MessageQuoteContent
-                author={props.label}
-                excerpt={messagingMessageExcerpt(props.message, props.references)}
-                thumbnail={messagingMessageThumbnail(props.message, props.source)}
-            />
-            <Button
-                aria-label={props.closeLabel}
-                icon="close"
-                iconOnly
-                onClick={props.onClose}
-                size="small"
-                variant="ghost"
-            />
         </div>
     );
 }

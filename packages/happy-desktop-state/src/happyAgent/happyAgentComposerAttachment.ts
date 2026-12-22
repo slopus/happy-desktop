@@ -161,8 +161,7 @@ export async function happyAgentWorkspaceAttachmentData(
 export function happyAgentComposerAttachmentPreviewRenew(
     attachment: ComposerAttachment,
 ): ComposerAttachment {
-    if (attachment.kind === "reviewComments" || attachment.kind === "messageQuote")
-        return attachment;
+    if (!("file" in attachment)) return attachment;
     const { previewUrl: _released, ...rest } = attachment;
     const previewUrl = mediaPreviewUrl(attachment.file);
     return previewUrl === undefined ? rest : { ...rest, previewUrl };
@@ -170,7 +169,7 @@ export function happyAgentComposerAttachmentPreviewRenew(
 
 /** Releases the browser resource held by one media preview, when it has one. */
 export function happyAgentComposerAttachmentPreviewRelease(attachment: ComposerAttachment): void {
-    if (attachment.kind === "reviewComments" || attachment.kind === "messageQuote") return;
+    if (!("file" in attachment)) return;
     if (attachment.previewUrl && typeof URL.revokeObjectURL === "function")
         URL.revokeObjectURL(attachment.previewUrl);
 }

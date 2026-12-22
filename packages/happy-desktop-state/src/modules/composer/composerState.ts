@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { HappyAgentSurfaceType } from "../../surfaces/surfaceTypes.js";
+import type { HappyMessagingForwarding } from "../../messaging/messagingTypes.js";
 import { type MessageAudience, type UserError } from "../../types.js";
 import { t } from "happy-desktop-i18n";
 
@@ -235,7 +236,14 @@ export type ComposerAttachment =
           readonly comments: readonly ComposerReviewComment[];
       }
     /** A passage quoted from the transcript, with the reader's reply to it. */
-    | (ComposerMessageQuote & { readonly kind: "messageQuote" });
+    | (ComposerMessageQuote & { readonly kind: "messageQuote" })
+    /** A channel's message going with the draft, whose words are its comment; one at a time. */
+    | {
+          readonly kind: "messageForward";
+          /** Client-minted; unique within this draft only. */
+          readonly id: string;
+          readonly forwarding: HappyMessagingForwarding;
+      };
 
 export type ComposerSubmission =
     | { readonly status: "idle" }
@@ -351,13 +359,16 @@ export type ComposerInput =
     | { readonly type: "submissionFailed"; readonly revision: number; readonly error: UserError }
     /**
      * A send that had already left the composer was refused, so its words and
-     * attachments come back. Only into an empty composer: a draft written
-     * since is newer, and is never replaced.
+     * attachments come back. Only into an empty composer, as a draft written
+     * since is newer and is never replaced, unless an `error` says why they
+     * did: they then stand before what was written since.
      */
     | {
           readonly type: "submissionReturned";
           readonly text: string;
           readonly attachments: readonly ComposerAttachment[];
+          /** Why it was refused, where the composer is the one to say so. */
+          readonly error?: UserError;
       };
 
 export interface ComposerState extends ComposerSnapshot {
@@ -503,8 +514,9 @@ function commandsEqual(
 
 /**
  * The derived command/mention/shell reading of one draft under its capability
- * set. Generated voice text, and text sent with quotes, is a message: it opens
- * no command picker and runs no shell command, whatever it starts with.
+ * set. Generated voice text, and text sent with quotes or a forwarded message,
+ * is a message: it opens no command picker and runs no shell command, whatever
+ * it starts with.
  */
 function draftDerive(
     text: string,
@@ -517,7 +529,10 @@ function draftDerive(
     const { capabilities } = draft;
     const message =
         draft.voiceDraft === true ||
-        draft.attachments.some((attachment) => attachment.kind === "messageQuote");
+        draft.attachments.some(
+            (attachment) =>
+                attachment.kind === "messageQuote" || attachment.kind === "messageForward",
+        );
     const commandQuery = message ? undefined : commandQueryOf(text, capabilities.commands);
     const shellCommand =
         !message && capabilities.shellMode && text.trimStart().startsWith("!")
@@ -585,7 +600,12 @@ export function composerStoreCreate(
             const previous = get();
             if (previous.attachments.some((item) => item.id === attachment.id)) return;
             const storedAttachment = { ...attachment };
-            const attachments = [...previous.attachments, storedAttachment];
+            // A draft forwards one message: the newer takes the older's place.
+            const kept =
+                attachment.kind === "messageForward"
+                    ? previous.attachments.filter((item) => item.kind !== "messageForward")
+                    : previous.attachments;
+            const attachments = [...kept, storedAttachment];
             set({
                 attachments,
                 revision: previous.revision + 1,
@@ -764,8 +784,15 @@ export function composerStoreCreate(
                 case "voiceTextAppended": {
                     if (snapshot.submission.status === "pending") return;
                     if (snapshot.text.length > 0 && !snapshot.voiceDraft) return;
-                    // Quotes are a reply typed by hand; a voice draft goes without them.
-                    if (snapshot.attachments.some((item) => item.kind === "messageQuote")) return;
+                    // Quotes are a reply typed by hand, and a forwarded message waits for
+                    // words of the reader's own; a voice draft goes without either.
+                    if (
+                        snapshot.attachments.some(
+                            (item) =>
+                                item.kind === "messageQuote" || item.kind === "messageForward",
+                        )
+                    )
+                        return;
                     const text = snapshot.text ? `${snapshot.text}\n\n${event.text}` : event.text;
                     set({
                         text,
@@ -853,23 +880,33 @@ export function composerStoreCreate(
                     });
                     return;
                 }
-                case "submissionReturned":
+                case "submissionReturned": {
+                    const { error } = event;
                     if (
                         snapshot.voiceDraft ||
                         snapshot.submission.status === "pending" ||
-                        snapshot.text.length > 0 ||
-                        snapshot.attachments.length > 0
+                        (error === undefined &&
+                            (snapshot.text.length > 0 || snapshot.attachments.length > 0))
                     )
                         return;
+                    const text = [event.text, snapshot.text]
+                        .filter((part) => part.length > 0)
+                        .join("\n\n");
+                    const attachments = [...event.attachments, ...snapshot.attachments];
+                    const revision = snapshot.revision + 1;
                     set({
-                        text: event.text,
-                        attachments: event.attachments,
-                        revision: snapshot.revision + 1,
-                        submission: { status: "idle" },
+                        text,
+                        attachments,
+                        revision,
+                        submission:
+                            error === undefined
+                                ? { status: "idle" }
+                                : { status: "failed", revision, error },
                         textUpdatedAt: now(),
-                        ...draftDerive(event.text, { ...snapshot, attachments: event.attachments }),
+                        ...draftDerive(text, { ...snapshot, attachments }),
                     });
                     return;
+                }
                 case "submissionFailed":
                     if (
                         snapshot.submission.status === "pending" &&

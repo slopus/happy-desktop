@@ -171,31 +171,6 @@ button.happy-messaging-about__members:focus-visible {
     line-height: 20px;
 }
 
-/* The message the draft answers, or is forwarded after it, as a quote: 6px from
-   the frame to its picture and 8px to the 28px close, whose own glyph stands
-   further in. */
-.happy-messaging-channel__carried {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    box-sizing: border-box;
-    height: 44px;
-    padding: 6px 8px 6px 12px;
-    border-radius: 10px;
-    background: var(--happy-messaging-incoming-background);
-    color: var(--text-secondary);
-    font-family: var(--happy-font-ui);
-}
-
-.happy-messaging-channel__carried-mark {
-    display: flex;
-    flex: none;
-}
-
-.happy-messaging-channel__carried > .happy-message-quote__text {
-    flex: 1 1 0%;
-}
-
 .happy-messaging-channel__confirm {
     margin: 0;
     color: var(--text-secondary);

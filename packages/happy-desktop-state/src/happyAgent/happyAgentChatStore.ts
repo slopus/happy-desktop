@@ -17,6 +17,7 @@ import {
 } from "../conversation/conversationEntry.js";
 import {
     chatElementRunOutput,
+    MessageForwardGoneError,
     MessageRefusedError,
     type ChatElement,
     type MutationRejectedDelta,
@@ -24,6 +25,7 @@ import {
     type SessionState,
     type SessionUsage,
 } from "../happyAgentConnection/index.js";
+import type { HappyMessagingForwarding } from "../messaging/messagingTypes.js";
 import { UserError } from "../types.js";
 import {
     happyAgentConversationCacheCreate,
@@ -826,10 +828,12 @@ export interface HappyAgentChatStore {
     messageSend(
         text: string,
         images?: readonly HappyAgentImageInput[],
-        refused?: (error: UserError) => void,
+        refused?: (error: UserError, forwardGone: boolean) => void,
         /** Files already uploaded to this Happy Cloud conversation. */
         files?: readonly HappyCloudFileBlock[],
         uploads?: readonly HappyCloudAttachmentFile[],
+        /** A channel's message to forward, whose comment `text` is; `forwardGone` refuses it once deleted. */
+        forwarding?: HappyMessagingForwarding,
     ): Promise<void>;
     /** Exact-text human confirmation from voice. Never routes text into a pending question. */
     voiceMessageSendConfirmed(
@@ -1813,16 +1817,20 @@ export function happyAgentChatStoreCreate(
                 });
                 output({ type: "messageSent", sessionId, steered });
             }),
-        messageSend: (text, images, refused, files, uploads) =>
+        messageSend: (text, images, refused, files, uploads, forwarding) =>
             rejecting(async () => {
                 if (!arrived()) await arrivalWait();
                 const pendingQuestion = store.getState().pendingUserInputs[0];
                 const steered = runStatus === "running";
                 const mutationId = deps.connectActions.sendMessage(
                     sessionId,
-                    (images && images.length > 0) || (files && files.length > 0) || uploads?.length
+                    (images && images.length > 0) ||
+                        (files && files.length > 0) ||
+                        uploads?.length ||
+                        forwarding !== undefined
                         ? {
                               text,
+                              ...(forwarding === undefined ? {} : { forwarding }),
                               ...(uploads?.length ? { uploads } : {}),
                               content: [
                                   { type: "text", text },
@@ -1887,7 +1895,10 @@ export function happyAgentChatStoreCreate(
                 if (refused !== undefined)
                     void deps.connectActions.sendAcceptanceWait(mutationId).catch((error) => {
                         if (error instanceof MessageRefusedError)
-                            refused(happyAgentUserError(error));
+                            refused(
+                                happyAgentUserError(error),
+                                error instanceof MessageForwardGoneError,
+                            );
                     });
                 const queued = deps.connectActions.sendQueuedWait?.(mutationId);
                 if (queued) await queued;

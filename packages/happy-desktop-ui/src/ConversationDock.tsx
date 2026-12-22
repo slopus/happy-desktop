@@ -11,6 +11,12 @@ import {
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { commandPickerItems } from "./CommandPicker";
+import { ComposerMessageBar } from "./ComposerMessageBar";
+import { MessageForwardingContext, type MessageForwarding } from "./MessageForwarding";
+import {
+    messagingConversationReferences,
+    messagingForwardedName,
+} from "./pages/messaging/messagingConversation";
 import {
     Composer,
     type ComposerAttachmentsOrigin,
@@ -121,14 +127,17 @@ export type ConversationDockProps = {
     style?: CSSProperties;
 };
 
+const PEOPLE_NONE: MessageForwarding["people"] = new Map();
+
 /** Projects draft payloads into presentation-only square previews. */
 function attachmentPreviewsOf(
     composer: ComposerSnapshot,
     compressions: ReadonlyMap<string, HappyAgentAttachmentCompression> | undefined,
 ): ComposerAttachmentPreview[] {
-    // Quotes are not previewed: they are drawn as rows of their own.
+    // Quotes are not previewed: they are drawn as rows of their own, and a
+    // message being forwarded in a bar over the input.
     return composer.attachments.flatMap((attachment) => {
-        if (attachment.kind === "messageQuote") return [];
+        if (attachment.kind === "messageQuote" || attachment.kind === "messageForward") return [];
         // Notes have no bytes and nothing to look at: what the reader needs to
         // see is that they are still going with this message, and how many.
         if (attachment.kind === "reviewComments")
@@ -341,6 +350,12 @@ export function ConversationDock(props: ConversationDockProps) {
     const attachmentRemoveEnabled =
         !props.disabled && props.onComposerAttachmentRemove !== undefined;
     const quotes = composer.attachments.filter((attachment) => attachment.kind === "messageQuote");
+    const forward = composer.attachments.find((attachment) => attachment.kind === "messageForward");
+    const forwarding = useContext(MessageForwardingContext);
+    const forwardClose =
+        forward && attachmentRemoveEnabled && composer.submission.status !== "pending"
+            ? () => attachmentRemove(forward.id)
+            : undefined;
     const quoteRefusal = composerQuoteRefusal(composer);
     // A draft being sent is not edited under it, so its editor closes too, as
     // it does once its quote is removed or sent.
@@ -451,12 +466,20 @@ export function ConversationDock(props: ConversationDockProps) {
             data-happy-desktop-ui="conversation-dock"
             data-testid={props["data-testid"]}
             ref={dockRoot}
+            // Ahead of the input, whose own Escape stops the run.
+            onKeyDownCapture={(event) => {
+                if (event.key !== "Escape" || forwardClose === undefined) return;
+                if ((event.target as HTMLElement).closest("[data-escape-own]")) return;
+                event.preventDefault();
+                event.stopPropagation();
+                forwardClose();
+            }}
             style={props.style}
         >
             {composer.submission.status === "failed" ? (
                 <Banner
                     action={
-                        props.disabled || props.submitDisabled
+                        props.disabled || props.submitDisabled || !sendEnabled
                             ? undefined
                             : { label: t().conversation.dock.retry, onClick: composerSend }
                     }
@@ -510,6 +533,25 @@ export function ConversationDock(props: ConversationDockProps) {
                         ))}
                     </div>
                 )}
+                {forward ? (
+                    <ComposerMessageBar
+                        closeLabel={t().surfaces.channelReplies.cancelForward}
+                        kind="forward"
+                        label={t().surfaces.channelReplies.forwardingFrom({
+                            name: messagingForwardedName(
+                                forward.forwarding.from,
+                                forwarding?.people ?? PEOPLE_NONE,
+                            ),
+                        })}
+                        message={forward.forwarding.message}
+                        onClose={forwardClose}
+                        references={messagingConversationReferences(
+                            forwarding?.people ?? PEOPLE_NONE,
+                            forwarding?.viewerId,
+                        )}
+                        source={forwarding?.sourceOf(forward.forwarding.message.channelId)}
+                    />
+                ) : null}
                 <Composer
                     attachmentMultiple
                     attachmentPreviews={attachmentPreviews}
@@ -521,7 +563,13 @@ export function ConversationDock(props: ConversationDockProps) {
                     focusOnType={props.composerFocusOnType}
                     {...(props.composerFocusKey === undefined
                         ? {}
-                        : { focusKey: props.composerFocusKey })}
+                        : {
+                              // A message brought here to be forwarded takes the caret
+                              // too, and so does putting it away.
+                              focusKey: forward
+                                  ? `${props.composerFocusKey}:${forward.id}`
+                                  : props.composerFocusKey,
+                          })}
                     hint={t().conversation.dock.hint}
                     {...(composer.capabilities.mentions
                         ? {

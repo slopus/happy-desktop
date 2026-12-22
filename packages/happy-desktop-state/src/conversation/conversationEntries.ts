@@ -126,6 +126,8 @@ export function entryEquivalent(left: ConversationEntry, right: ConversationEntr
             left.pendingSend !== right.pendingSend ||
             left.sentHere !== right.sentHere ||
             left.greetingStarter !== right.greetingStarter ||
+            left.forwardedFrom?.text !== right.forwardedFrom?.text ||
+            left.forwardedFrom?.origin?.messageId !== right.forwardedFrom?.origin?.messageId ||
             left.clientMutationId !== right.clientMutationId ||
             left.error !== right.error
         )

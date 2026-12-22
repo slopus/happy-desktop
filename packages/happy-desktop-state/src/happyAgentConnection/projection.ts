@@ -47,6 +47,7 @@ import type {
     HappyAgentRepositoryBinding,
     HappyAgentSubtaskActivity,
 } from "../happyAgent/happyAgentTypes.js";
+import { messageForwardedRead } from "./messageForwarded.js";
 import type { UserProfile } from "./userProfiles.js";
 import type {
     BotGroup,
@@ -66,6 +67,7 @@ import type {
     HappyAgentToolPlugin,
     UserInputRequest,
     UserMessageFile,
+    UserMessageImage,
     WorkspaceGroup,
 } from "./types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
@@ -1887,8 +1889,8 @@ function projectMessage(
 }
 
 /** Everything a message says as one block of text, in the order it says it. */
-function messageText(message: Message): string {
-    return message.content
+function messageText(content: Message["content"]): string {
+    return content
         .filter((block): block is Extract<MessageBlock, { type: "text" }> => block.type === "text")
         .map((block) => block.text)
         .join("\n");
@@ -1898,12 +1900,18 @@ function messageText(message: Message): string {
  * The Happy Cloud files one message names. The block is Happy Cloud's addition
  * to the send contract, so the daemon's block type does not list it.
  */
-function userMessageFiles(message: Message, reader: TranscriptReader): readonly UserMessageFile[] {
+function userMessageFiles(
+    content: Message["content"],
+    reader: TranscriptReader,
+): readonly UserMessageFile[] {
     const files: UserMessageFile[] = [];
-    for (const block of message.content as readonly { readonly type: string }[]) {
+    for (const block of content as readonly { readonly type: string }[]) {
         if (block.type !== "file") continue;
         const file = block as Partial<
-            Record<keyof UserMessageFile | "kind" | "width" | "height" | "thumbhash", unknown>
+            Record<
+                keyof UserMessageFile | "kind" | "width" | "height" | "thumbhash" | "url",
+                unknown
+            >
         >;
         if (typeof file.attachment !== "string" || typeof file.name !== "string") continue;
         files.push({
@@ -1918,7 +1926,11 @@ function userMessageFiles(message: Message, reader: TranscriptReader): readonly 
             typeof file.thumbhash === "string"
                 ? {
                       image: {
-                          url: reader.attachmentUrl(reader.agentId, file.attachment),
+                          // A forwarded one on its way is still in its own chat.
+                          url:
+                              typeof file.url === "string"
+                                  ? file.url
+                                  : reader.attachmentUrl(reader.agentId, file.attachment),
                           width: file.width,
                           height: file.height,
                           thumbhash: file.thumbhash,
@@ -1928,6 +1940,30 @@ function userMessageFiles(message: Message, reader: TranscriptReader): readonly 
         });
     }
     return files;
+}
+
+/** The pictures a person's message carries inline or as the server keeps them. */
+function userMessageImages(
+    content: Message["content"],
+    messageId: string,
+    reader: TranscriptReader,
+): readonly UserMessageImage[] {
+    return content
+        .filter(
+            (block): block is Extract<MessageBlock, { type: "image" }> => block.type === "image",
+        )
+        .map((block) => {
+            if ("data" in block) return { data: block.data, mediaType: block.mimeType };
+            // As for tool media, the renderer proxy adds authentication
+            // when a lazy image or the gallery requests the bytes.
+            return {
+                mediaType: block.mimeType,
+                url: endpointUrl(
+                    reader.endpoint,
+                    `v0/agents/${encodeURIComponent(reader.agentId)}/messages/${encodeURIComponent(messageId)}/images/${block.blob}`,
+                ),
+            };
+        });
 }
 
 /**
@@ -1962,15 +1998,16 @@ function messageElementsProject(
     const base = { groupId: runId, runId, createdAt: message.createdAt };
     if (message.role === "user") {
         const senderAgent = senderAgentOf(message, reader);
-        const files = userMessageFiles(message, reader);
-        const text = messageText(message);
+        const metadata = message.metadata as Readonly<Record<string, unknown>>;
+        const forwarded = messageForwardedRead(metadata.forwarded);
+        // What its sender wrote and attached, after what they forwarded.
+        const own =
+            forwarded === undefined ? message.content : message.content.slice(forwarded.blocks);
+        const files = userMessageFiles(own, reader);
+        const text = messageText(own);
         // The server's own metadata, read once here into its typed shape.
-        const genUiAction = happyAgentGenUiActionResultRead(
-            (message.metadata as Readonly<Record<string, unknown>>).genUiAction,
-        );
-        const genUiForm = happyAgentGenUiFormAnswerMessageRead(
-            (message.metadata as Readonly<Record<string, unknown>>).genUiForm,
-        );
+        const genUiAction = happyAgentGenUiActionResultRead(metadata.genUiAction);
+        const genUiForm = happyAgentGenUiFormAnswerMessageRead(metadata.genUiForm);
         return [
             {
                 ...base,
@@ -2003,23 +2040,17 @@ function messageElementsProject(
                         ? ""
                         : text,
                 ...(files.length === 0 ? {} : { files }),
-                attachments: message.content
-                    .filter(
-                        (block): block is Extract<MessageBlock, { type: "image" }> =>
-                            block.type === "image",
-                    )
-                    .map((block) => {
-                        if ("data" in block) return { data: block.data, mediaType: block.mimeType };
-                        // As for tool media, the renderer proxy adds authentication
-                        // when a lazy image or the gallery requests the bytes.
-                        return {
-                            mediaType: block.mimeType,
-                            url: endpointUrl(
-                                reader.endpoint,
-                                `v0/agents/${encodeURIComponent(reader.agentId)}/messages/${encodeURIComponent(message.id)}/images/${block.blob}`,
-                            ),
-                        };
-                    }),
+                attachments: userMessageImages(own, message.id, reader),
+                ...(forwarded === undefined
+                    ? {}
+                    : ((content) => ({
+                          forwarded: {
+                              from: forwarded.from,
+                              text: forwarded.text,
+                              attachments: userMessageImages(content, message.id, reader),
+                              files: userMessageFiles(content, reader),
+                          },
+                      }))(message.content.slice(0, forwarded.blocks))),
             },
         ];
     }
@@ -2043,7 +2074,7 @@ function messageElementsProject(
                     ...(senderAgent.textShort === undefined
                         ? {}
                         : { textShort: senderAgent.textShort }),
-                    text: messageText(message),
+                    text: messageText(message.content),
                 },
             ];
     }

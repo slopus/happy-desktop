@@ -8,6 +8,7 @@ import {
     type Virtualizer,
 } from "@tanstack/react-virtual";
 import {
+    useContext,
     Children,
     Fragment,
     isValidElement,
@@ -22,6 +23,8 @@ import {
     type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
+import type { HappyMessagingForwardedFrom } from "happy-desktop-state";
+import { MessageForwardingContext, messageForwardedText } from "./MessageForwarding";
 import { Avatar, type AvatarSize, type ToneName } from "./Avatar";
 import { happyLogoBlackUrl } from "./assets";
 import { AutomatedTag } from "./AutomatedTag";
@@ -206,6 +209,8 @@ export type MessageReplyTo = {
 /** Whose words a forwarded message holds, as `Message` says over them. */
 export type MessageForwardedFrom = {
     readonly text: string;
+    /** Who and where, which `MessageForwardingContext` says in place of `text` where it is given. */
+    readonly from?: HappyMessagingForwardedFrom;
     onOpen?(): void;
 };
 /**
@@ -1335,17 +1340,24 @@ export function MessageQuoteContent(
 /** The line over forwarded words, which opens where they were written when `onOpen` is given. */
 function MessageForwardedLine(props: { readonly forwardedFrom: MessageForwardedFrom }) {
     const { forwardedFrom } = props;
+    const { from } = forwardedFrom;
+    const forwarding = useContext(MessageForwardingContext);
+    const text = from && forwarding ? messageForwardedText(from, forwarding) : forwardedFrom.text;
+    const origin = from?.origin;
+    const originOpen = forwarding?.onOriginOpen;
+    const onOpen =
+        forwardedFrom.onOpen ?? (origin && originOpen ? () => originOpen(origin) : undefined);
     const content = (
         <>
             <Icon name="forward" size={12} />
-            <span className="happy-message__forwarded-text">{forwardedFrom.text}</span>
+            <span className="happy-message__forwarded-text">{text}</span>
         </>
     );
-    return forwardedFrom.onOpen ? (
+    return onOpen ? (
         <button
             className="happy-message__forwarded"
             data-happy-desktop-ui="message-forwarded"
-            onClick={() => forwardedFrom.onOpen?.()}
+            onClick={() => onOpen()}
             type="button"
         >
             {content}

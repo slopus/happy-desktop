@@ -8,6 +8,7 @@ import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloud
 import type { HappyAgentSpaceResult } from "../spaces/spaceResult.js";
 import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
+import type { HappyMessagingForwardedFrom } from "../messaging/messagingTypes.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
 import type { HappyAgentGenUiToolCall } from "../happyAgent/happyAgentGenUiActionResult.js";
 import type { HappyAgentGenUiSecretRequestTerms } from "../happyAgent/happyAgentGenUiActions.js";
@@ -782,6 +783,8 @@ export interface ConversationMessageReplyTo {
  */
 export interface ConversationMessageForwardedFrom {
     readonly text: string;
+    /** Who and where, for a surface that knows the people and channels to say it itself. */
+    readonly from?: HappyMessagingForwardedFrom;
     /** The message it was forwarded from, where the reader may be taken to it. */
     readonly origin?: { readonly channelId: string; readonly messageId: string };
 }

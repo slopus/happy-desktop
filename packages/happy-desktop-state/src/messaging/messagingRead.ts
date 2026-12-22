@@ -375,7 +375,7 @@ function serviceRead(value: unknown): HappyMessagingService {
 }
 
 /** A forwarded message's first author; `null` for a message written where it stands. */
-function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom | null {
+export function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom | null {
     const from = messagingRecordOf(value);
     if (from === undefined || typeof from.authorUserId !== "string") return null;
     const { channelId, messageId } = from;

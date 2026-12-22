@@ -6,6 +6,7 @@ import type {
     SendMessageResponse,
     TaskResponse,
 } from "happy-desktop-client";
+import type { MessageForwardedSend } from "./messageForwarded.js";
 import type { CreateTaskMode } from "./types.js";
 import { CLOUD_RETRY_MS, cloudRequest, cloudRetryable } from "./cloudRequest.js";
 
@@ -34,6 +35,8 @@ export type CloudOutgoing = {
     | {
           readonly kind: "message";
           readonly request: SendMessageRequest;
+          /** What `request.forward` forwards, for showing the message until the server's copy. */
+          readonly forwarded?: MessageForwardedSend;
           readonly uploads?: readonly CloudUpload[];
       }
 );
@@ -100,7 +103,10 @@ interface CloudOutboxOptions {
     readonly changed: (agentId: string) => void;
     readonly accepted: (item: CloudOutgoing, answer?: Answer) => void;
     readonly missing: (item: CloudOutgoing) => void;
-    readonly refused: (item: CloudOutgoing) => void;
+    /** An item leaves the queue unsent: put away by the reader, or for `reason`. */
+    readonly refused: (item: CloudOutgoing, reason?: Error) => void;
+    /** Why an answer means this item can never be sent, when it does; it then leaves the queue. */
+    readonly unsendable: (item: CloudOutgoing, error: unknown) => Error | undefined;
     readonly event?: (event: CloudNetworkEvent) => void;
 }
 
@@ -116,6 +122,8 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
     const failed = new Set<string>();
     const retry = new Set<string>();
     const discard = new Set<string>();
+    /** Why an item being put away can never be sent. */
+    const unsendable = new Map<string, Error>();
     let online = false;
     const resume = new Set<string>();
     const entries = (agentId: string) => queues.get(agentId) ?? [];
@@ -157,7 +165,9 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
         retry.delete(item.id);
         failed.delete(item.id);
         const discarded = discard.delete(item.id);
-        if (discarded) options.refused(item);
+        const reason = unsendable.get(item.id);
+        unsendable.delete(item.id);
+        if (discarded) options.refused(item, reason);
         else {
             if (removed) event(item, "confirmed");
             options.accepted(item, answer);
@@ -243,7 +253,12 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
             );
         } catch (error) {
             if (signal.aborted) return;
-            if (!confirmed.has(item.id)) {
+            const reason = confirmed.has(item.id) ? undefined : options.unsendable(item, error);
+            if (reason !== undefined) {
+                discard.add(item.id);
+                unsendable.set(item.id, reason);
+                event(item, "failed");
+            } else if (!confirmed.has(item.id)) {
                 const requiresAction = !cloudRetryable(error);
                 const delay = Math.min((item.delay ?? CLOUD_RETRY_MS / 2) * 2, 30_000);
                 const next = {

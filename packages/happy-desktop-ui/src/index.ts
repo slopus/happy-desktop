@@ -1428,6 +1428,7 @@ export {
     HappyMessagingForwardPicker,
     type HappyMessagingForwardPickerProps,
 } from "./pages/messaging/HappyMessagingForwardPicker";
+export { MessageForwardingContext, type MessageForwarding } from "./MessageForwarding";
 export { messagingLastMessagePreview } from "./pages/messaging/messagingConversation";
 export {
     HappyMessagingChannelSettingsDialog,
