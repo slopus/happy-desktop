@@ -304,11 +304,15 @@ function referenceHref(reference: HappyReference): string | undefined {
 function referenceWords(
     link: Extract<HappyLink, { type: "reference" }>,
     references: MessageReferences | undefined,
+    written: string,
 ): string | undefined {
     if (!linkHere(link, references)) return undefined;
     const placeholder = happyReferencePlaceholder(link.reference);
     const label = referenceView(link.reference, references).label.trim();
-    return label === "" || label === placeholder ? undefined : label;
+    if (label !== "" && label !== placeholder) return label;
+    // A channel nothing here knows still reads as the `#name` it was written with.
+    const name = link.reference.kind === "channel" ? labelPlain(written).replace(/^#/u, "") : "";
+    return name === "" ? undefined : `#${name}`;
 }
 
 /**
@@ -325,7 +329,7 @@ function linkWords(
     const label = labelPlain(written);
     switch (link?.type) {
         case "reference":
-            return referenceWords(link, references);
+            return referenceWords(link, references, written);
         case "file":
             return label || link.file.path;
         case "settings":
@@ -638,7 +642,7 @@ export function messageReferencesResolve(
             }
             const reference = link.reference;
             const view = referenceView(reference, references);
-            const words = referenceWords(link, references);
+            const words = referenceWords(link, references, match.label);
             if (words === undefined)
                 return linkFallback(linkHref(match, reference), match.label, references);
             const label = labelEscape(words);

@@ -601,6 +601,7 @@ export default translation<"ru", typeof en>()({
         removeNamed: "Удалить «{name}»",
         mentions: "Упоминания",
         noMentions: "Нет упоминаний по запросу «{query}»",
+        channelMentions: "Каналы",
         attachFile: "Прикрепить файл",
         mention: "Упомянуть",
         addEmoji: "Добавить эмодзи",

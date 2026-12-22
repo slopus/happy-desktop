@@ -9,7 +9,11 @@ import {
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentScrollPosition } from "../happyAgent/happyAgentTypes.js";
-import type { ComposerMention } from "../modules/composer/composerState.js";
+import {
+    composerMentionTokenOf,
+    type ComposerMention,
+    type ComposerMentionTrigger,
+} from "../modules/composer/composerState.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import {
@@ -215,9 +219,14 @@ export interface HappyMessagingChannelSnapshot {
     readonly forwarding?: HappyMessagingForwarding;
     /** The message being edited, whose text the composer holds instead of the draft. */
     readonly editing?: HappyMessagingMessageEditing;
-    /** The `@` token being typed, while there is one. */
+    /** The `@` or `#` token being typed, while there is one. */
     readonly mentionQuery?: string;
-    /** The channel's people that token names. */
+    /** What opened `mentionQuery`; present exactly while it is. */
+    readonly mentionTrigger?: ComposerMentionTrigger;
+    /**
+     * What that token names: for `@`, the channel's people, then the
+     * reader's Surfaces and chats; for `#`, the reader's channels.
+     */
     readonly mentionCandidates: readonly ComposerMention[];
     readonly settings?: HappyMessagingSettings;
     /** The last change the server refused, until another change is made. */
@@ -345,6 +354,13 @@ export interface HappyMessagingChannelStoreDeps {
     readonly fileSave?: (data: Blob, name: string) => void;
     /** Told the link previews each read of messages carried, before its messages are shown. */
     readonly linkPreviewsRead?: (values: unknown) => void;
+    /**
+     * The Surfaces and chats an `@` token names beyond the channel's people,
+     * each written as its `happy://` link; absent, it names only people.
+     */
+    readonly mentionPlaces?: (query: string) => readonly ComposerMention[];
+    /** The channels a `#` token names; absent, `#` names nothing. */
+    readonly channelPlaces?: (query: string) => readonly ComposerMention[];
 }
 
 /** One change this window asked for, held over the channel until the server answers. */
@@ -454,12 +470,6 @@ function agentsWorkingSame(
             );
         })
     );
-}
-
-/** The active `@` token at the end of a draft, as the composer reads it. */
-function mentionTokenOf(text: string): string | undefined {
-    const match = /(?:^|\s)@(\S*)$/u.exec(text);
-    return match ? match[1]! : undefined;
 }
 
 /**
@@ -749,11 +759,22 @@ export function happyMessagingChannelStoreCreate(
     const memberIds = (): ReadonlySet<string> =>
         new Set(snapshot.members.map((member) => member.userId));
 
-    /** The people the token being typed names, from the channel's own members. */
-    const candidatesOf = (query: string | undefined): readonly ComposerMention[] => {
-        if (query === undefined) return NO_MENTIONS;
+    /**
+     * What the token being typed names: for `@`, the channel's own members,
+     * then the reader's Surfaces and chats; for `#`, the reader's channels.
+     */
+    const candidatesOf = (
+        token: { readonly trigger: ComposerMentionTrigger; readonly query: string } | undefined,
+    ): readonly ComposerMention[] => {
+        if (token === undefined) return NO_MENTIONS;
+        const { query } = token;
         const needle = query.toLowerCase();
         const next: ComposerMention[] = [];
+        if (token.trigger === "#") {
+            next.push(...(deps.channelPlaces?.(query) ?? NO_MENTIONS));
+            const kept = referencesPreserve(snapshot.mentionCandidates, next);
+            return kept.length === 0 ? NO_MENTIONS : kept;
+        }
         if (HAPPY_MESSAGING_AGENT_CANDIDATE.label.toLowerCase().includes(needle))
             next.push(HAPPY_MESSAGING_AGENT_CANDIDATE);
         if (
@@ -781,6 +802,7 @@ export function happyMessagingChannelStoreCreate(
             });
             if (next.length >= MENTION_CANDIDATES_LIMIT) break;
         }
+        next.push(...(deps.mentionPlaces?.(query) ?? NO_MENTIONS));
         const kept = referencesPreserve(snapshot.mentionCandidates, next);
         return kept.length === 0 ? NO_MENTIONS : kept;
     };
@@ -788,18 +810,20 @@ export function happyMessagingChannelStoreCreate(
     /** The composer's mention state for its current text. */
     const mentionState = (): Pick<
         HappyMessagingChannelSnapshot,
-        "mentionQuery" | "mentionCandidates"
+        "mentionQuery" | "mentionTrigger" | "mentionCandidates"
     > => {
-        const query = mentionTokenOf(snapshot.editing?.text ?? snapshot.draft);
+        const token = composerMentionTokenOf(snapshot.editing?.text ?? snapshot.draft);
         return {
-            ...(query === undefined ? {} : { mentionQuery: query }),
-            mentionCandidates: candidatesOf(query),
+            ...(token === undefined
+                ? {}
+                : { mentionQuery: token.query, mentionTrigger: token.trigger }),
+            mentionCandidates: candidatesOf(token),
         };
     };
 
     /** Publishes the composer after its text or the people it can name changed. */
     const composerPublish = (next: Partial<HappyMessagingChannelSnapshot>): void => {
-        const { mentionQuery: _query, ...rest } = snapshot;
+        const { mentionQuery: _query, mentionTrigger: _trigger, ...rest } = snapshot;
         snapshot = { ...rest, ...next };
         publish(mentionState());
     };
@@ -1954,7 +1978,12 @@ export function happyMessagingChannelStoreCreate(
                 draftMentionsChannel && happyMessagingChannelMentions(text).length > 0;
             draftMentions.clear();
             draftMentionsChannel = false;
-            const { mentionQuery: _query, replyingToId, ...rest } = snapshot;
+            const {
+                mentionQuery: _query,
+                mentionTrigger: _trigger,
+                replyingToId,
+                ...rest
+            } = snapshot;
             // The sent message draws its pictures from the server from here on.
             attachmentPreviewsRelease(snapshot.draftAttachments);
             snapshot = { ...rest, draft: "", draftAttachments: [], mentionCandidates: NO_MENTIONS };

@@ -15,6 +15,12 @@ export interface ComposerCommand {
     readonly kind?: string;
 }
 
+/**
+ * What opens a mention token: `@` names people, Surfaces, chats, and files;
+ * `#` names channels.
+ */
+export type ComposerMentionTrigger = "@" | "#";
+
 /** What one mention candidate names. */
 export type ComposerMentionSubject =
     | { readonly kind: "file" }
@@ -29,16 +35,18 @@ export type ComposerMentionSubject =
     /** Someone on the team; mentioning them in a task's chat brings them into it. */
     | { readonly kind: "person"; readonly imageUrl?: string }
     /** Everyone in a channel at once, as `@channel` notifies them. */
-    | { readonly kind: "everyone" };
+    | { readonly kind: "everyone" }
+    /** A channel among people, offered by `#`. */
+    | { readonly kind: "channel" };
 
-/** One `@`-mention candidate offered for the active mention token. */
+/** One candidate offered for the active `@` or `#` mention token. */
 export interface ComposerMention {
     /** Unique among the candidates of one token, whatever they name. */
     readonly id: string;
     readonly label: string;
     readonly detail?: string;
     readonly subject: ComposerMentionSubject;
-    /** What choosing it writes into the draft in place of the `@` token. */
+    /** What choosing it writes into the draft in place of the `@` or `#` token. */
     readonly insertion: string;
 }
 
@@ -53,7 +61,7 @@ export interface ComposerCapabilities {
     readonly shellMode: boolean;
     /** Commands offered while the draft begins with `/`; empty disables the palette. */
     readonly commands: readonly ComposerCommand[];
-    /** A trailing `@token` opens mention candidates supplied by the owner. */
+    /** A trailing `@token` or `#token` opens mention candidates supplied by the owner. */
     readonly mentions: boolean;
 }
 
@@ -278,8 +286,10 @@ export interface ComposerSnapshot {
      * accidental Enter from posting `/model`.
      */
     readonly commandQuery?: string;
-    /** The active `@`-mention token (the text after `@`), derived from the draft. */
+    /** The active mention token (the text after `@` or `#`), derived from the draft. */
     readonly mentionQuery?: string;
+    /** What opened `mentionQuery`; present exactly while it is. */
+    readonly mentionTrigger?: ComposerMentionTrigger;
     /** Candidates for the active mention query, reconciled by the owner. */
     readonly mentionCandidates: readonly ComposerMention[];
     /** The command a `!`-prefixed draft would run, when shell mode applies. */
@@ -316,6 +326,8 @@ export type ComposerOutput =
           readonly type: "mentionQueryUpdated";
           readonly scopeId: string;
           readonly query?: string;
+          /** What opened `query`; present exactly while it is. */
+          readonly trigger?: ComposerMentionTrigger;
       }
     | {
           readonly type: "commandInvoked";
@@ -347,6 +359,7 @@ export type ComposerInput =
     | {
           readonly type: "mentionCandidatesReconciled";
           readonly query: string;
+          readonly trigger: ComposerMentionTrigger;
           readonly candidates: readonly ComposerMention[];
       }
     | { readonly type: "agentUsersReconciled"; readonly agentUserIds: readonly string[] }
@@ -434,14 +447,16 @@ export interface ComposerStoreOptions {
 }
 
 /**
- * Finds the active `@`-mention token at the end of a draft: the run of
- * non-whitespace after the last `@` that starts a token (at string start or
- * after whitespace). A trailing space closes the mention, so `@src/a.ts ` has
- * no active token.
+ * Finds the active mention token at the end of a draft: the run of
+ * non-whitespace after the last `@` or `#` that starts a token (at string
+ * start or after whitespace). A trailing space closes the mention, so
+ * `@src/a.ts ` and `# Heading` have no active token.
  */
-function mentionTokenOf(text: string): string | undefined {
-    const match = /(?:^|\s)@(\S*)$/.exec(text);
-    return match ? match[1]! : undefined;
+export function composerMentionTokenOf(
+    text: string,
+): { readonly trigger: ComposerMentionTrigger; readonly query: string } | undefined {
+    const match = /(?:^|\s)([@#])(\S*)$/.exec(text);
+    return match ? { trigger: match[1] === "#" ? "#" : "@", query: match[2]! } : undefined;
 }
 
 /**
@@ -524,6 +539,7 @@ function draftDerive(
 ): {
     commandQuery?: string;
     mentionQuery?: string;
+    mentionTrigger?: ComposerMentionTrigger;
     shellCommand?: string;
 } {
     const { capabilities } = draft;
@@ -538,9 +554,16 @@ function draftDerive(
         !message && capabilities.shellMode && text.trimStart().startsWith("!")
             ? text.trim().slice(1).trim()
             : undefined;
-    const mentionQuery =
-        capabilities.mentions && commandQuery === undefined ? mentionTokenOf(text) : undefined;
-    return { commandQuery, mentionQuery, shellCommand };
+    const mention =
+        capabilities.mentions && commandQuery === undefined
+            ? composerMentionTokenOf(text)
+            : undefined;
+    return {
+        commandQuery,
+        mentionQuery: mention?.query,
+        mentionTrigger: mention?.trigger,
+        shellCommand,
+    };
 }
 
 /** Creates one self-contained composer store; every local mutation updates first and then emits. */
@@ -570,12 +593,16 @@ export function composerStoreCreate(
             const previous = get();
             if (previous.text === text) return;
             const derived = draftDerive(text, previous);
-            const mentionQueryChanged = derived.mentionQuery !== previous.mentionQuery;
+            const mentionQueryChanged =
+                derived.mentionQuery !== previous.mentionQuery ||
+                derived.mentionTrigger !== previous.mentionTrigger;
             // A narrowed token keeps the candidates it already has until the
             // owner answers the new one. Emptying the list on every keystroke
             // makes the picker blink out and back for as long as the reader is
             // typing; the standing list is refined in place instead.
-            const mentionEnded = derived.mentionQuery === undefined;
+            const mentionEnded =
+                derived.mentionQuery === undefined ||
+                derived.mentionTrigger !== previous.mentionTrigger;
             set({
                 text,
                 ...(text.length === 0 ? { voiceDraft: undefined } : {}),
@@ -587,7 +614,12 @@ export function composerStoreCreate(
             });
             output({ type: "textUpdated", scopeId, text });
             if (mentionQueryChanged)
-                output({ type: "mentionQueryUpdated", scopeId, query: derived.mentionQuery });
+                output({
+                    type: "mentionQueryUpdated",
+                    scopeId,
+                    query: derived.mentionQuery,
+                    trigger: derived.mentionTrigger,
+                });
         },
 
         focusUpdate(focused): void {
@@ -718,6 +750,7 @@ export function composerStoreCreate(
                 textUpdatedAt,
                 commandQuery: undefined,
                 mentionQuery: undefined,
+                mentionTrigger: undefined,
                 shellCommand: undefined,
                 mentionCandidates: [],
             });
@@ -826,7 +859,10 @@ export function composerStoreCreate(
                 }
                 case "mentionCandidatesReconciled":
                     // A response for a token the reader has already left is stale.
-                    if (snapshot.mentionQuery === event.query)
+                    if (
+                        snapshot.mentionQuery === event.query &&
+                        snapshot.mentionTrigger === event.trigger
+                    )
                         set({ mentionCandidates: event.candidates });
                     return;
                 case "agentUsersReconciled": {
@@ -859,6 +895,7 @@ export function composerStoreCreate(
                             submission: { status: "idle" },
                             commandQuery: undefined,
                             mentionQuery: undefined,
+                            mentionTrigger: undefined,
                             shellCommand: undefined,
                             mentionCandidates: [],
                         });

@@ -501,6 +501,7 @@ export default translation<"ja", typeof en>()({
         removeNamed: "{name}を削除",
         mentions: "メンション",
         noMentions: "「{query}」に一致するメンションはありません",
+        channelMentions: "チャンネル",
         attachFile: "ファイルを添付",
         mention: "メンションする",
         addEmoji: "絵文字を追加",

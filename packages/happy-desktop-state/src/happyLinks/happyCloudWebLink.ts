@@ -130,6 +130,7 @@ export type HappyCloudWebLinkKind =
     | "service"
     | "surface"
     | "user"
+    | "channel"
     | "file"
     | "settings";
 

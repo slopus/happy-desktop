@@ -175,6 +175,7 @@ import {
     ARTIFACT_READING,
     artifactTitlesStoreNoop,
     messageReferenceEntities,
+    messageReferenceChannelNames,
     messageReferenceSurfaceNames,
     messageReferenceHandbookPages,
     messageReferencesCreate,
@@ -5737,11 +5738,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ?.messageReveal(origin.messageId)
             .catch(() => undefined);
     };
-    // A Surface a message names opens as its sidebar row does.
+    // A Surface a message names opens as its sidebar row does, and so does
+    // a channel.
     const referenceSurfaces: MessageReferenceSurfaces | undefined = active
         ? {
               names: messageReferenceSurfaceNames(surfaceCatalog),
               open: (surfaceId) => props.onSurfaceOpen?.(active.id, surfaceId),
+              channels: {
+                  names: messageReferenceChannelNames(messaging),
+                  open: messagingChannelOpen,
+              },
           }
         : undefined;
     // A handbook page a message links to opens in the handbook. Its list is
@@ -7670,6 +7676,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyMessagingView
                     onSpaceOpen={spaceOpen}
+                    {...(referenceSurfaces ? { referenceSurfaces } : {})}
                     {...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {})}
                     {...(active?.session?.messageWindowSupported?.()
                         ? {
@@ -13773,6 +13780,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       open: (surfaceId: HappyAgentSurfaceId) => {
                           if (happyAgentOnline()) props.referenceSurfaces?.open(surfaceId);
                       },
+                      ...(props.referenceSurfaces.channels
+                          ? { channels: props.referenceSurfaces.channels }
+                          : {}),
                   },
               }
             : {}),
@@ -18117,6 +18127,9 @@ function HappyAgentConversationSurface(props: {
                       open: (surfaceId: HappyAgentSurfaceId) => {
                           if (props.happyAgentOnline()) props.referenceSurfaces?.open(surfaceId);
                       },
+                      ...(props.referenceSurfaces.channels
+                          ? { channels: props.referenceSurfaces.channels }
+                          : {}),
                   },
               }
             : {}),

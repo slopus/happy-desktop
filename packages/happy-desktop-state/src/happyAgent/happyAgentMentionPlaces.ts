@@ -1,5 +1,7 @@
 import { formatHappyMarkdownLink, isKnownHappyReferenceKind } from "happy-desktop-client";
 import type { HappyAgentTeammate } from "../happyAgentConnection/types.js";
+import type { HappyMessagingChannel } from "../messaging/messagingTypes.js";
+import type { HappyMessagingSnapshot } from "../messaging/messagingStore.js";
 import type { ComposerMention } from "../modules/composer/composerState.js";
 import type { HappyAgentSurfaceCatalogSnapshot } from "../surfaces/surfaceCatalogStore.js";
 import { happyAgentSurfaceShown } from "../surfaces/surfaceTypes.js";
@@ -106,4 +108,44 @@ export function happyAgentMentionPlaces(input: {
                     chatAdd(conversation.id, conversation.title, "conversation", worktree.name);
         }
     return [...people, ...surfaces, ...chats];
+}
+
+/**
+ * The channels a `#` token names: those whose name holds the text after `#`,
+ * the reader's own first, then the public ones the client already holds
+ * because the reader browsed them. A direct message is never one. Each is
+ * written as its `happy://channels/<id>` link, labelled with its name.
+ */
+export function happyAgentChannelMentionPlaces(input: {
+    readonly query: string;
+    readonly messaging: HappyMessagingSnapshot | undefined;
+}): readonly ComposerMention[] {
+    const messaging = input.messaging;
+    if (messaging === undefined) return [];
+    const needle = input.query.trim().toLowerCase();
+    const browsed = messaging.dialog?.kind === "browse" ? messaging.dialog.channels : [];
+    const seen = new Set<string>();
+    const places: ComposerMention[] = [];
+    const channelAdd = (channel: HappyMessagingChannel): void => {
+        if (places.length >= MENTION_PLACES_LIMIT) return;
+        const name = channel.name;
+        if (channel.kind !== "channel" || name === null || channel.archivedAt !== null) return;
+        if (seen.has(channel.id)) return;
+        if (!name.toLowerCase().includes(needle)) return;
+        seen.add(channel.id);
+        places.push({
+            id: `channel:${channel.id}`,
+            label: name,
+            ...(channel.topic === "" ? {} : { detail: channel.topic }),
+            subject: { kind: "channel" },
+            insertion: formatHappyMarkdownLink(
+                { type: "reference", reference: { kind: "channel", id: channel.id } },
+                name,
+            ),
+        });
+    };
+    for (const joined of messaging.channels) channelAdd(joined.channel);
+    for (const joined of messaging.hidden) channelAdd(joined.channel);
+    for (const channel of browsed) channelAdd(channel);
+    return places;
 }

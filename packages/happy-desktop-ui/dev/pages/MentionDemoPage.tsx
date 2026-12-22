@@ -5,8 +5,8 @@ import type { MessageReferences } from "../../src/messageReferences";
 
 /**
  * A demo, not a specimen: the real Composer and message body with a made-up
- * team, for recording mentions end to end — picking a teammate, deleting a
- * tag, sending, and the card behind a sent tag. Photos are read from
+ * team, for recording mentions end to end — picking a teammate or, after
+ * `#`, a channel, deleting a tag, sending, and the card behind a sent tag. Photos are read from
  * `people/<name>.jpg` beside the page when the host serves them.
  */
 export const componentNumber = "B-002";
@@ -29,8 +29,34 @@ const people: Mentionable[] = TEAM.filter((person) => person.id !== VIEWER).map(
     person: true,
 }));
 
+const CHANNELS = [
+    { id: "c_general", name: "general", topic: "Everything else" },
+    { id: "c_pricing", name: "pricing", topic: "Plans and discounts" },
+    { id: "c_launch", name: "launch-week", topic: "" },
+] as const;
+
+/** The channels a `#` token names, as the owner answers it. */
+function channelsOf(query: string): Mentionable[] {
+    return CHANNELS.filter((channel) => channel.name.includes(query.toLowerCase())).map(
+        (channel) => ({
+            ...(channel.topic === "" ? {} : { description: channel.topic }),
+            icon: "hash",
+            id: `channel:${channel.id}`,
+            initials: "#",
+            insertion: `[${channel.name}](happy://channels/${channel.id})`,
+            name: channel.name,
+        }),
+    );
+}
+
 const references: MessageReferences = {
     view(reference) {
+        if (reference.kind === "channel") {
+            const channel = CHANNELS.find((candidate) => candidate.id === reference.id);
+            return channel === undefined
+                ? { type: "text", label: "an unavailable channel" }
+                : { type: "link", label: `#${channel.name}`, busy: false };
+        }
         const person = TEAM.find((candidate) => candidate.id === reference.id);
         if (reference.kind !== "user" || person === undefined)
             return { type: "text", label: "an unavailable reference" };
@@ -50,8 +76,11 @@ export function MentionDemoPage() {
     const [value, setValue] = useState("");
     const [sent, setSent] = useState<string[]>([
         "[Alice](happy://users/u_alice) can you sign off on the annual discount?",
+        "Moved to [pricing](happy://channels/c_pricing); old notes are in [archive](happy://channels/c_gone).",
     ]);
     const typed = value.trim();
+    // A `#` token is answered by the owner, as every product composer's is.
+    const channelQuery = /(?:^|\s)#(\S*)$/u.exec(value)?.[1];
     return (
         <div data-mention-demo="" style={{ display: "flex", gap: 32, padding: 32 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 16, width: 640 }}>
@@ -76,7 +105,9 @@ export function MentionDemoPage() {
                 <div style={{ marginTop: 160 }}>
                     <Composer
                         mentionPickerLabel="People"
-                        mentions={people}
+                        {...(channelQuery === undefined
+                            ? { mentions: people }
+                            : { mentions: channelsOf(channelQuery), mentionQuery: channelQuery })}
                         onSend={() => {
                             if (typed.length === 0) return;
                             setSent((messages) => [...messages, value]);

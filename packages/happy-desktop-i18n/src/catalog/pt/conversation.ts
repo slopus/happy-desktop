@@ -564,6 +564,7 @@ export default translation<"pt", typeof en>()({
         removeNamed: "Remover {name}",
         mentions: "Menções",
         noMentions: "Nenhuma menção corresponde a “{query}”",
+        channelMentions: "Canais",
         attachFile: "Anexar arquivo",
         mention: "Mencionar alguém",
         addEmoji: "Adicionar emoji",

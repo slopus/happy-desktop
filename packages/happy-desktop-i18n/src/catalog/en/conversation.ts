@@ -503,6 +503,7 @@ export default source({
         removeNamed: "Remove {name}",
         mentions: "Mentions",
         noMentions: "No mentions match “{query}”",
+        channelMentions: "Channels",
         attachFile: "Attach file",
         mention: "Mention someone",
         addEmoji: "Add emoji",

@@ -17,6 +17,8 @@ import {
     type HappyAgentSessionListSnapshot,
     type HappyAgentSurfaceCatalogSnapshot,
     type HappyAgentSurfaceId,
+    type HappyMessagingChannelId,
+    type HappyMessagingSnapshot,
     type HappyReference,
     type SubagentSummary,
 } from "happy-desktop-state";
@@ -170,6 +172,39 @@ export function messageReferenceEntities(
 export interface MessageReferenceSurfaces {
     readonly names: ReadonlyMap<string, string>;
     readonly open: (surfaceId: HappyAgentSurfaceId) => void;
+    /** The channels a reference can name beside them; absent, every one reads as its words. */
+    readonly channels?: MessageReferenceChannels;
+}
+
+/** The channels a reference can name, by ID, and where opening one goes. */
+export interface MessageReferenceChannels {
+    readonly names: ReadonlyMap<string, string>;
+    readonly open: (channelId: HappyMessagingChannelId) => void;
+}
+
+const channelNamesCache = new WeakMap<HappyMessagingSnapshot, ReadonlyMap<string, string>>();
+
+/**
+ * What each channel the reader can see is called: those they are in, hidden
+ * or not, and the public ones they browsed. A direct message is never one,
+ * and a channel not here reads as the `#name` it was written with. Cached
+ * per messaging snapshot.
+ */
+export function messageReferenceChannelNames(
+    snapshot: HappyMessagingSnapshot,
+): ReadonlyMap<string, string> {
+    const cached = channelNamesCache.get(snapshot);
+    if (cached) return cached;
+    const names = new Map<string, string>();
+    const browsed = snapshot.dialog?.kind === "browse" ? snapshot.dialog.channels : [];
+    for (const channel of [
+        ...browsed,
+        ...[...snapshot.channels, ...snapshot.hidden].map((joined) => joined.channel),
+    ])
+        if (channel.kind === "channel" && channel.name !== null)
+            names.set(channel.id, channel.name);
+    channelNamesCache.set(snapshot, names);
+    return names;
 }
 
 const surfaceNamesCache = new WeakMap<
@@ -435,6 +470,11 @@ export function messageReferencesCreate(input: {
                 if (name === undefined) input.people?.userNameRequest(reference.id);
                 return { type: "text", label: name === undefined ? "@…" : `@${name}` };
             }
+            if (reference.kind === "channel") {
+                const name = input.surfaces?.channels?.names.get(reference.id);
+                if (name === undefined) return inert(reference);
+                return { type: "link", label: `#${name}`, busy: false };
+            }
             if (reference.kind === "surface") {
                 const name = input.surfaces?.names.get(reference.id);
                 if (name === undefined) return inert(reference);
@@ -468,6 +508,11 @@ export function messageReferencesCreate(input: {
         open(reference) {
             if (reference.kind === "user") {
                 input.onUserOpen?.(reference.id);
+                return;
+            }
+            if (reference.kind === "channel") {
+                if (input.surfaces?.channels?.names.has(reference.id))
+                    input.surfaces.channels.open(reference.id as HappyMessagingChannelId);
                 return;
             }
             if (reference.kind === "surface") {

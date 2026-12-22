@@ -500,6 +500,7 @@ export default translation<"zh-Hant", typeof en>()({
         removeNamed: "移除 {name}",
         mentions: "提及",
         noMentions: "沒有符合「{query}」的提及",
+        channelMentions: "頻道",
         attachFile: "附加檔案",
         mention: "提及某人",
         addEmoji: "加入表情符號",

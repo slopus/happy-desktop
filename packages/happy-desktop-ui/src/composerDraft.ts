@@ -2,8 +2,8 @@ import { parseHappyLinks } from "happy-desktop-state";
 
 /**
  * One mention in the draft the reader sees: `[start, end)` of its text reads
- * `@Name`, and `source` is the Markdown it is sent and saved as, such as
- * `[Name](happy://users/…)`. The source carries the identity, so two
+ * `@Name`, or `#name` for a channel, and `source` is the Markdown it is sent
+ * and saved as, such as `[Name](happy://users/…)`. The source carries the identity, so two
  * teammates with the same name stay two different people.
  */
 export interface ComposerTag {
@@ -29,8 +29,9 @@ function labelWords(label: string): string {
 
 /**
  * The draft a stored Markdown value reads as: every `happy://` or
- * `happy-file://` link with a label becomes `@label`, everything else stays
- * exactly as written, so `composerDraftMarkdown` gives the same Markdown back.
+ * `happy-file://` link with a label becomes `@label`, a channel's `#label`,
+ * everything else stays exactly as written, so `composerDraftMarkdown` gives
+ * the same Markdown back.
  */
 export function composerDraftParse(markdown: string): ComposerDraft {
     // Most drafts name nothing; they need no parse at all.
@@ -42,7 +43,9 @@ export function composerDraftParse(markdown: string): ComposerDraft {
             text += segment.text;
             continue;
         }
-        const name = labelWords(segment.label).replace(/^@/u, "");
+        const channel =
+            segment.link?.type === "reference" && segment.link.reference.kind === "channel";
+        const name = labelWords(segment.label).replace(channel ? /^#/u : /^@/u, "");
         if (
             segment.syntax !== "link" ||
             segment.image ||
@@ -52,7 +55,7 @@ export function composerDraftParse(markdown: string): ComposerDraft {
             text += segment.source;
             continue;
         }
-        const shown = `@${name}`;
+        const shown = `${channel ? "#" : "@"}${name}`;
         tags.push({ start: text.length, end: text.length + shown.length, source: segment.source });
         text += shown;
     }
@@ -102,6 +105,13 @@ export function composerTagsCovered(
 
 const WORD = /[\p{L}\p{N}_]/u;
 
+/** Where the next `@` or `#` at or after `from` stands, or -1. */
+function triggerAt(text: string, from: number): number {
+    const at = text.indexOf("@", from);
+    const hash = text.indexOf("#", from);
+    return at === -1 ? hash : hash === -1 ? at : Math.min(at, hash);
+}
+
 /**
  * The draft after its text changed to `text`, by typing, pasting, deleting,
  * undoing, or anything else the textarea did.
@@ -111,7 +121,7 @@ const WORD = /[\p{L}\p{N}_]/u;
  * the one beside it could be read as typed one place earlier. Mentions before
  * the change stay, mentions after it move with it, and a mention the change
  * cut into is plain text from then on. Where the inserted text touches an
- * `@Name` that `recall` knows — one just deleted, coming back with undo, or
+ * `@Name` or `#name` that `recall` knows — one just deleted, coming back with undo, or
  * one copied from elsewhere in the draft — it is a mention again. The composer
  * passes `recall` only for undo, redo, paste, and drop: a name typed out by
  * hand stays the words it was typed as.
@@ -121,7 +131,7 @@ export function composerDraftEdit(
     text: string,
     options: {
         readonly caret?: number;
-        /** The source of each `@Name` that reads as a mention when it comes back. */
+        /** The source of each `@Name` or `#name` that reads as a mention when it comes back. */
         readonly recall?: ReadonlyMap<string, string>;
     } = {},
 ): { readonly draft: ComposerDraft; readonly dropped: readonly ComposerTag[] } {
@@ -158,7 +168,7 @@ export function composerDraftEdit(
         // A name the inserted text touches, wherever it starts: redo puts back
         // a picked mention as only the letters past the `@Bo` it replaced.
         const found: ComposerTag[] = [];
-        let at = text.indexOf("@", Math.max(0, prefix - shownByLength[0]!.length));
+        let at = triggerAt(text, Math.max(0, prefix - shownByLength[0]!.length));
         while (at !== -1 && at < insertedEnd) {
             let end = -1;
             if (at === 0 || !WORD.test(text[at - 1]!))
@@ -172,7 +182,7 @@ export function composerDraftEdit(
                     end = candidateEnd;
                     break;
                 }
-            at = text.indexOf("@", end === -1 ? at + 1 : end);
+            at = triggerAt(text, end === -1 ? at + 1 : end);
         }
         if (found.length > 0) {
             tags.push(...found);

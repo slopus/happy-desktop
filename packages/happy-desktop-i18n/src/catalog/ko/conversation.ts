@@ -495,6 +495,7 @@ export default translation<"ko", typeof en>()({
         removeNamed: "{name} 제거",
         mentions: "멘션",
         noMentions: "‘{query}’와(과) 일치하는 멘션이 없어요",
+        channelMentions: "채널",
         attachFile: "파일 첨부",
         mention: "멘션하기",
         addEmoji: "이모지 추가",

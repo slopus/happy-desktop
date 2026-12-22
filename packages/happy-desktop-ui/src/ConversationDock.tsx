@@ -211,6 +211,8 @@ function mentionSubjectOf(subject: ComposerMentionSubject): {
             };
         case "everyone":
             return { icon: "users" };
+        case "channel":
+            return { icon: "hash" };
         case "person":
             // A person wears their photo, or their initials, as everywhere else.
             return { description: t().conversation.dock.teammate };

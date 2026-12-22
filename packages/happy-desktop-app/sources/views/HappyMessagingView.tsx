@@ -7,6 +7,7 @@ import {
     artifactTitlesStoreNoop,
     messageReferencesCreate,
     type MessageReferenceEntities,
+    type MessageReferenceSurfaces,
 } from "../messageReferences";
 import { useHappyMessagingChannelCalls } from "../calls/AppHappyCalls";
 import {
@@ -569,6 +570,8 @@ export function HappyMessagingView(props: {
      */
     onPersonOpen?: (userId: string) => void;
     onSpaceOpen?: (spaceId: string, preview: boolean) => void;
+    /** The Surfaces and channels the channel's messages can name, and opening them. */
+    referenceSurfaces?: MessageReferenceSurfaces;
     /** Opens a `happy://` link, a link to one message among them. */
     onHappyLinkOpen?: (url: string) => void;
     /** Puts a link to one of the channel's messages on the clipboard; absent, none is offered. */
@@ -670,7 +673,10 @@ export function HappyMessagingView(props: {
             props.side.store.itemSelect(`artifact:${artifactId}`);
         });
     const references =
-        artifacts === undefined && !props.onSpaceOpen && !props.onHappyLinkOpen
+        artifacts === undefined &&
+        !props.onSpaceOpen &&
+        !props.onHappyLinkOpen &&
+        !props.referenceSurfaces
             ? undefined
             : messageReferencesCreate({
                   ...(artifacts?.instanceId === undefined
@@ -682,6 +688,7 @@ export function HappyMessagingView(props: {
                   entities: ENTITIES_NONE,
                   onSpaceOpen: props.onSpaceOpen,
                   ...(props.onHappyLinkOpen ? { onMessageLinkOpen: props.onHappyLinkOpen } : {}),
+                  ...(props.referenceSurfaces ? { surfaces: props.referenceSurfaces } : {}),
                   onArtifactOpen: artifactOpen,
               });
     // What an agent's reply shows under it: its artifacts and Spaces as cards

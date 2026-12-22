@@ -61,7 +61,10 @@ import {
     happyAgentErrorAssistanceOffer,
     happyAgentErrorAssistanceText,
 } from "./happyAgentErrorAssistance.js";
-import { happyAgentMentionPlaces } from "./happyAgentMentionPlaces.js";
+import {
+    happyAgentChannelMentionPlaces,
+    happyAgentMentionPlaces,
+} from "./happyAgentMentionPlaces.js";
 import {
     HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL,
     happyAgentFileLinkReadOnlyRefusal,
@@ -76,6 +79,7 @@ import {
     composerStoreCreate,
     type ComposerAttachment,
     type ComposerCommand,
+    type ComposerMentionTrigger,
     type ComposerMessageQuote,
     type ComposerReviewComment,
     type ComposerSnapshot,
@@ -6598,8 +6602,9 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     /**
-     * Answers one composer's `@` token. The people, Surfaces, and chats it
-     * names are held here, so they answer at once; the files the token still
+     * Answers one composer's `@` or `#` token. A `#` names the reader's
+     * channels, held here. The people, Surfaces, and chats an `@` names are
+     * held here too, so they answer at once; the files the token still
      * names stand beside them until the search of the group the draft is
      * written in answers. A draft with no group yet names no files. `current`
      * is whether the composer still wants this token answered.
@@ -6607,12 +6612,25 @@ export function happyAgentWorkspaceStoreCreate(
     const mentionAnswer = (input: {
         readonly target: ComposerStore;
         readonly query: string;
+        readonly trigger: ComposerMentionTrigger;
         readonly groupId: HappyAgentGroupId | undefined;
         readonly conversationId?: HappyAgentSessionId;
         readonly present?: ReadonlySet<string>;
         readonly current: () => boolean;
     }): void => {
-        const { target, query } = input;
+        const { target, query, trigger } = input;
+        if (trigger === "#") {
+            target.getState().composerInput({
+                type: "mentionCandidatesReconciled",
+                query,
+                trigger,
+                candidates: happyAgentChannelMentionPlaces({
+                    query,
+                    messaging: client.messaging()?.get(),
+                }),
+            });
+            return;
+        }
         const places = happyAgentMentionPlaces({
             query,
             list: list.get(),
@@ -6633,6 +6651,7 @@ export function happyAgentWorkspaceStoreCreate(
             target.getState().composerInput({
                 type: "mentionCandidatesReconciled",
                 query,
+                trigger,
                 candidates: [...places, ...filesStanding],
             });
         const group = input.groupId;
@@ -6641,6 +6660,7 @@ export function happyAgentWorkspaceStoreCreate(
                 target.getState().composerInput({
                     type: "mentionCandidatesReconciled",
                     query,
+                    trigger,
                     candidates: [],
                 });
             return;
@@ -6651,6 +6671,7 @@ export function happyAgentWorkspaceStoreCreate(
                 target.getState().composerInput({
                     type: "mentionCandidatesReconciled",
                     query,
+                    trigger,
                     candidates: [
                         ...places,
                         ...files.map((file) => ({
@@ -6910,13 +6931,14 @@ export function happyAgentWorkspaceStoreCreate(
                         return;
                     case "mentionQueryUpdated": {
                         const requestGeneration = ++mentionGeneration;
-                        const query = event.query;
-                        if (query === undefined) return;
+                        const { query, trigger } = event;
+                        if (query === undefined || trigger === undefined) return;
                         const target = composer;
                         if (target === undefined) return;
                         mentionAnswer({
                             target,
                             query,
+                            trigger,
                             groupId: conversationGroupId(conversationId),
                             conversationId,
                             present: conversationPeople(
@@ -8101,10 +8123,11 @@ export function happyAgentWorkspaceStoreCreate(
                 // Nothing exists to search for files yet, so the token is
                 // answered at once with the people, Surfaces, and chats.
                 if (event.type === "mentionQueryUpdated") {
-                    if (event.query === undefined) return;
+                    if (event.query === undefined || event.trigger === undefined) return;
                     mentionAnswer({
                         target: created,
                         query: event.query,
+                        trigger: event.trigger,
                         groupId: undefined,
                         current: () => botCreateComposer === created,
                     });
@@ -9674,10 +9697,11 @@ export function happyAgentWorkspaceStoreCreate(
                         }
                         case "mentionQueryUpdated": {
                             const request = ++mentionRequest;
-                            if (event.query === undefined) return;
+                            if (event.query === undefined || event.trigger === undefined) return;
                             mentionAnswer({
                                 target: created,
                                 query: event.query,
+                                trigger: event.trigger,
                                 groupId,
                                 current: () =>
                                     request === mentionRequest && groupComposer === created,

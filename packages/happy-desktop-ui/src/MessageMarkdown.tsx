@@ -212,6 +212,26 @@ export const MessageReferenceLink = ({
                 {children}
             </MessageMention>
         );
+    // A channel reads as its `#name` on the same tint a person's tag wears,
+    // and opens that channel.
+    if (reference.kind === "channel" && view?.type === "link")
+        return (
+            <a
+                className="happy-message__person"
+                data-happy-desktop-ui="message-channel"
+                data-opens=""
+                data-reference-kind="channel"
+                href={href}
+                onClick={(event) => {
+                    event.preventDefault();
+                    open();
+                }}
+                onAuxClick={(event) => event.preventDefault()}
+                onDragStart={(event) => event.preventDefault()}
+            >
+                {children}
+            </a>
+        );
     const busy = view?.type === "link" && view.busy;
     const link = (
         <a

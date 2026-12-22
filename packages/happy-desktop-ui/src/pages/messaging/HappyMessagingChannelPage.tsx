@@ -758,7 +758,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                             return;
                                         if (mention.id === HAPPY_MESSAGING_CHANNEL_CANDIDATE.id)
                                             props.onChannelMentionSelect();
-                                        else props.onMentionSelect(mention.id);
+                                        // Only people are mentioned; a Surface,
+                                        // a chat, or a channel is a plain link.
+                                        else if (mention.person) props.onMentionSelect(mention.id);
                                     }}
                                     onComposerSend={
                                         editing === undefined

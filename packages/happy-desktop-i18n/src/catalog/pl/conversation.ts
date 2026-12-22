@@ -601,6 +601,7 @@ export default translation<"pl", typeof en>()({
         removeNamed: "Usuń „{name}”",
         mentions: "Wzmianki",
         noMentions: "Brak wzmianek pasujących do „{query}”",
+        channelMentions: "Kanały",
         attachFile: "Załącz plik",
         mention: "Wspomnij kogoś",
         addEmoji: "Dodaj emoji",

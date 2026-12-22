@@ -53,6 +53,10 @@ import {
     type HappyAgentTranscriptDisplaySource,
 } from "./happyAgentChatStore.js";
 import {
+    happyAgentChannelMentionPlaces,
+    happyAgentMentionPlaces,
+} from "./happyAgentMentionPlaces.js";
+import {
     happyAgentSessionListStoreCreate,
     type HappyAgentSessionCatalogSource,
     type HappyAgentSessionListOutput,
@@ -2530,6 +2534,20 @@ export function happyAgentWorkspaceClientCreate(
                     stickerGone: () => stickers?.refresh(),
                     ...(deps.messagingFileSave ? { fileSave: deps.messagingFileSave } : {}),
                     linkPreviewsRead: deps.connection.historyLinkPreviews.previewsRead,
+                    // The people are the channel's own; these are the rest
+                    // of what an `@` names, and the channels a `#` does.
+                    mentionPlaces: (query) =>
+                        happyAgentMentionPlaces({
+                            query,
+                            list: workspace.sessionList().get(),
+                            catalog: workspace.surfaces().catalog().get(),
+                            teammates: [],
+                        }),
+                    channelPlaces: (query) =>
+                        happyAgentChannelMentionPlaces({
+                            query,
+                            messaging: messagingOf(request).store.get(),
+                        }),
                 });
                 messagingChannelStores.set(channelId, store);
             }

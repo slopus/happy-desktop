@@ -38,6 +38,7 @@ export const HAPPY_REFERENCE_KINDS = [
     "service",
     "surface",
     "user",
+    "channel",
 ] as const;
 export type HappyReferenceKind = (typeof HAPPY_REFERENCE_KINDS)[number];
 
@@ -149,10 +150,11 @@ const HOSTS: Record<HappyReferenceKind, string> = {
     service: "services",
     surface: "surfaces",
     user: "users",
+    channel: "channels",
 };
 
 const ENTITY_URL = new RegExp(
-    `^happy://(artifacts|agents|workspaces|projects|surfaces|users)/(${ID_PATTERN})` +
+    `^happy://(artifacts|agents|workspaces|projects|surfaces|users|channels)/(${ID_PATTERN})` +
         `(?:\\?version=(${VERSION_PATTERN}))?$`,
 );
 const SERVICE_URL = new RegExp(`^happy://workspaces/(${ID_PATTERN})/services/(${ID_PATTERN})$`);

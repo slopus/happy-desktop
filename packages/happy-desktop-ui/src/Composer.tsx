@@ -638,6 +638,8 @@ export function Composer(props: ComposerProps) {
     const wasBusy = useRef(Boolean(props.disabled || props.pending));
     const [mentionStart, setMentionStart] = useState<number | null>(null);
     const [typedMentionQuery, setTypedMentionQuery] = useState("");
+    /* What opened the token: `@` names people and places, `#` channels. */
+    const [mentionTrigger, setMentionTrigger] = useState<"@" | "#">("@");
     const [activeIndex, setActiveIndex] = useState(0);
     /*
      * Which command Enter would run. It is an index rather than an id because
@@ -734,11 +736,19 @@ export function Composer(props: ComposerProps) {
     const historySettle = (next: ComposerDraft, start: number, end = start) =>
         historyOf().settle({ draft: next, start, end }, performance.now());
     const mentionQuery = () => props.mentionQuery ?? typedMentionQuery;
+    /* Channels are only ever the owner's answer: the local list is people and places. */
+    const mentionOwned = () => props.mentionQuery !== undefined;
     const filtered = () =>
-        props.mentionQuery === undefined
-            ? filterMentions(mentions(), typedMentionQuery)
-            : mentions();
-    const mentionOpen = () => !busy && mentionStart !== null && mentions().length > 0;
+        mentionOwned()
+            ? mentions()
+            : mentionTrigger === "#"
+              ? []
+              : filterMentions(mentions(), typedMentionQuery);
+    const mentionOpen = () =>
+        !busy &&
+        mentionStart !== null &&
+        mentions().length > 0 &&
+        (mentionTrigger === "@" || mentionOwned());
     const activeMention = () => {
         const list = filtered();
         if (list.length === 0) return undefined;
@@ -967,12 +977,13 @@ export function Composer(props: ComposerProps) {
         const before = el.value.slice(0, caret);
         // Everything up to the next space belongs to the token, so a path
         // typed into a file mention keeps it open past its first slash.
-        const match = /(^|[\s([{])@(\S*)$/.exec(before);
+        const match = /(^|[\s([{])([@#])(\S*)$/.exec(before);
         if (!match) {
             closeMention();
             return;
         }
-        const query = match[2] ?? "";
+        const trigger = match[2] === "#" ? "#" : "@";
+        const query = match[3] ?? "";
         const start = caret - query.length - 1;
         // A mention already made is not a token to complete.
         if (current.tags.some((tag) => tag.start === start)) {
@@ -981,6 +992,7 @@ export function Composer(props: ComposerProps) {
         }
         if (mentionStart !== start || typedMentionQuery !== query) setActiveIndex(0);
         setMentionStart(start);
+        setMentionTrigger(trigger);
         setTypedMentionQuery(query);
     };
     const historyStep = (direction: "undo" | "redo") => {
@@ -1044,8 +1056,8 @@ export function Composer(props: ComposerProps) {
         const start = mentionStart;
         if (!el || start === null) return;
         const caret = el.selectionStart ?? el.value.length;
-        // A link reads as its `@label`; anything else, a file's `@path`, is
-        // already the words it shows.
+        // A link reads as its `@label`, a channel's as its `#label`; anything
+        // else, a file's `@path`, is already the words it shows.
         const source = mention.insertion ?? `@${mention.name}`;
         const linked = composerDraftParse(source);
         const shown =
@@ -1077,6 +1089,7 @@ export function Composer(props: ComposerProps) {
         historyEdit("single", historyStateOf(el));
         draftCommit(next);
         setMentionStart(caret + insertion.length - 1);
+        setMentionTrigger("@");
         setTypedMentionQuery("");
         setActiveIndex(0);
         const nextCaret = caret + insertion.length;
@@ -1172,6 +1185,32 @@ export function Composer(props: ComposerProps) {
         ) {
             event.preventDefault();
             return;
+        }
+        // The caret steps over a mention whole, as delete takes it whole.
+        if (
+            (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+            !event.shiftKey &&
+            !event.altKey &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            draft.tags.length > 0
+        ) {
+            const el = event.currentTarget;
+            const caret = el.selectionStart;
+            const tag =
+                caret !== el.selectionEnd
+                    ? undefined
+                    : event.key === "ArrowLeft"
+                      ? composerTagBefore(draft, caret)
+                      : composerTagAfter(draft, caret);
+            if (tag !== undefined) {
+                event.preventDefault();
+                const position = event.key === "ArrowLeft" ? tag.start : tag.end;
+                el.setSelectionRange(position, position);
+                rememberSelection();
+                detectMention(el, draft);
+                return;
+            }
         }
         if (commandOpen()) {
             const list = commands();
@@ -1743,7 +1782,11 @@ export function Composer(props: ComposerProps) {
                     >
                         <MentionPicker
                             activeId={activeMention()?.id}
-                            label={props.mentionPickerLabel}
+                            label={
+                                mentionTrigger === "#"
+                                    ? t().conversation.composer.channelMentions
+                                    : props.mentionPickerLabel
+                            }
                             mentions={filtered()}
                             onSelect={selectMention}
                             query={mentionQuery()}
