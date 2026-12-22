@@ -538,7 +538,8 @@ function ComputerCard(props: {
         <StepCardActions later={laterOf(step)} />
     ) : app ? (
         <StepCardActions
-            later={laterOf(step, working)}
+            // Connecting may never end by itself, so the way out stays open.
+            later={laterOf(step)}
             primary={{
                 label:
                     progress.kind === "failed"

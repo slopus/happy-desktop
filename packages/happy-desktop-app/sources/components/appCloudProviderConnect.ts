@@ -412,9 +412,10 @@ export function appCloudDiscovered(
                 ? { kind: "importing" }
                 : {
                       kind: "ask",
-                      // A finished look that listed nothing says so.
+                      // A finished look that listed nothing says so, as does an import
+                      // whose finding is no longer on this computer.
                       none:
-                          snapshot.mode === "search" &&
+                          (snapshot.mode === "search" || snapshot.missing.length > 0) &&
                           snapshot.status === "done" &&
                           shown.length === 0,
                       ...(snapshot.mode === "search" && snapshot.status === "failed"

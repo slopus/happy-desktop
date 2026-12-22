@@ -513,9 +513,10 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         const merged =
             read.mode === "import" && snapshot.items.length > 0
                 ? [
-                      ...snapshot.items.map(
-                          (item) => read.items.find((entry) => entry.id === item.id) ?? item,
-                      ),
+                      // One it did not find again is no longer on this computer to offer.
+                      ...snapshot.items
+                          .filter((item) => !read.missing.includes(item.id))
+                          .map((item) => read.items.find((entry) => entry.id === item.id) ?? item),
                       ...read.items.filter(
                           (entry) => !snapshot.items.some((item) => item.id === entry.id),
                       ),
@@ -537,6 +538,18 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                           ? { ...kept, scope: fresh.scope }
                           : fresh,
                 );
+            }
+            picks = next;
+        } else {
+            // One a restarted app reads only from an import has no choice yet, and one
+            // for whom the reader may no longer import needs another: without it, trying
+            // a failed one again would send nothing.
+            const next = new Map(picks);
+            for (const item of items) {
+                const kept = next.get(item.id);
+                if (kept && scopes[kept.scope]) continue;
+                const fresh = pickFresh(item, scopes);
+                next.set(item.id, kept ? { ...kept, scope: fresh.scope } : fresh);
             }
             picks = next;
         }
