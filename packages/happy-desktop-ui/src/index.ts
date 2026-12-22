@@ -462,6 +462,7 @@ export {
     type SidebarNumberShortcutTarget,
     type SidebarProps,
     type SidebarReorder,
+    type SidebarSplitSide,
     type SidebarRowsVisible,
     type SidebarSection,
 } from "./Sidebar";
@@ -799,6 +800,13 @@ export {
 } from "./LottieScene";
 export { type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
+export {
+    SplitPanes,
+    type SplitPaneName,
+    type SplitPanesProps,
+    type SplitPanesSplit,
+} from "./SplitPanes";
+export { useSplitPaneFocused } from "./splitPaneFocus";
 export { TaskLayout, type TaskLayoutPaneName, type TaskLayoutProps } from "./TaskLayout";
 export { HeaderPill, type HeaderPillAppearance, type HeaderPillProps } from "./HeaderPill";
 export {

@@ -757,6 +757,11 @@ export default translation<"ko", typeof en>()({
         moveTo: "{place}(으)로 이동",
         moved: "{name}을(를) {place}(으)로 이동했어요",
     },
+    splitPanes: {
+        separate: "탭 분리",
+        swapSides: "좌우 바꾸기",
+        close: "이쪽 닫기",
+    },
     taskLayout: {
         showSidePane: "사이드 패널 보기",
         hideSidePane: "사이드 패널 숨기기",

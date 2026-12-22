@@ -1,0 +1,134 @@
+/*
+ * C-418 SplitPanes — the window's content, alone or beside a second pane.
+ *
+ * Alone, the boxes around it draw nothing and take no part in layout. Split,
+ * each pane is the very cards its content is alone, from the top of the
+ * window's content to its bottom, with the cards' own gap between the two.
+ */
+
+.happy-split-panes,
+.happy-split-panes__pane,
+.happy-split-panes__content {
+    display: contents;
+}
+
+.happy-split-panes[data-split] {
+    --happy-split-panes-divider: var(--happy-shell-card-gap, 8px);
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-split-panes[data-split] > .happy-split-panes__pane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    outline: none;
+}
+
+.happy-split-panes[data-split] > .happy-split-panes__pane > .happy-split-panes__content {
+    /* What the pane shows answers to the pane's width, not the window's. */
+    container: happy-task-pane / inline-size;
+    /* Positioning context for what the content lays over itself. */
+    position: relative;
+    display: flex;
+    flex: 1 1 0px;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* ---- Cards ------------------------------------------------------------- */
+
+/* Split, the panes hold the cards and the workspace around them draws none. */
+.happy-desktop-app-shell .happy-desktop-app-shell__workspace:has(> .happy-split-panes[data-split]) {
+    overflow: visible;
+    background: transparent;
+    box-shadow: none;
+}
+
+.happy-split-panes[data-split] > .happy-split-panes__pane > .happy-split-panes__content {
+    overflow: clip;
+    border-radius: var(--happy-shell-card-radius, 10px);
+    background: var(--happy-shell-card, var(--surface));
+    box-shadow: var(--happy-shell-card-shadow, 0 0 0 1px var(--divider));
+}
+
+/* A pane whose content is itself split into main and side holds those cards. */
+.happy-split-panes[data-split]
+    > .happy-split-panes__pane
+    > .happy-split-panes__content:has(
+        .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating]):not(
+            [style*="display: none"] *
+        )
+    ) {
+    overflow: visible;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* The pane the keyboard is in, said by a faint line around its card alone. It
+   stands outside the card, so nothing the content paints covers it. */
+.happy-split-panes[data-split]
+    > .happy-split-panes__pane[data-focused]
+    > .happy-split-panes__content {
+    outline: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+/* ---- A folded sidebar -------------------------------------------------- */
+
+/* The window's controls stand over the leading pane as over a lone card, and
+   its content keeps clear of them as it does alone. They are nowhere near the
+   trailing one, whose content starts as it does beside an open sidebar. */
+.happy-desktop-app-shell .happy-split-panes__pane[data-side="trailing"] {
+    --happy-app-shell-controls-lane: 0px;
+    --happy-desktop-app-shell-chrome-inset: -44px;
+}
+
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+    .happy-split-panes__pane[data-side="trailing"]
+    :is(.happy-panel-header[data-titled], .happy-files__column-header) {
+    padding-left: 16px;
+}
+
+.happy-desktop-app-shell[data-window-controls] .happy-split-panes__divider {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* ---- Divider ----------------------------------------------------------- */
+
+/* The gap between the cards is the divider, with a line in it only while it is
+   under the pointer, as a task layout's own. */
+.happy-split-panes__divider {
+    position: relative;
+    z-index: 6;
+    order: 1;
+    flex: none;
+    width: var(--happy-split-panes-divider);
+    cursor: col-resize;
+    outline: none;
+    touch-action: none;
+}
+
+.happy-split-panes__divider::before {
+    position: absolute;
+    top: var(--happy-shell-card-radius, 10px);
+    bottom: var(--happy-shell-card-radius, 10px);
+    left: calc((100% - 2px) / 2);
+    width: 2px;
+    content: "";
+}
+
+.happy-split-panes__divider:is(:hover, :focus-visible)::before,
+.happy-split-panes[data-dragging] > .happy-split-panes__divider::before {
+    background: var(--surface-selected);
+}
+
+/* A frame under the pointer would take it from the held divider. */
+.happy-split-panes[data-dragging] iframe {
+    pointer-events: none;
+}

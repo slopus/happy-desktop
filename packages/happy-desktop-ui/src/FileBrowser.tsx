@@ -8,6 +8,7 @@ import { commandShortcut, commandShortcutMatches, windowShortcutBlocked } from "
 import { SearchField } from "./TitleBar";
 import { PaneHeader, type PaneHeaderChrome } from "./PaneControls";
 import { SegmentedControl } from "./SegmentedControl";
+import { useSplitPaneFocused } from "./splitPaneFocus";
 /** Which files the listing is about: only what changed, or the whole checkout. */
 export type FileBrowserScope = "changed" | "all";
 /** Whether the listing nests into directories or reads as one flat run of files. */
@@ -133,6 +134,7 @@ export function FileBrowser(props: FileBrowserProps) {
     // How many times the search was asked for since it was last closed; each
     // ask draws the field anew so it takes the focus.
     const [searchAsked, setSearchAsked] = useState(0);
+    const splitPaneFocused = useSplitPaneFocused();
     const searchShown = searchAsked > 0 || (local.searchQuery ?? "") !== "";
     const searchClose = () => {
         setSearchAsked(0);
@@ -143,7 +145,7 @@ export function FileBrowser(props: FileBrowserProps) {
     // listing out of sight is not drawn. Heard before the window's own find,
     // which then leaves the key alone.
     const findListen = (node: HTMLElement | null) => {
-        if (node === null || !local.onSearchQueryChange) return;
+        if (node === null || !local.onSearchQueryChange || !splitPaneFocused) return;
         const onKeyDown = (event: KeyboardEvent) => {
             if (!commandShortcutMatches(event, FIND_SHORTCUT) || windowShortcutBlocked()) return;
             if (!node.checkVisibility()) return;

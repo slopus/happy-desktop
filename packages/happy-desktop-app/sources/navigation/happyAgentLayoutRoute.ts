@@ -1,0 +1,126 @@
+import { happyAgentBotSubtasks, type HappyAgentSidebarItemKey } from "happy-desktop-state";
+import type { AppHappyAgentEntry } from "../AppHappyAgentView";
+import type { HappyAgentRoute } from "./happyAgentRoute";
+
+/** The bot or task whose row an address inside its workspace, or a subtask's, belongs to. */
+function groupItem(
+    happyAgent: Pick<AppHappyAgentEntry, "bots" | "tasks">,
+    groupId: string,
+    chatId: string | undefined,
+): HappyAgentSidebarItemKey | undefined {
+    const roots = [
+        ...happyAgent.bots.map((root) => ({ key: `bot:${root.id}` as const, root })),
+        ...(happyAgent.tasks ?? []).map((root) => ({ key: `task:${root.id}` as const, root })),
+    ];
+    const subtasksOf = (index: number) => happyAgentBotSubtasks([roots[index]!.root]);
+    // A subtask is addressed by its conversation, whichever workspace it shares.
+    const subtask = roots.findIndex((_, index) =>
+        subtasksOf(index).some((task) => task.conversation.id === chatId),
+    );
+    if (subtask >= 0) return roots[subtask]!.key;
+    const own = roots.find(({ root }) => root.workspaceId === groupId);
+    if (own) return own.key;
+    const around = roots.findIndex((_, index) =>
+        subtasksOf(index).some((task) => task.workspaceId === groupId),
+    );
+    return around >= 0 ? roots[around]!.key : undefined;
+}
+
+/**
+ * The entry of the new sidebar a place belongs to: the bot or task whose
+ * conversation or file it is, the channel, or the page and everything opened
+ * inside it. Undefined for a place no entry stands for, such as a project's
+ * conversation, a profile, or Settings.
+ */
+export function happyAgentRouteItem(
+    route: HappyAgentRoute,
+    happyAgent: Pick<AppHappyAgentEntry, "id" | "bots" | "tasks">,
+): HappyAgentSidebarItemKey | undefined {
+    if (!("happyAgentId" in route) || route.happyAgentId !== happyAgent.id) return undefined;
+    switch (route.kind) {
+        case "chat":
+        case "file":
+            return groupItem(happyAgent, route.groupId, route.chatId);
+        case "group":
+            return groupItem(happyAgent, route.groupId, undefined);
+        case "messagingChannel":
+            return `channel:${route.channelId}`;
+        case "automaton":
+            return `automaton:${route.automatonId}`;
+        case "space":
+            return `space:${route.spaceId}`;
+        case "widgets":
+            return route.widgetId === undefined ? "nav:widgets" : `widget:${route.widgetId}`;
+        case "feed":
+            return "nav:activity";
+        case "artifacts":
+        case "artifact":
+        case "spaces":
+            return "nav:artifacts";
+        case "automations":
+            return "nav:automations";
+        case "files":
+            return "nav:files";
+        case "handbook":
+            return "nav:handbook";
+        case "memory":
+            return "nav:memory";
+        case "pipelines":
+        case "pipeline":
+        case "pipelineRun":
+            return "nav:pipelines";
+        default:
+            return undefined;
+    }
+}
+
+/** Where opening an entry of the new sidebar goes; undefined for one this window does not hold. */
+export function happyAgentItemRoute(
+    item: HappyAgentSidebarItemKey,
+    happyAgent: Pick<AppHappyAgentEntry, "id" | "bots" | "tasks">,
+): HappyAgentRoute | undefined {
+    const happyAgentId = happyAgent.id;
+    const at = item.indexOf(":");
+    const id = item.slice(at + 1);
+    switch (item.slice(0, at)) {
+        case "bot":
+        case "task": {
+            const root = [
+                ...(item.startsWith("bot:") ? happyAgent.bots : (happyAgent.tasks ?? [])),
+            ].find((entry) => entry.id === id);
+            return root
+                ? {
+                      kind: "chat",
+                      happyAgentId,
+                      groupId: root.workspaceId,
+                      chatId: root.conversation.id,
+                  }
+                : undefined;
+        }
+        case "channel":
+            return { kind: "messagingChannel", happyAgentId, channelId: id };
+        case "automaton":
+            return { kind: "automaton", happyAgentId, automatonId: id };
+        case "space":
+            return { kind: "space", happyAgentId, spaceId: id, preview: false };
+        case "widget":
+            return { kind: "widgets", happyAgentId, widgetId: id };
+        case "nav":
+            switch (id) {
+                case "activity":
+                    return { kind: "feed", happyAgentId };
+                case "artifacts":
+                case "automations":
+                case "files":
+                case "handbook":
+                case "memory":
+                case "pipelines":
+                case "widgets":
+                    return { kind: id, happyAgentId };
+                default:
+                    return undefined;
+            }
+        default:
+            return undefined;
+    }
+}

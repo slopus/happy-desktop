@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from "react";
+import { useSplitPaneFocused } from "./splitPaneFocus";
 
 /**
  * Controls that make words out of characters: text entry, and the list and menu
@@ -103,24 +104,28 @@ function typingIsUnclaimed(event: KeyboardEvent, control: HTMLElement): boolean 
  * to type, unless the reader is writing in another control by then. It is the
  * identity of the destination rather than a "focus now" flag, because the same
  * control stays mounted across the move. Leave it out to never take the caret.
+ *
+ * In a split, only the pane the keyboard is in does either: the control in the
+ * other pane takes the caret once that pane is given the focus.
  */
 export function useFocusOnType(
     control: RefObject<HTMLElement | null>,
     claimTyping: boolean,
     focusKey: string | undefined,
 ): void {
+    const paneFocused = useSplitPaneFocused();
     // eslint-disable-next-line happy-react/no-layout-effect -- moving real keyboard focus to a destination the reader has just arrived at is imperative browser work with no declarative or event-driven boundary: the control stays mounted across the move, so no ref callback or handler observes it
     useLayoutEffect(() => {
         // A control nobody can type into is not somewhere to put the caret, and
         // taking focus from whatever does have it would be worse than leaving it
         // where it is.
         const element = control.current;
-        if (focusKey === undefined || !element) return;
+        if (!paneFocused || focusKey === undefined || !element) return;
         focusUnlessWritingElsewhere(element);
-    }, [control, focusKey]);
+    }, [control, focusKey, paneFocused]);
     // eslint-disable-next-line happy-react/no-layout-effect -- claiming typing that no focused control wants requires one window-level keydown listener, which no handler on a rendered element can express
     useLayoutEffect(() => {
-        if (!claimTyping) return;
+        if (!claimTyping || !paneFocused) return;
         const onKeyDown = (event: KeyboardEvent) => {
             const element = control.current;
             if (!element || !typingIsUnclaimed(event, element)) return;
@@ -132,5 +137,5 @@ export function useFocusOnType(
         };
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-    }, [claimTyping, control]);
+    }, [claimTyping, control, paneFocused]);
 }

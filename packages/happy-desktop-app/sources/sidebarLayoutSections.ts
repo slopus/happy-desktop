@@ -1,6 +1,10 @@
 import { t } from "happy-desktop-i18n";
 import {
     HAPPY_AGENT_SIDEBAR_LIMITS,
+    happyAgentSidebarItemsPlaced,
+    happyAgentSidebarSplitIdOf,
+    happyAgentSidebarSplitKey,
+    happyAgentSidebarSplitOf,
     happyAgentSidebarWidgetAccepts,
     happyAgentSidebarWidgetOf,
     type HappyAgentSidebarItemKey,
@@ -40,11 +44,12 @@ export interface SidebarLayoutView {
     /**
      * The tile or face that stands for each row of an entry pinned as an icon
      * or avatar: its own, or the one it is nested under, which it alone draws.
+     * For an entry in a split, the split's row, whose half stands for it.
      */
     readonly tileOfRow: ReadonlyMap<string, string>;
 }
 
-/** The row the sidebar marks open: a tile for a row only its icon draws. */
+/** The row the sidebar marks open: a tile for a row only its icon draws, a split's for one of its halves. */
 export function sidebarLayoutActiveOf(view: SidebarLayoutView | undefined, rowId: string): string {
     return view?.tileOfRow.get(rowId) ?? rowId;
 }
@@ -130,6 +135,55 @@ function rowArranged(item: SidebarItem): SidebarItem {
 }
 
 /**
+ * The row two entries joined side by side are drawn as. It is named by the two
+ * it joins, whichever comes first, so swapping them, or the server naming a
+ * split made here, is the same row.
+ */
+function splitRow(keys: readonly HappyAgentSidebarItemKey[], rows: readonly SidebarItem[]) {
+    const [leading, trailing] = rows;
+    return {
+        id: `split:${[...keys].sort().join("+")}`,
+        kind: "split" as const,
+        label: `${leading!.label}, ${trailing!.label}`,
+        halves: [rowArranged(leading!), rowArranged(trailing!)] as const,
+    };
+}
+
+/** The sidebar's rows with `change` made to each one that stands for an entry, a split's halves included. */
+export function sidebarRowsMap(
+    items: readonly SidebarItem[],
+    change: (item: SidebarItem) => SidebarItem,
+): SidebarItem[] {
+    return items.map((item) => {
+        if (!item.halves) return change(item);
+        const halves = [change(item.halves[0]), change(item.halves[1])] as const;
+        return halves[0] === item.halves[0] && halves[1] === item.halves[1]
+            ? item
+            : { ...item, halves };
+    });
+}
+
+/** The sections with the split holding `rowId`, if one does, saying that half is the one the keyboard is in. */
+export function sidebarLayoutHalfFocused(
+    sections: readonly SidebarSection[],
+    rowId: string | undefined,
+): SidebarSection[] {
+    if (rowId === undefined) return [...sections];
+    return sections.map((section) =>
+        section.items.some((item) => item.halves?.some((half) => half.id === rowId))
+            ? {
+                  ...section,
+                  items: section.items.map((item) =>
+                      item.halves?.some((half) => half.id === rowId)
+                          ? { ...item, focusedHalfId: rowId }
+                          : item,
+                  ),
+              }
+            : section,
+    );
+}
+
+/**
  * The sections one space draws: a section per widget, in order, then the
  * recents. None has a heading: pins and recents are told apart by where they
  * stand.
@@ -141,17 +195,37 @@ export function sidebarLayoutView(
     const keyOfRow = new Map<string, HappyAgentSidebarItemKey>();
     for (const [key, block] of entries.blocks) for (const row of block) keyOfRow.set(row.id, key);
     const placedAnywhere = new Set([
-        ...layout.space.widgets.flatMap((widget) => widget.items),
-        ...layout.space.recents,
+        ...happyAgentSidebarItemsPlaced(layout.space),
         ...layout.space.hidden,
     ]);
     const navUnplaced = (entries.navShown ?? []).filter((key) => !placedAnywhere.has(key));
     const firstList = layout.space.widgets.find((widget) => widget.kind === "list");
     const tileOfRow = new Map<string, string>();
+    /**
+     * An entry's rows. A split is one row for the two entries it joins, or the
+     * one of them this window holds, standing in the split's place.
+     */
+    const blockOf = (key: HappyAgentSidebarItemKey): readonly SidebarItem[] | undefined => {
+        const splitId = happyAgentSidebarSplitIdOf(key);
+        if (splitId === undefined) return entries.blocks.get(key)?.map(rowArranged);
+        const split = layout.space.splits.find((entry) => entry.id === splitId);
+        const held = (split?.items ?? []).flatMap((item) => {
+            const block = entries.blocks.get(item);
+            return block?.[0] ? [{ item, block }] : [];
+        });
+        if (held.length < 2) return held[0]?.block.map(rowArranged);
+        const row = splitRow(
+            held.map(({ item }) => item),
+            held.map(({ block }) => block[0]!),
+        );
+        keyOfRow.set(row.id, key);
+        for (const { block } of held) for (const { id } of block) tileOfRow.set(id, row.id);
+        return [row];
+    };
     const sections: SidebarSection[] = layout.space.widgets.map((widget): SidebarSection => {
         const keys = widget === firstList ? [...widget.items, ...navUnplaced] : widget.items;
         const blocks = keys.flatMap((key) => {
-            const block = entries.blocks.get(key);
+            const block = blockOf(key);
             return block ? [block] : [];
         });
         const id = `${WIDGET_SECTION_PREFIX}${widget.id}`;
@@ -164,45 +238,57 @@ export function sidebarLayoutView(
                 id,
                 layout: "avatars",
                 acceptsDrops: widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.avatars,
-                items: blocks.map((block) => rowArranged(block[0]!)),
+                items: blocks.map((block) => block[0]!),
             };
         if (widget.kind === "icons")
             return {
                 id,
                 layout: "icons",
                 acceptsDrops: true,
-                items: blocks.map((block) => rowArranged(block[0]!)),
+                items: blocks.map((block) => block[0]!),
             };
         // An empty widget draws nothing: no placeholder, no gap. It is still a
         // place a carried row can land while a drag is on.
         return {
             id,
             acceptsDrops: true,
-            items: blocks.flatMap((block) => block.map(rowArranged)),
+            items: blocks.flat(),
         };
     });
-    const pinned = new Set(layout.space.widgets.flatMap((widget) => widget.items));
-    const hidden = new Set(layout.space.hidden);
-    const placed = layout.space.recents.filter((key) => entries.blocks.has(key));
-    const known = new Set(placed);
+    const recents = layout.space.recents.flatMap((key) => {
+        const block = blockOf(key);
+        return block ? [{ key, block }] : [];
+    });
     // What the server has not placed yet is new: it goes on top, as the
     // server will put it once it answers.
     const recentsShown = [
-        ...entries.listed.filter((key) => !pinned.has(key) && !known.has(key) && !hidden.has(key)),
-        ...placed,
+        ...entries.listed.flatMap((key) => {
+            const block = placedAnywhere.has(key) ? undefined : blockOf(key);
+            return block ? [{ key, block }] : [];
+        }),
+        ...recents,
     ];
     sections.push({
         id: SIDEBAR_LAYOUT_RECENTS_SECTION,
         acceptsDrops: true,
-        items: recentsShown.flatMap((key) => (entries.blocks.get(key) ?? []).map(rowArranged)),
+        items: recentsShown.flatMap(({ block }) => block),
     });
-    return { sections, recentsShown, keyOfRow, tileOfRow };
+    return {
+        sections,
+        recentsShown: recentsShown.map(({ key }) => key),
+        keyOfRow,
+        tileOfRow,
+    };
 }
 
 const MENU_PIN = "layout:pin";
 const MENU_PIN_ICON = "layout:pin-icon";
 const MENU_PIN_AVATAR = "layout:pin-avatar";
 const MENU_UNPIN = "layout:unpin";
+const MENU_SEPARATE = "layout:separate";
+const MENU_SWAP = "layout:swap";
+/** Takes one half of a split out of the sidebar, leaving the other alone. */
+export const SIDEBAR_LAYOUT_MENU_CLOSE_SIDE = "layout:close-side";
 /** Takes the row out of the sidebar; the app also closes it if it is on screen. */
 export const SIDEBAR_LAYOUT_MENU_REMOVE = "layout:remove";
 /** Opens the Share dialog for the row's Happy Space or automaton. */
@@ -230,11 +316,18 @@ export function sidebarLayoutAfterOf(
     const section = view.sections.find((entry) => entry.id === sectionId);
     if (!section) return null;
     const keys: HappyAgentSidebarItemKey[] = [];
+    // One entry of a split standing alone, for the other is not in this window,
+    // stands in the split's place.
+    const placeOf = (rowId: string): HappyAgentSidebarItemKey | undefined => {
+        const key = view.keyOfRow.get(rowId);
+        const split = key && happyAgentSidebarSplitOf(layout.space, key);
+        return split ? happyAgentSidebarSplitKey(split.id) : key;
+    };
     for (const item of section.items) {
-        const key = view.keyOfRow.get(item.id);
+        const key = placeOf(item.id);
         if (key && keys.at(-1) !== key) keys.push(key);
     }
-    const afterKey = view.keyOfRow.get(afterId);
+    const afterKey = placeOf(afterId);
     for (let at = afterKey === undefined ? -1 : keys.indexOf(afterKey); at >= 0; at -= 1) {
         const key = keys[at]!;
         if (key !== movedKey && held.includes(key)) return key;
@@ -242,7 +335,20 @@ export function sidebarLayoutAfterOf(
     return null;
 }
 
-/** What a row's menu offers about where it stands: pinning, unpinning, removing. */
+/** The split a row stands for, as its divider's menu asks, or is half of. */
+function splitOfKey(layout: HappyAgentSidebarLayoutSnapshot, key: HappyAgentSidebarItemKey) {
+    const splitId = happyAgentSidebarSplitIdOf(key);
+    return splitId === undefined
+        ? happyAgentSidebarSplitOf(layout.space, key)
+        : layout.space.splits.find((split) => split.id === splitId);
+}
+
+/**
+ * What a row's menu offers about where it stands: pinning, unpinning, removing.
+ * A split's row, and each of its halves, offers to take the two apart and to
+ * swap them, and pins the split whole, as rows only. A half offers to close its
+ * side, which is what removing it from the sidebar is, so that is not said twice.
+ */
 export function sidebarLayoutMenuItems(
     layout: HappyAgentSidebarLayoutSnapshot,
     entries: SidebarLayoutEntries,
@@ -250,7 +356,9 @@ export function sidebarLayoutMenuItems(
     /** Whether the reader may share what the row stands for, which offers Share… first. */
     shareable = false,
 ): MenuItem[] {
-    const widget = happyAgentSidebarWidgetOf(layout.space, key);
+    const split = splitOfKey(layout, key);
+    const place = split ? happyAgentSidebarSplitKey(split.id) : key;
+    const widget = happyAgentSidebarWidgetOf(layout.space, place);
     const listed = entries.listed.includes(key) || (entries.navShown ?? []).includes(key);
     // Anything can be pinned large while the space's avatars have room, or it has none yet.
     const avatars = layout.space.widgets.find((entry) => entry.kind === "avatars");
@@ -267,14 +375,51 @@ export function sidebarLayoutMenuItems(
                   { kind: "separator" },
               ] as const)
             : []),
+        ...(split
+            ? ([
+                  {
+                      kind: "item",
+                      id: MENU_SEPARATE,
+                      label: t().shell.splitPanes.separate,
+                      icon: "unlink",
+                  },
+                  {
+                      kind: "item",
+                      id: MENU_SWAP,
+                      label: t().shell.splitPanes.swapSides,
+                      icon: "swap",
+                  },
+                  // The row's divider is neither half, so it has no side to close.
+                  ...(place === key
+                      ? []
+                      : ([
+                            {
+                                kind: "item",
+                                id: SIDEBAR_LAYOUT_MENU_CLOSE_SIDE,
+                                label: t().shell.splitPanes.close,
+                                icon: "close",
+                            },
+                        ] as const)),
+                  { kind: "separator" },
+              ] as const)
+            : []),
         ...(widget
             ? ([
                   { kind: "item", id: MENU_UNPIN, label: t().app.sidebar.unpin, icon: "pin" },
               ] as const)
             : ([
                   { kind: "item", id: MENU_PIN, label: t().app.sidebar.pin, icon: "pin" },
-                  { kind: "item", id: MENU_PIN_ICON, label: t().app.sidebar.pinIcon, icon: "pin" },
-                  ...(avatarPinnable
+                  ...(split
+                      ? []
+                      : ([
+                            {
+                                kind: "item",
+                                id: MENU_PIN_ICON,
+                                label: t().app.sidebar.pinIcon,
+                                icon: "pin",
+                            },
+                        ] as const)),
+                  ...(avatarPinnable && !split
                       ? ([
                             {
                                 kind: "item",
@@ -287,7 +432,7 @@ export function sidebarLayoutMenuItems(
               ] as const)),
         // Every entry can leave the sidebar; one the server lists on its own
         // stays out until it is opened or something new happens in it.
-        ...(listed || widget || layout.space.recents.includes(key)
+        ...(place === key && (listed || widget || layout.space.recents.includes(place))
             ? ([
                   {
                       kind: "item",
@@ -306,14 +451,24 @@ export function sidebarLayoutMenuSelect(
         itemPin(key: HappyAgentSidebarItemKey, kind: "list" | "icons" | "avatars"): void;
         itemUnpin(key: HappyAgentSidebarItemKey): void;
         itemRemove(key: HappyAgentSidebarItemKey): void;
+        splitSwap(splitId: string): void;
     },
+    layout: HappyAgentSidebarLayoutSnapshot,
     key: HappyAgentSidebarItemKey,
     actionId: string,
+    /** Takes a split apart, minding which of its two is on screen. */
+    splitSeparate: (splitId: string) => void,
 ): boolean {
-    if (actionId === MENU_PIN) store.itemPin(key, "list");
+    const split = splitOfKey(layout, key);
+    const place = split ? happyAgentSidebarSplitKey(split.id) : key;
+    if (actionId === MENU_SEPARATE) {
+        if (split) splitSeparate(split.id);
+    } else if (actionId === MENU_SWAP) {
+        if (split) store.splitSwap(split.id);
+    } else if (actionId === MENU_PIN) store.itemPin(place, "list");
     else if (actionId === MENU_PIN_ICON) store.itemPin(key, "icons");
     else if (actionId === MENU_PIN_AVATAR) store.itemPin(key, "avatars");
-    else if (actionId === MENU_UNPIN) store.itemUnpin(key);
+    else if (actionId === MENU_UNPIN) store.itemUnpin(place);
     else if (actionId === SIDEBAR_LAYOUT_MENU_REMOVE) store.itemRemove(key);
     else return false;
     return true;

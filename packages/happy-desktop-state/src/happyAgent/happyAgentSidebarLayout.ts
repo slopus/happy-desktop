@@ -23,7 +23,8 @@ export type HappyAgentSidebarNavItem =
 /**
  * What one sidebar entry stands for, by the server's own ID for it: a bot, a
  * task, a channel or direct message, an automaton, a Happy Space, a widget
- * (drawn as its live card), or one of the app's own pages.
+ * (drawn as its live card), one of the app's own pages, or a split of two of
+ * them.
  */
 export type HappyAgentSidebarItemKey =
     | `nav:${HappyAgentSidebarNavItem}`
@@ -32,9 +33,22 @@ export type HappyAgentSidebarItemKey =
     | `channel:${string}`
     | `automaton:${string}`
     | `space:${string}`
-    | `widget:${string}`;
+    | `widget:${string}`
+    | HappyAgentSidebarSplitKey;
 
-const ITEM_KEY_KINDS = ["nav", "bot", "task", "channel", "automaton", "space", "widget"] as const;
+/** The entry two items joined side by side stand as, by the split's ID. */
+export type HappyAgentSidebarSplitKey = `split:${string}`;
+
+const ITEM_KEY_KINDS = [
+    "nav",
+    "bot",
+    "task",
+    "channel",
+    "automaton",
+    "space",
+    "widget",
+    "split",
+] as const;
 const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
     "activity",
     "artifacts",
@@ -73,6 +87,39 @@ export interface HappyAgentSidebarWidget {
     readonly items: readonly HappyAgentSidebarItemKey[];
 }
 
+/** Which side of a split an item stands on. */
+export type HappyAgentSidebarSplitSide = "leading" | "trailing";
+
+/**
+ * Two items of one space joined into one entry, `split:<id>`, and shown side
+ * by side. While they are in it neither has an entry of its own in that space.
+ * Neither is a split itself, and an item is in at most one split of a space.
+ */
+export interface HappyAgentSidebarSplit {
+    readonly id: string;
+    /** The leading item, then the trailing one. */
+    readonly items: readonly [HappyAgentSidebarItemKey, HappyAgentSidebarItemKey];
+    /** The leading pane's share of the width, within `HAPPY_AGENT_SIDEBAR_SPLIT_RATIO`. */
+    readonly ratio: number;
+}
+
+/** How far a split's divider goes either way, and where a new one stands. */
+export const HAPPY_AGENT_SIDEBAR_SPLIT_RATIO = {
+    minimum: 0.2,
+    maximum: 0.8,
+    default: 0.5,
+} as const;
+
+/** The entry key a split stands under. */
+export function happyAgentSidebarSplitKey(splitId: string): HappyAgentSidebarSplitKey {
+    return `split:${splitId}`;
+}
+
+/** The ID of the split a key names, or undefined for any other item. */
+export function happyAgentSidebarSplitIdOf(key: HappyAgentSidebarItemKey): string | undefined {
+    return key.startsWith("split:") ? key.slice("split:".length) : undefined;
+}
+
 /**
  * One sidebar of several, which the person swipes between: its own widgets of
  * pinned items above its own recents. Spaces are independent.
@@ -82,6 +129,8 @@ export interface HappyAgentSidebarSpace {
     readonly name: string;
     readonly widgets: readonly HappyAgentSidebarWidget[];
     readonly recents: readonly HappyAgentSidebarItemKey[];
+    /** The splits whose entries stand in the widgets and recents above. */
+    readonly splits: readonly HappyAgentSidebarSplit[];
     /**
      * Items the member took out of this space. They stand nowhere in it, and
      * one the server lists on its own (a bot, task or channel) is not drawn
@@ -159,6 +208,36 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
         : undefined;
 }
 
+/** A split as the server lists it, refusing one that does not join two different plain items. */
+function splitRead(
+    value: unknown,
+): { readonly spaceId: string; readonly split: HappyAgentSidebarSplit } | undefined {
+    const split = recordOf(value);
+    if (
+        typeof split?.id !== "string" ||
+        split.id === "" ||
+        typeof split.spaceId !== "string" ||
+        typeof split.ratio !== "number" ||
+        !Array.isArray(split.items) ||
+        split.items.length !== 2
+    )
+        return undefined;
+    const leading = happyAgentSidebarItemKeyRead(split.items[0]);
+    const trailing = happyAgentSidebarItemKeyRead(split.items[1]);
+    if (
+        leading === undefined ||
+        trailing === undefined ||
+        leading === trailing ||
+        happyAgentSidebarSplitIdOf(leading) !== undefined ||
+        happyAgentSidebarSplitIdOf(trailing) !== undefined
+    )
+        return undefined;
+    return {
+        spaceId: split.spaceId,
+        split: { id: split.id, items: [leading, trailing], ratio: split.ratio },
+    };
+}
+
 const byKey = <T extends { readonly orderKey: string }>(a: T, b: T): number =>
     a.orderKey < b.orderKey ? -1 : a.orderKey > b.orderKey ? 1 : 0;
 
@@ -207,6 +286,12 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
         });
     }
     spaces.sort(byKey);
+    // A server without splits lists none.
+    const splits = new Map<string, HappyAgentSidebarSplit[]>();
+    for (const candidate of Array.isArray(record.splits) ? record.splits : []) {
+        const read = splitRead(candidate);
+        if (read) splits.set(read.spaceId, [...(splits.get(read.spaceId) ?? []), read.split]);
+    }
     const placed = new Map<string, { item: HappyAgentSidebarItemKey; orderKey: string }[]>();
     const shared = new Map<HappyAgentSidebarItemKey, HappyAgentSidebarShared>();
     for (const candidate of record.entries) {
@@ -221,6 +306,13 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
             typeof entry.spaceId !== "string" ||
             typeof entry.orderKey !== "string" ||
             (entry.widgetId !== null && typeof entry.widgetId !== "string")
+        )
+            continue;
+        // An entry of a split this read does not describe names nothing to draw.
+        const splitId = happyAgentSidebarSplitIdOf(item);
+        if (
+            splitId !== undefined &&
+            !splits.get(entry.spaceId)?.some((split) => split.id === splitId)
         )
             continue;
         // An entry of a widget this read does not hold has nowhere to stand.
@@ -251,6 +343,7 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
                 items: itemsOf(space.id, widget.id),
             })),
             recents: itemsOf(space.id, null),
+            splits: splits.get(space.id) ?? [],
             hidden: hidden.get(space.id) ?? [],
         })),
     };
@@ -262,6 +355,25 @@ export function happyAgentSidebarWidgetOf(
     key: HappyAgentSidebarItemKey,
 ): HappyAgentSidebarWidget | undefined {
     return space.widgets.find((widget) => widget.items.includes(key));
+}
+
+/** The split of a space an item is inside of, if one is. */
+export function happyAgentSidebarSplitOf(
+    space: HappyAgentSidebarSpace,
+    key: HappyAgentSidebarItemKey,
+): HappyAgentSidebarSplit | undefined {
+    return space.splits.find((split) => split.items.includes(key));
+}
+
+/** The items that have a place in a space: every entry's, a split's two for the split itself. */
+export function happyAgentSidebarItemsPlaced(
+    space: HappyAgentSidebarSpace,
+): readonly HappyAgentSidebarItemKey[] {
+    return [...space.widgets.flatMap((widget) => widget.items), ...space.recents].flatMap((key) => {
+        const splitId = happyAgentSidebarSplitIdOf(key);
+        if (splitId === undefined) return [key];
+        return space.splits.find((split) => split.id === splitId)?.items ?? [];
+    });
 }
 
 /**
@@ -310,7 +422,35 @@ export type HappyAgentSidebarOp =
           readonly kind: "itemOpen";
           readonly spaceId: string;
           readonly item: HappyAgentSidebarItemKey;
-      };
+      }
+    | {
+          /** `item` dropped onto `onto`: a split of the two stands where `onto` stood. */
+          readonly kind: "splitCreate";
+          readonly spaceId: string;
+          /** The ID the new split is shown under until the server names it. */
+          readonly splitId: string;
+          readonly item: HappyAgentSidebarItemKey;
+          readonly onto: HappyAgentSidebarItemKey;
+          /** The side `item` takes. */
+          readonly side: HappyAgentSidebarSplitSide;
+      }
+    | {
+          readonly kind: "splitResize";
+          readonly spaceId: string;
+          readonly splitId: string;
+          readonly ratio: number;
+      }
+    | {
+          /** The same two items, the other way round. */
+          readonly kind: "splitArrange";
+          readonly spaceId: string;
+          readonly splitId: string;
+          readonly items: readonly [HappyAgentSidebarItemKey, HappyAgentSidebarItemKey];
+          /** The new leading item's share of the width. */
+          readonly ratio: number;
+      }
+    /** Separates a split: its leading item takes its place, the trailing one right after it. */
+    | { readonly kind: "splitRemove"; readonly spaceId: string; readonly splitId: string };
 
 /** How many spaces, widgets and pins the server allows; the client refuses past them at once. */
 export const HAPPY_AGENT_SIDEBAR_LIMITS = {
@@ -322,16 +462,24 @@ export const HAPPY_AGENT_SIDEBAR_LIMITS = {
 
 /**
  * Whether a widget can take one more item it does not hold yet, as the server
- * decides: an `avatars` widget holds three at most.
+ * decides: an `avatars` widget holds three at most, and a split stands only in
+ * a `list`, where it counts as the two items it joins.
  */
 export function happyAgentSidebarWidgetAccepts(
     widget: HappyAgentSidebarWidget,
     item: HappyAgentSidebarItemKey,
 ): boolean {
     if (widget.items.includes(item)) return true;
+    if (happyAgentSidebarSplitIdOf(item) !== undefined && widget.kind !== "list") return false;
     if (widget.kind === "avatars") return widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.avatars;
-    return widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.pinned;
+    return widgetSize(widget) + sizeOf(item) <= HAPPY_AGENT_SIDEBAR_LIMITS.pinned;
 }
+
+const sizeOf = (item: HappyAgentSidebarItemKey): number =>
+    happyAgentSidebarSplitIdOf(item) === undefined ? 1 : 2;
+
+const widgetSize = (widget: HappyAgentSidebarWidget): number =>
+    widget.items.reduce((size, item) => size + sizeOf(item), 0);
 
 function placeAfter<T>(
     list: readonly T[],
@@ -361,6 +509,60 @@ function spaceOut(
         ),
         recents: space.recents.filter((entry) => entry !== item),
     };
+}
+
+/** The space with `items` standing where the entry `key` stood. */
+function spaceReplaced(
+    space: HappyAgentSidebarSpace,
+    key: HappyAgentSidebarItemKey,
+    items: readonly HappyAgentSidebarItemKey[],
+): HappyAgentSidebarSpace {
+    const replaced = (list: readonly HappyAgentSidebarItemKey[]) =>
+        list.includes(key) ? list.flatMap((entry) => (entry === key ? items : [entry])) : list;
+    return {
+        ...space,
+        widgets: space.widgets.map((widget) => {
+            const next = replaced(widget.items);
+            return next === widget.items ? widget : { ...widget, items: next };
+        }),
+        recents: replaced(space.recents),
+    };
+}
+
+/** The entry an item stands under: the split it is in, or its own. */
+function entryKeyOf(
+    space: HappyAgentSidebarSpace,
+    key: HappyAgentSidebarItemKey,
+): HappyAgentSidebarItemKey {
+    const split = happyAgentSidebarSplitOf(space, key);
+    return split ? happyAgentSidebarSplitKey(split.id) : key;
+}
+
+/** The space with a split gone and `items`, of the two it held, standing in its place. */
+function splitDissolved(
+    space: HappyAgentSidebarSpace,
+    split: HappyAgentSidebarSplit,
+    items: readonly HappyAgentSidebarItemKey[],
+): HappyAgentSidebarSpace {
+    return {
+        ...spaceReplaced(space, happyAgentSidebarSplitKey(split.id), items),
+        splits: space.splits.filter((entry) => entry !== split),
+    };
+}
+
+/** The space with an item taken out of the split it is in: the split's other item takes its place. */
+function spaceUnsplit(
+    space: HappyAgentSidebarSpace,
+    item: HappyAgentSidebarItemKey,
+): HappyAgentSidebarSpace {
+    const split = happyAgentSidebarSplitOf(space, item);
+    return split
+        ? splitDissolved(
+              space,
+              split,
+              split.items.filter((entry) => entry !== item),
+          )
+        : space;
 }
 
 /** The space with an item it had hidden shown again; the same space when it was not hidden. */
@@ -406,6 +608,7 @@ export function happyAgentSidebarOpApply(
                 ],
                 // Its implicit items arrive with the server's answer.
                 recents: [],
+                splits: [],
                 hidden: [],
             };
             return { ...layout, spaces: [...spaces, space] };
@@ -465,7 +668,9 @@ export function happyAgentSidebarOpApply(
                 };
             });
         case "itemMove":
-            return spaceChange(op.spaceId, (space) => {
+            return spaceChange(op.spaceId, (held) => {
+                // Moving an item out of a split separates the split first.
+                const space = spaceUnsplit(held, op.item);
                 const target =
                     op.widgetId === null
                         ? undefined
@@ -481,7 +686,12 @@ export function happyAgentSidebarOpApply(
                         ? target
                             ? [...list, op.item]
                             : [op.item, ...list]
-                        : placeAfter(list, op.item, op.afterItem, sameKey);
+                        : placeAfter(
+                              list,
+                              op.item,
+                              op.afterItem && entryKeyOf(space, op.afterItem),
+                              sameKey,
+                          );
                 if (!placed) return undefined;
                 const out = spaceUnhidden(spaceOut(space, op.item), op.item);
                 return target
@@ -496,21 +706,118 @@ export function happyAgentSidebarOpApply(
         case "itemRemove":
             // Taken out and kept out: an item the server lists on its own would
             // otherwise be drawn again at once.
-            return spaceChange(op.spaceId, (space) =>
-                space.hidden.includes(op.item)
-                    ? undefined
-                    : { ...spaceOut(space, op.item), hidden: [...space.hidden, op.item] },
-            );
+            return spaceChange(op.spaceId, (space) => {
+                // A split taken out hides both its items; one of them leaves the other in its place.
+                const splitId = happyAgentSidebarSplitIdOf(op.item);
+                if (splitId !== undefined) {
+                    const split = space.splits.find((entry) => entry.id === splitId);
+                    if (!split) return undefined;
+                    return {
+                        ...splitDissolved(space, split, []),
+                        hidden: [
+                            ...space.hidden,
+                            ...split.items.filter((item) => !space.hidden.includes(item)),
+                        ],
+                    };
+                }
+                if (space.hidden.includes(op.item)) return undefined;
+                return {
+                    ...spaceOut(spaceUnsplit(space, op.item), op.item),
+                    hidden: [...space.hidden, op.item],
+                };
+            });
         case "itemOpen":
             return spaceChange(op.spaceId, (space) =>
-                space.recents.includes(op.item) || happyAgentSidebarWidgetOf(space, op.item)
+                space.recents.includes(op.item) ||
+                happyAgentSidebarWidgetOf(space, op.item) ||
+                happyAgentSidebarSplitOf(space, op.item)
                     ? undefined
                     : {
                           ...spaceUnhidden(space, op.item),
                           recents: [op.item, ...space.recents],
                       },
             );
+        case "splitCreate":
+            return spaceChange(op.spaceId, (held) => {
+                if (
+                    op.item === op.onto ||
+                    happyAgentSidebarSplitIdOf(op.item) !== undefined ||
+                    happyAgentSidebarSplitIdOf(op.onto) !== undefined ||
+                    happyAgentSidebarSplitOf(held, op.onto) !== undefined
+                )
+                    return undefined;
+                const widget = happyAgentSidebarWidgetOf(held, op.onto);
+                // A split is a whole row, which a grid of icons or avatars has none of.
+                if (widget && widget.kind !== "list") return undefined;
+                // The split takes the place of `onto`, which has to have one.
+                if (!widget && !held.recents.includes(op.onto)) return undefined;
+                if (
+                    widget &&
+                    !widget.items.includes(op.item) &&
+                    widgetSize(widget) >= HAPPY_AGENT_SIDEBAR_LIMITS.pinned
+                )
+                    return undefined;
+                const space = spaceUnhidden(
+                    spaceOut(spaceUnsplit(held, op.item), op.item),
+                    op.item,
+                );
+                return {
+                    ...spaceReplaced(space, op.onto, [happyAgentSidebarSplitKey(op.splitId)]),
+                    splits: [
+                        ...space.splits,
+                        {
+                            id: op.splitId,
+                            items: op.side === "leading" ? [op.item, op.onto] : [op.onto, op.item],
+                            ratio: HAPPY_AGENT_SIDEBAR_SPLIT_RATIO.default,
+                        },
+                    ],
+                };
+            });
+        case "splitResize":
+            return spaceChange(op.spaceId, (space) =>
+                space.splits.some((split) => split.id === op.splitId && split.ratio !== op.ratio)
+                    ? {
+                          ...space,
+                          splits: space.splits.map((split) =>
+                              split.id === op.splitId ? { ...split, ratio: op.ratio } : split,
+                          ),
+                      }
+                    : undefined,
+            );
+        case "splitArrange":
+            return spaceChange(op.spaceId, (space) => {
+                const split = space.splits.find((entry) => entry.id === op.splitId);
+                if (
+                    !split ||
+                    split.items[0] === op.items[0] ||
+                    !op.items.every((item) => split.items.includes(item))
+                )
+                    return undefined;
+                return {
+                    ...space,
+                    splits: space.splits.map((entry) =>
+                        entry === split ? { ...split, items: op.items, ratio: op.ratio } : entry,
+                    ),
+                };
+            });
+        case "splitRemove":
+            return spaceChange(op.spaceId, (space) => {
+                const split = space.splits.find((entry) => entry.id === op.splitId);
+                return split && splitDissolved(space, split, split.items);
+            });
     }
+}
+
+/**
+ * An item key with the ID of a split made here read through `idOf`, so an op
+ * names the split by what the server called it.
+ */
+export function happyAgentSidebarItemRenamed(
+    key: HappyAgentSidebarItemKey,
+    idOf: (id: string) => string,
+): HappyAgentSidebarItemKey {
+    const splitId = happyAgentSidebarSplitIdOf(key);
+    return splitId === undefined ? key : happyAgentSidebarSplitKey(idOf(splitId));
 }
 
 /** The request one change is sent as. IDs a change made locally are named through `idOf`. */
@@ -521,6 +828,8 @@ export function happyAgentSidebarOpRequest(
 ): { readonly method: string; readonly path: string; readonly body: Record<string, unknown> } {
     const space = (id: string) => `v0/sidebar/spaces/${encodeURIComponent(idOf(id))}`;
     const widget = (id: string) => `v0/sidebar/widgets/${encodeURIComponent(idOf(id))}`;
+    const split = (id: string) => `v0/sidebar/splits/${encodeURIComponent(idOf(id))}`;
+    const itemKey = (key: HappyAgentSidebarItemKey) => happyAgentSidebarItemRenamed(key, idOf);
     switch (op.kind) {
         case "spaceCreate":
             return {
@@ -568,9 +877,11 @@ export function happyAgentSidebarOpRequest(
                 path: "v0/sidebar/entries/move",
                 body: {
                     spaceId: idOf(op.spaceId),
-                    item: op.item,
+                    item: itemKey(op.item),
                     widgetId: op.widgetId === null ? null : idOf(op.widgetId),
-                    ...(op.afterItem === undefined ? {} : { afterItem: op.afterItem }),
+                    ...(op.afterItem === undefined
+                        ? {}
+                        : { afterItem: op.afterItem === null ? null : itemKey(op.afterItem) }),
                     mutationId,
                 },
             };
@@ -579,7 +890,33 @@ export function happyAgentSidebarOpRequest(
             return {
                 method: "POST",
                 path: `v0/sidebar/entries/${op.kind === "itemRemove" ? "remove" : "open"}`,
-                body: { spaceId: idOf(op.spaceId), item: op.item, mutationId },
+                body: { spaceId: idOf(op.spaceId), item: itemKey(op.item), mutationId },
             };
+        case "splitCreate":
+            return {
+                method: "POST",
+                path: "v0/sidebar/splits",
+                body: {
+                    spaceId: idOf(op.spaceId),
+                    item: op.item,
+                    onto: op.onto,
+                    side: op.side,
+                    mutationId,
+                },
+            };
+        case "splitResize":
+            return {
+                method: "PATCH",
+                path: split(op.splitId),
+                body: { ratio: op.ratio, mutationId },
+            };
+        case "splitArrange":
+            return {
+                method: "PATCH",
+                path: split(op.splitId),
+                body: { items: op.items, ratio: op.ratio, mutationId },
+            };
+        case "splitRemove":
+            return { method: "DELETE", path: split(op.splitId), body: { mutationId } };
     }
 }

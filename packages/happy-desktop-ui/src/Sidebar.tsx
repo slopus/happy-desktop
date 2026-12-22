@@ -170,6 +170,7 @@ export type SidebarItem = {
      * `separator` is only a hairline across the row: no title, no fold.
      * `widget` is drawn as a live card the sidebar's `itemCard` gives, as tall
      * as the card is, in place of a row; in an `icons` section it is a tile.
+     * `split` is two entries joined into one row, `halves`, side by side.
      */
     kind:
         | "view"
@@ -182,8 +183,18 @@ export type SidebarItem = {
         | "action"
         | "section"
         | "separator"
-        | "widget";
+        | "widget"
+        | "split";
     label: string;
+    /**
+     * The two entries a `split` row joins, the leading one first. Each is drawn
+     * as half of the row with its own face and name, is selected, renamed and
+     * removed by its own ID, and is carried out of the row by dragging it; the
+     * divider between them carries the row whole.
+     */
+    halves?: readonly [SidebarItem, SidebarItem];
+    /** Which half of an open `split` the keyboard is in, by its ID. */
+    focusedHalfId?: string;
     /**
      * A window chord shown at the row's trailing edge at all times, for a row
      * that is itself a window command, such as Search or Create.
@@ -504,11 +515,14 @@ export type SidebarNumberShortcutTarget = {
  * guessing which list it belongs to, and guessing wrong silently drops the drop.
  */
 export interface SidebarReorder {
+    /** The row that moved, or the half of a `split` row carried out of it. */
     readonly id: string;
     readonly afterId: string | null;
     /** Set when the drag rearranged one row's children rather than the top level. */
     readonly parentId?: string;
 }
+/** The side of a split row an entry takes: half of the row, start or end. */
+export type SidebarSplitSide = "leading" | "trailing";
 /**
  * Which end of a row says that work is running in it.
  *
@@ -704,6 +718,13 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
      * section it landed in. A nested row still never leaves its parent.
      */
     itemDragAcrossSections?: boolean;
+    /**
+     * Lets a row held over the middle of another be joined with it, reported on
+     * release with the side of the row it takes. The gaps between rows still
+     * take it as a move. Headings, separators, `split` rows and the tiles of a
+     * grid are never joined onto. Read only with `itemDragAcrossSections`.
+     */
+    onItemSplit?: (id: string, ontoId: string, side: SidebarSplitSide) => void;
     /**
      * Invoked by a foldable row's disclosure control, with the row that was
      * folded or unfolded. Whether it is now open is the caller's to record and
@@ -1146,7 +1167,88 @@ interface SidebarDrag {
         readonly home?: SidebarDropSlot;
         /** Where the pointer took hold, in the body content's coordinates. */
         readonly startY: number;
+        /** Whether a grid of tiles may take the row; a split row is never a tile. */
+        readonly grids: boolean;
+        /** Set when the row may be joined onto another. */
+        readonly joins?: SidebarJoins;
+        /** The row the held one is joined onto if it is let go now. */
+        readonly split?: SidebarSplitTarget;
     };
+}
+
+/** What a carried row can be joined onto, measured as the rows rest, in the body content's coordinates. */
+interface SidebarJoins {
+    readonly rows: readonly SidebarJoinRow[];
+    /**
+     * Where the pointer has passed each peer of the held row, by unit: below
+     * `down` for one that stands after it, above `up` for one before it. Past
+     * the peer's middle either way, so a row stays put while it is aimed at.
+     */
+    readonly passes: readonly { readonly down: number; readonly up: number }[];
+    readonly heldTop: number;
+    readonly heldHeight: number;
+}
+
+/** One row another can be joined onto, where it rests. */
+interface SidebarJoinRow {
+    readonly id: string;
+    readonly top: number;
+    readonly bottom: number;
+    /** In the window's coordinates: the list never scrolls sideways. */
+    readonly left: number;
+    readonly right: number;
+}
+
+/** The row a carried one is joined onto when let go, and the side it takes. */
+interface SidebarSplitTarget {
+    readonly id: string;
+    readonly side: SidebarSplitSide;
+    readonly top: number;
+}
+
+/** How far into a row its middle begins, as a share of its height, and how far once it is aimed at. */
+const JOIN_EDGE = 0.25;
+const JOIN_EDGE_HELD = 0.1;
+/** How long a carried row rests over another's middle before the two join. */
+const JOIN_DWELL_MS = 160;
+
+/** Whether a row can stand in a split: an entry of its own, and not one already. */
+function itemJoins(item: SidebarItem | undefined): boolean {
+    return (
+        item !== undefined &&
+        (item.depth ?? 0) === 0 &&
+        item.reorderable !== false &&
+        item.kind !== "section" &&
+        item.kind !== "separator" &&
+        item.kind !== "split"
+    );
+}
+
+/** The row whose middle a point is over, `held` counting for more of itself than the others. */
+function joinRowAt(
+    rows: readonly SidebarJoinRow[],
+    x: number,
+    y: number,
+    held: string | undefined,
+): SidebarJoinRow | undefined {
+    return rows.find((row) => {
+        const edge = (row.bottom - row.top) * (row.id === held ? JOIN_EDGE_HELD : JOIN_EDGE);
+        return x >= row.left && x <= row.right && y >= row.top + edge && y <= row.bottom - edge;
+    });
+}
+
+/** The half of a row a point is over, which is the half a carried row takes. */
+function joinSideAt(row: SidebarJoinRow, x: number): SidebarSplitSide {
+    return x < (row.left + row.right) / 2 ? "leading" : "trailing";
+}
+
+/** The landing slot among its peers of a row the pointer has carried to `y`. */
+function joinPeerIndex(joins: SidebarJoins, from: number, y: number): number {
+    let to = from;
+    while (to < joins.passes.length - 1 && y > joins.passes[to + 1]!.down) to += 1;
+    if (to > from) return to;
+    while (to > 0 && y < joins.passes[to - 1]!.up) to -= 1;
+    return to;
 }
 
 /** One place a carried row can land: a section, the row it follows, and the line's y. */
@@ -1719,6 +1821,10 @@ interface SidebarRowHandlers {
     /** The pointer entered (`now` false) or pressed (`now` true) a row. */
     readonly intent: (id: string, now: boolean) => void;
     readonly intentCancel: () => void;
+    /** A half of the split row `rowId` is carried to a point of the window. */
+    readonly halfCarry: (rowId: string, id: string, clientX: number, clientY: number) => void;
+    /** The half was let go of: `commit` lands it where the carry last showed. */
+    readonly halfCarryEnd: (id: string, commit: boolean) => void;
     readonly keyDown: (key: string, event: ReactKeyboardEvent<HTMLElement>) => void;
     readonly node: (key: string, node: HTMLElement | null) => void;
     readonly pointerCancel: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -1732,6 +1838,216 @@ interface SidebarRowHandlers {
     readonly select: (id: string) => void;
 }
 
+/** What a half shows of its entry: its face, its name and what it is doing, and no more. */
+function halfOf(item: SidebarItem): SidebarItem {
+    const {
+        attention: _attention,
+        changeStats: _changeStats,
+        collapsed: _collapsed,
+        count: _count,
+        depth: _depth,
+        meta: _meta,
+        secondaryAction: _secondaryAction,
+        shortcut: _shortcut,
+        trailingWidth: _trailingWidth,
+        ...face
+    } = item;
+    // A widget is a card only where it has the whole row.
+    return item.kind === "widget"
+        ? { ...face, icon: item.icon ?? "widget", kind: "project" }
+        : face;
+}
+
+/** A half carried out of its row, by the pointer that holds it. */
+interface SidebarHalfDrag {
+    readonly id: string;
+    readonly pointerId: number;
+    readonly startX: number;
+    readonly startY: number;
+    readonly moved: boolean;
+    readonly dx: number;
+    readonly dy: number;
+}
+
+/**
+ * A `split` row: two entries in the width of one, each half a row of its own
+ * with a face and a name. A press on a half is that half's, to open it or
+ * carry it out; the divider between them carries the whole row.
+ */
+function SidebarSplitRow(props: {
+    readonly item: SidebarItem;
+    readonly rowId: string;
+    readonly active: boolean;
+    readonly dragging: boolean;
+    readonly grabbed: boolean;
+    readonly reorderable: boolean;
+    readonly shift?: number;
+    readonly handlers: SidebarRowHandlers;
+    readonly canAction: boolean;
+    readonly canRename: boolean;
+    readonly rename?: { readonly id: string; readonly initialValue: string };
+    /** Set while the arrows walk the list; the half that is its Tab stop, if one is. */
+    readonly tabStopId?: string;
+    readonly activityPlacement?: SidebarActivityPlacement;
+}) {
+    const { handlers, item } = props;
+    const halves = item.halves ?? [];
+    const [drag, dragSet] = useState<SidebarHalfDrag>();
+    const clickSpent = useRef(false);
+    const halfKey = (id: string) =>
+        `${props.rowId.slice(0, props.rowId.length - item.id.length)}${id}`;
+    const dragEnd = (event: ReactPointerEvent<HTMLElement>, commit: boolean): void => {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        if (drag.moved) {
+            // The release's click, if there is one, comes before any timer.
+            clickSpent.current = true;
+            window.setTimeout(() => {
+                clickSpent.current = false;
+            });
+            handlers.halfCarryEnd(drag.id, commit);
+        }
+        dragSet(undefined);
+    };
+    return (
+        <div
+            aria-label={item.label}
+            className="happy-sidebar__item happy-sidebar__split"
+            data-active={props.active ? "" : undefined}
+            data-carrying={drag?.moved ? "" : undefined}
+            data-dragging={props.dragging ? "" : undefined}
+            data-grabbed={props.grabbed ? "" : undefined}
+            data-happy-desktop-ui="sidebar-item"
+            data-item-id={item.id}
+            data-kind="split"
+            onContextMenu={(event) => handlers.contextMenu(item, event)}
+            onKeyDown={
+                props.reorderable ? (event) => handlers.keyDown(props.rowId, event) : undefined
+            }
+            onLostPointerCapture={props.reorderable ? handlers.pointerCancel : undefined}
+            onPointerCancel={props.reorderable ? handlers.pointerCancel : undefined}
+            onPointerDown={
+                props.reorderable ? (event) => handlers.pointerDown(props.rowId, event) : undefined
+            }
+            onPointerMove={props.reorderable ? handlers.pointerMove : undefined}
+            onPointerUp={
+                props.reorderable ? (event) => handlers.pointerUp(props.rowId, event) : undefined
+            }
+            ref={(node) => handlers.node(props.rowId, node)}
+            role="group"
+            style={props.shift ? { top: props.shift } : undefined}
+        >
+            {halves.map((half, index) => {
+                const key = halfKey(half.id);
+                const face = halfOf(half);
+                const carried = drag?.moved === true && drag.id === half.id;
+                return (
+                    <div
+                        className="happy-sidebar__split-half"
+                        data-carried={carried ? "" : undefined}
+                        data-happy-desktop-ui="sidebar-split-half"
+                        data-side={index === 0 ? "leading" : "trailing"}
+                        // Its own while it is pressed: the row under it is not carried.
+                        onLostPointerCapture={(event) => {
+                            event.stopPropagation();
+                            dragEnd(event, false);
+                        }}
+                        onPointerCancel={(event) => {
+                            event.stopPropagation();
+                            dragEnd(event, false);
+                        }}
+                        onPointerDown={(event) => {
+                            event.stopPropagation();
+                            if (
+                                !props.reorderable ||
+                                event.button !== 0 ||
+                                props.rename?.id === half.id
+                            )
+                                return;
+                            // Scripted PointerEvents have no browser-owned pointer to
+                            // capture. The face holds it, so a plain click is still its.
+                            if (event.isTrusted)
+                                (event.target as HTMLElement)
+                                    .closest<HTMLElement>(".happy-sidebar__item")
+                                    ?.setPointerCapture(event.pointerId);
+                            dragSet({
+                                id: half.id,
+                                pointerId: event.pointerId,
+                                startX: event.clientX,
+                                startY: event.clientY,
+                                moved: false,
+                                dx: 0,
+                                dy: 0,
+                            });
+                        }}
+                        onPointerMove={(event) => {
+                            if (!drag || drag.pointerId !== event.pointerId) return;
+                            event.stopPropagation();
+                            const dx = event.clientX - drag.startX;
+                            const dy = event.clientY - drag.startY;
+                            if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+                            handlers.halfCarry(item.id, half.id, event.clientX, event.clientY);
+                            dragSet({ ...drag, moved: true, dx, dy });
+                        }}
+                        onPointerUp={(event) => {
+                            event.stopPropagation();
+                            dragEnd(event, true);
+                        }}
+                        key={half.id}
+                        style={carried ? { left: drag.dx, top: drag.dy } : undefined}
+                    >
+                        <SidebarRow
+                            active={props.active && item.focusedHalfId === half.id}
+                            activityPlacement={props.activityPlacement}
+                            half
+                            item={face}
+                            onAction={
+                                props.canAction && half.action
+                                    ? () => handlers.action(key)
+                                    : undefined
+                            }
+                            onContextMenu={(_, event) => {
+                                event.stopPropagation();
+                                handlers.contextMenu(half, event);
+                            }}
+                            onIntent={(now) => handlers.intent(half.id, now)}
+                            onIntentCancel={handlers.intentCancel}
+                            onRenameRequest={
+                                props.canRename ? () => handlers.renameRequest(key) : undefined
+                            }
+                            onSelect={(id) => {
+                                if (clickSpent.current) {
+                                    clickSpent.current = false;
+                                    return;
+                                }
+                                handlers.select(id);
+                            }}
+                            rename={
+                                props.rename?.id === half.id
+                                    ? {
+                                          initialValue: props.rename.initialValue,
+                                          onCancel: handlers.renameCancel,
+                                          onSubmit: (name) => handlers.renameSubmit(key, name),
+                                      }
+                                    : undefined
+                            }
+                            {...(props.tabStopId === undefined
+                                ? {}
+                                : { tabStop: props.tabStopId === half.id })}
+                        />
+                    </div>
+                );
+            })}
+            {/* Laid over the seam between the halves, wider than its hairline,
+                so it can be taken hold of. */}
+            <span
+                aria-hidden="true"
+                className="happy-sidebar__split-divider"
+                data-happy-desktop-ui="sidebar-split-divider"
+            />
+        </div>
+    );
+}
+
 /** One section row, rendered again only when its own props change. */
 const SidebarListRow = memo(function SidebarListRow({
     handlers,
@@ -1741,11 +2057,14 @@ const SidebarListRow = memo(function SidebarListRow({
     canCollapse,
     canRename,
     canSecondaryAction,
+    halfId,
     ...rest
 }: {
     handlers: SidebarRowHandlers;
     /** The row key; see `rowKey`. */
     rowId: string;
+    /** For a `split` row: the half being renamed, and the one that is the list's Tab stop. */
+    halfId?: { readonly rename?: string; readonly tabStop?: string };
     /** Present while this row's name is being edited. */
     renameInitialValue?: string;
     canAction: boolean;
@@ -1772,7 +2091,29 @@ const SidebarListRow = memo(function SidebarListRow({
      * then draw again with their owner, as a live card must.
      */
     card?: (item: SidebarItem) => ReactNode;
+    /** See `SidebarRow.joining`. */
+    joining?: SidebarSplitSide;
 }) {
+    if (rest.item.kind === "split")
+        return (
+            <SidebarSplitRow
+                active={rest.active}
+                activityPlacement={rest.activityPlacement}
+                canAction={canAction}
+                canRename={canRename}
+                dragging={rest.dragging}
+                grabbed={rest.grabbed}
+                handlers={handlers}
+                item={rest.item}
+                reorderable={rest.reorderable}
+                rowId={rowId}
+                {...(halfId?.rename !== undefined && renameInitialValue !== undefined
+                    ? { rename: { id: halfId.rename, initialValue: renameInitialValue } }
+                    : {})}
+                {...(rest.shift === undefined ? {} : { shift: rest.shift })}
+                {...(rest.tabStop === undefined ? {} : { tabStopId: halfId?.tabStop ?? "" })}
+            />
+        );
     return (
         <SidebarRow
             {...rest}
@@ -1886,6 +2227,13 @@ function SidebarRow({
     menuExpanded?: boolean;
     /** The card a `widget` row is drawn as. */
     card?: (item: SidebarItem) => ReactNode;
+    /** Half of a `split` row, which is the row the list knows. */
+    half?: boolean;
+    /**
+     * A carried row is held over this one's middle and takes this side of it
+     * when it is let go: the row draws itself in the other half.
+     */
+    joining?: SidebarSplitSide;
 }) {
     const item = () => props.item;
     const renameFinished = useRef(false);
@@ -2212,6 +2560,7 @@ function SidebarRow({
                 aria-keyshortcuts={props.reorderable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                 aria-label={t().shell.widgetCard.open({ name: item().label })}
                 className="happy-sidebar__item happy-sidebar__widget"
+                data-joining={props.joining}
                 data-active={props.active ? "" : undefined}
                 data-dragging={props.dragging ? "" : undefined}
                 data-grabbed={props.grabbed ? "" : undefined}
@@ -2418,9 +2767,10 @@ function SidebarRow({
             data-fold-in-branch={props.onCollapseToggle && foldInBranch() ? "" : undefined}
             data-depth={depth() > 0 ? String(depth()) : undefined}
             data-item-id={item().id}
+            data-joining={props.joining}
             data-kind={item().kind}
             data-mentioned={mentioned() ? "" : undefined}
-            data-happy-desktop-ui="sidebar-item"
+            data-happy-desktop-ui={props.half ? "sidebar-split-face" : "sidebar-item"}
             data-lifecycle={lifecycle()}
             data-status={item().status}
             title={props.tooltip}
@@ -3106,6 +3456,7 @@ export function Sidebar(props: SidebarProps) {
         "itemFoldControls",
         "onItemReorder",
         "itemDragAcrossSections",
+        "onItemSplit",
         "onInteractionChange",
         "onDragChange",
         "interactionEnabled",
@@ -3135,7 +3486,7 @@ export function Sidebar(props: SidebarProps) {
     const walkable = (root: HTMLElement): HTMLElement[] =>
         [
             ...root.querySelectorAll<HTMLElement>(
-                '[data-happy-desktop-ui="sidebar-item"]:not([data-kind="separator"], [data-kind="widget"])',
+                '[data-happy-desktop-ui="sidebar-item"]:not([data-kind="separator"], [data-kind="widget"], [data-kind="split"]), [data-happy-desktop-ui="sidebar-split-face"]',
             ),
         ].filter((node) => !node.hasAttribute("data-renaming"));
     const keyboardWalk = (event: ReactKeyboardEvent<HTMLElement>): void => {
@@ -3365,9 +3716,21 @@ export function Sidebar(props: SidebarProps) {
     const dragPointer = useRef({ clientX: 0, clientY: 0, scrollTop: 0 });
     const intentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const [dragPaint, setDragPaint] = useState<{ listId: SidebarListId; drag: SidebarDrag }>();
+    // The row the pointer rests over the middle of, until it has long enough to
+    // join, and the one it has.
+    const joinWait = useRef<{ readonly id: string; readonly timer: number }>(undefined);
+    const joinHeld = useRef<string>(undefined);
+    const joinWaitClear = (): void => {
+        if (joinWait.current) window.clearTimeout(joinWait.current.timer);
+        joinWait.current = undefined;
+    };
     const dragSet = (next: { listId: SidebarListId; drag: SidebarDrag } | undefined): void => {
         if ((dragRef.current !== undefined) !== (next !== undefined))
             local.onDragChange?.(next !== undefined);
+        if (next === undefined) {
+            joinWaitClear();
+            joinHeld.current = undefined;
+        }
         dragRef.current = next;
         setDragPaint(next);
     };
@@ -3460,8 +3823,14 @@ export function Sidebar(props: SidebarProps) {
         if (!current?.drag.across) return dragOf(listId);
         const { across, ...drag } = current.drag;
         const target = drag.moved ? across.target : undefined;
-        if (!target || target.sectionId === current.listId)
-            return listId === current.listId ? drag : undefined;
+        if (!target || target.sectionId === current.listId) {
+            if (listId !== current.listId) return undefined;
+            // Joined onto a row, the lift is that row's own height: what the
+            // held one carries with it goes into the split and is not drawn.
+            return across.split && across.joins && drag.surface
+                ? { ...drag, surface: { ...drag.surface, height: across.joins.heldHeight } }
+                : drag;
+        }
         if (listId !== target.sectionId) return undefined;
         const index = items.findIndex((item) => item.id === drag.peers[drag.from]);
         if (index < 0) return undefined;
@@ -3620,7 +3989,9 @@ export function Sidebar(props: SidebarProps) {
         ? sidebarSearchResults(
               [
                   ...(local.actions ? [local.actions] : []),
-                  ...stableSections.map((section) => section.items),
+                  ...stableSections.map((section) =>
+                      section.items.flatMap((item) => item.halves ?? [item]),
+                  ),
                   ...(local.searchField.extraItems ? [local.searchField.extraItems] : []),
               ],
               searchQuery,
@@ -3923,6 +4294,7 @@ export function Sidebar(props: SidebarProps) {
         listId: string,
         heldId: string,
         pointerY: number,
+        grids = true,
     ): NonNullable<SidebarDrag["across"]> | undefined => {
         const content = row.closest<HTMLElement>('[data-happy-desktop-ui="sidebar-body-content"]');
         if (!content) return undefined;
@@ -3994,7 +4366,29 @@ export function Sidebar(props: SidebarProps) {
                         : undefined;
             if (end !== undefined) slots.push({ sectionId: section.id, afterId, y: end });
         }
-        return { slots, ...(home ? { home } : {}), startY: pointerY - origin };
+        return { slots, ...(home ? { home } : {}), startY: pointerY - origin, grids };
+    };
+
+    /** Every row on screen another may be joined onto, as they stand now. */
+    const joinRowsOf = (heldIds: readonly string[]): readonly SidebarJoinRow[] => {
+        const content = previewRoot.current;
+        if (!content || !local.onItemSplit) return [];
+        const origin = content.getBoundingClientRect().top;
+        const items = new Map(
+            local.sections
+                .filter((section) => section.acceptsDrops !== false && !sectionIsGrid(section))
+                .flatMap((section) => section.items.map((item) => [item.id, item] as const)),
+        );
+        return [
+            ...content.querySelectorAll<HTMLElement>(
+                '[data-happy-desktop-ui="sidebar-tree"] > [data-happy-desktop-ui="sidebar-item"]',
+            ),
+        ].flatMap((node): SidebarJoinRow[] => {
+            const id = node.dataset.itemId ?? "";
+            if (heldIds.includes(id) || !itemJoins(items.get(id))) return [];
+            const { top, bottom, left, right } = node.getBoundingClientRect();
+            return [{ id, top: top - origin, bottom: bottom - origin, left, right }];
+        });
     };
 
     /**
@@ -4053,8 +4447,37 @@ export function Sidebar(props: SidebarProps) {
     };
 
     // A pinned tile carried out of its grid lands between rows, as a carried
-    // row does: the line says where, and nothing moves until the drop.
-    const [tileDrop, tileDropSet] = useState<SidebarDropSlot>();
+    // row does: the line says where, and nothing moves until the drop. A half
+    // carried out of its split row lands the same way. Either is joined onto
+    // the row whose middle it is held over.
+    const [tileDrop, tileDropSet] = useState<
+        SidebarDropSlot & { readonly split?: SidebarSplitTarget }
+    >();
+    const carryLand = (
+        id: string,
+        next: (SidebarDropSlot & { readonly split?: SidebarSplitTarget }) | undefined,
+    ): void => {
+        if (
+            next?.sectionId === tileDrop?.sectionId &&
+            next?.afterId === tileDrop?.afterId &&
+            next?.split?.id === tileDrop?.split?.id &&
+            next?.split?.side === tileDrop?.split?.side
+        )
+            return;
+        if (next) haptic("selection");
+        tileDropSet(next);
+    };
+    /** The row a point of the window is over the middle of, as a place to join `id` onto. */
+    const carrySplitAt = (
+        heldIds: readonly string[],
+        clientX: number,
+        clientY: number,
+    ): SidebarSplitTarget | undefined => {
+        const origin = previewRoot.current?.getBoundingClientRect().top;
+        if (origin === undefined) return undefined;
+        const row = joinRowAt(joinRowsOf(heldIds), clientX, clientY - origin, tileDrop?.split?.id);
+        return row && { id: row.id, side: joinSideAt(row, clientX), top: row.top };
+    };
     const tileCarry = (id: string, clientX: number, clientY: number): boolean => {
         const grid = previewRoot.current?.querySelector<HTMLElement>(
             `[data-happy-desktop-ui="sidebar-icon-grid"]:has([data-item-id="${CSS.escape(id)}"])`,
@@ -4071,6 +4494,7 @@ export function Sidebar(props: SidebarProps) {
         );
         const across =
             grid && !inside && source ? dropSlotsOf(grid, source.id, id, clientY) : undefined;
+        const split = across ? carrySplitAt([id], clientX, clientY) : undefined;
         const target = across
             ? dropSlotNearest(
                   across.slots.filter(
@@ -4082,15 +4506,78 @@ export function Sidebar(props: SidebarProps) {
                   across.startY,
               )
             : undefined;
-        if (target?.sectionId !== tileDrop?.sectionId || target?.afterId !== tileDrop?.afterId) {
-            if (target) haptic("selection");
-            tileDropSet(target);
-        }
+        carryLand(id, target && { ...target, ...(split ? { split } : {}) });
         return target !== undefined;
     };
+    /**
+     * Where rows that come into being with the next arrangement glide from, by
+     * their own ID: what a split row was joined from, or came apart into.
+     */
+    const restSeeds = useRef<ReadonlyMap<string, number>>(undefined);
+    // Where every row last stood at rest, and the arrangement that was.
+    const restTops = useRef<Map<string, number> | undefined>(undefined);
+    const restArrangement = useRef<string | undefined>(undefined);
+    // Rows whose offset transition a join took away until they are measured.
+    const restTransitionless = useRef<readonly HTMLElement[]>([]);
+    const contentTopOf = (node: Element | null | undefined): number | undefined => {
+        const origin = previewRoot.current?.getBoundingClientRect().top;
+        return node && origin !== undefined ? node.getBoundingClientRect().top - origin : undefined;
+    };
     const tileCarryEnd = (id: string, commit: boolean): void => {
-        if (commit && tileDrop)
+        if (commit && tileDrop?.split) {
+            restSeeds.current = new Map([[tileDrop.split.id, tileDrop.split.top]]);
+            haptic("impact");
+            local.onItemSplit?.(id, tileDrop.split.id, tileDrop.split.side);
+        } else if (commit && tileDrop)
             local.onItemReorder?.(tileDrop.sectionId, { id, afterId: tileDrop.afterId });
+        tileDropSet(undefined);
+    };
+    const halfCarry = (splitId: string, id: string, clientX: number, clientY: number): void => {
+        const row = previewRoot.current?.querySelector<HTMLElement>(
+            `[data-kind="split"][data-item-id="${CSS.escape(splitId)}"]`,
+        );
+        const source = local.sections.find((section) =>
+            section.items.some((item) => item.id === splitId),
+        );
+        const bounds = row?.getBoundingClientRect();
+        // Over its own row it is still where it was.
+        if (!row || !source || !bounds || (clientY >= bounds.top && clientY <= bounds.bottom)) {
+            carryLand(id, undefined);
+            return;
+        }
+        const across = dropSlotsOf(row, source.id, id, clientY);
+        const target = across && dropSlotNearest(across.slots, across.startY);
+        const split = carrySplitAt([id], clientX, clientY);
+        carryLand(id, target && { ...target, ...(split ? { split } : {}) });
+    };
+    const halfCarryEnd = (id: string, commit: boolean): void => {
+        if (commit && tileDrop) {
+            const row = previewRoot.current?.querySelector<HTMLElement>(
+                `[data-kind="split"]:has([data-item-id="${CSS.escape(id)}"])`,
+            );
+            const faces = [
+                ...(row?.querySelectorAll<HTMLElement>(
+                    '[data-happy-desktop-ui="sidebar-split-face"]',
+                ) ?? []),
+            ];
+            // The half glides on from where it was let go, and the one left
+            // stands where the two did.
+            restSeeds.current = new Map([
+                ...faces.flatMap((face) => {
+                    const top = face.dataset.itemId === id ? contentTopOf(face) : contentTopOf(row);
+                    // Joined onto another row, it goes on as half of that one.
+                    return face.dataset.itemId !== undefined &&
+                        top !== undefined &&
+                        !(tileDrop.split && face.dataset.itemId === id)
+                        ? [[face.dataset.itemId, top] as const]
+                        : [];
+                }),
+                ...(tileDrop.split ? [[tileDrop.split.id, tileDrop.split.top] as const] : []),
+            ]);
+            haptic("impact");
+            if (tileDrop.split) local.onItemSplit?.(id, tileDrop.split.id, tileDrop.split.side);
+            else local.onItemReorder?.(tileDrop.sectionId, { id, afterId: tileDrop.afterId });
+        }
         tileDropSet(undefined);
     };
 
@@ -4142,7 +4629,35 @@ export function Sidebar(props: SidebarProps) {
         );
         const across =
             local.itemDragAcrossSections && listId !== ACTIONS_LIST && parentId === undefined
-                ? dropSlotsOf(event.currentTarget, listId, items[rowIndex]!.id, event.clientY)
+                ? dropSlotsOf(
+                      event.currentTarget,
+                      listId,
+                      items[rowIndex]!.id,
+                      event.clientY,
+                      items[rowIndex]!.kind !== "split",
+                  )
+                : undefined;
+        const contentTop = previewRoot.current?.getBoundingClientRect().top ?? 0;
+        const heldRow = bounds[blocks[blockIndex]?.[0] ?? -1];
+        const joins: SidebarJoins | undefined =
+            across && heldRow && local.onItemSplit && itemJoins(items[rowIndex])
+                ? {
+                      rows: joinRowsOf([items[rowIndex]!.id]),
+                      passes: blocks.map((block, index) => {
+                          const row = bounds[block[0]!]!;
+                          const middle = (top(index) + bottom(block)) / 2 - contentTop;
+                          if (!itemJoins(items[block[0]!])) return { down: middle, up: middle };
+                          return {
+                              down: Math.max(
+                                  middle,
+                                  row.bottom - row.height * JOIN_EDGE - contentTop,
+                              ),
+                              up: row.top + row.height * JOIN_EDGE - contentTop,
+                          };
+                      }),
+                      heldTop: heldRow.top - contentTop,
+                      heldHeight: heldRow.height,
+                  }
                 : undefined;
         previewHeldTops.current.clear();
         gridAimed.current = undefined;
@@ -4176,7 +4691,7 @@ export function Sidebar(props: SidebarProps) {
         dragSet({
             listId,
             drag: {
-                ...(across ? { across } : {}),
+                ...(across ? { across: { ...across, ...(joins ? { joins } : {}) } } : {}),
                 deltaY: 0,
                 from: blockIndex,
                 heights,
@@ -4244,32 +4759,78 @@ export function Sidebar(props: SidebarProps) {
         const pointerDeltaY = dragTravel(current.drag);
         const across = current.drag.across;
         if (across) {
+            const joins = across.joins;
+            const pointerY = across.startY + pointerDeltaY;
+            // Resting over another row's middle joins the two; until it has
+            // rested there, that row stays where it is.
+            const aimed =
+                joins &&
+                joinRowAt(joins.rows, dragPointer.current.clientX, pointerY, joinHeld.current);
+            if (joinHeld.current !== undefined && joinHeld.current !== aimed?.id)
+                joinHeld.current = undefined;
+            if (joinWait.current && joinWait.current.id !== aimed?.id) joinWaitClear();
+            if (aimed && joinHeld.current === undefined && !joinWait.current)
+                joinWait.current = {
+                    id: aimed.id,
+                    timer: window.setTimeout(() => {
+                        joinWait.current = undefined;
+                        if (!dragRef.current) return;
+                        joinHeld.current = aimed.id;
+                        rowLatest.current?.dragFollow(dragRef.current);
+                    }, JOIN_DWELL_MS),
+                };
+            const split: SidebarSplitTarget | undefined =
+                aimed && joinHeld.current === aimed.id
+                    ? {
+                          id: aimed.id,
+                          side: joinSideAt(aimed, dragPointer.current.clientX),
+                          top: aimed.top,
+                      }
+                    : undefined;
             // The row follows the hand wherever it goes; the line says where it lands.
-            let target =
-                gridTargetAt(
-                    current.drag.peers[current.drag.from]!,
-                    dragPointer.current.clientX,
-                    dragPointer.current.clientY,
-                ) ??
-                dropSlotNearest(
-                    [...across.slots, ...(across.home ? [across.home] : [])],
-                    across.startY + pointerDeltaY,
-                );
-            let to = current.drag.to;
-            if (target?.sectionId === current.listId) {
-                to = dragTargetIndex(
-                    current.drag,
-                    dragDeltaWithinPeers(current.drag, pointerDeltaY),
-                );
+            let target = split
+                ? across.home
+                : aimed && across.target
+                  ? across.target
+                  : ((across.grids
+                        ? gridTargetAt(
+                              current.drag.peers[current.drag.from]!,
+                              dragPointer.current.clientX,
+                              dragPointer.current.clientY,
+                          )
+                        : undefined) ??
+                    dropSlotNearest(
+                        [...across.slots, ...(across.home ? [across.home] : [])],
+                        pointerY,
+                    ));
+            let to = split ? current.drag.from : current.drag.to;
+            if (!split && target?.sectionId === current.listId) {
+                to = joins
+                    ? joinPeerIndex(joins, current.drag.from, pointerY)
+                    : dragTargetIndex(
+                          current.drag,
+                          dragDeltaWithinPeers(current.drag, pointerDeltaY),
+                      );
                 const remaining = current.drag.peers.filter(
                     (_, index) => index !== current.drag.from,
                 );
                 target = { ...target, afterId: to === 0 ? null : (remaining[to - 1] ?? null) };
             }
+            // Joined, it stands in the row it is joined onto rather than under the hand.
+            const deltaY = split && joins ? split.top - joins.heldTop : pointerDeltaY;
+            const rejoined = split?.id !== across.split?.id || split?.side !== across.split?.side;
             const retargeted =
                 target?.sectionId !== across.target?.sectionId ||
                 target?.afterId !== across.target?.afterId;
-            if (current.drag.moved && !retargeted && pointerDeltaY === current.drag.deltaY) return;
+            if (
+                current.drag.moved &&
+                !retargeted &&
+                !rejoined &&
+                deltaY === current.drag.deltaY &&
+                to === current.drag.to
+            )
+                return;
+            if (rejoined && split) haptic("selection");
             if (retargeted) {
                 haptic("selection");
                 if (
@@ -4282,8 +4843,8 @@ export function Sidebar(props: SidebarProps) {
                 ...current,
                 drag: {
                     ...current.drag,
-                    across: { ...across, ...(target ? { target } : {}) },
-                    deltaY: pointerDeltaY,
+                    across: { ...across, ...(target ? { target } : {}), split },
+                    deltaY,
                     moved: true,
                     to,
                 },
@@ -4421,6 +4982,27 @@ export function Sidebar(props: SidebarProps) {
             dragClick.current = false;
         });
         const movedId = drag.peers[drag.from];
+        if (drag.across?.split && movedId !== undefined) {
+            const { id, side, top } = drag.across.split;
+            // Every row goes on from where it stands, and the split row from
+            // the row it was joined onto, which it takes the place of.
+            const nodes = previewNodes();
+            restTops.current = new Map(
+                nodes.flatMap(([key, node]) => {
+                    const at = contentTopOf(node);
+                    return at === undefined || key === `row:${movedId}` ? [] : [[key, at]];
+                }),
+            );
+            restSeeds.current = new Map([[id, top]]);
+            // Its offset goes in the commit that rearranges it, not over time.
+            for (const [, node] of nodes) node.style.transition = "none";
+            void nodes[0]?.[1].getBoundingClientRect();
+            restTransitionless.current = nodes.map(([, node]) => node);
+            dragSet(undefined);
+            haptic("impact");
+            local.onItemSplit?.(movedId, id, side);
+            return;
+        }
         if (drag.across?.target && drag.across.target.sectionId !== current.listId) {
             const target = drag.across.target;
             if (movedId === undefined) {
@@ -4748,8 +5330,6 @@ export function Sidebar(props: SidebarProps) {
      * while they last, and the resting positions are read afresh after them.
      */
     const arrangement = arrangementOf(stableSections, local.actions ?? []);
-    const restTops = useRef<Map<string, number> | undefined>(undefined);
-    const restArrangement = useRef<string | undefined>(undefined);
     // eslint-disable-next-line happy-react/no-layout-effect -- a row's glide starts from where the previous layout put it and must be applied before the new one is painted, which only measured geometry can give
     useLayoutEffect(() => {
         const root = previewRoot.current;
@@ -4766,6 +5346,22 @@ export function Sidebar(props: SidebarProps) {
             return;
         }
         const nodes = previewNodes();
+        for (const node of restTransitionless.current) node.style.transition = "";
+        restTransitionless.current = [];
+        const seeds = restArrangement.current !== arrangement ? restSeeds.current : undefined;
+        if (seeds) restSeeds.current = undefined;
+        /** Where a row not on screen before begins, when the last drop says. */
+        const seedOf = (node: HTMLElement): number | undefined => {
+            if (!seeds) return undefined;
+            const id = node.dataset.itemId;
+            if (id !== undefined && seeds.has(id)) return seeds.get(id);
+            if (node.dataset.kind !== "split") return undefined;
+            for (const half of node.querySelectorAll<HTMLElement>("[data-item-id]")) {
+                const top = seeds.get(half.dataset.itemId ?? "");
+                if (top !== undefined) return top;
+            }
+            return undefined;
+        };
         const previous =
             restArrangement.current !== arrangement && !reducedMotion()
                 ? restTops.current
@@ -4814,7 +5410,7 @@ export function Sidebar(props: SidebarProps) {
         const glides: [HTMLElement, number][] = [];
         for (const [index, [id, node]] of nodes.entries()) {
             const top = node.getBoundingClientRect().top - rootTop;
-            const from = previous?.get(id);
+            const from = previous ? (previous.get(id) ?? seedOf(node)) : undefined;
             if (from === undefined) {
                 tops.set(id, top - offsets[index]!);
                 continue;
@@ -4922,6 +5518,9 @@ export function Sidebar(props: SidebarProps) {
         readonly act: typeof rowAct;
         readonly dragCancel: typeof dragCancel;
         readonly dragEnd: typeof dragEnd;
+        readonly dragFollow: typeof dragFollow;
+        readonly halfCarry: typeof halfCarry;
+        readonly halfCarryEnd: typeof halfCarryEnd;
         readonly dragMove: typeof dragMove;
         readonly dragStart: typeof dragStart;
         readonly moveByKey: typeof moveByKey;
@@ -4935,8 +5534,11 @@ export function Sidebar(props: SidebarProps) {
             act: rowAct,
             dragCancel,
             dragEnd,
+            dragFollow,
             dragMove,
             dragStart,
+            halfCarry,
+            halfCarryEnd,
             local,
             moveByKey,
             openItemMenu,
@@ -4967,6 +5569,9 @@ export function Sidebar(props: SidebarProps) {
                 else intentTimer.current = setTimeout(report, ROW_INTENT_DWELL_MS);
             },
             intentCancel: () => clearTimeout(intentTimer.current),
+            halfCarry: (rowId, id, clientX, clientY) =>
+                latest().halfCarry(rowId, id, clientX, clientY),
+            halfCarryEnd: (id, commit) => latest().halfCarryEnd(id, commit),
             keyDown: (key, event) =>
                 void latest().act(key, ({ index, items, listId }) =>
                     latest().moveByKey(event, listId, items, index),
@@ -5013,9 +5618,15 @@ export function Sidebar(props: SidebarProps) {
                   : sectionRows(section, local.activeItemId)
                         .map((row) => row.item)
                         .filter((item) => item.kind !== "separator")
-                        .map((item) => item.id),
+                        .flatMap((item) => (item.halves ?? [item]).map((entry) => entry.id)),
           )
         : [];
+    // The open row the walk begins at: a split's is the half the keyboard is in.
+    const activeWalkId =
+        sections
+            .flatMap((section) => section.items)
+            .find((item) => item.kind === "split" && item.id === local.activeItemId)
+            ?.focusedHalfId ?? local.activeItemId;
     // The corner badges are placed in whole device pixels; see sidebar.css.
     const devicePixel = 1 / useDevicePixelRatio();
     const tabStop =
@@ -5023,8 +5634,8 @@ export function Sidebar(props: SidebarProps) {
         tabStopFocus.activeItemId === local.activeItemId &&
         walkedIds.includes(tabStopFocus.id)
             ? tabStopFocus.id
-            : walkedIds.includes(local.activeItemId)
-              ? local.activeItemId
+            : walkedIds.includes(activeWalkId)
+              ? activeWalkId
               : walkedIds[0];
     const sidebar = (
         <nav
@@ -5225,8 +5836,9 @@ export function Sidebar(props: SidebarProps) {
                                   const id = event.target.getAttribute("data-item-id");
                                   if (
                                       id !== null &&
-                                      event.target.getAttribute("data-happy-desktop-ui") ===
-                                          "sidebar-item"
+                                      ["sidebar-item", "sidebar-split-face"].includes(
+                                          event.target.getAttribute("data-happy-desktop-ui") ?? "",
+                                      )
                                   )
                                       tabStopFocusSet({ id, activeItemId: local.activeItemId });
                               }
@@ -5250,7 +5862,7 @@ export function Sidebar(props: SidebarProps) {
                         if (event.target === event.currentTarget) dragCancel(event);
                     }}
                 >
-                    {tileDrop ? (
+                    {tileDrop && !tileDrop.split ? (
                         <span
                             aria-hidden="true"
                             className="happy-sidebar__drop-line"
@@ -5557,11 +6169,17 @@ export function Sidebar(props: SidebarProps) {
                             const surfaceLift =
                                 sectionLift !== undefined ||
                                 (dropped?.carried === true && dropped.listId === section.id);
+                            // The row a carried one is joined onto if it is let go now,
+                            // and the side it takes.
+                            const joining = dragPaint?.drag.moved
+                                ? dragPaint.drag.across?.split
+                                : tileDrop?.split;
                             const carriedItemIds =
                                 sectionDrag?.moved === true
-                                    ? sectionDrag.units[sectionDrag.from]!.map(
-                                          (index) => shownItems[index]!.id,
-                                      )
+                                    ? sectionDrag.units[sectionDrag.from]!.slice(
+                                          0,
+                                          joining ? 1 : undefined,
+                                      ).map((index) => shownItems[index]!.id)
                                     : dropped?.carried === true && dropped.listId === section.id
                                       ? dropped.itemIds
                                       : [];
@@ -5918,6 +6536,9 @@ export function Sidebar(props: SidebarProps) {
                                         <div
                                             className="happy-sidebar__tree"
                                             data-connector-dragging={surfaceLift ? "" : undefined}
+                                            data-joining={
+                                                sectionDrag?.moved ? joining?.side : undefined
+                                            }
                                             data-happy-desktop-ui="sidebar-tree"
                                         >
                                             {sectionLift ? (
@@ -5975,19 +6596,48 @@ export function Sidebar(props: SidebarProps) {
                                                     items: shownItems,
                                                     listId: section.id,
                                                 });
+                                                for (const half of item.halves ?? [])
+                                                    rowTargets.set(rowKey(section.id, half.id), {
+                                                        index,
+                                                        item: half,
+                                                        items: shownItems,
+                                                        listId: section.id,
+                                                    });
+                                                const renamed =
+                                                    renaming !== undefined &&
+                                                    [item, ...(item.halves ?? [])].some(
+                                                        (entry) => entry.id === renaming.id,
+                                                    );
                                                 const held = dragging && unitIndex === drag.from;
                                                 return (
                                                     <SidebarListRow
                                                         handlers={rowHandlers}
                                                         rowId={key}
                                                         renameInitialValue={
-                                                            renaming?.id === item.id
-                                                                ? renaming.initialValue
+                                                            renamed
+                                                                ? renaming?.initialValue
                                                                 : undefined
                                                         }
+                                                        {...(item.kind === "split" &&
+                                                        (renamed || local.keyboardNavigation)
+                                                            ? {
+                                                                  halfId: {
+                                                                      ...(renamed
+                                                                          ? { rename: renaming!.id }
+                                                                          : {}),
+                                                                      ...(tabStop === undefined
+                                                                          ? {}
+                                                                          : { tabStop }),
+                                                                  },
+                                                              }
+                                                            : {})}
+                                                        {...(joining?.id === item.id
+                                                            ? { joining: joining.side }
+                                                            : {})}
                                                         canAction={
                                                             local.onItemAction !== undefined &&
-                                                            item.action !== undefined
+                                                            (item.action !== undefined ||
+                                                                item.halves !== undefined)
                                                         }
                                                         canCollapse={
                                                             local.onItemCollapseToggle !==

@@ -1,5 +1,6 @@
 import { t } from "happy-desktop-i18n";
 import {
+    RouterProvider,
     createRootRouteWithContext,
     createRoute,
     createRouter,
@@ -16,6 +17,11 @@ import {
 } from "@tanstack/react-router";
 import { happyAgentHistoryCreate, type HappyAgentRouterHistory } from "./happyAgentHistory";
 import { happyAgentRoutePathParse, type HappyAgentRoute } from "./happyAgentRoute";
+import {
+    happyAgentBesideCreate,
+    type HappyAgentBeside,
+    type HappyAgentBesidePane,
+} from "./happyAgentBeside";
 import { useSyncExternalStore } from "react";
 import { HappyAgentOnboardingBoundary } from "../components/HappyAgentOnboardingBoundary";
 import {
@@ -124,6 +130,9 @@ import type { AppSidebarAnnouncementStore } from "../sidebarAnnouncement";
 export interface HappyAgentRouterContext {
     /** The cloud web app's session at the edge, present only in that build. */
     readonly cloudWebSession?: AppCloudWebSession;
+
+    /** This router fills the pane beside the window's own, so its view draws the content alone. */
+    readonly beside?: boolean;
 
     /** A remote daemon uses its own setup inside this connection's router. */
     readonly connectionOnboarding?: boolean;
@@ -1115,10 +1124,22 @@ function HappyAgentWorkspaceLayout() {
     const router = useRouter();
     // Where Back and Forward can go in this window's own stack, as `back|forward`
     // so the snapshot is a stable value between moves.
+    // While a split shows they are the focused pane's, which falls back to the
+    // window's once it has nowhere behind it.
+    const beside = happyAgentRouterBeside(router);
+    const stepsRead = () => historySteps(happyAgentRouterStepping(router, "back").history);
+    const stepsAheadRead = () => historySteps(happyAgentRouterStepping(router, "forward").history);
     const steps = useSyncExternalStore(
-        router.history.subscribe,
-        () => historySteps(router.history),
-        () => historySteps(router.history),
+        (listener) => {
+            const windowStop = router.history.subscribe(listener);
+            const besideStop = beside.stepsSubscribe(listener);
+            return () => {
+                windowStop();
+                besideStop();
+            };
+        },
+        () => `${stepsRead().slice(0, 1)}|${stepsAheadRead().slice(-1)}`,
+        () => `${stepsRead().slice(0, 1)}|${stepsAheadRead().slice(-1)}`,
     );
     // `strict: false` because a Happy Agent's list carries only `happyAgentId`, and a group
     // carries no `chatId`.
@@ -1165,9 +1186,23 @@ function HappyAgentWorkspaceLayout() {
             navigationHistory={{
                 canGoBack: steps.startsWith("1"),
                 canGoForward: steps.endsWith("1"),
-                onBack: () => router.history.back(),
-                onForward: () => router.history.forward(),
+                onBack: () => happyAgentRouterStepping(router, "back").history.back(),
+                onForward: () => happyAgentRouterStepping(router, "forward").history.forward(),
             }}
+            {...(context.beside
+                ? { pane: "beside" as const }
+                : {
+                      beside: {
+                          focus: beside.focus,
+                          adopt: beside.adopt,
+                          paneOf: (happyAgentId, item) => {
+                              const pane = beside.paneOf(context.happyAgents, happyAgentId, item);
+                              return pane ? (
+                                  <HappyAgentBesideView context={context} key={item} pane={pane} />
+                              ) : undefined;
+                          },
+                      },
+                  })}
             workspacePlace={router.history.workspacePlace}
             appearance={context.appearance}
             browserContent={context.browserContent}
@@ -1510,6 +1545,21 @@ function HappyAgentWorkspaceLayout() {
     );
 }
 
+/** The pane beside the window's own: the window's own view, under the pane's router and workspace. */
+function HappyAgentBesideView(props: {
+    readonly context: HappyAgentRouterContext;
+    readonly pane: HappyAgentBesidePane;
+}) {
+    const { pane } = props;
+    const router = useSyncExternalStore(pane.subscribe, pane.get, pane.get);
+    return (
+        <RouterProvider
+            context={{ ...props.context, beside: true, happyAgents: pane.happyAgents }}
+            router={router}
+        />
+    );
+}
+
 /** Where Settings › Compute opens one computer's system monitor. */
 function settingsComputerMonitorTo(computerId: string) {
     return { params: { computerId }, to: "/settings/compute/$computerId/monitor" } as const;
@@ -1632,6 +1682,67 @@ export function happyAgentRouterCreate(history: HappyAgentRouterHistory = defaul
         scrollToTopSelectors: [],
         defaultErrorComponent: HappyAgentRouteError,
     });
+}
+
+/** The two panes of each window's router, made when first asked for. */
+const besides = new WeakMap<HappyAgentRouter, HappyAgentBeside>();
+
+function happyAgentRouterBeside(router: HappyAgentRouter): HappyAgentBeside {
+    let beside = besides.get(router);
+    if (beside === undefined) {
+        beside = happyAgentBesideCreate(router, {
+            routerCreate: happyAgentRouterCreate,
+            outputApply(pane, happyAgentId, event) {
+                switch (event.type) {
+                    case "conversationOpenRequested":
+                        void happyAgentRouterConversationOpen(pane, happyAgentId, event.location);
+                        return;
+                    case "groupOpenRequested":
+                        happyAgentRouterGroupOpen(pane, happyAgentId, event.groupId);
+                        return;
+                    case "groupCloseRequested":
+                    case "groupRemoved":
+                        happyAgentRouterGroupForget(pane, happyAgentId, event.groupId);
+                        return;
+                    case "subtasksRemoved":
+                        happyAgentRouterSubtasksForget(
+                            pane,
+                            happyAgentId,
+                            event.removed,
+                            event.open,
+                        );
+                        return;
+                    default:
+                        return;
+                }
+            },
+        });
+        besides.set(router, beside);
+    }
+    return beside;
+}
+
+/**
+ * The router of the pane with focus. While a split shows that may be the one
+ * beside the window's own, and a link opened from outside a page, or a step
+ * back, is that pane's; otherwise it is the window's own router.
+ */
+export function happyAgentRouterFocused(router: HappyAgentRouter): HappyAgentRouter {
+    return happyAgentRouterBeside(router).routerFocused();
+}
+
+/**
+ * The router a step back or forward moves: the focused pane's while it has a
+ * place that way, or else the window's own.
+ */
+export function happyAgentRouterStepping(
+    router: HappyAgentRouter,
+    direction: "back" | "forward",
+): HappyAgentRouter {
+    const focused = happyAgentRouterFocused(router);
+    return historySteps(focused.history).at(direction === "back" ? 0 : -1) === "1"
+        ? focused
+        : router;
 }
 
 /**

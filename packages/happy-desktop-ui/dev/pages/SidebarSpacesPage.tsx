@@ -249,6 +249,135 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
     );
 }
 
+const splitChecklist: SidebarItem = {
+    id: "split-checklist",
+    kind: "project",
+    label: "Release checklist",
+    placeholderSeed: "tp",
+};
+const splitAnna: SidebarItem = {
+    id: "split-anna",
+    kind: "project",
+    label: "Anna",
+    initials: "A",
+    unread: true,
+};
+const splitBuild: SidebarItem = {
+    id: "split-build",
+    kind: "project",
+    label: "Ship the sidebar spaces",
+    placeholderSeed: "t1",
+    status: "working",
+};
+const splitDashboard: SidebarItem = {
+    id: "split-dashboard",
+    kind: "project",
+    label: "Launch dashboard",
+    icon: "space",
+    tint: "indigo",
+};
+const splitRest: readonly SidebarItem[] = [
+    { id: "split-login", kind: "project", label: "Fix flaky login test", placeholderSeed: "t2" },
+    { id: "split-random", kind: "project", label: "random", icon: "hash" },
+    { id: "split-notes", kind: "project", label: "Release notes draft", placeholderSeed: "t3" },
+];
+
+/** Two entries as one row, named by the two it joins so either order is the same row. */
+function splitOf(leading: SidebarItem, trailing: SidebarItem): SidebarItem {
+    return {
+        id: `split:${[leading.id, trailing.id].sort().join("+")}`,
+        kind: "split",
+        label: `${leading.label}, ${trailing.label}`,
+        halves: [removable(leading), removable(trailing)],
+    };
+}
+
+/** A list whose rows join into splits, come apart and move, as the app's do. */
+function SplitSidebar(props: { readonly focusedHalfId?: string }) {
+    const [rows, setRows] = useState<readonly SidebarItem[]>([
+        splitOf(splitChecklist, splitAnna),
+        splitOf(splitBuild, splitDashboard),
+        ...splitRest.map(removable),
+    ]);
+    const [openId, setOpenId] = useState(props.focusedHalfId ?? "split-login");
+    const entryOf = (id: string): SidebarItem | undefined =>
+        rows.flatMap((row) => [row, ...(row.halves ?? [])]).find((row) => row.id === id);
+    /** The rows without one entry; the half it leaves takes the split's place. */
+    const without = (id: string): readonly SidebarItem[] =>
+        rows.flatMap((row) => {
+            if (row.id === id) return [];
+            const other = row.halves?.some((half) => half.id === id)
+                ? row.halves.find((half) => half.id !== id)
+                : undefined;
+            return [other ?? row];
+        });
+    return (
+        <Sidebar
+            activeItemId={
+                rows.find((row) => row.halves?.some((half) => half.id === openId))?.id ?? openId
+            }
+            brand={false}
+            itemDragAcrossSections
+            itemMenuItems={(item) =>
+                item.kind === "split" || rows.some((row) => row.halves?.includes(item))
+                    ? [
+                          { kind: "item", id: "separate", label: "Separate tabs", icon: "unlink" },
+                          { kind: "item", id: "swap", label: "Swap sides", icon: "swap" },
+                      ]
+                    : []
+            }
+            keyboardNavigation
+            onItemAction={(id) => setRows(without(id))}
+            onItemMenuSelect={(item, actionId) =>
+                setRows(
+                    rows.flatMap((row) => {
+                        if (!row.halves || (row.id !== item.id && !row.halves.includes(item)))
+                            return [row];
+                        const [leading, trailing] = row.halves;
+                        return actionId === "swap"
+                            ? [splitOf(trailing, leading)]
+                            : [leading, trailing];
+                    }),
+                )
+            }
+            onItemReorder={(_, move) => {
+                const moved = entryOf(move.id);
+                const joined = rows.find((row) => row.halves?.some((half) => half.id === move.id));
+                const left = joined?.halves?.find((half) => half.id !== move.id);
+                const afterId = left && move.afterId === joined?.id ? left.id : move.afterId;
+                if (moved) setRows(moveIn(without(move.id), moved, afterId));
+            }}
+            onItemSelect={(id) => setOpenId(entryOf(id)?.halves?.[0].id ?? id)}
+            onItemSplit={(id, ontoId, side) => {
+                const moved = entryOf(id);
+                if (!moved) return;
+                setRows(
+                    without(id).map((row) =>
+                        row.id === ontoId
+                            ? side === "leading"
+                                ? splitOf(moved, row)
+                                : splitOf(row, moved)
+                            : row,
+                    ),
+                );
+            }}
+            rowSize="roomy"
+            sections={[
+                {
+                    id: "rows",
+                    acceptsDrops: true,
+                    items: rows.map((row) =>
+                        row.halves?.some((half) => half.id === openId)
+                            ? { ...row, focusedHalfId: openId }
+                            : row,
+                    ),
+                },
+            ]}
+            style={{ height: "100%", width: "100%" }}
+        />
+    );
+}
+
 export function SidebarSpacesPage() {
     return (
         <ComponentPage
@@ -340,6 +469,27 @@ export function SidebarSpacesPage() {
                                 onSubmit: noop,
                             }}
                         />
+                    </div>
+                </div>
+            </Specimen>
+            <Specimen
+                label="Split rows"
+                detail="Two entries joined into one row, half its width each. Hold a row over the middle of another and let go to join them, on the side the pointer is over; drag a half out to take it back, or the seam to move the pair. The open pair is selected whole, and the half the keyboard is in a step darker."
+                number="04"
+                stage="chrome"
+            >
+                <div style={{ display: "flex", gap: 24 }}>
+                    <div
+                        data-screen="split-rows"
+                        style={{ display: "flex", width: 288, height: 300 }}
+                    >
+                        <SplitSidebar />
+                    </div>
+                    <div
+                        data-screen="split-rows-open"
+                        style={{ display: "flex", width: 288, height: 300 }}
+                    >
+                        <SplitSidebar focusedHalfId="split-dashboard" />
                     </div>
                 </div>
             </Specimen>

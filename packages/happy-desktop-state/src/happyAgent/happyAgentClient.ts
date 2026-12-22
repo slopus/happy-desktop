@@ -2704,6 +2704,8 @@ export function happyAgentWorkspaceClientCreate(
                 request,
                 sync: deps.connection.sync,
                 idCreate: () => globalThis.crypto.randomUUID(),
+                splitsOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "sidebarSplits"),
             });
             return sidebarLayoutStore;
         },

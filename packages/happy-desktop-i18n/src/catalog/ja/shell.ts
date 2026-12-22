@@ -761,6 +761,11 @@ export default translation<"ja", typeof en>()({
         moveTo: "{place}に移動",
         moved: "{name}を{place}に移動しました",
     },
+    splitPanes: {
+        separate: "タブを分ける",
+        swapSides: "左右を入れ替え",
+        close: "こちら側を閉じる",
+    },
     taskLayout: {
         showSidePane: "サイドペインを表示",
         hideSidePane: "サイドペインを非表示",

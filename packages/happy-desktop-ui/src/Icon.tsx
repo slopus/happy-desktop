@@ -87,6 +87,7 @@ export type IconName =
     | "alert"
     | "bug"
     | "unlink"
+    | "swap"
     | "plugin"
     | "space"
     | "widget"
@@ -389,6 +390,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     // The thing is still listed but what it pointed at is no longer there: a
     // checkout removed outside Happy, a link with nothing on the other end.
     unlink: { set: "ionicons", name: "unlink-outline" },
+    // Two things side by side changing places.
+    swap: { set: "ionicons", name: "swap-horizontal-outline" },
     // Chance, asked for: rolling a new set of faces for a bot.
     dice: { set: "ionicons", name: "dice-outline" },
     dot: { set: "ionicons", name: "ellipse" },

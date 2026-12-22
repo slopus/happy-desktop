@@ -842,6 +842,11 @@ export default translation<"it", typeof en>()({
         moveTo: "Sposta in {place}",
         moved: "{name} ora è in {place}",
     },
+    splitPanes: {
+        separate: "Separa le schede",
+        swapSides: "Scambia i lati",
+        close: "Chiudi questo lato",
+    },
     taskLayout: {
         showSidePane: "Mostra pannello laterale",
         hideSidePane: "Nascondi pannello laterale",

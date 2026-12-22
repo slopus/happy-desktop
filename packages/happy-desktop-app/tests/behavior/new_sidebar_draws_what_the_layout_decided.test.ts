@@ -29,10 +29,17 @@ const space = (patch: Partial<HappyAgentSidebarSpace>): HappyAgentSidebarLayoutS
             { id: "w3", kind: "icons", items: ["bot:b1"] },
         ],
         recents: ["task:t2", "channel:c1", "task:t3"],
+        splits: [],
         hidden: [],
         ...patch,
     };
-    return { status: "ready", spaces: [shown], space: shown, shared: new Map() };
+    return {
+        status: "ready",
+        spaces: [shown],
+        space: shown,
+        shared: new Map(),
+        splitsOffered: true,
+    };
 };
 
 const row = (id: string, extra: Partial<SidebarItem> = {}): SidebarItem => ({

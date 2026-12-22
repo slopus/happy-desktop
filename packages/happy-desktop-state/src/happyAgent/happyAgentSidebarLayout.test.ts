@@ -20,6 +20,7 @@ const layout: HappyAgentSidebarLayout = {
             name: "Home",
             widgets: [{ id: "w1", kind: "list", items: ["nav:activity", "task:pinned"] }],
             recents: ["task:a", "channel:c", "task:b"],
+            splits: [],
             hidden: [],
         },
         {
@@ -27,6 +28,7 @@ const layout: HappyAgentSidebarLayout = {
             name: "Work",
             widgets: [],
             recents: ["channel:c"],
+            splits: [],
             hidden: [],
         },
     ],

@@ -744,6 +744,11 @@ export default translation<"zh-Hans", typeof en>()({
         moveTo: "移至{place}",
         moved: "{name} 已移至{place}",
     },
+    splitPanes: {
+        separate: "拆分标签页",
+        swapSides: "交换左右",
+        close: "关闭这一侧",
+    },
     taskLayout: {
         showSidePane: "显示侧边面板",
         hideSidePane: "隐藏侧边面板",
