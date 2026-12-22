@@ -11,7 +11,7 @@ import { reducedMotionGet } from "./reducedMotion";
 import type { SidebarItem, SidebarReorder } from "./Sidebar";
 
 export interface SidebarIconGridProps {
-    /** The pinned entries, drawn as tiles four to a row, in this order. */
+    /** The pinned entries, drawn as tiles up to four to a row, each row filled, in this order. */
     readonly items: readonly SidebarItem[];
     readonly activeItemId: string;
     readonly onSelect: (id: string) => void;
@@ -169,6 +169,18 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
     // first time, has its tiles stand where they now are.
     const lastBoxes = useRef(new Map<string, DOMRect>());
     const lastOrder = useRef("");
+    const glides = useRef(new Map<string, Animation>());
+    /** A tile's box against the grid's own corner, so scrolling the sidebar moves nothing. */
+    const boxOf = (node: HTMLElement): DOMRect => {
+        const box = node.getBoundingClientRect();
+        const grid = node.closest(".happy-sidebar-icon-grid")?.getBoundingClientRect();
+        return new DOMRect(
+            box.left - (grid?.left ?? 0),
+            box.top - (grid?.top ?? 0),
+            box.width,
+            box.height,
+        );
+    };
     // eslint-disable-next-line happy-react/no-layout-effect -- a tile pushed to a new cell by another arriving must be measured after layout and animated before paint; the animations end on their own
     useLayoutEffect(() => {
         const order = [
@@ -180,25 +192,46 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
         const last = lastBoxes.current;
         const next = new Map<string, DOMRect>();
         for (const [id, node] of tileNodes.current) {
-            // Against the grid's own corner, so scrolling the sidebar moves nothing.
-            const box = node.getBoundingClientRect();
-            const grid = node.closest(".happy-sidebar-icon-grid")?.getBoundingClientRect();
-            const now = new DOMRect(
-                box.left - (grid?.left ?? 0),
-                box.top - (grid?.top ?? 0),
-                box.width,
-                box.height,
-            );
-            const was = last.get(id);
+            let was = last.get(id);
+            let now = boxOf(node);
+            const glide = glides.current.get(id);
+            if (was && glide?.playState === "running") {
+                // Still on its way to where it stood last: that is its place
+                // until the order changes, and then it turns from where it is.
+                if (!reordered) {
+                    next.set(id, was);
+                    continue;
+                }
+                const seen = now;
+                glide.cancel();
+                now = boxOf(node);
+                was = new DOMRect(
+                    was.left + seen.left - now.left,
+                    was.top + seen.top - now.top,
+                    was.width + seen.width - now.width,
+                    was.height,
+                );
+            }
             next.set(id, now);
             if (!was || !reordered || drag || node.hasAttribute("data-held") || reducedMotionGet())
                 continue;
             const dx = was.left - now.left;
             const dy = was.top - now.top;
-            if (dx === 0 && dy === 0) continue;
-            node.animate(
-                [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
-                { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 0.95)" },
+            if (dx === 0 && dy === 0 && was.width === now.width) continue;
+            // Its width goes with it, for the rows may hold different numbers;
+            // its face keeps its size and the tile's middle all the way.
+            glides.current.set(
+                id,
+                node.animate(
+                    [
+                        {
+                            transform: `translate(${dx}px, ${dy}px)`,
+                            flex: `0 0 ${was.width}px`,
+                        },
+                        { transform: "translate(0, 0)", flex: `0 0 ${now.width}px` },
+                    ],
+                    { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 0.95)" },
+                ),
             );
         }
         lastBoxes.current = next;
@@ -246,6 +279,8 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             event.currentTarget.releasePointerCapture(event.pointerId);
         if (drag.moved) {
             suppressClick.current = true;
+            // Tiles still making room glide on from where they are.
+            for (const [id, node] of tileNodes.current) lastBoxes.current.set(id, boxOf(node));
             if (props.onCarryEnd) props.onCarryEnd(drag.id, commit && drag.out);
             if (commit && !drag.out && drag.to !== drag.from) {
                 const rest = props.items.filter((item) => item.id !== drag.id);
@@ -281,13 +316,18 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                 const held =
                     (drag?.moved === true && drag.id === item.id) || item.id === props.carriedId;
                 let transform: string | undefined;
+                // Every tile has its slot's width for the drag, and one that
+                // makes room takes on the width of the slot it goes to.
+                let width = drag?.slots[index]?.width;
                 if (drag?.moved) {
                     if (held) transform = `translate(${drag.dx}px, ${drag.dy}px)`;
                     else {
                         const own = drag.slots[index];
                         const target = drag.slots[slotOf(index, drag.from, drag.to)];
-                        if (own && target && target !== own)
+                        if (own && target && target !== own) {
                             transform = `translate(${target.x - own.x}px, ${target.y - own.y}px)`;
+                            width = target.width;
+                        }
                     }
                 }
                 const unread = item.unread === true || (item.badge ?? 0) > 0;
@@ -330,7 +370,9 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                 if (node) tileNodes.current.set(item.id, node);
                                 else tileNodes.current.delete(item.id);
                             }}
-                            style={transform ? { transform } : undefined}
+                            style={
+                                width === undefined ? undefined : { flex: "none", transform, width }
+                            }
                             title={props.large || renaming ? undefined : item.label}
                             type={renaming ? undefined : "button"}
                         >
