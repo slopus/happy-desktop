@@ -1595,8 +1595,16 @@ export type DesktopMainWindowTarget =
     /** A share or invitation link, which names where it opens itself. */
     | { readonly kind: "external"; readonly url: string };
 
+/** One-way to the isolated preload console. Never exposed on window.happyDesktop. */
+export interface DesktopTransportLog {
+    readonly stream: "stdout" | "stderr" | "debug";
+    readonly time: number;
+    readonly text: string;
+}
+
 export const desktopIpc = {
     transportDiagnostic: "happy:transport:diagnostic",
+    transportLogs: "happy:transport:logs",
     liveMicrophoneStart: "happy:live:microphone-start",
     liveMicrophoneRevoke: "happy:live:microphone-revoke",
     callMicrophoneStart: "happy:call:microphone-start",

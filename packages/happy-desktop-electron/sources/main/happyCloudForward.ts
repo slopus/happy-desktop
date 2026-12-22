@@ -124,6 +124,8 @@ export function happyCloudForward(
         outgoing = sent;
         sent.on("error", (error: NodeJS.ErrnoException) => {
             if (closed) return;
+            // Preserve the worker stack without serializing the request or its headers.
+            console.error(error.stack ?? error.message);
             network.report(cloudNetworkFailure(error));
             unreachable();
         });

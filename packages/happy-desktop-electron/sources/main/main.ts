@@ -2257,7 +2257,7 @@ void app
                             ? [`${rendererUtilityOriginArgument}${rendererOrigin}`]
                             : []),
                     ],
-                    { serviceName: "Happy Agent HTTP transport" },
+                    { serviceName: "Happy Agent HTTP transport", stdio: "pipe" },
                 ),
             desktopDebugEnabled ? desktopDebugLog : undefined,
             serverSessions,

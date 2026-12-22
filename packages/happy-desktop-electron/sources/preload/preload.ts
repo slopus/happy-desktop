@@ -28,6 +28,7 @@ import {
     type DesktopStartRequest,
     type DesktopSupervisorSnapshot,
     type DesktopSystem,
+    type DesktopTransportLog,
     type DesktopWindowState,
     type HappyDesktopBridge,
     type HappyMediaPreviewBridge,
@@ -43,6 +44,13 @@ import type {
 
 ipcRenderer.on(desktopIpc.transportDiagnostic, (_event, message: string) => {
     console.warn("[Happy transport]", message);
+});
+ipcRenderer.on(desktopIpc.transportLogs, (_event, entries: readonly DesktopTransportLog[]) => {
+    for (const { stream, time, text } of entries) {
+        const prefix = `[Happy transport ${stream}] ${new Date(time).toISOString()}`;
+        if (stream === "stderr") console.error(prefix, text);
+        else console.log(prefix, text);
+    }
 });
 
 /**

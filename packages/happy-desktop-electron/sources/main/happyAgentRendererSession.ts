@@ -12,6 +12,7 @@ import {
     type RendererRemoteTokens,
 } from "./happyAgentRendererUtilityProxy";
 import { desktopIpc } from "../shared/desktopContract";
+import { happyAgentTransportLogsCreate } from "./happyAgentTransportLogs";
 import type { RendererCloudSite } from "../shared/happyAgentRendererUtilityContract";
 import { rendererNavigationAllowed } from "./navigation";
 import { mediaPreviewAddressAllowed } from "./mediaPreviewWindow";
@@ -91,8 +92,13 @@ export async function happyAgentRendererSessionCreate(
             });
         return proxyOperation;
     };
+    const logs = happyAgentTransportLogsCreate();
     const proxy = await happyAgentRendererUtilityProxyCreate({
-        fork,
+        fork: () => {
+            const worker = fork();
+            logs.attach(worker);
+            return worker;
+        },
         ready: async ({ port }) => {
             const installed = configure(port);
             await installed.catch((error: unknown) => {
@@ -109,7 +115,10 @@ export async function happyAgentRendererSessionCreate(
         },
         report,
         ...(resolveProxy ? { resolveProxy } : {}),
-        ...(debug ? { debug } : {}),
+        debug: (text) => {
+            logs.debug(text);
+            debug?.(text);
+        },
         ...(remote ? { remote } : {}),
         ...(cloudSiteOpen ? { cloudSiteOpen } : {}),
     });
@@ -269,6 +278,7 @@ export async function happyAgentRendererSessionCreate(
                 microphoneFrame: undefined as WebFrameMain | undefined,
             };
             windows.set(id, window);
+            if (!mediaOnly) logs.register(contents, document, development);
             const liveDispose = () => {
                 window.microphoneFrame = undefined;
                 if (window.liveWindowId) proxy.liveWindowClose?.(window.liveWindowId);
@@ -321,6 +331,7 @@ export async function happyAgentRendererSessionCreate(
                 if (window.liveWindowId) proxy.liveWindowClose?.(window.liveWindowId);
             }
             windows.clear();
+            logs.close();
             session.setPermissionCheckHandler(null);
             session.setPermissionRequestHandler(null);
             proxy.close();
