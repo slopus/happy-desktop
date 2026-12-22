@@ -232,6 +232,7 @@ export default translation<"ru", typeof en>()({
             user: "С вами поделились профилем",
             file: "С вами поделились файлом",
             settings: "С вами поделились страницей настроек",
+            message: "С вами поделились сообщением",
         }),
         inviteInvalid: "Это приглашение недействительно",
         inviteExpired: "Срок действия приглашения истёк",
@@ -259,6 +260,7 @@ export default translation<"ru", typeof en>()({
             user: "профиль",
             file: "файл",
             settings: "страница настроек",
+            message: "сообщение",
         }),
     },
     network: {

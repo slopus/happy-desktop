@@ -241,6 +241,7 @@ export default translation<"fr", typeof en>()({
             user: "Quelqu’un a partagé un profil avec vous",
             file: "Quelqu’un a partagé un fichier avec vous",
             settings: "Quelqu’un a partagé une page de réglages avec vous",
+            message: "Quelqu’un a partagé un message avec vous",
         }),
         inviteInvalid: "Cette invitation n’est pas valide",
         inviteExpired: "Cette invitation a expiré",
@@ -269,6 +270,7 @@ export default translation<"fr", typeof en>()({
             user: "un profil",
             file: "un fichier",
             settings: "une page de réglages",
+            message: "un message",
         }),
     },
     network: {

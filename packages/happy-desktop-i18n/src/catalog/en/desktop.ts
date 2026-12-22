@@ -222,6 +222,7 @@ export default source({
             user: "Someone shared a profile with you",
             file: "Someone shared a file with you",
             settings: "Someone shared a settings page with you",
+            message: "Someone shared a message with you",
         }),
         inviteInvalid: "This invitation isn’t valid",
         inviteExpired: "This invitation has expired",
@@ -249,6 +250,7 @@ export default source({
             user: "a profile",
             file: "a file",
             settings: "a settings page",
+            message: "a message",
         }),
     },
     network: {

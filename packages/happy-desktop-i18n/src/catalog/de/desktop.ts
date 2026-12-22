@@ -244,6 +244,7 @@ export default translation<"de", typeof en>()({
             user: "Jemand hat ein Profil mit dir geteilt",
             file: "Jemand hat eine Datei mit dir geteilt",
             settings: "Jemand hat eine Einstellungsseite mit dir geteilt",
+            message: "Jemand hat eine Nachricht mit dir geteilt",
         }),
         inviteInvalid: "Diese Einladung ist ungültig",
         inviteExpired: "Diese Einladung ist abgelaufen",
@@ -271,6 +272,7 @@ export default translation<"de", typeof en>()({
             user: "ein Profil",
             file: "eine Datei",
             settings: "eine Einstellungsseite",
+            message: "eine Nachricht",
         }),
     },
     network: {

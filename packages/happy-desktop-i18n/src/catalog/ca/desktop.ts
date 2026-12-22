@@ -240,6 +240,7 @@ export default translation<"ca", typeof en>()({
             user: "T'han compartit un perfil",
             file: "T'han compartit un fitxer",
             settings: "T'han compartit una pàgina de configuració",
+            message: "T'han compartit un missatge",
         }),
         inviteInvalid: "Aquesta invitació no és vàlida",
         inviteExpired: "Aquesta invitació ha caducat",
@@ -267,6 +268,7 @@ export default translation<"ca", typeof en>()({
             user: "un perfil",
             file: "un fitxer",
             settings: "una pàgina de configuració",
+            message: "un missatge",
         }),
     },
     network: {

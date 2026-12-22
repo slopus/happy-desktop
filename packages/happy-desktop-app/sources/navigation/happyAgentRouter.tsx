@@ -1999,6 +1999,22 @@ export function happyAgentRouterHappyLinkOpen(
         happyAgentSettingsPageOpen(session, link.page);
         return;
     }
+    // A file in a vault opens on the Files page, in its vault, once its tree
+    // has been read and its path names an item there.
+    if (link.type === "vaultFile") {
+        const { surfaceId, path } = link.vaultFile;
+        // After the vault's page has opened it on its root, which would close the file.
+        void router
+            .navigate({ params: { happyAgentId, surfaceId }, to: "/files/$happyAgentId/$surfaceId" })
+            .then(() =>
+                happyAgentSurfaces(context, happyAgentId)
+                    ?.vault(surfaceId as HappyAgentSurfaceId)
+                    .pathOpen(path),
+            );
+        return;
+    }
+    // A Space and a message were read above by their own parsers.
+    if (link.type !== "reference") return;
     const reference = link.reference;
     const messagingSide = happyAgentRouterMessagingSide(router);
     switch (reference.kind) {

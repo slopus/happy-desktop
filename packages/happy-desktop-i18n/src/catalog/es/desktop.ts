@@ -238,6 +238,7 @@ export default translation<"es", typeof en>()({
             user: "Alguien compartió un perfil contigo",
             file: "Alguien compartió un archivo contigo",
             settings: "Alguien compartió una página de ajustes contigo",
+            message: "Alguien compartió un mensaje contigo",
         }),
         inviteInvalid: "Esta invitación no es válida",
         inviteExpired: "Esta invitación caducó",
@@ -265,6 +266,7 @@ export default translation<"es", typeof en>()({
             user: "un perfil",
             file: "un archivo",
             settings: "una página de ajustes",
+            message: "un mensaje",
         }),
     },
     network: {

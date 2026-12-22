@@ -234,6 +234,7 @@ export default translation<"pl", typeof en>()({
             user: "Udostępniono Ci profil",
             file: "Udostępniono Ci plik",
             settings: "Udostępniono Ci stronę ustawień",
+            message: "Udostępniono Ci wiadomość",
         }),
         inviteInvalid: "To zaproszenie jest nieprawidłowe",
         inviteExpired: "To zaproszenie wygasło",
@@ -261,6 +262,7 @@ export default translation<"pl", typeof en>()({
             user: "profil",
             file: "plik",
             settings: "strona ustawień",
+            message: "wiadomość",
         }),
     },
     network: {

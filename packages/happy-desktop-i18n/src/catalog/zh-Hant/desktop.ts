@@ -219,6 +219,7 @@ export default translation<"zh-Hant", typeof en>()({
             user: "有人與你分享了一個個人檔案",
             file: "有人與你分享了一個檔案",
             settings: "有人與你分享了一個設定頁面",
+            message: "有人與你分享了一則訊息",
         }),
         inviteInvalid: "此邀請無效",
         inviteExpired: "此邀請已過期",
@@ -246,6 +247,7 @@ export default translation<"zh-Hant", typeof en>()({
             user: "一個個人檔案",
             file: "一個檔案",
             settings: "一個設定頁面",
+            message: "一則訊息",
         }),
     },
     network: {

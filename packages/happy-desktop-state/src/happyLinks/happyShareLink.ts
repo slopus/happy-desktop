@@ -46,10 +46,14 @@ type ShareTarget =
     | { type: "project"; id: string }
     | { type: "surface"; id: string }
     | { type: "user"; id: string }
+    | { type: "space"; id: string }
     | { type: "service"; workspaceId: string; id: string }
+    /** One message: in an agent's conversation, or in a channel or direct message. */
+    | { type: "message"; owner: "agent" | "channel"; ownerId: string; messageId: string }
     | {
           type: "file";
-          owner: "agent" | "workspace";
+          /** A workspace's file, through an agent or the workspace itself, or a vault's (a surface). */
+          owner: "agent" | "workspace" | "surface";
           ownerId: string;
           /** Decoded, relative to the workspace root. */
           path: string;
@@ -69,9 +73,13 @@ const MAX_NUMBER = 999_999_999;
 
 const VERSIONED = /^([0-9]+)\//u;
 const INSTANCE_PREFIX = new RegExp(`^(${INSTANCE})/`, "u");
-const ENTITY = new RegExp(`^(agents|artifacts|workspaces|projects|surfaces|users)/(${ID})$`, "u");
+const ENTITY = new RegExp(
+    `^(agents|artifacts|workspaces|projects|surfaces|users|spaces)/(${ID})$`,
+    "u",
+);
 const SERVICE = new RegExp(`^workspaces/(${ID})/services/(${ID})$`, "u");
-const FILE = new RegExp(`^(agents|workspaces)/(${ID})/files/(${ENCODED_PATH})$`, "u");
+const MESSAGE = new RegExp(`^(agents|channels)/(${ID})/messages/(${ID})$`, "u");
+const FILE = new RegExp(`^(agents|workspaces|surfaces)/(${ID})/files/(${ENCODED_PATH})$`, "u");
 const PARAM = /^([a-z]+)=([A-Za-z0-9\-._~%]+)$/u;
 const NUMBER_ONLY = new RegExp(`^${NUMBER}$`, "u");
 const LINES = new RegExp(`^(${NUMBER})(?:-(${NUMBER}))?$`, "u");
@@ -84,12 +92,13 @@ const SEGMENT = /^(?!\.\.?$)[^/\\\u0000-\u001f\u007f-\u009f]+$/u;
 const HAPPY_INSTANCE_URL = new RegExp(`^happy://(${INSTANCE})/(.+)$`, "su");
 const HAPPY_REST = {
     entity: new RegExp(
-        `^(agents|artifacts|workspaces|projects|surfaces|users)/(${ID})(?:\\?version=(${NUMBER}))?$`,
+        `^(agents|artifacts|workspaces|projects|surfaces|users|spaces)/(${ID})(?:\\?version=(${NUMBER}))?$`,
         "u",
     ),
     service: SERVICE,
+    message: MESSAGE,
     file: new RegExp(
-        `^(agents|workspaces)/(${ID})/files/(${ENCODED_PATH})(?:#L(${NUMBER})(?:-L(${NUMBER}))?)?$`,
+        `^(agents|workspaces|surfaces)/(${ID})/files/(${ENCODED_PATH})(?:#L(${NUMBER})(?:-L(${NUMBER}))?)?$`,
         "u",
     ),
 };
@@ -101,7 +110,10 @@ const ENTITY_TYPES = {
     projects: "project",
     surfaces: "surface",
     users: "user",
+    spaces: "space",
 } as const;
+
+const FILE_OWNERS = { agents: "agent", workspaces: "workspace", surfaces: "surface" } as const;
 
 /**
  * The share link for an instance link, `happy://<instanceId>/…`, or undefined
@@ -246,6 +258,9 @@ function payloadEncode(link: ShareLink): string {
         case "service":
             rest = `workspaces/${target.workspaceId}/services/${target.id}`;
             break;
+        case "message":
+            rest = `${target.owner}s/${target.ownerId}/messages/${target.messageId}`;
+            break;
         case "file":
             rest = `${target.owner}s/${target.ownerId}/files/${target.path.split("/").map(segmentEncode).join("/")}`;
             if (target.lines !== undefined) params.push(`lines=${linesFormat(target.lines, "")}`);
@@ -280,6 +295,7 @@ function happyUrlFormat(link: ShareLink): string {
         case "project":
         case "surface":
         case "user":
+        case "space":
             if (!ID_ONLY.test(target.id)) throw invalid();
             rest = `${target.type}s/${target.id}`;
             break;
@@ -287,8 +303,18 @@ function happyUrlFormat(link: ShareLink): string {
             if (!ID_ONLY.test(target.workspaceId) || !ID_ONLY.test(target.id)) throw invalid();
             rest = `workspaces/${target.workspaceId}/services/${target.id}`;
             break;
+        case "message":
+            if (target.owner !== "agent" && target.owner !== "channel") throw invalid();
+            if (!ID_ONLY.test(target.ownerId) || !ID_ONLY.test(target.messageId)) throw invalid();
+            rest = `${target.owner}s/${target.ownerId}/messages/${target.messageId}`;
+            break;
         case "file": {
-            if (target.owner !== "agent" && target.owner !== "workspace") throw invalid();
+            if (
+                target.owner !== "agent" &&
+                target.owner !== "workspace" &&
+                target.owner !== "surface"
+            )
+                throw invalid();
             if (!ID_ONLY.test(target.ownerId)) throw invalid();
             const segments = target.path.split("/");
             if (!segments.every((segment) => SEGMENT.test(segment))) throw invalid();
@@ -316,6 +342,7 @@ function happyInstanceUrlParse(url: string, as?: HappyShareLinkRole): ShareLink 
     let target: ShareTarget | undefined;
     const entity = HAPPY_REST.entity.exec(rest);
     const service = HAPPY_REST.service.exec(rest);
+    const message = HAPPY_REST.message.exec(rest);
     const file = HAPPY_REST.file.exec(rest);
     if (entity !== null) {
         const [, host = "", id = "", version] = entity;
@@ -324,6 +351,8 @@ function happyInstanceUrlParse(url: string, as?: HappyShareLinkRole): ShareLink 
         else if (version !== undefined) return undefined;
     } else if (service !== null) {
         target = { type: "service", workspaceId: service[1] ?? "", id: service[2] ?? "" };
+    } else if (message !== null) {
+        target = messageTarget(message[1] ?? "", message[2] ?? "", message[3] ?? "");
     } else if (file !== null) {
         const [, host = "", ownerId = "", encodedPath = "", start, end] = file;
         target = fileTarget(host, ownerId, encodedPath, start, end);
@@ -351,6 +380,7 @@ function bodyParse(body: string): ShareTarget | undefined {
     let target: ShareTarget | undefined;
     const entity = ENTITY.exec(rest);
     const service = SERVICE.exec(rest);
+    const message = MESSAGE.exec(rest);
     const file = FILE.exec(rest);
     if (entity !== null) {
         target = entityTarget(entity[1] ?? "", entity[2] ?? "");
@@ -372,6 +402,8 @@ function bodyParse(body: string): ShareTarget | undefined {
         }
     } else if (service !== null) {
         target = { type: "service", workspaceId: service[1] ?? "", id: service[2] ?? "" };
+    } else if (message !== null) {
+        target = messageTarget(message[1] ?? "", message[2] ?? "", message[3] ?? "");
     } else if (file !== null) {
         allowed.add("lines");
         const lines = params.get("lines");
@@ -405,6 +437,10 @@ function entityTarget(host: string, id: string): ShareTarget | undefined {
     return { type, id };
 }
 
+function messageTarget(host: string, ownerId: string, messageId: string): ShareTarget {
+    return { type: "message", owner: host === "agents" ? "agent" : "channel", ownerId, messageId };
+}
+
 function fileTarget(
     host: string,
     ownerId: string,
@@ -421,7 +457,7 @@ function fileTarget(
     }
     const target: ShareTarget = {
         type: "file",
-        owner: host === "agents" ? "agent" : "workspace",
+        owner: FILE_OWNERS[host as keyof typeof FILE_OWNERS],
         ownerId,
         path: segments.join("/"),
     };
