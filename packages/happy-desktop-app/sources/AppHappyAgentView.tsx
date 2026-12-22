@@ -37,6 +37,7 @@ import {
     type HappyAgentSidebarLayoutStore,
     type HappyAgentPreviewId,
     type HappyAgentPreviewsAgentSnapshot,
+    UserError,
 } from "happy-desktop-state";
 import {
     HappyMessagingDialogs,
@@ -958,6 +959,8 @@ export interface AppHappyAgentEntry {
         string,
         { readonly action: "archive" | "picture"; readonly error: { readonly message: string } }
     >;
+    /** Why the last act was refused, when no row, page or dialog says it. Absent reads as none. */
+    readonly actionFailure?: { readonly message: string };
     /**
      * The tasks the reader has joined on this Happy Agent, in the reader's own
      * order. They are listed under a heading of their own below the bots, and a
@@ -4534,7 +4537,7 @@ function rowDestination(
 /**
  * The one sidebar act the host refused that the footer's error notice states:
  * a task's leave, move, archive, unarchive, or rename, a subtask's archive or
- * move, or a bot's archive. A refused row is back where the host keeps it, so
+ * move, a bot's archive, or any other act nothing else on screen answers for. A refused row is back where the host keeps it, so
  * only the reason is left to say, and only while the row is still listed. A
  * refused join names a task that is not listed here at all, and is said in the
  * browse dialog that asked for it instead.
@@ -4592,8 +4595,43 @@ function sidebarMutationFailure(
                     dismiss: () => workspace?.botFailureDismiss(bot.id as HappyAgentBotId),
                 };
         }
+        if (happyAgent.actionFailure !== undefined)
+            return {
+                message: happyAgent.actionFailure.message,
+                dismiss: () => workspace?.actionFailureDismiss(),
+            };
     }
     return undefined;
+}
+
+/** States a refused act in the sidebar footer's notice, for a control with nowhere to say it. */
+function refusalReport(
+    workspace: Pick<HappyAgentWorkspaceStore, "actionFailureReport">,
+): (error: unknown) => void {
+    return (error) =>
+        workspace.actionFailureReport(
+            error instanceof UserError
+                ? error
+                : new UserError(error instanceof Error ? error.message : String(error)),
+        );
+}
+
+/**
+ * Archives a project or worktree from its row, which has no dialog to say why
+ * the host refused: the row comes back and the footer's notice gives the reason.
+ */
+function rowGroupArchive(
+    workspace: HappyAgentWorkspaceStore,
+    projectId: HappyAgentProjectId,
+    worktreeId: HappyAgentWorktreeId | undefined,
+): void {
+    void (
+        worktreeId
+            ? workspace.worktreeArchive(projectId, worktreeId)
+            : workspace.projectArchive(projectId)
+    ).then((result) => {
+        if (result.type === "failed") workspace.actionFailureReport(result.error);
+    }, refusalReport(workspace));
 }
 
 function happyAgentProjectsSection(
@@ -6459,7 +6497,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   name: bot.name,
                               },
                     )
-                    .catch(() => undefined);
+                    .catch(refusalReport(workspace));
             }
             return;
         }
@@ -6475,7 +6513,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (group?.create)
                 void workspace
                     .conversationCreate(group.id, group.create, "workspace")
-                    .catch(() => undefined);
+                    .catch(refusalReport(workspace));
             return;
         }
         if (actionId === ROW_MENU_SETTINGS) {
@@ -6488,11 +6526,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // leaves with it; a project stays until the host's catalog no
         // longer holds it, which is reported the same way as an
         // archive performed from another window or machine.
-        void (
-            owner.worktreeId
-                ? workspace.worktreeArchive(owner.project.id, owner.worktreeId)
-                : workspace.projectArchive(owner.project.id)
-        ).catch(() => undefined);
+        rowGroupArchive(workspace, owner.project.id, owner.worktreeId);
     };
     // The row standing for what is on screen, which the sidebar marks open.
     const sidebarActiveRowId =
@@ -6810,7 +6844,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       else if (active.happyCloud)
                                           void workspace
                                               .chiefOfStaffDraftAppend({ kind: "botCreate" })
-                                              .catch(() => undefined);
+                                              .catch(refusalReport(workspace));
                                       else props.onBotCreateOpen?.(active.id);
                                   }
                               }}
@@ -7004,7 +7038,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     if (happyAgent.happyCloud)
                         void workspace
                             .chiefOfStaffDraftAppend({ kind: "botCreate" })
-                            .catch(() => undefined);
+                            .catch(refusalReport(workspace));
                     else props.onBotCreateOpen?.(happyAgent.id);
                 } else if (section.kind === "tasks") {
                     if (source !== "secondary" && happyAgentTaskCreateSupported(happyAgent))
@@ -7165,11 +7199,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (!owner || !workspace) return;
                 // The plus on a project adds a worktree; the control on a
                 // worktree archives it.
-                void (
-                    owner.worktreeId
-                        ? workspace.worktreeArchive(owner.project.id, owner.worktreeId)
-                        : workspace.worktreeCreate(owner.project.id)
-                ).catch(() => undefined);
+                if (owner.worktreeId)
+                    rowGroupArchive(workspace, owner.project.id, owner.worktreeId);
+                else
+                    void workspace.worktreeCreate(owner.project.id).catch(refusalReport(workspace));
             }}
             // The cog on a project row. Only project rows carry one, and the
             // settings surface is the same one the row's menu opens.
@@ -7915,7 +7948,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onCreate={() =>
                         void session.workspace
                             .chiefOfStaffDraftAppend({ kind: "widgetCreate" })
-                            .catch(() => undefined)
+                            .catch(refusalReport(session.workspace))
                     }
                     {...(sidebarLayoutStore === happyAgentSidebarLayoutStoreNone
                         ? {}
@@ -7953,7 +7986,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onAutomationCreate={() =>
                         void session.workspace
                             .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
-                            .catch(() => undefined)
+                            .catch(refusalReport(session.workspace))
                     }
                 />
             );
@@ -9860,7 +9893,7 @@ function paletteCommandRun(
                 .then(() =>
                     props.onChatSelect(command.happyAgentId, command.groupId, command.chatId),
                 )
-                .catch(() => undefined);
+                .catch(refusalReport(workspace));
             return;
         }
         case "hiddenBotOpen":
@@ -9907,14 +9940,14 @@ function paletteCommandRun(
                 return;
             void workspace
                 .conversationCreate(group.id, group.create, "command_palette")
-                .catch(() => undefined);
+                .catch(refusalReport(workspace));
             return;
         }
         case "workspaceCreate": {
             const workspace = props.workspace;
             const projectId = props.workspaceCreateProjectId;
             if (!workspace || projectId === undefined || !props.happyAgentOnline()) return;
-            void workspace.worktreeCreate(projectId).catch(() => undefined);
+            void workspace.worktreeCreate(projectId).catch(refusalReport(workspace));
             return;
         }
         case "taskCreate":
@@ -12072,7 +12105,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (!happyAgentOnline() || !group.create) return;
         void props.workspace
             .conversationCreate(group.id, group.create, source)
-            .catch(() => undefined);
+            .catch(refusalReport(props.workspace));
     };
 
     const projects = workspace.list.projects;
@@ -12352,10 +12385,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                       ? draft.text.slice(sent.text.length)
                                       : draft.text;
                                   props.workspace.composerTextUpdate(draft.scopeId, rest);
-                                  if (
-                                      rest.trim() === "" &&
-                                      newTabDraft()?.attachments.length === 0
-                                  )
+                                  if (rest.trim() === "" && newTabDraft()?.attachments.length === 0)
                                       newTabLeave(() => newTabHost.onChannelOpen(channelId));
                               },
                               () => undefined,
@@ -13867,7 +13897,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       }
                     : {})}
                 onCommentDraftSubmit={() => props.workspace.commentDraftSubmit()}
-                onCommentDraftUpdate={(text) => reactFrameInputUpdate(props.workspace, () => props.workspace.commentDraftUpdate(text))}
+                onCommentDraftUpdate={(text) =>
+                    reactFrameInputUpdate(props.workspace, () =>
+                        props.workspace.commentDraftUpdate(text),
+                    )
+                }
                 onCommentRemove={(commentId) =>
                     props.workspace.commentRemove(commentId as HappyAgentCommentId)
                 }
@@ -16210,7 +16244,9 @@ function HappyAgentFileBody(props: {
                                       ...(change.hash === undefined ? {} : { hash: change.hash }),
                                   }),
                               onCommentDraftUpdate: (text: string) =>
-                                  reactFrameInputUpdate(workspace, () => workspace.commentDraftUpdate(text)),
+                                  reactFrameInputUpdate(workspace, () =>
+                                      workspace.commentDraftUpdate(text),
+                                  ),
                               onCommentDraftCancel: () => workspace.commentDraftCancel(),
                               onCommentDraftSubmit: () => workspace.commentDraftSubmit(),
                               onCommentRemove: (commentId: string) =>
@@ -18615,7 +18651,11 @@ function HappyAgentWindowDialogs(props: {
                     repository={workspace.projectClone.repository}
                     submitting={workspace.projectClone.submitting}
                     onClose={() => props.workspace.projectCloneCancel()}
-                    onRepositoryChange={(value) => reactFrameInputUpdate(props.workspace, () => props.workspace.projectRepositoryUpdate(value))}
+                    onRepositoryChange={(value) =>
+                        reactFrameInputUpdate(props.workspace, () =>
+                            props.workspace.projectRepositoryUpdate(value),
+                        )
+                    }
                     onSubmit={() => props.workspace.projectCloneSubmit()}
                     {...(workspace.projectClone.error === undefined
                         ? {}
@@ -18782,8 +18822,12 @@ function happyAgentBotSettingsDialog(
                 if (happyAgentOnline()) store.botAvatarRemove(settings.botId);
             }}
             onClose={() => store.botSettingsCancel()}
-            onInstructionsChange={(value) => reactFrameInputUpdate(store, () => store.botSettingsInstructionsUpdate(value))}
-            onNameChange={(value) => reactFrameInputUpdate(store, () => store.botSettingsNameUpdate(value))}
+            onInstructionsChange={(value) =>
+                reactFrameInputUpdate(store, () => store.botSettingsInstructionsUpdate(value))
+            }
+            onNameChange={(value) =>
+                reactFrameInputUpdate(store, () => store.botSettingsNameUpdate(value))
+            }
             onSubmit={() => {
                 if (happyAgentOnline()) void store.botSettingsSubmit();
             }}
@@ -18848,7 +18892,9 @@ function happyAgentNamingDialog(
                             if (happyAgentOnline())
                                 void store.renameSubmit().catch(() => undefined);
                         }}
-                        onValueChange={(value) => reactFrameInputUpdate(store, () => store.renameDraftUpdate(value))}
+                        onValueChange={(value) =>
+                            reactFrameInputUpdate(store, () => store.renameDraftUpdate(value))
+                        }
                         value={rename.draft}
                     />
                 </Modal>
@@ -18943,13 +18989,19 @@ function happyAgentNamingDialog(
             }}
             onArchiveRequest={() => store.projectArchiveOpen(rename.projectId)}
             onClose={() => store.renameCancel()}
-            onComputeImageChange={(value) => reactFrameInputUpdate(store, () => store.projectComputeImageUpdate(value))}
+            onComputeImageChange={(value) =>
+                reactFrameInputUpdate(store, () => store.projectComputeImageUpdate(value))
+            }
             onComputeModeChange={(mode) => store.projectComputeModeUpdate(mode)}
             onComputeSubmit={() => {
                 if (happyAgentOnline()) void store.projectComputeSubmit().catch(() => undefined);
             }}
-            onDraftChange={(value) => reactFrameInputUpdate(store, () => store.renameDraftUpdate(value))}
-            onInitialPromptChange={(value) => reactFrameInputUpdate(store, () => store.projectInitialPromptUpdate(value))}
+            onDraftChange={(value) =>
+                reactFrameInputUpdate(store, () => store.renameDraftUpdate(value))
+            }
+            onInitialPromptChange={(value) =>
+                reactFrameInputUpdate(store, () => store.projectInitialPromptUpdate(value))
+            }
             onInitialPromptSubmit={() => {
                 if (happyAgentOnline())
                     void store.projectInitialPromptSubmit().catch(() => undefined);

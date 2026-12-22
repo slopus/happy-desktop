@@ -1938,6 +1938,10 @@ export interface HappyAgentWorkspaceStore {
     sessionReadAll(): void;
     /** Puts away the reason the bot's last archive was refused, without archiving it again. */
     botFailureDismiss(botId: HappyAgentBotId): void;
+    /** See `HappyAgentSessionListStore.actionFailureReport`. */
+    actionFailureReport(error: UserError): void;
+    /** Puts away the task list's `actionFailure`, without acting again. */
+    actionFailureDismiss(): void;
     /**
      * Archives a project, taking its conversations and its worktrees' checkouts
      * with it, and resolves with the verified outcome. The caller does not
@@ -10120,6 +10124,8 @@ export function happyAgentWorkspaceStoreCreate(
         subtaskFailureDismiss: (sessionId) => list.subtaskFailureDismiss(sessionId),
         sessionReadAll: () => list.sessionReadAll(),
         botFailureDismiss: (botId) => list.botFailureDismiss(botId),
+        actionFailureReport: (error) => list.actionFailureReport(error),
+        actionFailureDismiss: () => list.actionFailureDismiss(),
         taskJoin: (taskId) => list.taskJoin(taskId),
         taskLeave: (taskId) =>
             groupCloseRun(list.get().tasks.find((task) => task.id === taskId)?.workspaceId, () =>
