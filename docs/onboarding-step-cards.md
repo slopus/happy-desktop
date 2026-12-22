@@ -172,7 +172,8 @@ their own Connect. Each finding, for whichever provider, is a row of its own
 under Find, set in the words' column (`nested`): the provider's mark, the
 account or key, where it was kept (and that importing it signs that app out,
 where it does), and its own Import, then Connected. One that is refused says
-why and offers Try again. The findings are in the card alone, not in "Use
+why and offers Try again, also after a restart; one no longer on this computer
+leaves the list. The findings are in the card alone, not in "Use
 something else". Importing one connects the step, and the chat moves on: Import
 all takes the rest with it.
 
