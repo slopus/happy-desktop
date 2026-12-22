@@ -68,6 +68,7 @@ import {
     type UsageBreakdown,
     type Workspace,
     type MessageMetadata,
+    type UserMessage,
 } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentBotId, HappyAgentChiefOfStaff } from "../happyAgent/happyAgentTypes.js";
@@ -2853,22 +2854,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // A current daemon's bootstrap is its health as well, and the freshest one.
             if (bootstrap.health !== undefined) sync.writer.healthReceived(bootstrap.health);
             viewerIdentityUpdate(bootstrap.profile);
-            teammates = (bootstrap.teammates ?? []).map((user) => ({
-                id: user.id,
-                name: user.name,
-                ...(user.role == null ? {} : { role: user.role }),
-                ...(user.photo === null
-                    ? {}
-                    : {
-                          imageUrl: happyAgentImageUrl(
-                              endpoint,
-                              `/v0/users/${encodeURIComponent(user.id)}/photo`,
-                              user.photo.thumbhash,
-                          ),
-                      }),
-            }));
+            teammates = (bootstrap.teammates ?? []).map(teammateListed);
             if (reconcileSessions) await users.refresh();
             config = bootstrap.config;
+            if (configReload !== undefined) configReload.again = true;
             sync.writer.bootstrapReceived(bootstrap);
             // The daemon lists a project's or workspace's active agents on the owner and its
             // most recently archived ones apart, in `archivedAgents`; a daemon too old to carry
@@ -3480,18 +3469,76 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishGroups();
     };
 
-    // Reads of a changed configuration still out; until they land `config` is not current.
-    let configReloads = 0;
+    /** Repeats a read the server did not answer until it answers or refuses. */
+    const readRetried = async <T>(
+        read: (signal: AbortSignal) => Promise<T>,
+    ): Promise<T | undefined> => {
+        let delay = INITIAL_RECONNECT_MS;
+        while (!rootController.signal.aborted) {
+            try {
+                return await read(deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS));
+            } catch (error) {
+                if (rootController.signal.aborted) return undefined;
+                if (!cloudRetryable(error)) throw error;
+                await wait(delay, rootController.signal);
+                delay = reconnectMsNext(delay);
+            }
+        }
+        return undefined;
+    };
+
+    const teammateListed = (user: {
+        readonly id: string;
+        readonly name: string;
+        readonly role?: string | null | undefined;
+        readonly photo: { readonly thumbhash: string } | null;
+    }): HappyAgentTeammate => ({
+        id: user.id,
+        name: user.name,
+        ...(user.role == null ? {} : { role: user.role }),
+        ...(user.photo === null
+            ? {}
+            : {
+                  imageUrl: happyAgentImageUrl(
+                      endpoint,
+                      `/v0/users/${encodeURIComponent(user.id)}/photo`,
+                      user.photo.thumbhash,
+                  ),
+              }),
+    });
+
+    /** Lists someone who joined since the bootstrap; saving their profile announces them. */
+    const teammateArrived = async (userId: string): Promise<void> => {
+        const answer = await readRetried((signal) => client.getUsers([userId], { signal }));
+        const user = answer?.users.find((candidate) => candidate.id === userId);
+        if (user === undefined || teammates.some((teammate) => teammate.id === userId)) return;
+        teammates = [...teammates, teammateListed(user)].sort((left, right) =>
+            left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+        );
+        publishGroups();
+    };
+
+    // The read of a changed configuration still out; until it lands `config` is not current.
+    // A change while it is out is answered by one more read after it, so an older answer
+    // never lands last.
+    let configReload: { again: boolean } | undefined;
 
     const reloadConfig = async (): Promise<void> => {
-        configReloads += 1;
+        if (configReload !== undefined) {
+            configReload.again = true;
+            return;
+        }
+        const reload = { again: false };
+        configReload = reload;
         try {
-            const response = await client.getConfig({
-                signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
-            });
-            config = response.config;
+            do {
+                reload.again = false;
+                const response = await readRetried((signal) => client.getConfig({ signal }));
+                if (response === undefined) return;
+                if (!reload.again) config = response.config;
+            } while (reload.again);
         } finally {
-            configReloads -= 1;
+            configReload = undefined;
         }
         publishGroups();
         for (const entry of sessions.values()) publishSession(entry);
@@ -3959,6 +4006,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         teammates.some((teammate) => teammate.id === userId)
                     )
                         background(users.ensure([userId]));
+                    if (
+                        happyCloud &&
+                        config !== undefined &&
+                        !teammates.some((teammate) => teammate.id === userId)
+                    )
+                        background(teammateArrived(userId));
                     if (currentUserId === undefined || event.payload.userId === currentUserId) {
                         background(reloadViewerProfile());
                     }
@@ -5458,11 +5511,38 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         }
     };
 
+    /** A message sent from here as the server holds it, or null when it does not. */
+    const sentMessageFind = async (
+        sessionId: string,
+        messageId: string,
+        signal: AbortSignal,
+    ): Promise<UserMessage | null> => {
+        const sent = (messages: readonly Message[]): UserMessage | undefined =>
+            messages.find(
+                (message): message is UserMessage =>
+                    message.id === messageId && message.role === "user",
+            );
+        // Pending first: a message a run takes between the two reads is in the second.
+        const bootstrap = await client.getAgentBootstrap(sessionId, { signal });
+        const pending = sent(bootstrap.pending);
+        if (pending !== undefined) return pending;
+        const history = await client.getMessages(
+            sessionId,
+            { limit: DEFAULT_HISTORY_LIMIT, omitToolData: true },
+            { signal },
+        );
+        return sent(history.runs.flatMap((run) => run.messages)) ?? null;
+    };
+
     const sendMessageWithRetry = async (
         sessionId: string,
         request: SendMessageRequest,
         confirmed: Promise<void>,
     ): Promise<SendMessageResponse | undefined> => {
+        let settled = false;
+        void confirmed.then(() => {
+            settled = true;
+        });
         let retryMs = INITIAL_SEND_RETRY_MS;
         for (let attempt = 1; ; attempt += 1) {
             try {
@@ -5482,18 +5562,18 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     admittingSet(false);
                     throw error;
                 }
-                const retryable =
-                    !(error instanceof HappyAgentApiError) ||
-                    error.status === 408 ||
-                    error.status === 429 ||
-                    error.status >= 500;
-                if (
-                    happyCloud ||
-                    rootController.signal.aborted ||
-                    !retryable ||
-                    attempt >= SEND_ATTEMPTS
-                ) {
-                    throw error;
+                if (rootController.signal.aborted || !cloudRetryable(error)) throw error;
+                if (happyCloud || attempt >= SEND_ATTEMPTS) {
+                    // No answer is not a refusal: the message may be in the conversation
+                    // already. It stays shown until the server says which.
+                    const found = await Promise.race([
+                        readRetried((signal) => sentMessageFind(sessionId, request.id!, signal)),
+                        confirmed.then(() => undefined),
+                    ]);
+                    if (settled || rootController.signal.aborted) return undefined;
+                    if (found == null) throw error;
+                    updateMessage(sessionId, found, found.runId);
+                    return undefined;
                 }
                 await wait(retryMs, rootController.signal);
                 retryMs = Math.min(retryMs * 2, MAXIMUM_RECONNECT_MS);
@@ -5834,6 +5914,16 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     return;
                 }
                 replaceDraft(sessionId, saved);
+                // The mode picked before this text went out with it. Once the server holds
+                // it nothing is left to protect, and another device's choice must show.
+                const intended = intendedModes.get(sessionId);
+                if (
+                    intended !== undefined &&
+                    !modeSaves.has(sessionId) &&
+                    config !== undefined &&
+                    modesEqual(modeOf(config, saved, agentModes.get(sessionId)), intended)
+                )
+                    intendedModes.delete(sessionId);
                 save.confirmation?.finish(
                     deepEqual(saved, save.draft) ? undefined : new Error(t().desktop.draft.changed),
                 );
@@ -5844,7 +5934,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 );
                 if (account?.aborted) return false;
                 if (draftRevisions.get(sessionId) !== save.revision) return !happyCloud;
-                if (happyCloud && !save.confirmation) {
+                if (!save.confirmation && (happyCloud || cloudRetryable(error))) {
                     // Keep the unsaved revision in the same map as offline edits so a
                     // chat switch or reconnect cannot resurrect the last saved text.
                     const delay = save.retryMs ?? CLOUD_RETRY_MS;
@@ -6316,24 +6406,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 }
                 // A second window might have received the HTTP result before our
                 // feed. Only release a pending question on authoritative evidence.
-                void cloudRequestBound(lifetime, async (signal) => {
-                    const [bootstrap, history] = await Promise.all([
-                        client.getAgentBootstrap(item.agentId, { signal }),
-                        client.getMessages(
-                            item.agentId,
-                            { limit: DEFAULT_HISTORY_LIMIT, omitToolData: true },
-                            { signal },
-                        ),
-                    ]);
-                    return [
-                        ...bootstrap.pending,
-                        ...history.runs.flatMap((run) => run.messages),
-                    ].find((candidate) => candidate.id === item.id && candidate.role === "user");
-                })
-                    .catch(() => undefined)
+                void cloudRequestBound(lifetime, (signal) =>
+                    sentMessageFind(item.agentId, item.id, signal),
+                )
+                    .catch(() => null)
                     .then((found) => {
                         if (lifetime.aborted) return;
-                        if (found?.role === "user") {
+                        if (found !== null) {
                             updateMessage(item.agentId, found, found.runId);
                             cloudAcceptances.get(item.id)?.accept();
                             cloudAcceptances.delete(item.id);
@@ -6715,7 +6794,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 teammateCurrent(teammate, users.profiles.get(teammate.id)),
             ),
         }),
-        config: () => (configReloads === 0 ? config : undefined),
+        config: () => (configReload === undefined ? config : undefined),
         sync: sync.source,
         historyArtifacts,
         historyLinkPreviews,
@@ -6915,7 +6994,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                     .projects.find((candidate) => candidate.id === projectId)
                                     ?.version ?? project.version,
                             mutationId,
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         }),
                     ({ project: updated }) => {
                         adoptProject(updated);
@@ -7055,7 +7134,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     client.archiveWorkspace(workspaceId, {
                         ifMatch: workspaceOf(workspaceId)?.version ?? workspace.version,
                         mutationId,
-                        signal: rootController.signal,
+                        signal: deadlineSignal(),
                     }),
                 ({ workspace: updated }) => adoptWorkspace(updated),
                 undefined,
@@ -7539,7 +7618,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 mutationId,
                 () =>
                     client.stopProcess(sessionId, process.id, {
-                        signal: rootController.signal,
+                        signal: deadlineSignal(),
                     }),
                 ({ process: stopped }) => {
                     const current = sessions.get(sessionId);
@@ -7559,7 +7638,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 ({ agent }) => adoptAgent(agent),
                 undefined,
                 sessionId,
-                `agent:${sessionId}`,
+                // Stop must not wait behind other work on the agent, which may be hung.
             );
         },
         stopSubagents(sessionId) {
@@ -7614,7 +7693,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     const response = await client.compactAgent(
                         sessionId,
                         { mutationId },
-                        { signal: rootController.signal },
+                        { signal: deadlineSignal() },
                     );
                     await ensureMessageUsers([response.message]);
                     return response;
@@ -7875,15 +7954,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const mutationId = nextId();
             const request = () =>
                 archived
-                    ? client.archiveAgent(
-                          sessionId,
-                          { mutationId },
-                          { signal: rootController.signal },
-                      )
+                    ? client.archiveAgent(sessionId, { mutationId }, { signal: deadlineSignal() })
                     : client.unarchiveAgent(
                           sessionId,
                           { mutationId },
-                          { signal: rootController.signal },
+                          { signal: deadlineSignal() },
                       );
             return mutation(
                 "set_session_archived",
@@ -7966,7 +8041,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         { contentType: image.contentType, data: image.data },
                         {
                             ifMatch: botOf(botId)?.version ?? bot.version,
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         },
                     ),
                 ({ bot: updated }) => adoptBot(updated),
@@ -7985,7 +8060,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     if (bot === undefined) throw new Error("The bot is not loaded.");
                     return client.deleteBotAvatar(botId, {
                         ifMatch: bot.version,
-                        signal: rootController.signal,
+                        signal: deadlineSignal(),
                     });
                 },
                 ({ bot: updated }) => adoptBot(updated),
@@ -8006,7 +8081,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     try {
                         return await client.renameBot(bot.id, request, {
                             ifMatch: bot.version,
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         });
                     } catch (error) {
                         // The bot changed since it was read, as a rename by
@@ -8016,11 +8091,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         if (!(error instanceof HappyAgentApiError) || error.status !== 409)
                             throw error;
                         const { bot: current } = await client.getBot(bot.id, {
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         });
                         return await client.renameBot(bot.id, request, {
                             ifMatch: current.version,
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         });
                     }
                 },
@@ -8054,7 +8129,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     client.archiveBot(botId, {
                         ifMatch: botOf(botId)?.version ?? bot.version,
                         mutationId,
-                        signal: rootController.signal,
+                        signal: deadlineSignal(),
                     }),
                 ({ bot: updated }) => adoptBot(updated),
                 undefined,
@@ -8085,7 +8160,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         { afterId, mutationId },
                         {
                             ifMatch: botOf(botId)?.version ?? bot.version,
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         },
                     ),
                 ({ bot: updated }) => adoptBot(updated),
@@ -8294,7 +8369,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                     .getState()
                                     .projects.find((candidate) => candidate.id === projectId)
                                     ?.version ?? project.version,
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         },
                     ),
                 ({ project: updated }) => adoptProject(updated),
@@ -8326,7 +8401,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         { afterId, mutationId },
                         {
                             ifMatch: workspaceOf(workspaceId)?.version ?? workspace.version,
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         },
                     ),
                 ({ workspace: updated }) => adoptWorkspace(updated),
@@ -8344,7 +8419,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     client.reorderAgent(
                         sessionId,
                         { afterId, mutationId },
-                        { signal: rootController.signal },
+                        { signal: deadlineSignal() },
                     ),
                 ({ agent }) => adoptAgent(agent),
                 undefined,
@@ -8361,7 +8436,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     client.reorderSubtask(
                         sessionId,
                         { afterId, mutationId },
-                        { signal: rootController.signal },
+                        { signal: deadlineSignal() },
                     ),
                 ({ agent }) => adoptAgent(agent),
                 undefined,
@@ -8607,7 +8682,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     return client.renameBot(
                         bot.id,
                         { name, mutationId },
-                        { ifMatch: bot.version, signal: rootController.signal },
+                        { ifMatch: bot.version, signal: deadlineSignal() },
                     );
                 },
                 ({ bot }) => {
@@ -8647,7 +8722,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                     .getState()
                                     .projects.find((candidate) => candidate.id === project.id)
                                     ?.version ?? project.version,
-                            signal: rootController.signal,
+                            signal: deadlineSignal(),
                         },
                     ),
                 ({ project: updated }) => adoptProject(updated),
@@ -8677,7 +8752,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     { name, mutationId },
                     {
                         ifMatch: workspaceOf(workspace.id)?.version ?? workspace.version,
-                        signal: rootController.signal,
+                        signal: deadlineSignal(),
                     },
                 ),
             ({ workspace: updated }) => adoptWorkspace(updated),
