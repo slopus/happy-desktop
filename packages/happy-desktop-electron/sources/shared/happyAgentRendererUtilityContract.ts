@@ -13,6 +13,16 @@ export interface RendererLiveAttempt {
  */
 export const rendererUtilityOriginArgument = "--happy-agent-renderer-origin=";
 
+/** Fixed labels only. Never put a URL, proxy address, header or exception in the console. */
+export type RendererNetworkFailure =
+    | "Cloud proxy lookup failed"
+    | "Cloud proxy connection failed"
+    | "Cloud proxy requires authentication"
+    | "Cloud DNS lookup failed"
+    | "Cloud TLS verification failed"
+    | "Cloud connection timed out"
+    | "Cloud connection failed";
+
 /**
  * One artifact version, or one version of a vault's `.artifact` file, that a
  * Happy Cloud connection's window asks to open as a site of its own.
@@ -28,6 +38,7 @@ export type RendererCloudSite =
 
 /** Private main <-> utility-process protocol. Neither side sends this to Chromium. */
 export type RendererUtilityInput =
+    | { readonly type: "cloud-route"; readonly requestId: number; readonly routes?: string }
     | {
           readonly type: "backing";
           readonly id: number;
@@ -75,6 +86,9 @@ export type RendererUtilityInput =
       };
 
 export type RendererUtilityOutput =
+    | { readonly type: "heartbeat" }
+    | { readonly type: "cloud-route-resolve"; readonly requestId: number; readonly url: string }
+    | { readonly type: "network-failure"; readonly reason: RendererNetworkFailure }
     | {
           readonly type: "ready";
           readonly port: number;

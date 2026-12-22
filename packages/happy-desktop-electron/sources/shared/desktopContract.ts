@@ -1596,6 +1596,7 @@ export type DesktopMainWindowTarget =
     | { readonly kind: "external"; readonly url: string };
 
 export const desktopIpc = {
+    transportDiagnostic: "happy:transport:diagnostic",
     liveMicrophoneStart: "happy:live:microphone-start",
     liveMicrophoneRevoke: "happy:live:microphone-revoke",
     callMicrophoneStart: "happy:call:microphone-start",

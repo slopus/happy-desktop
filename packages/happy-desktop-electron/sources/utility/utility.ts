@@ -17,6 +17,8 @@ void happyAgentRendererUtilityServerCreate(
     origin,
 ).then(
     (server) => {
+        // Independent of server traffic. Slow or idle streams are healthy.
+        setInterval(() => parent.postMessage({ type: "heartbeat" }), 5_000).unref();
         parent.on("message", (event) => {
             // This is a private Electron process channel, not renderer IPC.
             void server.receive(event.data as RendererUtilityInput).catch(() => process.exit(1));

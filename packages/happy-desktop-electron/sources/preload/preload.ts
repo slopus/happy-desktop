@@ -33,12 +33,17 @@ import {
     type HappyMediaPreviewBridge,
     type LocalOnboardingSnapshot,
 } from "../shared/desktopContract";
+
 import type {
     DesktopProfilerRequest,
     DesktopProfilerSnapshot,
     DesktopReactDevtoolsCommand,
     DesktopReactDevtoolsMessage,
 } from "../shared/desktopProfiler";
+
+ipcRenderer.on(desktopIpc.transportDiagnostic, (_event, message: string) => {
+    console.warn("[Happy transport]", message);
+});
 
 /**
  * The development identity main launched this window with. A packaged build

@@ -1,6 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { Duplex } from "node:stream";
 import { WebSocket } from "ws";
+import { HappyCloudAgent } from "./happyCloudAgent";
 import type { DesktopBrowserProxyTarget, DesktopBrowserRefusal } from "../shared/desktopContract";
 import {
     HappyAgentDaemonHttpError,
@@ -145,6 +146,7 @@ export function happyCloudBrowserCreate(input: {
     readonly remote: Pick<HappyAgentRemoteAuthorization, "credential" | "refresh">;
     readonly limits?: Partial<HappyCloudBrowserLimits>;
     readonly fetch?: typeof globalThis.fetch;
+    readonly resolveProxy?: (url: string) => Promise<string>;
 }): HappyCloudBrowser {
     const limits = { ...LIMITS, ...input.limits };
     const fetch = input.fetch ?? globalThis.fetch.bind(globalThis);
@@ -199,7 +201,7 @@ export function happyCloudBrowserCreate(input: {
             const release = await budget.acquire(signal);
             try {
                 const tunnel = await authorized(connectionId, (serverUrl, token) =>
-                    twinOpen(serverUrl, token, path, signal),
+                    twinOpen(serverUrl, token, path, signal, input.resolveProxy),
                 );
                 tunnel.once("close", release);
                 budget.succeeded();
@@ -328,12 +330,14 @@ function twinOpen(
     token: string,
     path: string,
     signal: AbortSignal,
+    resolveProxy?: (url: string) => Promise<string>,
 ): Promise<TwinStream | "unauthorized"> {
     return new Promise((resolve, reject) => {
         signal.throwIfAborted();
         const url = new URL(path, serverUrl);
         url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
         const websocket = new WebSocket(url, {
+            ...(resolveProxy ? { agent: new HappyCloudAgent({ resolveProxy }, url, signal) } : {}),
             headers: { authorization: `Bearer ${token}` },
             maxPayload: TWIN_MAX_MESSAGE,
             followRedirects: false,

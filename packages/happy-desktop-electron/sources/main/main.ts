@@ -5,7 +5,6 @@ import {
     ipcMain,
     Menu,
     nativeTheme,
-    net,
     powerMonitor,
     powerSaveBlocker,
     protocol,
@@ -535,11 +534,13 @@ const serverOAuthRedirect = new URL(serverOAuthRedirectUri);
  * remembered in a file.
  */
 const installId = happyCloudInstallIdRead(join(app.getPath("userData"), "install-id"));
-const cloudDevice = happyCloudDeviceCreate(
-    app.getVersion(),
-    (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
-    installId,
-);
+// The renderer's private happy-agent PAC must never decide how to reach Cloud.
+// This in-memory session follows Chromium's live system proxy configuration.
+const cloudSession = () => electronSession.fromPartition("happy-cloud", { cache: false });
+const cloudProxyResolve = (url: string) => cloudSession().resolveProxy(url);
+const cloudFetch: typeof fetch = (input, init) =>
+    cloudSession().fetch(input instanceof URL ? input.href : input, init);
+const cloudDevice = happyCloudDeviceCreate(app.getVersion(), cloudFetch, installId);
 const happyCloud = happyCloudCreate({
     listPath: join(app.getPath("userData"), "happy-cloud-servers.json"),
     onServerNameChange: (name) => {
@@ -566,7 +567,7 @@ const happyCloud = happyCloudCreate({
 const serverSessions = serverSessionsCreate({
     roster: () => runtime.serverRoster(),
     ...(happyCloud ? { direct: happyCloud.direct } : {}),
-    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    fetch: cloudFetch,
     async browserOpen(url) {
         await shell.openExternal(url);
     },
@@ -603,7 +604,7 @@ const supervisorHost = supervisorHostCreate({
             return window;
         },
     ),
-    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    fetch: cloudFetch,
     env: process.env,
     platform: process.platform,
     resources: app.isPackaged
@@ -1238,7 +1239,8 @@ function artifactSessionGet() {
 async function artifactSessionStart(): Promise<void> {
     const sites = artifactSitesCreate({
         codeModuleRead: () => readFile(join(dirname, "artifact-code", "code.js")),
-        happyCloud: (connectionId) => happyCloudArtifactClient(connectionId, serverSessions),
+        happyCloud: (connectionId) =>
+            happyCloudArtifactClient(connectionId, serverSessions, cloudFetch),
     });
     artifactNetworkProxy = await artifactNetworkProxyCreate().catch(() => undefined);
     artifactGuests = new ArtifactGuests(sites);
@@ -2274,6 +2276,7 @@ void app
                           connectionId,
                       );
             },
+            cloudProxyResolve,
         );
         htmlPreviewProxy = await htmlPreviewProxyCreate();
         await htmlPreviewSessionConfigure();
@@ -2388,7 +2391,13 @@ void app
                 // Happy Cloud servers' pages need no Happy Agent, only the
                 // person's sign-in, which stays here.
                 ...(happyCloud
-                    ? { happyCloudBrowser: happyCloudBrowserCreate({ remote: serverSessions }) }
+                    ? {
+                          happyCloudBrowser: happyCloudBrowserCreate({
+                              remote: serverSessions,
+                              fetch: cloudFetch,
+                              resolveProxy: cloudProxyResolve,
+                          }),
+                      }
                     : {}),
                 ...(desktopDebugEnabled ? { debug: desktopDebugLog } : {}),
             },
@@ -2736,7 +2745,7 @@ void app
             // refresh token and the pairing's secret stay here; a window that
             // closes, crashes or loads another page stops the pairing it started.
             const phonePairing = happyCloudPhonePairingCreate({
-                fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+                fetch: cloudFetch,
                 refreshToken: (connectionId) => serverSessions.directRefreshToken(connectionId),
             });
             const phonePairingWatched = new Set<number>();

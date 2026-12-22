@@ -12,6 +12,7 @@ import {
 import type { ServerRemoteCredential } from "../shared/serverRemoteAuthorization";
 import { happyAgentProxyHandle } from "../main/happyAgentProxyHandle";
 import { happyCloudConnectionOf, happyCloudForward } from "../main/happyCloudForward";
+import type { HappyCloudNetwork } from "../main/happyCloudAgent";
 import {
     happyAgentRendererOrigin,
     happyAgentRendererProxyCreate,
@@ -160,6 +161,23 @@ export async function happyAgentRendererUtilityServerCreate(
     // Team-server access tokens from main, which keeps every refresh token.
     let remoteTokens: Readonly<Record<string, ServerRemoteCredential>> = {};
     let remoteRequestId = 0;
+    const routes = new Map<number, (routes?: string) => void>();
+    const network: HappyCloudNetwork = {
+        resolveProxy: (url) =>
+            new Promise((resolve) => {
+                const requestId = ++remoteRequestId;
+                const finish = (result?: string) => {
+                    clearTimeout(timer);
+                    routes.delete(requestId);
+                    resolve(result);
+                };
+                // A Network Service restart can also lose a pending proxy lookup.
+                const timer = setTimeout(finish, 10_000);
+                routes.set(requestId, finish);
+                send({ type: "cloud-route-resolve", requestId, url });
+            }),
+        report: (reason) => send({ type: "network-failure", reason }),
+    };
     const remoteRefreshes = new Map<
         number,
         (credential: ServerRemoteCredential | undefined) => void
@@ -310,7 +328,7 @@ export async function happyAgentRendererUtilityServerCreate(
         }
         const cloud = happyCloudConnectionOf(path);
         if (cloud !== undefined) {
-            happyCloudForward(request, response, url, cloud, remote);
+            happyCloudForward(request, response, url, cloud, remote, network);
             return;
         }
         if (!daemon) {
@@ -353,6 +371,10 @@ export async function happyAgentRendererUtilityServerCreate(
         username: proxy.username,
         password: proxy.password,
         async receive(message: RendererUtilityInput): Promise<void> {
+            if (message.type === "cloud-route") {
+                routes.get(message.requestId)?.(message.routes);
+                return;
+            }
             if (message.type === "live-window-start") {
                 live.windowStart(message.windowId);
                 return;
@@ -434,6 +456,7 @@ export async function happyAgentRendererUtilityServerCreate(
             reservations.clear();
             for (const resolve of remoteRefreshes.values()) resolve(undefined);
             remoteRefreshes.clear();
+            for (const finish of routes.values()) finish();
             cloudSiteRequests.clear();
             detach?.();
             proxy.close();

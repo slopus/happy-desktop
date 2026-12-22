@@ -34,6 +34,8 @@ export async function happyAgentRendererUtilityProxyCreate(options: {
     readonly ready: (credentials: RendererUtilityCredentials) => Promise<void>;
     readonly offline: () => void;
     readonly debug?: (text: string) => void;
+    readonly report?: (message: string) => void;
+    readonly resolveProxy?: (url: string) => Promise<string>;
     readonly remote?: RendererRemoteTokens;
     /**
      * Opens a Happy Cloud connection's artifact or vault app as a site and
@@ -112,15 +114,58 @@ export async function happyAgentRendererUtilityProxyCreate(options: {
             }
         });
     };
+    const restart = () => {
+        if (closed) return;
+        reconnect = setTimeout(spawn, delay);
+        reconnect.unref();
+        delay = Math.min(delay * 2, 5_000);
+    };
     const spawn = () => {
         if (closed) return;
-        const running = options.fork();
+        let running: Child;
+        try {
+            running = options.fork();
+        } catch {
+            options.report?.("Local transport launch failed, retrying");
+            restart();
+            return;
+        }
         child = running;
         let started = false;
-        const timeout = setTimeout(() => running.kill(), 10_000);
+        // Count missed intervals, not wall time: waking from sleep can delay
+        // both processes without the transport having stalled.
+        let missed = 0;
+        const watchdog = setInterval(() => {
+            if (closed || child !== running || ++missed < 4) return;
+            options.report?.("Local transport unresponsive, restarting");
+            running.kill();
+        }, 5_000);
+        watchdog.unref();
+        // The ready message only means the listener is up. Recovery isn't done
+        // until the backing and the Chromium route have both been installed.
+        const timeout = setTimeout(() => {
+            options.report?.("Local transport startup timed out");
+            running.kill();
+        }, 10_000);
         const onMessage = (raw: unknown) => {
             const message = raw as RendererUtilityOutput;
-            if (message.type === "attached") {
+            if (message.type === "heartbeat") {
+                missed = 0;
+            } else if (message.type === "cloud-route-resolve") {
+                const answer = (routes?: string) => {
+                    if (child !== running || closed) return;
+                    running.postMessage({
+                        type: "cloud-route",
+                        requestId: message.requestId,
+                        ...(routes ? { routes } : {}),
+                    } satisfies RendererUtilityInput);
+                };
+                void Promise.resolve()
+                    .then(() => options.resolveProxy?.(message.url))
+                    .then(answer, () => answer());
+            } else if (message.type === "network-failure") {
+                options.report?.(message.reason);
+            } else if (message.type === "attached") {
                 const waiter = pending.get(message.id);
                 if (waiter) clearTimeout(waiter.timer);
                 waiter?.resolve();
@@ -191,7 +236,6 @@ export async function happyAgentRendererUtilityProxyCreate(options: {
                 } satisfies RendererUtilityInput);
             } else if (message.type === "ready" && !started) {
                 started = true;
-                clearTimeout(timeout);
                 void (async () => {
                     if (remote)
                         running.postMessage({
@@ -214,12 +258,14 @@ export async function happyAgentRendererUtilityProxyCreate(options: {
                     credentials = message;
                     await options.ready(message);
                     if (closed || child !== running) return;
+                    clearTimeout(timeout);
                     delay = 100;
                     initialResolve?.();
                 })().catch(() => running.kill());
             }
         };
         const onExit = () => {
+            clearInterval(watchdog);
             clearTimeout(timeout);
             running.off("message", onMessage);
             running.off("exit", onExit);
@@ -235,9 +281,8 @@ export async function happyAgentRendererUtilityProxyCreate(options: {
             }
             pending = new Map();
             if (closed) return;
-            reconnect = setTimeout(spawn, delay);
-            reconnect.unref();
-            delay = Math.min(delay * 2, 5_000);
+            options.report?.("Local transport exited, restarting");
+            restart();
         };
         running.on("message", onMessage);
         running.on("exit", onExit);

@@ -8,6 +8,7 @@ import {
 import { pipeline } from "node:stream/promises";
 import { happyCloudServerNameOf } from "../shared/happyCloud";
 import type { HappyAgentRemoteAuthorization } from "./happyAgentDaemonClient";
+import { HappyCloudAgent, cloudNetworkFailure, type HappyCloudNetwork } from "./happyCloudAgent";
 
 const CLOUD_PATH = /^\/v0\/connections\/([a-z][a-z0-9_-]{0,63})\/api(\/.*)?$/u;
 
@@ -57,6 +58,7 @@ export function happyCloudForward(
     url: URL,
     connectionId: string,
     remote: Pick<HappyAgentRemoteAuthorization, "credential" | "refresh" | "signInRequire">,
+    network: HappyCloudNetwork,
 ): void {
     const json = (status: number, error: string, code: string): void => {
         response
@@ -70,17 +72,24 @@ export function happyCloudForward(
     }
     const rest = CLOUD_PATH.exec(url.pathname)?.[2]?.slice(1) ?? "";
     const target = new URL(`${rest}${url.search}`, credential.serverUrl);
+    if (target.origin !== new URL(credential.serverUrl).origin) {
+        json(400, "Invalid server path.", "invalid_path");
+        return;
+    }
     const headers: Record<string, string | string[]> = {};
     for (const [name, value] of Object.entries(request.headers))
         if (value !== undefined && !DROPPED.has(name)) headers[name] = value;
     const send = target.protocol === "https:" ? httpsRequest : httpRequest;
     let outgoing: ClientRequest | undefined;
+    const canceled = new AbortController();
     let closed = false;
-    request.once("aborted", () => outgoing?.destroy());
-    response.once("close", () => {
+    const close = () => {
         closed = true;
+        canceled.abort();
         outgoing?.destroy();
-    });
+    };
+    request.once("aborted", close);
+    response.once("close", close);
 
     const unreachable = (): void => {
         if (response.headersSent) response.destroy();
@@ -98,14 +107,26 @@ export function happyCloudForward(
     ): void => {
         const sent = send(
             target,
-            { method: request.method, headers: { ...headers, authorization: `Bearer ${token}` } },
+            {
+                method: request.method,
+                headers: { ...headers, authorization: `Bearer ${token}` },
+                agent: new HappyCloudAgent(network, target, canceled.signal),
+            },
             (incoming) => {
-                if (incoming.statusCode === 401) refused(incoming);
+                if (incoming.statusCode === 407) {
+                    incoming.resume();
+                    network.report("Cloud proxy requires authentication");
+                    unreachable();
+                } else if (incoming.statusCode === 401) refused(incoming);
                 else answer(incoming);
             },
         );
         outgoing = sent;
-        sent.on("error", unreachable);
+        sent.on("error", (error: NodeJS.ErrnoException) => {
+            if (closed) return;
+            network.report(cloudNetworkFailure(error));
+            unreachable();
+        });
         if (body === undefined) request.pipe(sent);
         else sent.end(body.length > 0 ? body : undefined);
     };

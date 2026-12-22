@@ -11,6 +11,7 @@ import {
     happyAgentRendererUtilityProxyCreate,
     type RendererRemoteTokens,
 } from "./happyAgentRendererUtilityProxy";
+import { desktopIpc } from "../shared/desktopContract";
 import type { RendererCloudSite } from "../shared/happyAgentRendererUtilityContract";
 import { rendererNavigationAllowed } from "./navigation";
 import { mediaPreviewAddressAllowed } from "./mediaPreviewWindow";
@@ -37,41 +38,10 @@ export async function happyAgentRendererSessionCreate(
     debug?: (message: string) => void,
     remote?: RendererRemoteTokens,
     cloudSiteOpen?: (connectionId: string, site: RendererCloudSite) => Promise<string>,
+    resolveProxy?: (url: string) => Promise<string>,
 ): Promise<HappyAgentRendererSession> {
     let active = false;
     let closed = false;
-    let proxyOperation = Promise.resolve();
-    const configure = (port: number) => {
-        // Never allow a direct connection to the virtual origin, even if the
-        // utility is restarting or the proxy configuration fails to install.
-        const pac = `function FindProxyForURL(url, host) { return host === "happy-agent" ? "PROXY 127.0.0.1:${String(port)}" : "DIRECT"; }`;
-        proxyOperation = proxyOperation
-            .catch(() => undefined)
-            .then(async () => {
-                await session.setProxy({
-                    mode: "pac_script",
-                    pacScript: `data:application/x-ns-proxy-autoconfig;base64,${Buffer.from(pac).toString("base64")}`,
-                });
-                // Chromium may reuse sockets opened under the previous PAC route.
-                // Cut them before the new utility is made available to the frame gate.
-                await session.closeAllConnections();
-            });
-        return proxyOperation;
-    };
-    const proxy = await happyAgentRendererUtilityProxyCreate({
-        fork,
-        ready: async ({ port }) => {
-            await configure(port);
-            if (!closed) active = true;
-        },
-        offline: () => {
-            active = false;
-            if (!closed) void configure(9).catch(() => undefined);
-        },
-        ...(debug ? { debug } : {}),
-        ...(remote ? { remote } : {}),
-        ...(cloudSiteOpen ? { cloudSiteOpen } : {}),
-    });
     const windows = new Map<
         number,
         {
@@ -83,6 +53,66 @@ export async function happyAgentRendererSessionCreate(
             microphoneFrame?: WebFrameMain;
         }
     >();
+    const lastReport = new Map<string, number>();
+    const report = (message: string) => {
+        const now = performance.now();
+        if (now - (lastReport.get(message) ?? -Infinity) < 5_000) return;
+        lastReport.set(message, now);
+        debug?.(`Happy Agent transport: ${message}`);
+        for (const { contents, mediaOnly } of windows.values()) {
+            if (mediaOnly || contents.isDestroyed()) continue;
+            try {
+                contents.send(desktopIpc.transportDiagnostic, message);
+            } catch {
+                // A renderer going away must never interrupt recovery.
+            }
+        }
+    };
+    let generation = 0;
+    let proxyOperation = Promise.resolve();
+    const configure = (port: number) => {
+        const revision = ++generation;
+        // Never allow a direct connection to the virtual origin, even during a restart.
+        const pac = `function FindProxyForURL(url, host) { return host === "happy-agent" ? "PROXY 127.0.0.1:${String(port)}" : "DIRECT"; }`;
+        proxyOperation = proxyOperation
+            .catch(() => undefined)
+            .then(async () => {
+                if (closed || revision !== generation) return;
+                // A Network Service crash can drop either callback. Bound each wait
+                // separately so a late setProxy cannot start a stale socket reset.
+                await routeStep(
+                    session.setProxy({
+                        mode: "pac_script",
+                        pacScript: `data:application/x-ns-proxy-autoconfig;base64,${Buffer.from(pac).toString("base64")}`,
+                    }),
+                );
+                if (closed || revision !== generation) return;
+                await routeStep(session.closeAllConnections());
+            });
+        return proxyOperation;
+    };
+    const proxy = await happyAgentRendererUtilityProxyCreate({
+        fork,
+        ready: async ({ port }) => {
+            const installed = configure(port);
+            await installed.catch((error: unknown) => {
+                report("Local route setup failed, retrying");
+                throw error;
+            });
+            if (closed || installed !== proxyOperation) return;
+            active = true;
+            if (windows.size > 0) report("Local transport restored");
+        },
+        offline: () => {
+            active = false;
+            if (!closed) void configure(9).catch(() => report("Local route reset failed"));
+        },
+        report,
+        ...(resolveProxy ? { resolveProxy } : {}),
+        ...(debug ? { debug } : {}),
+        ...(remote ? { remote } : {}),
+        ...(cloudSiteOpen ? { cloudSiteOpen } : {}),
+    });
     const liveWindowRequire = (contents: WebContents, frame: WebFrameMain | null) => {
         const window = windows.get(contents.id);
         if (
@@ -180,7 +210,10 @@ export async function happyAgentRendererSessionCreate(
     };
     session.webRequest.onBeforeRequest(filter, (details, callback) => {
         const started = performance.now();
-        callback({ cancel: !requestAllowed(details) });
+        const allowed = requestAllowed(details);
+        if (!allowed)
+            report(active ? "Request blocked by frame policy" : "Local transport offline");
+        callback({ cancel: !allowed });
         gateTiming(started, "request");
     });
     // Chromium suppresses interactive auth challenges for cross-origin images.
@@ -189,6 +222,7 @@ export async function happyAgentRendererSessionCreate(
     session.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
         const started = performance.now();
         if (!requestAllowed(details)) {
+            report(active ? "Headers blocked by frame policy" : "Local transport offline");
             callback({ cancel: true });
             gateTiming(started, "headers");
             return;
@@ -307,5 +341,20 @@ function liveDocumentAllowed(candidateValue: string, documentValue: string): boo
         );
     } catch {
         return false;
+    }
+}
+
+/** Keep a lost Electron acknowledgement from blocking every later route. */
+async function routeStep(operation: Promise<void>): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([
+            operation,
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(() => reject(new Error("Local route setup timed out.")), 2_000);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
     }
 }
