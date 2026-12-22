@@ -567,8 +567,10 @@ export default translation<"fr", typeof en>()({
         noteLabel: "Note",
         notePlaceholder: "Ajouter une note (facultatif)",
         linkLabel: "Lien",
-        copyOnly: "Copiez le lien pour le partager. Pour l’ouvrir, il faut y avoir accès sur ce serveur.",
-        sendNote: "Ou envoyez-le à des personnes ici. Chacune le reçoit dans un message direct de votre part.",
+        copyOnly:
+            "Copiez le lien pour le partager. Pour l’ouvrir, il faut y avoir accès sur ce serveur.",
+        sendNote:
+            "Ou envoyez-le à des personnes ici. Chacune le reçoit dans un message direct de votre part.",
         sentTo: "Envoyé à {names}.",
         sentToOpen: "Envoyé à {names}. Ils peuvent l’ouvrir maintenant.",
         notSentTo: "Impossible de l’envoyer à {names}.",

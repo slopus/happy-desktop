@@ -290,12 +290,22 @@ function HappyAgentUserProfileIdentityBlock(props: {
                     data-happy-desktop-ui="happy-agent-user-profile-actions"
                 >
                     {props.onMessage ? (
-                        <Button icon="chat" onClick={props.onMessage} size="small" variant="primary">
+                        <Button
+                            icon="chat"
+                            onClick={props.onMessage}
+                            size="small"
+                            variant="primary"
+                        >
                             {t().content.profile.message}
                         </Button>
                     ) : null}
                     {props.onShare ? (
-                        <Button icon="users" onClick={props.onShare} size="small" variant="secondary">
+                        <Button
+                            icon="users"
+                            onClick={props.onShare}
+                            size="small"
+                            variant="secondary"
+                        >
                             {t().app.sidebar.share}
                         </Button>
                     ) : null}

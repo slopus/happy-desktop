@@ -2005,7 +2005,10 @@ export function happyAgentRouterHappyLinkOpen(
         const { surfaceId, path } = link.vaultFile;
         // After the vault's page has opened it on its root, which would close the file.
         void router
-            .navigate({ params: { happyAgentId, surfaceId }, to: "/files/$happyAgentId/$surfaceId" })
+            .navigate({
+                params: { happyAgentId, surfaceId },
+                to: "/files/$happyAgentId/$surfaceId",
+            })
             .then(() =>
                 happyAgentSurfaces(context, happyAgentId)
                     ?.vault(surfaceId as HappyAgentSurfaceId)

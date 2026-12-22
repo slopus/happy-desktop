@@ -669,9 +669,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                 {shares ? (
                     <Button
                         icon="users"
-                        onClick={() =>
-                            shares.shareOpen(happyAgentShareAutomatonTarget(automaton))
-                        }
+                        onClick={() => shares.shareOpen(happyAgentShareAutomatonTarget(automaton))}
                         size="small"
                         variant="ghost"
                     >
