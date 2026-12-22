@@ -373,7 +373,6 @@ export default translation<"pl", typeof en>()({
         unmuteBot: "Wyłącz wyciszenie bota",
         muteBot: "Wycisz bota",
         openInNewWindow: "Otwórz w nowym oknie",
-        share: "Udostępnij…",
         copyLinkTo: select("noun", {
             task: "Kopiuj link do zadania",
             bot: "Kopiuj link do bota",

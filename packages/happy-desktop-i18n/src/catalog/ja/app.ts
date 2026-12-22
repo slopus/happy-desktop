@@ -317,7 +317,6 @@ export default translation<"ja", typeof en>()({
         unmuteBot: "ボットのミュートを解除",
         muteBot: "ボットをミュート",
         openInNewWindow: "新しいウインドウで開く",
-        share: "共有…",
         copyLinkTo: select("noun", {
             task: "タスクへのリンクをコピー",
             bot: "ボットへのリンクをコピー",

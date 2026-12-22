@@ -310,7 +310,6 @@ export default translation<"ko", typeof en>()({
         unmuteBot: "봇 알림 켜기",
         muteBot: "봇 알림 끄기",
         openInNewWindow: "새 창에서 열기",
-        share: "공유…",
         copyLinkTo: select("noun", {
             task: "작업 링크 복사",
             bot: "봇 링크 복사",
