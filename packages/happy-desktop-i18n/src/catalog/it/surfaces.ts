@@ -246,7 +246,6 @@ export default translation<"it", typeof en>()({
         },
         forward: {
             title: "Inoltra a…",
-            search: "Cerca canali e persone",
             pinned: "Fissate",
             recent: "Recenti",
             people: "Persone",

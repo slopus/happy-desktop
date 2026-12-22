@@ -247,7 +247,6 @@ export default translation<"ca", typeof en>()({
         },
         forward: {
             title: "Reenvia a…",
-            search: "Cerca canals i persones",
             pinned: "Fixats",
             recent: "Recents",
             people: "Persones",

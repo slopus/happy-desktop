@@ -259,7 +259,6 @@ export default translation<"pl", typeof en>()({
         },
         forward: {
             title: "Przekaż do…",
-            search: "Szukaj kanałów i osób",
             pinned: "Przypięte",
             recent: "Ostatnie",
             people: "Osoby",

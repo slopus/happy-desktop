@@ -190,7 +190,6 @@ export default translation<"ko", typeof en>()({
         },
         forward: {
             title: "전달할 채팅…",
-            search: "채널 및 사람 검색",
             pinned: "고정됨",
             recent: "최근",
             people: "사람",

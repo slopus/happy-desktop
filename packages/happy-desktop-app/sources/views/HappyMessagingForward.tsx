@@ -156,6 +156,7 @@ function forwardList(
                               chat,
                               row: {
                                   ...rowOf(agent.agentId, agent.row),
+                                  preview: null,
                                   ...(agent.at > 0
                                       ? { time: localListTime(agent.at, dialog.openedAt) }
                                       : {}),

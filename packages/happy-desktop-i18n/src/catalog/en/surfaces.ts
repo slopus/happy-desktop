@@ -201,7 +201,6 @@ export default source({
         },
         forward: {
             title: "Forward to…",
-            search: "Search channels and people",
             pinned: "Pinned",
             recent: "Recent",
             people: "People",

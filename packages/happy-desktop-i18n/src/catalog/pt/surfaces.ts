@@ -245,7 +245,6 @@ export default translation<"pt", typeof en>()({
         },
         forward: {
             title: "Encaminhar para…",
-            search: "Buscar canais e pessoas",
             pinned: "Fixadas",
             recent: "Recentes",
             people: "Pessoas",

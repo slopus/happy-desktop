@@ -90,7 +90,8 @@ export function messageForwardedSend(
 function fileOf(file: HappyMessagingFile, url: string): MessageForwardedFile {
     const common = {
         type: "file",
-        attachment: file.digest,
+        // An agent's conversation names the same bytes by the bare digest.
+        attachment: file.digest.replace(/^sha256:/u, ""),
         name: file.name,
         mimeType: file.mime,
         size: file.size,

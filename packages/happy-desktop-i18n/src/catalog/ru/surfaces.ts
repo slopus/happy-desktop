@@ -258,7 +258,6 @@ export default translation<"ru", typeof en>()({
         },
         forward: {
             title: "Переслать в…",
-            search: "Поиск каналов и людей",
             pinned: "Закреплённые",
             recent: "Недавние",
             people: "Люди",

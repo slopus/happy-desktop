@@ -63,9 +63,10 @@ export type CommandPaletteCommandRow = {
     /**
      * The second line of a two-line list's row. Absent, that line is left
      * empty and the title stays where it is, so a line that arrives later
-     * moves nothing.
+     * moves nothing. `null` says there never is one: the title then stands
+     * in the middle of the row, as high as every other.
      */
-    preview?: string;
+    preview?: string | null;
     /** The preview says why the row could not be opened. */
     previewTone?: "danger";
     /** The artwork a sidebar row wears, at the sidebar's own 20px. It outranks `avatar`. */
@@ -226,13 +227,15 @@ function twoLineRowContent(row: CommandPaletteCommandRow) {
                         </span>
                     ) : null}
                 </span>
-                <span
-                    className="happy-command-palette-results__preview"
-                    data-happy-desktop-ui="command-palette-results-preview"
-                    data-tone={row.previewTone}
-                >
-                    {row.preview}
-                </span>
+                {row.preview === null ? null : (
+                    <span
+                        className="happy-command-palette-results__preview"
+                        data-happy-desktop-ui="command-palette-results-preview"
+                        data-tone={row.previewTone}
+                    >
+                        {row.preview}
+                    </span>
+                )}
             </span>
         </>
     );

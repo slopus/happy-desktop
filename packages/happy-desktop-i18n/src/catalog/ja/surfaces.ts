@@ -188,7 +188,6 @@ export default translation<"ja", typeof en>()({
         },
         forward: {
             title: "転送先…",
-            search: "チャンネルとメンバーを検索",
             pinned: "ピン留め",
             recent: "最近",
             people: "メンバー",
