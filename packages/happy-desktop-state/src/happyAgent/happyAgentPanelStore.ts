@@ -1254,21 +1254,28 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         );
     };
 
+    /**
+     * Hands on what a tab no longer in the panel held: its group's selection,
+     * and the view in front only when that was the tab itself. A tab behind
+     * another view leaves without moving the reader.
+     */
+    const panelLeave = (tab: Tab): void => {
+        const sibling = panelSibling(tab.groupId);
+        if (activeByGroup.get(tab.groupId) === tab.id) {
+            if (sibling) activeByGroup.set(tab.groupId, sibling.id);
+            else activeByGroup.delete(tab.groupId);
+        }
+        if (activeViewId !== tab.id) return;
+        if (sibling) activeViewId = sibling.id;
+        else landing();
+    };
+
     const tabDispose = (index: number): void => {
         const [removed] = tabs.splice(index, 1);
         removed?.terminal?.[Symbol.dispose]();
         removed?.chat?.[Symbol.dispose]();
         if (!removed) return;
-        if (activeByGroup.get(removed.groupId) !== removed.id) return;
-        const sibling = panelSibling(removed.groupId);
-        if (sibling) {
-            activeByGroup.set(removed.groupId, sibling.id);
-            activeViewId = sibling.id;
-        } else {
-            activeByGroup.delete(removed.groupId);
-            if (removed.groupId === groupId) landing();
-            else activeViewId = "files";
-        }
+        panelLeave(removed);
     };
 
     return {
@@ -1682,18 +1689,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 activeByGroup.set(tab.groupId, tab.id);
                 activeViewId = tab.id;
                 localShow();
-            } else if (activeByGroup.get(tab.groupId) === tab.id) {
-                // Leaving hands the panel's selection back to whatever the panel
-                // still draws, and to Files when it draws nothing.
-                const sibling = panelSibling(tab.groupId);
-                if (sibling) {
-                    activeByGroup.set(tab.groupId, sibling.id);
-                    activeViewId = sibling.id;
-                } else {
-                    activeByGroup.delete(tab.groupId);
-                    landing();
-                }
-            }
+            } else panelLeave(tab);
             remember();
             recompute();
         },
@@ -1750,6 +1746,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 previewEntryId = undefined;
                 previewMediaIndex = undefined;
                 previewConversationId = undefined;
+                if (activeViewId === "preview") activeViewId = "files";
             }
             // A conversation's changes are its own, so its change tab stays behind.
             if (changeConversationId !== nextConversationId) {
@@ -1758,6 +1755,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 if (activeViewId === "change") activeViewId = "files";
             }
             if (nextGroupId === groupId) {
+                if (activeViewId === "files" && !filesViewShown) landing();
                 recompute();
                 return;
             }

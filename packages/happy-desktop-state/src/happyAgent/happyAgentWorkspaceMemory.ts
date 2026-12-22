@@ -453,6 +453,7 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
             ...(local
                 ? { local: true as const }
                 : { networkId: browser.networkId as HappyAgentBrowserNetworkId }),
+            ...(browser.placement === "main" ? { placement: "main" as const } : {}),
             ...(typeof browser.artifactId === "string" && browser.artifactId.length > 0
                 ? { artifactId: browser.artifactId as HappyAgentArtifactId }
                 : {}),
