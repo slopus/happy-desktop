@@ -347,7 +347,8 @@ function splitOfKey(layout: HappyAgentSidebarLayoutSnapshot, key: HappyAgentSide
  * What a row's menu offers about where it stands: pinning, unpinning, removing.
  * A split's row, and each of its halves, offers to take the two apart and to
  * swap them, and pins the split whole, as rows only. A half offers to close its
- * side, which is what removing it from the sidebar is, so that is not said twice.
+ * side, which is what removing it from the sidebar is, so that is not said twice,
+ * and one that is a chat to open in a window of its own.
  */
 export function sidebarLayoutMenuItems(
     layout: HappyAgentSidebarLayoutSnapshot,
@@ -355,6 +356,8 @@ export function sidebarLayoutMenuItems(
     key: HappyAgentSidebarItemKey,
     /** Whether the reader may share what the row stands for, which offers Share… first. */
     shareable = false,
+    /** Opens the row's chat in a window of its own; a split's half has it among the split's items. */
+    windowOpen?: MenuItem,
 ): MenuItem[] {
     const split = splitOfKey(layout, key);
     const place = split ? happyAgentSidebarSplitKey(split.id) : key;
@@ -389,6 +392,7 @@ export function sidebarLayoutMenuItems(
                       label: t().shell.splitPanes.swapSides,
                       icon: "swap",
                   },
+                  ...(windowOpen ? [windowOpen] : []),
                   // The row's divider is neither half, so it has no side to close.
                   ...(place === key
                       ? []

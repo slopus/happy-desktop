@@ -6904,6 +6904,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             itemMenuItems={(item) => {
                 // In the new sidebar a row's menu leads with where it stands.
                 const layoutKey = sidebarLayoutKeyOf(item.id);
+                const rowItems = rowMenuItemsOf(item);
+                const windowOpen = rowItems.find(
+                    (entry) => entry.kind === "item" && entry.id === MENU_CHAT_WINDOW_OPEN,
+                );
                 const layoutItems: MenuItem[] =
                     layoutKey && sidebarLayoutEntries && (item.depth ?? 0) === 0
                         ? sidebarLayoutMenuItems(
@@ -6911,8 +6915,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               sidebarLayoutEntries,
                               layoutKey,
                               sidebarShareOf(layoutKey) !== undefined,
+                              windowOpen,
                           )
                         : [];
+                // A half's window is offered with the split's items, so the
+                // row's own do not say it again, nor open on its separator.
+                const own =
+                    windowOpen !== undefined && layoutItems.includes(windowOpen)
+                        ? rowItems.filter(
+                              (entry, index) =>
+                                  entry !== windowOpen &&
+                                  !(
+                                      entry.kind === "separator" &&
+                                      rowItems[index - 1] === windowOpen
+                                  ),
+                          )
+                        : rowItems;
                 // A widget its creator or an owner may delete offers that last, apart.
                 const widget =
                     layoutKey?.startsWith("widget:") === true
@@ -6929,7 +6947,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             danger: true,
                         },
                     );
-                const own = rowMenuItemsOf(item);
                 return layoutItems.length === 0
                     ? own
                     : [
