@@ -34,6 +34,8 @@ const STICKER_COLUMNS = 5;
 const LABEL_HEIGHT = 28;
 /** Rows drawn past either edge of what is on screen. */
 const OVERSCAN = 2;
+/** What is on screen before anything is scrolled: the rows drawn, and the one whose section is marked. */
+const VISIBLE_TOP = { first: 0, last: 8, marked: 0 };
 
 type StickerRow =
     | { readonly kind: "label"; readonly section: string; readonly label: string }
@@ -189,7 +191,10 @@ function StickersTab(props: {
     const [query, setQuery] = useState("");
     /* The rows on screen, by index: only these are drawn, however many packs
        there are. Every row's height is known, so the bar never lies. */
-    const [visible, setVisible] = useState({ first: 0, last: 8 });
+    const [visible, setVisible] = useState(VISIBLE_TOP);
+    /* The section its icon jumped to, and where that scrolled: it stays marked
+       until the list is scrolled from there, however little of it could move. */
+    const [jumped, setJumped] = useState<{ readonly section: string; readonly top: number }>();
     const viewport = useRef<HTMLDivElement | null>(null);
     const strip = useRef<HTMLDivElement | null>(null);
     const sections = sectionsOf(stickers);
@@ -205,7 +210,10 @@ function StickersTab(props: {
     }
     const first = Math.max(0, Math.min(visible.first, rows.length - 1) - OVERSCAN);
     const last = Math.min(rows.length, visible.last + OVERSCAN + 1);
-    const active = rows[Math.min(visible.first, rows.length - 1)]?.section;
+    const active =
+        jumped && sections.some((section) => section.id === jumped.section)
+            ? jumped.section
+            : rows[Math.min(visible.marked, rows.length - 1)]?.section;
     /* No packs of the reader's own: who makes them says so at the end. */
     const assistant =
         searching || stickers.loading || stickers.packs.some((pack) => pack.kind === "personal")
@@ -215,18 +223,28 @@ function StickersTab(props: {
         // A row counts as first once most of it is there, so a jump lands on its own section.
         const top = node.scrollTop + LABEL_HEIGHT / 2;
         const bottom = node.scrollTop + node.clientHeight;
+        // Sections that can never reach the top are marked over the last
+        // screenful, where the line they are read at runs on to the bottom.
+        const end = node.scrollHeight - node.clientHeight;
+        const from = Math.max(0, end - node.clientHeight);
+        const run = end > from ? Math.max(0, (node.scrollTop - from) / (end - from)) : 0;
+        const line = top + run * (node.clientHeight - LABEL_HEIGHT / 2);
         let firstRow = 0;
         let lastRow = 0;
+        let marked = 0;
         tops.forEach((start, index) => {
             if (start <= top) firstRow = index;
+            if (start <= line) marked = index;
             if (start < bottom) lastRow = index;
         });
         setVisible((held) =>
-            held.first === firstRow && held.last === lastRow
+            held.first === firstRow && held.last === lastRow && held.marked === marked
                 ? held
-                : { first: firstRow, last: lastRow },
+                : { first: firstRow, last: lastRow, marked },
         );
-        const section = rows[firstRow]?.section;
+        if (jumped && jumped.top === node.scrollTop) return;
+        setJumped(undefined);
+        const section = rows[marked]?.section;
         if (section === undefined || section === active) return;
         // The strip follows, moving no more than it takes to show the icon.
         const icons = strip.current;
@@ -250,7 +268,8 @@ function StickersTab(props: {
                     onValueChange={(value) => {
                         setQuery(value);
                         if (viewport.current) viewport.current.scrollTop = 0;
-                        setVisible({ first: 0, last: 8 });
+                        setVisible(VISIBLE_TOP);
+                        setJumped(undefined);
                     }}
                     placeholder={words.search}
                     size="small"
@@ -269,7 +288,11 @@ function StickersTab(props: {
                             key={section.id}
                             onClick={() => {
                                 const index = rows.findIndex((row) => row.section === section.id);
-                                if (viewport.current) viewport.current.scrollTop = tops[index] ?? 0;
+                                const node = viewport.current;
+                                if (!node) return;
+                                node.scrollTop = tops[index] ?? 0;
+                                // Read back: near the end it stops short.
+                                setJumped({ section: section.id, top: node.scrollTop });
                             }}
                             title={section.label}
                             type="button"

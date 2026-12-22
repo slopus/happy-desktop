@@ -1219,16 +1219,24 @@ export function happyAgentConnectionOpen(input: {
                     messaging: () => client.messaging(),
                     messagingChannel: (channelId) => client.messagingChannel(channelId),
                     messagingSide: (channelId) => client.messagingSide(channelId),
-                    ...(cloudRequest && new URL(directClient.endpoint).hostname === "happy-agent"
+                    ...(cloudRequest &&
+                    (new URL(directClient.endpoint).hostname === "happy-agent" ||
+                        new URL(directClient.endpoint).origin === window.location.origin)
                         ? {
                               // The registered renderer proxy authenticates each native media
-                              // request and forwards Range. These addresses contain no credential.
+                              // request and forwards Range; in the web app the server is the
+                              // page's own origin and its cookie does. These addresses contain
+                              // no credential.
                               messagingMedia: (
                                   channelId: string,
                                   digest: string,
                                   variant?: "preview" | "poster",
                               ) =>
                                   `${directClient.endpoint.replace(/\/$/u, "")}/v0/messaging/channels/${encodeURIComponent(channelId)}/files/${encodeURIComponent(digest)}${variant ? `?variant=${variant}` : ""}`,
+                          }
+                        : {}),
+                    ...(cloudRequest && new URL(directClient.endpoint).hostname === "happy-agent"
+                        ? {
                               linkPreviewImage: (digest: string) =>
                                   `${directClient.endpoint.replace(/\/$/u, "")}/v0/link-previews/images/${encodeURIComponent(digest)}`,
                           }
