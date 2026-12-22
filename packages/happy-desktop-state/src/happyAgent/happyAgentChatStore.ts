@@ -1482,8 +1482,8 @@ export function happyAgentChatStoreCreate(
            needs no further inspection. Only when the transcript stood still is
            the rest of the snapshot worth comparing — and then the comparison
            settles the transcript on one reference rather than walking it.
-           Message choices are immutable sets, whose changed identity must
-           publish too: the record comparison below does not inspect sets. */
+           Message choices are immutable sets, whose changed identity is a
+           change too. */
         if (entries !== previous.entries || expandedMessageIds !== previous.expandedMessageIds) {
             store.setState(next, true);
             return;
