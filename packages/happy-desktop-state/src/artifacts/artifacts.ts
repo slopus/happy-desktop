@@ -1,12 +1,14 @@
 import type { HappyAgentEntityAvatarsStore } from "../happyAgent/happyAgentEntityAvatarsStore.js";
-import type { HappyAgentClient } from "happy-desktop-client";
+import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
 import type { HappyAgentArtifactSiteOpening } from "../happyAgent/happyAgentHostServices.js";
 import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
+import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { UserError } from "../types.js";
+import { requestRetriable } from "../utils/requestRetriable.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import {
     happyAgentArtifactCreationStoreCreate,
@@ -207,6 +209,8 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
     const creating = new Map<HappyAgentArtifactId, Promise<void>>();
     const artifactIdCreate = cuid2Create(Date.now);
     let disposed = false;
+    /** Ends what is still being made when the connection is let go. */
+    const life = new AbortController();
     /*
      * A window can render one last time from a session whose connection has
      * just been disposed. A surface asking then gets a store that is already
@@ -252,7 +256,8 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
      * Makes a document, todo list, or calendar the reader named, under an id
      * minted here, in the conversation `agentId` when one is named. Its picture
      * goes with it where the Happy Agent keeps artifact pictures; one that
-     * cannot be read leaves it without.
+     * cannot be read leaves it without. It is asked for until the Happy Agent
+     * answers, as the reader may be writing in it already; only a refusal ends it.
      */
     function collaborativeCreate(
         type: HappyAgentCollaborativeArtifactType,
@@ -275,22 +280,36 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                   : Promise.resolve(undefined)
               )
                   .then((image) =>
-                      deps.client.createArtifact({
-                          type,
-                          title,
-                          id: artifactId,
-                          // One key for every attempt, so a retried create makes one artifact.
-                          mutationId,
-                          ...(agentId === undefined
-                              ? {}
-                              : { source: { kind: "agent" as const, agentId } }),
-                          ...(image === undefined ? {} : { image }),
-                      }),
+                      happyAgentSyncRead(
+                          life.signal,
+                          () =>
+                              deps.client.createArtifact({
+                                  type,
+                                  title,
+                                  // One id and key for every attempt, so a retried create
+                                  // makes one artifact.
+                                  id: artifactId,
+                                  mutationId,
+                                  ...(agentId === undefined
+                                      ? {}
+                                      : { source: { kind: "agent" as const, agentId } }),
+                                  ...(image === undefined ? {} : { image }),
+                              }),
+                          (error) => {
+                              if (
+                                  error instanceof HappyAgentApiError &&
+                                  !requestRetriable(error.status)
+                              )
+                                  throw error;
+                          },
+                      ),
                   )
                   .then(
                       () => undefined,
                       (error: unknown) => {
-                          throw happyAgentUserError(error);
+                          throw life.signal.aborted
+                              ? new UserError(t().desktop.general.agentNoLongerConnected)
+                              : happyAgentUserError(error);
                       },
                   );
         creating.set(artifactId, created);
@@ -465,6 +484,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            life.abort();
             catalog?.[Symbol.dispose]();
             panel?.[Symbol.dispose]();
             search?.[Symbol.dispose]();
