@@ -1117,9 +1117,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                               card: (
                                   <LinkPreviewCard
                                       layout={card}
-                                      onOpen={() =>
-                                          props.references?.open(artifactPreview.reference)
-                                      }
+                                      onOpen={artifactPreview.open}
                                       preview={artifactPreview.preview}
                                   />
                               ),

@@ -33,7 +33,7 @@ import {
     type LinkPreviewsSnapshot,
 } from "happy-desktop-state";
 import { messageLinkPreviewUrl } from "./messageLinkPreviewUrl";
-import { messageArtifactLinkPreview } from "./messageArtifactLinkPreview";
+import { messageLinkCard } from "./messageArtifactLinkPreview";
 import { linkPreviewSignature } from "./linkPreviewLayout";
 import { type ActivityMotion, type ActivityTreatment } from "./AgentActivityRow";
 import { ToolCallsGroupedContext } from "./AgentToolSection";
@@ -926,13 +926,13 @@ export function ConversationView(props: ConversationViewProps) {
         const state = url === undefined ? undefined : props.linkPreviews?.get(url);
         return state?.status === "ready" ? state.preview : undefined;
     };
-    /* An artifact a person's message links to, here, closes its bubble with
-       its own small card, ahead of any web link's. */
+    /* An artifact, or anything else on this server, a person's message links
+       to closes its bubble with its own small card, ahead of any web link's. */
     const artifactPreviewOf = (entry: ConversationEntry | undefined) =>
         entry?.kind === "message" &&
         entry.message.sender?.kind === "human" &&
         entry.message.deleted !== true
-            ? messageArtifactLinkPreview(entry.message.text, props.references)
+            ? messageLinkCard(entry.message.text, props.references)
             : undefined;
     const cardContentOf = (entry: ConversationEntry | undefined) =>
         artifactPreviewOf(entry)?.preview ?? linkPreviewOf(entry);

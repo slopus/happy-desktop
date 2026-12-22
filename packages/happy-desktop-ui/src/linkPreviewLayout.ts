@@ -3,7 +3,11 @@ import { uiTextHeight, type MessageTextLayoutCache } from "./messageTextLayout";
 /** What a link preview card is drawn from, and all its geometry reads. */
 export type LinkPreviewContent = {
     readonly url: string;
-    /** `artifact`: an artifact on this server a `happy://` or share link names. */
+    /**
+     * `artifact`: an artifact on this server a `happy://` or share link names,
+     * or any other item there one names (an agent, a channel, a person, a
+     * Space, a message, a file), drawn on the same small card.
+     */
     readonly kind: "page" | "image" | "video" | "artifact";
     readonly siteName?: string | undefined;
     readonly title?: string | undefined;

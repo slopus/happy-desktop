@@ -1,5 +1,6 @@
 import {
     formatHappyFileUrl,
+    formatHappyUrl,
     formatHappyVaultFileUrl,
     formatHappyReferenceUrl,
     formatHappySettingsUrl,
@@ -929,5 +930,50 @@ export function messageArtifactReference(
     }
     if (artifactLinks.size >= ARTIFACT_LINKS_LIMIT) artifactLinks.clear();
     artifactLinks.set(key, found ?? null);
+    return found;
+}
+
+/** The link a message closes with a card for, by its text and the server it was read for. */
+const cardLinks = new Map<string, { readonly link: HappyLink; readonly href: string } | null>();
+
+/**
+ * The first link a message names that a card can show here: a thing on this
+ * server (an agent, a channel or other Surface, a person, an artifact), a
+ * Space, one message, or a file in a vault, as a `happy://` link, a share
+ * link, or a web link into this server, never one inside code, an image, or a
+ * link naming another server. A workspace's file, a service, and a settings
+ * page stay links.
+ */
+export function messageCardLink(
+    text: string,
+    references: MessageReferences | undefined,
+): { readonly link: HappyLink; readonly href: string } | undefined {
+    if (references === undefined || !/happy/iu.test(text)) return undefined;
+    const key = `${references.instanceId ?? ""}\u0000${references.webOrigin ?? ""}\u0000${text}`;
+    const held = cardLinks.get(key);
+    if (held !== undefined) return held ?? undefined;
+    const instanceId = references.instanceId;
+    let found: { readonly link: HappyLink; readonly href: string } | undefined;
+    for (const segment of parseHappyLinks(
+        happyShareLinksRewrite(webLinksHere(text, references), (id) => id === instanceId),
+    )) {
+        const link = segment.type === "link" && !segment.image ? segment.link : undefined;
+        if (link === undefined || !linkHere(link, references)) continue;
+        if (
+            (link.type === "reference" &&
+                link.reference.kind !== "service" &&
+                link.reference.kind !== "workspace" &&
+                link.reference.kind !== "project") ||
+            link.type === "space" ||
+            link.type === "message" ||
+            link.type === "vaultFile"
+        ) {
+            const { instanceId: _instance, ...internal } = link;
+            found = { link: internal, href: formatHappyUrl(internal) };
+            break;
+        }
+    }
+    if (cardLinks.size >= ARTIFACT_LINKS_LIMIT) cardLinks.clear();
+    cardLinks.set(key, found ?? null);
     return found;
 }

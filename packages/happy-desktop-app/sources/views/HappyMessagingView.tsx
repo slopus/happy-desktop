@@ -1,5 +1,6 @@
 import { t } from "happy-desktop-i18n";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { use, useSyncExternalStore, type ReactNode } from "react";
+import { AppChannelNamesContext } from "../sharesContext";
 import { imageCopy } from "../imageCopy";
 import { useLinkPreviews } from "../linkPreviews";
 import { useStickers } from "../stickersContext";
@@ -526,7 +527,6 @@ export function HappyMessagingPane(props: {
     );
 }
 
-/** A channel names no agents, workspaces, or projects it could open. */
 const ENTITIES_NONE: MessageReferenceEntities = {
     agents: new Map(),
     workspaces: new Map(),
@@ -692,6 +692,7 @@ export function HappyMessagingView(props: {
         () => agentTitlesStore?.get(),
         () => agentTitlesStore?.get(),
     );
+    const channelNames = use(AppChannelNamesContext);
     const inlineStore = artifacts?.inline ?? inlineArtifactsStoreNoop;
     const inlineArtifacts = useSyncExternalStore(
         inlineStore.subscribe,
@@ -731,6 +732,7 @@ export function HappyMessagingView(props: {
                             agentTitles: props.referenceAgents.titles,
                         }
                       : {}),
+                  ...(channelNames === undefined ? {} : { channelNames }),
                   onSpaceOpen: props.onSpaceOpen,
                   ...(props.onHappyLinkOpen ? { onMessageLinkOpen: props.onHappyLinkOpen } : {}),
                   ...(props.referenceSurfaces ? { surfaces: props.referenceSurfaces } : {}),

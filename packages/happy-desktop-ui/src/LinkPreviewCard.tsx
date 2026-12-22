@@ -1,7 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import type { HappyAgentArtifactType } from "happy-desktop-state";
 import type { CSSProperties, MouseEvent } from "react";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { ArtifactTypeGlyph } from "./pages/artifacts/artifactPresentation";
 import {
     linkPreviewArtifactTextWidth,
@@ -31,6 +31,14 @@ export type LinkPreviewCardPreview = LinkPreviewContent & {
     readonly artifactType?: HappyAgentArtifactType | undefined;
     /** The colour an artifact asks to be shown on, behind its cover. */
     readonly background?: string | undefined;
+    /**
+     * For an item on this server other than an artifact, such as an agent, a
+     * channel, or a person: the glyph that stands in its square without a
+     * picture, in place of an artifact type's.
+     */
+    readonly glyph?: IconName | undefined;
+    /** Its picture is a person's face, drawn round. */
+    readonly round?: boolean | undefined;
 };
 
 export type LinkPreviewCardProps = {
@@ -172,6 +180,7 @@ export function LinkPreviewCard(props: LinkPreviewCardProps) {
                 <span
                     className="happy-link-preview-card__image"
                     data-happy-desktop-ui="link-preview-card-image"
+                    data-round={preview.round ? "" : undefined}
                     style={{
                         width: `${String(layout.imageWidth)}px`,
                         height: `${String(layout.imageHeight)}px`,
@@ -197,7 +206,14 @@ export function LinkPreviewCard(props: LinkPreviewCardProps) {
                             className="happy-link-preview-card__glyph"
                             data-happy-desktop-ui="link-preview-card-glyph"
                         >
-                            <ArtifactTypeGlyph size={18} type={preview.artifactType ?? "unknown"} />
+                            {preview.glyph ? (
+                                <Icon name={preview.glyph} size={18} />
+                            ) : (
+                                <ArtifactTypeGlyph
+                                    size={18}
+                                    type={preview.artifactType ?? "unknown"}
+                                />
+                            )}
                         </span>
                     )}
                 </span>

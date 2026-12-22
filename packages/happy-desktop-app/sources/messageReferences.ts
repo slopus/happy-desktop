@@ -435,6 +435,12 @@ export function messageReferencesCreate(input: {
     readonly onUserOpen?: (userId: string) => void;
     /** Says the agent a link names is not the reader's to see, as opening one does. */
     readonly onAgentNoAccess?: () => void;
+    /**
+     * The channels and direct messages the reader is in, by ID, under the
+     * titles the sidebar gives them: a link to one is shared as its surface.
+     * It opens through `onMessageLinkOpen`.
+     */
+    readonly channelNames?: ReadonlyMap<string, string>;
 }): MessageReferences {
     const peopleNames = input.people?.get();
     const agentTitles = input.agentTitles?.get();
@@ -476,7 +482,9 @@ export function messageReferencesCreate(input: {
                 return { type: "link", label: `#${name}`, busy: false };
             }
             if (reference.kind === "surface") {
-                const name = input.surfaces?.names.get(reference.id);
+                const name =
+                    input.surfaces?.names.get(reference.id) ??
+                    input.channelNames?.get(reference.id);
                 if (name === undefined) return inert(reference);
                 return {
                     type: "link",
@@ -518,6 +526,8 @@ export function messageReferencesCreate(input: {
             if (reference.kind === "surface") {
                 if (input.surfaces?.names.has(reference.id))
                     input.surfaces.open(reference.id as HappyAgentSurfaceId);
+                else if (input.channelNames?.has(reference.id))
+                    input.onMessageLinkOpen?.(`happy://surfaces/${reference.id}`);
                 return;
             }
             if (reference.kind === "artifact") {

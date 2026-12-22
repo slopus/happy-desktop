@@ -1,16 +1,27 @@
-import { formatHappyReferenceUrl, type HappyReference } from "happy-desktop-state";
+import {
+    formatHappyReferenceUrl,
+    type HappyLink,
+    type HappyReference,
+    type HappyReferenceKind,
+} from "happy-desktop-state";
+import type { IconName } from "./Icon";
 import type { LinkPreviewCardPreview } from "./LinkPreviewCard";
 import {
     messageArtifactReference,
+    messageCardLink,
     type MessageArtifactPreview,
     type MessageReferences,
+    type MessageReferenceView,
 } from "./messageReferences";
 import { t } from "happy-desktop-i18n";
 
-/** The artifact a message's card shows, and the card's words and picture for it. */
+/**
+ * What a message's card shows for the thing on this server it links to, the
+ * card's words and picture for it, and where opening the card goes.
+ */
 export interface MessageArtifactLinkPreview {
-    readonly reference: HappyReference;
     readonly preview: LinkPreviewCardPreview;
+    readonly open: () => void;
 }
 
 /** A cover's box by its shape; the card crops it to its square. */
@@ -39,7 +50,7 @@ export function messageArtifactLinkPreview(
     const artifact = reference && references?.artifactPreview?.(reference);
     if (reference === undefined || artifact === undefined) return undefined;
     const kept = held.get(artifact);
-    if (kept?.reference === reference) return kept;
+    if (kept !== undefined && heldReference.get(kept) === reference) return kept;
     let url: string;
     try {
         url = formatHappyReferenceUrl(reference);
@@ -48,7 +59,7 @@ export function messageArtifactLinkPreview(
     }
     const cover = artifact.cover;
     const made: MessageArtifactLinkPreview = {
-        reference,
+        open: () => references?.open(reference),
         preview: {
             url,
             kind: "artifact",
@@ -68,5 +79,183 @@ export function messageArtifactLinkPreview(
         },
     };
     held.set(artifact, made);
+    heldReference.set(made, reference);
     return made;
+}
+
+/** The reference each held artifact card was made for. */
+const heldReference = new WeakMap<MessageArtifactLinkPreview, HappyReference>();
+
+/** The glyph each kind of thing stands as in its card's square without a picture. */
+const KIND_GLYPHS: Record<HappyReferenceKind, IconName> = {
+    agent: "agents",
+    artifact: "spark",
+    workspace: "folder",
+    project: "folder",
+    service: "globe",
+    surface: "list",
+    channel: "hash",
+    user: "users",
+};
+
+/** What a card says a thing is, under its title. */
+type CardKind = "agent" | "surface" | "user" | "artifact" | "space" | "message" | "file";
+
+/** Cards already made, by everything they show, so a row is handed the same card while nothing changed. */
+const cards = new Map<string, MessageArtifactLinkPreview>();
+const CARDS_LIMIT = 2_000;
+
+/**
+ * The card a message closes with for the first thing on this server it links
+ * to: an artifact's own card (`messageArtifactLinkPreview`) where one has been
+ * read; otherwise a card made at once from what the window already holds,
+ * which the stores behind `references` read on and keep current: an agent's
+ * title and whether it is working, a channel's or Surface's name, a person's
+ * name and face, a Space, one message and where it was written, or a file in
+ * a vault. One the reader may not open says so, with what kind of thing it is.
+ */
+export function messageLinkCard(
+    text: string,
+    references: MessageReferences | undefined,
+): MessageArtifactLinkPreview | undefined {
+    const artifact = messageArtifactLinkPreview(text, references);
+    if (artifact !== undefined || references === undefined) return artifact;
+    const found = messageCardLink(text, references);
+    if (found === undefined) return undefined;
+    const card = cardOf(found.link, found.href, references);
+    if (card === undefined) return undefined;
+    const key = `${found.href}\u0000${card.glyph}\u0000${card.title}\u0000${card.description ?? ""}\u0000${card.image ?? ""}`;
+    const kept = cards.get(key);
+    if (kept !== undefined) return kept;
+    const made: MessageArtifactLinkPreview = {
+        open: card.open,
+        preview: {
+            url: found.href,
+            kind: "artifact",
+            title: card.title,
+            ...(card.description === undefined ? {} : { description: card.description }),
+            glyph: card.glyph,
+            ...(card.image === undefined
+                ? {}
+                : { image: { width: 1, height: 1, url: card.image }, round: true }),
+        },
+    };
+    if (cards.size >= CARDS_LIMIT) cards.clear();
+    cards.set(key, made);
+    return made;
+}
+
+interface Card {
+    readonly title: string;
+    readonly description?: string;
+    readonly glyph: IconName;
+    /** A person's face. */
+    readonly image?: string;
+    readonly open: () => void;
+}
+
+function cardOf(link: HappyLink, href: string, references: MessageReferences): Card | undefined {
+    const words = t().conversation.messageReferences.linkCard;
+    const kindWord = (kind: CardKind) => words.kind({ kind });
+    const within = (reference: HappyReference): string | undefined => {
+        const view = references.view(reference);
+        return view.type === "text" || view.type === "link" && view.reading === true
+            ? undefined
+            : words.within({ name: view.type === "person" ? view.name : view.label });
+    };
+    const opened = () => references.messageLinkOpen?.call(references, href);
+    switch (link.type) {
+        case "reference": {
+            const reference = link.reference;
+            const kind: CardKind =
+                reference.kind === "agent" ||
+                reference.kind === "surface" ||
+                reference.kind === "user" ||
+                reference.kind === "artifact"
+                    ? reference.kind
+                    : "surface";
+            const view = references.view(reference);
+            // A person is never kept from anyone: one not named yet reads as the words held for them.
+            if (reference.kind === "user" && view.type === "text")
+                return {
+                    title: view.label.replace(/^@/u, ""),
+                    description: kindWord("user"),
+                    glyph: "users",
+                    open: () => references.open(reference),
+                };
+            return referenceCard(
+                view,
+                kindWord(kind),
+                KIND_GLYPHS[reference.kind],
+                () => references.open(reference),
+            );
+        }
+        case "space":
+            return {
+                title: kindWord("space"),
+                glyph: "space",
+                open: () => references.spaceOpen?.(link.spaceId, false),
+            };
+        case "message": {
+            const owner: HappyReference =
+                link.message.kind === "agent"
+                    ? { kind: "agent", id: link.message.ownerId }
+                    : { kind: "surface", id: link.message.ownerId };
+            const place = within(owner);
+            return {
+                title: kindWord("message"),
+                ...(place === undefined ? {} : { description: place }),
+                glyph: "chat",
+                open: opened,
+            };
+        }
+        case "vaultFile": {
+            const path = link.vaultFile.path;
+            const place = within({ kind: "surface", id: link.vaultFile.surfaceId });
+            return {
+                title: path.slice(path.lastIndexOf("/") + 1),
+                description: place ?? kindWord("file"),
+                glyph: "doc",
+                open: opened,
+            };
+        }
+        case "file":
+        case "settings":
+            return undefined;
+    }
+}
+
+/**
+ * A thing's card from how its reference reads right now: its live title, and
+ * under it what it is, or that it is working; a person's name and face; or,
+ * for one the reader may not open, "No access" with what kind of thing it is.
+ */
+function referenceCard(
+    view: MessageReferenceView,
+    kind: string,
+    glyph: IconName,
+    open: () => void,
+): Card {
+    const words = t().conversation.messageReferences.linkCard;
+    switch (view.type) {
+        case "person":
+            return {
+                title: view.name,
+                description: kind,
+                glyph,
+                ...(view.imageUrl === undefined ? {} : { image: view.imageUrl }),
+                open,
+            };
+        case "link":
+            return view.reading === true
+                ? { title: kind, glyph, open }
+                : {
+                      title: view.label,
+                      description: view.busy ? words.working : kind,
+                      glyph,
+                      open,
+                  };
+        case "text":
+            return { title: words.noAccess, description: kind, glyph: "lock", open };
+    }
 }
