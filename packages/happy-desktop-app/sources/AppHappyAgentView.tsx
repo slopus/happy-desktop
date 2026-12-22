@@ -18033,22 +18033,22 @@ function HappyAgentConversationSurface(props: {
                                             : delivery.status === "failed"
                                               ? t().app.view.messageRefused
                                               : t().app.view.deliveryWaiting}
-                                        {delivery.kind === "message" &&
-                                            delivery.status === "failed" &&
-                                            !props.readOnly && (
-                                                <Button
-                                                    size="small"
-                                                    variant="ghost"
-                                                    onClick={() =>
-                                                        workspace.deliveryAction?.(
-                                                            delivery.id,
-                                                            "discard",
-                                                        )
-                                                    }
-                                                >
-                                                    {t().app.view.discardMessage}
-                                                </Button>
-                                            )}
+                                        {delivery.status === "failed" && !props.readOnly && (
+                                            <Button
+                                                size="small"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    workspace.deliveryAction?.(
+                                                        delivery.id,
+                                                        "discard",
+                                                    )
+                                                }
+                                            >
+                                                {delivery.kind === "task"
+                                                    ? t().common.action.remove
+                                                    : t().app.view.discardMessage}
+                                            </Button>
+                                        )}
                                     </Banner>
                                 )}
                             </>
