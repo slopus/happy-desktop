@@ -825,40 +825,6 @@
     display: contents;
 }
 
-/* A window that shows one thing names it here: centred in the window, level
-   with the native controls, and clear of them on whichever side they stand by
-   keeping the same room on both. The title band over it drags the window. */
-.happy-desktop-app-shell__window-title {
-    --happy-window-title-room: 16px;
-    box-sizing: border-box;
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    height: calc(var(--happy-window-controls-height) + var(--happy-window-controls-top));
-    padding: var(--happy-window-controls-top) var(--happy-window-title-room) 0;
-}
-
-.happy-desktop-app-shell[data-window-controls] .happy-desktop-app-shell__window-title {
-    --happy-window-title-room: calc(16px + var(--happy-window-caption-right));
-}
-
-.happy-desktop-app-shell[data-window-traffic-lights] .happy-desktop-app-shell__window-title {
-    --happy-window-title-room: var(--happy-window-controls-width);
-}
-
-.happy-desktop-app-shell__window-title-text {
-    overflow: hidden;
-    min-width: 0;
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .happy-desktop-app-shell__title-bar {
     box-sizing: border-box;
     flex: none;

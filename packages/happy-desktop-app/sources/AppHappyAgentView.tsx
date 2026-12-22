@@ -8621,9 +8621,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                     ) : null}
                                                     <AppShell
                                                         sidebarCollapsible={!props.chatWindow}
-                                                        {...(chatWindowTitle === undefined
-                                                            ? {}
-                                                            : { windowTitle: chatWindowTitle })}
                                                         {...(props.sidebarVisibility
                                                             ? {
                                                                   sidebarCollapsed:

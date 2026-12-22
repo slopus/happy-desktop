@@ -43,11 +43,6 @@
     --happy-desktop-app-shell-caption-inset: var(--happy-window-caption-right);
 }
 
-/* Nothing in the workspace meets the caption buttons under a title of its own. */
-.happy-desktop-app-shell[data-window-controls][data-window-title] {
-    --happy-desktop-app-shell-caption-inset: 0px;
-}
-
 /* An open side pane meets the window's trailing edge, so it is the pane the
    native caption buttons stand over, not main beside it. */
 .happy-task-layout[data-kind="split"]:not([data-side-collapsed])

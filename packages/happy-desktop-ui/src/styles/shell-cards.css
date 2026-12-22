@@ -115,11 +115,28 @@
     --happy-shell-card-lead: var(--happy-shell-card-gap);
 }
 
-/* Under a window's own title there is no sidebar to stand beside, and the
-   title's band is the gap above. */
-.happy-desktop-app-shell[data-window-title] .happy-desktop-app-shell__workspace {
+/* A window with no sidebar shows the card alone, as beside a folded one, with
+   no controls of the sidebar's in its top band: the tabs start past the native
+   traffic lights, and at the card's own edge where there are none. */
+.happy-desktop-app-shell[data-sidebar-none] .happy-desktop-app-shell__workspace {
     --happy-shell-card-lead: var(--happy-shell-card-gap);
-    margin-top: 0;
+}
+
+.happy-desktop-app-shell[data-sidebar-none][data-window-traffic-lights]
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane
+    > .happy-tabbed-pane__bar {
+    padding-left: calc(var(--happy-integrated-leading-inset) - var(--happy-shell-card-gap));
+}
+
+.happy-desktop-app-shell[data-sidebar-none][data-window-traffic-lights]
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane
+    > .happy-tabbed-pane__body
+    .happy-pane-header[data-layout="lone"] {
+    --happy-pane-header-lead-inset: calc(
+        var(--happy-integrated-leading-inset) - var(--happy-shell-card-gap) + 12px
+    );
 }
 
 /*
