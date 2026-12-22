@@ -2132,7 +2132,7 @@ export function happyAgentWorkspaceClientCreate(
             if (!request || !providers) return undefined;
             cloudUsageStore ??= happyAgentCloudUsageStoreCreate({
                 api: happyAgentCloudUsageApiCreate(request),
-                providers,
+                providers: { get: providers.get, subscribe: providers.connectionsSubscribe },
             });
             return cloudUsageStore;
         },

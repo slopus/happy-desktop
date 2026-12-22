@@ -7,6 +7,7 @@ import {
     type HappyAgentChiefOfStaffRequest,
     type HappyAgentCloudCredential,
     type HappyAgentCloudProvidersSnapshot,
+    type HappyAgentCloudProvidersStore,
     type HappyAgentCloudUsageAccount,
     type HappyAgentCloudUsageSnapshot,
     type HappyAgentCloudUsageStore,
@@ -616,10 +617,7 @@ export function happyAgentComposerModelCloudProject(
 /** Happy Cloud's usage and the providers whose credentials it is read for. */
 export interface HappyAgentComposerModelCloudFeed {
     readonly usage: HappyAgentCloudUsageStore;
-    readonly providers: {
-        get(): HappyAgentCloudProvidersSnapshot;
-        subscribe(listener: () => void): () => void;
-    };
+    readonly providers: Pick<HappyAgentCloudProvidersStore, "get" | "connectionsSubscribe">;
 }
 
 /**
@@ -695,7 +693,7 @@ export function happyAgentComposerModelUsageWatch(
         const providers = cloud?.providers.get();
         return held?.snapshot === snapshot &&
             held.pools === pools &&
-            held.providers === providers &&
+            held.providers?.connections === providers?.connections &&
             Date.now() - held.usage.now < USAGE_AGE_TICK_MS
             ? held.usage
             : project(snapshot, pools, providers);
@@ -729,7 +727,7 @@ export function happyAgentComposerModelUsageWatch(
                 const unsubscribe = store.subscribe(changed);
                 // Holding the pools' store is what has it read them.
                 const unsubscribePools = cloud?.usage.subscribe(changed);
-                const unsubscribeProviders = cloud?.providers.subscribe(changed);
+                const unsubscribeProviders = cloud?.providers.connectionsSubscribe(changed);
                 // A reset passing is a change of its own, so the clock projects the reading again.
                 const timer = setInterval(
                     () => notify(project(store.get(), cloud?.usage.get(), cloud?.providers.get())),

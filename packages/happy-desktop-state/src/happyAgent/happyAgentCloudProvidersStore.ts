@@ -27,7 +27,7 @@ import {
     happyCloudCredentialCheckOf,
     HappyCloudRequestRefusal,
 } from "./happyAgentProviderCredentials.js";
-import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
 import { t } from "happy-desktop-i18n";
 
 /** What is being added, and how. */
@@ -207,6 +207,8 @@ export interface HappyAgentCloudProvidersStore {
     pluginProviderRemove(): void;
     get(): HappyAgentCloudProvidersSnapshot;
     subscribe(listener: () => void): () => void;
+    /** The model picker and usage meters need the connections alone, without editor permissions or sign-ins. */
+    connectionsSubscribe(listener: () => void): () => void;
     /**
      * Opens the add dialog of its own, on one flow when a link names it, with
      * what it adds kept in `connectionId` where that connection can take it.
@@ -477,20 +479,20 @@ function signInCliOf(flow: HappyAgentCloudProviderAddFlow): HappyAgentCloudSignI
     return undefined;
 }
 
-/** A new read of connections, keeping the earlier object of each that did not change. */
-function connectionsPreserve(
-    before: readonly HappyAgentCloudConnection[],
-    read: readonly HappyAgentCloudConnection[],
-): readonly HappyAgentCloudConnection[] {
-    return referencesPreserve(
-        before,
-        read.map((connection) => {
-            const earlier = before.find((candidate) => candidate.id === connection.id);
-            return earlier && JSON.stringify(earlier) === JSON.stringify(connection)
-                ? earlier
-                : connection;
-        }),
-    );
+/** A reordered provider or member keeps its reference if the data still matches. */
+function rowsPreserve<T>(
+    before: readonly T[],
+    read: readonly T[],
+    id: (row: T) => string,
+): readonly T[] {
+    const known = new Map(before.map((row) => [id(row), row]));
+    const next = read.map((row) => {
+        const previous = known.get(id(row));
+        return previous && deepEqual(previous, row) ? previous : row;
+    });
+    return next.length === before.length && next.every((row, index) => row === before[index])
+        ? before
+        : next;
 }
 
 export function happyAgentCloudProvidersStoreCreate(
@@ -518,7 +520,8 @@ export function happyAgentCloudProvidersStoreCreate(
     let loopbacks: ReadonlyMap<HappyAgentCloudSignInCli, HappyAgentCloudSignInLoopback> = new Map();
     /** What the server says it can add; absent on servers that don't say. */
     let capabilities: HappyAgentCloudCapabilities | undefined;
-    const listeners = new Set<() => void>();
+    let readers = 0;
+    let editors = 0;
     let disposed = false;
     let follow: AbortController | undefined;
     /** Only the newest list read may land. */
@@ -579,7 +582,7 @@ export function happyAgentCloudProvidersStoreCreate(
 
     /** Whether to read members' own connections: a manager, on a server that keeps groups. */
     const membersWanted = (): boolean =>
-        capabilities?.credentialMove === true && store.getState().teamAllowed;
+        editors > 0 && capabilities?.credentialMove === true && store.getState().teamAllowed;
     /** Whether the newest read asked for members, so a manager learned late reads again. */
     let membersAsked = false;
 
@@ -607,21 +610,15 @@ export function happyAgentCloudProvidersStoreCreate(
                         )
                             ? current.pluginEditor
                             : undefined,
-                        connections: connectionsPreserve(current.connections, connections),
-                        members: read
-                            ? referencesPreserve(
-                                  current.members,
-                                  read.map((member) => {
-                                      const before = current.members.find(
-                                          (candidate) => candidate.userId === member.userId,
-                                      );
-                                      return before &&
-                                          JSON.stringify(before) === JSON.stringify(member)
-                                          ? before
-                                          : member;
-                                  }),
-                              )
-                            : NO_MEMBERS,
+                        connections: rowsPreserve(
+                            current.connections,
+                            connections,
+                            (row) => row.id,
+                        ),
+                        members:
+                            read && membersWanted()
+                                ? rowsPreserve(current.members, read, (row) => row.userId)
+                                : NO_MEMBERS,
                     },
                     true,
                 );
@@ -642,27 +639,31 @@ export function happyAgentCloudProvidersStoreCreate(
         const ticket = ++permissionsRequest;
         void deps.api.permissionsRead().then(
             (granted) => {
-                if (disposed || ticket !== permissionsRequest) return;
+                if (disposed || ticket !== permissionsRequest || !editors) return;
                 store.setState(
                     {
                         privateAllowed: granted.has("providers.own"),
                         teamAllowed: granted.has("providers.manage"),
-                        ...(!granted.has("providers.manage") ? { pluginEditor: undefined } : {}),
+                        ...(!granted.has("providers.manage")
+                            ? { pluginEditor: undefined, members: NO_MEMBERS }
+                            : {}),
                     },
                     false,
                 );
-                if (membersWanted() && !membersAsked && !store.getState().loading) listRead();
+                if (membersWanted() !== membersAsked && !store.getState().loading) listRead();
                 const add = store.getState().add;
                 if (add) addRetarget(add, flowOffered(add.flow), add.to);
             },
             () => undefined,
         );
     };
+    let signInsRequest = 0;
     const capabilitiesRead = (): void => {
         permissionsRead();
+        const ticket = ++signInsRequest;
         void deps.api.signInsRead().then(
             (signIns) => {
-                if (disposed) return;
+                if (disposed || ticket !== signInsRequest || !editors) return;
                 listedSignIns = signIns.clis;
                 loopbacks = signIns.loopbacks;
                 offersPublish();
@@ -798,15 +799,27 @@ export function happyAgentCloudProvidersStoreCreate(
             let greeted = false;
             for await (const input of sync.follow({
                 signal: active.signal,
-                events: ["config.updated", "plugins.changed", "member.updated", "member.removed"],
+                events: [
+                    "config.updated",
+                    "plugins.changed",
+                    "member.updated",
+                    "member.removed",
+                    "team.updated",
+                    "team.removed",
+                    "team.created",
+                ],
             })) {
                 const greeting = !greeted;
                 greeted = true;
                 if (input.kind === "error") continue;
                 if (input.kind === "update" && input.update.kind === "connected") continue;
                 // The first read was sent after this subscription was installed.
-                if (greeting && input.kind !== "update") continue;
-                if (input.kind !== "update" || input.update.kind === "event") permissionsRead();
+                if (greeting && input.kind === "reconcile") continue;
+                if (active.signal.aborted) return;
+                if (editors) {
+                    if (input.kind !== "update") capabilitiesRead();
+                    else if (input.update.kind === "event") permissionsRead();
+                }
                 listRead();
             }
         })().catch(() => undefined);
@@ -1297,6 +1310,37 @@ export function happyAgentCloudProvidersStoreCreate(
         );
     };
 
+    const subscribe = (listener: () => void, editor: boolean): (() => void) => {
+        if (disposed) return () => undefined;
+        const unsubscribe = store.subscribe((next, before) => {
+            if (editor || next.connections !== before.connections) listener();
+        });
+        readers += 1;
+        if (editor) editors += 1;
+        if (readers === 1) {
+            followStart();
+            listRead();
+        }
+        if (editor && editors === 1) {
+            if (readers > 1 && store.getState().error) listRead();
+            capabilitiesRead();
+        }
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            unsubscribe();
+            if (editor && --editors === 0) {
+                membersAsked = false;
+                store.setState({ teamAllowed: false, privateAllowed: false, members: NO_MEMBERS });
+            }
+            if (--readers === 0) {
+                follow?.abort();
+                follow = undefined;
+            }
+        };
+    };
+
     const actions: HappyAgentCloudProvidersStore = {
         pluginProviderOpen(providerId) {
             const { pluginProviders, teamAllowed, pluginEditor } = store.getState();
@@ -1324,27 +1368,8 @@ export function happyAgentCloudProvidersStoreCreate(
         pluginProviderSave: () => pluginProviderWrite(false),
         pluginProviderRemove: () => pluginProviderWrite(true),
         get: () => store.getState(),
-        subscribe(listener) {
-            if (disposed) return () => undefined;
-            listeners.add(listener);
-            const unsubscribe = store.subscribe(listener);
-            if (listeners.size === 1) {
-                followStart();
-                listRead();
-                capabilitiesRead();
-            }
-            let released = false;
-            return () => {
-                if (released) return;
-                released = true;
-                unsubscribe();
-                listeners.delete(listener);
-                if (listeners.size === 0) {
-                    follow?.abort();
-                    follow = undefined;
-                }
-            };
-        },
+        subscribe: (listener) => subscribe(listener, true),
+        connectionsSubscribe: (listener) => subscribe(listener, false),
         addOpen(options) {
             if (disposed) return;
             signInAbandon();
@@ -1948,6 +1973,7 @@ export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = 
     pluginProviderRemove: () => undefined,
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
+    connectionsSubscribe: () => () => undefined,
     addOpen: () => undefined,
     credentialAddOpen: () => undefined,
     credentialReauthStart: () => undefined,
