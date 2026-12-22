@@ -6212,26 +6212,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
     const sidebarShares = active?.session?.shares?.();
+    /** Opens the Share sheet for a channel or direct message, as its surface, under its title. */
+    const channelShareOpen = (channelId: HappyMessagingChannelId): void => {
+        const entry = [...messaging.channels, ...messaging.dms, ...messaging.hidden].find(
+            ({ channel }) => channel.id === channelId,
+        );
+        sidebarShares?.shareOpen({
+            kind: "channel",
+            title:
+                entry === undefined
+                    ? ""
+                    : happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId),
+            url: `happy://surfaces/${channelId}`,
+        });
+    };
     /**
-     * Opens the Share sheet for an entry: an automaton, a Happy Space, or a
-     * channel or direct message, under the title its row shows. A bot's or a
-     * task's row offers it among its own items (`rowAgentLinkMenuItems`), and
-     * a page of the sidebar has no link. Undefined otherwise.
+     * Opens the Share sheet for an entry: an automaton or a Happy Space, under
+     * the title its row shows. A bot's, a task's, and a channel's row offer it
+     * among their own items, and a page of the sidebar has no link. Undefined
+     * otherwise.
      */
-    const sidebarShareOf = (
-        key: HappyAgentSidebarItemKey,
-        label: string,
-    ): (() => void) | undefined => {
+    const sidebarShareOf = (key: HappyAgentSidebarItemKey): (() => void) | undefined => {
         if (!sidebarShares) return undefined;
-        if (key.startsWith("channel:")) {
-            const channelId = key.slice("channel:".length);
-            return () =>
-                sidebarShares.shareOpen({
-                    kind: "channel",
-                    title: label,
-                    url: `happy://surfaces/${channelId}`,
-                });
-        }
         if (key.startsWith("automaton:")) {
             const automaton = automata.automata.find((entry) => `automaton:${entry.id}` === key);
             return automaton
@@ -6415,6 +6417,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     false,
                     entityAvatars !== undefined &&
                         (messaging.owner || entry.membership.role === "admin"),
+                    sidebarShares !== undefined,
                 ),
             ];
         // A Happy Space is offered an icon of its own; the server refuses
@@ -6481,6 +6484,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 actionId,
                 messagingSettingsOpen,
                 messagingIconChange,
+                channelShareOpen,
             );
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
@@ -7085,7 +7089,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               sidebarLayout,
                               sidebarLayoutEntries,
                               layoutKey,
-                              sidebarShareOf(layoutKey, item.label) !== undefined,
+                              sidebarShareOf(layoutKey) !== undefined,
                               windowOpen,
                           )
                         : [];
@@ -7210,7 +7214,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return;
                 }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_SHARE) {
-                    sidebarShareOf(layoutKey, item.label)?.();
+                    sidebarShareOf(layoutKey)?.();
                     return;
                 }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_CLOSE_SIDE) {
@@ -7664,8 +7668,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             action,
                             messagingSettingsOpen,
                             messagingIconChange,
+                            channelShareOpen,
                         )
                     }
+                    shareOffered={sidebarShares !== undefined}
                     {...(props.onHappyLinkOpen
                         ? {
                               onAgentOpen: (agentId: string) =>
