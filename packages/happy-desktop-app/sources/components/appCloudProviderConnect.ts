@@ -118,7 +118,8 @@ function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
 
 /**
  * ChatGPT's device code waits for confirmation of the per-account setting
- * before the code clock starts; its browser sign-in starts at once.
+ * before the code clock starts; its browser sign-in starts at once, and
+ * `browserOpen` opens its page where nothing else on screen offers to.
  */
 function providerOpen(
     store: HappyAgentCloudProvidersStore,
@@ -126,13 +127,14 @@ function providerOpen(
     way: CloudOnboardingProviderWay,
     to: "team" | "private",
     onboarding: boolean,
+    browserOpen?: (url: string) => void,
 ): void {
     store.addOpen({ flow: providerFlow(provider, way), to });
     if (
         way === "plan" &&
         (provider !== "chatgpt" || !onboarding || store.get().browserSignIns.has("codex"))
     )
-        store.signInStart();
+        store.signInStart(browserOpen ? { browserOpen } : undefined);
 }
 
 /**
@@ -307,8 +309,7 @@ export function appCloudDiscovered(
                 kind: "connect",
                 os: computer.os,
                 ...(computer.progress.kind === "failed" ? { error: computer.progress.reason } : {}),
-                // Only connects it: the card itself asks for the first look, once
-                // this computer is connected and the card is still on screen.
+                // Only connects it: a look starts from its own press.
                 onConnect: computer.connect,
             },
         };
@@ -317,7 +318,8 @@ export function appCloudDiscovered(
     if (
         computer &&
         (!snapshot.computerId ||
-            (computer.progress.kind !== "connected" && snapshot.status === "none"))
+            (computer.progress.kind !== "connected" &&
+                (snapshot.status === "none" || snapshot.status === "unknown")))
     )
         return { rows, discover: { kind: "searching", waiting: true } };
     if (source === "onboarding" && !snapshot.sending) {
@@ -348,7 +350,6 @@ export function appCloudDiscovered(
             };
         if (!snapshot.computerId || snapshot.status === "waiting")
             return { rows, discover: { kind: "searching", waiting: true } };
-        if (snapshot.status === "unknown") return { rows, discover: { kind: "searching" } };
     }
     if (snapshot.status === "unavailable") return { rows };
     const listed = (providers?.connections ?? []).flatMap((connection) =>
@@ -409,9 +410,6 @@ export function appCloudDiscovered(
                       ...(snapshot.mode === "search" && snapshot.status === "failed"
                           ? { failed: true as const }
                           : {}),
-                      ...(source === "onboarding" && snapshot.status === "none"
-                          ? { onFirstSearch: () => store.searchEnsure(source) }
-                          : {}),
                       onSearch: () => store.searchStart(source),
                   },
     };
@@ -436,6 +434,8 @@ export function appCloudProviderRows(
     verified?: {
         readonly signedIn: readonly string[];
         readonly customEdit: ((providerId: string) => void) | undefined;
+        /** The chat's card: opens a browser sign-in's page, as the card has no button for it. */
+        readonly browserOpen?: (url: string) => void;
     },
 ): readonly CloudOnboardingProviderRow[] {
     const connections = providers?.connections ?? [];
@@ -493,6 +493,7 @@ export function appCloudProviderRows(
                               initialWay(provider, providers, !!verified),
                               to,
                               !!verified,
+                              verified?.browserOpen,
                           ),
                   }
                 : {}),
@@ -588,6 +589,8 @@ export function appCloudProviderDialogProps(
     team: string,
     onExternalOpen: ((url: string) => void) | undefined,
     onboarding = false,
+    /** Opens a browser sign-in's page as soon as it is known, as the chat's card needs. */
+    browserOpen?: (url: string) => void,
 ): CloudOnboardingProviderDialogProps | undefined {
     const add = providers.add;
     if (!add || add.anchor) return undefined;
@@ -600,6 +603,7 @@ export function appCloudProviderDialogProps(
                 initialWay(opened.provider, providers, onboarding),
                 add.to,
                 onboarding,
+                browserOpen,
             ),
         onApiKeySubmit: (secret, region) =>
             store.apiKeySubmit(secret, region ? { region } : undefined),
@@ -607,10 +611,11 @@ export function appCloudProviderDialogProps(
         onClose: store.addClose,
         // A sign-in already started was asked for the other place: it is let
         // go and started again for this one.
-        onSaveToChange: (to) => providerOpen(store, opened.provider, opened.way, to, onboarding),
+        onSaveToChange: (to) =>
+            providerOpen(store, opened.provider, opened.way, to, onboarding, browserOpen),
         onSetupTokenSubmit: store.setupTokenSubmit,
         onSignInCodeSubmit: store.signInCodeSubmit,
-        onSignInStart: store.signInStart,
+        onSignInStart: () => store.signInStart(browserOpen ? { browserOpen } : undefined),
         ...(appCloudProviderPlanBrowser(providers)
             ? {
                   planBrowser: true,
@@ -618,7 +623,8 @@ export function appCloudProviderDialogProps(
                   onSignInAddressSubmit: store.signInCallbackSubmit,
               }
             : {}),
-        onWaySelect: (way) => providerOpen(store, opened.provider, way, add.to, onboarding),
+        onWaySelect: (way) =>
+            providerOpen(store, opened.provider, way, add.to, onboarding, browserOpen),
         phase: add.phase,
         provider: opened.provider,
         regionEditable: providers.teamAllowed,

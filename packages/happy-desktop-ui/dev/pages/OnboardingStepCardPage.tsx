@@ -177,7 +177,7 @@ export function OnboardingStepCardPage() {
                 </Specimen>
             ))}
             <DimensionRule
-                label={`${String(CARD_WIDTH)} px in the chat · 1 row: 233 px · 2 rows: 289 px · the phone's code: 352 px`}
+                label={`${String(CARD_WIDTH)} px in the chat · 1 row: 233 px · 2 rows: 289 px · 3 rows: 345 px · the phone's code: 352 px`}
             />
             <ul style={{ margin: 0, paddingLeft: 20, font: "12px/20px var(--happy-font-ui)" }}>
                 {BANDS.map((band) => (

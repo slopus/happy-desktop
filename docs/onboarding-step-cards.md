@@ -43,7 +43,7 @@ var(--onboarding-panel-shadow)`: an agent bubble's own surface.
   (20 + 44 + 12).
 - A step that is not rows (the phone's code to scan) uses `StepCardBody` with
   its own fixed height in the rows' place, and no rules.
-- Heights: one row 233px, two rows 289px, the phone card 352px. Width 556px in
+- Heights: one row 233px, two rows 289px, three rows 345px, the phone card 352px. Width 556px in
   the chat (the 640px column, less its gutters and the face's lane).
 - Colour: onboarding roles only (`--onboarding-foreground`, `-muted`,
   `-panel`, `-panel-edge`, `-panel-shadow`, `-positive`, `-problem`, `-tag`,
@@ -140,14 +140,32 @@ for next by the time that card is drawn.
 
 ### Looking at this computer for AI
 
-The AI card looks for sign-ins on this computer, which only works once it is
-one of the server's computers. The server may count "Pair your computer" done
-as soon as the app signs in, before anything is paired, so the card never
-waits for a computer nothing is connecting: while this one is not paired it
-offers "Use this Mac" in the primary's box, which only pairs it. The first look
-is the open card's own, asked for once this computer is connected: connecting
-a computer never starts one, and a card that is gone asks for none. A
-pairing that failed says why, with "Try again". Each row's own sign-in stays.
+The AI card's third row, "Find AI sign-ins on this computer", is the one place
+for the look, in every state. A look starts only when the person presses its
+button: neither opening the card nor connecting a computer ever starts one.
+
+| The look                      | The row's end          | The row's detail                                               |
+| ----------------------------- | ---------------------- | -------------------------------------------------------------- |
+| This computer isn't connected | Connect, or Try again  | What connecting is for, or why it failed. It only connects.    |
+| Connecting                    | Connecting             | Waiting for this computer to connect                           |
+| Ready                         | Find                   | Happy asks for access before it looks                          |
+| Running                       | Looking                | Allow access if Happy asks                                     |
+| Found something               | Found                  | Import it in its provider's row, or under "Use something else" |
+| Found nothing, or failed      | Try again              | Which of the two                                               |
+| Not possible here             | Nothing, the row quiet | Why                                                            |
+
+The server may count "Pair your computer" done as soon as the app signs in,
+before anything is paired, so the row offers Connect whenever nothing is
+connecting this computer. Each provider's own sign-in stays open throughout.
+Once an account is connected the row is quiet, with no button.
+
+### Signing in to ChatGPT
+
+Connect in ChatGPT's row starts its sign-in and opens its page in the browser
+by itself, once, as soon as the server gives the address (`browserOpen` on the
+provider store's `signInStart`). "Try again" does the same; "Open again" opens
+the same page another time. The setup screens and Settings show a dialog with
+its own button for the page, so nothing opens by itself there.
 
 ### What a finished card remembers
 
@@ -160,14 +178,14 @@ parsed for it.
 
 ## The cards
 
-| Step                                 | Rows                                                                                                                                 | Primary                                 | Secondary          | Over the chat                          |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ------------------ | -------------------------------------- |
-| Pair your computer                   | 1: this computer, or the machine joined by command                                                                                   | Use this Mac / Try again / Show command | Advanced           | The command for another machine        |
-| Connect your AI                      | 2: ChatGPT, Claude (what was found on this computer, or their own sign-in), the agent's focus (the AI they said) first and suggested | none: each row acts                     | Use something else | Other providers; a provider's own form |
-| Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                                                                             | none: each row acts                     | Other tools        | The other tools                        |
-| Get Happy on your phone              | The code and its four steps (176px)                                                                                                  | none: "Waiting for your phone…"         |                    |                                        |
-| Notifications                        | none: two lines of why in a 40px body                                                                                                | Turn on mobile notifications (240px)    |                    |                                        |
-| Profile, team, card, credit, unknown | 1: what the step is and where it stands                                                                                              | Opens the step's form                   |                    | The step's form                        |
+| Step                                 | Rows                                                                                                                                                                         | Primary                                 | Secondary          | Over the chat                          |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------ | -------------------------------------- |
+| Pair your computer                   | 1: this computer, or the machine joined by command                                                                                                                           | Use this Mac / Try again / Show command | Advanced           | The command for another machine        |
+| Connect your AI                      | 3: ChatGPT, Claude (what was found on this computer, or their own sign-in), the agent's focus (the AI they said) first and suggested; then Find AI sign-ins on this computer | none: each row acts                     | Use something else | Other providers; a provider's own form |
+| Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                                                                                                                     | none: each row acts                     | Other tools        | The other tools                        |
+| Get Happy on your phone              | The code and its four steps (176px)                                                                                                                                          | none: "Waiting for your phone…"         |                    |                                        |
+| Notifications                        | none: two lines of why in a 40px body                                                                                                                                        | Turn on mobile notifications (240px)    |                    |                                        |
+| Profile, team, card, credit, unknown | 1: what the step is and where it stands                                                                                                                                      | Opens the step's form                   |                    | The step's form                        |
 
 Every open card has Skip, on every step whatever it requires, from the
 card's first frame: it comes from the chat alone, never from the step's gate,
@@ -385,7 +403,7 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 | A card's DOM nodes over its life                                   | 1 each, over 7 state changes                                                  |
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
-Card sizes, light and dark, in every state: computer 556×233, AI and code
+Card sizes, light and dark, in every state: computer 556×233, AI 556×345, code
 556×289, phone 556×352, the others 556×233. The dock is 100px with one line in its field;
 the theme picker 592×160.
 

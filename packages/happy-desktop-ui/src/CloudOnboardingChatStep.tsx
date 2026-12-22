@@ -624,7 +624,7 @@ function ComputerCard(props: {
 
 type InferenceView = Extract<CloudOnboardingView, { readonly kind: "inference" }>;
 
-/** The two plans a person most likely already pays for: the card's two rows, always. */
+/** The two plans a person most likely already pays for: the card's first two rows, always. */
 const AI_ROWS = ["chatgpt", "claude"] as const satisfies readonly CloudOnboardingProvider[];
 
 const AI_NAMES: Readonly<Record<(typeof AI_ROWS)[number], string>> = {
@@ -648,9 +648,10 @@ function chatGptSigningIn(dialog: CloudOnboardingProviderDialogProps | undefined
 }
 
 /**
- * Connecting the AI: ChatGPT and Claude, one row each, in every state. A row
- * says what a look at this computer found for it and offers to import that;
- * with nothing found it offers its own sign-in. ChatGPT's sign-in waits in its
+ * Connecting the AI: ChatGPT and Claude, one row each, then the look at this
+ * computer in a row of its own, in every state. The look starts only from its
+ * row's Find. A provider's row says what the look found for it and offers to
+ * import that; with nothing found it offers its own sign-in. ChatGPT's sign-in waits in its
  * row while it runs in the browser. Every other provider, and every other
  * finding, is under "Use something else", in a dialog over the chat. With an
  * account connected the step has what it needs: the card waits for the
@@ -673,22 +674,10 @@ function AiCard(props: {
     const connected = accounts.length > 0;
     const complete = stepComplete(step);
     const discover = open ? view.discover : undefined;
-    // An invitation to search can also be a finished or failed search.
-    const looking = discover?.kind === "searching";
+    const looking = discover?.kind === "searching" && !discover.waiting;
     const dialog = open ? view.dialog : undefined;
     const signingIn = dialog && chatGptSigningIn(dialog) ? dialog : undefined;
     const signInFailed = signingIn?.phase === "idle" && signingIn.error !== undefined;
-    const ask =
-        !connected && !complete && !signingIn && discover?.kind === "ask" ? discover : undefined;
-    const retry = ask && (ask.failed || ask.none) ? ask.onSearch : undefined;
-    // This computer isn't paired with the server, so nothing can be looked at before it is.
-    const pair =
-        !connected && !complete && !signingIn && discover?.kind === "connect"
-            ? discover
-            : undefined;
-    const lookRef = (node: HTMLElement | null) => {
-        if (node) ask?.onFirstSearch?.();
-    };
     const browse = (url: string) => {
         if (signingIn?.onExternalOpen) signingIn.onExternalOpen(url);
         else window.open(url, "_blank", "noopener,noreferrer");
@@ -825,21 +814,107 @@ function AiCard(props: {
                     };
             }
         }
-        // A look may be waiting for computer access. Keep manual sign-in available
-        // while the status line shows the search, without changing the card's height.
+        // A look may be waiting for computer access: signing in directly stays open meanwhile.
         return { mark, label, detail: row.offer ?? offers[id], ...ended(connect) };
+    };
+    const findOpening: Row = {
+        mark: <Ionicon name="search-outline" size={20} />,
+        label: t().onboarding.providerRows.discover,
+        detail: words.findDetail,
+        quiet: true,
+    };
+    /** The look at this computer: its one place, from connecting it to what it found. */
+    const findRow = (): Row => {
+        const { quiet: _quiet, ...base } = findOpening;
+        const action = (label: string, onSelect: () => void) =>
+            // Once an account is connected nothing is looked for here: the rest is in Settings.
+            connected || complete
+                ? { quiet: true }
+                : {
+                      end: {
+                          kind: "action" as const,
+                          label,
+                          ariaLabel: `${label}: ${base.label}`,
+                          disabled: signingIn !== undefined,
+                          onSelect,
+                      },
+                  };
+        switch (discover?.kind) {
+            case undefined:
+            case "unavailable":
+                return {
+                    ...base,
+                    detail:
+                        discover?.reason === "scope"
+                            ? words.privateSearch
+                            : t().desktop.inferenceDiscovery.runUnavailable,
+                    quiet: true,
+                };
+            case "connect":
+                return {
+                    ...base,
+                    detail: discover.error ?? words.findConnect,
+                    ...(discover.error ? { tone: "problem" as const } : {}),
+                    ...action(
+                        discover.error ? t().common.action.tryAgain : t().common.action.connect,
+                        discover.onConnect,
+                    ),
+                };
+            case "searching":
+                return {
+                    ...base,
+                    detail: discover.waiting
+                        ? t().onboarding.inferenceDiscovery.waiting
+                        : words.findLooking,
+                    passing: true,
+                    end: {
+                        kind: "working",
+                        label: discover.waiting ? words.findConnecting : words.looking,
+                    },
+                };
+            case "found":
+            case "importing":
+                return {
+                    ...base,
+                    // What it found for another provider is listed in the dialog.
+                    detail: AI_ROWS.some((id) => viewRows.find((row) => row.id === id)?.found)
+                        ? words.findFound
+                        : words.findElsewhere({ others: words.useSomethingElse }),
+                    passing: true,
+                    end: { kind: "note", label: words.found },
+                };
+            case "ask":
+                return {
+                    ...base,
+                    ...(discover.failed
+                        ? {
+                              detail: t().onboarding.inferenceDiscovery.failed,
+                              tone: "problem" as const,
+                          }
+                        : discover.none
+                          ? { detail: t().onboarding.providerRows.nothingToImport }
+                          : {}),
+                    ...action(
+                        discover.failed || discover.none ? t().common.action.tryAgain : words.find,
+                        discover.onSearch,
+                    ),
+                };
+        }
     };
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view ? order.map(rowOf) : undefined,
-        order.map(openingOf),
+        view ? [...order.map(rowOf), findRow()] : undefined,
+        [...order.map(openingOf), findOpening],
     );
+    const findFailed =
+        (discover?.kind === "connect" && discover.error !== undefined) ||
+        (discover?.kind === "ask" && discover.failed === true);
     const importing = viewRows.some((row) =>
         row.found?.some((item) => item.state.kind === "importing"),
     );
     const state: OnboardingStepCardState =
-        view?.error || signInFailed || ask?.failed || pair?.error
+        view?.error || signInFailed || (findFailed && !connected && !signingIn)
             ? "failed"
             : signingIn || importing || complete
               ? "working"
@@ -854,26 +929,8 @@ function AiCard(props: {
         <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
     ) : importing ? (
         <StepCardStatus tone="working">{words.importing}</StepCardStatus>
-    ) : !connected && !complete && discover?.kind === "unavailable" ? (
-        <StepCardStatus>
-            {discover.reason === "scope"
-                ? words.privateSearch
-                : t().desktop.inferenceDiscovery.runUnavailable}
-        </StepCardStatus>
-    ) : ask?.failed ? (
-        <StepCardStatus tone="problem">{t().onboarding.inferenceDiscovery.failed}</StepCardStatus>
-    ) : ask?.none ? (
-        <StepCardStatus>{t().onboarding.providerRows.nothingToImport}</StepCardStatus>
-    ) : pair ? (
-        pair.error ? (
-            <StepCardStatus tone="problem">{pair.error}</StepCardStatus>
-        ) : (
-            <StepCardStatus>{t().onboarding.providerRows.discover}</StepCardStatus>
-        )
     ) : looking && !connected && !complete ? (
-        <StepCardStatus tone="working">
-            {discover.waiting ? t().onboarding.inferenceDiscovery.waiting : words.lookingHere}
-        </StepCardStatus>
+        <StepCardStatus tone="working">{words.lookingHere}</StepCardStatus>
     ) : (
         <StepCardStatus>{standingNote(step)}</StepCardStatus>
     );
@@ -896,25 +953,6 @@ function AiCard(props: {
                 actions={
                     <StepCardActions
                         later={laterOf(step, signingIn !== undefined)}
-                        {...(retry
-                            ? {
-                                  primary: {
-                                      label: ask?.none
-                                          ? t().onboarding.providerRows.lookAgain
-                                          : t().common.action.tryAgain,
-                                      onSelect: retry,
-                                  },
-                              }
-                            : pair
-                              ? {
-                                    primary: {
-                                        label: pair.error
-                                            ? t().common.action.tryAgain
-                                            : t().onboarding.computer.use({ os: pair.os }),
-                                        onSelect: pair.onConnect,
-                                    },
-                                }
-                              : {})}
                         secondary={
                             signingIn
                                 ? { label: t().common.action.cancel, onSelect: signingIn.onClose }
@@ -934,10 +972,9 @@ function AiCard(props: {
                 state={state}
                 status={status}
             >
-                <StepCardRows label={words.aiAccounts} reserve={AI_ROWS.length}>
-                    {rows.map((row, index) => rowDraw(row, order[index]))}
+                <StepCardRows label={words.aiAccounts} reserve={AI_ROWS.length + 1}>
+                    {rows.map((row, index) => rowDraw(row, order[index] ?? "find"))}
                 </StepCardRows>
-                {open ? <span hidden ref={lookRef} /> : null}
             </Card>
             {form.open && open && !signingIn && !complete ? (
                 <ModalOverlay onDismiss={othersClose} onEscape={othersClose}>

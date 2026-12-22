@@ -378,8 +378,6 @@ export type CloudOnboardingDiscover =
           readonly none: boolean;
           /** A previous look failed. The person can start a new one. */
           readonly failed?: true;
-          /** The chat can start the first search once this computer has joined. */
-          onFirstSearch?(): void;
           onSearch(): void;
       }
     | {
@@ -439,7 +437,7 @@ export function CloudOnboardingDiscoverControl(props: {
                     variant="secondary"
                     width={DISCOVER_WIDTH}
                 >
-                    {words.discover}
+                    {t().onboarding.computer.use({ os: discover.os })}
                 </Button>
             ) : discover.kind === "searching" ? (
                 <Button icon="search" loading variant="secondary" width={DISCOVER_WIDTH}>

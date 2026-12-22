@@ -145,8 +145,6 @@ export interface HappyAgentInferenceDiscoveryStore {
     subscribe(listener: () => void): () => void;
     /** Looks at this computer now. */
     searchStart(source?: "onboarding"): void;
-    /** Looks once for this computer, when nothing was looked for yet here. */
-    searchEnsure(source?: "onboarding"): void;
     itemSelectedUpdate(itemId: string, value: boolean): void;
     itemScopeUpdate(itemId: string, value: HappyAgentInferenceDiscoveryScope): void;
     /** Imports what is chosen, each for whom it is chosen. */
@@ -456,8 +454,6 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     let follow: AbortController | undefined;
     /** Items whose choice the reader changed, so a read never overrides it. */
     let touched = new Set<string>();
-    /** A search was asked for this computer, here or by `searchEnsure` before it joined. */
-    let searched = false;
     let searchWanted: "onboarding" | "standard" | undefined;
 
     const followStart = (): void => {
@@ -588,7 +584,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         );
     };
 
-    type SearchSource = "standard" | "onboarding" | "automatic";
+    type SearchSource = "standard" | "onboarding";
     const post = (
         sending: "search" | "import",
         body: unknown,
@@ -601,13 +597,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         const { error: _previous, accessDenied: _denied, ...rest } = snapshot;
         snapshot = { ...rest, sending };
         for (const listener of listeners) listener();
-        // Only the first automatic look must yield to a run started on another device.
-        const endpoint =
-            source === "automatic"
-                ? `${path(id)}?onboarding=true&automatic=true`
-                : source === "onboarding"
-                  ? `${path(id)}?onboarding=true`
-                  : path(id);
+        const endpoint = source === "onboarding" ? `${path(id)}?onboarding=true` : path(id);
         deps.request("POST", endpoint, body).then(
             (answer) => {
                 if (disposed || id !== computerId) return;
@@ -642,7 +632,6 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
 
     const search = (source: SearchSource = "standard"): void => {
-        searched = true;
         searchWanted = undefined;
         touched = new Set();
         set({ manual: false });
@@ -671,18 +660,6 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             if (disposed || busy()) return;
             if (computerId === undefined) searchWanted = source ?? "standard";
             else search(source);
-        },
-        searchEnsure(source) {
-            if (disposed || searched || busy()) return;
-            // A chat first reads this computer's last run. A previous failure or
-            // denial waits for an explicit retry. Never queue a search after leaving.
-            if (
-                source === "onboarding" &&
-                (computerId === undefined || snapshot.status !== "none" || snapshot.error)
-            )
-                return;
-            if (computerId === undefined) searchWanted ??= "standard";
-            else search(source === "onboarding" ? "automatic" : "standard");
         },
         itemSelectedUpdate(itemId, value) {
             const pick = snapshot.picks.get(itemId);
@@ -747,7 +724,6 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             poll = undefined;
             touched = new Set();
             const wanted = searchWanted;
-            searched = false;
             snapshot = {
                 ...empty(),
                 ...(next === undefined ? {} : { computerId: next }),

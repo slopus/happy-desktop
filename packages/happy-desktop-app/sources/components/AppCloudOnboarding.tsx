@@ -435,6 +435,9 @@ function useAppCloudOnboardingStep(
                 };
             }
             case "inference": {
+                // The setup screen's dialog has its own button for the page; the chat's
+                // card says the browser is open, so it opens there by itself.
+                const browserOpen = input.chat ? (url: string) => void open(url) : undefined;
                 const dialog =
                     providers && providersStore
                         ? appCloudProviderDialogProps(
@@ -443,6 +446,7 @@ function useAppCloudOnboardingStep(
                               props.serverLabel ?? words.thisServer,
                               props.onExternalOpen,
                               true,
+                              browserOpen,
                           )
                         : undefined;
                 const rows = appCloudProviderRows(
@@ -460,6 +464,7 @@ function useAppCloudOnboardingStep(
                                   customStore.customProviderEditOpen(providerId);
                               }
                             : undefined,
+                        ...(browserOpen ? { browserOpen } : {}),
                     },
                 );
                 // What a look at this computer found goes under its provider.

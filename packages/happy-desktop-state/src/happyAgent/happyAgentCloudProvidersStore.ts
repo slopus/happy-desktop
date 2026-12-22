@@ -257,8 +257,12 @@ export interface HappyAgentCloudProvidersStore {
     }): void;
     /** Adds a Claude setup token. */
     setupTokenSubmit(token: string): void;
-    /** Starts the open flow's sign-in. */
-    signInStart(): void;
+    /**
+     * Starts the open flow's sign-in. `browserOpen` is called once, with the
+     * vendor's page, where it signs in in the browser: the page is only known
+     * after the server answers.
+     */
+    signInStart(options?: { readonly browserOpen?: (url: string) => void }): void;
     /** Sends the code Claude's page showed. */
     signInCodeSubmit(code: string): void;
     /**
@@ -532,6 +536,8 @@ export function happyAgentCloudProvidersStoreCreate(
               readonly label: string;
               /** The loopback listener its browser sign-in redirects back to. */
               readonly listenerId?: string;
+              /** Opens the vendor's page; gone once it has. */
+              browserOpen?: ((url: string) => void) | undefined;
           }
         | undefined;
     /** The loopback listener open for a browser sign-in, until it is answered or let go. */
@@ -887,6 +893,11 @@ export function happyAgentCloudProvidersStoreCreate(
                 : {}),
         });
         signInPoll(cli);
+        if (authorization?.method === "browser" && started.browserOpen) {
+            const browserOpen = started.browserOpen;
+            started.browserOpen = undefined;
+            browserOpen(authorization.url);
+        }
     };
 
     const signInPoll = (cli: HappyAgentCloudSignInCli): void => {
@@ -1533,7 +1544,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 t().desktop.cloudProviders.tokenAddFailed,
             );
         },
-        signInStart() {
+        signInStart(options) {
             const add = store.getState().add;
             const cli = add ? signInCliOf(add.flow) : undefined;
             if (disposed || !add || !cli || add.phase !== "idle") return;
@@ -1569,6 +1580,7 @@ export function happyAgentCloudProvidersStoreCreate(
                         connectionId,
                         label: add.label.trim(),
                         ...(opened ? { listenerId: opened.id } : {}),
+                        ...(options?.browserOpen ? { browserOpen: options.browserOpen } : {}),
                     };
                     signIn = started;
                     const target: HappyAgentCloudTarget =

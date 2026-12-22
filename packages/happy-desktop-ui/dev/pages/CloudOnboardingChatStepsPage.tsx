@@ -68,59 +68,144 @@ const OTHER: readonly CloudOnboardingChatMessage[] = [
     }),
 ];
 
+type AiView = Extract<
+    NonNullable<CloudOnboardingChatStepProps["view"]>,
+    { readonly kind: "inference" }
+>;
+
+/** The AI card, by what its look at this computer and its accounts stand at. */
+const ai = (id: string, view: Partial<AiView>): CloudOnboardingChatMessage =>
+    agent(id, "", {
+        id: "inference",
+        kind: "inference",
+        focus: "chatgpt",
+        view: {
+            kind: "inference",
+            rows: [
+                { id: "chatgpt", accounts: [], onOpen: noop },
+                { id: "claude", accounts: [], onOpen: noop },
+            ],
+            ...view,
+        },
+        later: { onSelect: noop },
+    });
+
+/** ChatGPT signing in in the browser, which its row waits for. */
+const chatGptDialog: NonNullable<AiView["dialog"]> = {
+    provider: "chatgpt",
+    way: "plan",
+    ways: ["plan", "key"],
+    planBrowser: true,
+    phase: "waiting",
+    signIn: { url: "https://auth.openai.com/oauth/authorize" },
+    saveTo: "team",
+    saveToSwitchable: false,
+    regionEditable: true,
+    team: "tallyhq",
+    onApiKeySubmit: noop,
+    onAwsKeysSubmit: noop,
+    onClose: noop,
+    onExternalOpen: noop,
+    onSaveToChange: noop,
+    onSetupTokenSubmit: noop,
+    onSignInCodeSubmit: noop,
+    onSignInStart: noop,
+    onWaySelect: noop,
+};
+
+const AI_FIND = { kind: "ask", none: false, onSearch: noop } as const;
+
+/** Each state of the AI card, in the order a person can meet them. */
+const AI_STATES: readonly CloudOnboardingChatMessage[] = [
+    ai("ai-connect", { discover: { kind: "connect", os: "mac", onConnect: noop } }),
+    ai("ai-connect-failed", {
+        discover: {
+            kind: "connect",
+            os: "mac",
+            error: "This server isn't reachable right now.",
+            onConnect: noop,
+        },
+    }),
+    ai("ai-connecting", { discover: { kind: "searching", waiting: true } }),
+    ai("ai-find", { discover: AI_FIND }),
+    ai("ai-looking", { discover: { kind: "searching" } }),
+    ai("ai-found", {
+        rows: [
+            {
+                id: "chatgpt",
+                accounts: [],
+                onOpen: noop,
+                found: [
+                    {
+                        id: "codex",
+                        provider: "chatgpt",
+                        label: "ChatGPT Pro",
+                        detail: "Codex CLI",
+                        state: { kind: "ready", busy: false, onImport: noop },
+                    },
+                ],
+            },
+            {
+                id: "claude",
+                accounts: [],
+                onOpen: noop,
+                found: [
+                    {
+                        id: "claude-code",
+                        provider: "claude",
+                        label: "Claude Max",
+                        detail: "Claude Code CLI",
+                        state: { kind: "ready", busy: false, onImport: noop },
+                    },
+                ],
+            },
+        ],
+        discover: { kind: "found", busy: false, onImportAll: noop },
+    }),
+    ai("ai-none", { discover: { kind: "ask", none: true, onSearch: noop } }),
+    ai("ai-failed", { discover: { kind: "ask", failed: true, none: false, onSearch: noop } }),
+    ai("ai-restricted", { discover: { kind: "unavailable", reason: "scope" } }),
+    ai("ai-signing-in", { discover: AI_FIND, dialog: chatGptDialog }),
+    ai("ai-connected", {
+        rows: [
+            {
+                id: "chatgpt",
+                accounts: [{ id: "a", label: "priya@tallyhq.io", detail: "Team" }],
+                onOpen: noop,
+            },
+            { id: "claude", accounts: [], onOpen: noop },
+        ],
+        discover: AI_FIND,
+    }),
+];
+
 const SPECIMENS: readonly {
     readonly screen: string;
     readonly label: string;
     readonly detail: string;
     readonly mode: "light" | "dark";
     readonly messages: readonly CloudOnboardingChatMessage[];
+    readonly height?: number;
 }[] = [
-    {
-        screen: "steps-discovery",
-        label: "AI sign-in recovery",
-        detail: "Unpaired, waiting, failed, empty and restricted searches keep direct sign-in available.",
-        mode: "light",
-        messages: (
-            [
-                { kind: "connect", os: "mac", onConnect: noop },
-                {
-                    kind: "connect",
-                    os: "mac",
-                    error: "This server isn't reachable right now.",
-                    onConnect: noop,
-                },
-                { kind: "searching", waiting: true },
-                { kind: "ask", failed: true, none: false, onSearch: noop },
-                { kind: "ask", none: true, onSearch: noop },
-                { kind: "unavailable", reason: "scope" },
-            ] as const
-        ).map((discover, index) =>
-            agent(`ai-${index}`, "", {
-                id: "inference",
-                kind: "inference",
-                view: {
-                    kind: "inference",
-                    rows: [
-                        { id: "chatgpt", accounts: [], onOpen: noop },
-                        { id: "claude", accounts: [], onOpen: noop },
-                    ],
-                    discover,
-                },
-                later: { onSelect: noop },
-            }),
-        ),
-    },
+    ...(["light", "dark"] as const).map((mode) => ({
+        screen: `steps-ai-${mode}`,
+        label: "The AI card in each state",
+        detail: "this computer not connected, failed to, connecting; Find, looking, found, nothing found, failed, not allowed; ChatGPT signing in; connected · 556 × 345 each",
+        mode,
+        messages: AI_STATES,
+        height: 4600,
+    })),
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,
         label: "Steps in the chat",
-        detail: "a card under the message that asked for it: done, skipped, and the open one, at their sizes · 556 wide · 233, 289, 289 high",
+        detail: "a card under the message that asked for it: done, skipped, and the open one, at their sizes · 556 wide · 233, 345, 289 high",
         mode,
         messages: OPEN,
     })),
     {
         screen: "steps-other-light",
         label: "Asked again, a body, no server yet",
-        detail: "a card asked again points down · the phone's code is a body, not rows · a card whose server is still connecting waits at its size · 289, 352, 289 high",
+        detail: "a card asked again points down · the phone's code is a body, not rows · a card whose server is still connecting waits at its size · 345, 352, 345 high",
         mode: "light",
         messages: OTHER,
     },
@@ -146,7 +231,7 @@ export function CloudOnboardingChatStepsPage() {
                     label={`${specimen.label} · ${specimen.mode}`}
                     number={String(index + 1).padStart(2, "0")}
                     screen={specimen.screen}
-                    window={WINDOW}
+                    window={{ ...WINDOW, height: specimen.height ?? WINDOW.height }}
                 >
                     <div
                         style={{
