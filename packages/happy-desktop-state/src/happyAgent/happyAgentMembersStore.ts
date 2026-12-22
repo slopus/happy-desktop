@@ -471,6 +471,7 @@ export function happyAgentMembersStoreCreate(
     let selfUserId: Promise<string | null> | undefined;
     let disposed = false;
     let reading = false;
+    let readAgain = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const publish = (): void => {
@@ -673,13 +674,20 @@ export function happyAgentMembersStoreCreate(
     };
 
     function load(): void {
-        if (disposed || listeners.size === 0 || reading) return;
+        if (disposed || listeners.size === 0) return;
+        if (reading) {
+            readAgain = true;
+            return;
+        }
         timerCancel();
         reading = true;
+        readAgain = false;
         void fetchAll().then(
             (read) => {
                 reading = false;
                 if (disposed) return;
+                // A change was answered while this read was out, so it may predate it.
+                if (readAgain && listeners.size > 0) return load();
                 last = read;
                 publish();
                 photosRefresh(read);
@@ -688,6 +696,7 @@ export function happyAgentMembersStoreCreate(
             (error: unknown) => {
                 reading = false;
                 if (disposed) return;
+                if (readAgain && listeners.size > 0) return load();
                 // A failed refresh keeps what was read; only the first read shows the error.
                 if (store.getState().loading)
                     store.setState({ loading: false, error: happyAgentUserError(error) }, false);
@@ -696,6 +705,7 @@ export function happyAgentMembersStoreCreate(
         );
     }
 
+    /** Reads the list after a change, again where a read is already out. */
     const reread = (): void => {
         timerCancel();
         load();

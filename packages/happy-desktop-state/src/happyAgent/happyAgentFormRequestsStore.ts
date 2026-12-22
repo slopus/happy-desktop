@@ -95,6 +95,17 @@ const EMPTY: HappyAgentFormRequestsSnapshot = {
     failures: new Map(),
 };
 
+/**
+ * Whether `form` says nothing newer than `known`. A settled form never waits
+ * again; otherwise versions are time-ordered, so the lesser one is the older copy.
+ */
+function formStale(known: HappyAgentForm, form: HappyAgentForm): boolean {
+    if (known === form) return true;
+    if ((known.status === "pending") !== (form.status === "pending"))
+        return form.status === "pending";
+    return known.version !== "" && form.version !== "" && form.version <= known.version;
+}
+
 export function happyAgentFormRequestsStoreCreate(deps: {
     readonly source: HappyAgentFormsSource;
     readonly now?: () => number;
@@ -104,6 +115,8 @@ export function happyAgentFormRequestsStoreCreate(deps: {
     /** Each form's answer ID, kept until the server answers it for good. */
     const answerIds = new Map<HappyAgentFormId, string>();
     const open = new Set<string>();
+    /** How many events told each chat's summary, so a read out meanwhile does not undo them. */
+    const summariesLearned = new Map<string, number>();
     let stop: (() => void) | undefined;
     let disposed = false;
 
@@ -117,9 +130,8 @@ export function happyAgentFormRequestsStoreCreate(deps: {
         let sending: Set<HappyAgentFormId> | undefined;
         for (const form of forms) {
             const known = current.forms.get(form.id);
-            // An event that arrives after a newer read changes nothing.
-            if (known === form || (known && known.version === form.version && form.version))
-                continue;
+            // One that arrives after a newer copy changes nothing.
+            if (known && formStale(known, form)) continue;
             next ??= new Map(current.forms);
             next.set(form.id, form);
             if (form.status !== "pending" && current.sending.has(form.id)) {
@@ -138,11 +150,14 @@ export function happyAgentFormRequestsStoreCreate(deps: {
     };
 
     const chatRead = (agentId: string) => {
+        const learned = summariesLearned.get(agentId);
         deps.source.chatRead(agentId).then(
             (answer) => {
                 if (disposed) return;
                 formsApply(answer.forms);
-                summaryApply(agentId, answer.summary);
+                // An event told of this chat while the read was out, so it may say less.
+                if (summariesLearned.get(agentId) === learned)
+                    summaryApply(agentId, answer.summary);
             },
             // The tray keeps what it had; the next event or reconnect reads again.
             () => undefined,
@@ -152,7 +167,9 @@ export function happyAgentFormRequestsStoreCreate(deps: {
     const sink: HappyAgentFormsSourceSink = {
         formApply: (form, summary) => {
             formsApply([form]);
-            if (summary !== undefined) summaryApply(form.agentId, summary);
+            if (summary === undefined) return;
+            summariesLearned.set(form.agentId, (summariesLearned.get(form.agentId) ?? 0) + 1);
+            summaryApply(form.agentId, summary);
         },
         summariesReplace: (summaries) => {
             set({ summaries: new Map(summaries.map((summary) => [summary.agentId, summary])) });
@@ -259,15 +276,24 @@ export function happyAgentFormsHttpSource(deps: {
     readonly sync: HappyAgentSync;
     readonly device: HappyAgentFormsDevice;
 }): HappyAgentFormsSource {
+    /** The summaries events brought while each read of them is out, which it must not undo. */
+    const reads = new Set<Map<string, HappyAgentFormPendingSummary | null>>();
     const summariesRead = async (sink: HappyAgentFormsSourceSink) => {
-        const answer = record(await deps.request("GET", "v0/forms/pending"));
+        const learned = new Map<string, HappyAgentFormPendingSummary | null>();
+        reads.add(learned);
+        const answer = record(
+            await deps.request("GET", "v0/forms/pending").finally(() => reads.delete(learned)),
+        );
         const summaries = (Array.isArray(answer?.summaries) ? answer.summaries : []).flatMap(
             (entry: unknown) => {
                 const summary = happyAgentFormPendingSummaryRead(entry);
                 return summary ? [summary] : [];
             },
         );
-        sink.summariesReplace(summaries);
+        sink.summariesReplace([
+            ...summaries.filter((summary) => !learned.has(summary.agentId)),
+            ...[...learned.values()].filter((summary) => summary !== null),
+        ]);
     };
     return {
         follow: (sink) => {
@@ -285,12 +311,13 @@ export function happyAgentFormsHttpSource(deps: {
                         );
                         const form = happyAgentFormRead(payload?.form);
                         if (!form) continue;
-                        sink.formApply(
-                            form,
+                        const summary =
                             payload?.summary === null
                                 ? null
-                                : (happyAgentFormPendingSummaryRead(payload?.summary) ?? undefined),
-                        );
+                                : happyAgentFormPendingSummaryRead(payload?.summary);
+                        if (summary !== undefined)
+                            for (const learned of reads) learned.set(form.agentId, summary);
+                        sink.formApply(form, summary);
                         continue;
                     }
                     // A gap may have lost events: read the summaries, and the open chats, again.
