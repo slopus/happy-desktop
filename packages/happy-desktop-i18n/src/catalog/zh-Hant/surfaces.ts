@@ -184,7 +184,6 @@ export default translation<"zh-Hant", typeof en>()({
         },
         forward: {
             title: "轉寄到…",
-            search: "搜尋頻道和成員",
             pinned: "已釘選",
             recent: "最近",
             people: "成員",

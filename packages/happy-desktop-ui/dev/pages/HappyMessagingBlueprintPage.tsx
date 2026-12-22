@@ -897,6 +897,15 @@ const forwardSections: readonly CommandPaletteResultsSection[] = [
                 preview: "You: Photo",
                 time: "9:12 AM",
             },
+            // An agent's conversation has no second line, ever.
+            {
+                kind: "command",
+                id: "bot-scout",
+                title: "Release scout",
+                avatar: { initials: "RS", placeholderSeed: "bot-scout", type: "agent" },
+                preview: null,
+                time: "8:30 AM",
+            },
         ],
     },
     {
@@ -909,6 +918,14 @@ const forwardSections: readonly CommandPaletteResultsSection[] = [
                 title: "founders",
                 avatar: { icon: "lock", initials: "", type: "agent" },
                 preview: "Happy: Three things are still open on the sidebar review.",
+                time: "Tue",
+            },
+            {
+                kind: "command",
+                id: "task-notes",
+                title: "Draft the release notes",
+                avatar: { icon: "check-circle", initials: "", type: "agent" },
+                preview: null,
                 time: "Tue",
             },
             {
@@ -1858,7 +1875,11 @@ export function HappyMessagingBlueprintPage() {
             </FullScreenSpecimen>
             {(
                 [
-                    ["", forwardSections, "The sidebar's own chats, with each one's last message."],
+                    [
+                        "",
+                        forwardSections,
+                        "The sidebar's own conversations, each chat with its last message; a bot, a task or an automaton has none.",
+                    ],
                     [
                         "no",
                         forwardFound,

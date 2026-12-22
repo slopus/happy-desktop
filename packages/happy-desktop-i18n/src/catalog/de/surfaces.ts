@@ -205,7 +205,6 @@ export default translation<"de", typeof en>()({
         },
         forward: {
             title: "Weiterleiten an…",
-            search: "Kanäle und Personen suchen",
             pinned: "Angeheftet",
             recent: "Zuletzt",
             people: "Personen",

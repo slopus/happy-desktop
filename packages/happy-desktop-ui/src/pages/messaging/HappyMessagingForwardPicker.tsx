@@ -36,7 +36,6 @@ export function HappyMessagingForwardPicker(props: HappyMessagingForwardPickerPr
                 onQueryChange={props.onQueryChange}
                 onSelectionCommit={() => props.onChoose(props.activeIndex)}
                 onSelectionMove={props.onSelectionMove}
-                placeholder={words.search}
                 query={props.query}
                 title={words.title}
             >

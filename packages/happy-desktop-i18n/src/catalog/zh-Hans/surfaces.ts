@@ -184,7 +184,6 @@ export default translation<"zh-Hans", typeof en>()({
         },
         forward: {
             title: "转发到…",
-            search: "搜索频道和人员",
             pinned: "已置顶",
             recent: "最近",
             people: "成员",
