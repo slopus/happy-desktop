@@ -157,9 +157,10 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
     const preview = vault.preview;
     const words = t().surfaces.vault.page;
 
-    const download = (itemId: HappyAgentVaultItemId) => {
+    // One notice for a file that could not be handed over, saved or copied.
+    const download = (request: Promise<void> | undefined) => {
         setDownloadFailure(undefined);
-        props.onItemDownload(itemId).catch((error: unknown) => {
+        request?.catch((error: unknown) => {
             setDownloadFailure(error instanceof Error ? error.message : words.downloadFailed);
         });
     };
@@ -282,13 +283,13 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                 props.onDialogOpen({ kind: "move", itemId: entry.id });
                 return;
             case "save":
-                download(entry.id);
+                download(props.onItemDownload(entry.id));
                 return;
             case "imageCopy":
-                void props.onItemImageCopy?.(entry.id).catch(() => undefined);
+                download(props.onItemImageCopy?.(entry.id));
                 return;
             case "textCopy":
-                void props.onItemTextCopy?.(entry.id).catch(() => undefined);
+                download(props.onItemTextCopy?.(entry.id));
                 return;
             case "role":
                 if (entry.kind === "folder")

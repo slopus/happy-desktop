@@ -323,6 +323,12 @@ interface TabDrag {
     readonly to: number;
     readonly deltaX: number;
     readonly widths: readonly number[];
+    /**
+     * The tabs as they stood at pointer-down, which every slot here counts
+     * against. The strip keeps drawing them until the hand lets go: a tab that
+     * opens or closes elsewhere meanwhile must not slide the strip under it.
+     */
+    readonly tabs: readonly TabItem[];
     /** The first and last slot the tab may land in: the run between pinned tabs. */
     readonly first: number;
     readonly last: number;
@@ -386,11 +392,26 @@ function dragTravel(drag: TabDrag, deltaX: number): number {
     );
 }
 
-/** The dragged id moved from its old index to its new one. */
-function orderAfterDrag(ids: readonly string[], from: number, to: number): readonly string[] {
-    const next = [...ids];
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved!);
+/**
+ * The strip's order after a drop. The slot was chosen among the tabs the drag
+ * held, so it is stated against the ones that are there now: behind the nearest
+ * tab before it that is still open, or in front of the nearest one after it.
+ */
+function orderAfterDrag(ids: readonly string[], drag: TabDrag): readonly string[] {
+    const held = drag.tabs.map((tab) => tab.id).filter((id) => id !== drag.id);
+    const next = ids.filter((id) => id !== drag.id);
+    const before = held
+        .slice(0, drag.to)
+        .reverse()
+        .find((id) => next.includes(id));
+    const after = held.slice(drag.to).find((id) => next.includes(id));
+    const slot =
+        before !== undefined
+            ? next.indexOf(before) + 1
+            : after !== undefined
+              ? next.indexOf(after)
+              : next.length;
+    next.splice(slot, 0, drag.id);
     return next;
 }
 
@@ -694,6 +715,7 @@ export function Tabs(props: TabsProps) {
             pointerX: event.clientX,
             pointerY: event.clientY,
             startX: event.clientX,
+            tabs: local.tabs,
             to: index,
             widths,
         });
@@ -710,7 +732,7 @@ export function Tabs(props: TabsProps) {
                 event.clientY > strip.bottom ||
                 event.clientX < strip.left ||
                 event.clientX > strip.right);
-        const tab = local.tabs[current.from];
+        const tab = local.tabs.find((entry) => entry.id === current.id);
         const carried = outside && tab !== undefined && movable(tab);
         if (!current.moved && !carried && Math.abs(deltaX) < DRAG_THRESHOLD) return;
         const drop = carried
@@ -759,26 +781,24 @@ export function Tabs(props: TabsProps) {
         dragRelease();
         if (!current.moved) return;
         dragClick.current = true;
-        const tab = local.tabs[current.from];
+        // The dragged tab closed while it was held: there is nothing to put down.
+        const tab = local.tabs.find((entry) => entry.id === current.id);
+        if (!tab) return;
         // Released over a zone, the tab goes there. Released anywhere else
         // outside the strip it goes nowhere: a drag that ends over the
         // transcript is a drag the reader thought better of, not a drop.
-        if (current.zone !== undefined && tab) {
+        if (current.zone !== undefined) {
             const target = targets(tab).find((candidate) => candidate.zone === current.zone);
             if (target) transferRun(tab, target, false, current.zoneIndex);
             return;
         }
         if (current.carried) return;
         if (current.to === current.from) return;
+        const ids = local.tabs.map((entry) => entry.id);
+        const order = orderAfterDrag(ids, current);
+        if (order.every((id, index) => id === ids[index])) return;
         haptic("impact");
-        local.onReorder?.(
-            orderAfterDrag(
-                local.tabs.map((tab) => tab.id),
-                current.from,
-                current.to,
-            ),
-            current.id,
-        );
+        local.onReorder?.(order, current.id);
     };
 
     /**
@@ -800,6 +820,11 @@ export function Tabs(props: TabsProps) {
         transferRun(tab, target, true);
     };
 
+    // Each held tab still shows its latest title and activity.
+    const shown = drag
+        ? drag.tabs.map((held) => local.tabs.find((tab) => tab.id === held.id) ?? held)
+        : local.tabs;
+
     return (
         <div
             {...rest}
@@ -812,7 +837,7 @@ export function Tabs(props: TabsProps) {
             role="tablist"
             style={local.style}
         >
-            {local.tabs.map((tab, index) => {
+            {shown.map((tab, index) => {
                 const active = () => tab.id === local.activeId;
                 const dragged = () => drag?.moved === true && drag.from === index;
                 const shift = () => (drag?.moved ? tabShift(drag, index) : 0);
@@ -969,11 +994,11 @@ export function Tabs(props: TabsProps) {
                     </button>
                 );
             })}
-            {drag?.carried && local.tabs[drag.from] ? (
+            {drag?.carried ? (
                 <TabCarried
                     over={drag.zone !== undefined}
                     size={size()}
-                    tab={local.tabs[drag.from]!}
+                    tab={shown[drag.from]!}
                     x={drag.pointerX - (drag.carriedOriginX ?? 0)}
                     y={drag.pointerY - (drag.carriedOriginY ?? 0)}
                 />

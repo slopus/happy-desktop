@@ -349,24 +349,28 @@ export function AppShell(props: AppShellProps) {
     // The match being shown, kept as its live Range rather than its number:
     // older pages loading above it shift every number, but not the Range.
     const findCurrent = useRef<Range | undefined>(undefined);
-    // Matches are found afresh on every keystroke and step, never kept current
-    // in the background: content that loaded since simply shows up next time.
-    const findRun = (query: string, step: 0 | 1 | -1) => {
-        const current = shell.current;
+    const findRoots = (): Element[] => {
+        // One a kept view holds out of sight is not on screen, nor is it what
+        // is searched in the pane around it.
+        const panes = [
+            ...(shell.current?.querySelectorAll('[data-app-shell-pane="workspace"]') ?? []),
+        ].filter((pane) => pane.checkVisibility());
         // The innermost workspace: a `TaskLayout` in this one's workspace
         // marks its main pane's content as the workspace, so a side pane
         // beside it is not searched. One out of reach under a peek is not
         // searched either: the peek's sheet is the workspace then. Of two
         // panes side by side, the one the keyboard is in is searched.
-        const roots = current
-            ? [...current.querySelectorAll('[data-app-shell-pane="workspace"]')].filter(
-                  (pane) =>
-                      pane.querySelector('[data-app-shell-pane="workspace"]') === null &&
-                      pane.closest("[inert]") === null &&
-                      pane.closest(".happy-split-panes__pane[data-side]:not([data-focused])") ===
-                          null,
-              )
-            : [];
+        return panes.filter(
+            (pane) =>
+                !panes.some((other) => other !== pane && pane.contains(other)) &&
+                pane.closest("[inert]") === null &&
+                pane.closest(".happy-split-panes__pane[data-side]:not([data-focused])") === null,
+        );
+    };
+    // Matches are found afresh on every keystroke and step, never kept current
+    // in the background: content that loaded since simply shows up next time.
+    const findRun = (query: string, step: 0 | 1 | -1) => {
+        const roots = findRoots();
         const matches = findInPageMatches(roots, query);
         const anchor = findCurrent.current;
         const index =
@@ -389,7 +393,10 @@ export function AppShell(props: AppShellProps) {
         const onKeyDown = (event: KeyboardEvent) => {
             if (!commandShortcutMatches(event, FIND_SHORTCUT) || windowShortcutBlocked()) return;
             event.preventDefault();
-            if (!find.open) findRun(find.query, 0);
+            // The bar is drawn in the pane it searches, and goes with it when the
+            // reader moves on. Pressed again, it opens where they are now.
+            if (!find.open || find.host === null || !findRoots().includes(find.host))
+                findRun(find.query, 0);
             requestAnimationFrame(() => findInput.current?.select());
         };
         window.addEventListener("keydown", onKeyDown);

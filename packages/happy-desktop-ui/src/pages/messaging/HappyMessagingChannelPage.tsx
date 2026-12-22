@@ -268,6 +268,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                   ],
         [history, channelId, messages, sending, people, viewerId, mediaSource],
     );
+    const photoIdOf = (messageId: string, attachmentId: string) => `${messageId}:${attachmentId}`;
     const photos = [...messages, ...sending].flatMap((message) =>
         message.attachments.flatMap((file, index) => {
             const url = file.kind === "photo" ? mediaSource?.(file.digest) : undefined;
@@ -276,7 +277,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             const thumbhash = file.photo.preview?.thumbhash ?? file.photo.thumbhash;
             return [
                 {
-                    id: `${file.digest}:${String(index)}`,
+                    // Named by its message too: one picture sent twice is two photos.
+                    id: photoIdOf(message.id, `${file.digest}:${String(index)}`),
                     file,
                     url,
                     thumbnail: {
@@ -541,9 +543,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                             } else if (action === "edit") props.onMessageEditStart(message.id);
                             else setDeleting(message.id);
                         }}
-                        onImageOpen={(_messageId, attachmentId) => {
-                            if (photos.some((photo) => photo.id === attachmentId))
-                                openPhoto(attachmentId);
+                        onImageOpen={(messageId, attachmentId) => {
+                            const id = photoIdOf(messageId, attachmentId);
+                            if (photos.some((photo) => photo.id === id)) openPhoto(id);
                         }}
                         {...(props.linkPreviews ? { linkPreviews: props.linkPreviews } : {})}
                         {...(props.linkPreviewImageSource

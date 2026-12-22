@@ -293,6 +293,8 @@ export interface HappyAgentDirectoryEntry {
     readonly subtaskFailures: HappyAgentSessionListSnapshot["subtaskFailures"];
     /** Bots whose archive the host refused, with the reason to show. */
     readonly botFailures: HappyAgentSessionListSnapshot["botFailures"];
+    /** Why the last act was refused, when no row, page or dialog says it. */
+    readonly actionFailure?: HappyAgentSessionListSnapshot["actionFailure"];
     /** This Happy Agent's tasks the reader has joined, in the reader's own order. */
     readonly tasks: HappyAgentSessionListSnapshot["tasks"];
     /**
@@ -644,6 +646,7 @@ function projectsRead(
     | "projectAdd"
     | "subtaskFailures"
     | "botFailures"
+    | "actionFailure"
     | "tasks"
     | "taskFailures"
     | "taskVisiting"
@@ -662,6 +665,7 @@ function projectsRead(
         projectAdd: workspace.projectAdd,
         subtaskFailures: workspace.list.subtaskFailures,
         botFailures: workspace.list.botFailures,
+        actionFailure: workspace.list.actionFailure,
         tasks: workspace.list.tasks,
         taskFailures: workspace.list.taskFailures,
         taskVisiting: workspace.taskVisiting,
@@ -680,6 +684,7 @@ function projectsMatch(
         | "projectAdd"
         | "subtaskFailures"
         | "botFailures"
+        | "actionFailure"
         | "tasks"
         | "taskFailures"
         | "taskVisiting"
@@ -694,6 +699,7 @@ function projectsMatch(
         entry.projectAdd === next.projectAdd &&
         entry.subtaskFailures === next.subtaskFailures &&
         entry.botFailures === next.botFailures &&
+        entry.actionFailure === next.actionFailure &&
         entry.tasks === next.tasks &&
         entry.taskFailures === next.taskFailures &&
         entry.taskVisiting === next.taskVisiting
@@ -1390,6 +1396,7 @@ export function happyAgentDirectoryStoreCreate(
             projectAdd: PROJECT_ADD_IDLE,
             subtaskFailures: NO_SUBTASK_FAILURES,
             botFailures: NO_BOT_FAILURES,
+            actionFailure: undefined,
             tasks: NO_TASKS,
             taskFailures: NO_TASK_FAILURES,
             taskVisiting: undefined,

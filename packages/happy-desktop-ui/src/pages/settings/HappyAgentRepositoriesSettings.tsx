@@ -432,7 +432,10 @@ export interface HappyAgentRepositoryDialogProps {
 /** One repository: where it is, how it is reached, checking access, and changing or deleting it. */
 export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProps) {
     const words = t().settingsAccess.repositories;
-    const [name, setName] = useState(props.name);
+    // Held only once the reader types, so an untouched field follows the name
+    // and Rename never puts back one someone else has since changed.
+    const [draft, setDraft] = useState<string>();
+    const name = draft ?? props.name;
     const [deleting, setDeleting] = useState(false);
     if (deleting)
         return (
@@ -481,7 +484,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                                     fullWidth
                                     label={t().common.word.name}
                                     onSubmit={() => props.onNameSave(name)}
-                                    onValueChange={setName}
+                                    onValueChange={setDraft}
                                     value={name}
                                 />
                                 <Button

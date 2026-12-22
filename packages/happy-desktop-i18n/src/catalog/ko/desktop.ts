@@ -1182,6 +1182,7 @@ export default translation<"ko", typeof en>()({
         pickSomeone: "받는 사람을 고르세요.",
         messagingUnavailable: "이 서버에서는 메시지를 사용할 수 없어요.",
         notSent: "메시지를 보내지 못했어요. 다시 시도해 주세요.",
+        tooLong: "메시지는 {max}자 이하로 입력하세요.",
     },
     messagingAgent: {
         yourAgent: "내 에이전트",

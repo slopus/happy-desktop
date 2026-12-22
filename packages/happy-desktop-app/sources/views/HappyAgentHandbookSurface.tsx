@@ -1,5 +1,5 @@
 import { t } from "happy-desktop-i18n";
-import { useSyncExternalStore } from "react";
+import { use, useSyncExternalStore } from "react";
 import type {
     HappyAgentClockStore,
     HappyAgentHandbookComparison,
@@ -48,6 +48,7 @@ import {
 } from "happy-desktop-ui";
 import { botFace, taskFace } from "../agentFaces";
 import { messageReferenceEntities } from "../messageReferences";
+import { WindowPlaceContext, windowPlaceHold } from "../windowPlace";
 
 /** Stands in for the draft and history stores while no item asks for one, so hooks stay unconditional. */
 const DRAFT_NONE_SNAPSHOT: HappyAgentHandbookDraftSnapshot = {
@@ -184,6 +185,7 @@ export function HappyAgentHandbookSurface(props: {
     onItemOpen(itemId?: string): void;
 }) {
     const handbook = props.handbook;
+    const windowPlace = use(WindowPlaceContext);
     const snapshot = useSyncExternalStore(handbook.subscribe, handbook.get, handbook.get);
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
     const team = props.team;
@@ -307,10 +309,12 @@ export function HappyAgentHandbookSurface(props: {
             onMove: () => handbook.moveOpen({ kind: "item", itemId }),
             onHandbookOpen: () => props.onItemOpen(),
             breadcrumb: handbookPath(tree, selected.folderId),
-            onRemove: () =>
+            onRemove: () => {
+                const stillHere = windowPlaceHold(windowPlace);
                 void handbook.itemRemove(itemId).then((removed) => {
-                    if (removed) props.onItemOpen();
-                }),
+                    if (removed && stillHere()) props.onItemOpen();
+                });
+            },
         };
     })();
 
@@ -505,10 +509,17 @@ export function HappyAgentHandbookSurface(props: {
     const folderCreate = (parentId: string | null) =>
         handbook.folderCreateOpen(parentId === null ? null : asFolder(parentId));
     // A refusal stands in the page's failure banner.
-    const itemCreate = (folderId: string | null) =>
+    const itemCreate = (folderId: string | null) => {
+        const stillHere = windowPlaceHold(windowPlace);
         void handbook
             .itemCreate(t().app.references.untitled, folderId === null ? null : asFolder(folderId))
-            .then(props.onItemOpen, () => undefined);
+            .then(
+                (itemId) => {
+                    if (stillHere()) props.onItemOpen(itemId);
+                },
+                () => undefined,
+            );
+    };
     return (
         <HappyAgentHandbookPage
             header={

@@ -234,11 +234,14 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
               }
             : undefined;
 
+    // The view itself holds the pointer through a gesture: an event is drawn
+    // again in each day it is dragged across, and one holding the pointer would
+    // take the rest of the drag, and its end, away with it.
     const gridPress = (event: ReactPointerEvent<HTMLDivElement>) => {
         if (event.button !== 0) return;
         const point = pointOf(event.clientX, event.clientY);
         if (point === undefined) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        root?.setPointerCapture(event.pointerId);
         setGesture({
             kind: "select",
             pointerId: event.pointerId,
@@ -251,7 +254,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
         if (event.button !== 0) return;
         const column = dayOf(event.clientX);
         if (column === undefined) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        root?.setPointerCapture(event.pointerId);
         setGesture({ kind: "selectDays", pointerId: event.pointerId, from: column, to: column });
     };
     const timedPress = (
@@ -263,7 +266,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
         event.stopPropagation();
         const point = pointOf(event.clientX, event.clientY);
         if (point === undefined) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        root?.setPointerCapture(event.pointerId);
         setGesture({
             kind,
             pointerId: event.pointerId,
@@ -282,7 +285,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
         event.stopPropagation();
         const column = dayOf(event.clientX);
         if (column === undefined) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        root?.setPointerCapture(event.pointerId);
         setGesture({
             kind: "moveDays",
             pointerId: event.pointerId,
@@ -400,8 +403,17 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
     return (
         <div
             className="happy-calendar-week"
-            data-gesture={changingKey === undefined ? undefined : "move"}
+            data-gesture={
+                changingKey === undefined
+                    ? undefined
+                    : gesture?.kind === "resize"
+                      ? "resize"
+                      : "move"
+            }
             data-happy-desktop-ui="calendar-week"
+            onPointerCancel={pointerCancel}
+            onPointerMove={pointerMove}
+            onPointerUp={pointerUp}
             ref={setRoot}
         >
             <div className="happy-calendar-week__head">
@@ -429,10 +441,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
                 </span>
                 <div
                     className="happy-calendar-week__all-day-lanes"
-                    onPointerCancel={pointerCancel}
                     onPointerDown={allDayPress}
-                    onPointerMove={pointerMove}
-                    onPointerUp={pointerUp}
                     ref={setAllDayRow}
                     style={{
                         height: `${String(Math.max(1, allDayLanes) * (LINE_HEIGHT + LINE_GAP) + 6)}px`,
@@ -463,10 +472,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
                                     segment.item.occurrence.index,
                                 ) === changingKey
                             }
-                            onPointerCancel={pointerCancel}
                             onPointerDown={(event) => barPress(event, segment.item)}
-                            onPointerMove={pointerMove}
-                            onPointerUp={pointerUp}
                             segment={segment}
                             selected={
                                 calendarItemKey(
@@ -514,10 +520,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
                     </div>
                     <div
                         className="happy-calendar-week__columns"
-                        onPointerCancel={pointerCancel}
                         onPointerDown={gridPress}
-                        onPointerMove={pointerMove}
-                        onPointerUp={pointerUp}
                         ref={setColumns}
                     >
                         {days.map((date) => (
@@ -551,9 +554,6 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
                                     key={`${key}:${String(segment.column)}`}
                                     moving={key === changingKey}
                                     onMovePress={(event) => timedPress(event, segment.item, "move")}
-                                    onPointerCancel={pointerCancel}
-                                    onPointerMove={pointerMove}
-                                    onPointerUp={pointerUp}
                                     onResizePress={(event) =>
                                         timedPress(event, segment.item, "resize")
                                     }
@@ -593,9 +593,6 @@ function WeekBar(props: {
     selected: boolean;
     moving: boolean;
     onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerCancel: () => void;
 }) {
     const { segment } = props;
     const event = segment.item.event;
@@ -621,10 +618,7 @@ function WeekBar(props: {
             data-moving={props.moving ? "" : undefined}
             data-selected={props.selected ? "" : undefined}
             data-untitled={event.title.trim().length === 0 ? "" : undefined}
-            onPointerCancel={props.onPointerCancel}
             onPointerDown={props.onPointerDown}
-            onPointerMove={props.onPointerMove}
-            onPointerUp={props.onPointerUp}
             style={{
                 left: `calc(${String((segment.startColumn / 7) * 100)}% + 4px)`,
                 width: `calc(${String(((segment.endColumn - segment.startColumn) / 7) * 100)}% - 8px)`,
@@ -645,9 +639,6 @@ function WeekEvent(props: {
     moving: boolean;
     onMovePress: (event: ReactPointerEvent<HTMLElement>) => void;
     onResizePress: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerCancel: () => void;
 }) {
     const { segment } = props;
     const { event, occurrence } = segment.item;
@@ -671,10 +662,7 @@ function WeekEvent(props: {
             data-moving={props.moving ? "" : undefined}
             data-selected={props.selected ? "" : undefined}
             data-untitled={event.title.trim().length === 0 ? "" : undefined}
-            onPointerCancel={props.onPointerCancel}
             onPointerDown={props.onMovePress}
-            onPointerMove={props.onPointerMove}
-            onPointerUp={props.onPointerUp}
             role="button"
             style={{
                 left: `calc(${String((segment.column / 7) * 100 + segment.lane * width)}% + 2px)`,
@@ -697,10 +685,7 @@ function WeekEvent(props: {
                 <span
                     aria-hidden="true"
                     className="happy-calendar-event__resize"
-                    onPointerCancel={props.onPointerCancel}
                     onPointerDown={props.onResizePress}
-                    onPointerMove={props.onPointerMove}
-                    onPointerUp={props.onPointerUp}
                 />
             )}
         </div>

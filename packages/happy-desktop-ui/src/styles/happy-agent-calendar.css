@@ -130,6 +130,10 @@
     cursor: grabbing;
 }
 
+.happy-calendar-week[data-gesture="resize"] {
+    cursor: ns-resize;
+}
+
 .happy-calendar-month__weekdays {
     display: flex;
     flex: none;

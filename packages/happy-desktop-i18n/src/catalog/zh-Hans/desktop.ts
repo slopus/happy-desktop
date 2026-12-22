@@ -1119,6 +1119,7 @@ export default translation<"zh-Hans", typeof en>()({
         pickSomeone: "请选择收件人。",
         messagingUnavailable: "此服务器不支持消息功能。",
         notSent: "消息未发送。请重试。",
+        tooLong: "消息不能超过 {max} 个字符。",
     },
     messagingAgent: {
         yourAgent: "你的智能体",

@@ -1173,6 +1173,7 @@ export default source({
         pickSomeone: "Pick someone.",
         messagingUnavailable: "Messaging isn’t available on this server.",
         notSent: "The message wasn’t sent. Try again.",
+        tooLong: "Keep the message to {max} characters or fewer.",
     },
     messagingAgent: {
         yourAgent: "Your agent",

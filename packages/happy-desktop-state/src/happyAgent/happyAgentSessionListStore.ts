@@ -157,6 +157,13 @@ export interface HappyAgentSessionListSnapshot {
     /** Last failed create/fork/reset, surfaced without rejecting the action. */
     readonly mutationError?: UserError;
     /**
+     * Why the last act was refused, when nothing else on screen says so: a
+     * rename, a reorder, a closed conversation. A refusal kept beside its own
+     * row, page or dialog is left out. It stays until it is put away or the
+     * reader acts again.
+     */
+    readonly actionFailure?: UserError;
+    /**
      * How many times the host's own answer has actually changed what this list
      * describes, counting from zero. It is what tells an optimistic publication
      * apart from the host's own answer: a surface that must not act on a row this
@@ -575,6 +582,10 @@ export interface HappyAgentSessionListStore {
     subtaskFailureDismiss(sessionId: HappyAgentSessionId): void;
     /** Puts away the reason the bot's last archive was refused, without archiving it again. */
     botFailureDismiss(botId: HappyAgentBotId): void;
+    /** States a refusal its caller was handed and has nowhere of its own to show. */
+    actionFailureReport(error: UserError): void;
+    /** Puts away `actionFailure`, without acting again. */
+    actionFailureDismiss(): void;
     /** Starts one peer-owned managed project and returns its optimistic identity. */
     projectCloneGithub(repository: string, name: string): HappyAgentProjectId;
 
@@ -1134,6 +1145,8 @@ export function happyAgentSessionListStoreCreate(
     // made; a refusal that arrives after this many later ones is not worth the
     // memory to attribute.
     const pendingMutationIds = new Set<string>();
+    /** Mutations whose own caller waits for the answer and shows a refusal itself. */
+    const answeredMutationIds = new Set<string>();
     const pendingMutationOrder: string[] = [];
     interface SessionArchiveIntent {
         readonly archived: boolean;
@@ -2876,6 +2889,20 @@ export function happyAgentSessionListStoreCreate(
                       action: refusedSubtask.action,
                       error,
                   });
+        // Whatever has a row, a page or a waiting caller to say this keeps it
+        // there. Marking read is nothing the reader asked for by name.
+        const shownElsewhere =
+            answeredMutationIds.delete(rejection.mutationId) ||
+            refusedTask !== undefined ||
+            refusedSubtask !== undefined ||
+            botFailures !== previous.botFailures ||
+            projectArchiveWaiters.has(rejection.mutationId) ||
+            worktreeArchiveWaiters.has(rejection.mutationId) ||
+            sessionRestoreWaiters.has(rejection.mutationId) ||
+            rejection.action === "create_workspace" ||
+            rejection.action === "create_project" ||
+            rejection.action === "create_session" ||
+            rejection.action === "mark_session_read";
         projectArchiveSettle(rejection.mutationId, {
             type: "failed",
             error,
@@ -2892,6 +2919,7 @@ export function happyAgentSessionListStoreCreate(
             ...previous,
             botFailures,
             mutationError: error,
+            ...(shownElsewhere ? {} : { actionFailure: error }),
             projectCreateFailures,
             sessionCreateFailures,
             subtaskFailures,
@@ -3076,6 +3104,7 @@ export function happyAgentSessionListStoreCreate(
             const expired = pendingMutationOrder.shift();
             if (expired) {
                 pendingMutationIds.delete(expired);
+                answeredMutationIds.delete(expired);
                 subtaskMutations.delete(expired);
                 const expiredTask = taskMutations.get(expired);
                 if (expiredTask !== undefined) {
@@ -3104,13 +3133,23 @@ export function happyAgentSessionListStoreCreate(
         return mutationId;
     };
 
+    /** Records an act that never left this window, which nothing else reports. */
+    const actionRefused = (error: unknown): void => {
+        const failure = happyAgentUserError(error);
+        store.setState({ ...store.getState(), actionFailure: failure, mutationError: failure });
+    };
+
     const mutate = async <T>(run: () => Promise<T>): Promise<T | undefined> => {
         try {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             return await run();
         } catch (error) {
             if (!disposed) {
-                store.setState({ ...store.getState(), mutationError: happyAgentUserError(error) });
+                actionRefused(error);
             }
             return undefined;
         }
@@ -3125,13 +3164,12 @@ export function happyAgentSessionListStoreCreate(
      * longer carries the row as it was.
      */
     const removal = (send: () => string | boolean): Promise<boolean> => {
-        store.setState({ ...store.getState(), mutationError: undefined });
+        store.setState({ ...store.getState(), actionFailure: undefined, mutationError: undefined });
         let mutationId: string | boolean;
         try {
             mutationId = send();
         } catch (error) {
-            if (!disposed)
-                store.setState({ ...store.getState(), mutationError: happyAgentUserError(error) });
+            if (!disposed) actionRefused(error);
             return Promise.resolve(false);
         }
         if (typeof mutationId === "boolean") return Promise.resolve(mutationId);
@@ -3209,11 +3247,15 @@ export function happyAgentSessionListStoreCreate(
      */
     const mutateSync = <T>(run: () => T): T | undefined => {
         try {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             return run();
         } catch (error) {
             if (!disposed) {
-                store.setState({ ...store.getState(), mutationError: happyAgentUserError(error) });
+                actionRefused(error);
             }
             return undefined;
         }
@@ -3659,7 +3701,11 @@ export function happyAgentSessionListStoreCreate(
             const state = internal.getState();
             if (sessionFind(sessionId) !== undefined) return { type: "restored" };
             const restoring = state.archivedSessions.find((existing) => existing.id === sessionId);
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             internal.setState((current) => ({
                 archivedSessions: current.archivedSessions.filter(
                     (existing) => existing.id !== sessionId,
@@ -3752,7 +3798,11 @@ export function happyAgentSessionListStoreCreate(
                     .catalog.worktrees.some((worktree) => worktree.id === worktreeId)
             )
                 return { type: "archived" };
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             // The row leaves immediately, but the promise below answers only
             // after the authoritative catalog confirms removal or the mutation
             // stream reports a refusal.
@@ -3832,7 +3882,11 @@ export function happyAgentSessionListStoreCreate(
                 reorderMutations.set(mutationId, { kind: "project", order });
             }),
         botCreate: async (input) => {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             const name = input.name?.trim();
             // The connection names the bot, its workspace, and its agent in
             // this call stack, so the row stands under the Bots heading before
@@ -3893,10 +3947,15 @@ export function happyAgentSessionListStoreCreate(
                 deps.connectActions.renameGroup({ kind: "bot", botId }, name),
             ),
         botUpdate: async (botId, update) => {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             if (!internal.getState().catalog.bots.some((bot) => bot.id === botId))
                 throw new UserError(t().desktop.sessions.botGone);
             const sent = connectMutationTrack(deps.connectActions.updateBot(botId, update));
+            answeredMutationIds.add(sent);
             if (update.name !== undefined) {
                 nameIntents.set(botId, { name: update.name, mutationId: sent });
                 internal.setState((state) => ({
@@ -4062,7 +4121,11 @@ export function happyAgentSessionListStoreCreate(
                 connectMutationTrack(deps.connectActions.reorderBot(botId, afterId));
             }),
         taskCreate: (input) => {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             const name = input.name?.trim();
             const selection = input.selection;
             const request =
@@ -4101,9 +4164,10 @@ export function happyAgentSessionListStoreCreate(
             const saved = Promise.all(
                 selection === undefined
                     ? []
-                    : botSelectionApply(request.agentId, selection).map((id) =>
-                          deps.connectActions.sessionModeSaveWait(id),
-                      ),
+                    : botSelectionApply(request.agentId, selection).map((id) => {
+                          answeredMutationIds.add(id);
+                          return deps.connectActions.sessionModeSaveWait(id);
+                      }),
             );
             void saved.catch(() => undefined);
             const ready = created.then(async () => {
@@ -4140,6 +4204,13 @@ export function happyAgentSessionListStoreCreate(
         taskFailureDismiss: taskFailureWithdraw,
         subtaskFailureDismiss: subtaskFailureWithdraw,
         botFailureDismiss: botFailureWithdraw,
+        actionFailureReport: (error) => {
+            if (!disposed) store.setState({ ...store.getState(), actionFailure: error });
+        },
+        actionFailureDismiss: () => {
+            if (!disposed && store.getState().actionFailure !== undefined)
+                store.setState({ ...store.getState(), actionFailure: undefined });
+        },
         taskRename: (taskId, name) =>
             nameSave("tasks", taskId, name, () => {
                 const mutationId = deps.connectActions.renameTask(taskId, name);

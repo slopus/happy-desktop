@@ -1123,6 +1123,7 @@ export default translation<"zh-Hant", typeof en>()({
         pickSomeone: "請選擇收件人。",
         messagingUnavailable: "此伺服器不支援訊息功能。",
         notSent: "訊息未傳送。請再試一次。",
+        tooLong: "訊息不能超過 {max} 個字元。",
     },
     messagingAgent: {
         yourAgent: "你的代理程式",
