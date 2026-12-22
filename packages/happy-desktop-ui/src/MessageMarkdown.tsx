@@ -14,6 +14,7 @@ import {
     happyMessageLinkParse,
     happyShareLinkParse,
     isHappyUrl,
+    parseHappyUrl,
 } from "happy-desktop-state";
 import Markdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown";
 import type { PluggableList, Processor } from "unified";
@@ -473,10 +474,15 @@ const MarkdownLink = ({
                 {children}
             </MessageReferenceLink>
         );
-    // A link to one message opens its conversation there. Without a way to,
-    // it was already put as its words when the body was resolved.
+    // A link to one message opens its conversation there, and a link to a
+    // file in a vault opens it in its vault. Without a way to, it was already
+    // put as its words when the body was resolved.
     const messageLinkOpen = references?.messageLinkOpen;
-    if (href !== undefined && messageLinkOpen && happyMessageLinkParse(href) !== undefined)
+    if (
+        href !== undefined &&
+        messageLinkOpen &&
+        (happyMessageLinkParse(href) !== undefined || parseHappyUrl(href)?.type === "vaultFile")
+    )
         return (
             <a
                 className="happy-message__md-link"

@@ -220,6 +220,7 @@ export default translation<"zh-Hans", typeof en>()({
             channel: "有人与你共享了一个频道",
             file: "有人与你共享了一个文件",
             settings: "有人与你共享了一个设置页面",
+            message: "有人与你分享了一条消息",
         }),
         inviteInvalid: "此邀请无效",
         inviteExpired: "此邀请已过期",
@@ -248,6 +249,7 @@ export default translation<"zh-Hans", typeof en>()({
             channel: "一个频道",
             file: "一个文件",
             settings: "一个设置页面",
+            message: "一条消息",
         }),
     },
     network: {

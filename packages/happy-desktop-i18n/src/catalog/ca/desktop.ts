@@ -241,6 +241,7 @@ export default translation<"ca", typeof en>()({
             channel: "T'han compartit un canal",
             file: "T'han compartit un fitxer",
             settings: "T'han compartit una pàgina de configuració",
+            message: "T'han compartit un missatge",
         }),
         inviteInvalid: "Aquesta invitació no és vàlida",
         inviteExpired: "Aquesta invitació ha caducat",
@@ -269,6 +270,7 @@ export default translation<"ca", typeof en>()({
             channel: "un canal",
             file: "un fitxer",
             settings: "una pàgina de configuració",
+            message: "un missatge",
         }),
     },
     network: {

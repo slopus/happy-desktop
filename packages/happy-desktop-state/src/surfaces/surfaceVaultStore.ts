@@ -85,6 +85,12 @@ export interface HappyAgentVaultStore {
      * Asked before the vault is first read, it opens once it is.
      */
     itemOpen(itemId: HappyAgentVaultItemId): void;
+    /**
+     * Opens the item at a path from the vault's root, `Reports/Q3.pdf`, as a
+     * shared link to a vault file names it; asked before the vault is first
+     * read, it opens once it is. A path that names nothing opens nothing.
+     */
+    pathOpen(path: string): void;
     previewClose(): void;
     previewPanelUpdate(panel: "preview" | "history"): void;
     /** Shows one numbered version; the newest number, or none, follows the newest again. */
@@ -414,6 +420,8 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
     let trashRead: AbortController | undefined;
     /** An item asked to open before the tree was first read, opened once it is. */
     let openWaiting: HappyAgentVaultItemId | undefined;
+    /** A path asked to open before the tree was first read, opened once it is. */
+    let pathWaiting: string | undefined;
     const agentsAsked = new Set<string>();
 
     let snapshot: HappyAgentVaultSnapshot = {
@@ -1130,6 +1138,11 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     openWaiting = undefined;
                     store.itemOpen(itemId);
                 }
+                if (pathWaiting !== undefined) {
+                    const path = pathWaiting;
+                    pathWaiting = undefined;
+                    store.pathOpen(path);
+                }
                 if (snapshot.preview !== undefined) historyLoad(false);
                 trashSchedule();
             })
@@ -1670,6 +1683,22 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             if (item !== undefined && item.item.kind !== "folder")
                 previewOpen(item.item, item.path, true);
             else if (item !== undefined) store.itemSelect(itemId);
+        },
+        pathOpen(path) {
+            if (disposed) return;
+            pathWaiting = undefined;
+            if (snapshot.status === "loading") {
+                pathWaiting = path;
+                return;
+            }
+            const items = projected();
+            const wanted = `/${path}`;
+            for (const itemId of items.keys()) {
+                if (vaultPath(items, itemId) === wanted) {
+                    store.itemOpen(itemId);
+                    return;
+                }
+            }
         },
         previewClose,
         previewPanelUpdate(panel) {

@@ -22,6 +22,13 @@
  *
  * A settings link, `happy://settings/providers`, names a page of the client's own settings rather
  * than an entity. Opening it only navigates; it never changes a setting or performs an action.
+ *
+ * Three more kinds name what people share from the apps: a Space, `happy://spaces/<id>`; one
+ * message, `happy://agents/<agentId>/messages/<messageId>` in an agent's conversation or
+ * `happy://channels/<channelId>/messages/<messageId>` in a channel or direct message (a photo,
+ * video, or document attached to a message is shared as its message's link); and a file in a
+ * vault, `happy://surfaces/<vaultId>/files/<path>`. All three have an instance form and a share
+ * form on link.happy.page, which reads the same grammar.
  */
 
 import { type Static, Type } from "@sinclair/typebox";
@@ -133,14 +140,32 @@ export const happyFileLinkSchema = Type.Object(
 );
 export type HappyFileLink = Static<typeof happyFileLinkSchema>;
 
+/** One message: in an agent's conversation, or in a channel or direct message. */
+export interface HappyMessageLinkTarget {
+    kind: "agent" | "channel";
+    /** The agent's or channel's ID. */
+    ownerId: string;
+    messageId: string;
+}
+
+/** One file in a vault (a shared surface), by its decoded path from the vault's root. */
+export interface HappyVaultFileLink {
+    surfaceId: string;
+    path: string;
+}
+
 /**
- * What a `happy://` URL names: an entity, a file, or a settings page. `instanceId` is present only for an instance
+ * What a `happy://` URL names: an entity, a file, a settings page, a Space, one message, or a file
+ * in a vault. `instanceId` is present only for an instance
  * link, `happy://<instanceId>/…`, which names that installation and no other.
  */
 export type HappyLink =
     | { type: "reference"; reference: HappyReference; instanceId?: string }
     | { type: "file"; file: HappyFileLink; instanceId?: string }
-    | { type: "settings"; page: HappySettingsPage; instanceId?: string };
+    | { type: "settings"; page: HappySettingsPage; instanceId?: string }
+    | { type: "space"; spaceId: string; instanceId?: string }
+    | { type: "message"; message: HappyMessageLinkTarget; instanceId?: string }
+    | { type: "vaultFile"; vaultFile: HappyVaultFileLink; instanceId?: string };
 
 const HOSTS: Record<HappyReferenceKind, string> = {
     artifact: "artifacts",
@@ -166,6 +191,9 @@ const HAPPY_FILE_URL = new RegExp(
     `^happy-file://(agents|workspaces)/(${ID_PATTERN})/(${ENCODED_PATH_PATTERN})(?:${LINES_PATTERN})?$`,
 );
 const SETTINGS_URL = /^happy:\/\/settings\/([a-z][a-z/-]*)$/;
+const SPACE_URL = new RegExp(`^happy://spaces/(${ID_PATTERN})$`);
+const MESSAGE_URL = new RegExp(`^happy://(agents|channels)/(${ID_PATTERN})/messages/(${ID_PATTERN})$`);
+const VAULT_FILE_URL = new RegExp(`^happy://surfaces/(${ID_PATTERN})/files/(${ENCODED_PATH_PATTERN})$`);
 const HAPPY_URL = /^happy(?:-file)?:/i;
 /** An instance link: an installation's health `instanceId` in front of a `happy://` URL. */
 const INSTANCE_URL = /^happy:\/\/([a-z][a-z0-9]{23})\/(.*)$/su;
@@ -198,6 +226,24 @@ function parseInstanceFreeUrl(url: string): HappyLink | undefined {
     if (settings !== null) {
         const page = HAPPY_SETTINGS_PAGES.find((candidate) => candidate === settings[1]);
         return page === undefined ? undefined : { type: "settings", page };
+    }
+    const space = SPACE_URL.exec(url);
+    if (space !== null) return { type: "space", spaceId: space[1] ?? "" };
+    const message = MESSAGE_URL.exec(url);
+    if (message !== null) {
+        const [, host, ownerId = "", messageId = ""] = message;
+        return {
+            type: "message",
+            message: { kind: host === "agents" ? "agent" : "channel", ownerId, messageId },
+        };
+    }
+    const vaultFile = VAULT_FILE_URL.exec(url);
+    if (vaultFile !== null) {
+        const path = decodePath(vaultFile[2] ?? "");
+        const link: HappyVaultFileLink = { surfaceId: vaultFile[1] ?? "", path: path ?? "" };
+        return path !== undefined && isValidVaultFileLink(link)
+            ? { type: "vaultFile", vaultFile: link }
+            : undefined;
     }
     const entity = ENTITY_URL.exec(url);
     if (entity !== null) {
@@ -235,12 +281,7 @@ function parseInstanceFreeUrl(url: string): HappyLink | undefined {
  * a version on anything but an artifact or a service without its workspace.
  */
 export function formatHappyUrl(link: HappyLink): string {
-    const url =
-        link.type === "reference"
-            ? formatHappyReferenceUrl(link.reference)
-            : link.type === "file"
-              ? formatHappyFileUrl(link.file)
-              : formatHappySettingsUrl(link.page);
+    const url = formatInstanceFreeUrl(link);
     if (link.instanceId === undefined) return url;
     if (!Value.Check(instanceIdSchema, link.instanceId)) {
         throw new TypeError("The Happy instance ID is invalid.");
@@ -251,6 +292,50 @@ export function formatHappyUrl(link: HappyLink): string {
         throw new TypeError("The Happy link is too long.");
     }
     return instanceUrl;
+}
+
+function formatInstanceFreeUrl(link: HappyLink): string {
+    switch (link.type) {
+        case "reference":
+            return formatHappyReferenceUrl(link.reference);
+        case "file":
+            return formatHappyFileUrl(link.file);
+        case "settings":
+            return formatHappySettingsUrl(link.page);
+        case "space":
+            if (!Value.Check(idSchema, link.spaceId)) throw new TypeError("The Space ID is invalid.");
+            return `happy://spaces/${link.spaceId}`;
+        case "message":
+            return formatHappyMessageUrl(link.message);
+        case "vaultFile":
+            return formatHappyVaultFileUrl(link.vaultFile);
+    }
+}
+
+/** The URL for one message, such as `happy://channels/<channelId>/messages/<messageId>`. */
+export function formatHappyMessageUrl(message: HappyMessageLinkTarget): string {
+    if (
+        (message.kind !== "agent" && message.kind !== "channel") ||
+        !Value.Check(idSchema, message.ownerId) ||
+        !Value.Check(idSchema, message.messageId)
+    ) {
+        throw new TypeError("The Happy message link is invalid.");
+    }
+    return `happy://${message.kind}s/${message.ownerId}/messages/${message.messageId}`;
+}
+
+/** The URL for a file in a vault, `happy://surfaces/<vaultId>/files/<path>`, encoded as file links are. */
+export function formatHappyVaultFileUrl(file: HappyVaultFileLink): string {
+    if (!isValidVaultFileLink(file)) throw new TypeError("The Happy vault file link is invalid.");
+    let path: string;
+    try {
+        path = file.path.split("/").map(encodeSegment).join("/");
+    } catch {
+        throw new TypeError("The Happy vault file link is invalid.");
+    }
+    const url = `happy://surfaces/${file.surfaceId}/files/${path}`;
+    if (url.length > MAX_HAPPY_URL_LENGTH) throw new TypeError("The Happy vault file link is too long.");
+    return url;
 }
 
 /** The URL for a settings page, such as `happy://settings/providers`. */
@@ -351,6 +436,15 @@ function decodePath(encodedPath: string): string | undefined {
         segments.push(decoded);
     }
     return segments.join("/");
+}
+
+const vaultPathSchema = Type.String({
+    maxLength: MAX_HAPPY_URL_LENGTH,
+    pattern: `^${SEGMENT}(?:/${SEGMENT})*$`,
+});
+
+function isValidVaultFileLink(link: HappyVaultFileLink): boolean {
+    return Value.Check(idSchema, link.surfaceId) && Value.Check(vaultPathSchema, link.path);
 }
 
 function isValidFileLink(link: HappyFileLink): boolean {

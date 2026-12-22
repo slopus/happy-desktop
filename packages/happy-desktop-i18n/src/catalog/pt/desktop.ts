@@ -235,6 +235,7 @@ export default translation<"pt", typeof en>()({
             channel: "Alguém compartilhou um canal com você",
             file: "Alguém compartilhou um arquivo com você",
             settings: "Alguém compartilhou uma página de ajustes com você",
+            message: "Alguém compartilhou uma mensagem com você",
         }),
         inviteInvalid: "Este convite não é válido",
         inviteExpired: "Este convite expirou",
@@ -263,6 +264,7 @@ export default translation<"pt", typeof en>()({
             channel: "um canal",
             file: "um arquivo",
             settings: "uma página de ajustes",
+            message: "uma mensagem",
         }),
     },
     network: {

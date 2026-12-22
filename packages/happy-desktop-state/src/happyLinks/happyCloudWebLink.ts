@@ -132,7 +132,8 @@ export type HappyCloudWebLinkKind =
     | "user"
     | "channel"
     | "file"
-    | "settings";
+    | "settings"
+    | "message";
 
 /** What kind of thing a server's web link names: never the thing itself. */
 export function happyCloudWebLinkKind(target: HappyCloudWebLinkTarget): HappyCloudWebLinkKind {
@@ -142,9 +143,14 @@ export function happyCloudWebLinkKind(target: HappyCloudWebLinkTarget): HappyClo
         case "reference":
             return link.reference.kind;
         case "file":
+        case "vaultFile":
             return "file";
         case "settings":
             return "settings";
+        case "space":
+            return "space";
+        case "message":
+            return "message";
     }
 }
 

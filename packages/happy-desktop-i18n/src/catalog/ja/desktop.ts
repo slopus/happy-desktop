@@ -235,6 +235,7 @@ export default translation<"ja", typeof en>()({
             channel: "チャンネルが共有されました",
             file: "ファイルが共有されました",
             settings: "設定ページが共有されました",
+            message: "メッセージが共有されました",
         }),
         inviteInvalid: "この招待は無効です",
         inviteExpired: "この招待は期限切れです",
@@ -263,6 +264,7 @@ export default translation<"ja", typeof en>()({
             channel: "チャンネル",
             file: "ファイル",
             settings: "設定ページ",
+            message: "メッセージ",
         }),
     },
     network: {

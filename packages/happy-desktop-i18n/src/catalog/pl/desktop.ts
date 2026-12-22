@@ -235,6 +235,7 @@ export default translation<"pl", typeof en>()({
             channel: "Udostępniono Ci kanał",
             file: "Udostępniono Ci plik",
             settings: "Udostępniono Ci stronę ustawień",
+            message: "Udostępniono Ci wiadomość",
         }),
         inviteInvalid: "To zaproszenie jest nieprawidłowe",
         inviteExpired: "To zaproszenie wygasło",
@@ -263,6 +264,7 @@ export default translation<"pl", typeof en>()({
             channel: "kanał",
             file: "plik",
             settings: "strona ustawień",
+            message: "wiadomość",
         }),
     },
     network: {

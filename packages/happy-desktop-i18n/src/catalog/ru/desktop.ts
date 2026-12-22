@@ -233,6 +233,7 @@ export default translation<"ru", typeof en>()({
             channel: "С вами поделились каналом",
             file: "С вами поделились файлом",
             settings: "С вами поделились страницей настроек",
+            message: "С вами поделились сообщением",
         }),
         inviteInvalid: "Это приглашение недействительно",
         inviteExpired: "Срок действия приглашения истёк",
@@ -261,6 +262,7 @@ export default translation<"ru", typeof en>()({
             channel: "канал",
             file: "файл",
             settings: "страница настроек",
+            message: "сообщение",
         }),
     },
     network: {

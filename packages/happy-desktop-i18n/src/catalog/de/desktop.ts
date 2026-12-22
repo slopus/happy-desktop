@@ -245,6 +245,7 @@ export default translation<"de", typeof en>()({
             channel: "Jemand hat einen Kanal mit dir geteilt",
             file: "Jemand hat eine Datei mit dir geteilt",
             settings: "Jemand hat eine Einstellungsseite mit dir geteilt",
+            message: "Jemand hat eine Nachricht mit dir geteilt",
         }),
         inviteInvalid: "Diese Einladung ist ungültig",
         inviteExpired: "Diese Einladung ist abgelaufen",
@@ -273,6 +274,7 @@ export default translation<"de", typeof en>()({
             channel: "ein Kanal",
             file: "eine Datei",
             settings: "eine Einstellungsseite",
+            message: "eine Nachricht",
         }),
     },
     network: {

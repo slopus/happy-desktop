@@ -1,5 +1,6 @@
 import {
     formatHappyFileUrl,
+    formatHappyVaultFileUrl,
     formatHappyReferenceUrl,
     formatHappySettingsUrl,
     happyReferencePlaceholder,
@@ -334,6 +335,10 @@ function linkWords(
             return label || link.file.path;
         case "settings":
             return label || t().conversation.messageReferences.settings;
+        case "vaultFile":
+            return label || vaultFileName(link.vaultFile.path);
+        case "space":
+        case "message":
         case undefined:
             return undefined;
     }
@@ -391,9 +396,25 @@ function linkFallback(
  * What a share link opens, as a Happy link, or nothing for a URL the share
  * grammar refuses.
  */
+/**
+ * A link as this file reads it: a Space or one message is read by its own
+ * strict parser from the link's address (`spaceLink`, `happyMessageLinkParse`),
+ * so the grammar's reading of either is set aside here.
+ */
+function linkKnown(
+    link: HappyLink | undefined,
+): Exclude<HappyLink, { type: "space" | "message" }> | undefined {
+    return link?.type === "space" || link?.type === "message" ? undefined : link;
+}
+
+/** The file name a vault file's link reads as without words of its own. */
+function vaultFileName(path: string): string {
+    return path.slice(path.lastIndexOf("/") + 1);
+}
+
 function shareLinkParse(url: string): HappyLink | undefined {
     const target = happyShareLinkParse(url);
-    return target === undefined ? undefined : parseHappyUrl(target.url);
+    return target === undefined ? undefined : linkKnown(parseHappyUrl(target.url));
 }
 
 /** Whether a reference reads as something in the body, a link or a person's tag, not as words. */
@@ -596,7 +617,7 @@ export function messageReferencesResolve(
             shareLinkLabel(url, written, references),
         ),
         (match) => {
-            const link = match.link;
+            const link = linkKnown(match.link);
             if (link === undefined) {
                 const space = match.image ? undefined : spaceLink(linkHref(match), match.label);
                 if (space) return `[${labelEscape(space.label)}](${space.href})`;
@@ -629,6 +650,10 @@ export function messageReferencesResolve(
             if (link.type === "file") {
                 if (match.image || match.label.trim().length > 0) return match.source;
                 return `[${labelEscape(link.file.path)}](${formatHappyFileUrl(link.file)})`;
+            }
+            if (link.type === "vaultFile") {
+                if (match.image || match.label.trim().length > 0) return match.source;
+                return `[${labelEscape(vaultFileName(link.vaultFile.path))}](${formatHappyVaultFileUrl(link.vaultFile)})`;
             }
             // A settings page has no live title: it reads as its label, and
             // the surface decides whether it opens. A button keeps its title.
@@ -797,7 +822,7 @@ export function messagePlainTextSegments(
         }
         const handbook = handbookNamed(segment);
         linkAdd(
-            segment.link,
+            linkKnown(segment.link),
             linkHref(
                 segment,
                 segment.link?.type === "reference" ? segment.link.reference : undefined,
@@ -806,7 +831,7 @@ export function messagePlainTextSegments(
                 ? labelPlain(segment.label) || t().conversation.messageReferences.settings
                 : handbook !== undefined
                   ? handbookWords(handbook.id, references)
-                  : linkWords(segment.link, segment.label, references),
+                  : linkWords(linkKnown(segment.link), segment.label, references),
             segment.label,
         );
     }

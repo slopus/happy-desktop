@@ -227,6 +227,7 @@ export default translation<"ko", typeof en>()({
             channel: "누군가 채널을 공유했어요",
             file: "누군가 파일을 공유했어요",
             settings: "누군가 설정 페이지를 공유했어요",
+            message: "누군가 메시지를 공유했어요",
         }),
         inviteInvalid: "유효하지 않은 초대예요",
         inviteExpired: "만료된 초대예요",
@@ -255,6 +256,7 @@ export default translation<"ko", typeof en>()({
             channel: "채널",
             file: "파일",
             settings: "설정 페이지",
+            message: "메시지",
         }),
     },
     network: {
