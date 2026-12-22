@@ -2560,6 +2560,8 @@ export function happyAgentWorkspaceClientCreate(
                             query,
                             messaging: messagingOf(request).store.get(),
                         }),
+                    channelsPublicRead: () => messagingOf(request).store.channelsPublicRead(),
+                    placesSubscribe: (listener) => messagingOf(request).store.subscribe(listener),
                 });
                 messagingChannelStores.set(channelId, store);
             }

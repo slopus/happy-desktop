@@ -130,6 +130,11 @@ export interface HappyMessagingSnapshot {
     readonly channelCreate: boolean;
     readonly owner: boolean;
     readonly dialog?: HappyMessagingDialog;
+    /**
+     * Every public channel on the server, joined or not, by name, once
+     * `channelsPublicRead` has read them; kept while the app runs.
+     */
+    readonly channelsPublic?: readonly HappyMessagingChannel[];
     /** Why the last leave, mark, notification, or hiding change was refused, until the next one. */
     readonly failure?: UserError;
     /** The last read of the list failed; what was held stays and the read is retried. */
@@ -159,6 +164,11 @@ export interface HappyMessagingStore {
     dmCreateOpen(): void;
     /** Opens the public channels the reader is not in, reading them as it opens. */
     browseOpen(): void;
+    /**
+     * Reads every public channel into `channelsPublic`, for what `#` names:
+     * once, and again when what was read is more than a minute old.
+     */
+    channelsPublicRead(): void;
     /**
      * Opens the chats this message can be forwarded to, in the order the
      * sidebar draws them, or the latest first where it draws none; needs
@@ -260,6 +270,8 @@ export interface HappyMessagingStoreDeps {
 const NO_CHANNELS: readonly HappyMessagingJoinedChannel[] = [];
 const NO_PEOPLE: ReadonlyMap<string, HappyMessagingPerson> = new Map();
 const CHANNELS_PATH = "v0/messaging/channels";
+/** How long a read of every public channel stands before `#` reads them again. */
+const CHANNELS_PUBLIC_FRESH = 60_000;
 
 export function happyMessagingChannelPath(channelId: HappyMessagingChannelId): string {
     return `${CHANNELS_PATH}/${encodeURIComponent(channelId)}`;
@@ -660,17 +672,33 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         return entry.channel.id;
     };
 
+    /** When every public channel was last read; 0 before the first read. */
+    let channelsPublicReadAt = 0;
+    let channelsPublicReading = false;
+    /** Takes a read of every public channel as what `#` names. */
+    const channelsPublicTake = (channels: readonly HappyMessagingChannel[]): void => {
+        channelsPublicReadAt = Date.now();
+        publish({
+            channelsPublic: referencesPreserve(snapshot.channelsPublic ?? [], channels),
+        });
+    };
+    const browseAnswerRead = (answer: unknown): readonly HappyMessagingChannel[] =>
+        messagingListOf(messagingRecordOf(answer)?.channels)
+            .flatMap((value) => {
+                const channel = messagingChannelRead(value, deps.endpoint);
+                return channel ? [channel] : [];
+            })
+            .sort((left, right) => (left.name ?? "").localeCompare(right.name ?? ""));
+
     const browseRead = (): void => {
         void deps.request("GET", `${CHANNELS_PATH}/browse`).then(
             (answer) => {
+                if (disposed) return;
+                const every = browseAnswerRead(answer);
+                channelsPublicTake(every);
                 const dialog = snapshot.dialog;
-                if (disposed || dialog?.kind !== "browse") return;
-                const channels = messagingListOf(messagingRecordOf(answer)?.channels)
-                    .flatMap((value) => {
-                        const channel = messagingChannelRead(value, deps.endpoint);
-                        return channel && !joined.has(channel.id) ? [channel] : [];
-                    })
-                    .sort((left, right) => (left.name ?? "").localeCompare(right.name ?? ""));
+                if (dialog?.kind !== "browse") return;
+                const channels = every.filter((channel) => !joined.has(channel.id));
                 const { error: _cleared, ...rest } = dialog;
                 dialogUpdate({
                     ...rest,
@@ -761,6 +789,8 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 // Subscribing during React's commit never publishes synchronously.
                 queueMicrotask(load);
                 queueMicrotask(voiceCallsRead);
+                // What `#` names and channel links read as, ready before a `#` is typed.
+                queueMicrotask(() => store.channelsPublicRead());
             }
             let released = false;
             return () => {
@@ -779,6 +809,23 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         dmCreateOpen() {
             if (disposed) return;
             dialogUpdate({ kind: "dmCreate", saving: false });
+        },
+        channelsPublicRead() {
+            if (disposed || channelsPublicReading) return;
+            if (Date.now() - channelsPublicReadAt < CHANNELS_PUBLIC_FRESH) return;
+            channelsPublicReading = true;
+            void deps
+                .request("GET", `${CHANNELS_PATH}/browse`)
+                .then(
+                    (answer) => {
+                        if (!disposed) channelsPublicTake(browseAnswerRead(answer));
+                    },
+                    // A failed read keeps what was known; the next `#` asks again.
+                    () => undefined,
+                )
+                .finally(() => {
+                    channelsPublicReading = false;
+                });
         },
         browseOpen() {
             if (disposed) return;
@@ -1131,6 +1178,7 @@ export const happyMessagingStoreNoop: HappyMessagingStore = {
     channelCreateOpen: () => undefined,
     dmCreateOpen: () => undefined,
     browseOpen: () => undefined,
+    channelsPublicRead: () => undefined,
     messageForwardOpen: () => undefined,
     messageForwardQueryUpdate: () => undefined,
     messageForwardActiveIndexUpdate: () => undefined,

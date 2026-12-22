@@ -5,17 +5,19 @@ import type { MessageReferences } from "../../src/messageReferences";
 
 /**
  * A demo, not a specimen: the real Composer and message body with a made-up
- * team, for recording mentions end to end — picking a teammate or, after
- * `#`, a channel, deleting a tag, sending, and the card behind a sent tag. Photos are read from
- * `people/<name>.jpg` beside the page when the host serves them.
+ * team, for recording mentions end to end — picking a teammate (this chat's
+ * people first, then everyone else) or, after `#`, a channel (the reader's
+ * first, then the server's other public ones), deleting a tag, sending, and
+ * the card behind a sent tag. Photos are read from `people/<name>.jpg`
+ * beside the page when the host serves them.
  */
 export const componentNumber = "B-002";
 
 const TEAM = [
-    { id: "u_alice", name: "Alice", role: "Product", photo: "alice" },
-    { id: "u_bob", name: "Bob Martin", role: "Backend", photo: "bob" },
-    { id: "u_carol", name: "Carol Diaz", role: "Design", photo: "carol" },
-    { id: "u_dana", name: "Dana Kim", role: "Support", photo: "dana" },
+    { id: "u_alice", name: "Alice", role: "Product", photo: "alice", inChat: true },
+    { id: "u_dana", name: "Dana Kim", role: "Support", photo: "dana", inChat: true },
+    { id: "u_bob", name: "Bob Martin", role: "Backend", photo: "bob", inChat: false },
+    { id: "u_carol", name: "Carol Diaz", role: "Design", photo: "carol", inChat: false },
 ] as const;
 const VIEWER = "u_alice";
 
@@ -29,10 +31,13 @@ const people: Mentionable[] = TEAM.filter((person) => person.id !== VIEWER).map(
     person: true,
 }));
 
+/** The reader's channels, then the server's other public ones. */
 const CHANNELS = [
     { id: "c_general", name: "general", topic: "Everything else" },
     { id: "c_pricing", name: "pricing", topic: "Plans and discounts" },
     { id: "c_launch", name: "launch-week", topic: "" },
+    { id: "c_pricing_ops", name: "pricing-ops", topic: "Billing runbooks" },
+    { id: "c_support", name: "support", topic: "" },
 ] as const;
 
 /** The channels a `#` token names, as the owner answers it. */

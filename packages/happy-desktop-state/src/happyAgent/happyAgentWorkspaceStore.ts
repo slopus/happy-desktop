@@ -6620,15 +6620,30 @@ export function happyAgentWorkspaceStoreCreate(
     }): void => {
         const { target, query, trigger } = input;
         if (trigger === "#") {
-            target.getState().composerInput({
-                type: "mentionCandidatesReconciled",
-                query,
-                trigger,
-                candidates: happyAgentChannelMentionPlaces({
+            const messaging = client.messaging();
+            const answer = (): void =>
+                target.getState().composerInput({
+                    type: "mentionCandidatesReconciled",
                     query,
-                    messaging: client.messaging()?.get(),
-                }),
-            });
+                    trigger,
+                    candidates: happyAgentChannelMentionPlaces({
+                        query,
+                        messaging: messaging?.get(),
+                    }),
+                });
+            answer();
+            if (messaging === undefined) return;
+            // The server's public channels answer again once they are first read.
+            if (messaging.get().channelsPublic === undefined) {
+                const release = messaging.subscribe(() => {
+                    if (!input.current()) release();
+                    else if (messaging.get().channelsPublic !== undefined) {
+                        release();
+                        answer();
+                    }
+                });
+            }
+            messaging.channelsPublicRead();
             return;
         }
         const places = happyAgentMentionPlaces({

@@ -111,9 +111,10 @@ export function happyAgentMentionPlaces(input: {
 }
 
 /**
- * The channels a `#` token names: those whose name holds the text after `#`,
- * the reader's own first, then the public ones the client already holds
- * because the reader browsed them. A direct message is never one. Each is
+ * The channels a `#` token names: every one the reader can open whose name
+ * holds the text after `#`, the reader's own first, then the server's other
+ * public channels (`channelsPublic`, which the owner asks to be read when a
+ * `#` opens). A direct message or an archived channel is never one. Each is
  * written as its `happy://channels/<id>` link, labelled with its name.
  */
 export function happyAgentChannelMentionPlaces(input: {
@@ -123,7 +124,7 @@ export function happyAgentChannelMentionPlaces(input: {
     const messaging = input.messaging;
     if (messaging === undefined) return [];
     const needle = input.query.trim().toLowerCase();
-    const browsed = messaging.dialog?.kind === "browse" ? messaging.dialog.channels : [];
+    const browsed = messaging.channelsPublic ?? [];
     const seen = new Set<string>();
     const places: ComposerMention[] = [];
     const channelAdd = (channel: HappyMessagingChannel): void => {

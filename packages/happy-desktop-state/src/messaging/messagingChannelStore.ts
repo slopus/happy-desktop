@@ -88,7 +88,7 @@ const PAGE_LIMIT = 50;
 const PAGE_LIMIT_MAX = 200;
 /** How often one change is sent again after the message moved on under it. */
 const CONFLICT_RETRIES = 3;
-/** How many people one `@` token offers. */
+/** How many people one `@` token offers, members and everyone else together. */
 const MENTION_CANDIDATES_LIMIT = 8;
 /**
  * The candidate that summons the reader's own @happy agent, offered first: it
@@ -361,6 +361,10 @@ export interface HappyMessagingChannelStoreDeps {
     readonly mentionPlaces?: (query: string) => readonly ComposerMention[];
     /** The channels a `#` token names; absent, `#` names nothing. */
     readonly channelPlaces?: (query: string) => readonly ComposerMention[];
+    /** Asks for every public channel to be read, for `channelPlaces`, when a `#` opens. */
+    readonly channelsPublicRead?: () => void;
+    /** Tells the listener the places and channels above may have changed. */
+    readonly placesSubscribe?: (listener: () => void) => () => void;
 }
 
 /** One change this window asked for, held over the channel until the server answers. */
@@ -541,6 +545,8 @@ export function happyMessagingChannelStoreCreate(
     let queue: QueuedOp[] = [];
     let queueRunning = false;
     let following: AbortController | undefined;
+    /** Stops hearing that the places and channels a token names changed. */
+    let placesRelease: (() => void) | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let reads = new AbortController();
     /** The read that brings the held run up to the newest, while one is going. */
@@ -771,6 +777,7 @@ export function happyMessagingChannelStoreCreate(
         const needle = query.toLowerCase();
         const next: ComposerMention[] = [];
         if (token.trigger === "#") {
+            deps.channelsPublicRead?.();
             next.push(...(deps.channelPlaces?.(query) ?? NO_MENTIONS));
             const kept = referencesPreserve(snapshot.mentionCandidates, next);
             return kept.length === 0 ? NO_MENTIONS : kept;
@@ -784,9 +791,18 @@ export function happyMessagingChannelStoreCreate(
             HAPPY_MESSAGING_CHANNEL_CANDIDATE.label.includes(needle)
         )
             next.push(HAPPY_MESSAGING_CHANNEL_CANDIDATE);
-        for (const member of snapshot.members) {
-            if (member.userId === snapshot.viewerId) continue;
-            const person = snapshot.people.get(member.userId);
+        // The chat's own people first, then everyone else on the server. Only
+        // members are mentioned when it is sent (`mentionsOf`); anyone else
+        // is a link to their profile, which the server would refuse to notify.
+        const members = memberIds();
+        const peopleIds = [
+            ...snapshot.members.map((member) => member.userId),
+            ...[...snapshot.people.keys()].filter((userId) => !members.has(userId)),
+        ];
+        let peopleCount = 0;
+        for (const userId of peopleIds) {
+            if (userId === snapshot.viewerId) continue;
+            const person = snapshot.people.get(userId);
             if (person === undefined || !person.name.toLowerCase().includes(needle)) continue;
             next.push({
                 id: person.id,
@@ -800,7 +816,7 @@ export function happyMessagingChannelStoreCreate(
                     person.name,
                 ),
             });
-            if (next.length >= MENTION_CANDIDATES_LIMIT) break;
+            if (++peopleCount >= MENTION_CANDIDATES_LIMIT) break;
         }
         next.push(...(deps.mentionPlaces?.(query) ?? NO_MENTIONS));
         const kept = referencesPreserve(snapshot.mentionCandidates, next);
@@ -1304,6 +1320,10 @@ export function happyMessagingChannelStoreCreate(
         const active = new AbortController();
         following = active;
         peopleRefresh();
+        // A `#` picker open while the server's channels are read takes them in.
+        placesRelease = deps.placesSubscribe?.(() => {
+            if (snapshot.mentionTrigger === "#") composerPublish({});
+        });
         visitChannelSettled = new Promise((resolve) => {
             visitChannelSettle = resolve;
         });
@@ -1389,6 +1409,8 @@ export function happyMessagingChannelStoreCreate(
     const stop = (): void => {
         following?.abort();
         following = undefined;
+        placesRelease?.();
+        placesRelease = undefined;
         reads.abort();
         reads = new AbortController();
         forward = undefined;

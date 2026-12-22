@@ -186,7 +186,7 @@ const channelNamesCache = new WeakMap<HappyMessagingSnapshot, ReadonlyMap<string
 
 /**
  * What each channel the reader can see is called: those they are in, hidden
- * or not, and the public ones they browsed. A direct message is never one,
+ * or not, and every public one, once read. A direct message is never one,
  * and a channel not here reads as the `#name` it was written with. Cached
  * per messaging snapshot.
  */
@@ -196,7 +196,7 @@ export function messageReferenceChannelNames(
     const cached = channelNamesCache.get(snapshot);
     if (cached) return cached;
     const names = new Map<string, string>();
-    const browsed = snapshot.dialog?.kind === "browse" ? snapshot.dialog.channels : [];
+    const browsed = snapshot.channelsPublic ?? [];
     for (const channel of [
         ...browsed,
         ...[...snapshot.channels, ...snapshot.hidden].map((joined) => joined.channel),
