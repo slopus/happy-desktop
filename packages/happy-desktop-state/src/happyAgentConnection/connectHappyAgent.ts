@@ -2042,11 +2042,21 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return true;
     };
 
-    const adoptProject = (project: Project, deltas: readonly GroupDelta[] = []): boolean => {
+    /**
+     * `owner`, read whole or answered by a request, with none of its agents older than held: an
+     * agent's own events do not wait for the request that carries a copy of it.
+     */
+    const ownerAgentsNewest = <T extends { readonly agents: Agent[] }>(owner: T): T => ({
+        ...owner,
+        agents: owner.agents.map(agentCarriedNewest),
+    });
+
+    const adoptProject = (received: Project, deltas: readonly GroupDelta[] = []): boolean => {
         const current = groupsStore
             .getState()
-            .projects.find((candidate) => candidate.id === project.id);
-        if (!shouldAdoptVersion(current, project)) return false;
+            .projects.find((candidate) => candidate.id === received.id);
+        if (!shouldAdoptVersion(current, received)) return false;
+        const project = ownerAgentsNewest(received);
         if (!ownerUpdate("project", project.id, (held) => ownerResourceMerge(held, project)))
             groupsStore.setState((state) => ({
                 projects: ownerResourceReplace(state.projects, project),
@@ -2055,14 +2065,24 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return true;
     };
 
-    const adoptWorkspace = (workspace: Workspace, deltas: readonly GroupDelta[] = []): boolean => {
-        if (!shouldAdoptVersion(workspaceOf(workspace.id), workspace)) return false;
+    const adoptWorkspace = (received: Workspace, deltas: readonly GroupDelta[] = []): boolean => {
+        if (!shouldAdoptVersion(workspaceOf(received.id), received)) return false;
+        const workspace = ownerAgentsNewest(received);
         if (!ownerUpdate("workspace", workspace.id, (held) => ownerResourceMerge(held, workspace)))
             groupsStore.setState((state) => ({
                 workspaces: ownerResourceReplace(state.workspaces, workspace),
             }));
         publishGroups(deltas);
         return true;
+    };
+
+    /** Adopts a bot read whole or answered by a request, neither it nor its agent older than held. */
+    const adoptBot = (received: Bot): void => {
+        const held = botOf(received.id);
+        if (!shouldAdoptVersion(held, received)) return;
+        const bot = botOwned({ ...received, agent: agentCarriedNewest(received.agent) });
+        groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+        publishGroups();
     };
 
     const setActivity = (entry: SessionEntry, activity: AgentActivityResponse): void => {
@@ -2367,6 +2387,36 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             .map((run) => ({ ...run, messages: messagesByRun.get(run.id) ?? [] }));
     };
 
+    /**
+     * A page read apart from the session's snapshot, no older than what is held. The feed moved
+     * on while the page was out, so the runs and messages held win, a message deleted since
+     * stays gone, and the page adds only what is missing. A run the page saw finish and the feed
+     * did not is the page's.
+     */
+    const pageUnderHeld = (
+        entry: SessionEntry,
+        page: readonly (Run & { messages: Message[] })[],
+    ): (Run & { messages: Message[] })[] => {
+        const messagesByRun = heldMessagesByRun(entry);
+        return page.map((run) => {
+            const read = run.messages.filter(
+                (message) => entry.messageStreams.get(message.id)?.status !== "deleted",
+            );
+            const held = entry.runs.get(run.id);
+            if (held === undefined || (held.status === "running" && run.status !== "running"))
+                return { ...run, messages: read };
+            const known = new Map(
+                (messagesByRun.get(run.id) ?? []).map((message) => [message.id, message]),
+            );
+            const messages = read.map((message) => {
+                const current = known.get(message.id);
+                known.delete(message.id);
+                return current ?? message;
+            });
+            return { ...held, messages: [...messages, ...known.values()] };
+        });
+    };
+
     const olderRunsKept = (
         entry: SessionEntry,
         page: readonly Run[],
@@ -2560,12 +2610,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 cloudChatFailing.delete(entry.id);
                 outbox?.refreshed(entry.id);
                 cloudReady();
-                if (
-                    question === undefined &&
-                    bootstrap.agent.pendingQuestionId !== null &&
-                    entry.subscribers.size > 0
-                ) {
-                    recoverQuestion(entry);
+                // The question is read apart from the snapshot, so it may have been asked
+                // between the two reads and be in neither the answer nor the replay.
+                if (entry.question == null && (entry.agent?.pendingQuestionId ?? null) !== null) {
+                    entry.question = undefined;
+                    if (entry.subscribers.size > 0) recoverQuestion(entry);
+                    else entry.reconcileRequired = true;
                 }
             })
             .catch((error: unknown) => {
@@ -2823,11 +2873,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // The daemon lists a project's or workspace's active agents on the owner and its
             // most recently archived ones apart, in `archivedAgents`; a daemon too old to carry
             // that field remembers no archived agent for this connection at all.
-            const owners = archivedAgentsMerge(
-                bootstrap.projects,
-                bootstrap.workspaces,
-                bootstrap.archivedAgents ?? [],
+            const owners = creationsOver(
+                archivedAgentsMerge(
+                    bootstrap.projects,
+                    bootstrap.workspaces,
+                    bootstrap.archivedAgents ?? [],
+                ),
             );
+            taskMembershipChanges.clear();
+            taskMembershipsRead = ++taskMembershipChange;
             groupsStore.setState({
                 // A daemon too old to know about bots omits the field entirely,
                 // which is an empty catalog rather than an unknown one.
@@ -3223,20 +3277,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         // Happy Cloud has no projects to read.
         if (happyCloud) return;
         refetchCoalesced(`project:${projectId}`, () =>
-            client.getProject(projectId, { signal: rootController.signal }).then(({ project }) => {
-                const latest = groupsStore
-                    .getState()
-                    .projects.find((candidate) => candidate.id === project.id);
-                if (latest !== undefined && latest.version.localeCompare(project.version) > 0)
-                    return;
-                if (
-                    !ownerUpdate("project", project.id, (held) => ownerResourceMerge(held, project))
-                )
-                    groupsStore.setState((state) => ({
-                        projects: ownerResourceReplace(state.projects, project),
-                    }));
-                publishGroups();
-            }),
+            client
+                .getProject(projectId, { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) })
+                .then(({ project }) => {
+                    adoptProject(project);
+                }),
         );
     };
 
@@ -3246,21 +3291,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         if (happyCloud) return;
         refetchCoalesced(`workspace:${workspaceId}`, () =>
             client
-                .getWorkspace(workspaceId, { signal: rootController.signal })
+                .getWorkspace(workspaceId, { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) })
                 .then(({ workspace }) => {
                     const latest = workspaceOf(workspace.id);
-                    if (latest !== undefined && latest.version.localeCompare(workspace.version) > 0)
-                        return;
-                    if (
-                        !ownerUpdate("workspace", workspace.id, (held) =>
-                            ownerResourceMerge(held, workspace),
-                        )
-                    )
-                        groupsStore.setState((state) => ({
-                            workspaces: ownerResourceReplace(state.workspaces, workspace),
-                        }));
-                    publishGroups();
-                    gitWatchReadyRenew(latest, workspace);
+                    if (adoptWorkspace(workspace)) gitWatchReadyRenew(latest, workspace);
                 }),
         );
     };
@@ -3279,10 +3313,47 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      */
     const taskRefetch = (taskId: string): void =>
         refetchCoalesced(`task:${taskId}`, () =>
-            client
-                .getTask(taskId, { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) })
-                .then(taskResponseAdopt),
+            taskAnswer(taskId, () =>
+                client.getTask(taskId, { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) }),
+            ).then(taskResponseAdopt),
         );
+
+    /** The host's projects and workspaces, with every workspace and chat still being created. */
+    const creationsOver = (owners: {
+        readonly projects: readonly Project[];
+        readonly workspaces: readonly Workspace[];
+    }): { readonly projects: readonly Project[]; readonly workspaces: readonly Workspace[] } => {
+        const held = groupsStore.getState();
+        const agentsOver = <T extends { readonly id: string; readonly agents: Agent[] }>(
+            owner: T,
+            before: T | undefined,
+        ): T => {
+            const made = (before?.agents ?? []).filter(
+                (agent) =>
+                    agent.version === agent.id &&
+                    unannouncedAgents.has(agent.id) &&
+                    !owner.agents.some((listed) => listed.id === agent.id),
+            );
+            return made.length === 0 ? owner : { ...owner, agents: [...owner.agents, ...made] };
+        };
+        const listed = new Set(owners.workspaces.map((workspace) => workspace.id));
+        return {
+            projects: owners.projects.map((project) =>
+                agentsOver(
+                    project,
+                    held.projects.find((before) => before.id === project.id),
+                ),
+            ),
+            workspaces: [
+                ...owners.workspaces.map((workspace) =>
+                    agentsOver(workspace, workspaceOf(workspace.id)),
+                ),
+                ...held.workspaces.filter(
+                    (workspace) => workspace.version === workspace.id && !listed.has(workspace.id),
+                ),
+            ],
+        };
+    };
 
     /** The host's tasks and memberships, with every task still being created laid over them. */
     const taskCreationsOver = (
@@ -3308,7 +3379,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         readonly task: Task;
         readonly membership: TaskMembership | null;
     }): void => {
-        const task = taskOwned(response.task);
+        const task = taskOwned({
+            ...response.task,
+            agent: agentCarriedNewest(response.task.agent),
+        });
         const { membership } = response;
         const latest = taskOf(task.id);
         const adoptTask =
@@ -3328,7 +3402,32 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishGroups();
     };
 
+    /*
+     * A task route's answer states the caller's membership as it was when the server read it,
+     * with nothing on the membership to order it by. An event or a bootstrap that changed the
+     * membership while the request was out is newer than that answer, so the answer then keeps
+     * what is held.
+     */
+    const taskMembershipChanges = new Map<string, number>();
+    let taskMembershipChange = 0;
+    let taskMembershipsRead = 0;
+    const taskMembershipChanged = (taskId: string): void => {
+        taskMembershipChanges.set(taskId, ++taskMembershipChange);
+    };
+    const taskAnswer = async <T extends { readonly membership: TaskMembership | null }>(
+        taskId: string,
+        request: () => Promise<T>,
+    ): Promise<T> => {
+        const seen = (): number => taskMembershipChanges.get(taskId) ?? taskMembershipsRead;
+        const before = seen();
+        const response = await request();
+        return seen() === before
+            ? response
+            : { ...response, membership: taskMembershipOf(taskId) ?? null };
+    };
+
     const taskMembershipAdopt = (membership: TaskMembership): void => {
+        taskMembershipChanged(membership.taskId);
         const creation = taskCreations.get(membership.taskId);
         if (creation !== undefined) creation.membershipObserved = true;
         groupsStore.setState((state) => ({
@@ -3352,6 +3451,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     const taskMembershipRemove = (taskId: string): void => {
+        taskMembershipChanged(taskId);
         const creation = taskCreations.get(taskId);
         if (creation !== undefined) creation.membershipObserved = true;
         if (!groupsStore.getState().taskMemberships.some((entry) => entry.taskId === taskId))
@@ -3524,17 +3624,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (current === undefined) {
                     const { botId } = event.payload;
                     refetchCoalesced(`bot:${botId}`, () =>
-                        client.getBot(botId, { signal: rootController.signal }).then(({ bot }) => {
-                            groupsStore.setState((state) => ({
-                                bots: replaceResource(state.bots, botOwned(bot)),
-                                chiefOfStaff:
-                                    state.chiefOfStaff?.botId === bot.id &&
-                                    state.chiefOfStaff.name !== bot.name
-                                        ? { botId: state.chiefOfStaff.botId, name: bot.name }
-                                        : (state.chiefOfStaff ?? chiefOfStaffListed([bot])),
-                            }));
-                            publishGroups();
-                        }),
+                        client
+                            .getBot(botId, { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) })
+                            .then(({ bot }) => {
+                                adoptBot(bot);
+                                groupsStore.setState((state) => ({
+                                    chiefOfStaff:
+                                        state.chiefOfStaff?.botId === bot.id &&
+                                        state.chiefOfStaff.name !== bot.name
+                                            ? { botId: state.chiefOfStaff.botId, name: bot.name }
+                                            : (state.chiefOfStaff ?? chiefOfStaffListed([bot])),
+                                }));
+                                publishGroups();
+                            }),
                     );
                     return;
                 }
@@ -3782,23 +3884,26 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             entry.question === null ||
                             entry.question.version !== event.payload.previousVersion
                         ) {
-                            refetchCoalesced(`question:${entry.id}`, () =>
-                                client
+                            refetchCoalesced(`question:${entry.id}`, () => {
+                                const before = entry.question;
+                                return client
                                     .getPendingQuestion(entry.id, {
-                                        signal: rootController.signal,
+                                        signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
                                     })
                                     .then(({ question }) => {
                                         if (
-                                            question === null ||
+                                            // A question asked meanwhile is newer than none.
+                                            (question === null && entry.question === before) ||
                                             entry.question === undefined ||
                                             entry.question === null ||
-                                            shouldAdoptVersion(entry.question, question)
+                                            (question !== null &&
+                                                shouldAdoptVersion(entry.question, question))
                                         ) {
                                             entry.question = question;
                                             publishSession(entry);
                                         }
-                                    }),
-                            );
+                                    });
+                            });
                             continue;
                         }
                         entry.question = {
@@ -5563,9 +5668,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (task === undefined) throw new Error("The task is not loaded.");
                 const options = { ifMatch: task.version, mutationId, signal: deadlineSignal() };
                 try {
-                    return await (archived
-                        ? client.archiveTask(taskId, options)
-                        : client.unarchiveTask(taskId, options));
+                    return await taskAnswer(taskId, () =>
+                        archived
+                            ? client.archiveTask(taskId, options)
+                            : client.unarchiveTask(taskId, options),
+                    );
                 } catch (error) {
                     if (error instanceof HappyAgentApiError && error.status === 403)
                         throw new Error(
@@ -5604,10 +5711,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 const task = taskOf(taskId);
                 if (task === undefined) throw new Error("The task is not loaded.");
                 try {
-                    return await client.updateTaskPrivacy(
-                        taskId,
-                        { mutationId, ...change },
-                        { ifMatch: task.version, signal: deadlineSignal() },
+                    return await taskAnswer(taskId, () =>
+                        client.updateTaskPrivacy(
+                            taskId,
+                            { mutationId, ...change },
+                            { ifMatch: task.version, signal: deadlineSignal() },
+                        ),
                     );
                 } catch (error) {
                     if (error instanceof HappyAgentApiError && error.code === "private_is_final")
@@ -7823,8 +7932,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     },
                     { signal: rootController.signal },
                 );
-                const bot = botOwned(created);
-                groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+                adoptBot(created);
+                const bot = botOf(created.id) ?? botOwned(created);
                 // The same delta `bot.created` publishes. The event will arrive
                 // too and land on the identical record; announcing it here is
                 // what puts the bot in the catalog for the caller that is about
@@ -7860,12 +7969,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             signal: rootController.signal,
                         },
                     ),
-                ({ bot: updated }) => {
-                    groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botOwned(updated)),
-                    }));
-                    publishGroups();
-                },
+                ({ bot: updated }) => adoptBot(updated),
                 undefined,
                 undefined,
                 `bot:${botId}`,
@@ -7884,12 +7988,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         signal: rootController.signal,
                     });
                 },
-                ({ bot: updated }) => {
-                    groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botOwned(updated)),
-                    }));
-                    publishGroups();
-                },
+                ({ bot: updated }) => adoptBot(updated),
                 undefined,
                 undefined,
                 `bot:${botId}`,
@@ -7926,11 +8025,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }
                 },
                 ({ bot }) => {
-                    groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botOwned(bot)),
-                    }));
+                    adoptBot(bot);
                     adoptAgent(bot.agent);
-                    publishGroups();
                 },
                 undefined,
                 undefined,
@@ -7960,12 +8056,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         mutationId,
                         signal: rootController.signal,
                     }),
-                ({ bot: updated }) => {
-                    groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botOwned(updated)),
-                    }));
-                    publishGroups();
-                },
+                ({ bot: updated }) => adoptBot(updated),
                 undefined,
                 undefined,
                 `bot:${botId}`,
@@ -7997,12 +8088,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             signal: rootController.signal,
                         },
                     ),
-                ({ bot: updated }) => {
-                    groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botOwned(updated)),
-                    }));
-                    publishGroups();
-                },
+                ({ bot: updated }) => adoptBot(updated),
                 undefined,
                 undefined,
                 `bot:${botId}`,
@@ -8014,10 +8100,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 "join_task",
                 mutationId,
                 () =>
-                    client.joinTask(taskId, {
-                        mutationId,
-                        signal: deadlineSignal(),
-                    }),
+                    taskAnswer(taskId, () =>
+                        client.joinTask(taskId, { mutationId, signal: deadlineSignal() }),
+                    ),
                 taskResponseAdopt,
                 undefined,
                 undefined,
@@ -8031,10 +8116,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 "leave_task",
                 mutationId,
                 () =>
-                    client.leaveTask(taskId, {
-                        mutationId,
-                        signal: deadlineSignal(),
-                    }),
+                    taskAnswer(taskId, () =>
+                        client.leaveTask(taskId, { mutationId, signal: deadlineSignal() }),
+                    ),
                 taskResponseAdopt,
                 undefined,
                 undefined,
@@ -8047,10 +8131,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 "reorder_task",
                 mutationId,
                 () =>
-                    client.reorderTask(
-                        taskId,
-                        { afterId, mutationId },
-                        { signal: deadlineSignal() },
+                    taskAnswer(taskId, () =>
+                        client.reorderTask(
+                            taskId,
+                            { afterId, mutationId },
+                            { signal: deadlineSignal() },
+                        ),
                     ),
                 taskResponseAdopt,
                 undefined,
@@ -8077,10 +8163,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     const task = taskOf(taskId);
                     if (task === undefined) throw new Error("The task is not loaded.");
                     try {
-                        return await client.renameTask(
-                            taskId,
-                            { mutationId, name },
-                            { ifMatch: task.version, signal: deadlineSignal() },
+                        return await taskAnswer(taskId, () =>
+                            client.renameTask(
+                                taskId,
+                                { mutationId, name },
+                                { ifMatch: task.version, signal: deadlineSignal() },
+                            ),
                         );
                     } catch (error) {
                         if (error instanceof HappyAgentApiError && error.status === 409) {
@@ -8105,10 +8193,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 () => {
                     const task = taskOf(taskId);
                     if (task === undefined) throw new Error("The task is not loaded.");
-                    return client.setTaskAvatar(
-                        taskId,
-                        { contentType: image.contentType, data: image.data },
-                        { ifMatch: task.version, signal: deadlineSignal() },
+                    return taskAnswer(taskId, () =>
+                        client.setTaskAvatar(
+                            taskId,
+                            { contentType: image.contentType, data: image.data },
+                            { ifMatch: task.version, signal: deadlineSignal() },
+                        ),
                     );
                 },
                 taskResponseAdopt,
@@ -8124,10 +8214,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 () => {
                     const task = taskOf(taskId);
                     if (task === undefined) throw new Error("The task is not loaded.");
-                    return client.deleteTaskAvatar(taskId, {
-                        ifMatch: task.version,
-                        signal: deadlineSignal(),
-                    });
+                    return taskAnswer(taskId, () =>
+                        client.deleteTaskAvatar(taskId, {
+                            ifMatch: task.version,
+                            signal: deadlineSignal(),
+                        }),
+                    );
                 },
                 taskResponseAdopt,
                 undefined,
@@ -8435,7 +8527,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         }
         const oldestHeld = runsOrderedOf(entry)[0];
         historyCarried(page);
-        ingestSessionHistory(entry, window, []);
+        ingestSessionHistory(entry, pageUnderHeld(entry, window), []);
         entry.runsOrdered = undefined;
         // What lies before the window is known only where it reaches past what was held.
         if (
@@ -8482,7 +8574,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const tailStart = entry.runs.get(gap.tailRunId)?.startedAt;
             const runs = [...page.runs].sort(runCompare);
             historyCarried(page);
-            ingestSessionHistory(entry, runs, []);
+            ingestSessionHistory(entry, pageUnderHeld(entry, runs), []);
             entry.runsOrdered = undefined;
             const newest = runs.at(-1);
             const lastMessage = newest?.messages.at(-1);
@@ -8519,11 +8611,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     );
                 },
                 ({ bot }) => {
-                    groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botOwned(bot)),
-                    }));
+                    adoptBot(bot);
                     adoptAgent(bot.agent);
-                    publishGroups();
                 },
                 undefined,
                 undefined,
