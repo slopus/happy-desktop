@@ -78,15 +78,19 @@ export function conversationWidget(
                 key: rowKey,
                 render: (fit) =>
                     widget ? (
-                        <div className="conversation-widget" ref={measureRef(fit)}>
-                            <HappyAgentWidgetCard
-                                images={widget.images}
-                                name={widget.name}
-                                placement="chat"
-                                render={widget.render}
-                                {...(widgets.actions ? { actions: widgets.actions } : {})}
-                                {...(open ? { onOpen: () => open(widgetId) } : {})}
-                            />
+                        <div className="conversation-widget">
+                            {/* The frame holds the outer box at the row's height, so
+                                only a box sized by the card itself can measure it. */}
+                            <div className="conversation-widget__measure" ref={measureRef(fit)}>
+                                <HappyAgentWidgetCard
+                                    images={widget.images}
+                                    name={widget.name}
+                                    placement="chat"
+                                    render={widget.render}
+                                    {...(widgets.actions ? { actions: widgets.actions } : {})}
+                                    {...(open ? { onOpen: () => open(widgetId) } : {})}
+                                />
+                            </div>
                         </div>
                     ) : (
                         // The card as presented, measured by the message itself.

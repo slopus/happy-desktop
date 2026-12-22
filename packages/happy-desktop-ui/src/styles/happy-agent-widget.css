@@ -323,3 +323,11 @@ button.happy-agent-widget-card__title:focus-visible {
     gap: 8px;
     min-width: 0;
 }
+
+.conversation-widget__measure {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+}
