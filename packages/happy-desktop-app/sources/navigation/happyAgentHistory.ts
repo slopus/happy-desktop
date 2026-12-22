@@ -17,6 +17,7 @@ import {
     type HappyAgentWorkspacePlaceStore,
 } from "happy-desktop-state";
 import {
+    happyAgentRouteEntrySame,
     happyAgentRouteInConnection,
     happyAgentRouteInGroup,
     happyAgentRouteParse,
@@ -96,7 +97,8 @@ export interface HappyAgentRouterHistory extends RouterHistory {
     groupForget(happyAgentId: string, groupId: string): boolean;
     /**
      * Removes every remembered visit to one place that stopped being the
-     * reader's, such as a channel they left, showing the nearest survivor if
+     * reader's, such as a channel they left or a page whose sidebar entry they
+     * closed, with every other page of that entry, showing the nearest survivor if
      * the window stood on it. Answers whether the stack changed.
      */
     placeForget(place: HappyAgentRoute): boolean;
@@ -659,6 +661,22 @@ export function happyAgentHistoryCreate(
             }
             const previousState = states[index];
             entries[index] = replaced;
+            // Put in place of another page, it can stand beside itself, which
+            // would make a Back or Forward that appears to do nothing.
+            for (const at of [index + 1, index - 1]) {
+                if (
+                    entries[at] === undefined ||
+                    inners[at] !== undefined ||
+                    inners[index] !== undefined ||
+                    !happyAgentRouteSame(entries[at], replaced)
+                )
+                    continue;
+                entries.splice(at, 1);
+                states.splice(at, 1);
+                inners.splice(at, 1);
+                slotsForget(slots.splice(at, 1));
+                if (at < index) index -= 1;
+            }
             states[index] = state as LocationState;
             for (const write of mirrorWrites)
                 if (write.state === previousState) write.state = states[index];
@@ -996,7 +1014,7 @@ export function happyAgentHistoryCreate(
                 HAPPY_AGENT_ROUTE_HOME,
             ),
         placeForget: (place: HappyAgentRoute): boolean =>
-            forget((route) => happyAgentRouteSame(route, place), HAPPY_AGENT_ROUTE_HOME),
+            forget((route) => happyAgentRouteEntrySame(place, route), HAPPY_AGENT_ROUTE_HOME),
         connectionForget: (happyAgentId: string): boolean =>
             forget(
                 (route) => happyAgentRouteInConnection(route, happyAgentId),

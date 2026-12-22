@@ -759,9 +759,18 @@ const memoryEntityRoute = createRoute({
     path: "/memory/$happyAgentId/$entityId",
 });
 
-/** Every vault on the server the reader can see, in one page. */
+/**
+ * Every vault on the server the reader can see, in one page, on the first one
+ * listed. Arriving shows that one's root, as opening a vault does, so Back from
+ * a folder opened here comes out at the root rather than still inside it.
+ */
 const filesRoute = createRoute({
     getParentRoute: () => workspaceRoute,
+    loader: ({ context, params }) => {
+        const surfaces = happyAgentSurfaces(context, params.happyAgentId);
+        const first = surfaces?.files().get().vaults[0];
+        if (first) surfaces!.vault(first.surface.id).folderOpen(null);
+    },
     path: "/files/$happyAgentId",
 });
 

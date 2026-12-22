@@ -656,6 +656,42 @@ export function happyAgentRouteSame(one: HappyAgentRoute, other: HappyAgentRoute
     return happyAgentRoutePath(one) === happyAgentRoutePath(other);
 }
 
+/**
+ * What a place is one page of, for the places that have pages inside them: the
+ * Handbook, Memory, Files, the Artifacts catalog and Pipelines each stand in
+ * the sidebar once, whichever of their pages is open.
+ */
+function happyAgentRouteEntryOf(route: HappyAgentRoute): string | undefined {
+    switch (route.kind) {
+        case "handbook":
+        case "memory":
+        case "files":
+            return route.kind;
+        case "artifacts":
+        case "artifact":
+        case "spaces":
+            return "artifacts";
+        case "space":
+            return `space:${route.spaceId}`;
+        case "pipelines":
+        case "pipeline":
+        case "pipelineRun":
+            return "pipelines";
+        default:
+            return undefined;
+    }
+}
+
+/** Whether two places are the same place, or pages of the same sidebar entry. */
+export function happyAgentRouteEntrySame(one: HappyAgentRoute, other: HappyAgentRoute): boolean {
+    const entry = happyAgentRouteEntryOf(one);
+    return entry !== undefined &&
+        "happyAgentId" in one &&
+        happyAgentRouteInConnection(other, one.happyAgentId)
+        ? entry === happyAgentRouteEntryOf(other)
+        : happyAgentRouteSame(one, other);
+}
+
 /** Whether a place belongs to one connection: anything addressed by its id. */
 export function happyAgentRouteInConnection(route: HappyAgentRoute, happyAgentId: string): boolean {
     return "happyAgentId" in route && route.happyAgentId === happyAgentId;
