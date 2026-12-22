@@ -119,6 +119,13 @@ export function entryEquivalent(left: ConversationEntry, right: ConversationEntr
     // object here would also retain its stale key and sort it into the wrong
     // place.
     if (entrySequence(left) !== entrySequence(right)) return false;
+    // How the row stands in its turn: what folds it, and what it opens.
+    if (
+        left.traceFoldTargetId !== right.traceFoldTargetId ||
+        left.traceFoldAnchorId !== right.traceFoldAnchorId ||
+        left.opensGroup !== right.opensGroup
+    )
+        return false;
     if (left.kind === "message" && right.kind === "message") {
         if (
             left.delivery !== right.delivery ||
@@ -231,6 +238,7 @@ function payloadEqual(left: ConversationEntry, right: ConversationEntry): boolea
     }
     if (left.kind === "agentActivity" && right.kind === "agentActivity")
         return (
+            left.shownAlone === right.shownAlone &&
             activityEqual(left.activity, right.activity) &&
             traceEqual(left.agentTrace, right.agentTrace)
         );

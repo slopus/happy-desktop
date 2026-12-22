@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import {
     HAPPY_MESSAGING_AGENT_CANDIDATE,
     HAPPY_MESSAGING_CHANNEL_CANDIDATE,
+    UserError,
     type ConversationGenUiDocument,
     type HappyAgentArtifactId,
     type HappyCall,
@@ -2041,6 +2042,46 @@ export function HappyMessagingBlueprintPage() {
                         ]),
                     }}
                 />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="What the server refused stays over the composer when something newer is typed there: sent again, or put away."
+                label="Refused messages"
+                number="11a"
+                screen="refused-messages"
+                window={windowSize}
+            >
+                <ChannelPane channel={snapshot}>
+                    <HappyMessagingChannelPage
+                        channel={{
+                            ...snapshot,
+                            draft: "Also, the notes are ready",
+                            refused: [
+                                {
+                                    id: "refused-post",
+                                    error: new UserError(
+                                        "That message couldn’t be sent: Too many requests",
+                                    ),
+                                    text: "[Remy Chen](happy://users/u-remy) can you check the last section before noon?",
+                                    mentions: ["u-remy"],
+                                    mentionsChannel: false,
+                                    attachments: [fixturePhoto],
+                                },
+                                {
+                                    id: "refused-edit",
+                                    error: new UserError(
+                                        "That edit couldn’t be saved: You don't have permission to do that here.",
+                                    ),
+                                    text: "A long edit.\n".repeat(12).trim(),
+                                    mentions: [],
+                                    mentionsChannel: false,
+                                    attachments: [],
+                                    editOf: "m-1" as HappyMessagingMessageId,
+                                },
+                            ],
+                        }}
+                        {...handlers}
+                    />
+                </ChannelPane>
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The draft reserves each file’s row through preparation, upload, failure, and completion."

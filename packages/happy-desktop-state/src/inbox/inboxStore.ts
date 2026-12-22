@@ -479,8 +479,8 @@ export function happyInboxStoreCreate(deps: {
                 following = new AbortController();
                 // Following answers at once with a bootstrap or a reconcile,
                 // which reads the list.
-                const signal = AbortSignal.any([following.signal, life.signal]);
-                void followLoop(signal).catch(noop);
+                // One signal throughout, so a hint joins the reread already going.
+                void followLoop(following.signal).catch(noop);
             }
             return () => {
                 listeners.delete(listener);
@@ -499,6 +499,7 @@ export function happyInboxStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             life.abort();
+            following?.abort();
             following = undefined;
             listeners.clear();
         },

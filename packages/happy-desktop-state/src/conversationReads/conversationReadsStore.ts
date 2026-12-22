@@ -127,7 +127,8 @@ export function conversationReadsStoreCreate(deps: {
     /** Counts what was heard; an event's count is kept per conversation. */
     let tick = 0;
     const heardAt = new Map<string, number>();
-    let listing: { again: boolean; done: Promise<void> } | undefined;
+    /** The listing being read, for the follow whose signal it runs under. */
+    let listing: { signal: AbortSignal; again: boolean; done: Promise<void> } | undefined;
 
     const publish = (next: Partial<HappyAgentConversationReadsSnapshot>): void => {
         const merged = { ...snapshot, ...next };
@@ -146,7 +147,8 @@ export function conversationReadsStoreCreate(deps: {
     };
 
     const listRead = (signal: AbortSignal): Promise<void> => {
-        if (listing) {
+        // One begun by a follow since stopped answers nobody; this follow reads its own.
+        if (listing?.signal === signal) {
             listing.again = true;
             return listing.done;
         }
@@ -154,7 +156,7 @@ export function conversationReadsStoreCreate(deps: {
             publish({ availability: sync.health() === undefined ? "unknown" : "unsupported" });
             return Promise.resolve();
         }
-        const entry = { again: false, done: Promise.resolve() };
+        const entry = { signal, again: false, done: Promise.resolve() };
         entry.done = (async () => {
             const started = tick;
             try {
@@ -184,7 +186,7 @@ export function conversationReadsStoreCreate(deps: {
                 }
                 publish({ availability: "available", reads });
             } finally {
-                listing = undefined;
+                if (listing === entry) listing = undefined;
             }
             if (entry.again && !signal.aborted) await listRead(signal);
         })().catch(noop);

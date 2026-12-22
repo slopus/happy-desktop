@@ -405,6 +405,7 @@ export {
     type HappyMessagingChannelStore,
     type HappyMessagingMessageEditing,
     type HappyMessagingOutgoingMessage,
+    type HappyMessagingRefusedMessage,
     type HappyMessagingSettings,
     type HappyMessagingSettingsView,
 } from "./messaging/messagingChannelStore.js";

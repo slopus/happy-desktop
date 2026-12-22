@@ -13270,6 +13270,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         let selectedHistoryRepaired = false;
         for (const tabId of closeableIds) {
             if (fileIds.has(tabId)) {
+                // One with an unsaved edit stays until the reader says it may go.
+                if (!props.workspace.fileCloseAsk(tabId)) continue;
                 const file = current.fileTabs.find((tab) => tab.id === tabId);
                 if (file) props.onFileClose(file.groupId, file.path);
                 props.workspace.fileClose(tabId);
@@ -13494,6 +13496,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         const target = props.workspace.get().conversationArchiveConfirm;
         props.workspace.conversationArchiveConfirmClose();
         if (target && happyAgentOnline()) conversationArchiveRun(target);
+    };
+    const fileDiscardConfirmAnswer = () => {
+        const target = props.workspace.get().fileDiscardConfirm;
+        props.workspace.fileDiscardConfirmAccept();
+        if (!target) return;
+        const file = props.workspace.get().fileTabs.find((tab) => tab.id === target.tabId);
+        if (file?.placement === "panel") props.workspace.filePanelClose();
+        else groupTabsClose([target.tabId]);
     };
     // The strip in the order it is drawn, without the detached subagent: it is
     // addressed rather than listed, so a sweep over "the tabs beside this one"
@@ -15325,6 +15335,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         onConfirm={conversationArchiveConfirmAnswer}
                                         title={t().app.view.archiveConfirm}
                                         tone="warning"
+                                    />
+                                </ModalOverlay>
+                            ) : null}
+                            {workspace.fileDiscardConfirm ? (
+                                <ModalOverlay
+                                    backdrop="clear"
+                                    onDismiss={() => props.workspace.fileDiscardConfirmClose()}
+                                >
+                                    <ConfirmPopover
+                                        confirmLabel={t().app.rows.discardDraft}
+                                        key={workspace.fileDiscardConfirm.tabId}
+                                        onCancel={() => props.workspace.fileDiscardConfirmClose()}
+                                        onConfirm={fileDiscardConfirmAnswer}
+                                        title={t().shell.activity.unsaved({
+                                            name:
+                                                workspace.fileDiscardConfirm.path
+                                                    .split("/")
+                                                    .at(-1) ?? workspace.fileDiscardConfirm.path,
+                                        })}
+                                        tone="danger"
                                     />
                                 </ModalOverlay>
                             ) : null}

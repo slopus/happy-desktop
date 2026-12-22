@@ -86,7 +86,10 @@ import type {
     HappyAgentWorkspaceClient,
     HappyAgentWorkspaceFilesChanged,
 } from "./happyAgentClient.js";
-import type { HappyAgentRecentTabMemory } from "./happyAgentWorkspaceMemory.js";
+import type {
+    HappyAgentFileTabMemory,
+    HappyAgentRecentTabMemory,
+} from "./happyAgentWorkspaceMemory.js";
 import {
     HAPPY_AGENT_RETAINED_PAGE_SIZE,
     happyAgentConversationRetentionNormalize,
@@ -576,6 +579,12 @@ export interface HappyAgentFileTabSnapshot {
      * of it that reloading would silently discard.
      */
     readonly draft?: string;
+    /**
+     * The hash of the text the edit was begun from, `null` when it had none.
+     * Saving names it, so a file changed since refuses the write rather than
+     * losing what was written there meanwhile.
+     */
+    readonly draftHash?: string | null;
     /** True while this tab's edit is being written back. */
     readonly saving: boolean;
     /**
@@ -603,6 +612,12 @@ export interface HappyAgentFileTabSnapshot {
      * that worked.
      */
     readonly saveError?: UserError;
+}
+
+/** An open file whose close waits on whether its unsaved edit may go. */
+export interface HappyAgentFileDiscardConfirmSnapshot {
+    readonly tabId: string;
+    readonly path: string;
 }
 
 type HappyAgentFileDocument =
@@ -712,6 +727,23 @@ function happyAgentFileDocumentCanonical(document: HappyAgentFileDocument): Happ
     )
         return { ...document, oldHash: happyAgentCompactContentHash(document.oldContent) };
     return document;
+}
+
+/** The text a file's edit starts from and saves over, for a document that has one. */
+function fileDocumentText(document: Loadable<HappyAgentFileDocument>): string | undefined {
+    if (document.type !== "ready") return undefined;
+    if ("newContent" in document.value) return document.value.newContent;
+    return "content" in document.value ? document.value.content : undefined;
+}
+
+/** The hash an edit begun on this document saves against. */
+function fileDocumentHash(document: Loadable<HappyAgentFileDocument>): string | null {
+    return document.type === "ready" ? (document.value.hash ?? null) : null;
+}
+
+/** Whether a file tab holds text its file does not. */
+function fileTabUnsaved(tab: HappyAgentFileTabSnapshot): boolean {
+    return tab.draft !== undefined && tab.draft !== fileDocumentText(tab.document);
 }
 
 /**
@@ -927,6 +959,8 @@ export interface HappyAgentWorkspaceSnapshot {
     readonly groupArchive?: HappyAgentGroupArchiveSnapshot;
     /** The conversation a tab close has asked to archive, if any. It goes when the address changes. */
     readonly conversationArchiveConfirm?: HappyAgentConversationArchiveConfirmSnapshot;
+    /** The file being closed with an unsaved edit, while the reader is asked. */
+    readonly fileDiscardConfirm?: HappyAgentFileDiscardConfirmSnapshot;
     /**
      * Where the project whose settings are open runs its sessions. Present only
      * while a project's settings are open — a worktree has no compute of its own
@@ -2022,7 +2056,10 @@ export interface HappyAgentWorkspaceStore {
         kind: HappyAgentFileTabKind,
         selection?: HappyAgentFileLineRange,
     ): void;
-    /** Closes the panel's file viewer and stops its pending read. */
+    /**
+     * Closes the panel's file viewer and stops its pending read. One holding an
+     * unsaved edit is asked about first, as `fileCloseAsk` does.
+     */
     filePanelClose(): void;
     /**
      * Reads one file of a task's layout for the shared tab drawing it,
@@ -2206,6 +2243,15 @@ export interface HappyAgentWorkspaceStore {
     fileTreeLoadMore(path: string): void;
     /** Records an unsaved edit to one file's working-tree text. */
     fileDraftUpdate(tabId: string, draft: string): void;
+    /**
+     * Whether a file tab may close now. One holding an unsaved edit may not:
+     * it is asked about through `fileDiscardConfirm`, after any asked before it.
+     */
+    fileCloseAsk(tabId: string): boolean;
+    /** Discards the edit being asked about, leaving its tab free to close. */
+    fileDiscardConfirmAccept(): void;
+    /** Keeps every file being asked about open, with its edit. */
+    fileDiscardConfirmClose(): void;
     /** Discards one file's unsaved edit and returns to its last loaded text. */
     fileDraftRevert(tabId: string): void;
     /** Writes one file's pending edit back to the checkout. */
@@ -2908,6 +2954,8 @@ export function happyAgentWorkspaceStoreCreate(
     });
 
     const listeners = new Set<() => void>();
+    /** Told of every change without being on screen, so none of them starts the surface. */
+    const openWaiters = new Set<() => void>();
     let active = false;
     let disposed = false;
     /** True while a view is being moved between the strips, which sizes nothing. */
@@ -3010,6 +3058,17 @@ export function happyAgentWorkspaceStoreCreate(
     /** Which submission owns the empty-group confirmation. */
     let groupArchiveSubmission = 0;
     let conversationArchiveConfirm: HappyAgentConversationArchiveConfirmSnapshot | undefined;
+    /** Files asked to close with an unsaved edit, the first being asked about. */
+    let fileDiscardAsked: readonly HappyAgentFileDiscardConfirmSnapshot[] = [];
+    /**
+     * Unsaved edits of files no longer open, by tab id: another file took the
+     * panel's one place, or its conversation was left. Each is back in its
+     * file when that opens again.
+     */
+    const fileDraftsAside = new Map<
+        string,
+        Pick<HappyAgentFileTabSnapshot, "draft" | "draftHash">
+    >();
     /** Which submission the pending archive belongs to, so a superseded one's answer is dropped. */
     let projectArchiveSubmission = 0;
     let projectSettings: HappyAgentProjectSettingsSnapshot | undefined;
@@ -3104,6 +3163,8 @@ export function happyAgentWorkspaceStoreCreate(
     let reviews: ReadonlyMap<HappyAgentGroupId, HappyAgentReview> = new Map();
     /** Retires reads belonging to a review that has since been rebuilt or closed. */
     const reviewGenerations = new Map<string, number>();
+    /** The files of each open review whose reads have not answered yet. */
+    const reviewReading = new Map<HappyAgentGroupId, Set<string>>();
     let commentSequence = 0;
     /** True while the chip is being written from the notes; see `commentsWrite`. */
     let commentsProjecting = false;
@@ -3497,6 +3558,11 @@ export function happyAgentWorkspaceStoreCreate(
     let groupResumeList: HappyAgentSessionListSnapshot | undefined;
     let groupResumeRevision = -1;
     let memoryRevision = 0;
+    /**
+     * The files remembered for a group not restored yet and not opened since,
+     * kept in its memory until `groupRestore` has reopened them.
+     */
+    const groupFilesUnrestored = new Map<HappyAgentGroupId, readonly HappyAgentFileTabMemory[]>();
     const snapshotStore = createStore<HappyAgentWorkspaceSnapshot>()(() => ({
         address: addressPublic(),
         list: list.get(),
@@ -3526,6 +3592,7 @@ export function happyAgentWorkspaceStoreCreate(
 
     const notify = (): void => {
         for (const listener of listeners) listener();
+        for (const waiter of openWaiters) waiter();
     };
     /**
      * True while the snapshot is being replaced without an announcement.
@@ -4082,6 +4149,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.projectArchive === projectArchive &&
                 snapshot.groupArchive === groupArchive &&
                 snapshot.conversationArchiveConfirm === conversationArchiveConfirm &&
+                snapshot.fileDiscardConfirm === fileDiscardAsked[0] &&
                 snapshot.projectSettings === projectSettings &&
                 snapshot.fileViewMode === fileViewMode &&
                 snapshot.fileViewWrap === fileViewWrap &&
@@ -4151,6 +4219,9 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(projectArchive ? { projectArchive } : {}),
                           ...(groupArchive ? { groupArchive } : {}),
                           ...(conversationArchiveConfirm ? { conversationArchiveConfirm } : {}),
+                          ...(fileDiscardAsked[0]
+                              ? { fileDiscardConfirm: fileDiscardAsked[0] }
+                              : {}),
                           ...(projectSettings ? { projectSettings } : {}),
                       },
             true,
@@ -4334,7 +4405,9 @@ export function happyAgentWorkspaceStoreCreate(
      */
     const fileCommentsProject = (): void => {
         const target = groupComposer ?? composer;
-        if (target === undefined) return;
+        // What is being sent stays as it was sent, so its confirmation clears
+        // it; the chip is written again once the send settles.
+        if (target === undefined || target.getState().submission.status === "pending") return;
         const waiting = target
             .getState()
             .attachments.find(
@@ -4395,10 +4468,43 @@ export function happyAgentWorkspaceStoreCreate(
      * that new draft was built while the notes were still waiting. Projecting
      * again is what takes the spent chip back out of it.
      */
-    const fileCommentsSpend = (attachments: readonly ComposerAttachment[]): void => {
-        if (!attachments.some((attachment) => attachment.kind === "reviewComments")) return;
-        if (fileComments.comments.length === 0) return;
-        fileComments = { ...fileComments, comments: [] };
+    const fileCommentsSpend = (
+        groupId: HappyAgentGroupId,
+        attachments: readonly ComposerAttachment[],
+    ): void => {
+        const sent = attachments.flatMap((attachment) =>
+            attachment.kind === "reviewComments" ? attachment.comments : [],
+        );
+        if (sent.length === 0) return;
+        const unsent = (notes: HappyAgentFileComments): HappyAgentFileComments => {
+            const left = [...sent];
+            return {
+                ...notes,
+                comments: notes.comments.filter(({ anchor, text }) => {
+                    const at = left.findIndex(
+                        (comment) =>
+                            comment.path === anchor.path &&
+                            comment.lineNumber === anchor.lineNumber &&
+                            comment.side === anchor.side &&
+                            comment.text === text,
+                    );
+                    if (at >= 0) left.splice(at, 1);
+                    return at < 0;
+                }),
+            };
+        };
+        // The reader may have stepped to another checkout while it was sent:
+        // that one's notes were never part of it.
+        if (groupId !== addressedGroupId) {
+            const held = fileCommentsHeld.get(groupId);
+            if (held === undefined) return;
+            const next = unsent(held);
+            if (next.comments.length === 0 && next.draft === undefined)
+                fileCommentsHeld.delete(groupId);
+            else fileCommentsHeld.set(groupId, next);
+            return;
+        }
+        fileComments = unsent(fileComments);
         fileCommentsProject();
         recompute();
     };
@@ -4691,13 +4797,24 @@ export function happyAgentWorkspaceStoreCreate(
         // A preview is remembered like any other tab: closing the window is not
         // a decision to throw the file away, and it comes back as the preview it
         // was rather than as a tab the reader never asked to keep.
-        const files = fileTabs
+        const open = fileTabs
             .filter((tab) => tab.groupId === groupId && tab.placement === "main")
             .map((tab) => ({
                 path: tab.path,
                 kind: tab.kind,
                 ...(tab.preview ? { preview: true } : {}),
             }));
+        // Files remembered from before stay so until the group is restored:
+        // one addressed before the list is read has not reopened them yet.
+        let unrestored: readonly HappyAgentFileTabMemory[] = [];
+        if (restoredGroupIds.has(groupId)) groupFilesUnrestored.delete(groupId);
+        else {
+            unrestored = (groupFilesUnrestored.get(groupId) ?? previous?.files ?? []).filter(
+                (file) => !open.some((tab) => tab.path === file.path),
+            );
+            groupFilesUnrestored.set(groupId, unrestored);
+        }
+        const files = [...unrestored, ...open];
         const conversationIds = groupConversationIds(groupId);
         const fileTabIds = new Set(files.map((file) => fileTabIdOf(groupId, file.path)));
         const known = (id: string): boolean =>
@@ -5028,8 +5145,15 @@ export function happyAgentWorkspaceStoreCreate(
             (reviewGenerations.get(reviewIdOf(groupId)) ?? 0) + 1,
         );
         const changes = groupChangesRead(groupId) ?? [];
+        // A file whose read this drops has not been read since it moved.
+        const dropped = reviewReading.get(groupId);
+        reviewReading.delete(groupId);
         const held = new Map(open.files.map((file) => [file.path, file]));
-        const stale = (path: string): boolean => moved === null || moved.includes(path);
+        const stale = (path: string): boolean =>
+            moved === null ||
+            moved.includes(path) ||
+            dropped?.has(path) === true ||
+            held.get(path)?.stale === true;
         const files = changes.map<HappyAgentReviewFile>((change) => {
             const previous = held.get(change.path);
             const read = previous?.document.type === "ready";
@@ -5085,6 +5209,28 @@ export function happyAgentWorkspaceStoreCreate(
         };
         reviews = new Map(reviews).set(groupId, reviewSettle(next));
         reviewLoad(groupId);
+    };
+
+    /** Rebuilds the open reviews whose checkout's changes Git now lists otherwise. */
+    const reviewsReconcileGit = (): void => {
+        for (const [groupId, open] of reviews) {
+            const changes = groupChangesRead(groupId);
+            if (
+                changes === undefined ||
+                (changes.length === open.files.length &&
+                    changes.every((change, index) => {
+                        const file = open.files[index]!;
+                        return (
+                            file.path === change.path &&
+                            file.oldPath === change.previousPath &&
+                            file.status === change.status &&
+                            file.revision === change.revision
+                        );
+                    }))
+            )
+                continue;
+            reviewReconcile(groupId, []);
+        }
     };
 
     /**
@@ -5199,6 +5345,7 @@ export function happyAgentWorkspaceStoreCreate(
         );
         if (asked.length === 0) return;
         const reading = new Set(asked.map((file) => file.path));
+        reviewReading.set(groupId, new Set([...(reviewReading.get(groupId) ?? []), ...reading]));
         reviews = new Map(reviews).set(groupId, {
             ...open,
             files: open.files.map((file) => {
@@ -5215,6 +5362,7 @@ export function happyAgentWorkspaceStoreCreate(
             const change = fileChangeFind(groupId, file.path);
             const settle = (document: Loadable<HappyAgentChangedFileDocument>): void => {
                 if (reviewGenerations.get(id) !== generation) return;
+                reviewReading.get(groupId)?.delete(file.path);
                 const current = reviews.get(groupId);
                 if (current === undefined) return;
                 const files = current.files.map((candidate) => {
@@ -5356,13 +5504,18 @@ export function happyAgentWorkspaceStoreCreate(
         const presentationId = filePresentationIdNext();
         const cacheBaseKey = happyAgentReadyDocumentCacheBaseKey(groupId, path, kind, revision);
         const cached = readyDocumentCacheRead(cacheBaseKey)?.document;
+        // An edit left unsaved here comes back with its file, which it keeps open.
+        const aside = fileDraftsAside.get(id);
+        fileDraftsAside.delete(id);
+        const replaceable = preview && aside === undefined;
         let tab: HappyAgentFileTabSnapshot = {
+            ...aside,
             id,
             groupId,
             path,
             kind,
             placement,
-            preview,
+            preview: replaceable,
             ...(reveal === undefined ? {} : { reveal }),
             revision,
             presentationId,
@@ -5372,7 +5525,7 @@ export function happyAgentWorkspaceStoreCreate(
             revalidating: false,
         };
         const replacedIndex =
-            preview && placement === "main"
+            replaceable && placement === "main"
                 ? fileTabs.findIndex(
                       (candidate) =>
                           candidate.groupId === groupId &&
@@ -5575,6 +5728,12 @@ export function happyAgentWorkspaceStoreCreate(
      * and the group is left reading whatever the tab was covering — the next
      * file open in it, or the conversation behind them all.
      */
+    /** Keeps the unsaved edit of a file tab that is going, for when its file opens again. */
+    const fileDraftSetAside = ({ id, ...tab }: HappyAgentFileTabSnapshot): void => {
+        if (fileTabUnsaved({ id, ...tab }))
+            fileDraftsAside.set(id, { draft: tab.draft, draftHash: tab.draftHash });
+    };
+
     /**
      * Empties the panel's viewer slot, keeping `except` if that is what is
      * already in it. The file's read stops and its parsed text goes to the
@@ -5583,6 +5742,7 @@ export function happyAgentWorkspaceStoreCreate(
     const panelFileTabClose = (except?: string): void => {
         const held = fileTabs.find((tab) => tab.placement === "panel" && tab.id !== except);
         if (!held) return;
+        fileDraftSetAside(held);
         fileTabCacheStore(held);
         fileTabRelease(held.id);
         fileTabs = fileTabs.filter((tab) => tab.id !== held.id);
@@ -5626,6 +5786,7 @@ export function happyAgentWorkspaceStoreCreate(
         if (!reviews.has(groupId)) return;
         // Whatever is still in flight for it belongs to nothing now.
         reviewGenerations.set(id, (reviewGenerations.get(id) ?? 0) + 1);
+        reviewReading.delete(groupId);
         const next = new Map(reviews);
         next.delete(groupId);
         reviews = next;
@@ -5634,24 +5795,52 @@ export function happyAgentWorkspaceStoreCreate(
         recompute();
     };
 
+    const fileDraftRevert = (tabId: string): void => {
+        // Reverting leaves nothing to write back, so the reason the last
+        // write failed is about text that no longer exists.
+        fileTabs = fileTabs.map((tab) =>
+            tab.id === tabId && !tab.saving && tab.draft !== undefined
+                ? { ...tab, draft: undefined, draftHash: undefined, saveError: undefined }
+                : tab,
+        );
+        recompute();
+    };
+
+    const fileCloseAsk = (tabId: string): boolean => {
+        const tab = fileTabs.find((candidate) => candidate.id === tabId);
+        // One being saved is not asked about: its edit is on its way, and is
+        // put aside should the save fail.
+        if (!tab || tab.saving || !fileTabUnsaved(tab)) return true;
+        if (!fileDiscardAsked.some((asked) => asked.tabId === tabId))
+            fileDiscardAsked = [...fileDiscardAsked, { tabId, path: tab.path }];
+        recompute();
+        return false;
+    };
+
     const fileTabClose = (tabId: string): void => {
         const closing = fileTabs.find((tab) => tab.id === tabId);
         // A task's file is held by the shared tab drawing it, not closed here.
         if (!closing || closing.placement === "task") return;
+        fileDraftSetAside(closing);
         fileTabCacheStore(closing);
         fileTabRelease(tabId);
         // The neighbours a closed tab can uncover are the ones beside it in its
         // own strip. Indexing the whole list would hand the main content a file
         // from another checkout, which the strip on screen does not even draw.
-        const siblings = fileTabs.filter(
-            (tab) => tab.groupId === closing.groupId && tab.id !== tabId,
+        const strip = fileTabs.filter(
+            (tab) => tab.groupId === closing.groupId && tab.placement === "main",
         );
-        const among = fileTabs
-            .filter((tab) => tab.groupId === closing.groupId)
-            .findIndex((tab) => tab.id === tabId);
+        const siblings = strip.filter((tab) => tab.id !== tabId);
+        const among = Math.max(
+            strip.findIndex((tab) => tab.id === tabId),
+            0,
+        );
         const next = siblings[Math.min(among, siblings.length - 1)];
         fileTabs = fileTabs.filter((tab) => tab.id !== tabId);
-        if (activeMainViewId === tabId) activeMainViewId = next?.id;
+        if (activeMainViewId === tabId) {
+            activeMainViewId = next?.id;
+            activeMainViewGroupId = undefined;
+        }
         if (displayedMainViewId === tabId) {
             displayedMainViewId = next?.id;
             if (
@@ -5674,13 +5863,13 @@ export function happyAgentWorkspaceStoreCreate(
                         : tab,
                 );
         }
-        activeMainViewGroupId = undefined;
         groupTabForget(closing.groupId, tabId);
         // What the closed tab uncovered in its own group: the next file
         // there, or the conversation behind it when the group is addressed.
         const uncovered =
             fileTabs.find((tab) => tab.id === activeMainViewId && tab.groupId === closing.groupId)
-                ?.id ?? (closing.groupId === addressedGroupId ? openId : undefined);
+                ?.id ??
+            (closing.groupId === addressedGroupId ? (activeMainViewId ?? openId) : undefined);
         groupTabRemember(closing.groupId, uncovered);
         recompute();
     };
@@ -6098,6 +6287,7 @@ export function happyAgentWorkspaceStoreCreate(
                 for (const attachment of submittedAttachments)
                     if (!retained.has(attachment.id)) attachmentRelease(attachment);
                 settled?.();
+                fileCommentsProject();
             },
             (error: unknown) => {
                 target?.getState().composerInput({
@@ -6106,6 +6296,7 @@ export function happyAgentWorkspaceStoreCreate(
                     error: happyAgentUserError(error),
                 });
                 settled?.();
+                fileCommentsProject();
             },
         );
     };
@@ -6845,7 +7036,7 @@ export function happyAgentWorkspaceStoreCreate(
                                     created
                                         .getState()
                                         .composerInput({ type: "quotesSent", quoteIds });
-                                    fileCommentsSpend(event.attachments);
+                                    fileCommentsSpend(group, event.attachments);
                                 }),
                             event.attachments,
                             () => {
@@ -7022,6 +7213,7 @@ export function happyAgentWorkspaceStoreCreate(
         if (address.groupId === groupId && address.conversationId === conversationId) return;
         // The question was about what was on screen; elsewhere it names nothing.
         conversationArchiveConfirm = undefined;
+        fileDiscardAsked = [];
         address =
             groupId === undefined && conversationId === undefined
                 ? ADDRESS_NOWHERE
@@ -7777,12 +7969,12 @@ export function happyAgentWorkspaceStoreCreate(
                   ...(uploads ? { uploads } : {}),
               }
             : undefined;
-        if (
-            disposed ||
-            composerSent !== botCreateComposer ||
-            composerSent.getState().revision !== revision
-        )
-            return;
+        if (disposed) return;
+        // Another draft was opened while this one's files were read. Resolving
+        // would clear what was written here with no task made for it.
+        if (composerSent !== botCreateComposer)
+            throw new UserError(t().desktop.cloudMessages.taskNotSavedRetry);
+        if (composerSent.getState().revision !== revision) return;
         const creating = list.taskCreate({
             ...(first ? { first } : {}),
             ...(name.length === 0 ? {} : { name }),
@@ -7796,14 +7988,17 @@ export function happyAgentWorkspaceStoreCreate(
             } catch {
                 throw new UserError(t().desktop.cloudMessages.taskNotSavedRetry);
             }
-            if (
-                disposed ||
-                composerSent !== botCreateComposer ||
-                composerSent.getState().revision !== revision
-            )
-                return;
+            if (disposed || composerSent !== botCreateComposer) return;
         }
         const { location } = creating;
+        // What was written since it was sent follows the reader into the task,
+        // which is made: left here, sending it would make another.
+        const written = composerSent.getState();
+        if (written.revision !== revision)
+            void conversationDraftCarry(location.sessionId, {
+                text: written.text,
+                attachments: written.attachments,
+            }).catch(() => undefined);
         // The next new session starts the way this one did.
         if (selection) client.models.selectionStarted(selection);
         const held = createDraftHold(
@@ -8878,6 +9073,7 @@ export function happyAgentWorkspaceStoreCreate(
             // has is what makes that possible.
             if (addressedGroupId !== undefined) groupRestore(addressedGroupId);
             fileTabsReconcile();
+            reviewsReconcileGit();
             pendingProjectClonesApply();
             sessionCreateFailureApply();
             openConversationReadApply();
@@ -9606,7 +9802,7 @@ export function happyAgentWorkspaceStoreCreate(
                                         event.attachments,
                                         selection,
                                     );
-                                    fileCommentsSpend(event.attachments);
+                                    fileCommentsSpend(groupId, event.attachments);
                                 },
                             );
                             return;
@@ -10296,6 +10492,8 @@ export function happyAgentWorkspaceStoreCreate(
         },
         filePanelClose() {
             if (disposed) return;
+            const file = fileTabs.find((tab) => tab.placement === "panel");
+            if (file && !fileCloseAsk(file.id)) return;
             panelFileTabClose();
             panel.fileViewClose();
             recompute();
@@ -10509,6 +10707,18 @@ export function happyAgentWorkspaceStoreCreate(
             recompute();
         },
         fileClose: (tabId) => fileTabClose(tabId),
+        fileCloseAsk: (tabId) => fileCloseAsk(tabId),
+        fileDiscardConfirmAccept() {
+            const asked = fileDiscardAsked[0];
+            if (disposed || asked === undefined) return;
+            fileDiscardAsked = fileDiscardAsked.slice(1);
+            fileDraftRevert(asked.tabId);
+        },
+        fileDiscardConfirmClose() {
+            if (fileDiscardAsked.length === 0) return;
+            fileDiscardAsked = [];
+            recompute();
+        },
         reviewOpen: (groupId) => reviewTabOpen(groupId),
         reviewClose: (groupId) => reviewTabClose(groupId),
         reviewFileNext: (groupId) => reviewFileStep(groupId, 1),
@@ -10662,9 +10872,26 @@ export function happyAgentWorkspaceStoreCreate(
             const tab = fileTabs.find((candidate) => candidate.id === tabId);
             if (!tab || tab.linked || !writeAllowed(groupWorkRefusalFind(tab.groupId))) return;
             fileTabs = fileTabs.map((candidate) =>
-                candidate.id === tabId && !candidate.saving
-                    ? { ...candidate, draft, preview: false }
-                    : candidate,
+                candidate.id !== tabId || candidate.saving
+                    ? candidate
+                    : draft === fileDocumentText(candidate.document)
+                      ? // Typed back to what the file says: there is nothing to save.
+                        {
+                            ...candidate,
+                            draft: undefined,
+                            draftHash: undefined,
+                            saveError: undefined,
+                            preview: false,
+                        }
+                      : {
+                            ...candidate,
+                            draft,
+                            draftHash:
+                                candidate.draft === undefined
+                                    ? fileDocumentHash(candidate.document)
+                                    : candidate.draftHash,
+                            preview: false,
+                        },
             );
             // Typing in the file moves its lines just as surely as the agent
             // rewriting it does, so notes left on it stop describing where they
@@ -10673,16 +10900,7 @@ export function happyAgentWorkspaceStoreCreate(
             fileCommentsStale(tab.groupId, [tab.path]);
             recompute();
         },
-        fileDraftRevert(tabId) {
-            // Reverting leaves nothing to write back, so the reason the last
-            // write failed is about text that no longer exists.
-            fileTabs = fileTabs.map((tab) =>
-                tab.id === tabId && !tab.saving && tab.draft !== undefined
-                    ? { ...tab, draft: undefined, saveError: undefined }
-                    : tab,
-            );
-            recompute();
-        },
+        fileDraftRevert: (tabId) => fileDraftRevert(tabId),
         async fileDraftSave(tabId) {
             const tab = fileTabs.find((candidate) => candidate.id === tabId);
             if (!tab || tab.saving || tab.draft === undefined) return;
@@ -10691,6 +10909,21 @@ export function happyAgentWorkspaceStoreCreate(
                 : groupWorkRefusalFind(tab.groupId);
             if (refusal) throw new Error(refusal);
             const draft = tab.draft;
+            // The file says this already, as after a save whose answer was lost.
+            if (!fileTabUnsaved(tab)) {
+                fileTabs = fileTabs.map((candidate) =>
+                    candidate.id === tabId
+                        ? {
+                              ...candidate,
+                              draft: undefined,
+                              draftHash: undefined,
+                              saveError: undefined,
+                          }
+                        : candidate,
+                );
+                recompute();
+                return;
+            }
             fileTabs = fileTabs.map((candidate) =>
                 candidate.id === tabId
                     ? { ...candidate, saving: true, saveError: undefined }
@@ -10698,8 +10931,9 @@ export function happyAgentWorkspaceStoreCreate(
             );
             recompute();
             try {
-                const expectedHash =
-                    tab.document.type === "ready" ? (tab.document.value.hash ?? null) : null;
+                // The text the edit was begun from, not whatever was read since:
+                // an agent's change made meanwhile is refused, never written over.
+                const expectedHash = tab.draftHash ?? null;
                 const written = await client.workspaceFileWrite(
                     tab.groupId,
                     tab.path,
@@ -10712,6 +10946,7 @@ export function happyAgentWorkspaceStoreCreate(
                 // a reload answers. That gap was visible: the editor was handed
                 // the old text, replaced what was on screen, and the caret and
                 // scroll the person was holding went with it.
+                if (fileDraftsAside.get(tabId)?.draft === draft) fileDraftsAside.delete(tabId);
                 fileTabs = fileTabs.map((candidate) =>
                     candidate.groupId === tab.groupId && candidate.path === tab.path
                         ? {
@@ -10719,7 +10954,10 @@ export function happyAgentWorkspaceStoreCreate(
                               document: fileDocumentSaved(candidate.document, draft, written.hash),
                               ...(candidate.id === tabId
                                   ? {
-                                        draft: undefined,
+                                        // Reopened while it was saved, it may hold more.
+                                        ...(candidate.draft === draft
+                                            ? { draft: undefined, draftHash: undefined }
+                                            : { draftHash: written.hash }),
                                         saving: false,
                                         saveError: undefined,
                                     }
@@ -11633,10 +11871,10 @@ export function happyAgentWorkspaceStoreCreate(
                             if (openId === conversationId || revealPending?.nonce !== nonce)
                                 finish();
                         };
-                        listeners.add(listener);
+                        openWaiters.add(listener);
                         function finish(): void {
                             clearTimeout(timer);
-                            listeners.delete(listener);
+                            openWaiters.delete(listener);
                             resolve();
                         }
                     });
