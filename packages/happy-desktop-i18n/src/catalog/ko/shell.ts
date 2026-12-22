@@ -47,6 +47,7 @@ export default translation<"ko", typeof en>()({
         noPage: "{host}에서 페이지를 반환하지 않았어요.",
     },
     commandPalette: {
+        switchScope: "전환",
         navigate: "이동",
         noResults: "결과 없음",
         results: "결과",

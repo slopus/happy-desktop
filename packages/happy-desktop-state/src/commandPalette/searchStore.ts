@@ -26,6 +26,7 @@ import {
     type HappyAgentSurfaceTodoId,
 } from "../surfaces/surfaceTypes.js";
 import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
+import type { CommandPaletteScope } from "./commandPaletteStore.js";
 import type { HappyAgentSearchHit, HappyAgentSearchSnapshot } from "./searchTypes.js";
 
 export interface HappyAgentSearchStore {
@@ -35,9 +36,10 @@ export interface HappyAgentSearchStore {
     /**
      * Asks for what the query finds, a moment after the last keystroke. A
      * search still running for an earlier query is cancelled, so its answer
-     * never lands; an empty query asks nothing.
+     * never lands; an empty query asks nothing. A scope other than
+     * everything asks only for its own kinds of thing.
      */
-    queryUpdate(query: string): void;
+    queryUpdate(query: string, scope?: CommandPaletteScope): void;
     [Symbol.dispose](): void;
 }
 
@@ -176,6 +178,20 @@ const V2_TYPES = [
     "automaton",
     "channel",
 ] as const;
+/**
+ * What a `searchV2` search asks for under each narrowed scope, so the answer's
+ * whole budget goes to what the reader is looking for. A `message` is either a
+ * chat's or a channel's; the palette keeps the ones its scope shows.
+ */
+const SCOPE_TYPES: Record<
+    Exclude<CommandPaletteScope, "everything">,
+    readonly (typeof V2_TYPES)[number][]
+> = {
+    channels: ["channel", "message"],
+    people: ["user"],
+    agents: ["agent", "task", "bot", "automaton", "message"],
+    artifacts: ["artifact", "document", "todo", "calendar_event"],
+};
 const searchAnswer = Type.Object({ results: Type.Array(Type.Unknown()), partial: Type.Boolean() });
 
 /** The installed protocol client filters out unknown hits. Extend its validator at the
@@ -183,6 +199,7 @@ const searchAnswer = Type.Object({ results: Type.Array(Type.Unknown()), partial:
 async function search(
     deps: HappyAgentSearchDeps,
     query: string,
+    scope: CommandPaletteScope,
     signal: AbortSignal,
 ): Promise<{
     results: readonly WireHit[];
@@ -192,7 +209,8 @@ async function search(
     const health = deps.sync.health();
     // Only a search that reads the new types itself names them.
     const v2 = deps.spaceRequest !== undefined && happyAgentHealthCapability(health, "searchV2");
-    const body = v2 ? { q: query, limit: LIMIT, types: [...V2_TYPES] } : { q: query, limit: LIMIT };
+    const types = scope === "everything" ? V2_TYPES : SCOPE_TYPES[scope];
+    const body = v2 ? { q: query, limit: LIMIT, types: [...types] } : { q: query, limit: LIMIT };
     if (!deps.spaceRequest || (!v2 && !happyAgentHealthCapability(health, "spaces"))) {
         return deps.client.search(body, { signal });
     }
@@ -469,11 +487,11 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
         request = undefined;
     };
 
-    const ask = (query: string): void => {
+    const ask = (query: string, scope: CommandPaletteScope): void => {
         timer = undefined;
         const own = new AbortController();
         request = own;
-        search(deps, query, own.signal).then(
+        search(deps, query, scope, own.signal).then(
             (response) => {
                 if (own.signal.aborted) return;
                 request = undefined;
@@ -483,6 +501,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                 set({
                     status: "ready",
                     query,
+                    scope,
                     hits: response.results
                         .filter(resultShown)
                         .map((result) => hitProject(result, photos)),
@@ -493,7 +512,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
             () => {
                 if (own.signal.aborted) return;
                 request = undefined;
-                set({ status: "failed", query });
+                set({ status: "failed", query, scope });
             },
         );
     };
@@ -509,17 +528,18 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                 snapshot = OFF;
             };
         },
-        queryUpdate(value) {
+        queryUpdate(value, scope = "everything") {
             if (disposed) return;
             const query = value.trim();
-            if (snapshot.status !== "off" && snapshot.query === query) return;
+            if (snapshot.status !== "off" && snapshot.query === query && snapshot.scope === scope)
+                return;
             cancel();
             if (query === "" || deps.sync.health()?.capabilities?.search !== true) {
                 set(OFF);
                 return;
             }
-            set({ status: "searching", query });
-            timer = setTimeout(() => ask(query), DEBOUNCE_MS);
+            set({ status: "searching", query, scope });
+            timer = setTimeout(() => ask(query, scope), DEBOUNCE_MS);
         },
         [Symbol.dispose]() {
             disposed = true;

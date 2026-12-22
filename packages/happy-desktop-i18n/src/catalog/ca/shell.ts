@@ -47,6 +47,7 @@ export default translation<"ca", typeof en>()({
         noPage: "{host} no ha retornat cap pàgina.",
     },
     commandPalette: {
+        switchScope: "Canvia",
         navigate: "Navega",
         noResults: "No hi ha resultats",
         results: "Resultats",

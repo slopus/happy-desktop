@@ -1,5 +1,6 @@
 import { formatDate, t } from "happy-desktop-i18n";
 import {
+    COMMAND_PALETTE_SCOPES,
     happyAgentFormsPending,
     type ConversationAttachment,
     type ConversationMediaItem,
@@ -589,6 +590,7 @@ import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
     commandPaletteIndexMove,
     commandPaletteResults,
+    commandPaletteScopeLabel,
     commandPaletteRowAt,
     type CommandPaletteCommand,
     type CommandPaletteContext,
@@ -9664,7 +9666,9 @@ function HappyAgentCommandPalette(
         artifactTitles,
         ...(props.messaging ? { messaging: props.messaging } : {}),
         // An answer to another query is no answer to this one.
-        ...(search.status === "ready" && search.query === palette.query.trim()
+        ...(search.status === "ready" &&
+        search.query === palette.query.trim() &&
+        search.scope === palette.scope
             ? { remote: search.hits, remoteOpenable: search.openable }
             : {}),
         ...(props.messageReveal ? { messageReveal: true } : {}),
@@ -9701,6 +9705,7 @@ function HappyAgentCommandPalette(
               }
             : {}),
         query: palette.query,
+        scope: palette.scope,
         scrollbarVisibility: appearance.scrollbarVisibility,
         themeMode: appearance.mode,
         themeModes: props.appearance.supportedModes,
@@ -9764,8 +9769,23 @@ function HappyAgentCommandPalette(
                 onClose={() => props.store.paletteClose()}
                 onQueryChange={(value) => {
                     props.store.queryUpdate(value);
-                    searchStore.queryUpdate(value);
+                    searchStore.queryUpdate(value, palette.scope);
                     highlightIntent();
+                }}
+                scopes={{
+                    label: t().app.palette.scopes,
+                    options: COMMAND_PALETTE_SCOPES.map((scope) => ({
+                        value: scope,
+                        label: commandPaletteScopeLabel(scope),
+                    })),
+                    value: palette.scope,
+                    onChange: (value) => {
+                        const scope = COMMAND_PALETTE_SCOPES.find((each) => each === value);
+                        if (scope === undefined) return;
+                        props.store.scopeUpdate(scope);
+                        searchStore.queryUpdate(palette.query, scope);
+                        highlightIntent();
+                    },
                 }}
                 onSelectionCommit={() => rowCommit(palette.activeIndex)}
                 onNumberCommit={(number) => {

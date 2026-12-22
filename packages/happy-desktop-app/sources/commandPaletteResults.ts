@@ -15,6 +15,7 @@ import type {
     HappyAgentWorktreeGroup,
     HappyAgentLinkOpenPlacement,
     HappyAgentSearchHit,
+    CommandPaletteScope,
     ScrollbarVisibility,
     ThemeMode,
 } from "happy-desktop-state";
@@ -376,6 +377,8 @@ export interface CommandPaletteSurfaceSources {
 
 export interface CommandPaletteInput extends CommandPaletteContext {
     readonly query: string;
+    /** One kind of thing the reader narrowed the search to; absent or everything, all of them. */
+    readonly scope?: CommandPaletteScope;
     /**
      * What the Happy Agent's search found for this same query, once it
      * has answered. Absent, the palette's own answer stands alone.
@@ -2191,6 +2194,7 @@ function remoteSections(
     input: CommandPaletteInput,
     offers: readonly WorkOffer[],
     shown: ReadonlySet<string>,
+    limit: number = SECTION_LIMIT,
 ): { readonly more: CommandPaletteCommandRow[]; readonly mentions: CommandPaletteCommandRow[] } {
     const more: CommandPaletteCommandRow[] = [];
     const mentions: CommandPaletteCommandRow[] = [];
@@ -2262,7 +2266,7 @@ function remoteSections(
     // Names first, so a chat found both by its title and by its messages is
     // the one row its title found.
     for (const hit of hits) {
-        if (more.length === SECTION_LIMIT) break;
+        if (more.length === limit) break;
         if (hit.type === "message" || contentHit(hit)) continue;
         if (workHit(hit)) {
             const offer = workOf(hit);
@@ -2289,7 +2293,7 @@ function remoteSections(
         more.push(found.row);
     }
     for (const hit of hits) {
-        if (mentions.length === SECTION_LIMIT) break;
+        if (mentions.length === limit) break;
         if (hit.type === "message") {
             const offer = workOf(hit);
             if (offer === undefined) {
@@ -2355,6 +2359,11 @@ function remoteSections(
  */
 export function commandPaletteResults(input: CommandPaletteInput): CommandPaletteResults {
     const query = input.query.trim().toLowerCase();
+    const scope = input.scope ?? "everything";
+    if (scope !== "everything") {
+        const sections = scopedSections(input, scope);
+        return numberedResults(query.length === 0 ? sections : visitTimesShown(sections, input));
+    }
     const sections: CommandPaletteSection[] = [];
     if (query.length === 0) {
         for (const section of commandPaletteSuggestionSections(input))
@@ -2431,6 +2440,190 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
             });
     }
     return numberedResults(query.length === 0 ? sections : visitTimesShown(sections, input));
+}
+
+/** How many rows a narrowed scope lists, before what the Happy Agent adds. */
+const SCOPE_LIMIT = 50;
+
+/** The words a scope is called by, on its tab and over its rows. */
+export function commandPaletteScopeLabel(scope: CommandPaletteScope): string {
+    const words = t().app.palette;
+    switch (scope) {
+        case "everything":
+            return words.scopeEverything;
+        case "channels":
+            return words.scopeChannels;
+        case "people":
+            return words.scopePeople;
+        case "agents":
+            return words.scopeAgents;
+        case "artifacts":
+            return words.scopeArtifacts;
+    }
+}
+
+/** The narrowed scope a row belongs to, by what it opens; undefined for one only everything shows. */
+function rowScope(row: CommandPaletteRow): CommandPaletteScope | undefined {
+    if (row.kind !== "command") return undefined;
+    switch (row.command.kind) {
+        case "messagingChannelOpen":
+            return "channels";
+        case "userProfileOpen":
+            return "people";
+        // Only a conversation is opened by its link, so one is an agent too.
+        case "chatOpen":
+        case "hiddenBotOpen":
+        case "botOpen":
+        case "automatonOpen":
+        case "happyLinkOpen":
+            return "agents";
+        case "artifactOpen":
+            return "artifacts";
+        default:
+            return undefined;
+    }
+}
+
+/** The narrowed scope a Happy Agent hit belongs to; undefined for one only everything shows. */
+function hitScope(hit: HappyAgentSearchHit): CommandPaletteScope | undefined {
+    switch (hit.type) {
+        case "channel":
+        case "channel_message":
+            return "channels";
+        case "user":
+            return "people";
+        case "agent":
+        case "message":
+        case "task":
+        case "bot":
+        case "automaton":
+            return "agents";
+        case "artifact":
+        case "document":
+        case "todo":
+        case "calendar_event":
+            return "artifacts";
+        default:
+            return undefined;
+    }
+}
+
+/**
+ * The people this window knows, from the team its messaging reads, for the
+ * People scope. A person opens their profile, which only Happy Cloud has.
+ */
+function peopleRows(input: CommandPaletteInput): Ranked[] {
+    const messaging = input.messaging;
+    if (!input.happyCloud || messaging?.status !== "ready") return [];
+    const query = input.query.trim().toLowerCase();
+    const rows: Ranked[] = [];
+    for (const person of messaging.people.values()) {
+        const rank = rowRank(query, person.name);
+        if (rank === undefined) continue;
+        const key = `user:${person.id}`;
+        rows.push({
+            rank,
+            key,
+            updatedAt: 0,
+            row: {
+                kind: "command",
+                id: key,
+                title: person.name,
+                meta: t().app.palette.person,
+                glyph: {
+                    kind: "avatar",
+                    initials: initialsOf(person.name),
+                    ...(person.imageUrl
+                        ? { imageUrl: person.imageUrl }
+                        : { placeholderSeed: person.id }),
+                },
+                command: {
+                    kind: "userProfileOpen",
+                    happyAgentId: input.happyAgentId,
+                    userId: person.id,
+                },
+            },
+        });
+    }
+    return rows;
+}
+
+/**
+ * What one narrowed scope finds, in one list under its own name: everything
+ * of that kind this window holds, best match first, then what is over, then
+ * whatever the Happy Agent adds. An empty query matches all of it, so a scope
+ * opened before typing lists what it holds, most recently visited first.
+ */
+function scopedSections(
+    input: CommandPaletteInput,
+    scope: Exclude<CommandPaletteScope, "everything">,
+): CommandPaletteSection[] {
+    const query = input.query.trim().toLowerCase();
+    const offers = workOffers(input);
+    const workRank = (offer: WorkOffer) => rowRank(query, offer.row.title, ...offer.keywords);
+    const inScope = (entry: Ranked) => rowScope(entry.row) === scope;
+    const found = [
+        ...workRanked(
+            offers.filter((offer) => offer.tier < 2),
+            input,
+            workRank,
+            Infinity,
+        ),
+        ...artifactRows(input),
+        ...automatonAndSpaceRows(input),
+        ...messagingRows(input),
+        ...peopleRows(input),
+    ]
+        .filter(inScope)
+        .sort(
+            (left, right) =>
+                left.rank - right.rank ||
+                (left.tier ?? 0) - (right.tier ?? 0) ||
+                (left.visit ?? Infinity) - (right.visit ?? Infinity) ||
+                right.updatedAt - left.updatedAt,
+        )
+        .slice(0, SCOPE_LIMIT);
+    const archived = workRanked(
+        offers.filter((offer) => offer.tier === 2),
+        input,
+        workRank,
+        SCOPE_LIMIT,
+    ).filter(inScope);
+    const sections: CommandPaletteSection[] = [];
+    if (found.length > 0)
+        sections.push({
+            id: "results",
+            label: commandPaletteScopeLabel(scope),
+            rows: found.map((entry) => entry.row),
+        });
+    if (query.length > 0 && archived.length > 0)
+        sections.push({
+            id: "archived",
+            label: t().app.palette.archived,
+            rows: archived.map((entry) => entry.row),
+        });
+    if (query.length === 0) return sections;
+    const shown = new Set(
+        [...found, ...archived].flatMap((entry) => (entry.key === undefined ? [] : [entry.key])),
+    );
+    const remote = remoteSections(
+        {
+            ...input,
+            ...(input.remote
+                ? { remote: input.remote.filter((hit) => hitScope(hit) === scope) }
+                : {}),
+        },
+        offers,
+        shown,
+        SCOPE_LIMIT,
+    );
+    const more = remote.more.filter((row) => rowScope(row) === scope);
+    const mentions = remote.mentions.filter((row) => rowScope(row) === scope);
+    if (more.length > 0)
+        sections.push({ id: "more", label: t().app.palette.moreResults, rows: more });
+    if (mentions.length > 0)
+        sections.push({ id: "mentions", label: t().app.palette.mentions, rows: mentions });
+    return sections;
 }
 
 /**

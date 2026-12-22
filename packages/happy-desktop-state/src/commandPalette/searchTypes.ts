@@ -22,6 +22,7 @@ import type {
     HappyMessagingMessageId,
 } from "../messaging/messagingTypes.js";
 import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
+import type { CommandPaletteScope } from "./commandPaletteStore.js";
 
 interface HappyAgentSearchHitFields {
     /** `<type>:<id>`, the same key a local row for the same thing carries. */
@@ -233,11 +234,17 @@ export type HappyAgentSearchHit =
 export type HappyAgentSearchSnapshot =
     /** Nothing asked, or a Happy Agent without search: the window's own answer stands alone. */
     | { readonly status: "off" }
-    | { readonly status: "searching"; readonly query: string }
+    | {
+          readonly status: "searching";
+          readonly query: string;
+          readonly scope: CommandPaletteScope;
+      }
     | {
           readonly status: "ready";
           /** The trimmed query these hits answer; a palette showing another query shows none of them. */
           readonly query: string;
+          /** The scope these hits answer; a narrowed one asked only for its own kinds. */
+          readonly scope: CommandPaletteScope;
           readonly hits: readonly HappyAgentSearchHit[];
           /** Some of what it searches missed its time budget, so more may exist. */
           readonly partial: boolean;
@@ -248,4 +255,8 @@ export type HappyAgentSearchSnapshot =
           readonly openable: boolean;
       }
     /** The Happy Agent could not answer; the window's own answer stands alone. */
-    | { readonly status: "failed"; readonly query: string };
+    | {
+          readonly status: "failed";
+          readonly query: string;
+          readonly scope: CommandPaletteScope;
+      };

@@ -47,6 +47,7 @@ export default translation<"ru", typeof en>()({
         noPage: "Хост {host} не вернул страницу.",
     },
     commandPalette: {
+        switchScope: "Переключить",
         navigate: "Перейти",
         noResults: "Ничего не найдено",
         results: "Результаты",

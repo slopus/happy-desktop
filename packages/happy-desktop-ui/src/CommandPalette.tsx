@@ -23,6 +23,11 @@ const PALETTE_SHORTCUT = commandShortcut("k");
 const NUMBER_SHORTCUTS = Array.from({ length: 9 }, (_, index) =>
     commandShortcut(String(index + 1)),
 );
+/** One kind of thing the palette can narrow its search to. */
+export type CommandPaletteScopeOption = {
+    readonly value: string;
+    readonly label: string;
+};
 export type CommandPaletteProps = {
     /** The current query text; the palette input is a controlled reflection of it. */
     query: string;
@@ -45,6 +50,18 @@ export type CommandPaletteProps = {
      * navigation, even when no row wears that number.
      */
     onNumberCommit?: (number: number) => void;
+    /**
+     * The kinds of thing the search can be narrowed to, as a row of tabs under
+     * the field; the first is everything. Tab and Shift-Tab in the field move
+     * between them, and choosing one never takes focus from the field.
+     */
+    scopes?: {
+        readonly options: readonly CommandPaletteScopeOption[];
+        readonly value: string;
+        readonly onChange: (value: string) => void;
+        /** What the row of tabs chooses between, for anyone who cannot see it. */
+        readonly label: string;
+    };
     /** Result/command body rendered under the input row. */
     children: ReactNode;
     placeholder?: string;
@@ -86,6 +103,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         "onSelectionMove",
         "onSelectionCommit",
         "onNumberCommit",
+        "scopes",
         "children",
         "placeholder",
         "title",
@@ -144,6 +162,17 @@ export function CommandPalette(props: CommandPaletteProps) {
     // `isComposing` is not yet set on the keydown that starts a composition.
     const isComposing = (event: ReactKeyboardEvent) =>
         composingRef.current || event.nativeEvent.isComposing || event.keyCode === 229;
+    /** The scope one step along from the current one, wrapping at either end. */
+    const scopeStep = (direction: 1 | -1) => {
+        const scopes = local.scopes;
+        if (!scopes || scopes.options.length === 0) return;
+        const at = scopes.options.findIndex((option) => option.value === scopes.value);
+        const next =
+            scopes.options[
+                (Math.max(at, 0) + direction + scopes.options.length) % scopes.options.length
+            ]!;
+        scopes.onChange(next.value);
+    };
     return (
         <div
             {...rest}
@@ -232,6 +261,13 @@ export function CommandPalette(props: CommandPaletteProps) {
                         // focus, and Escape keeps the card-level path above.
                         if (isComposing(event) || event.metaKey || event.ctrlKey || event.altKey)
                             return;
+                        // Tab moves between scopes rather than out of the
+                        // card, which is a dialog with nowhere else to go.
+                        if (event.key === "Tab" && local.scopes) {
+                            event.preventDefault();
+                            scopeStep(event.shiftKey ? -1 : 1);
+                            return;
+                        }
                         if (event.key === "ArrowDown" && local.onSelectionMove) {
                             // Without this the caret jumps to the end of the query.
                             event.preventDefault();
@@ -254,6 +290,37 @@ export function CommandPalette(props: CommandPaletteProps) {
                     value={local.query}
                 />
             </div>
+            {local.scopes ? (
+                <div
+                    aria-label={local.scopes.label}
+                    className="happy-command-palette__scopes"
+                    data-happy-desktop-ui="command-palette-scopes"
+                    role="tablist"
+                >
+                    {local.scopes.options.map((option) => {
+                        const active = option.value === local.scopes?.value;
+                        return (
+                            <button
+                                aria-selected={active}
+                                className="happy-command-palette__scope"
+                                data-active={active ? "" : undefined}
+                                data-happy-desktop-ui="command-palette-scope"
+                                data-value={option.value}
+                                key={option.value}
+                                onClick={() => local.scopes?.onChange(option.value)}
+                                // The field keeps focus, so typing goes on
+                                // where it was after a scope is chosen.
+                                onMouseDown={(event) => event.preventDefault()}
+                                role="tab"
+                                tabIndex={-1}
+                                type="button"
+                            >
+                                {option.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            ) : null}
             <ScrollArea
                 className="happy-command-palette__body"
                 data-happy-desktop-ui="command-palette-body"
@@ -291,6 +358,19 @@ export function CommandPalette(props: CommandPaletteProps) {
                         </span>
                         <span className="happy-command-palette__hint-label">
                             {t().shell.commandPalette.navigate}
+                        </span>
+                    </span>
+                ) : null}
+                {local.scopes ? (
+                    <span
+                        className="happy-command-palette__hint"
+                        data-happy-desktop-ui="command-palette-hint"
+                    >
+                        <span className="happy-command-palette__hint-keys">
+                            <KeyCap decorative keys="TAB" />
+                        </span>
+                        <span className="happy-command-palette__hint-label">
+                            {t().shell.commandPalette.switchScope}
                         </span>
                     </span>
                 ) : null}

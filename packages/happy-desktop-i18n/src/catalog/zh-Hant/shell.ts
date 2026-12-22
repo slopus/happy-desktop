@@ -47,6 +47,7 @@ export default translation<"zh-Hant", typeof en>()({
         noPage: "{host} 沒有傳回頁面。",
     },
     commandPalette: {
+        switchScope: "切換",
         navigate: "瀏覽",
         noResults: "沒有結果",
         results: "結果",

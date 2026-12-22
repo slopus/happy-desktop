@@ -47,6 +47,7 @@ export default translation<"es", typeof en>()({
         noPage: "{host} no devolvió ninguna página.",
     },
     commandPalette: {
+        switchScope: "Cambiar",
         navigate: "Navegar",
         noResults: "Sin resultados",
         results: "Resultados",

@@ -1000,7 +1000,11 @@ export {
     type DefaultAgentFormProps,
     DEFAULT_AGENT_LUCKY_LABEL,
 } from "./DefaultAgentForm";
-export { CommandPalette, type CommandPaletteProps } from "./CommandPalette";
+export {
+    CommandPalette,
+    type CommandPaletteProps,
+    type CommandPaletteScopeOption,
+} from "./CommandPalette";
 export {
     CommandPaletteResults,
     commandPaletteResultsRows,

@@ -396,7 +396,23 @@ const WINDOW_SECTIONS: SidebarSection[] = [
 
 function noop() {}
 
-function PaletteFrame(props: { children: ReactNode; query: string }) {
+/** What the People scope finds for “maya”: only the people, under the scope's own name. */
+const peopleOnly: CommandPaletteResultsSection[] = person.map((section) => ({
+    ...section,
+    caption: "People",
+    rows: section.rows.filter((row) => row.kind === "command" && row.meta === "Person"),
+}));
+
+/** The kinds of thing the app's palette narrows its search to. */
+const SCOPES = [
+    { value: "everything", label: "Everything" },
+    { value: "channels", label: "Channels" },
+    { value: "people", label: "People" },
+    { value: "agents", label: "Agents" },
+    { value: "artifacts", label: "Artifacts" },
+] as const;
+
+function PaletteFrame(props: { children: ReactNode; query: string; scope?: string }) {
     return (
         <CommandPalette
             autoFocus={false}
@@ -406,6 +422,16 @@ function PaletteFrame(props: { children: ReactNode; query: string }) {
             onSelectionMove={noop}
             placeholder={PLACEHOLDER}
             query={props.query}
+            {...(props.scope === undefined
+                ? {}
+                : {
+                      scopes: {
+                          label: "Search in",
+                          options: SCOPES,
+                          value: props.scope,
+                          onChange: noop,
+                      },
+                  })}
         >
             {props.children}
         </CommandPalette>
@@ -439,6 +465,8 @@ function PaletteWindow(props: {
     children?: ReactNode;
     mode: "light" | "dark";
     query?: string;
+    /** The scope tab chosen, which draws the row of scopes under the field. */
+    scope?: string;
     trafficLights?: boolean;
 }) {
     return (
@@ -452,7 +480,12 @@ function PaletteWindow(props: {
                         placement="top"
                         style={{ position: "absolute" }}
                     >
-                        <PaletteFrame query={props.query ?? ""}>{props.children}</PaletteFrame>
+                        <PaletteFrame
+                            query={props.query ?? ""}
+                            {...(props.scope === undefined ? {} : { scope: props.scope })}
+                        >
+                            {props.children}
+                        </PaletteFrame>
                     </ModalOverlay>
                 ) : null}
             </div>
@@ -531,6 +564,7 @@ function LivePaletteWindow(props: { mode: "light" | "dark" }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [active, setActive] = useState(0);
+    const [scope, setScope] = useState<string>("everything");
     const sections = mixedMatching(query);
     const count = sections.reduce((sum, section) => sum + section.rows.length, 0);
     return (
@@ -565,6 +599,15 @@ function LivePaletteWindow(props: { mode: "light" | "dark" }) {
                             }
                             placeholder={PLACEHOLDER}
                             query={query}
+                            scopes={{
+                                label: "Search in",
+                                options: SCOPES,
+                                value: scope,
+                                onChange: (value) => {
+                                    setScope(value);
+                                    setActive(0);
+                                },
+                            }}
                         >
                             <CommandPaletteResults
                                 activeIndex={active}
@@ -744,6 +787,30 @@ export function CommandPalettePage() {
             >
                 <PaletteWindow mode="light" query="maya">
                     <CommandPaletteResults activeIndex={0} sections={person} />
+                </PaletteWindow>
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="Narrowed to one kind of thing: a row of scopes under the field, the chosen one filled; Tab and Shift-Tab in the field move between them, and the footer says so."
+                label="Window, narrowed to people, light"
+                number="W-17"
+                screen="17-scope-light-1100x760"
+                window={{ width: 1100, height: 760 }}
+            >
+                <PaletteWindow mode="light" query="maya" scope="people">
+                    <CommandPaletteResults activeIndex={0} sections={peopleOnly} />
+                </PaletteWindow>
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="The same, dark."
+                label="Window, narrowed to people, dark"
+                number="W-18"
+                screen="18-scope-dark-1100x760"
+                window={{ width: 1100, height: 760 }}
+            >
+                <PaletteWindow mode="dark" query="maya" scope="people">
+                    <CommandPaletteResults activeIndex={0} sections={peopleOnly} />
                 </PaletteWindow>
             </FullScreenSpecimen>
 

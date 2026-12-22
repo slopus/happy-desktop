@@ -47,6 +47,7 @@ export default translation<"zh-Hans", typeof en>()({
         noPage: "{host} 未返回页面。",
     },
     commandPalette: {
+        switchScope: "切换",
         navigate: "导航",
         noResults: "无结果",
         results: "结果",

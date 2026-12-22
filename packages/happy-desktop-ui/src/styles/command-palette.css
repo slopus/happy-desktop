@@ -110,6 +110,49 @@
     opacity: 1;
 }
 
+/* ---- Scopes ----------------------------------------------------------- */
+
+/* The kinds of thing the search narrows to, as a row of tabs under the
+   field's hairline. The first tab's words start on the rows' 20px lead: the
+   row's 8px inset plus the tab's own 12px padding. */
+.happy-command-palette__scopes {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 8px 0;
+    overflow: hidden;
+}
+
+.happy-command-palette__scope {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 28px;
+    margin: 0;
+    padding: 0 12px;
+    background: transparent;
+    border: none;
+    border-radius: var(--happy-radius-sm);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    font-synthesis: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.happy-command-palette__scope:hover {
+    color: var(--text);
+}
+
+.happy-command-palette__scope[data-active] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
 /* ---- Body ------------------------------------------------------------- */
 
 /* Scrollport: edge-to-edge, no padding of its own. It takes its list's height

@@ -50,6 +50,7 @@ export default source({
         noPage: "{host} did not return a page.",
     },
     commandPalette: {
+        switchScope: "Switch",
         navigate: "Navigate",
         noResults: "No results",
         results: "Results",

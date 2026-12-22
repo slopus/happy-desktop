@@ -47,6 +47,7 @@ export default translation<"ja", typeof en>()({
         noPage: "{host}からページが返されませんでした。",
     },
     commandPalette: {
+        switchScope: "切り替え",
         navigate: "移動",
         noResults: "結果なし",
         results: "結果",

@@ -1,4 +1,19 @@
 /**
+ * What the palette searches: everything, or one kind of thing. A scope narrows
+ * both what this window offers and what the Happy Agent is asked for.
+ */
+export type CommandPaletteScope = "everything" | "channels" | "people" | "agents" | "artifacts";
+
+/** Every scope, in the order the palette offers them. */
+export const COMMAND_PALETTE_SCOPES: readonly CommandPaletteScope[] = [
+    "everything",
+    "channels",
+    "people",
+    "agents",
+    "artifacts",
+];
+
+/**
  * Whether the command palette is showing, what has been typed into it, and
  * which of the offered rows Enter would run.
  *
@@ -23,6 +38,8 @@ export interface CommandPaletteSnapshot {
      * always starts empty.
      */
     readonly query: string;
+    /** What the query searches; opening always starts on everything. */
+    readonly scope: CommandPaletteScope;
 }
 
 export interface CommandPaletteStore {
@@ -36,10 +53,17 @@ export interface CommandPaletteStore {
     queryUpdate(value: string): void;
     /** Moves the highlight to a position the owner has already clamped into its list. */
     activeIndexUpdate(value: number): void;
+    /** Narrows the search to one kind of thing; a new scope is a new list, highlighted at its top. */
+    scopeUpdate(value: CommandPaletteScope): void;
 }
 
-const CLOSED: CommandPaletteSnapshot = { activeIndex: 0, open: false, query: "" };
-const OPENED: CommandPaletteSnapshot = { activeIndex: 0, open: true, query: "" };
+const CLOSED: CommandPaletteSnapshot = {
+    activeIndex: 0,
+    open: false,
+    query: "",
+    scope: "everything",
+};
+const OPENED: CommandPaletteSnapshot = { ...CLOSED, open: true };
 
 /**
  * Creates the window-lifetime command palette store.
@@ -80,11 +104,15 @@ export function commandPaletteStoreCreate(): CommandPaletteStore {
             // A closed palette has no query to change, so a keystroke arriving
             // from a card being taken down cannot bring one back.
             if (!snapshot.open || snapshot.query === value) return;
-            publish({ activeIndex: 0, open: true, query: value });
+            publish({ ...snapshot, activeIndex: 0, query: value });
         },
         activeIndexUpdate(value) {
             if (!snapshot.open || snapshot.activeIndex === value) return;
             publish({ ...snapshot, activeIndex: value });
+        },
+        scopeUpdate(value) {
+            if (!snapshot.open || snapshot.scope === value) return;
+            publish({ ...snapshot, activeIndex: 0, scope: value });
         },
     };
 }
@@ -102,4 +130,5 @@ export const commandPaletteStoreNoop: CommandPaletteStore = {
     paletteToggle: () => {},
     queryUpdate: () => {},
     activeIndexUpdate: () => {},
+    scopeUpdate: () => {},
 };
