@@ -159,7 +159,7 @@ function cardOf(link: HappyLink, href: string, references: MessageReferences): C
     const kindWord = (kind: CardKind) => words.kind({ kind });
     const within = (reference: HappyReference): string | undefined => {
         const view = references.view(reference);
-        return view.type === "text" || view.type === "link" && view.reading === true
+        return view.type === "text" || (view.type === "link" && view.reading === true)
             ? undefined
             : words.within({ name: view.type === "person" ? view.name : view.label });
     };
@@ -183,11 +183,8 @@ function cardOf(link: HappyLink, href: string, references: MessageReferences): C
                     glyph: "users",
                     open: () => references.open(reference),
                 };
-            return referenceCard(
-                view,
-                kindWord(kind),
-                KIND_GLYPHS[reference.kind],
-                () => references.open(reference),
+            return referenceCard(view, kindWord(kind), KIND_GLYPHS[reference.kind], () =>
+                references.open(reference),
             );
         }
         case "space":

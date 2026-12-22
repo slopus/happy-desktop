@@ -245,7 +245,12 @@ export function messagingMenuItems(
     return [
         ...(shareOffered
             ? ([
-                  { kind: "item", id: MESSAGING_MENU_SHARE, label: t().app.sidebar.share, icon: "users" },
+                  {
+                      kind: "item",
+                      id: MESSAGING_MENU_SHARE,
+                      label: t().app.sidebar.share,
+                      icon: "users",
+                  },
                   { kind: "separator" },
               ] satisfies MenuItem[])
             : []),

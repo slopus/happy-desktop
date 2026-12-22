@@ -154,7 +154,8 @@ export function HappyAgentShareDialog(props: HappyAgentShareDialogProps) {
                                 </Banner>
                             ) : null}
                             <p className="happy-messaging-form__note">
-                                {props.item && (props.kind === "space" || props.kind === "automaton")
+                                {props.item &&
+                                (props.kind === "space" || props.kind === "automaton")
                                     ? words.note({ kind: props.kind })
                                     : words.sendNote}
                             </p>

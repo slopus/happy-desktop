@@ -522,7 +522,8 @@ export default translation<"ja", typeof en>()({
         notePlaceholder: "メモを追加（任意）",
         linkLabel: "リンク",
         copyOnly: "リンクをコピーして共有します。開くには、このサーバーでのアクセス権が必要です。",
-        sendNote: "ここにいる人に送ることもできます。それぞれにあなたからのダイレクトメッセージで届きます。",
+        sendNote:
+            "ここにいる人に送ることもできます。それぞれにあなたからのダイレクトメッセージで届きます。",
         sentTo: "{names}に送信しました。",
         sentToOpen: "{names}に送信しました。すぐに開けます。",
         notSentTo: "{names}に送信できませんでした。",

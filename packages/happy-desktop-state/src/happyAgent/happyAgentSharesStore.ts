@@ -218,7 +218,13 @@ export function happyAgentSharesStoreCreate(deps: {
         text: string,
         signal: AbortSignal,
     ): Promise<void> => {
-        const answer = await attempt(request, "POST", "v0/messaging/dms", { userIds: [userId] }, signal);
+        const answer = await attempt(
+            request,
+            "POST",
+            "v0/messaging/dms",
+            { userIds: [userId] },
+            signal,
+        );
         const channelId = messagingJoinedRead(answer, deps.endpoint)?.channel.id;
         if (channelId === undefined) throw new UserError(t().desktop.messaging.noChannel);
         await attempt(
@@ -282,9 +288,7 @@ export function happyAgentSharesStoreCreate(deps: {
         const current = snapshot.dialog;
         if (current?.target !== dialog.target) return;
         const sentTo = outcomes.filter((outcome) => outcome.sent).map((outcome) => outcome.userId);
-        const failed = outcomes
-            .filter((outcome) => !outcome.sent)
-            .map((outcome) => outcome.userId);
+        const failed = outcomes.filter((outcome) => !outcome.sent).map((outcome) => outcome.userId);
         const firstError = outcomes.find((outcome) => !outcome.sent)?.error;
         if (sentTo.length === 0 && item === undefined) {
             set({ ...current, phase: "editing", error: refusalError(firstError) });

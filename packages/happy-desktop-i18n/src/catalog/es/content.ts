@@ -562,7 +562,8 @@ export default translation<"es", typeof en>()({
         noteLabel: "Nota",
         notePlaceholder: "Añadir una nota (opcional)",
         linkLabel: "Enlace",
-        copyOnly: "Copia el enlace para compartirlo. Quien lo abra necesita acceso en este servidor.",
+        copyOnly:
+            "Copia el enlace para compartirlo. Quien lo abra necesita acceso en este servidor.",
         sendNote: "O envíalo a personas de aquí. Cada una lo recibe en un mensaje directo tuyo.",
         sentTo: "Enviado a {names}.",
         sentToOpen: "Enviado a {names}. Ya pueden abrirlo.",

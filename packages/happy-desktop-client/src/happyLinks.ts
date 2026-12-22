@@ -192,8 +192,12 @@ const HAPPY_FILE_URL = new RegExp(
 );
 const SETTINGS_URL = /^happy:\/\/settings\/([a-z][a-z/-]*)$/;
 const SPACE_URL = new RegExp(`^happy://spaces/(${ID_PATTERN})$`);
-const MESSAGE_URL = new RegExp(`^happy://(agents|channels)/(${ID_PATTERN})/messages/(${ID_PATTERN})$`);
-const VAULT_FILE_URL = new RegExp(`^happy://surfaces/(${ID_PATTERN})/files/(${ENCODED_PATH_PATTERN})$`);
+const MESSAGE_URL = new RegExp(
+    `^happy://(agents|channels)/(${ID_PATTERN})/messages/(${ID_PATTERN})$`,
+);
+const VAULT_FILE_URL = new RegExp(
+    `^happy://surfaces/(${ID_PATTERN})/files/(${ENCODED_PATH_PATTERN})$`,
+);
 const HAPPY_URL = /^happy(?:-file)?:/i;
 /** An instance link: an installation's health `instanceId` in front of a `happy://` URL. */
 const INSTANCE_URL = /^happy:\/\/([a-z][a-z0-9]{23})\/(.*)$/su;
@@ -303,7 +307,8 @@ function formatInstanceFreeUrl(link: HappyLink): string {
         case "settings":
             return formatHappySettingsUrl(link.page);
         case "space":
-            if (!Value.Check(idSchema, link.spaceId)) throw new TypeError("The Space ID is invalid.");
+            if (!Value.Check(idSchema, link.spaceId))
+                throw new TypeError("The Space ID is invalid.");
             return `happy://spaces/${link.spaceId}`;
         case "message":
             return formatHappyMessageUrl(link.message);
@@ -334,7 +339,8 @@ export function formatHappyVaultFileUrl(file: HappyVaultFileLink): string {
         throw new TypeError("The Happy vault file link is invalid.");
     }
     const url = `happy://surfaces/${file.surfaceId}/files/${path}`;
-    if (url.length > MAX_HAPPY_URL_LENGTH) throw new TypeError("The Happy vault file link is too long.");
+    if (url.length > MAX_HAPPY_URL_LENGTH)
+        throw new TypeError("The Happy vault file link is too long.");
     return url;
 }
 
