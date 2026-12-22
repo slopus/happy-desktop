@@ -2449,7 +2449,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                       : props.daemonElsewhere
                                         ? (host?.label ?? "Happy Agent")
                                         : t().app.settings.thisComputer,
-                                  ...(props.daemon
+                                  // The channel picks the native app's own updates and
+                                  // any Happy Agent it manages, whichever server is
+                                  // open, so it shows wherever the native app does.
+                                  ...(props.appVersions?.native || props.daemon
                                       ? {
                                             previewUpdatesEnabled: settings.previewUpdatesEnabled,
                                             onPreviewUpdatesChange:
