@@ -2513,6 +2513,32 @@ export function commandPaletteIndexMove(
     return (clamped + direction + length) % length;
 }
 
+/** What names each row, in the flat order; one thing can be offered in two sections. */
+export function commandPaletteRowKeys(results: CommandPaletteResults): readonly string[] {
+    return results.sections.flatMap((section) =>
+        section.rows.map((row) => `${section.id}/${row.id}`),
+    );
+}
+
+/** A row the highlight was on, and the place it had. */
+export interface CommandPaletteHighlight {
+    readonly key: string;
+    readonly index: number;
+}
+
+/**
+ * Where the highlighted row stands now. One that left the list gives its place
+ * to the row there; with nothing highlighted yet it is the top one.
+ */
+export function commandPaletteHighlightIndex(
+    keys: readonly string[],
+    highlight: CommandPaletteHighlight | undefined,
+): number {
+    if (highlight === undefined) return 0;
+    const index = keys.indexOf(highlight.key);
+    return index >= 0 ? index : Math.max(0, Math.min(highlight.index, keys.length - 1));
+}
+
 /**
  * The row a highlight names. The index is clamped rather than trusted, because
  * the list narrows under it as the query is typed.

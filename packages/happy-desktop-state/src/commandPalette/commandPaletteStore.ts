@@ -8,14 +8,16 @@
  * already reads, recomputed as those change, so keeping a copy of them here
  * would be a second, staler answer to a question another store already owns.
  *
- * The highlight is an index rather than a row id because the offered list
- * narrows as the query is typed. The owner of the list is the only party that
- * knows how long it currently is, so it clamps or wraps before recording a
- * move here.
+ * The highlight is a row's key rather than its place, because the offered rows
+ * move while they are on screen: a chat that was just written in, or an update
+ * that became ready, takes the top. Enter runs the row the reader is looking
+ * at, wherever it now stands.
  */
 export interface CommandPaletteSnapshot {
-    /** Which row Enter would run, as an index into the owner's flat list. */
-    readonly activeIndex: number;
+    /** The row the reader moved to, by the key its owner gives it; none until they move. */
+    readonly activeKey?: string;
+    /** Counts the lists shown: each opening, and each query, starts a new one. */
+    readonly list: number;
     readonly open: boolean;
     /**
      * What was typed. Closing keeps the last query, so a palette still leaving
@@ -34,12 +36,11 @@ export interface CommandPaletteStore {
     paletteToggle(): void;
     /** Records what has been typed; a new query is a new list, highlighted at its top. */
     queryUpdate(value: string): void;
-    /** Moves the highlight to a position the owner has already clamped into its list. */
-    activeIndexUpdate(value: number): void;
+    /** Moves the highlight to one row of the owner's list. */
+    activeKeyUpdate(value: string): void;
 }
 
-const CLOSED: CommandPaletteSnapshot = { activeIndex: 0, open: false, query: "" };
-const OPENED: CommandPaletteSnapshot = { activeIndex: 0, open: true, query: "" };
+const CLOSED: CommandPaletteSnapshot = { list: 0, open: false, query: "" };
 
 /**
  * Creates the window-lifetime command palette store.
@@ -57,6 +58,12 @@ export function commandPaletteStoreCreate(): CommandPaletteStore {
         for (const listener of listeners) listener();
     };
 
+    const opened = (): CommandPaletteSnapshot => ({
+        list: snapshot.list + 1,
+        open: true,
+        query: "",
+    });
+
     return {
         get: () => snapshot,
         subscribe(listener) {
@@ -67,24 +74,24 @@ export function commandPaletteStoreCreate(): CommandPaletteStore {
         },
         paletteOpen() {
             if (snapshot.open) return;
-            publish(OPENED);
+            publish(opened());
         },
         paletteClose() {
             if (!snapshot.open) return;
             publish({ ...snapshot, open: false });
         },
         paletteToggle() {
-            publish(snapshot.open ? { ...snapshot, open: false } : OPENED);
+            publish(snapshot.open ? { ...snapshot, open: false } : opened());
         },
         queryUpdate(value) {
             // A closed palette has no query to change, so a keystroke arriving
             // from a card being taken down cannot bring one back.
             if (!snapshot.open || snapshot.query === value) return;
-            publish({ activeIndex: 0, open: true, query: value });
+            publish({ list: snapshot.list + 1, open: true, query: value });
         },
-        activeIndexUpdate(value) {
-            if (!snapshot.open || snapshot.activeIndex === value) return;
-            publish({ ...snapshot, activeIndex: value });
+        activeKeyUpdate(value) {
+            if (!snapshot.open || snapshot.activeKey === value) return;
+            publish({ ...snapshot, activeKey: value });
         },
     };
 }
@@ -101,5 +108,5 @@ export const commandPaletteStoreNoop: CommandPaletteStore = {
     paletteClose: () => {},
     paletteToggle: () => {},
     queryUpdate: () => {},
-    activeIndexUpdate: () => {},
+    activeKeyUpdate: () => {},
 };

@@ -573,7 +573,10 @@ import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
     commandPaletteIndexMove,
     commandPaletteResults,
+    commandPaletteHighlightIndex,
     commandPaletteRowAt,
+    commandPaletteRowKeys,
+    type CommandPaletteHighlight,
     type CommandPaletteCommand,
     type CommandPaletteContext,
     type CommandPaletteRow,
@@ -6132,7 +6135,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         props.commandPalette && sidebarLayoutShown
             ? {
                   placeholder: t().common.action.search,
-                  ...(sidebarVisibility.hidden ? {} : { shortcut: APP_SHORTCUTS.paletteOpen }),
+                  // Only a field on screen answers it: a chat's own window has no
+                  // sidebar, and one still being read draws no field yet.
+                  ...(sidebarVisibility.hidden || props.chatWindow || sidebarHolding
+                      ? {}
+                      : { shortcut: APP_SHORTCUTS.paletteOpen }),
                   shortcutCaps: APP_SHORTCUTS.paletteOpen.caps,
                   // The field always searches everywhere: it opens the palette.
                   onOpen: () => commandPaletteStore.paletteOpen(),
@@ -9548,8 +9555,33 @@ function HappyAgentCommandPalette(
     // A chat that stays highlighted for a moment is loaded ahead of Enter, as one whose sidebar
     // row the pointer rests on is, so committing it shows the conversation at once.
     const highlighted = useRef<CommandPaletteRow | undefined>(undefined);
+    // The row last drawn highlighted in this list. The rows move under an open
+    // palette as chats are written in and updates arrive; the highlight, which
+    // the reader may be about to press Enter on, goes with its row.
+    const drawn = useRef<(CommandPaletteHighlight & { readonly list: number }) | undefined>(
+        undefined,
+    );
+    const keys = commandPaletteRowKeys(results);
+    // eslint-disable-next-line react-hooks/refs -- what the last render highlighted is an input of this one, and no state changed to say so
+    const last = drawn.current?.list === palette.list ? drawn.current : undefined;
+    const highlight =
+        palette.activeKey === undefined || palette.activeKey === last?.key
+            ? last
+            : { key: palette.activeKey, index: last?.index ?? 0 };
+    // eslint-disable-next-line react-hooks/refs -- see above
+    const activeIndex = commandPaletteHighlightIndex(keys, highlight);
+    const activeKey = keys[activeIndex];
+    // eslint-disable-next-line react-hooks/refs -- see above
+    drawn.current =
+        activeKey === undefined
+            ? undefined
+            : { list: palette.list, key: activeKey, index: activeIndex };
+    const activeIndexUpdate = (index: number) => {
+        const key = keys[index];
+        if (key !== undefined) props.store.activeKeyUpdate(key);
+    };
     // eslint-disable-next-line react-hooks/refs -- the dwell timer reads the row highlighted when it fires: the latest render's, not the one that started it
-    highlighted.current = commandPaletteRowAt(results, palette.activeIndex);
+    highlighted.current = commandPaletteRowAt(results, activeIndex);
     const intentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const highlightIntent = () => {
         clearTimeout(intentTimer.current);
@@ -9594,21 +9626,21 @@ function HappyAgentCommandPalette(
                     searchStore.queryUpdate(value);
                     highlightIntent();
                 }}
-                onSelectionCommit={() => rowCommit(palette.activeIndex)}
+                onSelectionCommit={() => rowCommit(activeIndex)}
                 onNumberCommit={(number) => {
                     const index = results.numbered[number - 1];
                     if (index !== undefined) rowCommit(index);
                 }}
                 onSelectionMove={(direction) => {
-                    const index = commandPaletteIndexMove(palette.activeIndex, direction, length);
-                    props.store.activeIndexUpdate(index);
+                    const index = commandPaletteIndexMove(activeIndex, direction, length);
+                    activeIndexUpdate(index);
                     highlightIntent();
                 }}
                 placeholder={t().app.view.searchPlaceholder}
                 query={palette.query}
             >
                 <CommandPaletteResults
-                    activeIndex={palette.activeIndex}
+                    activeIndex={activeIndex}
                     {...(palette.query.trim()
                         ? {
                               emptyDescription: t().app.view.tryDifferentSearch,
@@ -9617,7 +9649,7 @@ function HappyAgentCommandPalette(
                         : { emptyLabel: t().app.view.nothingRecentYet })}
                     label={t().app.view.searchResults}
                     onActiveIndexChange={(index) => {
-                        props.store.activeIndexUpdate(index);
+                        activeIndexUpdate(index);
                         highlightIntent();
                     }}
                     onSelect={(_id, index) => rowCommit(index)}
