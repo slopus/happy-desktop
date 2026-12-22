@@ -38,8 +38,8 @@ export type HappyAgentDocumentSurfaceContent =
           readonly onPointerPress?: (pressed: boolean) => void;
           readonly sync: HappyAgentDocumentSync;
           /**
-           * Why the Happy Agent refused the last change, which was undone
-           * because a shared document cannot hold what it will not keep.
+           * Why the Happy Agent refused what was written here. It stays in
+           * the document, unsaved, so it can be copied.
            */
           readonly failure?: string;
       }
@@ -118,7 +118,7 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                                 data-testid="happy-agent-document-failure"
                                 role="alert"
                             >
-                                {words.undone({ error: content.failure })}
+                                {t().common.state.notSaved} · {content.failure}
                             </div>
                         )}
                         <ScrollArea
