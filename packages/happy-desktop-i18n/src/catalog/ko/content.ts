@@ -516,6 +516,12 @@ export default translation<"ko", typeof en>()({
         nobodyElse: "아직 이 서버에 다른 사람이 없어요.",
         noteLabel: "메모",
         notePlaceholder: "메모 추가(선택 사항)",
+        linkLabel: "링크",
+        copyOnly: "링크를 복사해 공유하세요. 열려면 이 서버에서 접근 권한이 있어야 해요.",
+        sendNote: "또는 여기 있는 사람들에게 보내세요. 각자 나와의 다이렉트 메시지로 받아요.",
+        sentTo: "{names}에게 보냈어요.",
+        sentToOpen: "{names}에게 보냈어요. 이제 열 수 있어요.",
+        notSentTo: "{names}에게 보내지 못했어요.",
     },
     spaces: {
         everyone: "모든 사람",

@@ -37,7 +37,8 @@ import {
     happyAgentSidebarSplitOf,
     type HappyAgentSplitFocusStore,
     type HappyAgentSidebarItemKey,
-    type HappyAgentShareItem,
+    happyAgentShareAutomatonTarget,
+    happyAgentShareSpaceTarget,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutStore,
     type HappyAgentPreviewId,
@@ -6244,19 +6245,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         if (!sidebarShares) return undefined;
         if (key.startsWith("automaton:")) {
             const automaton = automata.automata.find((entry) => `automaton:${entry.id}` === key);
-            return automaton?.canShare
-                ? () => sidebarShares.shareOpen(key as HappyAgentShareItem, automaton.name)
+            return automaton
+                ? () => sidebarShares.shareOpen(happyAgentShareAutomatonTarget(automaton))
                 : undefined;
         }
         if (key.startsWith("space:")) {
             const spaceId = key.slice("space:".length);
-            return navigation.shareable.has(spaceId)
-                ? () =>
-                      sidebarShares.shareOpen(
-                          key as HappyAgentShareItem,
-                          navigation.titles.get(spaceId) || t().app.spaces.space,
-                      )
-                : undefined;
+            return () =>
+                sidebarShares.shareOpen(
+                    happyAgentShareSpaceTarget(
+                        spaceId,
+                        navigation.titles.get(spaceId) || t().app.spaces.space,
+                        navigation.shareable.has(spaceId),
+                    ),
+                );
         }
         return undefined;
     };

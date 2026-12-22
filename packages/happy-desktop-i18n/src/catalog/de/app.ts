@@ -322,6 +322,7 @@ export default translation<"de", typeof en>()({
         unmuteBot: "Stummschaltung aufheben",
         muteBot: "Bot stummschalten",
         openInNewWindow: "In neuem Fenster öffnen",
+        share: "Teilen…",
         copyLinkTo: select("noun", {
             task: "Link zur Aufgabe kopieren",
             bot: "Link zum Bot kopieren",

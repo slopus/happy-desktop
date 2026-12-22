@@ -373,6 +373,7 @@ export default translation<"ru", typeof en>()({
         unmuteBot: "Включить звук бота",
         muteBot: "Выключить звук бота",
         openInNewWindow: "Открыть в новом окне",
+        share: "Поделиться…",
         copyLinkTo: select("noun", {
             task: "Скопировать ссылку на задачу",
             bot: "Скопировать ссылку на бота",

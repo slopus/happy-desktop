@@ -561,6 +561,12 @@ export default translation<"es", typeof en>()({
         nobodyElse: "Todavía no hay nadie más en este servidor.",
         noteLabel: "Nota",
         notePlaceholder: "Añadir una nota (opcional)",
+        linkLabel: "Enlace",
+        copyOnly: "Copia el enlace para compartirlo. Quien lo abra necesita acceso en este servidor.",
+        sendNote: "O envíalo a personas de aquí. Cada una lo recibe en un mensaje directo tuyo.",
+        sentTo: "Enviado a {names}.",
+        sentToOpen: "Enviado a {names}. Ya pueden abrirlo.",
+        notSentTo: "No se pudo enviar a {names}.",
     },
     spaces: {
         everyone: "Todos",

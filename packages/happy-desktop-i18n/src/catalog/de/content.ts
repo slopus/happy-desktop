@@ -531,6 +531,12 @@ export default translation<"de", typeof en>()({
         nobodyElse: "Auf diesem Server ist noch niemand sonst.",
         noteLabel: "Notiz",
         notePlaceholder: "Notiz hinzufügen (optional)",
+        linkLabel: "Link",
+        copyOnly: "Kopiere den Link, um ihn zu teilen. Wer ihn öffnet, braucht Zugriff auf diesem Server.",
+        sendNote: "Oder sende ihn Leuten hier. Jede Person bekommt ihn als Direktnachricht von dir.",
+        sentTo: "An {names} gesendet.",
+        sentToOpen: "An {names} gesendet. Sie können es jetzt öffnen.",
+        notSentTo: "Konnte nicht an {names} gesendet werden.",
     },
     spaces: {
         everyone: "Alle",

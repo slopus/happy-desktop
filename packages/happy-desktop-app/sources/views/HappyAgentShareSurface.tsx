@@ -5,8 +5,9 @@ import { HAPPY_AGENT_SHARE_LIMITS } from "happy-desktop-state";
 import { HappyAgentShareDialog } from "happy-desktop-ui";
 
 /**
- * The Share dialog of one connection, while one is open: the people on the
- * server but the reader to pick from, and who it went to by name.
+ * The Share sheet of one connection, while one is open: its link to copy, the
+ * people on the server but the reader to send it to, and who it reached by
+ * name.
  */
 export function HappyAgentShareSurface(props: {
     readonly shares: HappyAgentSharesStore;
@@ -27,11 +28,15 @@ export function HappyAgentShareSurface(props: {
         team.members.find((member) => member.id === userId)?.name ?? t().app.who.someone;
     return (
         <HappyAgentShareDialog
+            failed={dialog.failed.map(nameOf)}
             full={dialog.selected.length >= HAPPY_AGENT_SHARE_LIMITS.people}
             granted={dialog.granted.length > 0}
-            kind={dialog.item.startsWith("space:") ? "space" : "automaton"}
+            item={dialog.target.item !== undefined && shares.itemShareable()}
+            kind={dialog.target.kind}
+            link={dialog.link}
             message={dialog.message}
             onClose={shares.shareClose}
+            onCopy={shares.linkCopied}
             onErrorDismiss={shares.errorDismiss}
             onMessageChange={shares.messageUpdate}
             onQueryChange={shares.queryUpdate}
@@ -41,8 +46,9 @@ export function HappyAgentShareSurface(props: {
             phase={dialog.phase}
             query={dialog.query}
             selected={dialog.selected}
-            sharedWith={dialog.sharedWith.map(nameOf)}
-            title={dialog.title}
+            sendable={dialog.sendable && people.length > 0}
+            sentTo={dialog.sentTo.map(nameOf)}
+            title={dialog.target.title}
             {...(dialog.error ? { error: dialog.error.message } : {})}
         />
     );
