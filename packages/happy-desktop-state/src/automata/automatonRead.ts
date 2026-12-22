@@ -241,6 +241,26 @@ export interface HappyAgentAutomatonChanges {
     readonly model?: HappyAgentAutomatonModel;
 }
 
+/** How often one change is sent again after the automaton moved on under it. */
+const CONFLICT_RETRIES = 3;
+
+/** Whether what a change sets still stands on `current` as it did on `base`. */
+function changesApply(
+    base: HappyAgentAutomaton,
+    current: HappyAgentAutomaton,
+    changes: HappyAgentAutomatonChanges,
+): boolean {
+    return (
+        (changes.name === undefined || current.name === base.name) &&
+        (changes.instructions === undefined || current.instructions === base.instructions) &&
+        (changes.model === undefined ||
+            (current.model.providerId === base.model.providerId &&
+                current.model.modelId === base.model.modelId &&
+                current.model.effort === base.model.effort &&
+                current.model.serviceTier === base.model.serviceTier))
+    );
+}
+
 /** The automaton routes over a connection's own, already authenticated transport. */
 export interface HappyAgentAutomataApi {
     /** `GET /v0/automata`: every automaton, oldest first; `null` on a server without them. */
@@ -252,12 +272,14 @@ export interface HappyAgentAutomataApi {
     read(id: HappyAgentAutomatonId, signal?: AbortSignal): Promise<HappyAgentAutomaton | null>;
     /**
      * `PATCH /v0/automata/:id` against the version it replaces; the automaton
-     * as changed. A model the catalog refuses, or instructions over the cap,
+     * as changed. Its version moves with everything about it, its own status
+     * included, so a change refused as stale is sent again over the version
+     * the refusal carries, unless someone changed the same field. A model the catalog refuses, or instructions over the cap,
      * is a `400` with the server's words. Empty instructions clear them. One
      * hidden from the reader is a `404` (`happyAgentAutomatonMissing`).
      */
     update(
-        automaton: Pick<HappyAgentAutomaton, "id" | "version">,
+        automaton: HappyAgentAutomaton,
         changes: HappyAgentAutomatonChanges,
         mutationId: string,
     ): Promise<HappyAgentAutomaton>;
@@ -322,30 +344,43 @@ export function happyAgentAutomataApiCreate(
         },
         async update(automaton, changes, mutationId) {
             const model = changes.model;
-            return automatonOf(
-                await request(
-                    "PATCH",
-                    path(automaton.id),
-                    {
-                        ...(changes.name === undefined ? {} : { name: changes.name }),
-                        ...(changes.instructions === undefined
-                            ? {}
-                            : { instructions: changes.instructions }),
-                        ...(model === undefined
-                            ? {}
-                            : {
-                                  model: {
-                                      providerId: model.providerId,
-                                      modelId: model.modelId,
-                                      effort: model.effort,
-                                      serviceTier: model.serviceTier,
-                                  },
-                              }),
-                        mutationId,
-                    },
-                    { "if-match": automaton.version },
-                ),
-            );
+            const body = {
+                ...(changes.name === undefined ? {} : { name: changes.name }),
+                ...(changes.instructions === undefined
+                    ? {}
+                    : { instructions: changes.instructions }),
+                ...(model === undefined
+                    ? {}
+                    : {
+                          model: {
+                              providerId: model.providerId,
+                              modelId: model.modelId,
+                              effort: model.effort,
+                              serviceTier: model.serviceTier,
+                          },
+                      }),
+                mutationId,
+            };
+            let version = automaton.version;
+            for (let conflicts = 0; ; conflicts += 1) {
+                try {
+                    return automatonOf(
+                        await request("PATCH", path(automaton.id), body, { "if-match": version }),
+                    );
+                } catch (error) {
+                    const current =
+                        error instanceof HappyCloudRequestRefusal && error.status === 409
+                            ? happyAgentAutomatonRead(endpoint, recordOf(error.body)?.automaton)
+                            : undefined;
+                    if (
+                        current === undefined ||
+                        conflicts >= CONFLICT_RETRIES ||
+                        !changesApply(automaton, current, changes)
+                    )
+                        throw error;
+                    version = current.version;
+                }
+            }
         },
     };
 }

@@ -4,8 +4,8 @@ import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.j
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
-import { generateKeyBetween } from "../utils/fractionalIndexing.js";
-import { orderKeyDecimalBetween, stringCompare } from "../utils/orderKeyDecimal.js";
+import { orderKeyBetween } from "../utils/orderKeyBetween.js";
+import { stringCompare } from "../utils/orderKeyDecimal.js";
 import {
     HAPPY_AGENT_TODO_EVENT_TYPES,
     happyAgentTodoChangesApply,
@@ -204,26 +204,6 @@ function opApply(
     }
 }
 
-/**
- * The key between two neighbours, or the lower one when they share a key and nothing fits.
- *
- * A Happy Agent mints decimal keys, which the decimal port matches exactly; a
- * Happy Cloud server mints base-62 keys (`a0`), where the decimal port returns
- * `"undefined…"` keys that sort every moved row last.
- */
-function keyBetween(before: string | null, after: string | null): string {
-    try {
-        if (!keyDecimal(before) || !keyDecimal(after)) return generateKeyBetween(before, after);
-        return orderKeyDecimalBetween(before, after);
-    } catch {
-        return before ?? after ?? orderKeyDecimalBetween(null, null);
-    }
-}
-
-function keyDecimal(key: string | null): boolean {
-    return key === null || /^[0-9]+$/u.test(key);
-}
-
 function conflictTodo(error: HappyAgentApiError): Todo | undefined {
     const todo = error.body?.["todo"];
     return typeof todo === "object" && todo !== null ? (todo as Todo) : undefined;
@@ -283,6 +263,8 @@ export function happyAgentTodoListStoreCreate(
     };
     let queue: QueuedOp[] = [];
     let queueRunning = false;
+    /** The text the todo being edited had when its edit began. */
+    let editingFrom = "";
     let following: AbortController | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let reads = new AbortController();
@@ -538,6 +520,18 @@ export function happyAgentTodoListStoreCreate(
     };
 
     /**
+     * The todo a moved one goes after, or `null` for the top: the nearest one
+     * above it that the daemon has. One added here and still on its way is
+     * passed over, as the daemon would refuse a move to it.
+     */
+    const reorderAfter = (todoId: HappyAgentSurfaceTodoId): HappyAgentSurfaceTodoId | null => {
+        const wanted = lists(projected()).active;
+        for (let index = wanted.findIndex((todo) => todo.id === todoId) - 1; index >= 0; index -= 1)
+            if (authoritative.get(wanted[index]!.id)?.status === "active") return wanted[index]!.id;
+        return null;
+    };
+
+    /**
      * Whether a pending change would still change the daemon's todo, given the
      * list as it now stands. A change the todo already reflects, or one it can
      * no longer take, is dropped rather than sent.
@@ -556,10 +550,8 @@ export function happyAgentTodoListStoreCreate(
             case "reorder": {
                 if (todo.status !== "active") return false;
                 const own = lists(authoritative).active;
-                const wanted = lists(projected()).active;
                 const ownIndex = own.findIndex((entry) => entry.id === op.todoId);
-                const wantedIndex = wanted.findIndex((entry) => entry.id === op.todoId);
-                return own[ownIndex - 1]?.id !== wanted[wantedIndex - 1]?.id;
+                return (own[ownIndex - 1]?.id ?? null) !== reorderAfter(op.todoId);
             }
         }
     };
@@ -603,18 +595,15 @@ export function happyAgentTodoListStoreCreate(
                         signal,
                     })
                 ).todo;
-            case "reorder": {
-                const wanted = lists(projected()).active;
-                const index = wanted.findIndex((todo) => todo.id === op.todoId);
+            case "reorder":
                 return (
                     await deps.client.reorderTodo(
                         surfaceId,
                         op.todoId,
-                        { afterId: wanted[index - 1]?.id ?? null, mutationId: entry.mutationId },
+                        { afterId: reorderAfter(op.todoId), mutationId: entry.mutationId },
                         { ifMatch, signal },
                     )
                 ).todo;
-            }
         }
     };
 
@@ -690,18 +679,21 @@ export function happyAgentTodoListStoreCreate(
                 last = queue[index];
                 break;
             }
-        if (last !== undefined && !last.sent && last.op.kind === op.kind && op.kind !== "create")
+        if (last !== undefined && !last.sent && last.op.kind === op.kind && op.kind !== "create") {
             last.op = op;
-        else queue = [...queue, { op, mutationId: idCreate(), sent: false, conflicts: 0 }];
+            // Where it lands may depend on todos added since, which go first.
+            if (op.kind === "reorder") queue = [...queue.filter((queued) => queued !== last), last];
+        } else queue = [...queue, { op, mutationId: idCreate(), sent: false, conflicts: 0 }];
         republish();
         void queueRun();
     };
 
     /** The key before the first active todo, where the daemon puts a new one. */
-    const keyPrepended = (): string => keyBetween(null, snapshot.active[0]?.orderKey ?? null);
+    const keyPrepended = (): string => orderKeyBetween(null, snapshot.active[0]?.orderKey ?? null);
 
     /** The key after the last active todo, where the daemon puts one ticked back on. */
-    const keyAppended = (): string => keyBetween(snapshot.active.at(-1)?.orderKey ?? null, null);
+    const keyAppended = (): string =>
+        orderKeyBetween(snapshot.active.at(-1)?.orderKey ?? null, null);
 
     /** The text a todo may hold: trimmed, within the daemon's bound, and not blank. */
     const textClean = (text: string): string | undefined => {
@@ -785,7 +777,7 @@ export function happyAgentTodoListStoreCreate(
             const to = Math.max(0, Math.min(list.length - 1, toIndex));
             if (from === -1 || from === to) return;
             const remaining = list.filter((todo) => todo.id !== todoId);
-            const orderKey = keyBetween(
+            const orderKey = orderKeyBetween(
                 remaining[to - 1]?.orderKey ?? null,
                 remaining[to]?.orderKey ?? null,
             );
@@ -794,6 +786,7 @@ export function happyAgentTodoListStoreCreate(
         todoEditStart(todoId) {
             const todo = todoOf(todoId);
             if (disposed || todo === undefined || snapshot.editing?.todoId === todoId) return;
+            editingFrom = todo.text;
             publish({ editing: { todoId, text: todo.text } });
         },
         todoEditTextUpdate(text) {
@@ -807,8 +800,9 @@ export function happyAgentTodoListStoreCreate(
             const { editing: _editing, ...rest } = snapshot;
             snapshot = rest;
             const todo = todoOf(editing.todoId);
-            // Committing what was there sends nothing, however it would be cleaned.
-            const text = editing.text === todo?.text ? undefined : textClean(editing.text);
+            // Committing what the edit began with sends nothing, however it would
+            // be cleaned, and whatever someone else made of the todo meanwhile.
+            const text = editing.text === editingFrom ? undefined : textClean(editing.text);
             if (todo === undefined || text === undefined || text === todo.text) {
                 publish({});
                 return;

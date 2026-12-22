@@ -69,6 +69,7 @@ export function pipelinesStoreCreate(deps: {
     }));
     let disposed = false;
     let listeners = 0;
+    /** Whether the reader has paged past the first page, so a refresh keeps the rest. */
     let pagedPastFirst = false;
 
     const runsSet = (change: Partial<PipelinesRuns>): void => {
@@ -117,6 +118,8 @@ export function pipelinesStoreCreate(deps: {
             if (disposed) return;
             const page = pipelineRunListRead(answer);
             const { error: _cleared, ...current } = store.getState().runs;
+            // A page on its way starts where the rows held now end, so they stay for it.
+            const paged = pagedPastFirst || current.loadingMore;
             store.setState({
                 runs: {
                     ...current,
@@ -124,10 +127,10 @@ export function pipelinesStoreCreate(deps: {
                     // Matched by id: a new run in front shifts every row down one.
                     entries: entitiesSettle(
                         current.entries,
-                        pipelineRunsMerge(current.entries, page.runs, !pagedPastFirst),
+                        pipelineRunsMerge(current.entries, page.runs, !paged),
                     ),
                     // Paged past the first page, the cursor already points past what is kept.
-                    nextCursor: pagedPastFirst ? current.nextCursor : page.nextCursor,
+                    nextCursor: paged ? current.nextCursor : page.nextCursor,
                 },
             });
         },

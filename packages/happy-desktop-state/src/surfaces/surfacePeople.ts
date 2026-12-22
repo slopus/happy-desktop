@@ -1,4 +1,6 @@
-import type { HappyAgentClient } from "happy-desktop-client";
+import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
+import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
+import { requestRetriable } from "../utils/requestRetriable.js";
 import type { HappyAgentSurfacePerson } from "./surfaceTypes.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 
@@ -22,6 +24,16 @@ export function happyAgentSurfacePersonOf(
                       thumbhash: photo.thumbhash,
                   },
     };
+}
+
+/** Reads what names someone, again until it answers; only a refusal ends it. */
+export function happyAgentSurfaceNameRead<T>(
+    signal: AbortSignal,
+    read: () => Promise<T>,
+): Promise<T> {
+    return happyAgentSyncRead(signal, read, (error) => {
+        if (error instanceof HappyAgentApiError && !requestRetriable(error.status)) throw error;
+    });
 }
 
 /** Reads people by user ID, each once, in batches the daemon takes. */
@@ -55,7 +67,9 @@ export function happyAgentSurfacePeopleReaderCreate(deps: {
             }
             for (let start = 0; start < ids.length; start += USERS_BATCH_LIMIT) {
                 const batch = ids.slice(start, start + USERS_BATCH_LIMIT);
-                void deps.client.getUsers(batch, { signal: deps.signal }).then(
+                void happyAgentSurfaceNameRead(deps.signal, () =>
+                    deps.client.getUsers(batch, { signal: deps.signal }),
+                ).then(
                     (response) => {
                         if (deps.signal.aborted || response.users.length === 0) return;
                         const people = new Map<string, HappyAgentSurfacePerson>();
@@ -72,8 +86,8 @@ export function happyAgentSurfacePeopleReaderCreate(deps: {
                         deps.read(people);
                     },
                     () => {
-                        // A person who cannot be read stays unnamed; asking
-                        // again on every update would not help.
+                        // Someone the Happy Agent will not name stays unnamed;
+                        // asking again on every update would not help.
                     },
                 );
             }

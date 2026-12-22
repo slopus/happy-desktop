@@ -429,7 +429,7 @@ export type HappyAgentHandbookDraftSnapshot =
           readonly sync: HappyAgentHandbookDraftSync;
           /** Everyone else with the draft open, by window. */
           readonly presence: readonly HappyAgentHandbookDraftPresence[];
-          /** The server refused a change, which was undone; cleared by the next one. */
+          /** The server refused what was written here, which stays in the draft unsaved. */
           readonly failure?: UserError;
           /**
            * What agents follow against the draft, while the item has unapplied

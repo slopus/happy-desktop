@@ -2,6 +2,7 @@ import * as Y from "yjs";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import type { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import { requestRetriable } from "../utils/requestRetriable.js";
 
 /** The least time between two changes sent for one document. */
 const SEND_SPACING = 200;
@@ -12,6 +13,12 @@ const PRESENCE_SPACING = 250;
  * bound on one change. A single change larger than this is still sent alone.
  */
 const SEND_BATCH_BYTES = 768 * 1024;
+/**
+ * How often one change answered `409` is sent before that is taken for a
+ * refusal: the server says it both when others kept writing meanwhile, which
+ * passes, and for a change it will never take.
+ */
+const CONFLICT_ATTEMPTS = 6;
 
 /** Whether the reader's changes have reached the server. */
 export type CollaborativeDocumentSyncState = "saved" | "saving" | "offline";
@@ -92,14 +99,17 @@ export interface CollaborativeDocumentLive {
     /**
      * The shared document itself. It is the CRDT everyone's changes merge
      * in: the editor writes to it directly, and the driver sends what is
-     * written and applies what arrives. It stays the same object until the
-     * server refuses a change, when it is replaced by what it holds.
+     * written and applies what arrives. It stays the same object, with
+     * everything written in it, whatever the server answers.
      */
     readonly ydoc: Y.Doc;
     readonly sync: CollaborativeDocumentSyncState;
     /** Everyone else with the document open, by window. */
     readonly presence: readonly CollaborativeDocumentPresence[];
-    /** The server refused a change, which was undone; cleared by the next one. */
+    /**
+     * The server refused what was written here, which stays in the document and
+     * is sent again with the next change; cleared once the server has it all.
+     */
     readonly failure?: UserError;
 }
 
@@ -197,8 +207,9 @@ function waitFor(milliseconds: number, signal: AbortSignal): Promise<void> {
  * from here: merged while one request is in flight, at most one request at a
  * time and no closer than 200 ms apart, each repeated under its mutation ID
  * until the server has it, whether or not the document is still on screen. A
- * change the server refuses cannot be taken back out of a CRDT, so the
- * document is replaced by what the server holds, and says so.
+ * change the server refuses is never taken out of the document: it stays there
+ * to be read and copied, `failure` says it is not saved, and it is sent again
+ * with the next change or the next time the document is read.
  *
  * The reader's editor describes its caret through `presenceUpdate`; that is
  * sent at most every 250 ms, and the editor itself renews it every 15 seconds
@@ -224,7 +235,7 @@ export function collaborativeDocumentSyncCreate(
     let streamId: string | undefined;
     /** The stream this document is subscribed on, once the server has said so. */
     let subscribed: string | undefined;
-    /** The owner's following, which a read after a refusal belongs to. */
+    /** The owner's following, which a read after a gap belongs to. */
     let following: AbortSignal | undefined;
     const presence = new Map<string, CollaborativeDocumentPresence>();
     /** The reader's changes not yet in a request. */
@@ -296,7 +307,6 @@ export function collaborativeDocumentSyncCreate(
     const localChange = (update: Uint8Array, origin: unknown): void => {
         if (origin === REMOTE || disposed) return;
         pending.push(update);
-        failure = undefined;
         changed();
         void sendRun();
     };
@@ -347,8 +357,11 @@ export function collaborativeDocumentSyncCreate(
             remoteApply(doc, state.update);
             seq = Math.max(seq, state.seq);
             loaded = true;
+            missing = false;
             error = undefined;
             changed();
+            // What the server refused, or could not find the document for, may land now.
+            if (sending !== undefined || pending.length > 0) void sendRun();
             return true;
         } catch (readError) {
             if (notFound(readError)) {
@@ -416,6 +429,7 @@ export function collaborativeDocumentSyncCreate(
                 return;
             }
             let delay = 1_000;
+            let conflicts = 0;
             while (!disposed && (sending !== undefined || pending.length > 0)) {
                 if (sending === undefined) {
                     let bytes = 0;
@@ -446,29 +460,36 @@ export function collaborativeDocumentSyncCreate(
                     if (disposed) return;
                     sending = undefined;
                     sendFailing = false;
+                    if (pending.length === 0) failure = undefined;
                     delay = 1_000;
+                    conflicts = 0;
                     changed();
                 } catch (sendError) {
                     if (disposed || life.signal.aborted) return;
                     if (notFound(sendError)) {
+                        // Kept, to be sent if the document is ever found again.
                         missing = true;
-                        sending = undefined;
-                        pending = [];
                         changed();
                         return;
                     }
-                    if (refusal(sendError)) {
-                        // What was refused, and everything written over it,
-                        // cannot be taken out of the document; it is read again.
+                    const status = routes.status(sendError);
+                    if (status === 409) conflicts += 1;
+                    if (
+                        !requestRetriable(status) &&
+                        !(status === 409 && conflicts < CONFLICT_ATTEMPTS)
+                    ) {
+                        // Refused for what it is. It goes first again with the
+                        // next change, which may be what makes it acceptable.
+                        pending = [base64Decode(request.update), ...pending];
                         sending = undefined;
-                        pending = [];
+                        sendFailing = false;
                         failure = routes.userError(sendError);
-                        ydocReplace();
+                        changed();
                         return;
                     }
-                    // Never answered, or the server failed: the same change,
-                    // under the same mutation ID, once it can be heard again.
-                    sendFailing = true;
+                    // The same change, under the same mutation ID, a little
+                    // later. A server that only asked to wait is not offline.
+                    sendFailing = status !== 408 && status !== 409 && status !== 429;
                     changed();
                     await waitFor(delay, life.signal);
                     delay = Math.min(delay * 2, 10_000);
@@ -476,25 +497,7 @@ export function collaborativeDocumentSyncCreate(
             }
         } finally {
             sendRunning = false;
-            // Written while the last run was ending, after it last looked.
-            if (!disposed && !missing && pending.length > 0) void sendRun();
         }
-    };
-
-    /** Drops the document held here for what the server holds. */
-    const ydocReplace = (): void => {
-        const previous = ydoc;
-        previous?.off("update", localChange);
-        ydoc = ydocCreate();
-        // The read below brings everything held for the old document.
-        held = [];
-        loaded = false;
-        seq = 0;
-        sendFailing = false;
-        changed();
-        previous?.destroy();
-        const signal = following !== undefined && !following.aborted ? following : life.signal;
-        void catchUp(signal);
     };
 
     const presenceSend = (): void => {
@@ -586,6 +589,8 @@ export function collaborativeDocumentSyncCreate(
             ydoc?.destroy();
             ydoc = undefined;
             loaded = false;
+            missing = false;
+            failure = undefined;
             seq = 0;
             pending = [];
             held = [];

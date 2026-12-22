@@ -9,9 +9,11 @@ import {
     happyAgentGenUiFormRetriable,
     type HappyAgentGenUiFormLocal,
 } from "../happyAgent/happyAgentGenUiFormsStore.js";
+import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import { requestRetriable } from "../utils/requestRetriable.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import type { HappyAgentAutomatonId } from "./automatonTypes.js";
@@ -161,6 +163,21 @@ export function canvasStoreCreate(deps: {
         for (const listener of listeners) listener();
     };
 
+    /**
+     * Reads what a widget shows, again after each failure that may pass while
+     * `failed`, told of it, says it is still wanted. One the server refuses is
+     * read again when the canvas is next opened.
+     */
+    const contentRead = <T>(
+        read: () => Promise<T>,
+        failed: (error: unknown) => boolean,
+        signal: AbortSignal,
+    ): Promise<T> =>
+        happyAgentSyncRead(signal, read, (error) => {
+            const status = error instanceof HappyCloudRequestRefusal ? error.status : undefined;
+            if (!failed(error) || !requestRetriable(status)) throw error;
+        });
+
     /** Reads every page widget whose markup is missing or for another digest. */
     const htmlFollow = (signal: AbortSignal): void => {
         let html = snapshot.html;
@@ -173,19 +190,10 @@ export function canvasStoreCreate(deps: {
             const next = new Map(html);
             next.set(widget.id, { type: "loading", digest });
             html = next;
-            void api.html(automatonId, widget.id, signal).then(
-                (text) => {
-                    if (signal.aborted || snapshot.html.get(widget.id)?.digest !== digest) return;
-                    publish({
-                        html: new Map(snapshot.html).set(widget.id, {
-                            type: "ready",
-                            digest,
-                            html: text,
-                        }),
-                    });
-                },
-                (error: unknown) => {
-                    if (signal.aborted || snapshot.html.get(widget.id)?.digest !== digest) return;
+            void contentRead(
+                () => api.html(automatonId, widget.id, signal),
+                (error) => {
+                    if (snapshot.html.get(widget.id)?.digest !== digest) return false;
                     publish({
                         html: new Map(snapshot.html).set(widget.id, {
                             type: "error",
@@ -193,8 +201,19 @@ export function canvasStoreCreate(deps: {
                             error: happyAgentUserError(error),
                         }),
                     });
+                    return true;
                 },
-            );
+                signal,
+            ).then((text) => {
+                if (signal.aborted || snapshot.html.get(widget.id)?.digest !== digest) return;
+                publish({
+                    html: new Map(snapshot.html).set(widget.id, {
+                        type: "ready",
+                        digest,
+                        html: text,
+                    }),
+                });
+            }, noop);
         }
         // A widget that is gone, or no longer a page, lets its markup go.
         if ([...html.keys()].some((id) => !wanted.has(id)))
@@ -215,20 +234,10 @@ export function canvasStoreCreate(deps: {
             if (held?.digest === digest) continue;
             urlRevoke(held);
             files = new Map(files).set(widget.id, { type: "loading", digest });
-            void api.file(automatonId, widget.id, content.mediaType, signal).then(
-                (blob) => {
-                    if (signal.aborted || snapshot.files.get(widget.id)?.digest !== digest) return;
-                    if (typeof URL.createObjectURL !== "function") return;
-                    publish({
-                        files: new Map(snapshot.files).set(widget.id, {
-                            type: "ready",
-                            digest,
-                            url: URL.createObjectURL(blob),
-                        }),
-                    });
-                },
-                (error: unknown) => {
-                    if (signal.aborted || snapshot.files.get(widget.id)?.digest !== digest) return;
+            void contentRead(
+                () => api.file(automatonId, widget.id, content.mediaType, signal),
+                (error) => {
+                    if (snapshot.files.get(widget.id)?.digest !== digest) return false;
                     publish({
                         files: new Map(snapshot.files).set(widget.id, {
                             type: "error",
@@ -236,8 +245,20 @@ export function canvasStoreCreate(deps: {
                             error: happyAgentUserError(error),
                         }),
                     });
+                    return true;
                 },
-            );
+                signal,
+            ).then((blob) => {
+                if (signal.aborted || snapshot.files.get(widget.id)?.digest !== digest) return;
+                if (typeof URL.createObjectURL !== "function") return;
+                publish({
+                    files: new Map(snapshot.files).set(widget.id, {
+                        type: "ready",
+                        digest,
+                        url: URL.createObjectURL(blob),
+                    }),
+                });
+            }, noop);
         }
         if ([...files.keys()].some((id) => !wanted.has(id))) {
             for (const [id, entry] of files) if (!wanted.has(id)) urlRevoke(entry);
@@ -460,6 +481,8 @@ export function canvasStoreCreate(deps: {
         if (event.automatonId !== automatonId || event.version === snapshot.version) return;
         // A move or dismissal made here is shown already, and its answer brings the change.
         if (event.mutationId !== null && movesSent.delete(event.mutationId) && read) {
+            // A canvas on its way may have been read before it.
+            if (reading) readAgain = true;
             publish({ version: event.version });
             return;
         }
@@ -668,13 +691,11 @@ export function canvasStoreCreate(deps: {
                 reading = false;
                 readAgain = false;
                 widgetsPending.clear();
-                // Markup read for a digest stays; a read cut short reads again.
+                // Markup read for a digest stays; a read cut short or failed reads again.
                 publish({
-                    html: new Map(
-                        [...snapshot.html].filter(([, entry]) => entry.type !== "loading"),
-                    ),
+                    html: new Map([...snapshot.html].filter(([, entry]) => entry.type === "ready")),
                     files: new Map(
-                        [...snapshot.files].filter(([, entry]) => entry.type !== "loading"),
+                        [...snapshot.files].filter(([, entry]) => entry.type === "ready"),
                     ),
                 });
             };

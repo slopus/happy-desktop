@@ -60,14 +60,18 @@ export function previewByIdReader<T>(options: {
     readonly answered: (id: HappyAgentPreviewId, value: T) => void;
     readonly failed: (error: unknown) => void;
 }) {
-    const reading = new Map<HappyAgentPreviewId, { again: boolean }>();
+    const reading = new Map<
+        HappyAgentPreviewId,
+        { again: boolean; readonly signal: AbortSignal }
+    >();
     const readOne = (id: HappyAgentPreviewId, signal: AbortSignal): void => {
         const held = reading.get(id);
-        if (held) {
+        // One cut short by its last follower leaving answers nobody; it is read anew.
+        if (held && !held.signal.aborted) {
             held.again = true;
             return;
         }
-        const entry = { again: false };
+        const entry = { again: false, signal };
         reading.set(id, entry);
         void options
             .read(id, signal)
@@ -80,6 +84,7 @@ export function previewByIdReader<T>(options: {
                 },
             )
             .finally(() => {
+                if (reading.get(id) !== entry) return;
                 reading.delete(id);
                 if (entry.again && !signal.aborted) readOne(id, signal);
             });

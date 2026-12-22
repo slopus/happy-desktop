@@ -110,12 +110,21 @@ export function automataListStoreCreate(deps: {
         stopping: STOPPING_NONE,
         stopErrors: STOP_ERRORS_NONE,
     };
-    /** The latest model change sent for each automaton; an older answer is ignored. */
-    const modelMutations = new Map<HappyAgentAutomatonId, string>();
+    /** The model last picked for each automaton, until it is sent. */
+    const modelsWanted = new Map<HappyAgentAutomatonId, HappyAgentAutomatonModel>();
+    /** The automata with a model change on its way; one is sent at a time. */
+    const modelsSending = new Set<HappyAgentAutomatonId>();
     let following: AbortController | undefined;
     let disposed = false;
     /** Reads by id on their way, and whether another was asked for meanwhile. */
-    const reading = new Map<HappyAgentAutomatonId, { again: boolean }>();
+    const reading = new Map<
+        HappyAgentAutomatonId,
+        { again: boolean; readonly signal: AbortSignal }
+    >();
+
+    /** Lists on their way, and the ids that changed meanwhile, read again once they answer. */
+    let listing = 0;
+    let touched = new Set<HappyAgentAutomatonId>();
 
     const publish = (next: Partial<HappyAgentAutomataSnapshot>): void => {
         let merged: HappyAgentAutomataSnapshot = { ...snapshot, ...next };
@@ -182,6 +191,7 @@ export function automataListStoreCreate(deps: {
      * or leaves, hidden from the reader.
      */
     const adopt = (id: HappyAgentAutomatonId, automaton: HappyAgentAutomaton | null): void => {
+        if (listing > 0) touched.add(id);
         const index = snapshot.automata.findIndex((entry) => entry.id === id);
         if (automaton === null) {
             if (index < 0) return;
@@ -206,11 +216,12 @@ export function automataListStoreCreate(deps: {
 
     const readOne = (id: HappyAgentAutomatonId, signal: AbortSignal): void => {
         const held = reading.get(id);
-        if (held) {
+        // One cut short by its last follower leaving answers nobody; it is read anew.
+        if (held && !held.signal.aborted) {
             held.again = true;
             return;
         }
-        const entry = { again: false };
+        const entry = { again: false, signal };
         reading.set(id, entry);
         void api
             .read(id, signal)
@@ -223,12 +234,28 @@ export function automataListStoreCreate(deps: {
                 },
             )
             .finally(() => {
+                if (reading.get(id) !== entry) return;
                 reading.delete(id);
                 if (entry.again && !signal.aborted) readOne(id, signal);
             });
     };
 
     const listRead = async (signal: AbortSignal): Promise<void> => {
+        listing += 1;
+        try {
+            await listTake(signal);
+        } finally {
+            listing -= 1;
+            // What changed while the list was read is read again, over it.
+            if (listing === 0 && following) {
+                const again = touched;
+                touched = new Set();
+                for (const id of again) readOne(id, following.signal);
+            }
+        }
+    };
+
+    const listTake = async (signal: AbortSignal): Promise<void> => {
         const automata = await happyAgentSyncRead(
             signal,
             () => api.list(signal),
@@ -263,6 +290,42 @@ export function automataListStoreCreate(deps: {
         if (!disposed && following) readOne(id, following.signal);
     };
 
+    /**
+     * Sends the model last picked for an automaton, one change at a time: each
+     * is made over the version the one before it left, and only the last pick
+     * says how it went.
+     */
+    const modelsSend = async (id: HappyAgentAutomatonId): Promise<void> => {
+        if (modelsSending.has(id)) return;
+        modelsSending.add(id);
+        try {
+            for (;;) {
+                const model = modelsWanted.get(id);
+                if (disposed || model === undefined) return;
+                modelsWanted.delete(id);
+                const automaton = snapshot.automata.find((entry) => entry.id === id);
+                let error: UserError | undefined;
+                if (automaton)
+                    try {
+                        const changed = await api.update(automaton, { model }, crypto.randomUUID());
+                        if (disposed) return;
+                        adopt(id, changed);
+                    } catch (failed) {
+                        if (disposed) return;
+                        if (happyAgentAutomatonMissing(failed)) verify(id);
+                        error = happyAgentUserError(failed);
+                    }
+                if (modelsWanted.has(id)) continue;
+                publish({
+                    modelsPending: mapWith(snapshot.modelsPending, id, undefined),
+                    modelErrors: mapWith(snapshot.modelErrors, id, error),
+                });
+            }
+        } finally {
+            modelsSending.delete(id);
+        }
+    };
+
     const followLoop = async (signal: AbortSignal): Promise<void> => {
         await automatonFollow(sync, signal, {
             reconcile() {
@@ -270,7 +333,8 @@ export function automataListStoreCreate(deps: {
             },
             event(event) {
                 if (snapshot.availability === "unsupported") return;
-                readOne(event.automatonId, signal);
+                if (listing > 0) touched.add(event.automatonId);
+                else readOne(event.automatonId, signal);
             },
             agent(event) {
                 const owner = snapshot.automata.find((automaton) =>
@@ -299,6 +363,7 @@ export function automataListStoreCreate(deps: {
                 following?.abort();
                 following = undefined;
                 reading.clear();
+                touched = new Set();
             };
         },
         chatOpenUpdate(automatonId, open) {
@@ -311,36 +376,12 @@ export function automataListStoreCreate(deps: {
         modelUpdate(automatonId, model) {
             const automaton = snapshot.automata.find((entry) => entry.id === automatonId);
             if (disposed || !automaton) return;
-            const mutationId = crypto.randomUUID();
-            modelMutations.set(automatonId, mutationId);
+            modelsWanted.set(automatonId, model);
             publish({
                 modelsPending: mapWith(snapshot.modelsPending, automatonId, model),
                 modelErrors: mapWith(snapshot.modelErrors, automatonId, undefined),
             });
-            const latest = () => !disposed && modelMutations.get(automatonId) === mutationId;
-            void api.update(automaton, { model }, mutationId).then(
-                (changed) => {
-                    if (!latest()) return;
-                    modelMutations.delete(automatonId);
-                    adopt(automatonId, changed);
-                    publish({
-                        modelsPending: mapWith(snapshot.modelsPending, automatonId, undefined),
-                    });
-                },
-                (error: unknown) => {
-                    if (!latest()) return;
-                    modelMutations.delete(automatonId);
-                    if (happyAgentAutomatonMissing(error)) verify(automatonId);
-                    publish({
-                        modelsPending: mapWith(snapshot.modelsPending, automatonId, undefined),
-                        modelErrors: mapWith(
-                            snapshot.modelErrors,
-                            automatonId,
-                            happyAgentUserError(error),
-                        ),
-                    });
-                },
-            );
+            void modelsSend(automatonId);
         },
         settingsOpen(automatonId) {
             if (disposed || !snapshot.automata.some((entry) => entry.id === automatonId)) return;

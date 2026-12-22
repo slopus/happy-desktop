@@ -170,7 +170,9 @@ export function pipelineStoreCreate(deps: {
             const page = pipelineRunsRead(await deps.request("GET", `${base}/runs`));
             if (disposed) return;
             const current = store.getState().runs;
-            const entries = pipelineRunsMerge(current.entries, page.runs, !pagedPastFirst);
+            // A page on its way starts where the rows held now end, so they stay for it.
+            const paged = pagedPastFirst || current.loadingMore;
+            const entries = pipelineRunsMerge(current.entries, page.runs, !paged);
             const { error: _cleared, ...rest } = current;
             store.setState({
                 runs: {
@@ -179,7 +181,7 @@ export function pipelineStoreCreate(deps: {
                     // Matched by id: a new run in front shifts every row down one.
                     entries: entitiesSettle(current.entries, entries),
                     // Paged past the first page, the cursor already points past what is kept.
-                    nextCursor: pagedPastFirst ? current.nextCursor : page.nextCursor,
+                    nextCursor: paged ? current.nextCursor : page.nextCursor,
                 },
             });
         },

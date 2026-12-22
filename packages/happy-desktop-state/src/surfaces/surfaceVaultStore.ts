@@ -12,7 +12,7 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import { happyAgentVersionNewer } from "./surfaceProject.js";
-import { happyAgentSurfacePeopleReaderCreate } from "./surfacePeople.js";
+import { happyAgentSurfaceNameRead, happyAgentSurfacePeopleReaderCreate } from "./surfacePeople.js";
 import type { HappyAgentSurfaceId, HappyAgentSurfacePerson } from "./surfaceTypes.js";
 import {
     happyAgentVaultContentRead,
@@ -202,10 +202,11 @@ type VaultOp =
           readonly at: number;
       }
     | {
+          /** A rename, a move, or both. What it leaves out is not this change's to say. */
           readonly kind: "move";
           readonly itemId: HappyAgentVaultItemId;
-          readonly parentId: HappyAgentVaultItemId | null;
-          readonly name: string;
+          readonly parentId?: HappyAgentVaultItemId | null;
+          readonly name?: string;
       }
     | { readonly kind: "delete"; readonly itemId: HappyAgentVaultItemId; readonly at: number }
     | {
@@ -247,15 +248,27 @@ interface UploadRecord {
     controller: AbortController;
 }
 
+/** Whether an item already stands where, and is named as, a rename or move asks. */
+function opMoved(entry: HappyAgentVaultItem, op: VaultOp & { readonly kind: "move" }): boolean {
+    return (
+        (op.name === undefined || entry.name === op.name) &&
+        (op.parentId === undefined || entry.parentId === op.parentId)
+    );
+}
+
 function opApply(
     entry: HappyAgentVaultItem | undefined,
     op: VaultOp,
 ): HappyAgentVaultItem | undefined {
     if (entry === undefined) return undefined;
     if (op.kind === "move")
-        return entry.name === op.name && entry.parentId === op.parentId
+        return opMoved(entry, op)
             ? entry
-            : { ...entry, name: op.name, parentId: op.parentId };
+            : {
+                  ...entry,
+                  ...(op.name === undefined ? {} : { name: op.name }),
+                  ...(op.parentId === undefined ? {} : { parentId: op.parentId }),
+              };
     if (op.kind === "delete")
         return entry.deletedAt === null ? { ...entry, deletedAt: op.at } : entry;
     if (op.kind === "role")
@@ -462,7 +475,9 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             const agentId = actor.agentId;
             if (agentId === null || agentsAsked.has(agentId)) continue;
             agentsAsked.add(agentId);
-            void client.getAgent(agentId, { signal: life.signal }).then(
+            void happyAgentSurfaceNameRead(life.signal, () =>
+                client.getAgent(agentId, { signal: life.signal }),
+            ).then(
                 ({ agent }) => {
                     const title = agent.title?.trim();
                     if (disposed || !title) return;
@@ -1202,7 +1217,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         const entry = authoritative.get(op.itemId);
         if (op.kind === "create") return entry === undefined;
         if (entry === undefined) return false;
-        if (op.kind === "move") return entry.name !== op.name || entry.parentId !== op.parentId;
+        if (op.kind === "move") return !opMoved(entry, op);
         if (op.kind === "role")
             return entry.kind === "folder" && entry.deletedAt === null && entry.role !== op.role;
         return entry.deletedAt === null;
@@ -1240,7 +1255,15 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 ).folder,
             );
         if (op.kind === "move") {
-            const request = { name: op.name, parentId: op.parentId, mutationId: entry.mutationId };
+            // Only what was changed here, so someone else's rename or move stands.
+            const request =
+                op.name === undefined
+                    ? { parentId: op.parentId ?? null, mutationId: entry.mutationId }
+                    : {
+                          name: op.name,
+                          ...(op.parentId === undefined ? {} : { parentId: op.parentId }),
+                          mutationId: entry.mutationId,
+                      };
             return held.kind === "folder"
                 ? happyAgentVaultFolderProject(
                       (
@@ -1285,7 +1308,9 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 op.kind === "delete" || op.kind === "role"
                     ? t().desktop.vault.nameUsedThat
                     : t().desktop.vault.nameUsedNamedThat({
-                          name: happyAgentVaultNameShown(op.name),
+                          name: happyAgentVaultNameShown(
+                              op.name ?? authoritative.get(op.itemId)?.name ?? "",
+                          ),
                       }),
                 "name_taken",
                 error,
@@ -1358,7 +1383,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         let last: QueuedOp | undefined;
         for (const queued of queue) if (queued.op.itemId === op.itemId) last = queued;
         if (last !== undefined && !last.sent && last.op.kind === "move" && op.kind === "move") {
-            last.op = op;
+            last.op = { ...last.op, ...op };
             const previous = last.settle;
             (last as { settle: (taken: boolean) => void }).settle = (value) => {
                 previous(value);
@@ -1840,7 +1865,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 );
                 return;
             }
-            void enqueue({ kind: "move", itemId, parentId: entry.parentId, name: clean });
+            void enqueue({ kind: "move", itemId, name: clean });
         },
         itemMove(itemId, folderId) {
             const entry = snapshot.items.get(itemId);
@@ -1857,7 +1882,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 );
                 return;
             }
-            void enqueue({ kind: "move", itemId, parentId: folderId, name: entry.name });
+            void enqueue({ kind: "move", itemId, parentId: folderId });
         },
         itemDelete(itemId) {
             if (disposed || !snapshot.items.has(itemId)) return;
@@ -1877,6 +1902,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             void (async () => {
                 let ifMatch = item.item.version;
                 let name: string | undefined;
+                let refusal: unknown;
                 for (let attempt = 0; attempt <= CONFLICT_RETRIES; attempt += 1) {
                     try {
                         const request = { mutationId, ...(name === undefined ? {} : { name }) };
@@ -1910,6 +1936,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                         return;
                     } catch (error) {
                         if (disposed || life.signal.aborted) return;
+                        refusal = error;
                         const sibling = nameTakenItem(error);
                         if (apiCode(error) === "name_taken") {
                             // Its name was taken meanwhile: it comes back beside the newcomer.
@@ -1927,11 +1954,11 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                             ifMatch = current.version;
                             continue;
                         }
-                        republish({ failure: happyAgentUserError(error) });
-                        trashSchedule();
-                        return;
+                        break;
                     }
                 }
+                republish({ failure: happyAgentUserError(refusal) });
+                trashSchedule();
             })();
         },
         filesUpload(folderId, files) {

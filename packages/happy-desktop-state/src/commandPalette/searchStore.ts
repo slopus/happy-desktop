@@ -512,7 +512,13 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
         queryUpdate(value) {
             if (disposed) return;
             const query = value.trim();
-            if (snapshot.status !== "off" && snapshot.query === query) return;
+            // One that failed may be asked again as it is.
+            if (
+                snapshot.status !== "off" &&
+                snapshot.status !== "failed" &&
+                snapshot.query === query
+            )
+                return;
             cancel();
             if (query === "" || deps.sync.health()?.capabilities?.search !== true) {
                 set(OFF);

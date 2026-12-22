@@ -14,7 +14,8 @@ import type { HappyAgentSessionLocation } from "../happyAgent/happyAgentSessionL
 import type { HappyAgentGroupId, HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
-import { orderKeyDecimalBetween, stringCompare } from "../utils/orderKeyDecimal.js";
+import { orderKeyBetween } from "../utils/orderKeyBetween.js";
+import { stringCompare } from "../utils/orderKeyDecimal.js";
 import {
     HAPPY_AGENT_SURFACE_EVENT_TYPES,
     happyAgentSurfaceEventProject,
@@ -1141,7 +1142,7 @@ export function happyAgentSurfaceCatalogStoreCreate(
         const viewer = snapshot.viewer;
         const last = snapshot.joined.at(-1);
         const key = last?.members.find((member) => member.userId === viewer?.userId)?.orderKey;
-        return orderKeyDecimalBetween(key ?? null, null);
+        return orderKeyBetween(key ?? null, null);
     };
 
     const memberOf = (
