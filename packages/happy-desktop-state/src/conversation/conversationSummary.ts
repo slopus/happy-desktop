@@ -27,6 +27,8 @@ export interface ConversationSummary {
      */
     readonly lastActivityAt?: number;
     readonly unread?: boolean;
+    /** When it became unread, in epoch milliseconds, as the host marked it. */
+    readonly unreadSince?: number;
     /** How many messages are unread, when known; 100 means "99+". */
     readonly unreadCount?: number;
     /** A teammate's message named the reader in what is unread. */

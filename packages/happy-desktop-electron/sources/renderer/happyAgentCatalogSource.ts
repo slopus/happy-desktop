@@ -769,7 +769,9 @@ function conversationProject(session: GroupSession): HappyAgentConversationSumma
         ...(session.wait === undefined
             ? {}
             : { wait: { startedAt: session.wait.startedAt, dueAt: session.wait.dueAt } }),
-        ...(session.unread === undefined ? {} : { unreadReason: session.unread.reason }),
+        ...(session.unread === undefined
+            ? {}
+            : { unreadReason: session.unread.reason, unreadSince: session.unread.since }),
         ...(session.unread?.count === undefined ? {} : { unreadCount: session.unread.count }),
         ...(session.unread?.mentioned === true ? { unreadMentioned: true as const } : {}),
         ...(session.unread?.mentionAgentId === undefined

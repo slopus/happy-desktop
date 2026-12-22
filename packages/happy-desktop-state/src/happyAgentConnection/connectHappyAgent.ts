@@ -716,6 +716,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const sendAcceptance = new Map<string, Promise<void>>();
     const modeSaveOutcomes = new Map<string, Promise<void>>();
     const renameOutcomes = new Map<string, Promise<void>>();
+    const taskPrivacyOutcomes = new Map<string, Promise<void>>();
     const avatarOutcomes = new Map<string, Promise<void>>();
     const sendAcceptanceCreate = (id: string) => {
         let resolve!: () => void;
@@ -5424,6 +5425,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             while (renameOutcomes.size > 256)
                 renameOutcomes.delete(renameOutcomes.keys().next().value!);
         }
+        if (action === "update_task_privacy") {
+            taskPrivacyOutcomes.set(mutationId, completed);
+            void completed.catch(() => undefined);
+            while (taskPrivacyOutcomes.size > 256)
+                taskPrivacyOutcomes.delete(taskPrivacyOutcomes.keys().next().value!);
+        }
         if (
             action === "set_bot_avatar" ||
             action === "delete_bot_avatar" ||
@@ -7303,6 +7310,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             renameOutcomes.delete(mutationId);
             return outcome ?? Promise.reject(new Error("This rename is no longer tracked."));
         },
+        taskPrivacyWait(mutationId) {
+            const outcome = taskPrivacyOutcomes.get(mutationId);
+            taskPrivacyOutcomes.delete(mutationId);
+            return outcome ?? Promise.reject(new Error("This change is no longer tracked."));
+        },
         avatarWait(mutationId) {
             const outcome = avatarOutcomes.get(mutationId);
             avatarOutcomes.delete(mutationId);
@@ -8274,6 +8286,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             modeSaveOutcomes.clear();
             renameOutcomes.clear();
             avatarOutcomes.clear();
+            taskPrivacyOutcomes.clear();
             sessionCreations.clear();
             sessionMutationCounts.clear();
             processOwners.clear();
