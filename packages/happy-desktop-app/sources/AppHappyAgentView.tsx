@@ -4253,6 +4253,7 @@ function sidebarLayoutEntriesOf(
         if ((item.depth ?? 0) > 0) continue;
         if (item.id === FEED_ITEM) add("nav:activity", [item], false);
         else if (item.id === ARTIFACTS_ITEM) add("nav:artifacts", [item], false);
+        else if (item.id === AUTOMATA_ITEM) add("nav:automations", [item], false);
         else if (item.id === PIPELINES_ITEM) add("nav:pipelines", [item], false);
         else if (item.id === WIDGETS_ITEM) add("nav:widgets", [item], false);
         else if (item.id === HANDBOOK_ITEM) add("nav:handbook", [item], false);
