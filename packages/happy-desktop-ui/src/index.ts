@@ -2116,3 +2116,5 @@ export {
     type HappyAgentMemoryPageView,
 } from "./pages/memory/HappyAgentMemoryPage";
 export { conversationWidget, type ConversationWidgets } from "./conversationWidget";
+
+export { ShareOpenContext } from "./ShareOpenContext";

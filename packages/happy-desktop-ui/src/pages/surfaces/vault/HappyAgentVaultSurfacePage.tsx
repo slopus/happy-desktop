@@ -1,4 +1,11 @@
-import { useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import {
+    useContext,
+    useRef,
+    useState,
+    type CSSProperties,
+    type DragEvent,
+    type ReactNode,
+} from "react";
 import {
     happyAgentVaultNameShown,
     type HappyAgentVaultDialog,
@@ -8,6 +15,8 @@ import {
     type HappyAgentVaultRetention,
     type HappyAgentVaultSnapshot,
     type HappyAgentVaultUploadFile,
+    formatHappyVaultFileUrl,
+    type HappyAgentShareTarget,
 } from "happy-desktop-state";
 import { Banner } from "../../../Banner";
 import { Button } from "../../../Button";
@@ -16,6 +25,7 @@ import { EmptyState } from "../../../EmptyState";
 import { fileMenuItems, fileMenuTextual } from "../../../FileMenu";
 import type { HtmlPreviewRenderer } from "../../../htmlPreview";
 import { Icon } from "../../../Icon";
+import { ShareOpenContext } from "../../../ShareOpenContext";
 import type { LocalTimeZone } from "../../../localTime";
 import type { MenuItem } from "../../../Menu";
 import {
@@ -140,6 +150,7 @@ function folderWithin(
  */
 export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProps) {
     const vault = props.vault;
+    const shareOpen = useContext(ShareOpenContext);
     const zone = props.zone ?? {};
     const [menu, setMenu] = useState<{ entry: HappyAgentVaultItem; x: number; y: number }>();
     const [downloadFailure, setDownloadFailure] = useState<string>();
@@ -217,6 +228,16 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
               ]
             : [
                   { kind: "item", id: "open", label: t().common.action.open, icon: "eye" },
+                  ...(shareOpen
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: "share",
+                                label: t().app.sidebar.share,
+                                icon: "users" as const,
+                            },
+                        ]
+                      : []),
                   { kind: "item", id: "rename", label: words.renameMenu, icon: "edit" },
                   { kind: "item", id: "move", label: words.moveMenu, icon: "arrow-right" },
                   // The same rows, words and order as every other file's menu.
@@ -270,6 +291,9 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
         switch (id) {
             case "open":
                 props.onItemOpen(entry.id);
+                return;
+            case "share":
+                shareOpen?.(vaultItemShareTarget(vault, entry));
                 return;
             case "rename":
                 props.onDialogOpen({
@@ -768,4 +792,34 @@ function CrumbSeparator() {
             <Icon name="chevron-right" size={12} />
         </span>
     );
+}
+
+/**
+ * What the Share sheet shares for an item in a vault: a file's link by its
+ * path from the vault's root, which opens it there, or a folder's, which
+ * opens the vault.
+ */
+function vaultItemShareTarget(
+    vault: HappyAgentVaultSnapshot,
+    entry: HappyAgentVaultItem,
+): HappyAgentShareTarget {
+    const names: string[] = [];
+    for (
+        let at: HappyAgentVaultItem | undefined = entry;
+        at !== undefined && names.length < 128;
+        at = at.parentId === null ? undefined : vault.items.get(at.parentId)
+    )
+        names.unshift(at.name);
+    const title = happyAgentVaultNameShown(entry.name);
+    if (entry.kind !== "folder")
+        try {
+            return {
+                kind: "file",
+                title,
+                url: formatHappyVaultFileUrl({ surfaceId: vault.surfaceId, path: names.join("/") }),
+            };
+        } catch {
+            // A name the link grammar cannot write shares its vault instead.
+        }
+    return { kind: "surface", title, url: `happy://surfaces/${vault.surfaceId}` };
 }

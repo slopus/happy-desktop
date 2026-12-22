@@ -5,6 +5,7 @@ import { Badge } from "../../Badge";
 import { ContextMenu } from "../../ContextMenu";
 import { MediaImageTile } from "../../ConversationMedia";
 import { LinkCopyContext } from "../../LinkContextMenu";
+import { ShareOpenContext } from "../../ShareOpenContext";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 import { ArtifactTypeGlyph, type HappyAgentArtifactLabels } from "./artifactPresentation";
 
@@ -42,6 +43,7 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
     const artifact = props.artifact;
     // An artifact on a server with no link that leaves the app has no menu.
     const link = useContext(LinkCopyContext)(`happy://artifacts/${artifact.id}`);
+    const shareOpen = useContext(ShareOpenContext);
     const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | undefined>();
     const deleted = artifact.status === "deleted";
     const thumbnail = THUMBNAIL[props.density];
@@ -183,10 +185,28 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
                             label: words.copyLinkToArtifact,
                             icon: "link",
                         },
+                        ...(shareOpen && !deleted
+                            ? [
+                                  {
+                                      kind: "item" as const,
+                                      id: ARTIFACT_SHARE,
+                                      label: t().app.sidebar.share,
+                                      icon: "users" as const,
+                                  },
+                              ]
+                            : []),
                     ]}
                     onClose={() => setMenu(undefined)}
                     onSelect={(id) => {
                         setMenu(undefined);
+                        if (id === ARTIFACT_SHARE) {
+                            shareOpen?.({
+                                kind: "artifact",
+                                title: artifact.title,
+                                url: `happy://artifacts/${artifact.id}`,
+                            });
+                            return;
+                        }
                         if (id !== ARTIFACT_LINK_COPY) return;
                         void navigator.clipboard.writeText(link).catch(() => undefined);
                     }}
@@ -199,3 +219,4 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
 }
 
 const ARTIFACT_LINK_COPY = "artifact-link-copy";
+const ARTIFACT_SHARE = "artifact-share";
