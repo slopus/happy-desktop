@@ -2227,6 +2227,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                       props.onUserProfileOpen?.(host.id, userId),
                               }
                             : {})}
+                        {...(host?.session?.pictureCrop?.()
+                            ? { pictureCrop: host.session.pictureCrop()! }
+                            : {})}
                         snapshot={teams}
                         store={teamsShown}
                     />

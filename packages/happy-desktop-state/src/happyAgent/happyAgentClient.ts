@@ -3,6 +3,10 @@ import {
     type HappyAgentSharesStore,
 } from "./happyAgentSharesStore.js";
 import {
+    happyAgentPictureCropStoreCreate,
+    type HappyAgentPictureCropStore,
+} from "./happyAgentPictureCropStore.js";
+import {
     happyAgentEntityAvatarsStoreCreate,
     type HappyAgentEntityAvatarsStore,
 } from "./happyAgentEntityAvatarsStore.js";
@@ -679,6 +683,12 @@ export interface HappyAgentWorkspaceClient {
      * undefined without `capabilities.entityAvatars`.
      */
     entityAvatars(): HappyAgentEntityAvatarsStore | undefined;
+    /**
+     * The crop every picture set on a task, a Space, a channel, an artifact, a
+     * bot, or a team goes through, which then sends the square chosen;
+     * undefined on a host without an image engine.
+     */
+    pictureCrop(): HappyAgentPictureCropStore | undefined;
     /** Whether the reader shares their read receipts, kept with their account (`receipts.send`). */
     receiptsSettings(): HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages; absent on a server without pins. */
@@ -1469,6 +1479,7 @@ export function happyAgentWorkspaceClientCreate(
     let sidebarLayoutStore: HappyAgentSidebarLayoutStore | undefined;
     let sharesStore: HappyAgentSharesStore | undefined;
     let entityAvatarsStore: HappyAgentEntityAvatarsStore | undefined;
+    let pictureCropStore: HappyAgentPictureCropStore | undefined;
     let receiptsSettingsStore: HappyAgentReceiptsSettingsStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
@@ -1875,6 +1886,7 @@ export function happyAgentWorkspaceClientCreate(
                 client: deps.client,
                 sync: deps.connection.sync,
                 icons: () => (disposed ? undefined : workspace.entityAvatars()),
+                pictureCrop: () => (disposed ? undefined : workspace.pictureCrop()),
                 historyArtifacts: deps.connection.historyArtifacts,
                 ...(deps.artifactDocumentInline
                     ? { documentInline: deps.artifactDocumentInline }
@@ -2790,6 +2802,29 @@ export function happyAgentWorkspaceClientCreate(
             });
             return entityAvatarsStore;
         },
+        pictureCrop() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const codec = deps.profilePhotoCodec;
+            if (!codec) return undefined;
+            pictureCropStore ??= happyAgentPictureCropStoreCreate({
+                codec,
+                output: ({ target, image }) => {
+                    if (disposed) return;
+                    switch (target.kind) {
+                        case "entity":
+                            workspace.entityAvatars()?.avatarChoose(target.target, image);
+                            return;
+                        case "bot":
+                            void workspace.sessionList().botPictureChoose(target.botId, image);
+                            return;
+                        case "team":
+                            workspace.cloudTeams()?.teamImageUpload(image);
+                            return;
+                    }
+                },
+            });
+            return pictureCropStore;
+        },
         receiptsSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             receiptsSettingsStore ??= happyAgentReceiptsSettingsStoreCreate({
@@ -3114,6 +3149,8 @@ export function happyAgentWorkspaceClientCreate(
             sharesStore = undefined;
             entityAvatarsStore?.[Symbol.dispose]();
             entityAvatarsStore = undefined;
+            pictureCropStore?.[Symbol.dispose]();
+            pictureCropStore = undefined;
             receiptsSettingsStore?.[Symbol.dispose]();
             receiptsSettingsStore = undefined;
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();

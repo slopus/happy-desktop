@@ -104,6 +104,7 @@ import {
     useStickers,
 } from "./stickersContext";
 import { AppWidgetsContext, useConversationWidgets, type AppWidgetsHost } from "./widgetsContext";
+import { HappyAgentPictureCropDialog } from "./views/HappyAgentPictureCropDialog";
 import { HappyAgentWidgetsSurface } from "./views/HappyAgentWidgetsSurface";
 import { HappyAgentMemorySurface } from "./views/HappyAgentMemorySurface";
 import { AppHandbookTab } from "./views/AppHandbookTab";
@@ -1297,6 +1298,13 @@ export interface AppHappyAgentSession {
      */
     readonly entityAvatars?: () =>
         | import("happy-desktop-state").HappyAgentEntityAvatarsStore
+        | undefined;
+    /**
+     * The crop every picture set on a task, a Space, a channel, an artifact,
+     * a bot, or a team goes through before it is sent.
+     */
+    readonly pictureCrop?: () =>
+        | import("happy-desktop-state").HappyAgentPictureCropStore
         | undefined;
     /** Whether the reader shares their read receipts, kept with their account. */
     readonly receiptsSettings?: () => import("happy-desktop-state").HappyAgentReceiptsSettingsStore;
@@ -5027,6 +5035,10 @@ const FEED_ITEM = "feed";
 const SUBSCRIBE_NONE = (): (() => void) => () => undefined;
 const ENTITY_AVATARS_NONE: import("happy-desktop-state").HappyAgentEntityAvatarsSnapshot = {};
 const entityAvatarsNone = () => ENTITY_AVATARS_NONE;
+const PICTURE_CROP_NONE: import("happy-desktop-state").HappyAgentPictureCropSnapshot = {
+    opening: false,
+};
+const pictureCropNone = () => PICTURE_CROP_NONE;
 const WIDGETS_SNAPSHOT_NONE = () => undefined;
 /** A widget's sidebar menu entry that deletes it for everyone, after a confirmation. */
 const SIDEBAR_WIDGET_MENU_DELETE = "widget:delete";
@@ -5668,19 +5680,32 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // Icons people give their tasks, Happy Spaces and channels, on a server
     // that keeps them; the refused change is said under the sidebar.
     const entityAvatars = active?.session?.entityAvatars?.();
+    const pictureCrop = active?.session?.pictureCrop?.();
+    const pictureCropSnapshot = useSyncExternalStore(
+        pictureCrop?.subscribe ?? SUBSCRIBE_NONE,
+        pictureCrop?.get ?? pictureCropNone,
+        pictureCrop?.get ?? pictureCropNone,
+    );
     const entityAvatarsSnapshot = useSyncExternalStore(
         entityAvatars?.subscribe ?? SUBSCRIBE_NONE,
         entityAvatars?.get ?? entityAvatarsNone,
         entityAvatars?.get ?? entityAvatarsNone,
     );
-    /** Picks a picture for what the target names and sends it, or takes its icon away. */
+    /**
+     * Picks a picture for what the target names and opens it in the crop,
+     * which sends the square chosen, or takes its icon away.
+     */
     const entityIconChange = (
         store: import("happy-desktop-state").HappyAgentEntityAvatarsStore,
+        crop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined,
         target: import("happy-desktop-state").HappyAgentEntityAvatarTarget,
         change: "change" | "remove",
     ): void => {
         if (change === "remove") store.avatarRemove(target);
-        else filePick(PICTURE_PICKER_ACCEPT, (file) => store.avatarChoose(target, file));
+        else if (crop)
+            filePick(PICTURE_PICKER_ACCEPT, (file) =>
+                crop.pictureChoose({ kind: "entity", target }, file),
+            );
     };
     const messagingIconChange = (
         channelId: HappyMessagingChannelId,
@@ -5690,6 +5715,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         if (!entityAvatars || entry?.channel.kind !== "channel") return;
         entityIconChange(
             entityAvatars,
+            pictureCrop,
             { kind: "channel", channelId, name: `#${entry.channel.name ?? ""}` },
             change,
         );
@@ -6055,6 +6081,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       error: entityAvatarsSnapshot.failure.error.message,
                                   })
                                 : undefined) ??
+                            (pictureCropSnapshot.failure?.target.kind === "team"
+                                ? undefined
+                                : pictureCropSnapshot.failure?.error.message) ??
                             sidebarLayout.failure?.message
                         }
                         onDismiss={() =>
@@ -6062,7 +6091,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 ? mutationFailure.dismiss()
                                 : entityAvatarsSnapshot.failure
                                   ? entityAvatars?.failureDismiss()
-                                  : sidebarLayoutStore.failureDismiss()
+                                  : pictureCropSnapshot.failure &&
+                                      pictureCropSnapshot.failure.target.kind !== "team"
+                                    ? pictureCrop?.failureDismiss()
+                                    : sidebarLayoutStore.failureDismiss()
                         }
                     />
                     {announcement && !mutationFailure ? (
@@ -6437,6 +6469,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         )
             return entityIconChange(
                 entityAvatars,
+                pictureCrop,
                 {
                     kind: "space",
                     spaceId,
@@ -6529,6 +6562,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (icons && (actionId === ROW_MENU_ICON_CHANGE || actionId === ROW_MENU_ICON_REMOVE))
                 entityIconChange(
                     icons,
+                    happyAgent.session?.pictureCrop?.(),
                     { kind: "task", taskId: task.id, name: task.name },
                     actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
                 );
@@ -6540,9 +6574,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 void workspace.botArchive(bot.id).catch(() => undefined);
             if (actionId === ROW_MENU_BOT_SETTINGS) workspace.botSettingsOpen(bot.id);
             if (actionId === ROW_MENU_BOT_PICTURE_CHANGE)
-                filePick(PICTURE_PICKER_ACCEPT, (file) => {
-                    void workspace.botPictureChoose(bot.id, file);
-                });
+                filePick(PICTURE_PICKER_ACCEPT, (file) =>
+                    happyAgent.session
+                        ?.pictureCrop?.()
+                        ?.pictureChoose({ kind: "bot", botId: bot.id }, file),
+                );
             if (actionId === ROW_MENU_BOT_PICTURE_REMOVE) workspace.botAvatarRemove(bot.id);
             if (actionId === ROW_MENU_BOT_PICTURE_ASK || actionId === ROW_MENU_BOT_RENAME_ASK) {
                 const rename = actionId === ROW_MENU_BOT_RENAME_ASK;
@@ -8946,6 +8982,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // answered on the workspace and did nothing on the inbox would not
     // be a control. Being outside the screen is also what lets a task
     // being written survive the route notifications underneath it.
+    // The crop a picture set on a task, Space, channel, artifact, bot or team
+    // is chosen in, for each server, over whatever dialog it was picked from.
+    const pictureCropDialogs = directory.happyAgents.map((happyAgent) => {
+        const crop = happyAgent.session?.pictureCrop?.();
+        return crop ? <HappyAgentPictureCropDialog crop={crop} key={happyAgent.id} /> : null;
+    });
     const windowDialogs = active?.session?.workspace ? (
         <HappyAgentWindowDialogs
             projects={active.projects}
@@ -8954,6 +8996,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 active.session?.workspace.taskBrowseClose();
                 props.onChatSelect(active.id, task.workspaceId, task.conversation.id);
             }}
+            pictureCrop={active.session.pictureCrop?.()}
             workspace={active.session.workspace}
             {...(activeAvailability?.refusal === undefined
                 ? {}
@@ -9064,6 +9107,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                 <>
                                                                     {content}
                                                                     {windowDialogs}
+                                                                    {pictureCropDialogs}
                                                                 </>
                                                             ) : (
                                                                 <>
@@ -9217,6 +9261,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                         />
                                                                     ) : null}
                                                                     {windowDialogs}
+                                                                    {pictureCropDialogs}
                                                                     {/* Making a Surface is the sidebar's, so it belongs to the window
                 like the dialogs above, on whatever route is showing. */}
                                                                     {active && messaging.dialog ? (
@@ -10460,7 +10505,9 @@ function artifactIconProps(
         icon: {
             set: artifact.image !== null,
             onChange: () =>
-                filePick(PICTURE_PICKER_ACCEPT, (file) => icons.avatarChoose(target, file)),
+                filePick(PICTURE_PICKER_ACCEPT, (file) =>
+                    artifacts.pictureCrop()?.pictureChoose({ kind: "entity", target }, file),
+                ),
             onRemove: () => icons.avatarRemove(target),
         },
     };
@@ -18760,6 +18807,8 @@ function HappyAgentWindowDialogs(props: {
     onTaskOpen: (task: HappyAgentTask) => void;
     unavailable?: string;
     workspace: HappyAgentWorkspaceStore;
+    /** Where a picture picked for a bot in its settings is cropped. */
+    pictureCrop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined;
 }) {
     const workspace = useSyncExternalStore(
         reactFrameSubscribe(props.workspace),
@@ -18787,6 +18836,7 @@ function HappyAgentWindowDialogs(props: {
                 workspace.botSettings,
                 workspace.list.bots,
                 props.workspace,
+                props.pictureCrop,
                 props.happyAgentOnline,
                 props.unavailable,
             )}
@@ -18943,6 +18993,7 @@ function happyAgentBotSettingsDialog(
     settings: HappyAgentWorkspaceSnapshot["botSettings"],
     bots: readonly HappyAgentBot[],
     store: HappyAgentWorkspaceStore,
+    crop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined,
     happyAgentOnline: () => boolean,
     unavailable?: string,
 ): ReactNode {
@@ -18956,7 +19007,8 @@ function happyAgentBotSettingsDialog(
             name={bot?.name ?? settings.name}
             nameDraft={settings.name}
             onAvatarChoose={(file) => {
-                if (happyAgentOnline()) void store.botSettingsAvatarChoose(file);
+                if (happyAgentOnline())
+                    crop?.pictureChoose({ kind: "bot", botId: settings.botId }, file);
             }}
             onAvatarRemove={() => {
                 if (happyAgentOnline()) store.botAvatarRemove(settings.botId);

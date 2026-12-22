@@ -4,6 +4,9 @@ import { Icon, type IconName } from "../../Icon";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { TextField } from "../../TextField";
+import { imageCropOpen, type ImageCropRegion, type ImageCropSource } from "../../imageCrop";
+import { ProfilePhotoCropDialog } from "../../ProfilePhotoCropDialog";
+import { HAPPY_AGENT_PROFILE_PHOTO_SIZE } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 
 /** The pictures the daemon accepts, and how large one may be. */
@@ -38,7 +41,8 @@ export type HappyAgentSurfaceCreateKind =
 /** What the dialog asks for: a name, and a picture if the reader chose one. */
 export interface HappyAgentSurfaceCreateInput {
     readonly name: string;
-    readonly image?: File;
+    /** The square the reader cropped the picked picture to. */
+    readonly image?: Blob;
 }
 
 /** Each kind's title, glyph, and the example its name field suggests. */
@@ -78,7 +82,7 @@ export type HappyAgentSurfaceCreateDialogProps = {
 };
 
 interface Picture {
-    readonly file: File;
+    readonly file: Blob;
     /** The picture read into a data URL, for the preview. */
     readonly preview: string;
 }
@@ -101,6 +105,8 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
     );
     const [picture, setPicture] = useState<Picture>();
     const [pictureError, setPictureError] = useState<string>();
+    /** A picked picture open in the crop, until its square is chosen or the crop is cancelled. */
+    const [crop, setCrop] = useState<ImageCropSource>();
     const fileInput = useRef<HTMLInputElement>(null);
     const ready = name.trim().length > 0;
     const words = t().surfaces.surface.create;
@@ -145,8 +151,11 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                             setPictureError(words.picturePixels);
                             return;
                         }
-                        setPictureError(undefined);
-                        setPicture({ file, preview });
+                        // The reader chooses the square it is cut to.
+                        void imageCropOpen(file).then((source) => {
+                            setPictureError(undefined);
+                            setCrop(source);
+                        }, unreadable);
                     };
                     image.onerror = unreadable;
                     image.src = preview;
@@ -155,99 +164,135 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
                 reader.readAsDataURL(file);
             }, unreadable);
     };
+    const cropCancel = () => {
+        crop?.close();
+        setCrop(undefined);
+    };
+    const cropConfirm = (region: ImageCropRegion) => {
+        const source = crop;
+        if (!source) return;
+        void source.crop(region, HAPPY_AGENT_PROFILE_PHOTO_SIZE).then(
+            (square) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if (typeof reader.result !== "string") return;
+                    setPicture({ file: square, preview: reader.result });
+                };
+                reader.readAsDataURL(square);
+                source.close();
+                setCrop(undefined);
+            },
+            () => {
+                source.close();
+                setCrop(undefined);
+                setPictureError(words.pictureUnreadable);
+            },
+        );
+    };
     return (
-        <ModalOverlay onDismiss={props.onClose}>
-            <Modal
-                className={props.className}
-                data-testid={props["data-testid"]}
-                footer={
-                    <>
-                        <Button onClick={props.onClose} variant="ghost">
-                            {t().common.action.cancel}
-                        </Button>
-                        <Button
-                            data-testid="happy-agent-surface-create-submit"
-                            disabled={!ready}
-                            onClick={submit}
-                            variant="primary"
-                        >
-                            {t().common.action.create}
-                        </Button>
-                    </>
-                }
-                icon={kind.icon}
-                onClose={props.onClose}
-                size="medium"
-                style={props.style}
-                title={kind.title}
-            >
-                <div
-                    className="happy-agent-surface-create-dialog"
-                    data-happy-desktop-ui="happy-agent-surface-create-dialog"
-                >
-                    <TextField
-                        autoFocus
-                        data-testid="happy-agent-surface-create-name"
-                        fullWidth
-                        label={t().common.word.name}
-                        onSubmit={submit}
-                        onValueChange={setName}
-                        placeholder={kind.placeholder}
-                        value={name}
-                    />
-                    <div className="happy-agent-surface-create-dialog__picture">
-                        <span
-                            className="happy-agent-surface-create-dialog__preview"
-                            data-happy-desktop-ui="happy-agent-surface-create-dialog-preview"
-                        >
-                            {picture ? (
-                                <img alt="" draggable={false} src={picture.preview} />
-                            ) : (
-                                <Icon name="image" size={20} />
-                            )}
-                        </span>
-                        <span className="happy-agent-surface-create-dialog__picture-text">
-                            <span className="happy-agent-surface-create-dialog__picture-label">
-                                {words.picture}
-                            </span>
-                            <span
-                                className="happy-agent-surface-create-dialog__picture-hint"
-                                data-invalid={pictureError ? "" : undefined}
-                            >
-                                {pictureError ?? words.pictureHint}
-                            </span>
-                        </span>
-                        {picture ? (
-                            <Button
-                                onClick={() => setPicture(undefined)}
-                                size="small"
-                                variant="ghost"
-                            >
-                                {t().common.action.remove}
+        <>
+            <ModalOverlay onDismiss={props.onClose}>
+                <Modal
+                    className={props.className}
+                    data-testid={props["data-testid"]}
+                    footer={
+                        <>
+                            <Button onClick={props.onClose} variant="ghost">
+                                {t().common.action.cancel}
                             </Button>
-                        ) : null}
-                        <Button
-                            onClick={() => fileInput.current?.click()}
-                            size="small"
-                            variant="secondary"
-                        >
-                            {picture ? words.change : words.choose}
-                        </Button>
-                        <input
-                            accept={IMAGE_TYPES.join(",")}
-                            className="happy-agent-surface-create-dialog__file"
-                            data-testid="happy-agent-surface-create-file"
-                            hidden
-                            onChange={(event) => {
-                                choose(event.currentTarget.files?.[0]);
-                                event.currentTarget.value = "";
-                            }}
-                            ref={fileInput}
-                            type="file"
+                            <Button
+                                data-testid="happy-agent-surface-create-submit"
+                                disabled={!ready}
+                                onClick={submit}
+                                variant="primary"
+                            >
+                                {t().common.action.create}
+                            </Button>
+                        </>
+                    }
+                    icon={kind.icon}
+                    onClose={props.onClose}
+                    size="medium"
+                    style={props.style}
+                    title={kind.title}
+                >
+                    <div
+                        className="happy-agent-surface-create-dialog"
+                        data-happy-desktop-ui="happy-agent-surface-create-dialog"
+                    >
+                        <TextField
+                            autoFocus
+                            data-testid="happy-agent-surface-create-name"
+                            fullWidth
+                            label={t().common.word.name}
+                            onSubmit={submit}
+                            onValueChange={setName}
+                            placeholder={kind.placeholder}
+                            value={name}
                         />
+                        <div className="happy-agent-surface-create-dialog__picture">
+                            <span
+                                className="happy-agent-surface-create-dialog__preview"
+                                data-happy-desktop-ui="happy-agent-surface-create-dialog-preview"
+                            >
+                                {picture ? (
+                                    <img alt="" draggable={false} src={picture.preview} />
+                                ) : (
+                                    <Icon name="image" size={20} />
+                                )}
+                            </span>
+                            <span className="happy-agent-surface-create-dialog__picture-text">
+                                <span className="happy-agent-surface-create-dialog__picture-label">
+                                    {words.picture}
+                                </span>
+                                <span
+                                    className="happy-agent-surface-create-dialog__picture-hint"
+                                    data-invalid={pictureError ? "" : undefined}
+                                >
+                                    {pictureError ?? words.pictureHint}
+                                </span>
+                            </span>
+                            {picture ? (
+                                <Button
+                                    onClick={() => setPicture(undefined)}
+                                    size="small"
+                                    variant="ghost"
+                                >
+                                    {t().common.action.remove}
+                                </Button>
+                            ) : null}
+                            <Button
+                                onClick={() => fileInput.current?.click()}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {picture ? words.change : words.choose}
+                            </Button>
+                            <input
+                                accept={IMAGE_TYPES.join(",")}
+                                className="happy-agent-surface-create-dialog__file"
+                                data-testid="happy-agent-surface-create-file"
+                                hidden
+                                onChange={(event) => {
+                                    choose(event.currentTarget.files?.[0]);
+                                    event.currentTarget.value = "";
+                                }}
+                                ref={fileInput}
+                                type="file"
+                            />
+                        </div>
                     </div>
-                </div>
-            </Modal>
-        </ModalOverlay>
+                </Modal>
+            </ModalOverlay>
+            {crop ? (
+                <ProfilePhotoCropDialog
+                    // A new picture is a new crop, centred afresh.
+                    key={crop.imageUrl}
+                    onCancel={cropCancel}
+                    onConfirm={cropConfirm}
+                    source={crop}
+                />
+            ) : null}
+        </>
     );
 }

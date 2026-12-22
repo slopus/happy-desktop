@@ -9,6 +9,8 @@ import {
     type HappyCloudTeamMember,
     type HappyCloudTeamsSnapshot,
     type HappyCloudTeamsStore,
+    type HappyAgentPictureCropSnapshot,
+    type HappyAgentPictureCropStore,
 } from "happy-desktop-state";
 import {
     HappyAgentTeamDeleteDialog,
@@ -23,6 +25,12 @@ import {
     type HappyAgentTeamRow,
     happyAgentExternalSystemLabel,
 } from "happy-desktop-ui";
+import { useSyncExternalStore } from "react";
+import { HappyAgentPictureCropDialog } from "./HappyAgentPictureCropDialog";
+
+const CROP_NONE: HappyAgentPictureCropSnapshot = { opening: false };
+const cropNone = (): HappyAgentPictureCropSnapshot => CROP_NONE;
+const cropSubscribeNone = (): (() => void) => () => undefined;
 
 /**
  * Settings › Teams on Happy Cloud, composed from its teams store: the list,
@@ -36,8 +44,19 @@ export function AppTeamsSettings(props: {
     readonly store: HappyCloudTeamsStore;
     /** Opens someone's profile by their user; absent where there are no profiles. */
     readonly onProfileOpen?: (userId: string) => void;
+    /** Where a picture picked for a team is cropped before it is sent. */
+    readonly pictureCrop?: HappyAgentPictureCropStore;
 }) {
     const { snapshot, store } = props;
+    const crop = props.pictureCrop;
+    const cropSnapshot = useSyncExternalStore(
+        crop?.subscribe ?? cropSubscribeNone,
+        crop?.get ?? cropNone,
+        crop?.get ?? cropNone,
+    );
+    // A team picture that could not be opened is said where it was picked.
+    const cropFailure =
+        cropSnapshot.failure?.target.kind === "team" ? cropSnapshot.failure.error : undefined;
     const open = snapshot.open;
     const details = snapshot.details;
     const deletion = snapshot.deletion;
@@ -139,7 +158,9 @@ export function AppTeamsSettings(props: {
             )}
             {details ? (
                 <HappyAgentTeamDetailsDialog
-                    {...(details.error ? { error: details.error.message } : {})}
+                    {...((details.error ?? cropFailure)
+                        ? { error: (details.error ?? cropFailure)!.message }
+                        : {})}
                     {...(described
                         ? {
                               team: {
@@ -164,7 +185,7 @@ export function AppTeamsSettings(props: {
                     onColorChange={(color) => store.teamColorUpdate(color)}
                     onDelete={() => store.teamDeleteOpen()}
                     onDescriptionChange={(value) => store.teamDescriptionUpdate(value)}
-                    onImagePick={(file) => store.teamImageUpload(file)}
+                    onImagePick={(file) => crop?.pictureChoose({ kind: "team" }, file)}
                     onImageRemove={() => store.teamImageRemove()}
                     onNameChange={(value) => store.teamNameUpdate(value)}
                     onSave={() => store.teamDetailsSave()}
@@ -194,6 +215,8 @@ export function AppTeamsSettings(props: {
                     onDelete={() => store.teamDelete()}
                 />
             ) : null}
+            {/* Over the team's details, where its picture was picked. */}
+            {crop ? <HappyAgentPictureCropDialog crop={crop} /> : null}
         </>
     );
 }
