@@ -168,6 +168,8 @@ function packRead(value: unknown, base: string): HappyAgentStickerPack | undefin
 
 /** The picker in one read. */
 export interface HappyAgentStickersList {
+    /** Whether the server has any sticker for the reader, in its own word. */
+    readonly available: boolean;
     readonly packs: readonly HappyAgentStickerPack[];
     readonly recent: readonly HappyAgentSticker[];
     readonly serverRecent: readonly HappyAgentSticker[];
@@ -195,6 +197,7 @@ export function happyAgentStickersApiCreate(
             if (!answer || !Array.isArray(answer.packs))
                 throw new Error("Happy Cloud answered without the stickers.");
             return {
+                available: answer.available === true,
                 packs: answer.packs.flatMap((entry) => packRead(entry, base) ?? []),
                 recent: stickersRead(answer.recent, base),
                 serverRecent: stickersRead(answer.serverRecent, base),

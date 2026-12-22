@@ -59,6 +59,7 @@ import {
     type HappyAgentViewersActivity,
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceMemoryDocument,
+    type HappyAgentStickersAvailablePersistence,
     type HappyAgentWorkspaceMemoryPersistence,
     type HappyAgentWorkspaceOutput,
     type HappyAgentWorkspaceStore,
@@ -122,6 +123,7 @@ function protocolMismatchOf(
 }
 
 const WORKSPACE_MEMORY_PREFIX = "happy.happy-agent.workspace-memory.v1:";
+const STICKERS_AVAILABLE_PREFIX = "happy.happy-agent.stickers-available.v1:";
 const RETRY_MS = 1_000;
 /** Every conversation the sidebar lists is read ahead, so none opens on a loading transcript. */
 const PRELOADED_SESSIONS = Number.POSITIVE_INFINITY;
@@ -144,6 +146,29 @@ export function workspaceMemoryPersistence(
                 localStorage.setItem(key, JSON.stringify(document));
             } catch {
                 // Storage-denied windows retain the in-memory store for this run.
+            }
+        },
+    };
+}
+
+function stickersAvailablePersistence(
+    happyAgentId: string,
+): HappyAgentStickersAvailablePersistence {
+    const key = `${STICKERS_AVAILABLE_PREFIX}${happyAgentId}`;
+    return {
+        read() {
+            try {
+                const value = localStorage.getItem(key);
+                return value === null ? undefined : value === "true";
+            } catch {
+                return undefined;
+            }
+        },
+        write(available) {
+            try {
+                localStorage.setItem(key, String(available));
+            } catch {
+                // Storage-denied windows learn it again from their first read.
             }
         },
     };
@@ -946,6 +971,7 @@ export function happyAgentConnectionOpen(input: {
         modelPreferencePersistence: input.modelPreferencePersistence,
         workspaceMemoryPersistence:
             input.workspaceMemory ?? workspaceMemoryPersistence(input.happyAgentId),
+        stickersAvailablePersistence: stickersAvailablePersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,
         profilePhotoCodec: { open: imageCropOpen },

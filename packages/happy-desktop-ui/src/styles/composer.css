@@ -166,6 +166,23 @@
     min-width: 0;
 }
 
+/* The emoji control stands after the lane's leading controls, in the room the
+ * footer bar leaves between its two groups. */
+.happy-composer__lane-footer > .happy-composer-footer-bar {
+    display: contents;
+}
+
+.happy-composer__lane-footer > .happy-composer__emoji-slot {
+    order: 1;
+}
+
+.happy-composer__lane-footer
+    > .happy-composer-footer-bar
+    > .happy-composer-footer-bar__group:last-child {
+    order: 2;
+    margin-left: auto;
+}
+
 /* In the lane there is no room beside the context bar for its numbers to
  * slide out into, so they rise over the bar instead and move nothing. */
 .happy-composer__lane-footer .happy-context-meter {
@@ -489,6 +506,13 @@
     min-width: 0;
 }
 
+.happy-composer__emoji-slot {
+    display: flex;
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
 .happy-composer__model {
     display: flex;
     flex: 0 1 auto;
@@ -503,7 +527,8 @@
     height: 32px;
 }
 
-.happy-composer__leading .happy-button[data-size="small"] {
+.happy-composer__leading .happy-button[data-size="small"],
+.happy-composer__emoji-slot .happy-button[data-size="small"] {
     height: 32px;
 }
 
@@ -511,7 +536,8 @@
     width: 32px;
 }
 
-.happy-composer__leading .happy-button[data-icon-only][data-size="small"] {
+.happy-composer__leading .happy-button[data-icon-only][data-size="small"],
+.happy-composer__emoji-slot .happy-button[data-icon-only][data-size="small"] {
     width: 32px;
     border-radius: 50%;
 }
@@ -527,6 +553,7 @@
 /* Composer ghost controls share one subtle hover treatment. */
 .happy-composer__contributions .happy-button[data-variant="ghost"]:hover:not(:disabled),
 .happy-composer__leading .happy-button[data-variant="ghost"]:hover:not(:disabled),
+.happy-composer__emoji-slot .happy-button[data-variant="ghost"]:hover:not(:disabled),
 .happy-composer__trailing .happy-button[data-variant="ghost"]:hover:not(:disabled) {
     background: var(--surface-ripple);
     color: var(--text);

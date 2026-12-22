@@ -7,6 +7,7 @@ import type {
     HappyAgentStickerPackId,
     HappyAgentStickerPackRead,
     HappyAgentStickersAvailability,
+    HappyAgentStickersAvailablePersistence,
     HappyAgentStickersSnapshot,
     HappyAgentStickersStore,
 } from "./stickerTypes.js";
@@ -29,12 +30,14 @@ export function stickersAvailability(sync: HappyAgentSync): HappyAgentStickersAv
 export function stickersStoreCreate(deps: {
     readonly api: HappyAgentStickersApi;
     readonly sync: HappyAgentSync;
+    readonly availablePersistence?: HappyAgentStickersAvailablePersistence;
 }): HappyAgentStickersStore & { refresh(): void; [Symbol.dispose](): void } {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
     const life = new AbortController();
     let snapshot: HappyAgentStickersSnapshot = {
         availability: stickersAvailability(sync),
+        available: deps.availablePersistence?.read() ?? false,
         packs: NONE,
         recent: NONE,
         serverRecent: NONE,
@@ -77,7 +80,9 @@ export function stickersStoreCreate(deps: {
                     (error) => publish({ error: happyAgentUserError(error) }),
                 );
                 if (signal.aborted) return;
+                deps.availablePersistence?.write(read.available);
                 publish({
+                    available: read.available,
                     packs: kept(snapshot.packs, read.packs),
                     recent: kept(snapshot.recent, read.recent),
                     serverRecent: kept(snapshot.serverRecent, read.serverRecent),

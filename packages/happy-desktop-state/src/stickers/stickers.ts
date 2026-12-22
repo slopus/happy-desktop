@@ -2,7 +2,7 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentStickersApiCreate } from "./stickerRead.js";
 import { stickersAvailability, stickersStoreCreate } from "./stickersStore.js";
-import type { HappyAgentStickers } from "./stickerTypes.js";
+import type { HappyAgentStickers, HappyAgentStickersAvailablePersistence } from "./stickerTypes.js";
 
 export * from "./stickerTypes.js";
 
@@ -16,6 +16,8 @@ export function happyAgentStickersCreate(deps: {
     readonly sync: HappyAgentSync;
     /** The server's public address, which stickers' pictures are read from. */
     readonly endpoint: string;
+    /** Where the server's last `available` is kept between windows. */
+    readonly availablePersistence?: HappyAgentStickersAvailablePersistence;
 }): HappyAgentStickers {
     let list: ReturnType<typeof stickersStoreCreate> | undefined;
     let disposed = false;
@@ -25,6 +27,9 @@ export function happyAgentStickersCreate(deps: {
             (list ??= stickersStoreCreate({
                 api: happyAgentStickersApiCreate(deps.request, deps.endpoint),
                 sync: deps.sync,
+                ...(deps.availablePersistence
+                    ? { availablePersistence: deps.availablePersistence }
+                    : {}),
             })),
         refresh: () => list?.refresh(),
         [Symbol.dispose]() {

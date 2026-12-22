@@ -67,14 +67,18 @@ function useStickersSnapshot(
 
 /**
  * What a composer and its transcript need to offer stickers, followed while
- * they are on screen; undefined where the server keeps none.
+ * they are on screen; undefined where the server does not keep stickers.
  */
 export function useStickers():
     | {
-          /** The composer's picker, sending with `send`; without it only emoji are offered. */
+          /**
+           * The composer's picker, sending with `send`; without it only emoji are
+           * offered. Undefined while the server has no sticker for the reader,
+           * where the composer is as it is without stickers.
+           */
           readonly composer: (
               send: ((sticker: HappyAgentSticker) => void) | undefined,
-          ) => ComposerStickers;
+          ) => ComposerStickers | undefined;
           readonly packOpen: (packId: string) => void;
       }
     | undefined {
@@ -83,16 +87,19 @@ export function useStickers():
     const opened = useSyncExternalStore(tabSubscribe, tabGet, tabGet);
     if (!host || !snapshot) return undefined;
     return {
-        composer: (send) => ({
-            packs: snapshot.packs,
-            recent: snapshot.recent,
-            serverRecent: snapshot.serverRecent,
-            loading: snapshot.loading,
-            tab: opened,
-            onTabChange: tabSet,
-            onSend: send,
-            ...(host.assistant ? { assistant: host.assistant } : {}),
-        }),
+        composer: (send) =>
+            snapshot.available
+                ? {
+                      packs: snapshot.packs,
+                      recent: snapshot.recent,
+                      serverRecent: snapshot.serverRecent,
+                      loading: snapshot.loading,
+                      tab: opened,
+                      onTabChange: tabSet,
+                      onSend: send,
+                      ...(host.assistant ? { assistant: host.assistant } : {}),
+                  }
+                : undefined,
         packOpen: (packId) => host.store.packOpen(packId as HappyAgentStickerPackId),
     };
 }
