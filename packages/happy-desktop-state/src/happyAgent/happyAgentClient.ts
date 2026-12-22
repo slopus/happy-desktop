@@ -361,7 +361,11 @@ import { happyAgentArtifactsCreate, type HappyAgentArtifacts } from "../artifact
 import { happyAgentFeedCreate, type HappyAgentFeed } from "../feed/feed.js";
 import { happyAgentActivitiesCreate } from "../activities/activities.js";
 import type { HappyAgentActivities } from "../activities/activityTypes.js";
-import { happyAgentStickersCreate, type HappyAgentStickers } from "../stickers/stickers.js";
+import {
+    happyAgentStickersCreate,
+    type HappyAgentStickers,
+    type HappyAgentStickersAvailablePersistence,
+} from "../stickers/stickers.js";
 import { happyAgentWidgetsCreate } from "../widgets/widgets.js";
 import type { HappyAgentWidgets } from "../widgets/widgetTypes.js";
 import { happyAgentMemoryCreate } from "../memory/memoryStores.js";
@@ -1093,6 +1097,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly modelPreferencePersistence?: HappyAgentModelPreferencePersistence;
     /** Where this Happy Agent's tab and read memory is kept; omitted keeps it in memory. */
     readonly workspaceMemoryPersistence?: HappyAgentWorkspaceMemoryPersistence;
+    /** Where the server's last word on having any stickers is kept; omitted keeps nothing. */
+    readonly stickersAvailablePersistence?: HappyAgentStickersAvailablePersistence;
     /**
      * Builds the driver behind a terminal: the app-layer machinery that owns the
      * terminal protocol client and the VT emulator. Omitting it leaves terminals
@@ -1528,6 +1534,9 @@ export function happyAgentWorkspaceClientCreate(
             request,
             sync: deps.connection.sync,
             endpoint: deps.client.endpoint,
+            ...(deps.stickersAvailablePersistence
+                ? { availablePersistence: deps.stickersAvailablePersistence }
+                : {}),
         }));
     };
     let teamMemory: HappyAgentMemory | undefined;

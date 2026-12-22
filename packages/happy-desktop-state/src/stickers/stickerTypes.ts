@@ -65,6 +65,13 @@ export type HappyAgentStickerPackRead =
 /** Everything the picker offers, followed while anything subscribes. */
 export interface HappyAgentStickersSnapshot {
     readonly availability: HappyAgentStickersAvailability;
+    /**
+     * Whether there is any sticker here for the reader: the server's own word,
+     * never worked out from the lists. Until the first read answers it is what
+     * the server said last time, and `false` when nothing was kept. Where it is
+     * `false` stickers are offered nowhere; a sent one still opens its pack.
+     */
+    readonly available: boolean;
     /** The reader's packs in their own order. */
     readonly packs: readonly HappyAgentStickerPack[];
     /** What the reader sent, the last one first. */
@@ -93,6 +100,16 @@ export interface HappyAgentStickersStore {
     /** Opens a pack's read-only page: one already held at once, any other read by id. */
     packOpen(id: HappyAgentStickerPackId): void;
     packClose(): void;
+}
+
+/**
+ * Where the server's last `available` is kept, so a window that opens offers
+ * stickers, or none, before its first read has answered. The host supplies the
+ * storage; without it nothing is kept.
+ */
+export interface HappyAgentStickersAvailablePersistence {
+    read(): boolean | undefined;
+    write(available: boolean): void;
 }
 
 /** One server's stickers. The store is materialized on first access. */

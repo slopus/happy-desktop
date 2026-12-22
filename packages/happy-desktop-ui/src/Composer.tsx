@@ -889,6 +889,17 @@ export function Composer(props: ComposerProps) {
         }
         wasBusy.current = busy;
     }, [busy]);
+    // Stickers can be withdrawn while their panel is open: it is closed, not only
+    // hidden, so it does not open by itself when they come back.
+    const emojiAvailable = emojiOffered();
+    if (emojiOpen && !emojiAvailable) closeEmoji();
+    const emojiShown = useRef(false);
+    // eslint-disable-next-line happy-react/no-layout-effect -- a panel withdrawn with the focus inside it returns real keyboard focus to the committed textarea, as closing it does
+    useLayoutEffect(() => {
+        if (emojiShown.current && !emojiAvailable && textareaEl.current)
+            focusUnlessWritingElsewhere(textareaEl.current);
+        emojiShown.current = emojiOpen;
+    }, [emojiOpen, emojiAvailable]);
     // A composer nobody can type into neither claims typing nor takes the caret.
     useFocusOnType(
         textareaEl,
@@ -1165,6 +1176,27 @@ export function Composer(props: ComposerProps) {
             restoreFocusAfterSend.current = false;
         });
     };
+    const laneFooter = attached && !compact && (audienceEnabled() || Boolean(props.footerControl));
+    /* Its room is there whether or not it is: stickers come and go while the
+     * composer is up, and no other control moves when they do. */
+    const emojiSlot = compact ? null : (
+        <span className="happy-composer__emoji-slot" data-happy-desktop-ui="composer-emoji-slot">
+            {emojiAvailable ? (
+                <Button
+                    aria-expanded={emojiOpen ? "true" : "false"}
+                    aria-haspopup="dialog"
+                    aria-label={t().conversation.composer.addEmoji}
+                    disabled={busy}
+                    icon="smile"
+                    iconOnly
+                    data-emoji-trigger=""
+                    onClick={triggerEmoji}
+                    size="small"
+                    variant="ghost"
+                />
+            ) : null}
+        </span>
+    );
     /* The stickers that stand for the one emoji the draft is, offered over it. */
     const suggestion = (() => {
         const stickers = props.stickers;
@@ -1667,24 +1699,11 @@ export function Composer(props: ComposerProps) {
                                 variant="ghost"
                             />
                         ) : null}
-                        {emojiOffered() && !compact ? (
-                            <Button
-                                aria-expanded={emojiOpen ? "true" : "false"}
-                                aria-haspopup="dialog"
-                                aria-label={t().conversation.composer.addEmoji}
-                                disabled={busy}
-                                icon="smile"
-                                iconOnly
-                                data-emoji-trigger=""
-                                onClick={triggerEmoji}
-                                size="small"
-                                variant="ghost"
-                            />
-                        ) : null}
+                        {laneFooter ? null : emojiSlot}
                     </div>
                     {/* Attached, there is no row under the card: what the
                         footer holds sits in the action lane. */}
-                    {attached && !compact && (audienceEnabled() || props.footerControl) ? (
+                    {laneFooter ? (
                         <div
                             className="happy-composer__lane-footer"
                             data-happy-desktop-ui={
@@ -1699,6 +1718,7 @@ export function Composer(props: ComposerProps) {
                                 />
                             ) : null}
                             {props.footerControl}
+                            {emojiSlot}
                         </div>
                     ) : null}
                     <div
