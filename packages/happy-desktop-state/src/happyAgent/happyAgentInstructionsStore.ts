@@ -176,6 +176,8 @@ export function happyAgentGlobalDocumentStoreCreate(
                 dirty: draft !== confirmed,
                 bytes: byteLength(draft),
                 saving: false,
+                // Why the draft was refused stands for as long as the draft does.
+                ...(state.saveError && draft !== confirmed ? { saveError: state.saveError } : {}),
             },
             true,
         );
