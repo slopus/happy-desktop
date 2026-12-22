@@ -39,6 +39,9 @@ import {
     type HappyAgentSidebarItemKey,
     happyAgentShareAutomatonTarget,
     happyAgentShareSpaceTarget,
+    formatHappyFileUrl,
+    formatHappyReferenceUrl,
+    type HappyAgentSharesStore,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutStore,
     type HappyAgentPreviewId,
@@ -2357,18 +2360,19 @@ interface LinkHome {
 }
 
 /**
- * The link someone with access to the same thing is given to open it. On a
- * Happy Cloud server, a plain link into its web app,
- * `https://<name>.happybases.com/agents/<agentId>`. Anywhere else, the
+ * The link someone with access to the same thing is given to open it: the
  * instance link `happy://<instanceId>/agents/<agentId>`, carried by a
- * link.happy.page share link that says what an agent is. A daemon that
- * reports no instance has no link that leaves the app, so it is offered
- * nothing.
+ * link.happy.page share link that says what an agent is, which every Happy
+ * app opens and previews alike. A Happy Cloud server that reports no instance
+ * is given a plain link into its web app,
+ * `https://<name>.happybases.com/agents/<agentId>`. A daemon with neither has
+ * no link that leaves the app, so it is offered nothing.
  */
 function shareLink(home: LinkHome, internal: string, as?: AgentNoun): string | undefined {
+    if (home.instanceId !== undefined)
+        return happyShareLinkFormat(happyExternalLinkFormat(home.instanceId, internal), as);
     if (home.webOrigin !== undefined) return happyCloudWebLinkFormat(home.webOrigin, internal);
-    if (home.instanceId === undefined) return undefined;
-    return happyShareLinkFormat(happyExternalLinkFormat(home.instanceId, internal), as);
+    return undefined;
 }
 
 function agentLink(home: LinkHome, agentId: string, noun: AgentNoun): string | undefined {
@@ -2407,6 +2411,13 @@ function agentLinkCopyMenuItem(noun: AgentNoun): MenuItem {
         label: t().app.menu.copyLinkTo({ noun }),
         icon: "link",
     };
+}
+
+/** Opens the Share sheet for what a row or tab stands for. */
+const MENU_SHARE = "share";
+
+function shareMenuItem(): MenuItem {
+    return { kind: "item", id: MENU_SHARE, label: t().app.sidebar.share, icon: "users" };
 }
 
 function chatWindowOpenMenuItem(): MenuItem {
@@ -4259,6 +4270,9 @@ function rowAgentLinkMenuItems(
         noun !== undefined &&
         agentLink(happyAgent, agentId, noun) !== undefined
             ? [agentLinkCopyMenuItem(noun)]
+            : []),
+        ...(agentId !== undefined && happyAgent.session?.shares !== undefined
+            ? [shareMenuItem()]
             : []),
     ];
     if (lead.length === 0) return items;
@@ -6238,11 +6252,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         sidebarLayoutShown?.keyOfRow.get(rowId);
     const sidebarShares = active?.session?.shares?.();
     /**
-     * Opens the Share dialog for an entry the reader may share: an automaton
-     * that says so, or a Happy Space opened here that did. Undefined otherwise.
+     * Opens the Share sheet for an entry: an automaton, a Happy Space, or a
+     * channel or direct message, under the title its row shows. A bot's or a
+     * task's row offers it among its own items (`rowAgentLinkMenuItems`), and
+     * a page of the sidebar has no link. Undefined otherwise.
      */
-    const sidebarShareOf = (key: HappyAgentSidebarItemKey): (() => void) | undefined => {
+    const sidebarShareOf = (
+        key: HappyAgentSidebarItemKey,
+        label: string,
+    ): (() => void) | undefined => {
         if (!sidebarShares) return undefined;
+        if (key.startsWith("channel:")) {
+            const channelId = key.slice("channel:".length);
+            return () =>
+                sidebarShares.shareOpen({
+                    kind: "channel",
+                    title: label,
+                    url: `happy://surfaces/${channelId}`,
+                });
+        }
         if (key.startsWith("automaton:")) {
             const automaton = automata.automata.find((entry) => `automaton:${entry.id}` === key);
             return automaton
@@ -6521,6 +6549,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     happyAgentId: happyAgent.id,
                     groupId: place.groupId,
                     chatId: place.chatId,
+                });
+            return;
+        }
+        if (actionId === MENU_SHARE) {
+            const tasks = happyAgent.tasks ?? [];
+            const agentId = rowAgentId(happyAgent.bots, tasks, row.id);
+            if (agentId !== undefined)
+                happyAgent.session?.shares?.()?.shareOpen({
+                    kind: "agent",
+                    title: item.label,
+                    url: `happy://agents/${agentId}`,
+                    as: agentNounOf(happyAgent.bots, tasks, agentId, false),
                 });
             return;
         }
@@ -7088,7 +7128,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               sidebarLayout,
                               sidebarLayoutEntries,
                               layoutKey,
-                              sidebarShareOf(layoutKey) !== undefined,
+                              sidebarShareOf(layoutKey, item.label) !== undefined,
                               windowOpen,
                           )
                         : [];
@@ -7213,7 +7253,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return;
                 }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_SHARE) {
-                    sidebarShareOf(layoutKey)?.();
+                    sidebarShareOf(layoutKey, item.label)?.();
                     return;
                 }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_CLOSE_SIDE) {
@@ -8451,6 +8491,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWorkspaceSurface
                     place={workspacePlace}
+                    {...(active.session.shares?.() ? { shares: active.session.shares() } : {})}
                     // Every draft thread is a New Tab. A server without messaging
                     // offers its Channel and DM as unavailable, so the page keeps
                     // its shape.
@@ -12014,6 +12055,8 @@ function HappyAgentArtifactsPanelSurface(props: {
 }
 
 interface HappyAgentWorkspaceSurfaceProps {
+    /** The connection's Share sheet, which a tab or the task's header opens. */
+    shares?: HappyAgentSharesStore;
     /**
      * Makes a draft thread's page a New Tab: Thread, Channel or DM over the
      * places to go or a finder, with what sending and going need. Absent, the
@@ -13769,6 +13812,48 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const sweepableTabs = groupTabs.filter((entry) => entry.id !== detachedConversationId);
     // A tab is an agent when it is one of this group's chats, or the detached
     // one; a session's id is the daemon's agent id.
+    /**
+     * What the Share sheet shares for a tab in the main strip: a chat's
+     * agent, an artifact at the version it shows, or a file in this
+     * conversation's workspace. A tab that is none of these has no link.
+     */
+    const tabShareTarget = (tab: { id: string; label: string }) => {
+        if (tabAgentLink(tab.id) !== undefined)
+            return {
+                kind: "agent" as const,
+                title: tab.label,
+                url: `happy://agents/${tab.id}`,
+                as: tabAgentNoun(tab.id),
+            };
+        const artifact = mainTools.find((entry) => entry.id === tab.id);
+        if (artifact?.kind === "artifact")
+            return {
+                kind: "artifact" as const,
+                title: tab.label,
+                url: formatHappyReferenceUrl({
+                    kind: "artifact",
+                    id: artifact.artifactId,
+                    ...(artifact.version === undefined ? {} : { version: artifact.version }),
+                }),
+            };
+        const file = groupFileTabs.find((entry) => entry.id === tab.id);
+        if (file === undefined || props.chatId === undefined) return undefined;
+        try {
+            return {
+                kind: "file" as const,
+                title: tab.label,
+                url: formatHappyFileUrl({
+                    target: { type: "agent", agentId: props.chatId },
+                    path: file.path,
+                }),
+            };
+        } catch {
+            // A path the link grammar cannot write has no link.
+            return undefined;
+        }
+    };
+    const tabShareItems = (tab: { id: string; label: string }): MenuItem[] =>
+        props.shares !== undefined && tabShareTarget(tab) !== undefined ? [shareMenuItem()] : [];
     const tabAgentNoun = (tabId: string): AgentNoun =>
         agentNounOf(
             workspace.list.bots,
@@ -15284,6 +15369,24 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     text={taskShareLink}
                 />
             ) : null}
+            {props.shares !== undefined && taskOwnAgentId !== undefined && !taskChatEmpty ? (
+                <Button
+                    aria-label={t().app.sidebar.share}
+                    icon="users"
+                    iconOnly
+                    onClick={() =>
+                        props.shares?.shareOpen({
+                            kind: "agent",
+                            title: layoutTask?.conversation.title ?? "",
+                            url: `happy://agents/${taskOwnAgentId}`,
+                            ...(taskShareNoun === undefined ? {} : { as: taskShareNoun }),
+                        })
+                    }
+                    size="small"
+                    title={t().app.sidebar.share}
+                    variant="ghost"
+                />
+            ) : null}
             {openTaskAudience}
             {openTaskPrivateBar}
         </>
@@ -15842,6 +15945,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                     ? [chatWindowOpenMenuItem()]
                                                     : []),
                                                 agentLinkCopyMenuItem(tabAgentNoun(tab.id)),
+                                                ...tabShareItems(tab),
                                                 ...(tab.id === detachedConversationId ||
                                                 !props.onSidebarReveal
                                                     ? []
@@ -15855,11 +15959,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         const index = sweepableTabs.findIndex(
                                             (entry) => entry.id === tab.id,
                                         );
+                                        const shared = tabShareItems(tab);
                                         return splitTabMenuItems(
                                             splitActions,
                                             index < 0
-                                                ? []
+                                                ? shared
                                                 : [
+                                                      ...(shared.length === 0
+                                                          ? []
+                                                          : [
+                                                                ...shared,
+                                                                { kind: "separator" } as const,
+                                                            ]),
                                                       ...revealed,
                                                       ...tabStripMenu(
                                                           index,
@@ -15872,6 +15983,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         if (splitTabMenuSelect(splitActions, actionId)) return;
                                         if (actionId === MENU_CHAT_WINDOW_OPEN) {
                                             props.onChatWindowOpen?.(openGroup.id, tab.id);
+                                            return;
+                                        }
+                                        if (actionId === MENU_SHARE) {
+                                            const target = tabShareTarget(tab);
+                                            if (target !== undefined)
+                                                props.shares?.shareOpen(target);
                                             return;
                                         }
                                         if (actionId === MENU_AGENT_LINK_COPY) {

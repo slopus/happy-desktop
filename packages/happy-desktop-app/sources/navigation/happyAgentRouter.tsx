@@ -2043,10 +2043,28 @@ export function happyAgentRouterHappyLinkOpen(
             return;
         case "surface": {
             const catalog = session.surfaces?.catalog().get();
-            if (catalog && messageReferenceSurfaceNames(catalog).has(reference.id))
+            if (catalog && messageReferenceSurfaceNames(catalog).has(reference.id)) {
                 happyAgentRouterSurfaceOpen(router, context, happyAgentId, reference.id);
+                return;
+            }
+            // A channel or a direct message is shared as its surface; it opens
+            // among people, where one the reader is not in says so.
+            const messaging = session.messaging?.()?.get();
+            if (messaging !== undefined && messaging.status !== "unavailable")
+                void router.navigate({
+                    params: { channelId: reference.id, happyAgentId },
+                    to: "/messaging/$happyAgentId/$channelId",
+                });
             return;
         }
+        case "user":
+            // A person opens on their profile, on a server whose members have one.
+            if (session.messaging?.() !== undefined)
+                void router.navigate({
+                    params: { happyAgentId, userId: reference.id },
+                    to: "/people/$happyAgentId/$userId",
+                });
+            return;
         case "agent":
         case "workspace":
         case "project": {
@@ -2120,7 +2138,7 @@ export function happyAgentRouterHappyLinkOpen(
             return;
         }
         default:
-            // Services and people open nowhere, in a message or here.
+            // Services open nowhere, in a message or here.
             return;
     }
 }
