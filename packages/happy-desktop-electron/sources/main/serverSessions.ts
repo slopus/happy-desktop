@@ -72,6 +72,10 @@ export interface ServerSessionsDeps {
          * Each is listed, and wants a sign-in until it has one.
          */
         servers(): ReadonlyMap<string, string>;
+        /** Whether the list of them could not be read, so `servers` may miss some. */
+        serversUnreadable?(): boolean;
+        /** Lists again the servers these kept sign-ins are for, after an unreadable list. */
+        serversRecover?(connectionIds: readonly string[]): void;
         /**
          * The account sign-in: its ID, its address, and its method, which is
          * known rather than discovered, with how the browser's answer becomes
@@ -379,6 +383,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         if (!direct?.vault) return;
         const kept = direct.vault.read();
         unreadable = kept === undefined;
+        if (kept && direct.serversUnreadable?.())
+            direct.serversRecover?.(kept.map((stored) => stored.connectionId));
         const servers = directServers();
         for (const stored of kept ?? []) {
             if (

@@ -607,6 +607,7 @@ const supervisorHost = supervisorHostCreate({
     uid: process.getuid?.(),
     sessions: serverSessions,
     servers: () => happyCloud.direct.servers(),
+    serversUnreadable: () => happyCloud.direct.serversUnreadable?.() === true,
     computerName: hostname(),
     user: processUser(),
 });
