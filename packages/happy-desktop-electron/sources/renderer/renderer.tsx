@@ -213,6 +213,7 @@ import {
 } from "./localOnboardingStore";
 import {
     LOCAL_HAPPY_AGENT_ID,
+    happyAgentDirectoryNameForget,
     happyAgentDirectoryStoreCreate,
     type HappyAgentDirectorySnapshot,
     type HappyAgentDirectoryStore,
@@ -259,6 +260,8 @@ import { desktopHistoryPersistence } from "./desktopHistory";
 import { desktopConnectionUiCreate, type DesktopConnectionUi } from "./desktopConnectionUi";
 import { desktopCloudJournalErase } from "./desktopCloudJournal";
 import { desktopConnectionDataErase } from "./desktopConnectionDataErase";
+import { desktopScrollMemoryForget } from "./desktopScrollMemory";
+import { desktopViewPreferencesForget } from "./desktopViewPreferences";
 import { desktopConnectionPreferencesCreate } from "./desktopConnectionPreferences";
 import { desktopModelPreferencesCreate } from "./desktopModelPreferences";
 import { desktopCloudAuthRouterCreate, type DesktopCloudAuthEvent } from "./desktopCloudAuthRouter";
@@ -2696,7 +2699,9 @@ if (cloudWebJoinOpened) {
         // Appearance, title motion, and model choices share one durable desktop
         // document. The adapter keeps its current value synchronous so writes
         // from any product store preserve changes already made by the others.
-        const preferences = desktopPreferencesCreate(desktopBridge, config);
+        const preferences = desktopPreferencesCreate(desktopBridge, config, (kept) =>
+            configReceive?.(kept),
+        );
         let appearanceReceive: ((config: DesktopConfig) => void) | undefined;
         // Appearance is chosen for the window and shared by all connection UIs.
         shell ??= ((): DesktopShellStores => {
@@ -3027,6 +3032,13 @@ if (cloudWebJoinOpened) {
                         attentionForget,
                         (id) => appearanceTheme.connectionForget(id),
                         (id) => modelPreferences.get(id)?.erase(),
+                        (id) => {
+                            for (const kept of [id, `${id}:beside`]) {
+                                desktopViewPreferencesForget(kept);
+                                desktopScrollMemoryForget(kept);
+                            }
+                        },
+                        happyAgentDirectoryNameForget,
                     ],
                 }),
             // Remote connections ride through the local daemon, so a local

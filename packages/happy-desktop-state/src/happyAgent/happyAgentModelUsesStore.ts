@@ -8,7 +8,8 @@
  * "trending" lists use. A model sent with heavily today climbs past one that
  * was used a lot last month, and one left alone fades. Following the state
  * principles, the constructor opens nothing: it reads the host's record once,
- * and writes back on each use.
+ * then again before each use it writes back, since every window on one Happy
+ * Agent counts in the same record.
  */
 import type { HappyAgentThinkingLevel } from "./happyAgentTypes.js";
 
@@ -138,13 +139,14 @@ export function happyAgentModelUsesStoreCreate(
     persistence?: HappyAgentModelUsesPersistence,
     clock: () => number = Date.now,
 ): HappyAgentModelUsesStore {
-    let snapshot: HappyAgentModelUsesDocument = (() => {
+    const stored = (): HappyAgentModelUsesDocument | undefined => {
         try {
-            return documentParse(persistence?.read(), clock()) ?? EMPTY;
+            return documentParse(persistence?.read(), clock());
         } catch {
-            return EMPTY;
+            return undefined;
         }
-    })();
+    };
+    let snapshot: HappyAgentModelUsesDocument = stored() ?? EMPTY;
     const listeners = new Set<() => void>();
     return {
         get: () => snapshot,
@@ -156,11 +158,13 @@ export function happyAgentModelUsesStoreCreate(
         },
         modelUseRecord(use) {
             const now = clock();
-            const known = snapshot.uses.some((entry) => useSame(entry, use));
+            // What another window counted since; a host that kept nothing leaves this window's own.
+            const { uses } = stored() ?? snapshot;
+            const known = uses.some((entry) => useSame(entry, use));
             snapshot = {
                 version: 2,
                 uses: known
-                    ? snapshot.uses.map((entry) =>
+                    ? uses.map((entry) =>
                           useSame(entry, use)
                               ? {
                                     ...entry,
@@ -170,7 +174,7 @@ export function happyAgentModelUsesStoreCreate(
                               : entry,
                       )
                     : [
-                          ...snapshot.uses,
+                          ...uses,
                           {
                               providerId: use.providerId,
                               modelId: use.modelId,

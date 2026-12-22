@@ -3,12 +3,17 @@ import type {
     HappyAgentModelUsesPersistence,
 } from "happy-desktop-state";
 
+/** Where one Happy Agent's model uses are kept. */
+export function desktopModelUsesKey(id: string): string {
+    return `happy.model-uses.v1:${id}`;
+}
+
 /**
  * Which model configurations this window has sent with, per Happy Agent, since
  * each agent names its own accounts. It stays on this client only.
  */
 export function desktopModelUsesPersistence(id: string): HappyAgentModelUsesPersistence {
-    const key = `happy.model-uses.v1:${id}`;
+    const key = desktopModelUsesKey(id);
     return {
         read() {
             try {
