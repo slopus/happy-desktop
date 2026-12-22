@@ -127,7 +127,7 @@ export type HappyMessagingChannelItem =
 /**
  * Everything a channel's messages sent that opens again, newest first, flat.
  * An artifact is listed once, where it was last linked; a file once, where
- * it was attached.
+ * it was attached. Stickers are left out.
  */
 export function happyMessagingChannelItems(
     messages: readonly HappyMessagingMessage[],
@@ -137,14 +137,18 @@ export function happyMessagingChannelItems(
     for (let position = messages.length - 1; position >= 0; position -= 1) {
         const message = messages[position]!;
         if (message.status === "deleted") continue;
-        for (let index = message.attachments.length - 1; index >= 0; index -= 1)
+        for (let index = message.attachments.length - 1; index >= 0; index -= 1) {
+            const file = message.attachments[index]!;
+            // A sticker is something said, not a file someone shared.
+            if (file.kind === "photo" && file.sticker !== undefined) continue;
             items.push({
                 kind: "file",
                 id: `file:${message.id}:${String(index)}`,
                 messageId: message.id,
-                file: message.attachments[index]!,
+                file,
                 at: message.createdAt,
             });
+        }
         const linked: HappyAgentArtifactId[] = [];
         if (message.text.includes("happy"))
             for (const segment of parseHappyLinks(message.text))
