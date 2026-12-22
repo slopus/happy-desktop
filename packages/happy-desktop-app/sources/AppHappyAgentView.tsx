@@ -13795,7 +13795,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       }
                     : {})}
                 onCommentDraftSubmit={() => props.workspace.commentDraftSubmit()}
-                onCommentDraftUpdate={(text) => props.workspace.commentDraftUpdate(text)}
+                onCommentDraftUpdate={(text) => reactFrameInputUpdate(props.workspace, () => props.workspace.commentDraftUpdate(text))}
                 onCommentRemove={(commentId) =>
                     props.workspace.commentRemove(commentId as HappyAgentCommentId)
                 }
@@ -16138,7 +16138,7 @@ function HappyAgentFileBody(props: {
                                       ...(change.hash === undefined ? {} : { hash: change.hash }),
                                   }),
                               onCommentDraftUpdate: (text: string) =>
-                                  workspace.commentDraftUpdate(text),
+                                  reactFrameInputUpdate(workspace, () => workspace.commentDraftUpdate(text)),
                               onCommentDraftCancel: () => workspace.commentDraftCancel(),
                               onCommentDraftSubmit: () => workspace.commentDraftSubmit(),
                               onCommentRemove: (commentId: string) =>
@@ -18543,7 +18543,7 @@ function HappyAgentWindowDialogs(props: {
                     repository={workspace.projectClone.repository}
                     submitting={workspace.projectClone.submitting}
                     onClose={() => props.workspace.projectCloneCancel()}
-                    onRepositoryChange={(value) => props.workspace.projectRepositoryUpdate(value)}
+                    onRepositoryChange={(value) => reactFrameInputUpdate(props.workspace, () => props.workspace.projectRepositoryUpdate(value))}
                     onSubmit={() => props.workspace.projectCloneSubmit()}
                     {...(workspace.projectClone.error === undefined
                         ? {}
@@ -18710,8 +18710,8 @@ function happyAgentBotSettingsDialog(
                 if (happyAgentOnline()) store.botAvatarRemove(settings.botId);
             }}
             onClose={() => store.botSettingsCancel()}
-            onInstructionsChange={(value) => store.botSettingsInstructionsUpdate(value)}
-            onNameChange={(value) => store.botSettingsNameUpdate(value)}
+            onInstructionsChange={(value) => reactFrameInputUpdate(store, () => store.botSettingsInstructionsUpdate(value))}
+            onNameChange={(value) => reactFrameInputUpdate(store, () => store.botSettingsNameUpdate(value))}
             onSubmit={() => {
                 if (happyAgentOnline()) void store.botSettingsSubmit();
             }}
@@ -18776,7 +18776,7 @@ function happyAgentNamingDialog(
                             if (happyAgentOnline())
                                 void store.renameSubmit().catch(() => undefined);
                         }}
-                        onValueChange={(value) => store.renameDraftUpdate(value)}
+                        onValueChange={(value) => reactFrameInputUpdate(store, () => store.renameDraftUpdate(value))}
                         value={rename.draft}
                     />
                 </Modal>
@@ -18871,13 +18871,13 @@ function happyAgentNamingDialog(
             }}
             onArchiveRequest={() => store.projectArchiveOpen(rename.projectId)}
             onClose={() => store.renameCancel()}
-            onComputeImageChange={(value) => store.projectComputeImageUpdate(value)}
+            onComputeImageChange={(value) => reactFrameInputUpdate(store, () => store.projectComputeImageUpdate(value))}
             onComputeModeChange={(mode) => store.projectComputeModeUpdate(mode)}
             onComputeSubmit={() => {
                 if (happyAgentOnline()) void store.projectComputeSubmit().catch(() => undefined);
             }}
-            onDraftChange={(value) => store.renameDraftUpdate(value)}
-            onInitialPromptChange={(value) => store.projectInitialPromptUpdate(value)}
+            onDraftChange={(value) => reactFrameInputUpdate(store, () => store.renameDraftUpdate(value))}
+            onInitialPromptChange={(value) => reactFrameInputUpdate(store, () => store.projectInitialPromptUpdate(value))}
             onInitialPromptSubmit={() => {
                 if (happyAgentOnline())
                     void store.projectInitialPromptSubmit().catch(() => undefined);
