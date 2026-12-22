@@ -108,6 +108,8 @@ export interface HappyMessagingChannelPageProps {
     initialScrollPosition?: MessageListScrollPosition;
     /** Offers "Copy link" on each message, putting a link to it on the clipboard. */
     onMessageLinkCopy?: (messageId: string) => void;
+    /** Offers "Share…" on each message, opening the Share sheet for its link. */
+    onMessageShare?: (messageId: string, text: string) => void;
     /** Lets the reader react to messages, putting their own reaction with an emoji on or off. */
     onReactionSet?: (messageId: HappyMessagingMessageId, emoji: string, on: boolean) => void;
     /** The stickers the composer offers, sent at a tap; see `Composer.stickers`. */
@@ -581,6 +583,12 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                       ? { revealEntryKey: snapshot.reveal.messageId }
                                       : {}),
                               })}
+                        {...(props.onMessageShare
+                            ? {
+                                  onMessageShare: (entry: ConversationMessageEntry) =>
+                                      props.onMessageShare?.(entry.message.id, entry.message.text),
+                              }
+                            : {})}
                         {...(props.onMessageLinkCopy
                             ? {
                                   onMessageLinkCopy: (entry: ConversationMessageEntry) =>

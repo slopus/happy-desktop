@@ -22,14 +22,19 @@ const people: readonly HappyMessagingPerson[] = [
 const base: HappyAgentShareDialogProps = {
     title: "Launch tracker",
     kind: "space",
+    link: "https://link.happy.page/#1/k3x9q2m7p0a4b8c1d5e6f7g2/spaces/t7bgxjt05aexj73frl6ul37e",
+    sendable: true,
+    item: true,
     people,
     query: "",
     selected: ["u-jamie", "u-noor"],
     message: "",
     full: false,
     phase: "editing",
-    sharedWith: [],
+    sentTo: [],
+    failed: [],
     granted: false,
+    onCopy: noop,
     onQueryChange: noop,
     onToggle: noop,
     onMessageChange: noop,
@@ -52,7 +57,7 @@ export function HappyAgentShareDialogPage() {
             number={componentNumber}
             title="Share dialog"
             width={1368}
-            summary="Shares a Happy Space or an automaton with people on the server: it shows in their sidebar, marked new."
+            summary="The one Share sheet: copy the link to anything, or send it to people on the server in direct messages. A Space or an automaton also shows in their sidebar, marked new."
         >
             <FullScreenSpecimen
                 detail="People picked, with a note. Share sends it to each of them."
@@ -106,8 +111,46 @@ export function HappyAgentShareDialogPage() {
                     <HappyAgentShareDialog
                         {...base}
                         phase="sent"
-                        sharedWith={["Jamie Flores", "Noor Haddad"]}
+                        sentTo={["Jamie Flores", "Noor Haddad"]}
                         granted
+                    />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A message, sent to people as its link: one reached, one could not be."
+                label="Message, partly sent"
+                number="05"
+                screen="share-message-partial"
+                window={windowSize}
+            >
+                <DialogWindow>
+                    <HappyAgentShareDialog
+                        {...base}
+                        failed={["Remy Chen"]}
+                        item={false}
+                        kind="message"
+                        link="https://link.happy.page/#1/k3x9q2m7p0a4b8c1d5e6f7g2/channels/c8xk2m9q0wd4e7f1a3b5c6d2/messages/m4kq8z2x0b7c1d9e5f3a6g2h"
+                        phase="sent"
+                        sentTo={["Ada Park"]}
+                        title="Release notes draft"
+                    />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A server with nobody to send to: the link to copy, and why."
+                label="Copy only"
+                number="06"
+                screen="share-copy-only"
+                window={windowSize}
+            >
+                <DialogWindow>
+                    <HappyAgentShareDialog
+                        {...base}
+                        item={false}
+                        kind="settings"
+                        link="happy://settings/providers"
+                        sendable={false}
+                        title="Providers"
                     />
                 </DialogWindow>
             </FullScreenSpecimen>
