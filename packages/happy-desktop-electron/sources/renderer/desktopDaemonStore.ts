@@ -16,15 +16,51 @@ export function desktopDaemonStoreCreate(bridge: HappyDesktopBridge): AppHappyAg
     let snapshot = initial;
     let unsubscribe: (() => void) | undefined;
     let eventReceived = false;
+    /**
+     * The restart asked for here that the main process has not begun: it may
+     * wait behind a check, whose own reports still say no install is running.
+     */
+    let asked: AppHappyAgentDaemonSnapshot["install"] | undefined;
 
     const publish = (next: AppHappyAgentDaemonSnapshot): void => {
         snapshot = next;
         for (const listener of listeners) listener();
     };
-    const set = (next: DesktopDaemonSnapshot): void => publish(daemonProject(next));
+    const set = (next: DesktopDaemonSnapshot): void => {
+        if (next.install.phase !== "idle") asked = undefined;
+        const projected = daemonProject(next);
+        publish(asked === undefined ? projected : { ...projected, install: asked });
+    };
 
     const fail = (error: unknown): void =>
         publish({ ...snapshot, error: displayError(error), operation: "idle" });
+    /** Shows a restart as begun, until the main process says how it goes or it ends. */
+    const installAsk = (
+        reason: "install" | "restart",
+        version: string,
+        run: () => Promise<void>,
+    ): void => {
+        const install = {
+            killable: false,
+            phase: "draining",
+            reason,
+            version,
+            waitingFor: [],
+            waitingPeak: 0,
+        } as const;
+        asked = install;
+        publish({ ...snapshot, error: undefined, install });
+        /** Ended without ever being reported, so nothing else takes it down. */
+        const settle = (): void => {
+            if (asked !== install) return;
+            asked = undefined;
+            publish({ ...snapshot, install: { phase: "idle" } });
+        };
+        void run().then(settle, (error: unknown) => {
+            settle();
+            fail(error);
+        });
+    };
     const busy = (): boolean =>
         snapshot.operation === "upgrading" || snapshot.operation === "downloading";
 
@@ -37,22 +73,11 @@ export function desktopDaemonStoreCreate(bridge: HappyDesktopBridge): AppHappyAg
         daemonInstall() {
             // A failed update may be run again straight from its failure.
             if (busy() || !installSettled(snapshot) || !snapshot.readyVersion) return;
-            publish({
-                ...snapshot,
-                error: undefined,
-                install: {
-                    killable: false,
-                    phase: "draining",
-                    reason: "install",
-                    version: snapshot.readyVersion,
-                    waitingFor: [],
-                    waitingPeak: 0,
-                },
-            });
-            void bridge.daemonInstall().catch(fail);
+            installAsk("install", snapshot.readyVersion, () => bridge.daemonInstall());
         },
         daemonInstallDismiss() {
             if (snapshot.install.phase === "idle") return;
+            asked = undefined;
             const { error: _error, ...current } = snapshot;
             publish({ ...current, install: { phase: "idle" } });
             void bridge.daemonInstallDismiss().catch(fail);
@@ -63,19 +88,7 @@ export function desktopDaemonStoreCreate(bridge: HappyDesktopBridge): AppHappyAg
         },
         daemonRestart() {
             if (busy() || !installSettled(snapshot) || !snapshot.installedVersion) return;
-            publish({
-                ...snapshot,
-                error: undefined,
-                install: {
-                    killable: false,
-                    phase: "draining",
-                    reason: "restart",
-                    version: snapshot.installedVersion,
-                    waitingFor: [],
-                    waitingPeak: 0,
-                },
-            });
-            void bridge.daemonRestart().catch(fail);
+            installAsk("restart", snapshot.installedVersion, () => bridge.daemonRestart());
         },
         daemonUpgrade() {
             if (busy()) return;
