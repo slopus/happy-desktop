@@ -1,3 +1,4 @@
+import { happyAgentReadRetryCreate } from "./happyAgentReadRetry.js";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
@@ -521,6 +522,18 @@ export function happyAgentCloudProvidersStoreCreate(
     const listeners = new Set<() => void>();
     let disposed = false;
     let follow: AbortController | undefined;
+    /** Which reads of what may be added have landed since the store was made. */
+    let listLanded = false;
+    let permissionsLanded = false;
+    let signInsLanded = false;
+    /** What the dialog was opened for before those reads landed, until they do or the person chooses. */
+    let addAsked:
+        | {
+              readonly flow?: HappyAgentCloudProviderAddFlow | undefined;
+              readonly to?: HappyAgentCloudScope | undefined;
+              readonly connectionId?: string | undefined;
+          }
+        | undefined;
     /** Only the newest list read may land. */
     let generation = 0;
     let signInTimer: ReturnType<typeof setTimeout> | undefined;
@@ -591,6 +604,7 @@ export function happyAgentCloudProvidersStoreCreate(
         void deps.api.providersRead(members ? { members: true } : undefined).then(
             ({ connections, pluginProviders = [], capabilities: said, members: read }) => {
                 if (disposed || ticket !== generation) return;
+                listRetry.reset();
                 capabilities = said;
                 offersPublish();
                 const current = store.getState();
@@ -625,11 +639,14 @@ export function happyAgentCloudProvidersStoreCreate(
                     },
                     true,
                 );
+                listLanded = true;
+                addReconcile();
                 detailReconcile();
                 if (membersWanted() && !membersAsked) listRead();
             },
             (error: unknown) => {
                 if (disposed || ticket !== generation) return;
+                if (listeners.size > 0) listRetry.failed(error);
                 // A failed refresh keeps what was read; only the first read shows the error.
                 if (store.getState().loading)
                     store.setState({ loading: false, error: happyAgentUserError(error) }, false);
@@ -637,12 +654,16 @@ export function happyAgentCloudProvidersStoreCreate(
         );
     };
 
+    const listRetry = happyAgentReadRetryCreate(listRead);
+
     let permissionsRequest = 0;
     const permissionsRead = (): void => {
         const ticket = ++permissionsRequest;
         void deps.api.permissionsRead().then(
             (granted) => {
                 if (disposed || ticket !== permissionsRequest) return;
+                permissionsRetry.reset();
+                permissionsLanded = true;
                 store.setState(
                     {
                         privateAllowed: granted.has("providers.own"),
@@ -653,23 +674,35 @@ export function happyAgentCloudProvidersStoreCreate(
                 );
                 if (membersWanted() && !membersAsked && !store.getState().loading) listRead();
                 const add = store.getState().add;
-                if (add) addRetarget(add, flowOffered(add.flow), add.to);
+                if (addAsked) addReconcile();
+                else if (add) addRetarget(add, flowOffered(add.flow), add.to);
             },
-            () => undefined,
+            (error: unknown) => {
+                if (!disposed && ticket === permissionsRequest && listeners.size > 0)
+                    permissionsRetry.failed(error);
+            },
         );
     };
-    const capabilitiesRead = (): void => {
-        permissionsRead();
+    const permissionsRetry = happyAgentReadRetryCreate(permissionsRead);
+    let signInsRequest = 0;
+    const signInsRead = (): void => {
+        const ticket = ++signInsRequest;
         void deps.api.signInsRead().then(
             (signIns) => {
-                if (disposed) return;
+                if (disposed || ticket !== signInsRequest) return;
+                signInsRetry.reset();
+                signInsLanded = true;
                 listedSignIns = signIns.clis;
                 loopbacks = signIns.loopbacks;
                 offersPublish();
             },
-            () => undefined,
+            (error: unknown) => {
+                if (!disposed && ticket === signInsRequest && listeners.size > 0)
+                    signInsRetry.failed(error);
+            },
         );
     };
+    const signInsRetry = happyAgentReadRetryCreate(signInsRead);
 
     /**
      * Publishes what may be added: a sign-in the server lists and, where it
@@ -710,10 +743,30 @@ export function happyAgentCloudProvidersStoreCreate(
                 false,
             );
         const add = store.getState().add;
-        if (add) {
+        if (addAsked) addReconcile();
+        else if (add) {
             const flow = flowOffered(add.flow);
             if (flow !== add.flow) addRetarget(add, flow, add.to);
         }
+    };
+
+    /**
+     * Puts a dialog opened before the reads landed on what it was opened for,
+     * as far as they now say it is offered, until all of them have.
+     */
+    const addReconcile = (): void => {
+        const asked = addAsked;
+        const add = store.getState().add;
+        if (!asked || !add) return;
+        if (listLanded && permissionsLanded && signInsLanded) addAsked = undefined;
+        addRetarget(
+            add,
+            flowOffered(asked.flow ?? add.flow),
+            asked.to ?? add.to,
+            asked.connectionId === undefined
+                ? add.destination
+                : { kind: "existing", connectionId: asked.connectionId },
+        );
     };
 
     /** The scope asked for, where the reader may add to it and the flow may be kept. */
@@ -773,6 +826,7 @@ export function happyAgentCloudProvidersStoreCreate(
         add: HappyAgentCloudProviderAdd,
         flow: HappyAgentCloudProviderAddFlow,
         asked: HappyAgentCloudScope,
+        wanted: HappyAgentCloudProviderAddDestination = add.destination,
     ): void => {
         // Adding from a provider's sheet keeps it in that provider.
         if (add.anchor) {
@@ -780,13 +834,19 @@ export function happyAgentCloudProvidersStoreCreate(
             return;
         }
         const to = scopeOf(asked, flow);
-        const destination = destinationOf(add.destination, flow, to);
+        const destination = destinationOf(wanted, flow, to);
         if (flow === add.flow && to === add.to && destination === add.destination) return;
         if (add.to !== to || flow !== add.flow) {
             signInAbandon();
             add = addFresh(add);
         }
         addSet({ ...add, flow, to, destination });
+    };
+
+    const retriesReset = (): void => {
+        listRetry.reset();
+        permissionsRetry.reset();
+        signInsRetry.reset();
     };
 
     const followStart = (): void => {
@@ -878,6 +938,8 @@ export function happyAgentCloudProvidersStoreCreate(
         if (authorization?.method === "browser") listenerArm(started, authorization);
         addSet({
             ...addFresh(add),
+            // Why a code was refused stands until another is sent, whatever a poll answers.
+            ...(add.error ? { error: add.error } : {}),
             phase: authorization ? "waiting" : "busy",
             ...(authorization
                 ? {
@@ -1331,7 +1393,8 @@ export function happyAgentCloudProvidersStoreCreate(
             if (listeners.size === 1) {
                 followStart();
                 listRead();
-                capabilitiesRead();
+                permissionsRead();
+                signInsRead();
             }
             let released = false;
             return () => {
@@ -1340,6 +1403,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 unsubscribe();
                 listeners.delete(listener);
                 if (listeners.size === 0) {
+                    retriesReset();
                     follow?.abort();
                     follow = undefined;
                 }
@@ -1349,6 +1413,10 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed) return;
             signInAbandon();
             created = undefined;
+            addAsked =
+                options && !(listLanded && permissionsLanded && signInsLanded)
+                    ? options
+                    : undefined;
             const flow = flowOffered(options?.flow ?? flowDefault());
             const to = scopeOf(options?.to, flow);
             addSet({
@@ -1433,6 +1501,7 @@ export function happyAgentCloudProvidersStoreCreate(
         addFlowSelect(flow) {
             const add = store.getState().add;
             if (disposed || !add || add.phase === "busy") return;
+            addAsked = undefined;
             signInAbandon();
             const offered = flowOffered(flow);
             if (add.anchor) {
@@ -1457,6 +1526,7 @@ export function happyAgentCloudProvidersStoreCreate(
             const add = store.getState().add;
             if (disposed || !add || add.anchor || add.phase !== "idle") return;
             const scope = scopeOf(to, add.flow);
+            addAsked = undefined;
             if (scope === add.to) return;
             addSet({
                 ...add,
@@ -1489,6 +1559,7 @@ export function happyAgentCloudProvidersStoreCreate(
         addDestinationSelect(connectionId) {
             const add = store.getState().add;
             if (disposed || !add || add.anchor || add.phase !== "idle") return;
+            addAsked = undefined;
             const destination = destinationOf({ kind: "existing", connectionId }, add.flow, add.to);
             addSet({ ...add, destination });
         },
@@ -1497,6 +1568,7 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed || !add || add.anchor || add.phase !== "idle") return;
             if (add.destination.kind === "new" || !happyAgentCloudProviderAddNewAllowed(add.flow))
                 return;
+            addAsked = undefined;
             addSet({ ...add, destination: { kind: "new", name: "" } });
         },
         addDestinationNameUpdate(name) {
@@ -1915,6 +1987,7 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed) return;
             signInAbandon();
             disposed = true;
+            retriesReset();
             follow?.abort();
             follow = undefined;
         },

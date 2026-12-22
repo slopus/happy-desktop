@@ -1,3 +1,4 @@
+import { happyAgentReadRetryCreate } from "./happyAgentReadRetry.js";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
@@ -477,6 +478,8 @@ export function happyCloudTeamsStoreCreate(deps: {
     let reading = false;
     let readAgain = false;
     let follow: AbortController | undefined;
+    /** The team's settings the open details were last drawn from; a field unlike them is the reader's edit. */
+    let detailsBase: HappyCloudTeamDraft = DRAFT_EMPTY;
     const teamPath = (id: string): string => `v0/teams/${encodeURIComponent(id)}`;
 
     const teamRead = (value: unknown): HappyCloudTeam | undefined =>
@@ -558,8 +561,8 @@ export function happyCloudTeamsStoreCreate(deps: {
     };
 
     /**
-     * Keeps the page and its details modal on their team: an untouched modal
-     * takes the latest settings, and a team deleted elsewhere takes its page
+     * Keeps the page and its details modal on their team: each untouched field
+     * takes the latest setting, and a team deleted elsewhere takes its page
      * and modal with it back to the list.
      */
     const openFollow = (): void => {
@@ -575,8 +578,18 @@ export function happyCloudTeamsStoreCreate(deps: {
             store.setState(rest, true);
             return;
         }
-        if (!details || details.teamId === undefined || details.edited || details.saving) return;
-        const draft = teamDraft(team);
+        if (!details || details.teamId === undefined || details.saving) return;
+        const latest = teamDraft(team);
+        const typed = details.draft;
+        const draft: HappyCloudTeamDraft = {
+            name: typed.name === detailsBase.name ? latest.name : typed.name,
+            description:
+                typed.description === detailsBase.description
+                    ? latest.description
+                    : typed.description,
+            color: typed.color === detailsBase.color ? latest.color : typed.color,
+        };
+        detailsBase = latest;
         if (JSON.stringify(draft) === JSON.stringify(details.draft)) return;
         store.setState({ details: { ...details, draft } }, false);
     };
@@ -590,8 +603,9 @@ export function happyCloudTeamsStoreCreate(deps: {
         reading = true;
         readAgain = false;
         void read()
-            .catch((error: unknown) => {
+            .then(retry.reset, (error: unknown) => {
                 if (disposed) return;
+                if (listeners.size > 0) retry.failed(error);
                 const refused =
                     error instanceof UserError && error.code === "not_found"
                         ? new UserError(t().desktop.teams.noTeamsYet, "not_found", error)
@@ -604,6 +618,8 @@ export function happyCloudTeamsStoreCreate(deps: {
                 if (readAgain) load();
             });
     }
+
+    const retry = happyAgentReadRetryCreate(load);
 
     /** Reads who is in the open team, keeping what the page shows if the read fails. */
     const rosterLoad = (teamId: string): void => {
@@ -804,6 +820,7 @@ export function happyCloudTeamsStoreCreate(deps: {
                 unsubscribe();
                 listeners.delete(listener);
                 if (listeners.size > 0) return;
+                retry.reset();
                 follow?.abort();
                 follow = undefined;
             };
@@ -824,6 +841,7 @@ export function happyCloudTeamsStoreCreate(deps: {
             const { open, details } = store.getState();
             const team = open ? teamOf(open.teamId) : undefined;
             if (disposed || !team || details) return;
+            detailsBase = teamDraft(team);
             store.setState(
                 {
                     details: {
@@ -896,9 +914,9 @@ export function happyCloudTeamsStoreCreate(deps: {
                 return refuse(t().desktop.teams.deletedMeanwhile);
             const body: Record<string, unknown> = team
                 ? {
-                      ...(team.kind !== "custom" || name === team.name ? {} : { name }),
-                      ...(description === team.description ? {} : { description }),
-                      ...(draft.color === team.color ? {} : { color: draft.color }),
+                      ...(team.kind !== "custom" || name === detailsBase.name ? {} : { name }),
+                      ...(description === detailsBase.description ? {} : { description }),
+                      ...(draft.color === detailsBase.color ? {} : { color: draft.color }),
                   }
                 : { name, description, color: draft.color, mutationId: crypto.randomUUID() };
             if (team && Object.keys(body).length === 0) {
@@ -1119,6 +1137,7 @@ export function happyCloudTeamsStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             disposed = true;
+            retry.reset();
             follow?.abort();
             follow = undefined;
             listeners.clear();

@@ -247,13 +247,25 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
     /** Requests go one after another, so the last one asked for is the one that stays. */
     let mutations: Promise<void> = Promise.resolve();
     let mutating = 0;
+    /** Counts requests sent and settled, so a read tells whether one crossed it. */
+    let crossings = 0;
+    /** A read was let go for crossing a request: another follows once none is out. */
+    let readOwed = false;
+    /** What the server last said was requested, which a refused request falls back to. */
+    let confirmed: HappyAgentCloudAccountTarget | null = null;
+    /** Why the last request failed, kept through the read that follows it. */
+    let failure: UserError | undefined;
 
     const adopt = (answer: unknown): void => {
         if (disposed) return;
-        store.setState({ status: "ready", ...stateRead(answer) }, true);
+        const state = stateRead(answer);
+        confirmed = state.requested;
+        store.setState({ status: "ready", ...state, ...(failure ? { error: failure } : {}) }, true);
+        failure = undefined;
     };
 
     const read = async (): Promise<void> => {
+        const before = crossings;
         let answer: unknown;
         try {
             answer = await deps.request("GET", path);
@@ -266,7 +278,9 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
             throw error;
         }
         // A request answered after this read was sent says more than it does.
-        if (mutating === 0) adopt(answer);
+        if (before === crossings && mutating === 0) adopt(answer);
+        else if (mutating === 0) readAgain = true;
+        else readOwed = true;
     };
 
     function load(hint = true): void {
@@ -325,23 +339,37 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
         const before = store.getState();
         const { error: _cleared, ...rest } = before;
         store.setState({ ...rest, requested: optimistic }, true);
+        failure = undefined;
         mutating += 1;
+        crossings += 1;
         mutations = mutations.then(async () => {
             try {
                 const answer = await send();
-                // DELETE may answer with nothing; the next read then says where the chat is.
-                if (recordOf(answer)) adopt(answer);
-                else load();
+                // A later request still out is what shows, so only what was taken is noted.
+                if (recordOf(answer) && mutating === 1) adopt(answer);
+                else {
+                    confirmed = optimistic;
+                    // DELETE may answer with nothing; the next read then says where the chat is.
+                    readOwed = true;
+                }
             } catch (error) {
                 if (disposed) return;
                 const now = store.getState();
+                // The server may have taken it before the answer was lost.
+                readOwed = true;
+                failure = happyAgentUserError(error);
                 store.setState({
                     // Only the request this one set is taken back; a later one stays.
-                    ...(now.requested === optimistic ? { requested: before.requested } : {}),
-                    error: happyAgentUserError(error),
+                    ...(now.requested === optimistic ? { requested: confirmed } : {}),
+                    error: failure,
                 });
             } finally {
                 mutating -= 1;
+                crossings += 1;
+                if (mutating === 0 && readOwed) {
+                    readOwed = false;
+                    load();
+                }
             }
         });
     };
