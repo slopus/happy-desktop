@@ -1218,6 +1218,7 @@ export default translation<"pl", typeof en>()({
         pickSomeone: "Wybierz odbiorcę.",
         messagingUnavailable: "Wiadomości nie są dostępne na tym serwerze.",
         notSent: "Wiadomość nie została wysłana. Spróbuj ponownie.",
+        tooLong: "Wiadomość może mieć najwyżej {max} znaków.",
     },
     messagingAgent: {
         yourAgent: "Twój agent",

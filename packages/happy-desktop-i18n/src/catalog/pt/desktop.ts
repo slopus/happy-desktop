@@ -1221,6 +1221,7 @@ export default translation<"pt", typeof en>()({
         pickSomeone: "Escolha alguém.",
         messagingUnavailable: "As mensagens não estão disponíveis neste servidor.",
         notSent: "A mensagem não foi enviada. Tente novamente.",
+        tooLong: "A mensagem pode ter no máximo {max} caracteres.",
     },
     messagingAgent: {
         yourAgent: "Seu agente",

@@ -1245,6 +1245,7 @@ export default translation<"ca", typeof en>()({
         pickSomeone: "Tria algú.",
         messagingUnavailable: "La missatgeria no està disponible en aquest servidor.",
         notSent: "El missatge no s'ha enviat. Torna-ho a provar.",
+        tooLong: "El missatge pot tenir com a màxim {max} caràcters.",
     },
     messagingAgent: {
         yourAgent: "El teu agent",

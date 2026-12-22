@@ -1222,6 +1222,7 @@ export default translation<"ja", typeof en>()({
         pickSomeone: "宛先を選択してください。",
         messagingUnavailable: "このサーバーではメッセージ機能を利用できません。",
         notSent: "メッセージは送信されませんでした。もう一度お試しください。",
+        tooLong: "メッセージは {max} 文字以内にしてください。",
     },
     messagingAgent: {
         yourAgent: "あなたのエージェント",

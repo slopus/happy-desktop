@@ -186,6 +186,7 @@ import type {
     HappyAgentArtifactTitlesStore,
     HappyAgentArtifactViewerStore,
     ConversationEntry,
+    ComposerSnapshot,
     ComposerSource,
     ExperimentsStore,
     GptLiveStore,
@@ -12113,11 +12114,20 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // was written in it, is discarded, which takes it out of the sidebar and
     // out of this window's history wherever it stood, pinned or not.
     const newTabHost = openTask?.draft === true ? props.newTab : undefined;
-    const newTabLeave = (go: () => void) => {
-        go();
+    /** The composer of the draft this page is, while it is the one still open. */
+    const newTabDraft = (): ComposerSnapshot | undefined => {
         const current = props.workspace.get().conversation;
-        const written = current.type === "ready" && current.value.composer.get().text.trim() !== "";
-        if (openTask && !written && happyAgentOnline())
+        return current.type === "ready" &&
+            current.value.conversationId === openTask?.conversation.id
+            ? current.value.composer.get()
+            : undefined;
+    };
+    const newTabLeave = (go: () => void) => {
+        const draft = newTabDraft();
+        const empty =
+            draft === undefined || (draft.text.trim() === "" && draft.attachments.length === 0);
+        go();
+        if (openTask && empty && happyAgentOnline())
             void props.workspace.taskArchive(openTask.id).catch(() => undefined);
     };
     const newTabMessagingRefusal =
@@ -12267,24 +12277,46 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       />
                   ),
                   submitDisabled: newTabTarget.value === undefined || newTab.sending,
-                  onSend: (text) => {
-                      if (text.trim() === "" || openTask === undefined) return;
+                  onSend: (composer) => {
+                      const sent = composer.get();
+                      if (openTask === undefined) return;
+                      if (sent.text.trim() === "" && sent.attachments.length === 0) return;
                       void newTabStore
-                          .messageSend(text, {
+                          .messageSend(sent, {
                               messaging: newTabHost.messaging,
                               channel: newTabHost.messagingChannel,
                           })
                           .then(
                               (channelId) => {
-                                  // The words went to the channel; the draft
-                                  // they were written in is let go with it.
-                                  const current = props.workspace.get().conversation;
-                                  if (current.type === "ready")
-                                      props.workspace.composerTextUpdate(
-                                          current.value.composer.get().scopeId,
-                                          "",
-                                      );
-                                  newTabLeave(() => newTabHost.onChannelOpen(channelId));
+                                  // What was sent went to the channel, and the
+                                  // draft it was written in is let go with it.
+                                  // The reader may have moved on while it was
+                                  // on its way: they stay where they are.
+                                  const draft = newTabDraft();
+                                  if (draft === undefined) {
+                                      const left = composer.get();
+                                      if (
+                                          left.text === sent.text &&
+                                          left.attachments.length === sent.attachments.length &&
+                                          happyAgentOnline()
+                                      )
+                                          void props.workspace
+                                              .taskArchive(openTask.id)
+                                              .catch(() => undefined);
+                                      return;
+                                  }
+                                  for (const { id } of sent.attachments)
+                                      props.workspace.composerAttachmentRemove(id);
+                                  // What was typed since is not in the message.
+                                  const rest = draft.text.startsWith(sent.text)
+                                      ? draft.text.slice(sent.text.length)
+                                      : draft.text;
+                                  props.workspace.composerTextUpdate(draft.scopeId, rest);
+                                  if (
+                                      rest.trim() === "" &&
+                                      newTabDraft()?.attachments.length === 0
+                                  )
+                                      newTabLeave(() => newTabHost.onChannelOpen(channelId));
                               },
                               () => undefined,
                           );
@@ -16688,7 +16720,7 @@ type ComposerOverride = {
     readonly placeholder: string;
     readonly footer: ReactNode;
     readonly submitDisabled: boolean;
-    readonly onSend: (text: string) => void;
+    readonly onSend: (composer: ComposerSource) => void;
 };
 
 function HappyAgentConversationBody(props: {
@@ -18170,7 +18202,7 @@ function HappyAgentConversationSurface(props: {
                         onComposerSend={() => {
                             if (props.composerOverride) {
                                 if (props.happyAgentOnline())
-                                    props.composerOverride.onSend(conversation.composer.get().text);
+                                    props.composerOverride.onSend(conversation.composer);
                                 return;
                             }
                             if (!modelsNotConfigured && props.happyAgentOnline()) {
