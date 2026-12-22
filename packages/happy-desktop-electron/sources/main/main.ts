@@ -3306,7 +3306,7 @@ app.on("second-instance", (_event, argv, _directory, launch) => {
 
 app.on("before-quit", (event) => {
     // Team-server sign-ins end with the app, by design.
-    serverSessions.close();
+    const sessionsClosed = serverSessions.close();
     if (quitting || !runtime) return;
     event.preventDefault();
     void Promise.all([
@@ -3319,6 +3319,8 @@ app.on("before-quit", (event) => {
         deviceBridges.close(),
         // Its links end their sessions and its commands stop with the app.
         supervisorHost.close(),
+        // A Happy Cloud sign-in being refreshed now is kept with its new token.
+        sessionsClosed,
     ]).finally(() => {
         for (const proxy of browserProxies.values()) proxy.close();
         browserProxies.clear();

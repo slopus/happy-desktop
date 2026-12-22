@@ -37,6 +37,8 @@ const REFRESH_RETRY_MAX_MS = 5 * 60_000;
 const refreshUnanswered = (error: unknown): boolean =>
     error instanceof HappyAgentOAuthError &&
     (error.code === "network_error" || error.code === "unreadable_response");
+/** How long quitting waits for refreshes already sent, whose answers replace the kept tokens. */
+const CLOSE_REFRESH_MS = 3_000;
 /** While anything is signed in or signing in, the roster is read again this often. */
 const ROSTER_WATCH_MS = 5_000;
 const SERVER_MOVED = "This server's address changed. Sign in again.";
@@ -175,7 +177,11 @@ export interface ServerSessions extends HappyAgentRemoteAuthorization {
     tokens(): Readonly<Record<string, ServerRemoteCredential>>;
     get(): readonly ServerSessionSnapshot[];
     subscribe(listener: () => void): () => void;
-    close(): void;
+    /**
+     * Ends every sign-in here at once. Settles when the refreshes already sent
+     * have been answered and kept for the next launch, or after a short while.
+     */
+    close(): Promise<void>;
 }
 
 /**
@@ -223,6 +229,21 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     let snapshot: readonly ServerSessionSnapshot[] = [];
     let tokens: Readonly<Record<string, ServerRemoteCredential>> = {};
     let closed = false;
+    let closing: Promise<void> | undefined;
+    /** Refreshes sent and not answered yet, by connection: each spends the token kept now. */
+    const refreshesSent = new Map<string, Promise<OAuthCredential>>();
+    const refreshSend = (
+        connectionId: string,
+        credential: OAuthCredential,
+    ): Promise<OAuthCredential> => {
+        const sent = refreshOAuthCredential(credential, { fetch: refreshFetch(connectionId) });
+        refreshesSent.set(connectionId, sent);
+        const settled = (): void => {
+            if (refreshesSent.get(connectionId) === sent) refreshesSent.delete(connectionId);
+        };
+        sent.then(settled, settled);
+        return sent;
+    };
     let rosterTimer: ReturnType<typeof setTimeout> | undefined;
     const direct = deps.direct;
     /**
@@ -298,7 +319,14 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     /** Keeps every Happy Cloud server's refresh token, and only those. */
     const vaultWrite = (): void => {
         if (!direct?.vault || !restored || closed) return;
-        const servers = direct.servers();
+        const kept = vaultKept();
+        // Left for the next launch to read, until there is a sign-in to keep instead.
+        if (unreadable && kept.length === 0) return;
+        unreadable &&= !direct.vault.available();
+        direct.vault.write(kept);
+    };
+    const vaultKept = (): readonly HappyCloudStoredSession[] => {
+        const servers = direct?.servers() ?? new Map<string, string>();
         const kept: HappyCloudStoredSession[] = [];
         for (const [connectionId, session] of [...sessions].sort(([a], [b]) =>
             a.localeCompare(b),
@@ -318,10 +346,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         // One still being refreshed is kept as it was.
         for (const stored of restoreKept.values())
             if (restoring.has(stored.connectionId)) kept.push(stored);
-        // Left for the next launch to read, until there is a sign-in to keep instead.
-        if (unreadable && kept.length === 0) return;
-        unreadable &&= !direct.vault.available();
-        direct.vault.write(kept);
+        return kept;
     };
     /** The kept sign-ins still being refreshed, as they were read. */
     const restoreKept = new Map<string, HappyCloudStoredSession>();
@@ -340,7 +365,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             resource: stored.resource,
             serverUrl: stored.serverUrl,
         };
-        void refreshOAuthCredential(credential, { fetch: refreshFetch(stored.connectionId) }).then(
+        void refreshSend(stored.connectionId, credential).then(
             (fresh) => {
                 if (closed || !restoring.has(stored.connectionId)) return;
                 restoring.delete(stored.connectionId);
@@ -551,9 +576,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 if (sessions.get(connectionId) !== session) return undefined;
                 if (!directIs(connectionId)) rosterReconcile(servers);
                 if (sessions.get(connectionId) !== session) return undefined;
-                const credential = await refreshOAuthCredential(session.credential, {
-                    fetch: refreshFetch(connectionId),
-                });
+                const credential = await refreshSend(connectionId, session.credential);
                 if (sessions.get(connectionId) !== session) return undefined;
                 // A refreshed token for another server ends the sign-in like a refusal.
                 if (serverUrlNormalize(credential.serverUrl) !== session.serverUrl)
@@ -934,6 +957,30 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             return () => listeners.delete(listener);
         },
         close() {
+            if (closing) return closing;
+            let kept = restored ? vaultKept() : [];
+            const saved = [...refreshesSent].map(([connectionId, sent]) =>
+                sent.then(
+                    ({ refreshToken, serverUrl }) => {
+                        if (!refreshToken) return;
+                        const next = kept.map((stored) =>
+                            stored.connectionId === connectionId && stored.serverUrl === serverUrl
+                                ? { ...stored, refreshToken }
+                                : stored,
+                        );
+                        if (!next.some((stored, index) => stored !== kept[index])) return;
+                        kept = next;
+                        direct?.vault?.write(kept);
+                    },
+                    () => undefined,
+                ),
+            );
+            closing = Promise.race([
+                Promise.all(saved).then(() => undefined),
+                new Promise<void>((resolve) => {
+                    if (saved.length > 0) setTimeout(resolve, CLOSE_REFRESH_MS).unref?.();
+                }),
+            ]);
             closed = true;
             if (rosterTimer) clearTimeout(rosterTimer);
             rosterTimer = undefined;
@@ -945,6 +992,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             sessions.clear();
             endings.clear();
             listeners.clear();
+            return closing;
         },
     };
 }
