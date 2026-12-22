@@ -13,6 +13,8 @@ import { Ionicon } from "./vectorIcons/VectorIcon";
  * actions and the summary that replaces them share one box, and the status
  * line always says something. So a step that starts, works, fails, finishes
  * or is left for later changes what its card says and never how tall it is.
+ * The one exception is a list the person asked for, such as the sign-ins found
+ * on this computer: its rows open under the row that asked, in one glide.
  *
  * Two columns run through the whole card: the marks (the header's tile, each
  * row's mark, the summary's check) and the words (title, why, row text,
@@ -93,7 +95,8 @@ export function OnboardingStepCard(props: OnboardingStepCardProps) {
 /**
  * The rows band. `reserve` is how many rows the card always has room for: the
  * band is that tall whatever it holds, so a card whose rows come later, or
- * are fewer than it reserved, is the same height from its first frame.
+ * are fewer than it reserved, is the same height from its first frame. Where
+ * `reserve` changes, the band glides to its new height.
  */
 export function StepCardRows(props: {
     readonly reserve: number;
@@ -146,6 +149,8 @@ export interface StepCardRowProps {
     readonly tone?: "problem";
     /** Still there but not in play: a row of a finished card, or one not on offer. */
     readonly quiet?: boolean;
+    /** Belongs to the row above it, such as a sign-in that row's look found: set in the words' column. */
+    readonly nested?: true;
     readonly end?: StepCardRowEnd;
 }
 
@@ -206,6 +211,7 @@ export function StepCardRow(props: StepCardRowProps) {
         <li
             className="happy-step-card__row"
             data-happy-desktop-ui="step-card-row"
+            data-nested={props.nested ? "" : undefined}
             data-quiet={props.quiet ? "" : undefined}
         >
             <span aria-hidden className="happy-step-card__row-mark">

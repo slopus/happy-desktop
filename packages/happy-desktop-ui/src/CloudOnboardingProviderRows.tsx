@@ -271,7 +271,12 @@ export type CloudOnboardingDiscoveredState =
      */
     | { readonly kind: "connected"; readonly account: CloudOnboardingProviderAccount }
     /** It can't be imported: its error stands where its Import was, and opens to say why. */
-    | { readonly kind: "failed"; readonly message: string };
+    | {
+          readonly kind: "failed";
+          readonly message: string;
+          /** Tries the import again, where it can be. */
+          onRetry?(): void;
+      };
 
 /** One credential found on this computer, offered for import on its own. */
 export interface CloudOnboardingDiscoveredItem {
@@ -282,6 +287,8 @@ export interface CloudOnboardingDiscoveredItem {
     readonly label: string;
     /** Where it was kept: "Codex CLI", "Happy Agent". */
     readonly detail: string;
+    /** Importing it signs the app it was kept by out on this computer. */
+    readonly signsOut?: true;
     readonly state: CloudOnboardingDiscoveredState;
 }
 

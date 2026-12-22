@@ -3366,6 +3366,7 @@ export function desktopAnalyticsCreate(options: {
                     ...(kind ? { detail: { provider_kind: kind } } : {}),
                 };
             },
+            itemsImport: () => (inChat() ? { control: "chat.import_found" } : undefined),
             searchStart: () => (inChat() ? { control: "retry" } : undefined),
         },
     };

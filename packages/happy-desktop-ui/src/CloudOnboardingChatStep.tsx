@@ -9,6 +9,7 @@ import {
     CloudOnboardingProviderMark,
     CloudOnboardingProviderRows,
     type CloudOnboardingProvider,
+    type CloudOnboardingDiscoveredItem,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
 import { cloudOnboardingStepPage, type CloudOnboardingView } from "./CloudOnboardingScreen";
@@ -228,6 +229,8 @@ function settledOf(props: CloudOnboardingChatStepProps): Settled | undefined {
 type Row = StepCardRowProps & {
     /** Its detail says what is going on right now, such as a look or a sign-in under way. */
     readonly passing?: true;
+    /** Names the row among its siblings, where it isn't one of the card's fixed rows. */
+    readonly id?: string;
 };
 
 /** What an open card last drew: its rows, or the phone step's view. */
@@ -376,8 +379,8 @@ function settledShown(
 
 /** A row without what only this file knows of it. */
 function rowDraw(row: Row, key?: string) {
-    const { passing: _passing, ...drawn } = row;
-    return <StepCardRow key={key} {...drawn} />;
+    const { passing: _passing, id, ...drawn } = row;
+    return <StepCardRow key={id ?? key} {...drawn} />;
 }
 
 /** The way out at the action band's far end: another way through, or Later. */
@@ -649,14 +652,15 @@ function chatGptSigningIn(dialog: CloudOnboardingProviderDialogProps | undefined
 }
 
 /**
- * Connecting the AI: ChatGPT and Claude, one row each, then the look at this
- * computer in a row of its own, in every state. The look starts only from its
- * row's Find. A provider's row says what the look found for it and offers to
- * import that; with nothing found it offers its own sign-in. ChatGPT's sign-in waits in its
- * row while it runs in the browser. Every other provider, and every other
- * finding, is under "Use something else", in a dialog over the chat. With an
- * account connected the step has what it needs: the card waits for the
- * server's word, then says it, each row as it was.
+ * Connecting the AI: ChatGPT and Claude, one row each with its own sign-in,
+ * then the look at this computer in a row of its own, in every state. The look
+ * starts only from its row's Find, and never changes the rows over it: what it
+ * found, for whichever provider, is listed under it, each with its own Import,
+ * and the card grows by those rows. ChatGPT's sign-in waits in its row while
+ * it runs in the browser. Every other provider's sign-in is under "Use
+ * something else", in a dialog over the chat. With an account connected the
+ * step has what it needs: the card waits for the server's word, then says it,
+ * each row as it was.
  */
 function AiCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -741,71 +745,88 @@ function AiCard(props: {
                           : first.label,
                 end: { kind: "done", label: words.connected },
             };
-        const found = row.found?.[0];
-        // Once the step is done nothing else is offered in the card: the rest is in Settings.
-        const connect: StepCardRowEnd | undefined = complete
-            ? undefined
-            : {
-                  kind: "action",
-                  label: t().common.action.connect,
-                  ariaLabel: words.connectNamed({ name: label }),
-                  disabled: signingIn !== undefined,
-                  ...(row.onOpen ? { onSelect: row.onOpen } : {}),
-              };
-        const ended = (end: StepCardRowEnd | undefined) => (end ? { end } : {});
-        if (found) {
-            const detail = words.accountDetail({ label: found.label, detail: found.detail });
-            switch (found.state.kind) {
-                case "ready":
-                    return {
-                        mark,
-                        label,
-                        detail,
-                        ...ended(
-                            complete
-                                ? undefined
-                                : {
-                                      kind: "action",
-                                      label: words.import,
-                                      ariaLabel: words.importNamed({ label: found.label }),
-                                      disabled: found.state.busy || signingIn !== undefined,
-                                      onSelect: found.state.onImport,
-                                  },
-                        ),
-                    };
-                case "importing":
-                    return {
-                        mark,
-                        label,
-                        detail,
-                        end: { kind: "action", label: words.import, busy: true },
-                    };
-                case "checking":
-                    return { mark, label, detail, end: { kind: "working", label: words.checking } };
-                case "imported":
-                    return { mark, label, detail, end: { kind: "done", label: words.imported } };
-                case "duplicate":
-                    return {
-                        mark,
-                        label,
-                        detail,
-                        end: { kind: "note", label: words.alreadyAdded },
-                    };
-                case "connected":
-                    return { mark, label, detail, end: { kind: "done", label: words.connected } };
-                case "failed":
-                    // Its own sign-in is the way on from an import that could not be made.
-                    return {
-                        mark,
-                        label,
-                        detail: found.state.message,
-                        tone: "problem",
-                        ...ended(connect),
-                    };
-            }
+        return {
+            mark,
+            label,
+            detail: row.offer ?? offers[id],
+            // Once the step is done nothing else is offered in the card: the rest is in Settings.
+            // A look under way leaves signing in directly open.
+            ...(complete
+                ? {}
+                : {
+                      end: {
+                          kind: "action" as const,
+                          label: t().common.action.connect,
+                          ariaLabel: words.connectNamed({ name: label }),
+                          disabled: signingIn !== undefined,
+                          ...(row.onOpen ? { onSelect: row.onOpen } : {}),
+                      },
+                  }),
+        };
+    };
+    // Everything the look found, the two leading providers' first.
+    const found = [
+        ...order.flatMap((id) => viewRows.find((row) => row.id === id)?.found ?? []),
+        ...viewRows
+            .filter((row) => !AI_ROWS.some((id) => id === row.id))
+            .flatMap((row) => row.found ?? []),
+    ];
+    const ready = found.filter((item) => item.state.kind === "ready");
+    /** One sign-in the look found: what it is, where it was kept, and its own Import. */
+    const foundRow = (item: CloudOnboardingDiscoveredItem): Row => {
+        const { state, label } = item;
+        const base = {
+            id: `found:${item.id}`,
+            nested: true as const,
+            mark: <CloudOnboardingProviderMark provider={item.provider} size={20} />,
+            label,
+            detail: item.detail,
+        };
+        switch (state.kind) {
+            case "ready":
+                return {
+                    ...base,
+                    ...(item.signsOut ? { detail: words.findSignsOut({ from: item.detail }) } : {}),
+                    ...(complete
+                        ? { quiet: true }
+                        : {
+                              end: {
+                                  kind: "action",
+                                  label: words.import,
+                                  ariaLabel: words.importNamed({ label }),
+                                  disabled: state.busy || signingIn !== undefined,
+                                  onSelect: state.onImport,
+                              },
+                          }),
+                };
+            case "importing":
+                return { ...base, end: { kind: "action", label: words.import, busy: true } };
+            case "checking":
+                return { ...base, end: { kind: "working", label: words.checking } };
+            case "imported":
+                return { ...base, end: { kind: "done", label: words.imported } };
+            case "connected":
+                return { ...base, end: { kind: "done", label: words.connected } };
+            case "duplicate":
+                return { ...base, end: { kind: "note", label: words.alreadyAdded } };
+            case "failed":
+                return {
+                    ...base,
+                    detail: state.message,
+                    tone: "problem",
+                    ...(state.onRetry && !complete
+                        ? {
+                              end: {
+                                  kind: "action",
+                                  label: t().common.action.tryAgain,
+                                  ariaLabel: `${t().common.action.tryAgain}: ${label}`,
+                                  disabled: signingIn !== undefined,
+                                  onSelect: state.onRetry,
+                              },
+                          }
+                        : {}),
+                };
         }
-        // A look may be waiting for computer access: signing in directly stays open meanwhile.
-        return { mark, label, detail: row.offer ?? offers[id], ...ended(connect) };
     };
     const findOpening: Row = {
         mark: <Ionicon name="search-outline" size={20} />,
@@ -866,12 +887,19 @@ function AiCard(props: {
             case "importing":
                 return {
                     ...base,
-                    // What it found for another provider is listed in the dialog.
-                    detail: AI_ROWS.some((id) => viewRows.find((row) => row.id === id)?.found)
-                        ? words.findFound
-                        : words.findElsewhere({ others: words.useSomethingElse }),
-                    passing: true,
-                    end: { kind: "note", label: words.found },
+                    detail: complete ? words.findListed : words.findFound,
+                    // One is imported from its own row; several, at once from here.
+                    ...(discover.kind === "found" && ready.length > 1 && !complete
+                        ? {
+                              end: {
+                                  kind: "action",
+                                  label: words.findAll,
+                                  ariaLabel: t().onboarding.providerRows.importAll,
+                                  disabled: discover.busy || signingIn !== undefined,
+                                  onSelect: discover.onImportAll,
+                              },
+                          }
+                        : {}),
                 };
             case "ask":
                 return {
@@ -883,7 +911,9 @@ function AiCard(props: {
                           }
                         : discover.none
                           ? { detail: t().onboarding.providerRows.nothingToImport }
-                          : {}),
+                          : found.length > 0
+                            ? { detail: words.findListed }
+                            : {}),
                     ...action(
                         discover.failed || discover.none ? t().common.action.tryAgain : words.find,
                         discover.onSearch,
@@ -894,15 +924,13 @@ function AiCard(props: {
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view ? [...order.map(rowOf), findRow()] : undefined,
+        view ? [...order.map(rowOf), findRow(), ...found.map(foundRow)] : undefined,
         [...order.map(openingOf), findOpening],
     );
     const findFailed =
         (discover?.kind === "connect" && discover.error !== undefined) ||
         (discover?.kind === "ask" && discover.failed === true);
-    const importing = viewRows.some((row) =>
-        row.found?.some((item) => item.state.kind === "importing"),
-    );
+    const importing = found.some((item) => item.state.kind === "importing");
     const state: OnboardingStepCardState =
         view?.error || signInFailed || (findFailed && !connected && !signingIn)
             ? "failed"
@@ -926,7 +954,8 @@ function AiCard(props: {
     );
     const othersClose = () => form.onClose("closed");
     // A provider picked in the dialog opens its own form in the dialog's place.
-    const otherRows: CloudOnboardingProviderRow[] = viewRows.map((row) => ({
+    // What the look found stands in the card alone.
+    const otherRows: CloudOnboardingProviderRow[] = viewRows.map(({ found: _found, ...row }) => ({
         ...row,
         ...(row.onOpen
             ? {
@@ -962,7 +991,10 @@ function AiCard(props: {
                 state={state}
                 status={status}
             >
-                <StepCardRows label={words.aiAccounts} reserve={AI_ROWS.length + 1}>
+                <StepCardRows
+                    label={words.aiAccounts}
+                    reserve={Math.max(AI_ROWS.length + 1, rows.length)}
+                >
                     {rows.map((row, index) => rowDraw(row, order[index] ?? "find"))}
                 </StepCardRows>
             </Card>

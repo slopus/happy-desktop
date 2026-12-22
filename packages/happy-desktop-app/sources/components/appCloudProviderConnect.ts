@@ -228,6 +228,7 @@ function discoveredItems(
                 provider: discoveredMark(item),
                 label: name.title,
                 detail: item.origin ? discoveredOriginName(item.origin) : name.from,
+                ...(item.signsOut ? { signsOut: true as const } : {}),
             };
             // The account takes this line's place the moment the rows list it,
             // whichever of the two answers arrives first: the server says where
@@ -255,7 +256,16 @@ function discoveredItems(
                 case "duplicate":
                     return [{ ...base, state: { kind: result.kind } }];
                 case "failed":
-                    return [{ ...base, state: { kind: "failed", message: result.message } }];
+                    return [
+                        {
+                            ...base,
+                            state: {
+                                kind: "failed",
+                                message: result.message,
+                                ...(busy ? {} : { onRetry: () => store.itemImport(item.id) }),
+                            },
+                        },
+                    ];
                 case "works":
                 case "available":
                     return [

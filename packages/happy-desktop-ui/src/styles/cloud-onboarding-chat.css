@@ -495,8 +495,8 @@
 /*
  * A step's card in the transcript: an `OnboardingStepCard`, as wide as the
  * column beside the face's lane, joined to its run as a bubble is. The card
- * is one height in every state of its step by its own design, so its entry's
- * glide has nothing to do once it has opened.
+ * is one height in every state of its step by its own design; where its rows
+ * band grows, that band glides and its entry's box follows it.
  */
 .happy-cloud-chat__card-slot,
 .happy-cloud-chat__card-live {

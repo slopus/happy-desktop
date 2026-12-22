@@ -321,6 +321,19 @@ function glideAttach(
         }
     }
     const follow = () => {
+        // A step card's rows band gliding by itself carries this box with it.
+        if (
+            !leaving &&
+            outer.style.height !== "" &&
+            !("gliding" in outer.dataset) &&
+            inner
+                .querySelector(".happy-step-card__rows")
+                ?.getAnimations()
+                .some((running) => running instanceof CSSTransition)
+        ) {
+            outer.style.height = `${String(inner.getBoundingClientRect().height)}px`;
+            return;
+        }
         const target = leaving ? 0 : inner.getBoundingClientRect().height;
         const held = outer.style.height;
         if (held !== "" && Math.abs(parseFloat(held) - target) < 0.5) {
@@ -415,6 +428,13 @@ function transcriptRest(scroll: HTMLElement): number {
     const end = transcriptTop(scroll, dock) + dock.getBoundingClientRect().height;
     const start = active ? transcriptTop(scroll, active) : end;
     return Math.max(0, start - scroll.clientHeight / 2, end + 40 - scroll.clientHeight);
+}
+
+/** The foot of a card that grew, in sight over the window's foot, but never its head out of it. */
+function transcriptCardRest(scroll: HTMLElement, card: Element): number {
+    const top = transcriptTop(scroll, card);
+    const end = top + card.getBoundingClientRect().height;
+    return Math.max(0, Math.min(top - 24, end + 40 - scroll.clientHeight));
 }
 
 /**
@@ -913,6 +933,31 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                             : undefined
                                                     }
                                                     className="happy-cloud-chat__card-slot"
+                                                    // An open card that grows, as by what a look
+                                                    // found, keeps its foot in sight.
+                                                    onTransitionStart={(event) => {
+                                                        const card = event.currentTarget;
+                                                        const scroll = card.closest<HTMLElement>(
+                                                            ".happy-cloud-chat__scroll",
+                                                        );
+                                                        if (
+                                                            scroll &&
+                                                            // React leaves its own `propertyName` empty here.
+                                                            event.nativeEvent.propertyName ===
+                                                                "height" &&
+                                                            entry === latest &&
+                                                            stepOpen
+                                                        )
+                                                            scrollOn(
+                                                                scroll,
+                                                                () =>
+                                                                    transcriptCardRest(
+                                                                        scroll,
+                                                                        card,
+                                                                    ),
+                                                                false,
+                                                            );
+                                                    }}
                                                     ref={came ? typingAfter : undefined}
                                                 >
                                                     <CloudOnboardingChatStep {...entry.step} />

@@ -23,6 +23,13 @@ Anything that would make a card grow opens over the chat instead: the command
 for another machine, the other AI providers, the other tools, a step's own
 form.
 
+The one exception is the AI sign-ins found on this computer: they are listed in
+the card, under the row that looked for them, and the card grows by 56px for
+each. The rows band glides to its new height (280ms, the chat's own curve) and
+uncovers them; the chat's box follows it, and the chat scrolls on just far
+enough to keep the card's foot in sight. Once found, they stay to the end of
+the card's life, so the card grows once.
+
 ## Anatomy
 
 One frame, four bands, always in this order. Two columns run through all of
@@ -144,20 +151,30 @@ The AI card's third row, "Find AI sign-ins on this computer", is the one place
 for the look, in every state. A look starts only when the person presses its
 button: neither opening the card nor connecting a computer ever starts one.
 
-| The look                      | The row's end          | The row's detail                                               |
-| ----------------------------- | ---------------------- | -------------------------------------------------------------- |
-| This computer isn't connected | Connect, or Try again  | What connecting is for, or why it failed. It only connects.    |
-| Connecting                    | Connecting             | Waiting for this computer to connect                           |
-| Ready                         | Find                   | Happy asks for access before it looks                          |
-| Running                       | Looking                | Allow access if Happy asks                                     |
-| Found something               | Found                  | Import it in its provider's row, or under "Use something else" |
-| Found nothing, or failed      | Try again              | Which of the two                                               |
-| Not possible here             | Nothing, the row quiet | Why                                                            |
+| The look                      | The row's end               | The row's detail                                            |
+| ----------------------------- | --------------------------- | ----------------------------------------------------------- |
+| This computer isn't connected | Connect, or Try again       | What connecting is for, or why it failed. It only connects. |
+| Connecting                    | Connecting                  | Waiting for this computer to connect                        |
+| Ready                         | Find                        | Happy asks for access before it looks                       |
+| Running                       | Looking                     | Allow access if Happy asks                                  |
+| Found something               | Import all, for two or more | Choose what to import below                                 |
+| Found nothing, or failed      | Try again                   | Which of the two                                            |
+| Not possible here             | Nothing, the row quiet      | Why                                                         |
 
 The server may count "Pair your computer" done as soon as the app signs in,
 before anything is paired, so the row offers Connect whenever nothing is
 connecting this computer. Each provider's own sign-in stays open throughout.
-Once an account is connected the row is quiet, with no button.
+Once an account is connected and nothing was found, the row is quiet, with no
+button.
+
+What the look found never changes the rows over it: ChatGPT's and Claude's keep
+their own Connect. Each finding, for whichever provider, is a row of its own
+under Find, set in the words' column (`nested`): the provider's mark, the
+account or key, where it was kept (and that importing it signs that app out,
+where it does), and its own Import, then Connected. One that is refused says
+why and offers Try again. The findings are in the card alone, not in "Use
+something else". Importing one connects the step, and the chat moves on: Import
+all takes the rest with it.
 
 ### Signing in to ChatGPT
 
@@ -178,14 +195,14 @@ parsed for it.
 
 ## The cards
 
-| Step                                 | Rows                                                                                                                                                                             | Primary                                 | Secondary          | Over the chat                          |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------ | -------------------------------------- |
-| Pair your computer                   | 1: this computer, or the machine joined by command                                                                                                                               | Use this Mac / Try again / Show command | Advanced           | The command for another machine        |
-| Connect your AI                      | 3: ChatGPT, Claude (what was found on this computer, or their own sign-in), the agent's focus (the AI they said) first, none highlighted; then Find AI sign-ins on this computer | none: each row acts                     | Use something else | Other providers; a provider's own form |
-| Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                                                                                                                         | none: each row acts                     | Other tools        | The other tools                        |
-| Get Happy on your phone              | The code and its four steps (176px)                                                                                                                                              | none: "Waiting for your phone…"         |                    |                                        |
-| Notifications                        | none: two lines of why in a 40px body                                                                                                                                            | Turn on mobile notifications (240px)    |                    |                                        |
-| Profile, team, card, credit, unknown | 1: what the step is and where it stands                                                                                                                                          | Opens the step's form                   |                    | The step's form                        |
+| Step                                 | Rows                                                                                                                                                                                                     | Primary                                 | Secondary          | Over the chat                          |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------ | -------------------------------------- |
+| Pair your computer                   | 1: this computer, or the machine joined by command                                                                                                                                                       | Use this Mac / Try again / Show command | Advanced           | The command for another machine        |
+| Connect your AI                      | 3, and one for each sign-in found: ChatGPT, Claude (their own sign-in), the agent's focus (the AI they said) first, none highlighted; then Find AI sign-ins on this computer, and what it found under it | none: each row acts                     | Use something else | Other providers; a provider's own form |
+| Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                                                                                                                                                 | none: each row acts                     | Other tools        | The other tools                        |
+| Get Happy on your phone              | The code and its four steps (176px)                                                                                                                                                                      | none: "Waiting for your phone…"         |                    |                                        |
+| Notifications                        | none: two lines of why in a 40px body                                                                                                                                                                    | Turn on mobile notifications (240px)    |                    |                                        |
+| Profile, team, card, credit, unknown | 1: what the step is and where it stands                                                                                                                                                                  | Opens the step's form                   |                    | The step's form                        |
 
 Every open card has Skip, on every step whatever it requires, from the
 card's first frame: it comes from the chat alone, never from the step's gate,
@@ -403,7 +420,7 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 | A card's DOM nodes over its life                                   | 1 each, over 7 state changes                                                  |
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
-Card sizes, light and dark, in every state: computer 556×233, AI 556×345, code
+Card sizes, light and dark, in every state: computer 556×233, AI 556×345 and 56 more for each sign-in found, code
 556×289, phone 556×352, the others 556×233. The dock is 100px with one line in its field;
 the theme picker 592×160.
 

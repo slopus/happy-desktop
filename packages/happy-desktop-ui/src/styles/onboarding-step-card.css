@@ -113,6 +113,18 @@
     padding: 0;
     border-bottom: 1px solid color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
     list-style: none;
+    /* Rows that come under the others are uncovered as the band grows, never
+       drawn over the actions; the sides stay open for a focus ring. The chat's
+       own glides last as long, on the same curve, and follow this one. */
+    clip-path: inset(0 -8px);
+    transition: height 280ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* Not zero: the chat still hears that the band grew. */
+    .happy-step-card__rows {
+        transition-duration: 1ms;
+    }
 }
 
 .happy-step-card__row {
@@ -191,6 +203,15 @@
 
 .happy-step-card__row-state[data-kind="failed"] {
     color: var(--onboarding-problem);
+}
+
+/* What the row above it found: its mark starts the words' column, and its rule with it. */
+.happy-step-card__row[data-nested] {
+    margin-inline-start: calc(var(--happy-step-card-marks) + var(--happy-step-card-gutter));
+}
+
+.happy-step-card__row[data-nested] .happy-step-card__row-mark {
+    width: 20px;
 }
 
 /* Not in play: the same row in the same place, quieter. */

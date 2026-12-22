@@ -4,6 +4,7 @@ import {
     type CloudOnboardingChatProps,
 } from "../../src/CloudOnboardingChat";
 import type { CloudOnboardingChatStepProps } from "../../src/CloudOnboardingChatStep";
+import type { CloudOnboardingDiscoveredState } from "../../src/CloudOnboardingProviderRows";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
@@ -115,6 +116,59 @@ const chatGptDialog: NonNullable<AiView["dialog"]> = {
 
 const AI_FIND = { kind: "ask", none: false, onSearch: noop } as const;
 
+const AI_ACCOUNT = { id: "a", label: "priya@tallyhq.io", detail: "Team" } as const;
+
+/** Three sign-ins found on this computer, the first of them in `state`, the others waiting. */
+const aiFound = (state: CloudOnboardingDiscoveredState, busy = false): AiView["rows"] => {
+    const ready = { kind: "ready", busy, onImport: noop } as const;
+    return [
+        {
+            id: "chatgpt",
+            accounts: [],
+            onOpen: noop,
+            found: [
+                {
+                    id: "codex",
+                    provider: "chatgpt",
+                    label: "priya@tallyhq.io (Subscription, Pro)",
+                    detail: "Codex CLI",
+                    signsOut: true,
+                    state,
+                },
+            ],
+        },
+        {
+            id: "claude",
+            accounts: [],
+            onOpen: noop,
+            found: [
+                {
+                    id: "claude-code",
+                    provider: "claude",
+                    label: "priya@tallyhq.io (Subscription, Max)",
+                    detail: "Claude Code CLI",
+                    signsOut: true,
+                    state: ready,
+                },
+            ],
+        },
+        {
+            id: "xai",
+            accounts: [],
+            onOpen: noop,
+            found: [
+                {
+                    id: "xai-key",
+                    provider: "xai",
+                    label: "Grok API key",
+                    detail: "Terminal",
+                    state: ready,
+                },
+            ],
+        },
+    ];
+};
+
 /** Each state of the AI card, in the order a person can meet them. */
 const AI_STATES: readonly CloudOnboardingChatMessage[] = [
     ai("ai-connect", { discover: { kind: "connect", os: "mac", onConnect: noop } }),
@@ -130,36 +184,25 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
     ai("ai-find", { discover: AI_FIND }),
     ai("ai-looking", { discover: { kind: "searching" } }),
     ai("ai-found", {
-        rows: [
-            {
-                id: "chatgpt",
-                accounts: [],
-                onOpen: noop,
-                found: [
-                    {
-                        id: "codex",
-                        provider: "chatgpt",
-                        label: "ChatGPT Pro",
-                        detail: "Codex CLI",
-                        state: { kind: "ready", busy: false, onImport: noop },
-                    },
-                ],
-            },
-            {
-                id: "claude",
-                accounts: [],
-                onOpen: noop,
-                found: [
-                    {
-                        id: "claude-code",
-                        provider: "claude",
-                        label: "Claude Max",
-                        detail: "Claude Code CLI",
-                        state: { kind: "ready", busy: false, onImport: noop },
-                    },
-                ],
-            },
-        ],
+        rows: aiFound({ kind: "ready", busy: false, onImport: noop }),
+        discover: { kind: "found", busy: false, onImportAll: noop },
+    }),
+    ai("ai-importing", {
+        rows: aiFound({ kind: "importing" }, true),
+        discover: { kind: "found", busy: true, onImportAll: noop },
+    }),
+    ai("ai-import-failed", {
+        rows: aiFound({
+            kind: "failed",
+            message: "ChatGPT didn’t accept this sign-in.",
+            onRetry: noop,
+        }),
+        discover: { kind: "found", busy: false, onImportAll: noop },
+    }),
+    ai("ai-imported", {
+        rows: aiFound({ kind: "connected", account: AI_ACCOUNT }).map((row) =>
+            row.id === "chatgpt" ? { ...row, accounts: [AI_ACCOUNT] } : row,
+        ),
         discover: { kind: "found", busy: false, onImportAll: noop },
     }),
     ai("ai-none", { discover: { kind: "ask", none: true, onSearch: noop } }),
@@ -190,10 +233,10 @@ const SPECIMENS: readonly {
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-ai-${mode}`,
         label: "The AI card in each state",
-        detail: "this computer not connected, failed to, connecting; Find, looking, found, nothing found, failed, not allowed; ChatGPT signing in; connected · 556 × 345 each",
+        detail: "this computer not connected, failed to, connecting; Find, looking; found, importing, one refused, one imported, at 556 × 513 for three; nothing found, failed, not allowed; ChatGPT signing in; connected · the others 556 × 345",
         mode,
         messages: AI_STATES,
-        height: 4600,
+        height: 6700,
     })),
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,
