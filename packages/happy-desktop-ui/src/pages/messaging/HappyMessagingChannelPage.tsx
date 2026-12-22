@@ -14,7 +14,6 @@ import {
     type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
-    type HappyMessagingMessage,
     type HappyMessagingMessageId,
     type LinkPreview,
     type LinkPreviewImageDigest,
@@ -30,7 +29,6 @@ import {
 import { ConversationView, type ConversationViewProps } from "../../ConversationView";
 import type { ConversationInlinePages } from "../../conversationInlinePages";
 import { EmptyState } from "../../EmptyState";
-import { Icon } from "../../Icon";
 import { HappyCallRowActionsContext, type HappyCallRowActions } from "../../HappyCallRow";
 import { ConversationFileActionsContext, type ConversationFileActions } from "../../FileMenu";
 import { ComposerMessageBar, type ComposerMessageBarProps } from "../../ComposerMessageBar";

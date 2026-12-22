@@ -9,10 +9,8 @@ import {
     type HappyMessagingPerson,
     type HappyMessagingVisibility,
 } from "happy-desktop-state";
-import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
-import { Checkbox } from "../../Checkbox";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
 import { Modal } from "../../Modal";
