@@ -48,13 +48,20 @@ export interface DesktopPreferences {
  * per-model picker memory. One adapter owns the current document so concurrent
  * store changes preserve each other's fields before the main process serializes
  * their writes.
+ *
+ * A write the main process refuses, as it does while config.json is not valid,
+ * goes back to what that process still holds through `writeRefused`, so the
+ * window never shows a choice that was not kept.
  */
 export function desktopPreferencesCreate(
     bridge: HappyDesktopBridge,
     initial: DesktopConfig,
+    writeRefused?: (kept: DesktopConfig) => void,
 ): DesktopPreferences {
     let config = initial;
     let receiving = false;
+    /** Counts choices made and configs received, so a refusal never undoes a later one. */
+    let revision = 0;
     const preferenceListeners = new Set<() => void>();
 
     const commit = (next: DesktopConfig): void => {
@@ -64,6 +71,7 @@ export function desktopPreferencesCreate(
         // notification into a write of the previous preferences.
         if (receiving) return;
         const previous = config;
+        const committed = ++revision;
         config = next;
         for (const listener of preferenceListeners) listener();
         // Invoke immediately; the privileged store is the single serialization
@@ -72,6 +80,13 @@ export function desktopPreferencesCreate(
             bridge.desktopConfigUpdate?.(previous, next) ?? bridge.desktopConfigWrite(next);
         void write.catch((error: unknown) => {
             console.error("Could not save desktop preferences.", error);
+            if (!writeRefused || committed !== revision) return;
+            void bridge.desktopConfigGet().then(
+                (kept) => {
+                    if (committed === revision) writeRefused(kept);
+                },
+                () => undefined,
+            );
         });
     };
 
@@ -100,6 +115,7 @@ export function desktopPreferencesCreate(
 
     return {
         configReceived(next, apply) {
+            revision += 1;
             config = next;
             receiving = true;
             try {

@@ -1174,19 +1174,28 @@ export function localOnboardingStoreCreate(
         if (providerClisReadFor === runtime.connectionId || providerClisReading) return;
         providerClisReading = true;
         const connectionId = runtime.connectionId;
+        const connected = (): boolean =>
+            snapshot.runtime?.phase === "ready" && snapshot.runtime.connectionId === connectionId;
         void api
             .list()
             .then(
                 (clis) => {
+                    if (!connected()) return;
                     providerClisReadFor = connectionId;
+                    // An install or sign-in answered meanwhile is newer than this list.
                     publish({
                         ...snapshot,
-                        providerClis: new Map(clis.map((cli) => [cli.id, cli])),
+                        providerClis: new Map(
+                            clis.map((cli) => {
+                                const held = snapshot.providerClis?.get(cli.id);
+                                return [cli.id, held && held.version > cli.version ? held : cli];
+                            }),
+                        ),
                     });
                 },
                 (error: unknown) => {
                     // A Happy Agent without the routes keeps the cards' commands.
-                    if (!(error instanceof LocalProviderClisUnavailable)) return;
+                    if (!(error instanceof LocalProviderClisUnavailable) || !connected()) return;
                     providerClisReadFor = connectionId;
                     const { providerClis: _gone, ...rest } = snapshot;
                     publish(rest);
@@ -1194,6 +1203,8 @@ export function localOnboardingStoreCreate(
             )
             .finally(() => {
                 providerClisReading = false;
+                // Another connection took over meanwhile, and its list was not read.
+                if (!connected()) providerClisSynchronize();
                 providerClisPollSynchronize();
             });
     }

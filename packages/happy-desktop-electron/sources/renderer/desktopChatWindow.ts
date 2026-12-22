@@ -132,7 +132,7 @@ export function desktopChatWindowCreate(
     const router = happyAgentRouterCreate(history);
     const externalOpen = (url: string): void => mainWindowOpen({ kind: "external", url });
 
-    const preferences = desktopPreferencesCreate(bridge, config);
+    const preferences = desktopPreferencesCreate(bridge, config, (kept) => configReceive(kept));
     // The theme follows this conversation's server, as the main window's does.
     const appearanceTheme = appearanceThemeSyncCreate({
         persistence: { read: desktopAppearanceThemePersistence().read, write: () => undefined },
@@ -281,6 +281,14 @@ export function desktopChatWindowCreate(
                 directory.get().happyAgents.some((entry) => entry.webOrigin === webOrigin),
         }),
     );
+    const configReceive = (next: DesktopConfig): void =>
+        preferences.configReceived(next, () => {
+            appearanceWriter.configReceived({
+                mode: configMode(next.appearance),
+                scrollbarVisibility: next.scrollbarVisibility,
+            });
+            titleShimmerReceived(next.titleShimmerEnabled);
+        });
     return {
         chatWindow,
         happyAgentId,
@@ -293,15 +301,7 @@ export function desktopChatWindowCreate(
         titleShimmer,
         windowState: windowStateStoreCreate(bridge),
         appLinkTake,
-        configReceive(next) {
-            preferences.configReceived(next, () => {
-                appearanceWriter.configReceived({
-                    mode: configMode(next.appearance),
-                    scrollbarVisibility: next.scrollbarVisibility,
-                });
-                titleShimmerReceived(next.titleShimmerEnabled);
-            });
-        },
+        configReceive,
         navigationStep(step) {
             if (step === "back") history.back();
             else history.forward();

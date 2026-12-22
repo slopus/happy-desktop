@@ -172,13 +172,13 @@ const selectedPersistence = {
 /**
  * The name each server's Chief of Staff last went by, by entry ID, so what is
  * shown before a server answers (onboarding, a sign-in notice) already calls it
- * by that name. Held in memory once read; written only when a name changes.
+ * by that name. Held in memory once read; written only when a name changes, over
+ * what storage holds by then, since every window writes the one record.
  */
 const chiefOfStaffNames = (() => {
     let names: Map<string, string> | undefined;
-    const held = (): Map<string, string> => {
-        if (names !== undefined) return names;
-        names = new Map();
+    const stored = (): Map<string, string> | undefined => {
+        const names = new Map<string, string>();
         try {
             const value: unknown = JSON.parse(
                 localStorage.getItem(CHIEF_OF_STAFF_NAMES_KEY) ?? "null",
@@ -188,16 +188,18 @@ const chiefOfStaffNames = (() => {
                     if (typeof name === "string" && name.trim() !== "") names.set(id, name);
         } catch {
             // Nothing remembered: the generic name stands until the server answers.
+            return undefined;
         }
         return names;
     };
+    const held = (): Map<string, string> => (names ??= stored() ?? new Map());
     return {
         read(id: string): string | undefined {
             return held().get(id);
         },
         write(id: string, name: string | undefined): void {
-            const current = held();
-            if (current.get(id) === name) return;
+            if (held().get(id) === name) return;
+            const current = (names = stored() ?? held());
             if (name === undefined) current.delete(id);
             else current.set(id, name);
             try {
@@ -211,6 +213,12 @@ const chiefOfStaffNames = (() => {
         },
     };
 })();
+
+/** Drops the name kept for a server whose record is being erased. */
+export function happyAgentDirectoryNameForget(id: string): void {
+    chiefOfStaffNames.write(id, undefined);
+}
+
 const PROJECT_ADD_IDLE: HappyAgentProjectAddSnapshot = { pending: false };
 const NO_SUBTASK_FAILURES: HappyAgentSessionListSnapshot["subtaskFailures"] = new Map();
 const NO_BOT_FAILURES: HappyAgentSessionListSnapshot["botFailures"] = new Map();
@@ -1237,12 +1245,15 @@ export function happyAgentDirectoryStoreCreate(
                     remote.signInAbort = undefined;
                     // The connection's own retry brings the server's work in;
                     // until it answers the entry says it is connecting.
+                    // One that stayed connected throughout has no change left to report.
                     const { signIn: _signIn, ...entry } = remote.entry;
-                    remote.entry = {
-                        ...entry,
-                        status: "connecting",
-                        message: t().desktop.directory.connecting,
-                    };
+                    remote.entry = entry.session
+                        ? { ...entry, ...connectionRead(remote, entry.session.connection.get()) }
+                        : {
+                              ...entry,
+                              status: "connecting",
+                              message: t().desktop.directory.connecting,
+                          };
                     publish();
                     deps.signInEnded?.(remote.entry.id, { ok: true });
                     return undefined;
