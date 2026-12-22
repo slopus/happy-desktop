@@ -1,3 +1,4 @@
+import type { HappyMessagingForwarding } from "../messaging/messagingTypes.js";
 import type { HappyMessagePinsStore } from "../pins/messagePinsStore.js";
 import type { HappyReceiptsStore } from "../receipts/receiptsStore.js";
 import type { HappyTypingStore } from "../typing/typingStore.js";
@@ -2241,6 +2242,15 @@ export interface HappyAgentWorkspaceStore {
      * caller's, so the window that drew the passage can find it again by it.
      */
     composerQuoteAdd(quote: ComposerMessageQuote): void;
+    /**
+     * Puts a channel's message on a conversation's draft, opened yet or not, to
+     * be forwarded to its agent with whatever is written there; a newer one
+     * takes its place. Needs `capabilities.agentForwards`.
+     */
+    conversationForwardStart(
+        conversationId: HappyAgentSessionId,
+        forwarding: HappyMessagingForwarding,
+    ): void;
     /** Rewrites the reply to one quote in the addressed draft. */
     composerQuoteCommentUpdate(quoteId: string, comment: string): void;
 
@@ -6443,8 +6453,12 @@ export function happyAgentWorkspaceStoreCreate(
             for (const attachment of attachments) composer.getState().attachmentAdd(attachment);
             return;
         }
+        const forwards = attachments.some((attachment) => attachment.kind === "messageForward");
         conversationAttachments.set(conversationId, [
-            ...(conversationAttachments.get(conversationId) ?? []),
+            // A draft forwards one message, the newest.
+            ...(conversationAttachments.get(conversationId) ?? []).filter(
+                (attachment) => !forwards || attachment.kind !== "messageForward",
+            ),
             ...attachments,
         ]);
     };
@@ -6758,10 +6772,13 @@ export function happyAgentWorkspaceStoreCreate(
                                     );
                                     for (const id of quoteIds) quotesSending.add(id);
                                     let returned = false;
+                                    const forwarding = event.attachments.find(
+                                        (attachment) => attachment.kind === "messageForward",
+                                    )?.forwarding;
                                     const sent = store.messageSend(
                                         text,
                                         images,
-                                        () => {
+                                        (error, forwardGone) => {
                                             returned = true;
                                             quotesSendSettle(conversationId, quoteIds);
                                             // Refused after it left the composer,
@@ -6775,9 +6792,18 @@ export function happyAgentWorkspaceStoreCreate(
                                                 composerSubmissions.get(conversationId)?.composer ??
                                                 created;
                                             const returnedDraft = returnedComposer.getState();
+                                            // A deleted message is not forwarded
+                                            // again: only what was written with it
+                                            // comes back, saying why.
+                                            const attachments = event.attachments.filter(
+                                                (attachment) =>
+                                                    !forwardGone ||
+                                                    attachment.kind !== "messageForward",
+                                            );
                                             if (
-                                                returnedDraft.text.length > 0 ||
-                                                returnedDraft.attachments.length > 0 ||
+                                                (!forwardGone &&
+                                                    (returnedDraft.text.length > 0 ||
+                                                        returnedDraft.attachments.length > 0)) ||
                                                 returnedDraft.submission.status === "pending" ||
                                                 returnedDraft.voiceDraft
                                             )
@@ -6785,10 +6811,11 @@ export function happyAgentWorkspaceStoreCreate(
                                             returnedComposer.getState().composerInput({
                                                 type: "submissionReturned",
                                                 text: event.text,
-                                                attachments: event.attachments.map(attachmentRenew),
+                                                attachments: attachments.map(attachmentRenew),
+                                                ...(forwardGone ? { error } : {}),
                                             });
-                                            if (returnedComposer.getState().text !== event.text)
-                                                return;
+                                            const restored = returnedComposer.getState().text;
+                                            if (!restored.startsWith(event.text)) return;
                                             attachmentsRemember(
                                                 conversationAttachments,
                                                 conversationId,
@@ -6798,14 +6825,15 @@ export function happyAgentWorkspaceStoreCreate(
                                                 conversationId,
                                                 (returnedStore) =>
                                                     returnedStore.draftSet(
-                                                        event.text,
+                                                        restored,
                                                         nextDraftUpdatedAt(),
                                                         draftOrigin,
                                                     ),
                                             ).catch(() => undefined);
                                         },
                                         files,
-                                        ...(uploads ? ([uploads] as const) : []),
+                                        uploads,
+                                        forwarding,
                                     );
                                     await sent.catch((error: unknown) => {
                                         for (const id of quoteIds) quotesSending.delete(id);
@@ -9817,7 +9845,11 @@ export function happyAgentWorkspaceStoreCreate(
                         );
                     // The draft takes no voice text beside quotes: say so rather than drop it.
                     if (
-                        current.attachments.some((attachment) => attachment.kind === "messageQuote")
+                        current.attachments.some(
+                            (attachment) =>
+                                attachment.kind === "messageQuote" ||
+                                attachment.kind === "messageForward",
+                        )
                     )
                         throw new Error("The draft holds quotes. Voice left it unchanged.");
                     current.composerInput({ type: "voiceTextAppended", text });
@@ -10774,6 +10806,16 @@ export function happyAgentWorkspaceStoreCreate(
         composerAttachmentRemove(attachmentId) {
             const target = groupComposer ?? composer;
             if (target) attachmentRemoveFrom(target, attachmentId);
+        },
+        conversationForwardStart(conversationId, forwarding) {
+            if (disposed) return;
+            conversationAttachmentsCarry(conversationId, [
+                {
+                    kind: "messageForward",
+                    id: `attachment:${++attachmentSequence}`,
+                    forwarding,
+                },
+            ]);
         },
         composerQuoteAdd: (quote) => (groupComposer ?? composer)?.getState().quoteAdd(quote),
         composerQuoteCommentUpdate: (quoteId, comment) =>

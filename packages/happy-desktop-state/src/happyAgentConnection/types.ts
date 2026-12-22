@@ -5,6 +5,10 @@ import type {
     CloudNetworkEvent,
     CloudDelivery,
 } from "./cloudOutbox.js";
+import type {
+    HappyMessagingForwardedFrom,
+    HappyMessagingForwarding,
+} from "../messaging/messagingTypes.js";
 import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
 import type {
     HappyAgentGenUiActionResult,
@@ -218,6 +222,16 @@ export type UserMessageImage =
 export interface UserMessageElement extends BaseChatElement {
     kind: "user_message";
     messageId: string;
+    /**
+     * The channel's message its sender forwarded with it. `text`, `attachments`
+     * and `files` are then only what the sender added, often nothing.
+     */
+    forwarded?: {
+        readonly from: HappyMessagingForwardedFrom;
+        readonly text: string;
+        readonly attachments: readonly UserMessageImage[];
+        readonly files: readonly UserMessageFile[];
+    };
     /** Whether the daemon has acknowledged this exact message ID. */
     authority: "local" | "server";
     /** Rendering identity: null is the local viewer; userId retains the real account ID. */
@@ -1158,6 +1172,11 @@ export interface HappyAgentGroupsConnection {
 
 export interface SendMessageInput {
     readonly uploads?: readonly HappyCloudAttachmentFile[];
+    /**
+     * A channel's message to forward with it, whose comment `text` is, or empty.
+     * Only a server that says `capabilities.agentForwards` takes it.
+     */
+    readonly forwarding?: HappyMessagingForwarding;
     content?: readonly (
         | { type: "text"; text: string }
         | { type: "image"; mediaType: string; data: string }

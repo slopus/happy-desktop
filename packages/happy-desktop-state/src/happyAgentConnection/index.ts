@@ -27,6 +27,7 @@ export {
     serverCompatibility,
 } from "./compatibility.js";
 export {
+    MessageForwardGoneError,
     MessageRefusedError,
     ProjectRegistrationError,
     ProjectRegistrationProtocolError,

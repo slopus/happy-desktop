@@ -395,6 +395,7 @@ export { HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT } from "./messaging/messagingText.js
 export {
     happyMessagingStoreNoop,
     type HappyMessagingDialog,
+    type HappyMessagingForwardDestination,
     type HappyMessagingSidebarChats,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,

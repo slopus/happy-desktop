@@ -86,7 +86,13 @@ import { happyAgentSyncCreate, type HappyAgentHealth } from "./happyAgentSync.js
 import { happyAgentSyncRead } from "./happyAgentSyncRead.js";
 import { gitSnapshotStateUpdate, type GitSnapshotState } from "./gitSnapshotState.js";
 import { CHECKING_SERVER_COMPATIBILITY, serverCompatibility } from "./compatibility.js";
-import { MessageRefusedError, projectRegistrationError } from "./errors.js";
+import {
+    MessageForwardGoneError,
+    MessageRefusedError,
+    projectRegistrationError,
+} from "./errors.js";
+import { endpointUrl } from "happy-desktop-client";
+import { messageForwardedSend, type MessageForwardedSend } from "./messageForwarded.js";
 import {
     happyCloudRequestCreate,
     HappyCloudRequestRefusal,
@@ -6025,8 +6031,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 id: item.id,
                 role: "user",
                 createdAt: item.createdAt,
-                content: [{ type: "text", text: request.text }, ...(request.content ?? [])],
-                metadata: {},
+                content: [
+                    ...((item.forwarded?.content ?? []) as unknown as Message["content"]),
+                    { type: "text", text: request.text },
+                    ...(request.content ?? []),
+                ],
+                metadata: forwardedMetadata(item.forwarded),
                 status: "pending",
                 delivery: "steer",
                 mode: request.mode,
@@ -6036,6 +6046,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             pendingSend: true,
         });
     };
+    /** A message on its way says what it forwards as the server's copy of it will. */
+    const forwardedMetadata = (forwarded: MessageForwardedSend | undefined): MessageMetadata =>
+        (forwarded === undefined ? {} : { forwarded: forwarded.metadata }) as MessageMetadata;
     const cloudMessageRemove = (sessionId: string, id: string, error: Error) => {
         const entry = sessions.get(sessionId);
         if (entry?.messages.get(id)?.pendingSend) {
@@ -6238,13 +6251,23 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 cloudAcceptances.get(item.id)?.accept();
                 cloudAcceptances.delete(item.id);
             },
-            refused(item) {
+            refused(item, reason) {
                 cloudMessageRemove(
                     item.agentId,
                     item.id,
-                    new UserError(t().desktop.cloudMessages.discarded),
+                    reason ?? new UserError(t().desktop.cloudMessages.discarded),
                 );
             },
+            // What it forwards was deleted meanwhile: no retry can send it, so
+            // its own words go back to the composer.
+            unsendable: (item, error) =>
+                item.kind === "message" &&
+                item.request.forward !== undefined &&
+                error instanceof HappyAgentApiError &&
+                error.status === 409 &&
+                error.code === "deleted"
+                    ? new MessageForwardGoneError(t().desktop.messaging.forwardDeleted)
+                    : undefined,
         });
         cloudDrafts = journal?.drafts;
         try {
@@ -7080,6 +7103,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // A Happy Cloud file block is the server's to show once it holds
             // the message: the pending row carries only what it can draw.
             const files = (input.content ?? []).filter((block) => block.type === "file");
+            const forwarded =
+                input.forwarding === undefined
+                    ? undefined
+                    : messageForwardedSend(input.forwarding, (channelId, digest) =>
+                          endpointUrl(
+                              endpoint,
+                              `v0/messaging/channels/${encodeURIComponent(channelId)}/files/${encodeURIComponent(digest)}`,
+                          ),
+                      );
             const content = input.content
                 ?.filter((block) => block.type !== "file")
                 .map((block) =>
@@ -7115,6 +7147,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const request: SendMessageRequest = {
                 id: mutationId,
                 text: requestText,
+                ...(input.forwarding === undefined
+                    ? {}
+                    : {
+                          forward: {
+                              channelId: input.forwarding.message.channelId,
+                              messageId: input.forwarding.message.id,
+                          },
+                      }),
                 ...(richContent.length === 0 && files.length === 0
                     ? {}
                     : {
@@ -7145,10 +7185,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         createdAt: now(),
                         // The files ride the echo too, so their cards show
                         // before the server answers.
-                        content: input.uploads?.length
-                            ? [{ type: "text", text: requestText }, ...richContent]
-                            : ([...content, ...files] as unknown as typeof content),
-                        metadata: {},
+                        content: [
+                            ...(forwarded?.content ?? []),
+                            ...(input.uploads?.length
+                                ? [{ type: "text", text: requestText }, ...richContent]
+                                : [...content, ...files]),
+                        ] as unknown as typeof content,
+                        metadata: forwardedMetadata(forwarded),
                         status: "pending",
                         delivery,
                         mode,
@@ -7168,6 +7211,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         agentId: sessionId,
                         createdAt: now(),
                         ...(input.uploads?.length ? { uploads: input.uploads } : {}),
+                        ...(forwarded === undefined ? {} : { forwarded }),
                         request,
                     })
                     .catch(() => {

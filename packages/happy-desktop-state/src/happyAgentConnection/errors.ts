@@ -20,6 +20,14 @@ export class MessageRefusedError extends Error {
     }
 }
 
+/** A send refused for good because the message it forwards is gone; its own words can still go. */
+export class MessageForwardGoneError extends MessageRefusedError {
+    constructor(message: string) {
+        super(message);
+        this.name = "MessageForwardGoneError";
+    }
+}
+
 export class ProjectRegistrationProtocolError extends Error {
     constructor(
         readonly code: "invalid_response" | "request_failed",

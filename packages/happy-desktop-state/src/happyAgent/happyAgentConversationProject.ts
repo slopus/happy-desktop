@@ -1,6 +1,7 @@
 import type {
     ChatElement,
     ToolPresentation,
+    UserMessageFile,
     UserMessageImage,
 } from "../happyAgentConnection/index.js";
 import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
@@ -30,6 +31,7 @@ import {
     type PlaceableSubagent,
 } from "./happyAgentDelegationProject.js";
 import type {
+    HappyAgentImageInput,
     HappyAgentAnsweredUserInput,
     SubagentSummary,
     HappyAgentUserInputRequest,
@@ -772,6 +774,60 @@ function userMessageAttachments(
     return element.attachments ?? input.sentImages?.get(element.messageId) ?? [];
 }
 
+/** What a person's message shows beside its words: its pictures, then its files. */
+function userAttachments(
+    id: string,
+    images: readonly UserMessageImage[],
+    files: readonly UserMessageFile[] = [],
+    /** This window's own copies of its pictures, which say how large they are. */
+    sentImages?: readonly HappyAgentImageInput[],
+): readonly ConversationAttachment[] {
+    return [
+        ...images.map((image, index): ConversationAttachment => {
+            const imageId = `${id}:image:${String(index)}`;
+            if ("data" in image)
+                return {
+                    kind: "inlineImage",
+                    id: imageId,
+                    ...image,
+                    ...inlineImageSize(image.data),
+                };
+            const sent = sentImages?.[index];
+            return {
+                kind: "linked",
+                id: imageId,
+                attachmentKind: "image",
+                name: messageImageNameOf(image.mediaType),
+                source: image.url,
+                openUrl: image.url,
+                mediaType: image.mediaType,
+                ...(sent && inlineImageSize(sent.data)),
+            };
+        }),
+        // A Happy Cloud file shows as its card: name and size;
+        // a picture shows as the picture, as an inline image does.
+        ...files.map(
+            (file, index): ConversationAttachment => ({
+                kind: "linked",
+                id: `${id}:file:${String(index)}`,
+                attachmentKind: file.image === undefined ? "file" : "image",
+                name: file.name,
+                source: file.attachment,
+                ...(file.mimeType === undefined ? {} : { mediaType: file.mimeType }),
+                ...(file.size === undefined ? {} : { bytes: file.size }),
+                ...(file.image === undefined
+                    ? {}
+                    : {
+                          openUrl: file.image.url,
+                          width: file.image.width,
+                          height: file.image.height,
+                          thumbhash: file.image.thumbhash,
+                      }),
+            }),
+        ),
+    ];
+}
+
 /**
  * Whether one user-slot element is collaboration transport rather than dialogue.
  * Both signals are structural: the daemon's own `source` marker, and a shape
@@ -784,6 +840,7 @@ function userMessageOmit(
     return happyAgentInboundMessageOmit({
         notification: element.source === "notification",
         opaqueAgent:
+            element.forwarded === undefined &&
             element.text.trim().length === 0 &&
             userMessageAttachments(element, input).length === 0 &&
             (element.files?.length ?? 0) === 0,
@@ -964,7 +1021,7 @@ function happyAgentConnectGroupProject(
                     });
                     break;
                 }
-                entries.push({
+                const sent = {
                     kind: "message",
                     source: "server",
                     pendingSend: element.authority === "local",
@@ -976,10 +1033,62 @@ function happyAgentConnectGroupProject(
                         ? { sentHere: true }
                         : {}),
                     delivery: element.delivery,
+                } as const;
+                // The first row keeps the message's own ID, which a send is
+                // followed by; what its sender added stands under it.
+                const { forwarded } = element;
+                if (forwarded !== undefined) {
+                    const words = t().surfaces.channelReplies;
+                    const attachments = userAttachments(
+                        `${element.id}:forwarded`,
+                        forwarded.attachments,
+                        forwarded.files,
+                    );
+                    entries.push({
+                        ...sent,
+                        messageId: element.messageId,
+                        forwardedFrom: {
+                            text: words.forwardedFrom({ name: t().surfaces.messaging.someone }),
+                            from: forwarded.from,
+                            ...(forwarded.from.origin ? { origin: forwarded.from.origin } : {}),
+                        },
+                        message: {
+                            ...messageProject({
+                                id: element.messageId,
+                                sessionId: input.sessionId,
+                                sequence,
+                                // What it shows beside words, such as a card, has none of its own.
+                                text:
+                                    forwarded.text.trim() === "" && attachments.length === 0
+                                        ? words.card
+                                        : forwarded.text,
+                                createdAt: element.createdAt,
+                                author: profileAuthor(element.profile, element.identity),
+                                attachments,
+                            }),
+                            // A channel's messages are Markdown, whoever sends them on.
+                            bodyFormat: "markdown",
+                        },
+                    });
+                }
+                const added = userAttachments(
+                    element.id,
+                    userMessageAttachments(element, input),
+                    element.files,
+                    input.sentImages?.get(element.messageId),
+                );
+                if (forwarded !== undefined && element.text.trim() === "" && added.length === 0)
+                    break;
+                entries.push({
+                    ...sent,
+                    ...(forwarded === undefined ? {} : { messageId: element.messageId }),
                     message: messageProject({
-                        id: element.messageId,
+                        id:
+                            forwarded === undefined
+                                ? element.messageId
+                                : `${element.messageId}:comment`,
                         sessionId: input.sessionId,
-                        sequence,
+                        sequence: sequenceOf(entries.length),
                         // A form's answer is the person's own words, listed by label; only an
                         // answer that came without them says what it was.
                         text:
@@ -990,54 +1099,7 @@ function happyAgentConnectGroupProject(
                                 : element.text),
                         createdAt: element.createdAt,
                         author: profileAuthor(element.profile, element.identity),
-                        attachments: [
-                            ...userMessageAttachments(element, input).map(
-                                (attachment, index): ConversationAttachment => {
-                                    const id = `${element.id}:image:${String(index)}`;
-                                    if ("data" in attachment)
-                                        return {
-                                            kind: "inlineImage",
-                                            id,
-                                            ...attachment,
-                                            ...inlineImageSize(attachment.data),
-                                        };
-                                    const sent = input.sentImages?.get(element.messageId)?.[index];
-                                    return {
-                                        kind: "linked",
-                                        id,
-                                        attachmentKind: "image",
-                                        name: messageImageNameOf(attachment.mediaType),
-                                        source: attachment.url,
-                                        openUrl: attachment.url,
-                                        mediaType: attachment.mediaType,
-                                        ...(sent && inlineImageSize(sent.data)),
-                                    };
-                                },
-                            ),
-                            // A Happy Cloud file shows as its card: name and size;
-                            // a picture shows as the picture, as an inline image does.
-                            ...(element.files ?? []).map(
-                                (file, index): ConversationAttachment => ({
-                                    kind: "linked",
-                                    id: `${element.id}:file:${String(index)}`,
-                                    attachmentKind: file.image === undefined ? "file" : "image",
-                                    name: file.name,
-                                    source: file.attachment,
-                                    ...(file.mimeType === undefined
-                                        ? {}
-                                        : { mediaType: file.mimeType }),
-                                    ...(file.size === undefined ? {} : { bytes: file.size }),
-                                    ...(file.image === undefined
-                                        ? {}
-                                        : {
-                                              openUrl: file.image.url,
-                                              width: file.image.width,
-                                              height: file.image.height,
-                                              thumbhash: file.image.thumbhash,
-                                          }),
-                                }),
-                            ),
-                        ],
+                        attachments: added,
                     }),
                 });
                 break;

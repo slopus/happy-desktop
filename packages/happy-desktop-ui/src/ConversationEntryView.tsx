@@ -1062,6 +1062,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         : {
                               forwardedFrom: {
                                   text: forwardedFrom.text,
+                                  ...(forwardedFrom.from ? { from: forwardedFrom.from } : {}),
                                   ...((origin) =>
                                       origin && props.onForwardedFromOpen
                                           ? { onOpen: () => props.onForwardedFromOpen?.(origin) }

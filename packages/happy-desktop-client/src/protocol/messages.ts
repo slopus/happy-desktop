@@ -1146,8 +1146,13 @@ export interface HistoryRun extends Run {
 export interface SendMessageRequest {
     /** Optional client-chosen identity. Reusing it returns the existing message. */
     id?: Cuid2;
-    /** The message text. Required. */
+    /** The message text. Required; may be empty beside `forward`, whose comment it is. */
     text: string;
+    /**
+     * A Happy Messaging message to forward to the agent with this one. Send it only to a server
+     * whose health reports `capabilities.agentForwards`: others refuse the whole send.
+     */
+    forward?: { readonly channelId: string; readonly messageId: string };
     /** Opaque JSON to persist and return with this user message. */
     clientMetadata?: ClientMetadata;
     /**

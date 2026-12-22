@@ -1,8 +1,8 @@
 import { t } from "happy-desktop-i18n";
 import {
-    happyMessagingChannelTitle,
     type HappyMessagingChannelId,
     type HappyMessagingDialog,
+    type HappyMessagingForwardDestination,
     type HappyMessagingForwarding,
     type HappyMessagingJoinedChannel,
     type HappyMessagingSidebarChats,
@@ -11,16 +11,20 @@ import {
 } from "happy-desktop-state";
 import {
     HappyMessagingForwardPicker,
+    MessageForwardingContext,
     localListTime,
     messagingLastMessagePreview,
     type CommandPaletteCommandRow,
     type CommandPaletteResultsSection,
     type SidebarItem,
+    type MessageForwarding,
     type SidebarSection,
 } from "happy-desktop-ui";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { commandPaletteIndexMove, commandPaletteTextRank } from "../commandPaletteResults";
 import { SIDEBAR_LAYOUT_RECENTS_SECTION } from "../sidebarLayoutSections";
 import {
+    messagingChannelNames,
     messagingChannelRow,
     messagingPersonRow,
     messagingRowChannelId,
@@ -28,20 +32,46 @@ import {
 
 type ForwardDialog = Extract<HappyMessagingDialog, { readonly kind: "forward" }>;
 
-/** What choosing one row does: opens a chat, or makes a direct message with someone. */
-type ForwardChoice = { readonly channelId: HappyMessagingChannelId } | { readonly userId: string };
+/** An agent's conversation the reader may write in, as the sidebar draws it. */
+export interface HappyMessagingForwardAgent {
+    readonly agentId: string;
+    /** When it last moved, or 0 where that is not known. */
+    readonly at: number;
+    readonly row: SidebarItem;
+}
 
-/** The chats a sidebar draws, pinned and recent, in its own order; a split counts as its two. */
+/** What choosing one row does: attaches to a chat, or makes a direct message with someone first. */
+type ForwardChoice = HappyMessagingForwardDestination | { readonly userId: string };
+
+/**
+ * The chats a sidebar draws, pinned and recent, in its own order; a split
+ * counts as its two. Its pages, Spaces, and widgets are none.
+ */
 export function messagingSidebarChats(
-    sections: readonly SidebarSection[],
+    sections: readonly SidebarSection[] | undefined,
+    agents: readonly HappyMessagingForwardAgent[],
 ): HappyMessagingSidebarChats {
-    const chatsOf = (recents: boolean) =>
-        sections
+    const agentOfRow = new Map(agents.map(({ row, agentId }) => [row.id, agentId]));
+    const chatOf = ({ id }: SidebarItem): HappyMessagingForwardDestination | undefined => {
+        const channelId = messagingRowChannelId(id);
+        if (channelId !== undefined) return { kind: "channel", channelId };
+        const agentId = agentOfRow.get(id);
+        return agentId === undefined ? undefined : { kind: "agent", agentId };
+    };
+    const chatsOf = (shown: readonly SidebarSection[], recents: boolean) =>
+        shown
             .filter(({ id }) => (id === SIDEBAR_LAYOUT_RECENTS_SECTION) === recents)
             .flatMap(({ items }) => items)
             .flatMap((item): readonly SidebarItem[] => item.halves ?? [item])
-            .flatMap(({ id }) => messagingRowChannelId(id) ?? []);
-    return { pinned: chatsOf(false), recent: chatsOf(true) };
+            .flatMap((item) => chatOf(item) ?? []);
+    return {
+        ...(sections === undefined
+            ? {}
+            : {
+                  sidebar: { pinned: chatsOf(sections, false), recent: chatsOf(sections, true) },
+              }),
+        agents: agents.map(({ agentId, at }) => ({ agentId, at })),
+    };
 }
 
 /** A sidebar row's mark and name, as a two-line list draws them. */
@@ -65,6 +95,8 @@ function rowOf(id: string, item: SidebarItem): CommandPaletteCommandRow {
                       type: "agent",
                       ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
                       ...(item.icon ? { icon: item.icon } : {}),
+                      ...(item.placeholderSeed ? { placeholderSeed: item.placeholderSeed } : {}),
+                      ...(item.grayscale ? { grayscale: true } : {}),
                   },
               }),
     };
@@ -78,6 +110,7 @@ function rowOf(id: string, item: SidebarItem): CommandPaletteCommandRow {
 function forwardList(
     snapshot: HappyMessagingSnapshot,
     dialog: ForwardDialog,
+    agents: readonly HappyMessagingForwardAgent[],
 ): {
     readonly sections: readonly CommandPaletteResultsSection[];
     readonly choices: readonly ForwardChoice[];
@@ -101,19 +134,49 @@ function forwardList(
             ...(at === null ? {} : { time: localListTime(at, dialog.openedAt) }),
         };
     };
-    const held = (ids: readonly HappyMessagingChannelId[]) =>
-        ids.flatMap((id) => entries.get(id) ?? []);
+    const agentOf = new Map(agents.map((agent) => [agent.agentId, agent]));
+    /** The rows of the chats that are still there. */
+    const held = (chats: readonly HappyMessagingForwardDestination[]) =>
+        chats.flatMap(
+            (
+                chat,
+            ): readonly {
+                readonly chat: HappyMessagingForwardDestination;
+                readonly row: CommandPaletteCommandRow;
+            }[] => {
+                if (chat.kind === "channel") {
+                    const entry = entries.get(chat.channelId);
+                    return entry === undefined ? [] : [{ chat, row: chatRow(entry) }];
+                }
+                const agent = agentOf.get(chat.agentId);
+                return agent === undefined
+                    ? []
+                    : [
+                          {
+                              chat,
+                              row: {
+                                  ...rowOf(agent.agentId, agent.row),
+                                  ...(agent.at > 0
+                                      ? { time: localListTime(agent.at, dialog.openedAt) }
+                                      : {}),
+                              },
+                          },
+                      ];
+            },
+        );
     const query = dialog.query.trim().replace(/^#/u, "").toLowerCase();
     if (query === "") {
         const source = dialog.forwarding.message.channelId;
-        const pinned = held(dialog.pinned.filter((id) => id !== source));
-        const recent = held(dialog.recent.filter((id) => id !== source));
+        const elsewhere = (chats: readonly HappyMessagingForwardDestination[]) =>
+            held(chats.filter((chat) => chat.kind !== "channel" || chat.channelId !== source));
+        const pinned = elsewhere(dialog.pinned);
+        const recent = elsewhere(dialog.recent);
         return {
             sections: [
-                { id: "pinned", caption: words.pinned, rows: pinned.map(chatRow) },
-                { id: "recent", caption: words.recent, rows: recent.map(chatRow) },
+                { id: "pinned", caption: words.pinned, rows: pinned.map(({ row }) => row) },
+                { id: "recent", caption: words.recent, rows: recent.map(({ row }) => row) },
             ],
-            choices: [...pinned, ...recent].map(({ channel }) => ({ channelId: channel.id })),
+            choices: [...pinned, ...recent].map(({ chat }) => chat),
         };
     }
     /** Those whose name answers the query, best first and otherwise as they came. */
@@ -125,9 +188,7 @@ function forwardList(
             })
             .sort((left, right) => left.rank - right.rank)
             .map(({ item }) => item);
-    const chats = found(held(dialog.every), ({ channel }) =>
-        happyMessagingChannelTitle(channel, people, viewerId),
-    );
+    const chats = found(held(dialog.every), ({ row }) => row.title);
     const known = new Set(
         [...entries.values()].flatMap(({ channel }) => {
             const others = channel.dmUserIds?.filter((id) => id !== viewerId) ?? [];
@@ -142,7 +203,7 @@ function forwardList(
     );
     return {
         sections: [
-            { id: "chats", rows: chats.map(chatRow) },
+            { id: "chats", rows: chats.map(({ row }) => row) },
             {
                 id: "people",
                 caption: words.people,
@@ -158,10 +219,7 @@ function forwardList(
                 }),
             },
         ],
-        choices: [
-            ...chats.map(({ channel }) => ({ channelId: channel.id })),
-            ...others.map(({ id }) => ({ userId: id })),
-        ],
+        choices: [...chats.map(({ chat }) => chat), ...others.map(({ id }) => ({ userId: id }))],
     };
 }
 
@@ -170,21 +228,26 @@ export function HappyMessagingForwardSurface(props: {
     store: HappyMessagingStore;
     snapshot: HappyMessagingSnapshot;
     dialog: ForwardDialog;
+    agents: readonly HappyMessagingForwardAgent[];
     /** Attaches the message to this chat's draft and opens it. */
-    onChoose: (channelId: HappyMessagingChannelId, forwarding: HappyMessagingForwarding) => void;
+    onChoose: (
+        chat: HappyMessagingForwardDestination,
+        forwarding: HappyMessagingForwarding,
+    ) => void;
 }) {
     const { store, dialog } = props;
-    const { sections, choices } = forwardList(props.snapshot, dialog);
+    const { sections, choices } = forwardList(props.snapshot, dialog, props.agents);
     const choose = (index: number) => {
         const choice = choices[Math.min(index, choices.length - 1)];
         if (choice === undefined) return;
         const { forwarding } = dialog;
-        if ("channelId" in choice) {
+        if ("kind" in choice) {
             store.dialogClose();
-            props.onChoose(choice.channelId, forwarding);
+            props.onChoose(choice, forwarding);
         } else
             void store.messageForwardPersonChoose(choice.userId).then((channelId) => {
-                if (channelId !== undefined) props.onChoose(channelId, forwarding);
+                if (channelId !== undefined)
+                    props.onChoose({ kind: "channel", channelId }, forwarding);
             });
     };
     return (
@@ -202,5 +265,47 @@ export function HappyMessagingForwardSurface(props: {
             query={dialog.query}
             sections={sections}
         />
+    );
+}
+
+/** The channel names each messaging store last had, kept while none changed. */
+const namesHeld = new WeakMap<HappyMessagingStore, ReadonlyMap<HappyMessagingChannelId, string>>();
+
+function channelNamesOf(store: HappyMessagingStore): ReadonlyMap<HappyMessagingChannelId, string> {
+    const held = namesHeld.get(store);
+    const names = messagingChannelNames(store.get());
+    if (held?.size === names.size && [...names].every(([id, name]) => held.get(id) === name))
+        return held;
+    namesHeld.set(store, names);
+    return names;
+}
+
+/**
+ * Gives the agents' chats under it what they say of a message forwarded to
+ * them, by the people and channels messaging holds. Read here so that a new
+ * message anywhere draws none of them again.
+ */
+export function HappyMessagingForwardingProvider(props: {
+    store: HappyMessagingStore;
+    sourceOf: MessageForwarding["sourceOf"];
+    onOriginOpen: NonNullable<MessageForwarding["onOriginOpen"]>;
+    children: ReactNode;
+}) {
+    const { store, sourceOf, onOriginOpen } = props;
+    const people = useSyncExternalStore(store.subscribe, () => store.get().people);
+    const viewerId = useSyncExternalStore(store.subscribe, () => store.get().viewerId);
+    const channelNames = useSyncExternalStore(store.subscribe, () => channelNamesOf(store));
+    return (
+        <MessageForwardingContext
+            value={{
+                people,
+                channelNames,
+                sourceOf,
+                onOriginOpen,
+                ...(viewerId === undefined ? {} : { viewerId }),
+            }}
+        >
+            {props.children}
+        </MessageForwardingContext>
     );
 }
