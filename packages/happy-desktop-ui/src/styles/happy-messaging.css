@@ -171,10 +171,10 @@ button.happy-messaging-about__members:focus-visible {
     line-height: 20px;
 }
 
-/* The message the draft answers, as the quote its reply will carry: 6px from
+/* The message the draft answers, or is forwarded after it, as a quote: 6px from
    the frame to its picture and 8px to the 28px close, whose own glyph stands
    further in. */
-.happy-messaging-channel__replying {
+.happy-messaging-channel__carried {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -187,12 +187,12 @@ button.happy-messaging-about__members:focus-visible {
     font-family: var(--happy-font-ui);
 }
 
-.happy-messaging-channel__replying-mark {
+.happy-messaging-channel__carried-mark {
     display: flex;
     flex: none;
 }
 
-.happy-messaging-channel__replying > .happy-message-quote__text {
+.happy-messaging-channel__carried > .happy-message-quote__text {
     flex: 1 1 0%;
 }
 
@@ -326,34 +326,6 @@ button.happy-messaging-about__members:focus-visible {
     line-height: 20px;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-/* ---- Forward ------------------------------------------------------------- */
-
-.happy-messaging-forward__top {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-/* A channel's own mark, in the box a person's face takes beside it. */
-.happy-messaging-forward__mark {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    color: var(--text-secondary);
-}
-
-.happy-messaging-forward__sent {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 20px;
 }
 
 /* ---- Members ------------------------------------------------------------- */

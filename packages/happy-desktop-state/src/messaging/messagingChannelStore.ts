@@ -46,6 +46,7 @@ import {
     HAPPY_MESSAGING_ATTACHMENTS_LIMIT,
     type HappyMessagingDraftAttachment,
     type HappyMessagingFile,
+    type HappyMessagingForwarding,
     type HappyMessagingFileDigest,
 } from "./messagingTypes.js";
 import {
@@ -131,6 +132,8 @@ export interface HappyMessagingOutgoingMessage {
     readonly attachments: readonly HappyMessagingFile[];
     /** The message it answers, as `HappyMessagingMessage.replyToId`. */
     readonly replyToId: HappyMessagingMessageId | null;
+    /** What it forwards, whose files are read from the chat it stands in. */
+    readonly forwarding?: HappyMessagingForwarding;
     readonly createdAt: number;
 }
 
@@ -201,6 +204,11 @@ export interface HappyMessagingChannelSnapshot {
      * or `referenced`, and let go of once that message is deleted.
      */
     readonly replyingToId?: HappyMessagingMessageId;
+    /**
+     * The message sent on here after the draft, which goes before it as a
+     * message of its own; kept with the draft, and never beside `replyingToId`.
+     */
+    readonly forwarding?: HappyMessagingForwarding;
     /** The message being edited, whose text the composer holds instead of the draft. */
     readonly editing?: HappyMessagingMessageEditing;
     /** The `@` token being typed, while there is one. */
@@ -262,7 +270,16 @@ export interface HappyMessagingChannelStore {
     /** Makes the draft an answer to this message, ending an edit; needs `capabilities.channelReplies`. */
     messageReplyStart(messageId: HappyMessagingMessageId): void;
     messageReplyCancel(): void;
-    /** Posts the draft at the end of the channel and empties the composer. */
+    /**
+     * Attaches a message to the draft, to be forwarded here when it is sent,
+     * in place of one attached before or an answer, ending an edit.
+     */
+    messageForwardStart(forwarding: HappyMessagingForwarding): void;
+    messageForwardCancel(): void;
+    /**
+     * Posts the draft at the end of the channel, then the message attached to
+     * be forwarded, and empties the composer.
+     */
     draftSubmit(): void;
     /** Reads the page of history before the oldest message held, once. */
     olderLoad(): void;
@@ -332,6 +349,14 @@ type MessageOp =
           readonly mentionsChannel: boolean;
           readonly attachments: readonly HappyMessagingFile[];
           readonly replyToId: HappyMessagingMessageId | null;
+          /** The forward queued after it, which it is the comment on. */
+          readonly commentOnId?: HappyMessagingMessageId;
+          readonly at: number;
+      }
+    | {
+          readonly kind: "forward";
+          readonly messageId: HappyMessagingMessageId;
+          readonly forwarding: HappyMessagingForwarding;
           readonly at: number;
       }
     | {
@@ -362,6 +387,7 @@ function opApply(message: HappyMessagingMessage, op: MessageOp): HappyMessagingM
     if (message.status === "deleted") return message;
     switch (op.kind) {
         case "create":
+        case "forward":
             return message;
         case "edit":
             return message.text === op.text
@@ -810,6 +836,21 @@ export function happyMessagingChannelStoreCreate(
                         });
                     continue;
                 }
+                if (op.kind === "forward") {
+                    const { message } = op.forwarding;
+                    if (!authoritative.has(op.messageId))
+                        sending.push({
+                            id: op.messageId,
+                            text: message.text,
+                            mentions: [],
+                            mentionsChannel: false,
+                            attachments: message.attachments,
+                            replyToId: null,
+                            forwarding: op.forwarding,
+                            createdAt: op.at,
+                        });
+                    continue;
+                }
                 const message = changed.get(op.messageId) ?? authoritative.get(op.messageId);
                 if (message !== undefined) changed.set(op.messageId, opApply(message, op));
             }
@@ -826,6 +867,13 @@ export function happyMessagingChannelStoreCreate(
             )?.status !== "active"
         )
             replyEnd();
+        // Nor is a message deleted here since still there to forward.
+        const forwarded = snapshot.forwarding?.message;
+        if (
+            forwarded?.channelId === channelId &&
+            messages.some(({ id, status }) => id === forwarded.id && status === "deleted")
+        )
+            forwardingEnd();
         // Unchanged lists keep their identity, and so does every unchanged
         // message, so nothing downstream redraws for a change that moved nothing.
         const same = <Item>(left: readonly Item[], right: readonly Item[]): boolean =>
@@ -901,6 +949,11 @@ export function happyMessagingChannelStoreCreate(
 
     const replyEnd = (): void => {
         const { replyingToId: _replying, ...rest } = snapshot;
+        snapshot = rest;
+    };
+
+    const forwardingEnd = (): void => {
+        const { forwarding: _forwarding, ...rest } = snapshot;
         snapshot = rest;
     };
 
@@ -1355,7 +1408,7 @@ export function happyMessagingChannelStoreCreate(
     /** Whether a pending change would still change the server's message. */
     const opNeeded = (op: MessageOp): boolean => {
         const message = authoritative.get(op.messageId);
-        if (op.kind === "create") return message === undefined;
+        if (op.kind === "create" || op.kind === "forward") return message === undefined;
         if (message === undefined || message.status === "deleted") return false;
         return op.kind === "delete" || message.text !== op.text;
     };
@@ -1376,6 +1429,14 @@ export function happyMessagingChannelStoreCreate(
                       }),
                 mutationId: entry.mutationId,
             });
+        if (op.kind === "forward") {
+            const { message } = op.forwarding;
+            return deps.request("POST", `${path}/messages`, {
+                id: op.messageId,
+                forward: { channelId: message.channelId, messageId: message.id },
+                mutationId: entry.mutationId,
+            });
+        }
         const messagePath = `${path}/messages/${encodeURIComponent(op.messageId)}`;
         const ifMatch = { "if-match": authoritative.get(op.messageId)!.version };
         if (op.kind === "edit")
@@ -1392,15 +1453,29 @@ export function happyMessagingChannelStoreCreate(
     const replyRefused = (error: unknown): boolean =>
         error instanceof HappyCloudRequestRefusal && error.code === "reply_deleted";
 
+    /** Whether a forward was refused because its message was deleted. */
+    const forwardedGone = (op: MessageOp, error: unknown): boolean =>
+        op.kind === "forward" &&
+        error instanceof HappyCloudRequestRefusal &&
+        error.code === "deleted";
+
     /** Why a change was refused, in words for the reader. */
     const refusal = (op: MessageOp, error: unknown): UserError => {
         if (op.kind === "create" && replyRefused(error))
             return new UserError(t().desktop.messaging.replyDeleted, undefined, error);
+        if (forwardedGone(op, error))
+            return new UserError(t().desktop.messaging.forwardDeleted, undefined, error);
         const reason = happyMessagingRefusal(error).message;
         switch (op.kind) {
             case "create":
                 return new UserError(
                     t().desktop.messaging.sendFailed({ reason }),
+                    undefined,
+                    error,
+                );
+            case "forward":
+                return new UserError(
+                    t().desktop.messaging.forwardFailed({ reason }),
                     undefined,
                     error,
                 );
@@ -1422,9 +1497,9 @@ export function happyMessagingChannelStoreCreate(
     /**
      * Puts a refused post back into the composer, so what was written is not
      * lost with it: its words where nothing is typed since, and its files too
-     * where none were added. One whose answered message was deleted
-     * (`always`) is put back before whatever was typed since, and answers
-     * nothing any more.
+     * where none were added. One whose answered message was deleted, and a
+     * comment on a forward (`always`), is put back before whatever was typed
+     * since, and answers nothing any more.
      */
     const draftRestore = (
         op: Extract<MessageOp, { readonly kind: "create" }>,
@@ -1457,6 +1532,33 @@ export function happyMessagingChannelStoreCreate(
         };
     };
 
+    /**
+     * Attaches a refused forward to the draft again, unless something else was
+     * attached or answered since. One whose message was deleted is let go of,
+     * wherever it is attached.
+     */
+    const forwardingRestore = (forwarding: HappyMessagingForwarding, gone: boolean): void => {
+        if (gone) {
+            if (snapshot.forwarding?.message.id === forwarding.message.id) forwardingEnd();
+        } else if (snapshot.forwarding === undefined && snapshot.replyingToId === undefined)
+            snapshot = { ...snapshot, forwarding };
+    };
+
+    /** Puts what a refused change held back into the composer, with the forward it was a comment on. */
+    const opRestore = (op: MessageOp, error: unknown): void => {
+        if (op.kind === "forward") forwardingRestore(op.forwarding, forwardedGone(op, error));
+        if (op.kind !== "create") return;
+        const forward =
+            op.commentOnId === undefined
+                ? undefined
+                : queue.find((queued) => queued.op.messageId === op.commentOnId);
+        draftRestore(op, forward !== undefined || replyRefused(error));
+        if (forward?.op.kind !== "forward") return;
+        // Without its comment the forward waits too: both are sent again together.
+        queue = queue.filter((queued) => queued !== forward);
+        forwardingRestore(forward.op.forwarding, false);
+    };
+
     const queueRun = async (): Promise<void> => {
         if (queueRunning) return;
         queueRunning = true;
@@ -1484,7 +1586,7 @@ export function happyMessagingChannelStoreCreate(
                     republish();
                     // A post landed past messages not heard of yet reads them,
                     // and leaves everything before it read.
-                    if (entry.op.kind === "create" && message) {
+                    if ((entry.op.kind === "create" || entry.op.kind === "forward") && message) {
                         if (end !== undefined && message.seq > end.seq + 1) forwardRead(false);
                         readSent = Math.max(readSent, message.seq);
                         if (snapshot.read)
@@ -1533,8 +1635,8 @@ export function happyMessagingChannelStoreCreate(
                     }
                     if (status === 409 && entry.op.kind === "create" && entry.postersSent) {
                         // Refused for a poster: the whole draft goes back.
-                    } else if (replyRefused(error)) {
-                        // The message it answers is gone: sending it again changes nothing.
+                    } else if (replyRefused(error) || forwardedGone(entry.op, error)) {
+                        // The message it answers or forwards is gone: sending it again changes nothing.
                     } else if (status === 409 || status === 412) {
                         // The message moved on under the change: read it again
                         // and send the change once more if it still changes it.
@@ -1549,7 +1651,7 @@ export function happyMessagingChannelStoreCreate(
                     }
                     if (status !== undefined && status >= 400 && status < 500) {
                         queue = queue.filter((queued) => queued !== entry);
-                        if (entry.op.kind === "create") draftRestore(entry.op, replyRefused(error));
+                        opRestore(entry.op, error);
                         republish({ failure: refusal(entry.op, error) });
                         continue;
                     }
@@ -1580,13 +1682,18 @@ export function happyMessagingChannelStoreCreate(
                 last = queue[index];
                 break;
             }
-        if (last !== undefined && !last.sent && op.kind === "edit" && last.op.kind !== "delete")
+        if (
+            last !== undefined &&
+            !last.sent &&
+            op.kind === "edit" &&
+            (last.op.kind === "create" || last.op.kind === "edit")
+        )
             last.op = { ...last.op, text: op.text, mentions: op.mentions };
         else if (
             last !== undefined &&
             !last.sent &&
             op.kind === "delete" &&
-            last.op.kind === "create"
+            (last.op.kind === "create" || last.op.kind === "forward")
         )
             queue = queue.filter((queued) => queued !== last);
         else queue = [...queue, { op, mutationId: idCreate(), sent: false, conflicts: 0 }];
@@ -1775,11 +1882,23 @@ export function happyMessagingChannelStoreCreate(
             if (message === undefined || message.status === "deleted" || message.service !== null)
                 return;
             editEnd();
+            forwardingEnd();
             composerPublish({ replyingToId: messageId });
         },
         messageReplyCancel() {
             if (disposed || snapshot.replyingToId === undefined) return;
             replyEnd();
+            publish({});
+        },
+        messageForwardStart(forwarding) {
+            if (disposed || snapshot.status === "missing") return;
+            editEnd();
+            replyEnd();
+            composerPublish({ forwarding });
+        },
+        messageForwardCancel() {
+            if (disposed || snapshot.forwarding === undefined) return;
+            forwardingEnd();
             publish({});
         },
         draftSubmit() {
@@ -1790,10 +1909,19 @@ export function happyMessagingChannelStoreCreate(
                 attachments.push(attachment.file);
             }
             const text = messagingTextClean(snapshot.draft) ?? "";
+            const { forwarding } = snapshot;
+            const forward: MessageOp | undefined = forwarding && {
+                kind: "forward",
+                messageId: idCreate() as HappyMessagingMessageId,
+                forwarding,
+                at: now(),
+            };
+            forwardingEnd();
             if (!text && attachments.length === 0) {
                 if (snapshot.draft !== "") composerPublish({ draft: "" });
                 draftMentions.clear();
                 draftMentionsChannel = false;
+                if (forward) enqueue(forward);
                 return;
             }
             const mentions = mentionsOf(text, draftMentions, memberIds());
@@ -1814,8 +1942,10 @@ export function happyMessagingChannelStoreCreate(
                 mentionsChannel,
                 attachments,
                 replyToId: replyingToId ?? null,
+                ...(forward ? { commentOnId: forward.messageId } : {}),
                 at: now(),
             });
+            if (forward) enqueue(forward);
         },
         olderLoad() {
             const oldest = ordered[0];

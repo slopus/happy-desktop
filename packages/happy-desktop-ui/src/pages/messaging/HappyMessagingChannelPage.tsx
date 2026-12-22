@@ -14,6 +14,7 @@ import {
     type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
+    type HappyMessagingMessage,
     type HappyMessagingMessageId,
     type LinkPreview,
     type LinkPreviewImageDigest,
@@ -45,6 +46,7 @@ import {
     messagingCallEntries,
     messagingConversationEntries,
     messagingConversationReferences,
+    messagingForwardedName,
     messagingMessageExcerpt,
     messagingMessageThumbnail,
 } from "./messagingConversation";
@@ -136,6 +138,10 @@ export interface HappyMessagingChannelPageProps {
     /** Makes the draft an answer to a message; absent, no message offers it. */
     onMessageReplyStart?: (messageId: HappyMessagingMessageId) => void;
     onMessageReplyCancel?: () => void;
+    /** Lets go of the message attached to the draft to be forwarded. */
+    onMessageForwardCancel?: () => void;
+    /** Reads another chat's files, for a message forwarded from there. */
+    forwardedMediaSource?: (channelId: HappyMessagingChannelId) => HappyMessagingMediaSource;
     /** Asks where to forward a message; absent, no message offers it. */
     onMessageForward?: (messageId: HappyMessagingMessageId) => void;
     /** The names of the channels the reader knows, for where messages were forwarded from. */
@@ -192,7 +198,8 @@ export interface HappyMessagingChannelPageProps {
  * agent's answer would take, so none is held. Scrolling to the top reads the
  * history before it. Any message can be marked unread from; the reader's own
  * can be edited, in the composer, or deleted. One can be answered, which a bar
- * over the composer says until it is sent or put away, or forwarded. `@` in the composer names the
+ * over the composer says until it is sent or put away, or forwarded: the chat
+ * it goes to holds it in the same bar until it is sent. `@` in the composer names the
  * people in it. What the server posts itself, such as someone joining, is a
  * quiet centered line between the bubbles, which only the channel's admins
  * may remove.
@@ -222,6 +229,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const replyOffered = props.onMessageReplyStart !== undefined && membership !== null;
     const forwardOffered = props.onMessageForward !== undefined;
     const mediaSource = props.attachmentMediaSource;
+    const sourceOf = props.forwardedMediaSource;
     const callsHeld = props.calls?.calls;
     const recordings = props.calls?.recordings;
     const callsAll = props.calls?.all ?? false;
@@ -296,6 +304,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                               viewerId,
                               references,
                               ...(referenced ? { referenced } : {}),
+                              ...(channelNames ? { channelNames } : {}),
+                              ...(sourceOf ? { sourceOf } : {}),
                           },
                           mediaSource,
                           undefined,
@@ -312,6 +322,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             mediaSource,
             references,
             referenced,
+            channelNames,
+            sourceOf,
         ],
     );
     const photos = [...messages, ...sending].flatMap((message) =>
@@ -387,10 +399,36 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             ? undefined
             : (messages.find((message) => message.id === replyingToId) ??
               referenced?.get(replyingToId));
+    const forwarding = editing === undefined ? snapshot.forwarding : undefined;
+    const barWords = t().surfaces.channelReplies;
+    /** The one message the draft carries: what it answers, or what is forwarded after it. */
+    const carried: ComposerMessageBarProps | undefined = replyingTo
+        ? {
+              kind: "reply",
+              label: barWords.replyingTo({ name: happyMessagingAuthorName(replyingTo, people) }),
+              message: replyingTo,
+              closeLabel: barWords.cancelReply,
+              onClose: props.onMessageReplyCancel,
+              references,
+              source: mediaSource,
+          }
+        : forwarding
+          ? {
+                kind: "forward",
+                label: barWords.forwardingFrom({
+                    name: messagingForwardedName(forwarding.from, people),
+                }),
+                message: forwarding.message,
+                closeLabel: barWords.cancelForward,
+                onClose: props.onMessageForwardCancel,
+                references,
+                source: sourceOf?.(forwarding.message.channelId),
+            }
+          : undefined;
     const aboveComposer =
         snapshot.failure === undefined &&
         editing === undefined &&
-        replyingTo === undefined &&
+        carried === undefined &&
         callBanner === undefined &&
         props.notice === undefined &&
         props.unavailable === undefined ? undefined : (
@@ -409,33 +447,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         {snapshot.failure.message}
                     </Banner>
                 )}
-                {replyingTo === undefined ? null : (
-                    <div
-                        className="happy-messaging-channel__replying"
-                        data-happy-desktop-ui="messaging-channel-replying"
-                        data-testid="happy-messaging-replying"
-                    >
-                        <span className="happy-messaging-channel__replying-mark">
-                            <Icon name="reply" size={16} />
-                        </span>
-                        <MessageQuoteContent
-                            author={t().surfaces.channelReplies.replyingTo({
-                                name: happyMessagingAuthorName(replyingTo, people),
-                            })}
-                            excerpt={messagingMessageExcerpt(replyingTo, references)}
-                            thumbnail={messagingMessageThumbnail(replyingTo, mediaSource)}
-                        />
-                        <Button
-                            aria-label={t().surfaces.channelReplies.cancelReply}
-                            className="happy-messaging-channel__replying-close"
-                            icon="close"
-                            iconOnly
-                            onClick={props.onMessageReplyCancel}
-                            size="small"
-                            variant="ghost"
-                        />
-                    </div>
-                )}
+                {carried === undefined ? null : <ComposerMessageBar {...carried} />}
                 {editing === undefined ? null : (
                     <div
                         className="happy-messaging-channel__editing"
@@ -512,9 +524,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             data-testid={props["data-testid"]}
             onKeyDown={(event) => {
                 if (event.key !== "Escape" || event.defaultPrevented) return;
-                if (editing === undefined && replyingTo === undefined) return;
+                if (editing === undefined && carried === undefined) return;
                 event.preventDefault();
-                if (editing === undefined) props.onMessageReplyCancel?.();
+                if (editing === undefined) carried?.onClose?.();
                 else props.onMessageEditCancel();
             }}
             style={props.style}
@@ -695,8 +707,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     composerFocusKey={
                                         editing !== undefined
                                             ? `edit:${editing.messageId}`
-                                            : replyingTo !== undefined
-                                              ? `reply:${replyingTo.id}`
+                                            : carried !== undefined
+                                              ? `${carried.kind}:${carried.message.id}`
                                               : snapshot.channelId
                                     }
                                     composerFocusOnType={props.focusOnType}
@@ -711,7 +723,10 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     }
                                     data-testid="happy-messaging-dock"
                                     {...(typing === undefined ? {} : { typing })}
-                                    composerHasAttachments={draftAttachments.length > 0}
+                                    // A message to forward is sendable with nothing typed.
+                                    composerHasAttachments={
+                                        draftAttachments.length > 0 || forwarding !== undefined
+                                    }
                                     composerAttachmentPreviews={happyMessagingDraftPreviews(
                                         draftAttachments,
                                         mediaSource,
@@ -785,6 +800,48 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     </Modal>
                 </ModalOverlay>
             )}
+        </div>
+    );
+}
+
+interface ComposerMessageBarProps {
+    readonly kind: "reply" | "forward";
+    /** "Replying to Ada", "Forwarding from Ada". */
+    readonly label: string;
+    readonly message: HappyMessagingMessage;
+    readonly closeLabel: string;
+    readonly onClose: (() => void) | undefined;
+    readonly references: MessageReferences;
+    readonly source: HappyMessagingMediaSource | undefined;
+}
+
+/** The message a draft carries with it, over the composer until it is sent or put away. */
+function ComposerMessageBar(props: ComposerMessageBarProps) {
+    return (
+        <div
+            className="happy-messaging-channel__carried"
+            data-happy-desktop-ui="messaging-channel-carried"
+            data-kind={props.kind}
+            data-testid={
+                props.kind === "reply" ? "happy-messaging-replying" : "happy-messaging-forwarding"
+            }
+        >
+            <span className="happy-messaging-channel__carried-mark">
+                <Icon name={props.kind} size={16} />
+            </span>
+            <MessageQuoteContent
+                author={props.label}
+                excerpt={messagingMessageExcerpt(props.message, props.references)}
+                thumbnail={messagingMessageThumbnail(props.message, props.source)}
+            />
+            <Button
+                aria-label={props.closeLabel}
+                icon="close"
+                iconOnly
+                onClick={props.onClose}
+                size="small"
+                variant="ghost"
+            />
         </div>
     );
 }

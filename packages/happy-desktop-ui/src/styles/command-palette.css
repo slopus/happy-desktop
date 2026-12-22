@@ -51,6 +51,18 @@
     font-synthesis: none;
 }
 
+/* What the card asks for, on the field's own left edge: a 20px line 14px
+   under the card's edge, close over the field it names. */
+.happy-command-palette__title {
+    flex: none;
+    margin: 0;
+    padding: 14px 20px 0;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
 /* ---- Search field ------------------------------------------------------ */
 
 .happy-command-palette__header {

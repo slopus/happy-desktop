@@ -50,6 +50,24 @@ export type CommandPaletteCommandRow = {
     /** Leading glyph. An `avatar` takes the lane instead when both are given. */
     icon?: IconName;
     avatar?: CommandPaletteResultsAvatar;
+    /**
+     * The faces of several people, for a conversation with a group: the first
+     * two, one behind the other. They outrank `avatar`. Two-line lists only.
+     */
+    faces?: readonly {
+        readonly id: string;
+        readonly initials: string;
+        readonly imageUrl?: string;
+        readonly placeholderSeed?: string;
+    }[];
+    /**
+     * The second line of a two-line list's row. Absent, that line is left
+     * empty and the title stays where it is, so a line that arrives later
+     * moves nothing.
+     */
+    preview?: string;
+    /** The preview says why the row could not be opened. */
+    previewTone?: "danger";
     /** The artwork a sidebar row wears, at the sidebar's own 20px. It outranks `avatar`. */
     imageMark?: ImageMark;
     /** The product's own mark for this row's kind of news; it wins the lane. */
@@ -112,6 +130,11 @@ export type CommandPaletteResultsProps = {
     onActiveIndexChange?: (index: number) => void;
     /** A click on a command row. Control rows commit through their own control. */
     onSelect?: (id: string, index: number) => void;
+    /**
+     * `two` gives every row the height of a chat list's: a 28px mark, the
+     * title with its time, and the row's `preview` under them (default `one`).
+     */
+    lines?: "one" | "two";
     /** Names the list for anyone who cannot see it (default "Results"). */
     label?: string;
     emptyLabel?: string;
@@ -137,15 +160,86 @@ export function commandPaletteResultsRows(
  * is the part a sighted user reads from the scrollbar.
  */
 function rowAnnouncement(row: CommandPaletteResultsRow, index: number, total: number) {
-    const words = row.kind === "control" ? [row.label, row.description] : [row.title, row.meta];
+    const words =
+        row.kind === "control" ? [row.label, row.description] : [row.title, row.meta, row.preview];
     return t().shell.commandPalette.rowAnnouncement({
         label: words.filter(Boolean).join(" — "),
         position: index + 1,
         total,
     });
 }
+/** The inside of a two-line row: the mark, then the title and time over the preview. */
+function twoLineRowContent(row: CommandPaletteCommandRow) {
+    return (
+        <>
+            <span
+                aria-hidden="true"
+                className="happy-command-palette-results__leading"
+                data-faces={row.faces ? "" : undefined}
+                data-happy-desktop-ui="command-palette-results-leading"
+            >
+                {row.faces ? (
+                    row.faces
+                        .slice(0, 2)
+                        .map((face) => (
+                            <Avatar
+                                className="happy-command-palette-results__face"
+                                imageUrl={face.imageUrl}
+                                initials={face.initials}
+                                key={face.id}
+                                placeholderSeed={face.placeholderSeed}
+                                size="xs"
+                                type="human"
+                            />
+                        ))
+                ) : row.avatar ? (
+                    <Avatar
+                        icon={row.avatar.icon}
+                        imageUrl={row.avatar.imageUrl}
+                        initials={row.avatar.initials}
+                        placeholderSeed={row.avatar.placeholderSeed}
+                        size="sm"
+                        tone={row.avatar.tone}
+                        type={row.avatar.type}
+                    />
+                ) : row.icon ? (
+                    <Icon name={row.icon} size={18} />
+                ) : null}
+            </span>
+            <span
+                className="happy-command-palette-results__lines"
+                data-happy-desktop-ui="command-palette-results-body"
+            >
+                <span className="happy-command-palette-results__line">
+                    <span
+                        className="happy-command-palette-results__title"
+                        data-happy-desktop-ui="command-palette-results-title"
+                    >
+                        {row.title}
+                    </span>
+                    {row.time ? (
+                        <span
+                            className="happy-command-palette-results__time"
+                            data-happy-desktop-ui="command-palette-results-time"
+                        >
+                            {row.time}
+                        </span>
+                    ) : null}
+                </span>
+                <span
+                    className="happy-command-palette-results__preview"
+                    data-happy-desktop-ui="command-palette-results-preview"
+                    data-tone={row.previewTone}
+                >
+                    {row.preview}
+                </span>
+            </span>
+        </>
+    );
+}
 /** The inside of a command row: leading lane, its one line, then its cap. */
-function commandRowContent(row: CommandPaletteCommandRow) {
+function commandRowContent(row: CommandPaletteCommandRow, twoLines: boolean) {
+    if (twoLines) return twoLineRowContent(row);
     return (
         <>
             <span
@@ -240,7 +334,8 @@ function commandRowContent(row: CommandPaletteCommandRow) {
  * row hosts the very FormRow + Switch/SegmentedControl the settings page
  * renders, after the same leading lane, so a preference can be changed where
  * it was found instead of being navigated to; it keeps the settings row's two
- * lines at 56px. Hand the hosted FormRow `density="compact"` to keep it there.
+ * lines at 56px. A list of chats asks for `lines="two"` instead, where every row
+ * is 52px with a preview under its title. Hand the hosted FormRow `density="compact"` to keep it there.
  */
 export function CommandPaletteResults(props: CommandPaletteResultsProps) {
     const rows = commandPaletteResultsRows(props.sections);
@@ -264,6 +359,7 @@ export function CommandPaletteResults(props: CommandPaletteResultsProps) {
         <div
             className={["happy-command-palette-results", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="command-palette-results"
+            data-lines={props.lines === "two" ? "two" : undefined}
             data-testid={props["data-testid"]}
             style={props.style}
         >
@@ -363,7 +459,7 @@ export function CommandPaletteResults(props: CommandPaletteResultsProps) {
                                             ref={isActive ? activeRowRef : undefined}
                                             type="button"
                                         >
-                                            {commandRowContent(row)}
+                                            {commandRowContent(row, props.lines === "two")}
                                         </button>
                                     );
                                 })}

@@ -1010,8 +1010,8 @@ export default translation<"ca", typeof en>()({
         downloadsUnavailable: "Les baixades de fitxers no estan disponibles aquí.",
         fileNotReturned: "El servidor no ha retornat el fitxer.",
         replyDeleted: "El missatge al qual respons s'ha eliminat.",
-        forwardFailed: "No s'ha pogut reenviar a {names}: {reason}",
-        forwardDeleted: "Aquest missatge s'ha eliminat.",
+        forwardFailed: "No s'ha pogut reenviar el missatge: {reason}",
+        forwardDeleted: "El missatge s'ha eliminat.",
         messageUnavailable:
             "Aquest missatge no està disponible. Pot ser que s'hagi eliminat o que no hi tinguis accés.",
         browser: "Navegador",

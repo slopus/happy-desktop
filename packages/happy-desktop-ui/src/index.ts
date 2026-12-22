@@ -1423,10 +1423,12 @@ export {
     type HappyMessagingDmCreateDialogProps,
     HappyMessagingBrowseDialog,
     type HappyMessagingBrowseDialogProps,
-    HappyMessagingForwardDialog,
-    type HappyMessagingForwardChat,
-    type HappyMessagingForwardDialogProps,
 } from "./pages/messaging/HappyMessagingDialogs";
+export {
+    HappyMessagingForwardPicker,
+    type HappyMessagingForwardPickerProps,
+} from "./pages/messaging/HappyMessagingForwardPicker";
+export { messagingLastMessagePreview } from "./pages/messaging/messagingConversation";
 export {
     HappyMessagingChannelSettingsDialog,
     type HappyMessagingChannelSettingsChange,

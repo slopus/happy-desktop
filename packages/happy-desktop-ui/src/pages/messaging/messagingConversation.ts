@@ -22,6 +22,7 @@ import {
     type HappyMessagingChannelSnapshot,
     type HappyMessagingEmbed,
     type HappyMessagingFile,
+    type HappyMessagingForwardedFrom,
     type HappyMessagingMessage,
     type HappyReactionShown,
     type HappyMessagingService,
@@ -181,6 +182,8 @@ type ChannelTranscript = Pick<
          */
         readonly calls?: readonly ConversationCallEntry[];
         readonly callsAll?: boolean;
+        /** Where a message being forwarded here has its files: in the chat it stands in. */
+        readonly sourceOf?: (channelId: HappyMessagingChannelId) => HappyMessagingMediaSource;
         /** What the links in a message that is answered read as, in the line naming it. */
         readonly references?: MessageReferences;
     };
@@ -272,17 +275,56 @@ function replyToOf(
     };
 }
 
+/** Whose words a forwarded message holds: a person's name, or Happy and the member it acts for. */
+export function messagingForwardedName(
+    from: HappyMessagingForwardedFrom,
+    people: HappyMessagingChannelSnapshot["people"],
+): string {
+    const person =
+        people.get(from.agent?.ownerUserId ?? from.authorUserId)?.name ??
+        t().surfaces.messaging.someone;
+    return from.agent === null ? person : t().surfaces.channelReplies.agentFor({ name: person });
+}
+
+/**
+ * A chat's last message on the line under its name in a list: who wrote it,
+ * by first name, and how it begins.
+ */
+export function messagingLastMessagePreview(
+    message: HappyMessagingMessage,
+    people: HappyMessagingChannelSnapshot["people"],
+    viewerId: string | undefined,
+): string {
+    if (message.service !== null) {
+        const line = serviceLine(message.service, people);
+        return line ? `${line.subject.name} ${line.text}` : message.text;
+    }
+    const text = messagingMessageExcerpt(
+        message,
+        messagingConversationReferences(people, viewerId),
+    );
+    if (message.status === "deleted" || text === "") return text;
+    const words = t().surfaces.messaging;
+    return words.forward.preview({
+        name:
+            message.agent !== null
+                ? HAPPY_MESSAGING_AGENT_NAME
+                : message.authorUserId === viewerId
+                  ? words.you
+                  : (people.get(message.authorUserId)?.name.trim().split(/\s+/u)[0] ??
+                    words.someone),
+        text,
+    });
+}
+
 /** The line over a forwarded message: who first wrote it, and in which channel where that is known. */
 function forwardedFromOf(
-    from: NonNullable<HappyMessagingMessage["forwardedFrom"]>,
+    from: HappyMessagingForwardedFrom,
     channel: string | undefined,
     snapshot: ChannelTranscript,
 ): ConversationMessageForwardedFrom {
     const words = t().surfaces.channelReplies;
-    const person =
-        snapshot.people.get(from.agent?.ownerUserId ?? from.authorUserId)?.name ??
-        t().surfaces.messaging.someone;
-    const name = from.agent === null ? person : words.agentFor({ name: person });
+    const name = messagingForwardedName(from, snapshot.people);
     return {
         text:
             channel === undefined
@@ -738,6 +780,11 @@ export function messagingConversationEntries(
     const viewer = snapshot.viewerId === undefined ? undefined : author(snapshot.viewerId);
     for (const message of snapshot.sending) {
         dayDivide(message.createdAt, message.id);
+        const { forwarding } = message;
+        const files = forwarding
+            ? (snapshot.sourceOf?.(forwarding.message.channelId) ?? source)
+            : source;
+        const originId = forwarding?.from.origin?.channelId;
         const replyTo = replyToOf(
             message.replyToId,
             repliedOf(message.replyToId),
@@ -749,6 +796,15 @@ export function messagingConversationEntries(
             source: "local",
             delivery: "sending",
             ...(replyTo === undefined ? {} : { replyTo }),
+            ...(forwarding
+                ? {
+                      forwardedFrom: forwardedFromOf(
+                          forwarding.from,
+                          originId ? snapshot.channelNames?.get(originId) : undefined,
+                          snapshot,
+                      ),
+                  }
+                : {}),
             message: {
                 id: message.id,
                 chatId: snapshot.channelId,
@@ -762,10 +818,13 @@ export function messagingConversationEntries(
                 ...(message.mentionsChannel ? { channelMention: { reader: false } } : {}),
                 reactions: [],
                 attachments: message.attachments.map((file, index) =>
-                    attachmentOf(file, index, source),
+                    attachmentOf(file, index, files),
                 ),
             },
         });
+        // What it shows is there from the start, under the IDs it keeps once sent.
+        if (forwarding)
+            entries.push(...embedEntries({ ...forwarding.message, id: message.id }, files, true));
     }
     return entries;
 }
