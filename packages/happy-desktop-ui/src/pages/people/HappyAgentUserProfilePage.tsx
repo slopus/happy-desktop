@@ -74,6 +74,8 @@ export interface HappyAgentUserProfilePageProps {
      */
     readonly placement?: "page" | "panel";
     /** Opens or starts a direct message with them; absent, there is no Message button. */
+    /** Opens the Share sheet for their profile; absent, the profile offers none. */
+    readonly onShare?: () => void;
     readonly onMessage?: () => void;
     readonly className?: string;
     readonly "data-testid"?: string;
@@ -134,6 +136,7 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                             name={identity.name}
                             {...(identity.imageUrl ? { imageUrl: identity.imageUrl } : {})}
                             {...(props.onMessage ? { onMessage: props.onMessage } : {})}
+                            {...(props.onShare ? { onShare: props.onShare } : {})}
                             placeholderSeed={identity.placeholderSeed}
                             {...(identity.jobTitle ? { role: identity.jobTitle } : {})}
                         />
@@ -156,6 +159,7 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                                       }
                                     : {})}
                                 {...(props.onMessage ? { onMessage: props.onMessage } : {})}
+                                {...(props.onShare ? { onShare: props.onShare } : {})}
                                 placeholderSeed={profile.placeholderSeed}
                                 {...((role) => (role ? { role } : {}))(
                                     [profile.jobTitle, profile.serverRole]
@@ -247,6 +251,7 @@ function HappyAgentUserProfileIdentityBlock(props: {
     readonly placeholderSeed: string;
     readonly role?: string;
     readonly onMessage?: () => void;
+    readonly onShare?: () => void;
 }) {
     const placeholder = props.thumbhash ? thumbhashDataUrl(props.thumbhash) : undefined;
     return (
@@ -279,16 +284,22 @@ function HappyAgentUserProfileIdentityBlock(props: {
             {props.role ? (
                 <span className="happy-agent-user-profile__role">{props.role}</span>
             ) : null}
-            {props.onMessage ? (
-                <Button
-                    className="happy-agent-user-profile__message"
-                    icon="chat"
-                    onClick={props.onMessage}
-                    size="small"
-                    variant="primary"
+            {props.onMessage || props.onShare ? (
+                <div
+                    className="happy-agent-user-profile__actions"
+                    data-happy-desktop-ui="happy-agent-user-profile-actions"
                 >
-                    {t().content.profile.message}
-                </Button>
+                    {props.onMessage ? (
+                        <Button icon="chat" onClick={props.onMessage} size="small" variant="primary">
+                            {t().content.profile.message}
+                        </Button>
+                    ) : null}
+                    {props.onShare ? (
+                        <Button icon="users" onClick={props.onShare} size="small" variant="secondary">
+                            {t().app.sidebar.share}
+                        </Button>
+                    ) : null}
+                </div>
             ) : null}
         </div>
     );

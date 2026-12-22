@@ -1,5 +1,6 @@
 import { t } from "happy-desktop-i18n";
-import { useSyncExternalStore } from "react";
+import { use, useSyncExternalStore } from "react";
+import { AppSharesContext } from "../sharesContext";
 import type {
     HappyAgentClockStore,
     HappyAgentUserProfile,
@@ -71,6 +72,8 @@ function profileView(profile: HappyAgentUserProfile, now: number): HappyAgentUse
 
 /** One member's profile on Happy Cloud, read live while it is on screen. */
 export function HappyAgentUserProfileSurface(props: {
+    /** Whose profile it is, for the link the Share sheet shares. */
+    readonly userId: string;
     readonly store: HappyAgentUserProfileStore;
     readonly clock: HappyAgentClockStore;
     readonly onTaskOpen: (task: HappyAgentUserProfileTask) => void;
@@ -84,6 +87,7 @@ export function HappyAgentUserProfileSurface(props: {
     const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
     const profile = snapshot.profile;
+    const shares = use(AppSharesContext);
     return (
         <HappyAgentUserProfilePage
             loading={snapshot.loading}
@@ -92,6 +96,16 @@ export function HappyAgentUserProfileSurface(props: {
             {...(props.placement ? { placement: props.placement } : {})}
             {...(props.identity ? { identity: props.identity } : {})}
             {...(props.onMessage ? { onMessage: props.onMessage } : {})}
+            {...(shares
+                ? {
+                      onShare: () =>
+                          shares.shareOpen({
+                              kind: "user",
+                              title: profile?.name ?? props.identity?.name ?? "",
+                              url: `happy://users/${props.userId}`,
+                          }),
+                  }
+                : {})}
             onTaskOpen={(taskId) => {
                 const task = profile?.recentTasks.find((entry) => entry.id === taskId);
                 if (task) props.onTaskOpen(task);

@@ -224,8 +224,10 @@
     flex-basis: 120px;
 }
 
-/* Message stands under the name with the identity's own 8px, plus 4px more so
- * it reads as an act on the person rather than a line about them. */
-.happy-agent-user-profile__message {
+/* Message and Share stand under the name with the identity's own 8px, plus 4px
+ * more so they read as acts on the person rather than lines about them. */
+.happy-agent-user-profile__actions {
+    display: flex;
+    gap: 8px;
     margin-top: 4px;
 }

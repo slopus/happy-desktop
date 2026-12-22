@@ -8052,6 +8052,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {desktop ? <WindowDragRegion /> : null}
                     <HappyAgentUserProfileSurface
                         key={props.userProfileId}
+                        userId={props.userProfileId}
                         {...userProfileIdentityOf(
                             props.userProfileId,
                             active.session
@@ -11896,6 +11897,7 @@ function HappyMessagingSidePane(props: {
             ) : personTab ? (
                 profileStore ? (
                     <HappyAgentUserProfileSurface
+                        userId={personTab.userId}
                         {...userProfileIdentityOf(
                             personTab.userId,
                             props.people.get(personTab.userId),
