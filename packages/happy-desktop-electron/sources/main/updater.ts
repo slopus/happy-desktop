@@ -6,10 +6,16 @@ const { autoUpdater } = createRequire(import.meta.url)(
     "electron-updater",
 ) as typeof import("electron-updater");
 
+/** How long a quit waits for macOS to stage an update before it gives the update up. */
+const INSTALL_STALLED_MS = 120_000;
+
 export interface DesktopUpdater {
     check(): Promise<void>;
-    /** Returns whether a ready update took ownership of quitting. */
-    install(runAfterInstall?: boolean): boolean;
+    /**
+     * Returns whether a ready update took ownership of quitting. `stalled` runs
+     * if that update then fails or never finishes, so the caller can quit itself.
+     */
+    install(runAfterInstall?: boolean, stalled?: () => void): boolean;
     previewUpdate(enabled: boolean): void;
 }
 
@@ -128,9 +134,13 @@ export function desktopUpdaterCreate(input: {
             input.update({ status: "idle" });
             void check().catch(() => undefined);
         },
-        install(runAfterInstall = true) {
+        install(runAfterInstall = true, stalled) {
             if (!updateReady) return false;
             updateReady = false;
+            if (stalled) {
+                autoUpdater.prependOnceListener("error", stalled);
+                setTimeout(stalled, INSTALL_STALLED_MS);
+            }
             autoUpdater.autoRunAppAfterInstall = runAfterInstall;
             // Windows always installs silently: nothing but Happy's own update UI
             // is ever shown (master-plans/12-windows.md). A restart reopens Happy

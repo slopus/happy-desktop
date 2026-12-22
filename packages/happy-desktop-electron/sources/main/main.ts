@@ -3338,6 +3338,7 @@ app.on("before-quit", (event) => {
         mediaPreviewWindow = undefined;
         mediaPreviewSubject = undefined;
         quitting = true;
-        if (!desktopUpdater?.install(false)) app.quit();
+        // Everything is closed by now, so an update that fails must not keep the app.
+        if (!desktopUpdater?.install(false, () => app.quit())) app.quit();
     });
 });
