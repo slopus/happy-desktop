@@ -202,12 +202,17 @@ export function happyAgentCloudUsageStoreCreate(
                 }
             }),
         ).then(() => undefined);
+        const previously = refreshedAt;
         refreshedAt = Date.now();
         const settled = (): void => {
             refreshing = undefined;
             if (!disposed) store.setState({ refreshing: false });
         };
-        refreshing.then(settled, settled);
+        refreshing.then(settled, () => {
+            // Nothing was refreshed as asked, so the next surface opened asks again.
+            refreshedAt = previously;
+            settled();
+        });
         return refreshing;
     };
 
