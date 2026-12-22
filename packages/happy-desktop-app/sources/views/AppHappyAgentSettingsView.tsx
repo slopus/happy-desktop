@@ -41,6 +41,7 @@ import type {
     UsageAnalyticsStore,
 } from "happy-desktop-state";
 import {
+    HAPPY_SETTINGS_PAGES,
     EXPERIMENTAL_FEATURES,
     HAPPY_AGENT_CHANGE_TIERS_MAX,
     HAPPY_AGENT_INSTRUCTIONS_MAX_BYTES,
@@ -122,6 +123,7 @@ import {
     titleShimmerStoreNoop,
 } from "happy-desktop-state";
 import {
+    Button,
     happyAgentComposerModelControlProps,
     GptLiveVoiceSettings,
     HappyAgentAccountSettings,
@@ -182,6 +184,7 @@ import {
     HappyCloudWebSettings,
 } from "happy-desktop-ui";
 import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
+import { HappyAgentShareSurface } from "./HappyAgentShareSurface";
 import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppSkillsSettings, appSkillsHeading } from "./AppSkillsSettings";
 import { AppPaymentsSettings, useBillingSnapshot } from "./AppPaymentsSettings";
@@ -1393,9 +1396,37 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const subpageHeading = teamHeading ?? pluginHeading ?? computerMonitorHeading;
     // A skill's page is a page inside Skills, its files beside the one shown.
     const skillHeading = section === "skills" ? appSkillsHeading(skills, skillsStore) : undefined;
+    // A page agents link to, `happy://settings/<page>`, is shared by that link.
+    const settingsShares = host?.session?.shares?.();
+    const settingsPage = (HAPPY_SETTINGS_PAGES as readonly string[]).includes(section)
+        ? section
+        : undefined;
+    const settingsTitle =
+        categories.find((category) => category.id === section)?.label ?? t().common.word.settings;
     // The shell every category stands in.
     const shell = {
         activeCategoryId: section,
+        ...(settingsShares !== undefined && settingsPage !== undefined && !subpageHeading
+            ? {
+                  trailing: (
+                      <Button
+                          aria-label={t().app.sidebar.share}
+                          icon="users"
+                          iconOnly
+                          onClick={() =>
+                              settingsShares.shareOpen({
+                                  kind: "settings",
+                                  title: settingsTitle,
+                                  url: `happy://settings/${settingsPage}`,
+                              })
+                          }
+                          size="small"
+                          title={t().app.sidebar.share}
+                          variant="ghost"
+                      />
+                  ),
+              }
+            : {}),
         ...(section === "system-monitor" ||
         computerMonitorStore !== undefined ||
         skillHeading !== undefined
@@ -2617,6 +2648,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     return (
         <HappyAgentVersionProvider lastKnownVersion={host?.version}>
             {page}
+            {/* Settings stand outside the workspace, so they draw the Share sheet themselves. */}
+            {settingsShares ? (
+                <HappyAgentShareSurface
+                    shares={settingsShares}
+                    team={host?.session?.team?.() ?? { members: [] }}
+                />
+            ) : null}
         </HappyAgentVersionProvider>
     );
 }
