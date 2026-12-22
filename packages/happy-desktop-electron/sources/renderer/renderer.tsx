@@ -247,7 +247,11 @@ import {
     type LocalWebUpdateSnapshot,
     type LocalWebUpdateStore,
 } from "./localWebUpdateStore";
-import { surfaceWindowStateStoreCreate, windowStateStoreCreate } from "./windowStateStore";
+import {
+    surfaceWindowStateStoreCreate,
+    windowStateStoreCreate,
+    trafficLightsPlatform,
+} from "./windowStateStore";
 import { DesktopBrowserView, type DesktopAppLinkTake } from "./desktopBrowserView";
 import { DesktopHtmlPreviewView } from "./desktopHtmlPreviewView";
 import { desktopPreferencesCreate } from "./desktopPreferences";
@@ -2433,6 +2437,11 @@ document.documentElement.style.setProperty(
     "--happy-window-controls-shift-y",
     `${String(trafficLightShift.y)}px`,
 );
+/* Off macOS there are no lights to follow, so the sidebar's controls come down
+   by the cards' own 8px gap, level with the tabs in the card beside them. The
+   gap zooms with the page, so unlike the lights' shift it is not divided. */
+if (bridge && !trafficLightsPlatform())
+    document.documentElement.style.setProperty("--happy-window-controls-top", "8px");
 
 function DesktopZoomIndicator(): ReactNode {
     const asks = useSyncExternalStore(zoomSubscribe, () => zoomAsks);

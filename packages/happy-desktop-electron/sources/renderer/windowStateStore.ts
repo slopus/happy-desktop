@@ -13,7 +13,7 @@ import type { HappyAgentDirectoryStore } from "./happyAgentDirectoryStore";
  * its shell, so it asks the browser's platform string rather than a newer
  * bridge.
  */
-function trafficLightsPlatform(): boolean {
+export function trafficLightsPlatform(): boolean {
     const platform =
         (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
             ?.platform ?? navigator.platform;
