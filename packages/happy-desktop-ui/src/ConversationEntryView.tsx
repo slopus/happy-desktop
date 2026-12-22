@@ -205,6 +205,8 @@ export type ConversationEntryViewProps = {
     onForwardedFromOpen?: (origin: { channelId: string; messageId: string }) => void;
     /** Copies the link to one message the server holds, offered on its menu. */
     onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
+    /** Opens the Share sheet for one message the server holds, and so its attachments. */
+    onMessageShare?: (entry: ConversationMessageEntry) => void;
     /**
      * Lets the reader react to a sent message: a chip puts their own reaction
      * with its emoji on or takes it off, and "Add reaction" puts on another.
@@ -864,6 +866,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const references = conversationMessageReferences(message, props.references);
     const actions = props.onMessageAction ? entry.actions : undefined;
     const linkCopy = props.onMessageLinkCopy;
+    const share = props.onMessageShare;
     const sent =
         entry.source === "server" && entry.pendingSend !== true && entry.delivery === "sent";
     const reactionSet = sent && !message.deleted ? props.onReactionSet : undefined;
@@ -888,6 +891,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             .filter((action) => !passes(action))
             .map((action) => messageActions()[action]),
         ...(linkCopy !== undefined && sent ? [messageLinkCopy()] : []),
+        ...(share !== undefined && sent && !message.deleted ? [messageShare()] : []),
     ];
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
@@ -1299,6 +1303,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                             linkCopy?.(entry);
                             return;
                         }
+                        if (id === "messageShare") {
+                            share?.(entry);
+                            return;
+                        }
                         if (id === "messageReactionAdd") {
                             setReactionPicker(menu);
                             return;
@@ -1380,6 +1388,15 @@ function messageUnpin() {
         id: "messageUnpin",
         icon: "pushpin",
         label: t().conversation.entryView.unpin,
+    } as const satisfies MenuItem;
+}
+
+function messageShare() {
+    return {
+        kind: "item",
+        id: "messageShare",
+        icon: "users",
+        label: t().app.sidebar.share,
     } as const satisfies MenuItem;
 }
 

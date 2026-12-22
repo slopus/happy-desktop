@@ -665,6 +665,7 @@ import {
 import { HappyAgentActivityHeaderStatusSurface } from "./views/HappyAgentActivityHeaderStatusSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
+import { AppSharesContext, messageShareTitle } from "./sharesContext";
 import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
 import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
 import { botFace, ownerInitials, taskFace } from "./agentFaces";
@@ -7713,14 +7714,30 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {})}
                     {...(active?.session?.messageWindowSupported?.()
                         ? {
-                              onMessageLinkCopy: (messageId: string) =>
+                              onMessageLinkCopy: (messageId: string) => {
+                                  const link = happyMessageLinkFormat({
+                                      kind: "channel",
+                                      channelId: id,
+                                      messageId,
+                                  });
                                   void navigator.clipboard?.writeText(
-                                      happyMessageLinkFormat({
+                                      sidebarShares?.link(link) ?? link,
+                                  );
+                              },
+                          }
+                        : {})}
+                    {...(active?.session?.messageWindowSupported?.() && sidebarShares
+                        ? {
+                              onMessageShare: (messageId: string, text: string) =>
+                                  sidebarShares.shareOpen({
+                                      kind: "message",
+                                      title: messageShareTitle(text),
+                                      url: happyMessageLinkFormat({
                                           kind: "channel",
                                           channelId: id,
                                           messageId,
                                       }),
-                                  ),
+                                  }),
                           }
                         : {})}
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
@@ -9082,6 +9099,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     <ArtifactEditorContext value={artifactEditor}>
                                         <MessageSettingsLinksContext.Provider value={settingsLinks}>
                                             <AccountsManageContext value={accountsManage}>
+                                                <AppSharesContext.Provider value={sidebarShares}>
                                                 <LinkCopyContext.Provider value={linkCopy}>
                                                     <SpaceOpenContext
                                                         value={
@@ -9361,6 +9379,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                         </WindowSearchContext>
                                                     </SpaceOpenContext>
                                                 </LinkCopyContext.Provider>
+                                                </AppSharesContext.Provider>
                                             </AccountsManageContext>
                                         </MessageSettingsLinksContext.Provider>
                                     </ArtifactEditorContext>
@@ -18022,6 +18041,7 @@ function HappyAgentConversationSurface(props: {
      */
     composerOverride?: ComposerOverride;
 }) {
+    const shares = use(AppSharesContext);
     const accountsManage = use(AccountsManageContext);
     const modelUses = useModelUses(props.modelUses);
     const widgets = useConversationWidgets();
@@ -18648,14 +18668,27 @@ function HappyAgentConversationSurface(props: {
                 {...(conversation.messageLinks
                     ? {
                           onMessageLinkCopy: (entry: ConversationMessageEntry) => {
-                              void navigator.clipboard?.writeText(
-                                  happyMessageLinkFormat({
+                              const link = happyMessageLinkFormat({
+                                  kind: "agent",
+                                  agentId: conversation.conversationId,
+                                  messageId: entry.messageId ?? entry.message.id,
+                              });
+                              void navigator.clipboard?.writeText(shares?.link(link) ?? link);
+                          },
+                      }
+                    : {})}
+                {...(conversation.messageLinks && shares
+                    ? {
+                          onMessageShare: (entry: ConversationMessageEntry) =>
+                              shares.shareOpen({
+                                  kind: "message",
+                                  title: messageShareTitle(entry.message.text),
+                                  url: happyMessageLinkFormat({
                                       kind: "agent",
                                       agentId: conversation.conversationId,
                                       messageId: entry.messageId ?? entry.message.id,
                                   }),
-                              );
-                          },
+                              }),
                       }
                     : {})}
                 onScrollPositionChange={(position) => {

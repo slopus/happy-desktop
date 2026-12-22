@@ -573,6 +573,8 @@ export function HappyMessagingView(props: {
     onHappyLinkOpen?: (url: string) => void;
     /** Puts a link to one of the channel's messages on the clipboard; absent, none is offered. */
     onMessageLinkCopy?: (messageId: string) => void;
+    /** Opens the Share sheet for one message, given its id and its words. */
+    onMessageShare?: (messageId: string, text: string) => void;
     /** The server takes reactions; a member of the channel may react. */
     reactions?: boolean;
     /** The server takes answers to messages; a member of the channel may answer. */
@@ -762,6 +764,7 @@ export function HappyMessagingView(props: {
                 onMessageDelete={store.messageDelete}
                 onMessageUnreadMark={store.messageUnreadMark}
                 {...(props.onMessageLinkCopy ? { onMessageLinkCopy: props.onMessageLinkCopy } : {})}
+                {...(props.onMessageShare ? { onMessageShare: props.onMessageShare } : {})}
                 {...(props.replies
                     ? {
                           onMessageReplyStart: store.messageReplyStart,

@@ -382,6 +382,7 @@ export type ConversationViewProps = {
     /** Takes the reader to where a forwarded message was written. */
     onForwardedFromOpen?: ConversationEntryViewProps["onForwardedFromOpen"];
     onMessageLinkCopy?: ConversationEntryViewProps["onMessageLinkCopy"];
+    onMessageShare?: ConversationEntryViewProps["onMessageShare"];
     /** Lets the reader react to messages; see `ConversationEntryViewProps.onReactionSet`. */
     onReactionSet?: ConversationEntryViewProps["onReactionSet"];
     /** The conversation's pinned messages, by message ID; each wears a mark on its first row. */
@@ -1613,6 +1614,9 @@ export function ConversationView(props: ConversationViewProps) {
                                         ? { pinned: true, pinMarked: pinMarks.has(entryKey(entry)) }
                                         : {})}
                                     {...receiptOf(entry)}
+                                    {...(props.onMessageShare
+                                        ? { onMessageShare: props.onMessageShare }
+                                        : {})}
                                     {...(props.onMessageLinkCopy
                                         ? { onMessageLinkCopy: props.onMessageLinkCopy }
                                         : {})}

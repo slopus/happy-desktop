@@ -1,0 +1,28 @@
+import { createContext } from "react";
+import type { HappyAgentSharesStore } from "happy-desktop-state";
+
+/**
+ * The addressed server's Share sheet, for anything drawn under it to open:
+ * a message, an attachment, a person, a vault file, a settings page.
+ */
+export const AppSharesContext = createContext<HappyAgentSharesStore | undefined>(undefined);
+
+/** The longest title a shared message is sent under: its first words. */
+const MESSAGE_TITLE_LENGTH = 60;
+
+/**
+ * What a message is called when it is shared: its first line, cut to a
+ * title's length, as plain words. A message of no words (a photo, a file) is
+ * called nothing, and the sheet says it shares a message.
+ */
+export function messageShareTitle(text: string): string {
+    const line =
+        text
+            .split("\n")
+            .map((entry) => entry.trim())
+            .find((entry) => entry !== "") ?? "";
+    const plain = line.replace(/[*_`~#>[\]]/gu, "").replace(/\(https?:[^)]*\)/gu, "");
+    return plain.length > MESSAGE_TITLE_LENGTH
+        ? `${plain.slice(0, MESSAGE_TITLE_LENGTH - 1).trimEnd()}…`
+        : plain;
+}
