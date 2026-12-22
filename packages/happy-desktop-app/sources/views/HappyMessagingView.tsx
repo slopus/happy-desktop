@@ -32,6 +32,7 @@ import {
     type HappyMessagingSideStore,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
+    type HappyMessagingMessage,
     type HappyMessagingMessageId,
     type HappyMessagePinsSnapshot,
     type HappyMessagePinsStore,
@@ -49,6 +50,8 @@ import {
     HappyMessagingChannelPage,
     HappyMessagingChannelSettingsDialog,
     HappyMessagingDmCreateDialog,
+    HappyMessagingForwardDialog,
+    type HappyMessagingForwardChat,
     TabbedPane,
     TaskLayout,
     type LinkOpenHandler,
@@ -307,6 +310,50 @@ export function messagingMenuSelect(
     }
 }
 
+/** The chats a message can be forwarded to: every one the reader is in, the latest first. */
+function messagingForwardChats(
+    snapshot: HappyMessagingSnapshot,
+): readonly HappyMessagingForwardChat[] {
+    const at = ({ channel }: HappyMessagingJoinedChannel) =>
+        channel.lastMessageAt ?? channel.createdAt;
+    return [...snapshot.channels, ...snapshot.dms, ...snapshot.hidden]
+        .sort((left, right) => at(right) - at(left))
+        .map(({ channel }) => {
+            const others = (channel.dmUserIds ?? []).filter((id) => id !== snapshot.viewerId);
+            const imageUrl =
+                channel.kind === "dm"
+                    ? others.length === 1
+                        ? snapshot.people.get(others[0]!)?.imageUrl
+                        : undefined
+                    : channel.avatar?.url;
+            return {
+                id: channel.id,
+                title:
+                    channel.kind === "dm"
+                        ? happyMessagingChannelTitle(channel, snapshot.people, snapshot.viewerId)
+                        : (channel.name ?? ""),
+                kind:
+                    channel.kind === "dm"
+                        ? "dm"
+                        : channel.visibility === "private"
+                          ? "private"
+                          : "channel",
+                ...(imageUrl === undefined ? {} : { imageUrl }),
+            };
+        });
+}
+
+/** What the channels the reader is in are called, for where a message was forwarded from. */
+export function messagingChannelNames(
+    snapshot: HappyMessagingSnapshot,
+): ReadonlyMap<HappyMessagingChannelId, string> {
+    return new Map(
+        [...snapshot.channels, ...snapshot.hidden].flatMap(({ channel }) =>
+            channel.name === null ? [] : [[channel.id, channel.name] as const],
+        ),
+    );
+}
+
 export function HappyMessagingDialogs(props: {
     store: HappyMessagingStore;
     snapshot: HappyMessagingSnapshot;
@@ -338,6 +385,19 @@ export function HappyMessagingDialogs(props: {
                     saving={dialog.saving}
                     onClose={store.dialogClose}
                     onSubmit={(ids) => void store.dmOpen(ids).then(props.onOpen, () => undefined)}
+                />
+            );
+        case "forward":
+            return (
+                <HappyMessagingForwardDialog
+                    {...error}
+                    chats={messagingForwardChats(props.snapshot)}
+                    commentHeld={dialog.commentHeld}
+                    key={dialog.message.id}
+                    onClose={store.dialogClose}
+                    onSubmit={store.messageForward}
+                    sent={dialog.sent}
+                    status={dialog.status}
                 />
             );
         case "browse":
@@ -528,6 +588,17 @@ export function HappyMessagingView(props: {
     onMessageLinkCopy?: (messageId: string) => void;
     /** The server takes reactions; a member of the channel may react. */
     reactions?: boolean;
+    /** The server takes answers to messages; a member of the channel may answer. */
+    replies?: boolean;
+    /** Asks where to forward a message, on a server that forwards them. */
+    onMessageForward?: (message: HappyMessagingMessage) => void;
+    /** The names of the reader's channels, for where a message was forwarded from. */
+    channelNames?: ReadonlyMap<HappyMessagingChannelId, string>;
+    /** Opens the message a forwarded one was made from, in its own channel. */
+    onForwardedFromOpen?: (
+        channelId: HappyMessagingChannelId,
+        messageId: HappyMessagingMessageId,
+    ) => void;
     /** The channel's pinned messages, on a server that keeps them; a member may pin. */
     pins?: HappyMessagePinsStore;
     /** The read receipts of the reader's own messages, on a server that keeps them. */
@@ -695,6 +766,27 @@ export function HappyMessagingView(props: {
                 onMessageDelete={store.messageDelete}
                 onMessageUnreadMark={store.messageUnreadMark}
                 {...(props.onMessageLinkCopy ? { onMessageLinkCopy: props.onMessageLinkCopy } : {})}
+                {...(props.replies
+                    ? {
+                          onMessageReplyStart: store.messageReplyStart,
+                          onMessageReplyCancel: store.messageReplyCancel,
+                      }
+                    : {})}
+                {...((forward) =>
+                    forward
+                        ? {
+                              onMessageForward: (messageId: HappyMessagingMessageId) => {
+                                  const message = store
+                                      .get()
+                                      .messages.find((entry) => entry.id === messageId);
+                                  if (message) forward(message);
+                              },
+                          }
+                        : {})(props.onMessageForward)}
+                {...(props.channelNames ? { channelNames: props.channelNames } : {})}
+                {...(props.onForwardedFromOpen
+                    ? { onForwardedFromOpen: props.onForwardedFromOpen }
+                    : {})}
                 {...(props.reactions && snapshot.membership !== null
                     ? { onReactionSet: store.messageReactionSet }
                     : {})}
