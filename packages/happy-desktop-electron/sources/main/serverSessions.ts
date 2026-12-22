@@ -240,6 +240,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     const restoring = new Map<string, { timer?: ReturnType<typeof setTimeout> }>();
     /** Whether the kept sign-ins were read: until then nothing may overwrite them. */
     let restored = false;
+    /** The kept sign-ins are there but could not be read: nothing may erase them. */
+    let unreadable = false;
 
     /** Happy Cloud's own addresses: every added server, and the account. */
     const directServers = (): Map<string, string> => {
@@ -312,6 +314,9 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         // One still being refreshed is kept as it was.
         for (const stored of restoreKept.values())
             if (restoring.has(stored.connectionId)) kept.push(stored);
+        // Left for the next launch to read, until there is a sign-in to keep instead.
+        if (unreadable && kept.length === 0) return;
+        unreadable &&= !direct.vault.available();
         direct.vault.write(kept);
     };
     /** The kept sign-ins still being refreshed, as they were read. */
@@ -367,6 +372,26 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 publish();
             },
         );
+    };
+
+    /** Reads the kept sign-ins and starts refreshing each not signed in to since. */
+    const restoreRead = (): void => {
+        if (!direct?.vault) return;
+        const kept = direct.vault.read();
+        unreadable = kept === undefined;
+        const servers = directServers();
+        for (const stored of kept ?? []) {
+            if (
+                stored.connectionId === direct.account.connectionId ||
+                stored.refreshUrl !== direct.refreshUrl ||
+                servers.get(stored.connectionId) !== stored.serverUrl ||
+                sessions.has(stored.connectionId)
+            )
+                continue;
+            restoring.set(stored.connectionId, {});
+            restoreKept.set(stored.connectionId, stored);
+            restoreRun(stored, REFRESH_RETRY_MIN_MS);
+        }
     };
 
     const restoreDrop = (connectionId: string): void => {
@@ -479,6 +504,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         endings.delete(connectionId);
         restoreDrop(connectionId);
         refreshSchedule(connectionId, session);
+        // Keeping this one writes the others over: they are read once more first.
+        if (unreadable) restoreRead();
         publish();
         return session;
     };
@@ -865,21 +892,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         },
         directRestore() {
             if (restored || closed || !direct?.vault) return;
-            const kept = direct.vault.available() ? direct.vault.read() : [];
             restored = true;
-            const servers = directServers();
-            for (const stored of kept) {
-                if (
-                    stored.connectionId === direct.account.connectionId ||
-                    stored.refreshUrl !== direct.refreshUrl ||
-                    servers.get(stored.connectionId) !== stored.serverUrl ||
-                    sessions.has(stored.connectionId)
-                )
-                    continue;
-                restoring.set(stored.connectionId, {});
-                restoreKept.set(stored.connectionId, stored);
-                restoreRun(stored, REFRESH_RETRY_MIN_MS);
-            }
+            restoreRead();
             publish();
         },
         directKept: () => direct?.vault?.available() === true,
