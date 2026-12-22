@@ -1139,7 +1139,10 @@ export function happyAgentOnboardingStoreCreate(
             );
         })()
             .catch((error: unknown) => {
-                if (active.signal.aborted || started || refused(error)) return;
+                if (active.signal.aborted || started) return;
+                refused(error);
+                if (replaced) return;
+                // Every refusal says so, which also keeps it from starting by itself again.
                 // A request that ran out of time says so, not "aborted".
                 chiefError =
                     error instanceof DOMException && error.name === "AbortError"
