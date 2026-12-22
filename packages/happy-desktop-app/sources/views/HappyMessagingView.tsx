@@ -213,6 +213,8 @@ function levels(): readonly { id: HappyMessagingNotifyLevel; label: string }[] {
 /** A channel's menu actions that change or take away its own icon. */
 export const MESSAGING_MENU_ICON_CHANGE = "icon-change";
 export const MESSAGING_MENU_ICON_REMOVE = "icon-remove";
+/** A channel's menu action that opens the Share sheet for it. */
+export const MESSAGING_MENU_SHARE = "share";
 
 /** The parts of a channel's settings its menu opens, by the menu action that opens each. */
 const settingsViews = {
@@ -235,9 +237,17 @@ export function messagingMenuItems(
      * change its settings, its admins and the server's owners.
      */
     iconOffered = false,
+    /** Whether the Share sheet can be opened for it here. */
+    shareOffered = false,
 ): MenuItem[] {
     const words = t().app.messaging;
     return [
+        ...(shareOffered
+            ? ([
+                  { kind: "item", id: MESSAGING_MENU_SHARE, label: t().app.sidebar.share, icon: "users" },
+                  { kind: "separator" },
+              ] satisfies MenuItem[])
+            : []),
         ...(agent
             ? ([
                   {
@@ -311,8 +321,13 @@ export function messagingMenuSelect(
     onSettingsOpen: (channelId: HappyMessagingChannelId, view: HappyMessagingSettingsView) => void,
     /** Picks a new icon for the channel, or takes its icon away; absent where icons are not kept. */
     onIcon?: (channelId: HappyMessagingChannelId, change: "change" | "remove") => void,
+    /** Opens the Share sheet for the channel; absent where it cannot be shared. */
+    onShare?: (channelId: HappyMessagingChannelId) => void,
 ): void {
     switch (action) {
+        case MESSAGING_MENU_SHARE:
+            onShare?.(channelId);
+            break;
         case MESSAGING_MENU_ICON_CHANGE:
             onIcon?.(channelId, "change");
             break;
@@ -444,6 +459,8 @@ export function HappyMessagingPane(props: {
     onMenuSelect: (action: string) => void;
     /** Whether its menu offers a new icon for a channel, as `messagingMenuItems` says. */
     iconOffered?: boolean;
+    /** Whether its menu offers the Share sheet. */
+    shareOffered?: boolean;
     /** Opens the conversation of the reader's own Happy in this channel. */
     onAgentOpen?: (agentId: string) => void;
     children: ReactNode;
@@ -487,6 +504,7 @@ export function HappyMessagingPane(props: {
                           entry,
                           props.onAgentOpen !== undefined && !!props.store?.get().ownAgentId,
                           props.iconOffered === true,
+                          props.shareOffered === true,
                       )
                     : []
             }
