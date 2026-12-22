@@ -2,6 +2,7 @@ import { completeOAuthSignIn } from "./oauthSignIn";
 import { afterEach, expect, it, vi } from "vitest";
 import type { HappyCloudStoredSession, HappyCloudVault } from "./happyCloudVault";
 import { serverSessionsCreate, type ServerSessionsDeps } from "./serverSessions";
+import { serverSessionsPowerCreate } from "./serverSessionsPower";
 
 /*
  * Team-server sign-ins live in main's memory only. These drive the whole
@@ -38,7 +39,7 @@ function serverCreate(
         /** Issues no refresh token, as Happy Cloud's account pass. */
         readonly noRefresh?: boolean;
         /** Answers every refresh with this instead. */
-        readonly refreshAnswer?: () => Response;
+        readonly refreshAnswer?: () => Response | Promise<Response>;
     } = {},
 ) {
     let issued = 0;
@@ -441,7 +442,11 @@ it("keeps no token that names another server, and refuses a token URL on another
 const ACCOUNTS = "https://accounts.example.com/";
 const CLOUD_SERVER = "https://acme.example.com/";
 
-function cloudCreate(server: ReturnType<typeof serverCreate>, vault?: HappyCloudVault) {
+function cloudCreate(
+    server: ReturnType<typeof serverCreate>,
+    vault?: HappyCloudVault,
+    extra?: Partial<ServerSessionsDeps>,
+) {
     return sessionsCreate(server, {
         direct: {
             servers: () => new Map([["cloud-acme", CLOUD_SERVER]]),
@@ -463,6 +468,7 @@ function cloudCreate(server: ReturnType<typeof serverCreate>, vault?: HappyCloud
             refreshUrl: "https://login.example.com/token",
             ...(vault ? { vault } : {}),
         },
+        ...extra,
     });
 }
 
@@ -599,4 +605,359 @@ it("forgets a kept sign-in that refreshes anywhere but the account API, sending 
     expect(server.tokenRequests).toEqual([
         expect.objectContaining({ grant_type: "refresh_token", refresh_token: "kept-refresh" }),
     ]);
+});
+
+/*
+ * Sleep and the lock screen. A refresh sent while macOS is only briefly awake
+ * behind its locked screen replaces the token on the server and loses the
+ * answer, so nothing is refreshed unasked until someone is back.
+ */
+
+const refreshesOf = (server: ReturnType<typeof serverCreate>) =>
+    server.tokenRequests.filter((form) => form.grant_type === "refresh_token").length;
+/** Past the refresh time of the fake server's hour-long tokens. */
+const OVERDUE_MS = 2 * 3600_000;
+const SETTLE_MS = 2_500;
+
+const cloudCredential = () => ({
+    accessToken: "issued",
+    expiresAt: Date.now() + 3600_000,
+    refreshToken: "refresh-issued",
+    refreshUrl: "https://login.example.com/token",
+    clientId: "happy",
+    resource: CLOUD_SERVER,
+    serverUrl: CLOUD_SERVER,
+});
+
+/** A vault holding one kept sign-in to the fake Happy Cloud server. */
+const keptVault = (write: HappyCloudVault["write"] = () => undefined): HappyCloudVault => ({
+    available: () => true,
+    read: () => [
+        {
+            connectionId: "cloud-acme",
+            serverUrl: CLOUD_SERVER,
+            refreshToken: "kept-refresh",
+            refreshUrl: "https://login.example.com/token",
+            clientId: "happy",
+            resource: CLOUD_SERVER,
+        },
+    ],
+    write,
+});
+
+/** The power gate over real sessions, with a screen the test locks and unlocks. */
+async function poweredCreate(server: ReturnType<typeof serverCreate>, screenLocked = false) {
+    const context = sessionsCreate(server);
+    await signedIn(context);
+    const screen = { locked: screenLocked };
+    const power = serverSessionsPowerCreate({
+        sessions: context.sessions,
+        screenLocked: () => screen.locked,
+    });
+    return { ...context, power, screen };
+}
+
+it("sends no scheduled refresh while paused, and an overdue one on wake", async () => {
+    vi.useFakeTimers();
+    const server = serverCreate();
+    const context = sessionsCreate(server);
+    await signedIn(context);
+    context.sessions.pause();
+    await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+    expect(refreshesOf(server)).toBe(0);
+    expect(tokenOf(context)).toBe(access(1));
+    context.sessions.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tokenOf(context)).toBe(access(2));
+});
+
+it("schedules a refresh again on wake when it is not due yet", async () => {
+    vi.useFakeTimers();
+    const server = serverCreate();
+    const context = sessionsCreate(server);
+    await signedIn(context);
+    context.sessions.pause();
+    await vi.advanceTimersByTimeAsync(1_000_000);
+    context.sessions.wake();
+    await vi.advanceTimersByTimeAsync(2880_000 - 1_000_000 - 1_000);
+    expect(refreshesOf(server)).toBe(0);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(refreshesOf(server)).toBe(1);
+});
+
+it("stops retrying an unreachable server while paused, and asks again on wake", async () => {
+    vi.useFakeTimers();
+    let reachable = false;
+    const server = serverCreate({
+        refreshAnswer: () =>
+            reachable
+                ? Response.json({
+                      access_token: access(9),
+                      token_type: "Bearer",
+                      expires_in: 3600,
+                      refresh_token: "refresh-9",
+                  })
+                : new Response("", { status: 503 }),
+    });
+    const context = sessionsCreate(server);
+    await signedIn(context);
+    await context.sessions.refresh("team", access(1));
+    expect(refreshesOf(server)).toBe(1);
+    context.sessions.pause();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(refreshesOf(server)).toBe(1);
+    // Not yet due by its lifetime, but its failed refresh still waits.
+    reachable = true;
+    context.sessions.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refreshesOf(server)).toBe(2);
+    expect(tokenOf(context)).toBe(access(9));
+});
+
+it("stops retrying a kept sign-in while paused, and asks again once on wake", async () => {
+    vi.useFakeTimers();
+    const server = serverCreate({ refreshAnswer: () => new Response("", { status: 503 }) });
+    const context = cloudCreate(server, keptVault());
+    context.sessions.directRestore();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refreshesOf(server)).toBe(1);
+    context.sessions.pause();
+    await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+    expect(refreshesOf(server)).toBe(1);
+    expect(context.sessions.get()).toEqual([{ connectionId: "cloud-acme", state: "restoring" }]);
+    context.sessions.wake();
+    context.sessions.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refreshesOf(server)).toBe(2);
+});
+
+it("arms no retry for a kept sign-in whose refresh fails after the pause", async () => {
+    vi.useFakeTimers();
+    let answer!: (response: Response) => void;
+    const server = serverCreate({
+        refreshAnswer: () => new Promise((resolve) => (answer = resolve)),
+    });
+    const context = cloudCreate(server, keptVault());
+    context.sessions.directRestore();
+    await vi.advanceTimersByTimeAsync(0);
+    context.sessions.pause();
+    answer(new Response("", { status: 503 }));
+    await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+    expect(refreshesOf(server)).toBe(1);
+    context.sessions.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refreshesOf(server)).toBe(2);
+});
+
+it("holds kept sign-ins read while paused until the wake", async () => {
+    vi.useFakeTimers();
+    const server = serverCreate({ audience: [CLOUD_SERVER] });
+    const context = cloudCreate(server, keptVault());
+    context.sessions.pause();
+    context.sessions.directRestore();
+    await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+    expect(refreshesOf(server)).toBe(0);
+    expect(context.sessions.get()).toEqual([{ connectionId: "cloud-acme", state: "restoring" }]);
+    context.sessions.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(context.sessions.get()).toEqual([{ connectionId: "cloud-acme", state: "signedIn" }]);
+});
+
+it("still refreshes for a caller while paused, without scheduling the next", async () => {
+    vi.useFakeTimers();
+    const server = serverCreate();
+    const context = sessionsCreate(server);
+    await signedIn(context);
+    context.sessions.pause();
+    expect((await context.sessions.refresh("team", access(1)))?.accessToken).toBe(access(2));
+    await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+    expect(refreshesOf(server)).toBe(1);
+    context.sessions.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tokenOf(context)).toBe(access(3));
+    // Scheduling is back to normal.
+    await vi.advanceTimersByTimeAsync(2880_000);
+    expect(tokenOf(context)).toBe(access(4));
+});
+
+it("refreshes nothing on a resume behind a locked screen, and all that is due on unlock", async () => {
+    vi.useFakeTimers();
+    const server = serverCreate();
+    const context = await poweredCreate(server);
+    context.screen.locked = true;
+    context.power.screenLocked();
+    // The computer wakes for a moment and sleeps again, several times over.
+    for (let wake = 0; wake < 3; wake += 1) {
+        context.power.suspended();
+        await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+        context.power.resumed();
+        await vi.advanceTimersByTimeAsync(45_000);
+    }
+    // Seen by its window alone, a locked screen keeps the pause.
+    context.power.windowFocused();
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(refreshesOf(server)).toBe(0);
+
+    context.screen.locked = false;
+    context.power.screenUnlocked();
+    await vi.advanceTimersByTimeAsync(SETTLE_MS - 1);
+    expect(refreshesOf(server)).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(tokenOf(context)).toBe(access(2));
+    expect(refreshesOf(server)).toBe(1);
+});
+
+it.each([
+    ["the lock was announced", true, false],
+    ["only the system says it is locked", false, true],
+])("keeps a resume paused when %s", async (_case, announced, read) => {
+    vi.useFakeTimers();
+    const server = serverCreate();
+    const context = await poweredCreate(server);
+    if (announced) context.power.screenLocked();
+    context.screen.locked = read;
+    context.power.suspended();
+    context.power.resumed();
+    await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+    expect(refreshesOf(server)).toBe(0);
+});
+
+it.each(["suspended", "screenLocked"] as const)(
+    "refreshes after an unlocked resume settles, unless %s first",
+    async (interruption) => {
+        vi.useFakeTimers();
+        const server = serverCreate();
+        const context = await poweredCreate(server);
+        context.power.suspended();
+        await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+        context.power.resumed();
+        await vi.advanceTimersByTimeAsync(SETTLE_MS - 1);
+        context.power[interruption]();
+        await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+        expect(refreshesOf(server)).toBe(0);
+
+        if (interruption === "screenLocked") context.power.screenUnlocked();
+        else context.power.resumed();
+        await vi.advanceTimersByTimeAsync(SETTLE_MS);
+        expect(tokenOf(context)).toBe(access(2));
+    },
+);
+
+it("starts paused behind a locked screen, and a focused window ends a pause left behind", async () => {
+    vi.useFakeTimers();
+    const server = serverCreate();
+    const context = await poweredCreate(server, true);
+    await vi.advanceTimersByTimeAsync(OVERDUE_MS);
+    expect(refreshesOf(server)).toBe(0);
+    // The unlock was never announced, but someone is using a window.
+    context.screen.locked = false;
+    context.power.windowFocused();
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(tokenOf(context)).toBe(access(2));
+});
+
+/** Counts the holds a test's sessions take on the computer staying awake. */
+function awakeCreate() {
+    const log: string[] = [];
+    let id = 0;
+    return {
+        log,
+        awake: {
+            start: () => {
+                id += 1;
+                log.push(`start ${String(id)}`);
+                return id;
+            },
+            stop: (stopped: number) => void log.push(`stop ${String(stopped)}`),
+        },
+    };
+}
+
+it("keeps the computer awake once for overlapping refreshes, until the last is saved", async () => {
+    const answers: ((response: Response) => void)[] = [];
+    const server = serverCreate({
+        refreshAnswer: () => new Promise((resolve) => answers.push(resolve)),
+    });
+    const { log, awake } = awakeCreate();
+    const context = cloudCreate(
+        server,
+        { ...keptVault((kept) => void log.push(`write ${kept[0]?.refreshToken}`)), read: () => [] },
+        { awake },
+    );
+    context.sessions.directRestore();
+    await signedIn(context);
+    context.sessions.directSignIn("cloud-acme", cloudCredential());
+    log.length = 0;
+
+    const team = context.sessions.refresh("team", undefined);
+    const cloud = context.sessions.refresh("cloud-acme", undefined);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    expect(log).toEqual(["start 1"]);
+    // Both kinds of end release it: one is refused, the other issued.
+    const cloudAt = server.tokenRequests
+        .filter((form) => form.grant_type === "refresh_token")
+        .findIndex((form) => form.refresh_token === "refresh-issued");
+    answers[1 - cloudAt]!(Response.json({ error: "invalid_grant" }, { status: 400 }));
+    await team;
+    expect(log.filter((entry) => !entry.startsWith("write"))).toEqual(["start 1"]);
+    answers[cloudAt]!(
+        Response.json({
+            access_token: access(7, [CLOUD_SERVER]),
+            token_type: "Bearer",
+            expires_in: 3600,
+            refresh_token: "refresh-7",
+        }),
+    );
+    await cloud;
+    expect(log.slice(-2)).toEqual(["write refresh-7", "stop 1"]);
+    expect(log.filter((entry) => entry.startsWith("st"))).toEqual(["start 1", "stop 1"]);
+});
+
+it("lets the computer sleep again after a refresh fails, and holds it anew for the next", async () => {
+    const { log, awake } = awakeCreate();
+    const context = sessionsCreate(
+        serverCreate({ refreshAnswer: () => new Response("", { status: 503 }) }),
+        { awake },
+    );
+    await signedIn(context);
+    await context.sessions.refresh("team", access(1));
+    await context.sessions.refresh("team", access(1));
+    expect(log).toEqual(["start 1", "stop 1", "start 2", "stop 2"]);
+});
+
+it("keeps the computer awake while a kept sign-in is restored", async () => {
+    const { log, awake } = awakeCreate();
+    const context = cloudCreate(serverCreate({ audience: [CLOUD_SERVER] }), keptVault(), { awake });
+    context.sessions.directRestore();
+    expect(log).toEqual(["start 1"]);
+    await vi.waitFor(() => expect(log).toEqual(["start 1", "stop 1"]));
+    expect(context.sessions.get()).toEqual([{ connectionId: "cloud-acme", state: "signedIn" }]);
+});
+
+it("stops keeping the computer awake on close, and for a refresh that never answers", async () => {
+    vi.useFakeTimers();
+    let answer!: (response: Response) => void;
+    const server = serverCreate({
+        refreshAnswer: () => new Promise((resolve) => (answer = resolve)),
+    });
+    const closing = awakeCreate();
+    const context = sessionsCreate(server, { awake: closing.awake });
+    await signedIn(context);
+    const refreshed = context.sessions.refresh("team", access(1));
+    await vi.advanceTimersByTimeAsync(0);
+    context.sessions.close();
+    expect(closing.log).toEqual(["start 1", "stop 1"]);
+    // The late answer releases nothing twice.
+    answer(new Response("", { status: 503 }));
+    await refreshed;
+    expect(closing.log).toEqual(["start 1", "stop 1"]);
+
+    const silent = awakeCreate();
+    const other = sessionsCreate(server, { awake: silent.awake });
+    await signedIn(other);
+    void other.sessions.refresh("team", tokenOf(other));
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(silent.log).toEqual(["start 1"]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(silent.log).toEqual(["start 1", "stop 1"]);
 });

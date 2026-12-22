@@ -32,6 +32,7 @@ import { desktopQuitListen } from "./desktopQuit";
 import { happyAgentDaemonPathsResolve } from "./happyAgentDaemonClient";
 import { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
 import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
+import { serverSessionsPowerCreate } from "./serverSessionsPower";
 import {
     HAPPY_CLOUD_ONBOARDING_CHAT_INVALID,
     happyCloudCreate,
@@ -570,6 +571,10 @@ const serverSessions = serverSessionsCreate({
         await shell.openExternal(url);
     },
     healthRead: (connectionId) => runtime.serverHealthRead(connectionId),
+    awake: {
+        start: () => powerSaveBlocker.start("prevent-app-suspension"),
+        stop: (id) => void powerSaveBlocker.stop(id),
+    },
 });
 /** The account this app runs as; the OS's word for it, else the environment's. */
 function processUser(): string {
@@ -2591,13 +2596,23 @@ void app
         ipcMain.handle(desktopIpc.cloudSignInLoopbackClose, (event, id: unknown) => {
             if (typeof id === "string") cloudSignInLoopback.close(event.sender.id, id);
         });
-        // Refresh timers stand still while the computer sleeps; tokens do not.
-        powerMonitor.on("resume", () => serverSessions.wake());
-        powerMonitor.on("unlock-screen", () => serverSessions.wake());
+        // The secret store answers only once the app is ready. Kept sign-ins are
+        // asked for once even when Happy starts behind a locked screen, as after
+        // an update, or its servers would be out of reach until it is unlocked.
+        serverSessions.directRestore();
+        const serverSessionsPower = serverSessionsPowerCreate({
+            sessions: serverSessions,
+            // Linux never says the screen was unlocked, so there it is never waited for.
+            screenLocked: () =>
+                process.platform !== "linux" && powerMonitor.getSystemIdleState(1) === "locked",
+        });
+        powerMonitor.on("suspend", () => serverSessionsPower.suspended());
+        powerMonitor.on("resume", () => serverSessionsPower.resumed());
+        powerMonitor.on("lock-screen", () => serverSessionsPower.screenLocked());
+        powerMonitor.on("unlock-screen", () => serverSessionsPower.screenUnlocked());
+        app.on("browser-window-focus", () => serverSessionsPower.windowFocused());
         if (happyCloud) {
             const cloud = happyCloud;
-            // The secret store answers only once the app is ready.
-            serverSessions.directRestore();
             const name = (value: unknown): string => {
                 if (typeof value !== "string" || value.length > 64)
                     throw new Error("Happy asked about an invalid server name.");
