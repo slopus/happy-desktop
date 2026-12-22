@@ -7,7 +7,11 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
-import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import {
+    happyAgentNetworkFailed,
+    happyAgentUserError,
+    referencesPreserve,
+} from "./happyAgentSupport.js";
 import { t } from "happy-desktop-i18n";
 
 export type HappyAgentCheckoutAccess = "readWrite" | "readOnly";
@@ -78,8 +82,6 @@ export interface HappyAgentCheckoutsStore {
 
 const LOADING: HappyAgentCheckoutsSnapshot = { status: "loading", checkouts: [] };
 const UNSUPPORTED: HappyAgentCheckoutsSnapshot = { status: "unsupported", checkouts: [] };
-const RETRY_MS = 5_000;
-const CHECKOUT_EVENTS = ["checkout.updated", "checkout.deleted"] as const;
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -238,12 +240,9 @@ export function happyAgentCheckoutsStoreCreate(deps: {
     readonly agentId: string;
 }): HappyAgentCheckoutsStore {
     const store = createStore<HappyAgentCheckoutsSnapshot>()(() => LOADING);
-    const listeners = new Set<() => void>();
     let disposed = false;
-    let reading = false;
-    let readAgain = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let follow: AbortController | undefined;
+    let stop: (() => void) | undefined;
+    let readers = 0;
 
     const repositoryRead = (value: unknown): HappyAgentCheckoutRepository | undefined => {
         const repository = recordOf(value);
@@ -311,117 +310,153 @@ export function happyAgentCheckoutsStoreCreate(deps: {
         };
     };
 
-    const read = async (): Promise<void> => {
+    const read = async (signal: AbortSignal): Promise<HappyAgentCheckoutsSnapshot> => {
         let answer: unknown;
         try {
             answer = await deps.request(
                 "GET",
                 `v0/agents/${encodeURIComponent(deps.agentId)}/checkouts`,
+                undefined,
+                undefined,
+                signal,
             );
         } catch (error) {
             // A server from before checkouts has no such route.
-            if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
-                if (!disposed) store.setState(UNSUPPORTED, true);
-                return;
-            }
+            if (error instanceof HappyCloudRequestRefusal && error.status === 404)
+                return UNSUPPORTED;
             throw error;
         }
-        if (disposed) return;
         const current = store.getState();
         const checkouts: HappyAgentCheckout[] = [];
         const list = recordOf(answer)?.checkouts;
-        for (const entry of Array.isArray(list) ? list : []) {
+        if (!Array.isArray(list)) throw new Error(happyAgentNetworkFailed());
+        for (const entry of list) {
             const checkout = checkoutRead(entry);
             if (checkout) checkouts.push(checkout);
         }
-        store.setState(
-            { status: "ready", checkouts: referencesPreserve(current.checkouts, checkouts) },
-            true,
-        );
-    };
-
-    /** `hint` is news that may postdate a read in flight; a new subscriber's read joins that read. */
-    function load(hint = true): void {
-        if (disposed || listeners.size === 0) return;
-        if (reading) {
-            if (hint) readAgain = true;
-            return;
-        }
-        if (retry !== undefined) clearTimeout(retry);
-        retry = undefined;
-        reading = true;
-        readAgain = false;
-        void read()
-            .catch((error: unknown) => {
-                if (disposed) return;
-                store.setState({ error: happyAgentUserError(error) });
-                retry ??= setTimeout(() => {
-                    retry = undefined;
-                    load();
-                }, RETRY_MS);
-            })
-            .finally(() => {
-                reading = false;
-                if (readAgain) load();
-            });
-    }
-
-    const followStart = (): void => {
-        if (follow || disposed) return;
-        const active = new AbortController();
-        follow = active;
-        void (async () => {
-            let greeted = false;
-            for await (const input of deps.sync.follow({
-                signal: active.signal,
-                events: [...CHECKOUT_EVENTS],
-            })) {
-                const greeting = !greeted;
-                greeted = true;
-                // The first read was sent after this subscription was installed.
-                if (input.kind === "error" || (greeting && input.kind !== "update")) continue;
-                // The stream resumes after its last event on reconnect, so news of the connection
-                // itself, which the follower also replays on subscribing, changes no checkout.
-                if (
-                    input.kind === "update" &&
-                    input.update.kind !== "event" &&
-                    input.update.kind !== "state_lost"
-                )
-                    continue;
-                // Events are hints, any agent's included: the list is read again rather than patched.
-                load();
-            }
-        })().catch(() => undefined);
+        const kept = referencesPreserve(current.checkouts, checkouts);
+        return current.status === "ready" &&
+            current.error === undefined &&
+            kept === current.checkouts
+            ? current
+            : { status: "ready", checkouts: kept };
     };
 
     return {
-        get: () => store.getState(),
+        get: store.getState,
         subscribe(listener) {
             if (disposed) return () => undefined;
-            listeners.add(listener);
             const unsubscribe = store.subscribe(listener);
-            if (listeners.size === 1) {
-                followStart();
-                // Subscribing during React's commit never publishes synchronously.
-                queueMicrotask(() => load(false));
-            }
+            readers += 1;
+            stop ??= happyAgentCheckoutSync({
+                sync: deps.sync,
+                scope: { agentId: deps.agentId },
+                read,
+                received: (snapshot) => store.setState(snapshot, true),
+                failed: (error) => store.setState({ error: happyAgentUserError(error) }),
+            });
+            let released = false;
             return () => {
+                if (released) return;
+                released = true;
                 unsubscribe();
-                listeners.delete(listener);
-                if (listeners.size > 0) return;
-                follow?.abort();
-                follow = undefined;
-                if (retry !== undefined) clearTimeout(retry);
-                retry = undefined;
+                readers -= 1;
+                if (readers > 0) return;
+                stop?.();
+                stop = undefined;
             };
         },
         [Symbol.dispose]() {
             disposed = true;
-            follow?.abort();
-            follow = undefined;
-            if (retry !== undefined) clearTimeout(retry);
-            retry = undefined;
-            listeners.clear();
+            stop?.();
+            stop = undefined;
         },
+    };
+}
+
+const CHECKOUT_EVENTS = ["checkout.updated", "checkout.deleted"] as const;
+const TREE_EVENTS = [...CHECKOUT_EVENTS, "repository.updated"] as const;
+
+/**
+ * A task's tree can gain an as-yet unknown agent, so it reads on every hint. The details
+ * belong to exactly one agent. An unscoped hint or a gap always repairs the whole view.
+ */
+export function happyAgentCheckoutSync<T>(options: {
+    readonly sync: HappyAgentSync;
+    readonly scope: "tree" | { readonly agentId: string };
+    readonly read: (signal: AbortSignal) => Promise<T>;
+    readonly received: (value: T) => void;
+    readonly failed?: (error: unknown) => void;
+}): () => void {
+    const { sync, scope, read, received, failed } = options;
+    const life = new AbortController();
+    let flight: AbortController | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let again = false;
+
+    const load = async (): Promise<void> => {
+        if (life.signal.aborted) return;
+        if (flight) {
+            again = true;
+            return;
+        }
+        clearTimeout(retry);
+        const request = new AbortController();
+        flight = request;
+        again = false;
+        const { signal } = request;
+        const timeout = setTimeout(
+            () => request.abort(new Error(happyAgentNetworkFailed())),
+            15_000,
+        );
+        try {
+            const aborted = new Promise<never>((_, reject) =>
+                signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
+            );
+            const value = await Promise.race([read(signal), aborted]);
+            signal.throwIfAborted();
+            received(value);
+        } catch (error) {
+            if (request !== flight || life.signal.aborted) return;
+            retry = setTimeout(() => void load(), 5_000);
+            failed?.(error);
+        } finally {
+            clearTimeout(timeout);
+            if (flight === request) {
+                flight = undefined;
+                if (again) void load();
+            }
+        }
+    };
+
+    void (async () => {
+        let first = true;
+        for await (const input of sync.follow({
+            signal: life.signal,
+            events: scope === "tree" ? TREE_EVENTS : CHECKOUT_EVENTS,
+        })) {
+            if (life.signal.aborted) return;
+            const greeting = first;
+            first = false;
+            if (input.kind === "error" || (greeting && input.kind === "reconcile")) continue;
+            if (input.kind === "update" && input.update.kind === "event") {
+                const id = textOrNull(recordOf(input.update.event.payload)?.agentId);
+                if (scope !== "tree" && id !== null && id !== scope.agentId) continue;
+            } else {
+                if (input.kind === "update" && input.update.kind !== "state_lost") continue;
+                // A bootstrap or gap starts a new journal interval. An earlier answer no
+                // longer covers the view even if its request finishes later.
+                flight?.abort();
+                flight = undefined;
+            }
+            void load();
+        }
+    })().catch(() => undefined);
+    // Install the follower before reading, outside React's subscription commit.
+    queueMicrotask(() => void load());
+    return () => {
+        life.abort();
+        flight?.abort();
+        clearTimeout(retry);
     };
 }
