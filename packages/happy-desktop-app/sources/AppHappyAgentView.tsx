@@ -666,7 +666,12 @@ import {
 import { HappyAgentActivityHeaderStatusSurface } from "./views/HappyAgentActivityHeaderStatusSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
-import { AppSharesContext, messageShareTitle } from "./sharesContext";
+import {
+    AppChannelNamesContext,
+    AppSharesContext,
+    messageShareTitle,
+    messagingChannelNamesOf,
+} from "./sharesContext";
 import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
 import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
 import { botFace, ownerInitials, taskFace } from "./agentFaces";
@@ -7718,6 +7723,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyMessagingView
                     onSpaceOpen={spaceOpen}
+                    {...(active?.session?.workspace && props.onHappyLinkOpen
+                        ? {
+                              agentReferences: {
+                                  entities: messageReferenceEntities(workspaceList),
+                                  agentTitles: active.session.workspace.agentTitles(),
+                                  onGroupOpen: (_groupId: HappyAgentGroupId, agentId?: string) => {
+                                      if (agentId !== undefined)
+                                          props.onHappyLinkOpen?.(`happy://agents/${agentId}`);
+                                  },
+                              },
+                          }
+                        : {})}
                     {...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {})}
                     {...(active?.session?.messageWindowSupported?.()
                         ? {
@@ -9108,6 +9125,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                         <MessageSettingsLinksContext.Provider value={settingsLinks}>
                                             <AccountsManageContext value={accountsManage}>
                                                 <AppSharesContext.Provider value={sidebarShares}>
+                                                <AppChannelNamesContext.Provider
+                                                    value={messagingChannelNamesOf(messaging)}
+                                                >
                                                 <ShareOpenContext.Provider value={sidebarShares?.shareOpen}>
                                                 <LinkCopyContext.Provider value={linkCopy}>
                                                     <SpaceOpenContext
@@ -9389,6 +9409,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                     </SpaceOpenContext>
                                                 </LinkCopyContext.Provider>
                                                 </ShareOpenContext.Provider>
+                                                </AppChannelNamesContext.Provider>
                                                 </AppSharesContext.Provider>
                                             </AccountsManageContext>
                                         </MessageSettingsLinksContext.Provider>
@@ -18074,6 +18095,7 @@ function HappyAgentConversationSurface(props: {
     composerOverride?: ComposerOverride;
 }) {
     const shares = use(AppSharesContext);
+    const channelNames = use(AppChannelNamesContext);
     const accountsManage = use(AccountsManageContext);
     const modelUses = useModelUses(props.modelUses);
     const widgets = useConversationWidgets();
@@ -18256,6 +18278,7 @@ function HappyAgentConversationSurface(props: {
         ...(peopleStore ? { people: peopleStore } : {}),
         agentTitles: agentTitlesStore,
         onAgentNoAccess: () => workspace.agentNoAccessShow(),
+        ...(channelNames === undefined ? {} : { channelNames }),
         entities: props.referenceEntities,
         subagents: conversation.subagents,
         onGroupOpen: (groupId, agentId) => {

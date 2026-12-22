@@ -76,6 +76,10 @@
     line-clamp: 2;
 }
 
+.happy-link-preview-card__image[data-round] {
+    border-radius: 50%;
+}
+
 .happy-link-preview-card__glyph {
     display: flex;
     align-items: center;

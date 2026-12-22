@@ -1,5 +1,9 @@
 import { createContext } from "react";
-import type { HappyAgentSharesStore } from "happy-desktop-state";
+import {
+    happyMessagingChannelTitle,
+    type HappyAgentSharesStore,
+    type HappyMessagingSnapshot,
+} from "happy-desktop-state";
 
 /**
  * The addressed server's Share sheet, for anything drawn under it to open:
@@ -25,4 +29,31 @@ export function messageShareTitle(text: string): string {
     return plain.length > MESSAGE_TITLE_LENGTH
         ? `${plain.slice(0, MESSAGE_TITLE_LENGTH - 1).trimEnd()}…`
         : plain;
+}
+
+/**
+ * The channels and direct messages the reader is in, by ID, under the titles
+ * the sidebar gives them, for a link to one (shared as its surface) to read
+ * as and preview with.
+ */
+export const AppChannelNamesContext = createContext<ReadonlyMap<string, string> | undefined>(
+    undefined,
+);
+
+const channelNamesHeld = new WeakMap<HappyMessagingSnapshot, ReadonlyMap<string, string>>();
+
+/** The channel titles of one messaging snapshot, the same map while the snapshot is. */
+export function messagingChannelNamesOf(
+    snapshot: HappyMessagingSnapshot,
+): ReadonlyMap<string, string> {
+    const held = channelNamesHeld.get(snapshot);
+    if (held !== undefined) return held;
+    const names = new Map(
+        [...snapshot.channels, ...snapshot.dms, ...snapshot.hidden].map(({ channel }) => [
+            channel.id as string,
+            happyMessagingChannelTitle(channel, snapshot.people, snapshot.viewerId),
+        ]),
+    );
+    channelNamesHeld.set(snapshot, names);
+    return names;
 }

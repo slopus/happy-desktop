@@ -1,5 +1,6 @@
 import { t } from "happy-desktop-i18n";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { use, useSyncExternalStore, type ReactNode } from "react";
+import { AppChannelNamesContext } from "../sharesContext";
 import { imageCopy } from "../imageCopy";
 import { useLinkPreviews } from "../linkPreviews";
 import { useStickers } from "../stickersContext";
@@ -18,7 +19,10 @@ import {
     happyMessagingChannelTitle,
     happyMessagingSideStoreCreate,
     happyMessagingUnread,
+    type HappyAgentAgentTitlesSnapshot,
+    type HappyAgentAgentTitlesStore,
     type HappyAgentArtifactId,
+    type HappyAgentGroupId,
     type HappyAgentArtifactTitlesStore,
     type HappyAgentInlineArtifactsStore,
     type HappyCallsHistoryStore,
@@ -524,6 +528,9 @@ export function HappyMessagingPane(props: {
 }
 
 /** A channel names no agents, workspaces, or projects it could open. */
+const AGENT_TITLES_NONE: HappyAgentAgentTitlesSnapshot = new Map();
+const agentTitlesNone = (): HappyAgentAgentTitlesSnapshot => AGENT_TITLES_NONE;
+
 const ENTITIES_NONE: MessageReferenceEntities = {
     agents: new Map(),
     workspaces: new Map(),
@@ -593,6 +600,15 @@ export function HappyMessagingView(props: {
     onMessageLinkCopy?: (messageId: string) => void;
     /** Opens the Share sheet for one message, given its id and its words. */
     onMessageShare?: (messageId: string, text: string) => void;
+    /**
+     * The server's agents, as the reader's list holds them and by id beyond
+     * it, so a link to one in a message reads under its title and opens.
+     */
+    agentReferences?: {
+        readonly entities: MessageReferenceEntities;
+        readonly agentTitles: HappyAgentAgentTitlesStore;
+        readonly onGroupOpen: (groupId: HappyAgentGroupId, agentId?: string) => void;
+    };
     /** The server takes reactions; a member of the channel may react. */
     reactions?: boolean;
     /** The server takes answers to messages; a member of the channel may answer. */
@@ -671,6 +687,14 @@ export function HappyMessagingView(props: {
         artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
         artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
     );
+    const agentTitlesStore = props.agentReferences?.agentTitles;
+    // Read here so a title arriving redraws the links that name it.
+    useSyncExternalStore(
+        agentTitlesStore?.subscribe ?? TITLES_NONE_SUBSCRIBE,
+        agentTitlesStore?.get ?? agentTitlesNone,
+        agentTitlesStore?.get ?? agentTitlesNone,
+    );
+    const channelNames = use(AppChannelNamesContext);
     const inlineStore = artifacts?.inline ?? inlineArtifactsStoreNoop;
     const inlineArtifacts = useSyncExternalStore(
         inlineStore.subscribe,
@@ -699,7 +723,14 @@ export function HappyMessagingView(props: {
                   ...(artifacts?.webOrigin === undefined ? {} : { webOrigin: artifacts.webOrigin }),
                   titles,
                   titlesStore: artifacts?.titles ?? artifactTitlesStoreNoop,
-                  entities: ENTITIES_NONE,
+                  entities: props.agentReferences?.entities ?? ENTITIES_NONE,
+                  ...(props.agentReferences
+                      ? {
+                            agentTitles: props.agentReferences.agentTitles,
+                            onGroupOpen: props.agentReferences.onGroupOpen,
+                        }
+                      : {}),
+                  ...(channelNames === undefined ? {} : { channelNames }),
                   onSpaceOpen: props.onSpaceOpen,
                   ...(props.onHappyLinkOpen ? { onMessageLinkOpen: props.onHappyLinkOpen } : {}),
                   onArtifactOpen: artifactOpen,
