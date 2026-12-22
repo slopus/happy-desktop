@@ -286,6 +286,8 @@ export interface HappyAgentSession {
     /** Whether a conversation or channel opens around one message (`capabilities.messageWindow`). */
     readonly messageWindowSupported: () => boolean;
     readonly reactionsSupported: () => boolean;
+    readonly channelRepliesSupported: () => boolean;
+    readonly channelForwardsSupported: () => boolean;
     readonly sidebarSettings: () => import("happy-desktop-state").HappyAgentSidebarSettingsStore;
     readonly sidebarLayout: () =>
         | import("happy-desktop-state").HappyAgentSidebarLayoutStore
@@ -1257,6 +1259,8 @@ export function happyAgentConnectionOpen(input: {
                     conversationReads: () => client.conversationReads(),
                     messageWindowSupported: () => client.messageWindowSupported(),
                     reactionsSupported: () => client.reactionsSupported(),
+                    channelRepliesSupported: () => client.channelRepliesSupported(),
+                    channelForwardsSupported: () => client.channelForwardsSupported(),
                     sidebarSettings: () => client.sidebarSettings(),
                     sidebarLayout: () => client.sidebarLayout(),
                     sidebarLayoutOffered: () => client.sidebarLayoutOffered(),

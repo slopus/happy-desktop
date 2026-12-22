@@ -42,6 +42,7 @@ import {
     HappyMessagingDialogs,
     HappyMessagingPane,
     HappyMessagingView,
+    messagingChannelNames,
     messagingMenuItems,
     messagingMenuSelect,
     messagingSectionMenuShown,
@@ -1358,6 +1359,8 @@ export interface AppHappyAgentSession {
     /** Whether a conversation or channel opens around one message (`capabilities.messageWindow`). */
     readonly messageWindowSupported?: () => boolean;
     readonly reactionsSupported?: () => boolean;
+    readonly channelRepliesSupported?: () => boolean;
+    readonly channelForwardsSupported?: () => boolean;
     /**
      * This Happy Agent's shared Surfaces, such as todo lists. A Happy Agent
      * without them says so through its catalog, and the sidebar offers none.
@@ -7563,6 +7566,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : {})}
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
+                    {...(active?.session?.channelRepliesSupported?.() ? { replies: true } : {})}
+                    {...(active?.session?.channelForwardsSupported?.()
+                        ? { onMessageForward: messagingStore.messageForwardOpen }
+                        : {})}
+                    channelNames={messagingChannelNames(messaging)}
+                    onForwardedFromOpen={(channelId, messageId) => {
+                        messagingChannelOpen(channelId);
+                        void active?.session
+                            ?.messagingChannel?.(channelId)
+                            ?.messageReveal(messageId)
+                            .catch(() => undefined);
+                    }}
                     {...(channelPins ? { pins: channelPins } : {})}
                     {...(channelReceipts ? { receipts: channelReceipts } : {})}
                     {...(channelTyping ? { typing: channelTyping } : {})}
