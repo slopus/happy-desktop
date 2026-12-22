@@ -391,6 +391,7 @@ export {
 } from "./calls/callsHistoryStore.js";
 export { HAPPY_CALLS_FEATURE_FLAG } from "./calls/callsRead.js";
 export * from "./messaging/messagingTypes.js";
+export { HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT } from "./messaging/messagingText.js";
 export {
     happyMessagingStoreNoop,
     type HappyMessagingDialog,
@@ -400,7 +401,6 @@ export {
 export {
     HAPPY_MESSAGING_AGENT_CANDIDATE,
     HAPPY_MESSAGING_CHANNEL_CANDIDATE,
-    HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingChannelStore,
     type HappyMessagingMessageEditing,

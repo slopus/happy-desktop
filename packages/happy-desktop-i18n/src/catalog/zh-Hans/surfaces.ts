@@ -182,6 +182,15 @@ export default translation<"zh-Hans", typeof en>()({
             show: "显示",
             join: "加入",
         },
+        forward: {
+            title: "转发到…",
+            comment: "添加消息",
+            search: "搜索频道和人员",
+            none: "还没有可转发到的聊天。",
+            noMatch: "没有与“{query}”匹配的聊天。",
+            submit: "转发",
+            sent: "已转发",
+        },
         picker: {
             search: "搜索人员",
             noMatch: "没有与“{query}”匹配的人。",
@@ -936,7 +945,13 @@ export default translation<"zh-Hans", typeof en>()({
     channelReplies: {
         earlierMessage: "较早的消息",
         deletedMessage: "已删除的消息",
-        attachment: "附件",
+        photo: "照片",
+        video: "视频",
+        replyingTo: "回复 {name}",
+        cancelReply: "取消回复",
+        forwardedFrom: "转发自 {name}",
+        forwardedFromChannel: "转发自 #{channel} 中的 {name}",
+        agentFor: "Happy（为 {name}）",
         card: "卡片",
     },
 });

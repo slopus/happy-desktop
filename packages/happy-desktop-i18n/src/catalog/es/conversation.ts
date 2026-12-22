@@ -673,6 +673,8 @@ export default translation<"es", typeof en>()({
         }),
     },
     entryView: {
+        reply: "Responder",
+        forward: "Reenviar",
         newerMessages: "Mensajes más recientes",
         unreadMessages: "Mensajes no leídos",
         unknownAuthor: "Desconocido",

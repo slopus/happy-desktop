@@ -200,6 +200,8 @@ export type ConversationEntryViewProps = {
     onMessageAction?: (id: string, action: ConversationMessageAction) => void;
     /** Takes the reader to the message a message answers, from the line naming it. */
     onReplyToOpen?: (messageId: string) => void;
+    /** Takes the reader to where a forwarded message was written, from the line saying so. */
+    onForwardedFromOpen?: (origin: { channelId: string; messageId: string }) => void;
     /** Copies the link to one message the server holds, offered on its menu. */
     onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
     /**
@@ -504,7 +506,11 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 {activity}
             </Message>
         ) : (
-            <div className={props.className} style={props.style}>
+            <div
+                className={props.className}
+                data-own-activity={entry.own ? "" : undefined}
+                style={props.style}
+            >
                 {activity}
             </div>
         );
@@ -857,12 +863,18 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const sent =
         entry.source === "server" && entry.pendingSend !== true && entry.delivery === "sent";
     const reactionSet = sent && !message.deleted ? props.onReactionSet : undefined;
+    /* Answering and passing on lead the menu; what changes the message follows. */
+    const passes = (action: ConversationMessageAction) =>
+        action === "reply" || action === "forward";
     const menuItems: readonly MenuItem[] = [
+        ...(actions ?? []).filter(passes).map((action) => messageActions()[action]),
         ...(reactionSet ? [messageReactionAdd()] : []),
         ...(sent && !message.deleted && props.onPinSet
             ? [props.pinned === true ? messageUnpin() : messagePin()]
             : []),
-        ...(actions ?? []).map((action) => messageActions()[action]),
+        ...(actions ?? [])
+            .filter((action) => !passes(action))
+            .map((action) => messageActions()[action]),
         ...(linkCopy !== undefined && sent ? [messageLinkCopy()] : []),
     ];
     const author = message.sender;
@@ -1036,13 +1048,26 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                               replyTo: {
                                   author: replyTo.authorName,
                                   excerpt: replyTo.excerpt,
-                                  ...(props.onReplyToOpen
+                                  ...(replyTo.thumbnail ? { thumbnail: replyTo.thumbnail } : {}),
+                                  ...(props.onReplyToOpen && !replyTo.deleted
                                       ? {
                                             onOpen: () => props.onReplyToOpen?.(replyTo.messageId),
                                         }
                                       : {}),
                               },
                           })(entry.replyTo)}
+                {...((forwardedFrom) =>
+                    forwardedFrom === undefined || message.deleted
+                        ? {}
+                        : {
+                              forwardedFrom: {
+                                  text: forwardedFrom.text,
+                                  ...((origin) =>
+                                      origin && props.onForwardedFromOpen
+                                          ? { onOpen: () => props.onForwardedFromOpen?.(origin) }
+                                          : {})(forwardedFrom.origin),
+                              },
+                          })(entry.forwardedFrom)}
                 data-testid={props["data-testid"]}
                 deliveryState={entry.delivery}
                 data-greeting-starter={entry.greetingStarter ? "true" : undefined}
@@ -1270,6 +1295,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
 function messageActions() {
     const words = t().conversation.entryView;
     return {
+        reply: { kind: "item", id: "reply", icon: "reply", label: words.reply },
+        forward: { kind: "item", id: "forward", icon: "forward", label: words.forward },
         markUnread: { kind: "item", id: "markUnread", icon: "unread", label: words.markUnread },
         edit: { kind: "item", id: "edit", icon: "edit", label: words.editMessage },
         delete: {

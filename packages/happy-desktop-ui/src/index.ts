@@ -1423,6 +1423,9 @@ export {
     type HappyMessagingDmCreateDialogProps,
     HappyMessagingBrowseDialog,
     type HappyMessagingBrowseDialogProps,
+    HappyMessagingForwardDialog,
+    type HappyMessagingForwardChat,
+    type HappyMessagingForwardDialogProps,
 } from "./pages/messaging/HappyMessagingDialogs";
 export {
     HappyMessagingChannelSettingsDialog,

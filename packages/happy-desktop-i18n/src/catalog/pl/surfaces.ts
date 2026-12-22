@@ -257,6 +257,15 @@ export default translation<"pl", typeof en>()({
             show: "Pokaż",
             join: "Dołącz",
         },
+        forward: {
+            title: "Przekaż do…",
+            comment: "Dodaj wiadomość",
+            search: "Szukaj kanałów i osób",
+            none: "Nie ma jeszcze czatów, do których można przekazać wiadomość.",
+            noMatch: "Żaden czat nie pasuje do „{query}”.",
+            submit: "Przekaż",
+            sent: "Przekazano",
+        },
         picker: {
             search: "Szukaj osób",
             noMatch: "Nikt nie pasuje do „{query}”.",
@@ -1126,7 +1135,13 @@ export default translation<"pl", typeof en>()({
     channelReplies: {
         earlierMessage: "Wcześniejsza wiadomość",
         deletedMessage: "Usunięta wiadomość",
-        attachment: "Załącznik",
+        photo: "Zdjęcie",
+        video: "Film",
+        replyingTo: "Odpowiedź na wiadomość ({name})",
+        cancelReply: "Anuluj odpowiedź",
+        forwardedFrom: "Przekazano od: {name}",
+        forwardedFromChannel: "Przekazano od: {name}, #{channel}",
+        agentFor: "Happy (dla: {name})",
         card: "Karta",
     },
 });

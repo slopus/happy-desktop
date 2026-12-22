@@ -592,6 +592,8 @@ export default translation<"zh-Hant", typeof en>()({
         }),
     },
     entryView: {
+        reply: "回覆",
+        forward: "轉寄",
         newerMessages: "較新的訊息",
         unreadMessages: "未讀訊息",
         unknownAuthor: "未知",

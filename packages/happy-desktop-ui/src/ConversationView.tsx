@@ -379,6 +379,8 @@ export type ConversationViewProps = {
     onMessageAction?: ConversationEntryViewProps["onMessageAction"];
     /** Takes the reader to the message a message answers; see `ConversationEntryViewProps.onReplyToOpen`. */
     onReplyToOpen?: ConversationEntryViewProps["onReplyToOpen"];
+    /** Takes the reader to where a forwarded message was written. */
+    onForwardedFromOpen?: ConversationEntryViewProps["onForwardedFromOpen"];
     onMessageLinkCopy?: ConversationEntryViewProps["onMessageLinkCopy"];
     /** Lets the reader react to messages; see `ConversationEntryViewProps.onReactionSet`. */
     onReactionSet?: ConversationEntryViewProps["onReactionSet"];
@@ -1591,6 +1593,9 @@ export function ConversationView(props: ConversationViewProps) {
                                             : {})(linkPreviewOf(entry))}
                                     onAttachmentOpen={props.onAttachmentOpen}
                                     onMessageAction={props.onMessageAction}
+                                    {...(props.onForwardedFromOpen
+                                        ? { onForwardedFromOpen: props.onForwardedFromOpen }
+                                        : {})}
                                     {...(props.onReplyToOpen
                                         ? { onReplyToOpen: props.onReplyToOpen }
                                         : {})}

@@ -69,6 +69,7 @@ export type IconName =
     | "users"
     | "star"
     | "reply"
+    | "forward"
     | "zap"
     | "terminal"
     | "globe"
@@ -343,6 +344,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     users: { set: "ionicons", name: "people-outline" },
     star: { set: "ionicons", name: "star-outline" },
     reply: { set: "ionicons", name: "arrow-undo-outline" },
+    // Passing a message on to another chat: `reply` turned the other way.
+    forward: { set: "ionicons", name: "arrow-redo-outline" },
     zap: { set: "ionicons", name: "flash-outline" },
     terminal: { set: "ionicons", name: "terminal-outline" },
     globe: { set: "ionicons", name: "globe-outline" },

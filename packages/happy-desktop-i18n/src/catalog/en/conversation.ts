@@ -596,6 +596,8 @@ export default source({
         }),
     },
     entryView: {
+        reply: "Reply",
+        forward: "Forward",
         newerMessages: "Newer messages",
         unreadMessages: "Unread messages",
         unknownAuthor: "Unknown",

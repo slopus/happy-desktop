@@ -182,6 +182,15 @@ export default translation<"zh-Hant", typeof en>()({
             show: "顯示",
             join: "加入",
         },
+        forward: {
+            title: "轉寄到…",
+            comment: "新增訊息",
+            search: "搜尋頻道和成員",
+            none: "還沒有可轉寄到的聊天。",
+            noMatch: "沒有符合「{query}」的聊天。",
+            submit: "轉寄",
+            sent: "已轉寄",
+        },
         picker: {
             search: "搜尋成員",
             noMatch: "沒有符合「{query}」的人。",
@@ -936,7 +945,13 @@ export default translation<"zh-Hant", typeof en>()({
     channelReplies: {
         earlierMessage: "較早的訊息",
         deletedMessage: "已刪除的訊息",
-        attachment: "附件",
+        photo: "照片",
+        video: "影片",
+        replyingTo: "回覆 {name}",
+        cancelReply: "取消回覆",
+        forwardedFrom: "轉寄自 {name}",
+        forwardedFromChannel: "轉寄自 #{channel} 中的 {name}",
+        agentFor: "Happy（為 {name}）",
         card: "卡片",
     },
 });

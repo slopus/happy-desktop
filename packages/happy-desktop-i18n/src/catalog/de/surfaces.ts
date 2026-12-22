@@ -203,6 +203,15 @@ export default translation<"de", typeof en>()({
             show: "Anzeigen",
             join: "Beitreten",
         },
+        forward: {
+            title: "Weiterleiten an…",
+            comment: "Nachricht hinzufügen",
+            search: "Kanäle und Personen suchen",
+            none: "Noch keine Chats zum Weiterleiten.",
+            noMatch: "Kein Chat passt zu „{query}“.",
+            submit: "Weiterleiten",
+            sent: "Weitergeleitet",
+        },
         picker: {
             search: "Personen suchen",
             noMatch: "Niemand passt zu „{query}“.",
@@ -997,7 +1006,13 @@ export default translation<"de", typeof en>()({
     channelReplies: {
         earlierMessage: "Frühere Nachricht",
         deletedMessage: "Gelöschte Nachricht",
-        attachment: "Anhang",
+        photo: "Foto",
+        video: "Video",
+        replyingTo: "Antwort an {name}",
+        cancelReply: "Antwort abbrechen",
+        forwardedFrom: "Weitergeleitet von {name}",
+        forwardedFromChannel: "Weitergeleitet von {name} in #{channel}",
+        agentFor: "Happy (für {name})",
         card: "Karte",
     },
 });

@@ -227,6 +227,26 @@ export type HappyMessagingService =
     | { readonly type: "member.left"; readonly userId: string }
     | { readonly type: "unknown"; readonly serverType: string; readonly userId: string | null };
 
+/**
+ * Whose words a forwarded message holds, and when they were first written.
+ * Forwarding a forwarded message keeps the first author.
+ */
+export interface HappyMessagingForwardedFrom {
+    /** Who wrote it; for an agent's message, the member it acts for. */
+    readonly authorUserId: string;
+    /** The @happy agent that wrote it; `null` for a person's. */
+    readonly agent: HappyMessagingAgent | null;
+    readonly createdAt: number;
+    /**
+     * Where it was written, only when that was a public channel: the server
+     * never names a private one.
+     */
+    readonly origin: {
+        readonly channelId: HappyMessagingChannelId;
+        readonly messageId: HappyMessagingMessageId;
+    } | null;
+}
+
 export interface HappyMessagingMessage {
     readonly id: HappyMessagingMessageId;
     readonly channelId: HappyMessagingChannelId;
@@ -242,6 +262,8 @@ export interface HappyMessagingMessage {
     readonly agent: HappyMessagingAgent | null;
     /** The message it answers, when it answers one. */
     readonly replyToId: HappyMessagingMessageId | null;
+    /** Where its words come from, when its author forwarded them; `null` once deleted. */
+    readonly forwardedFrom: HappyMessagingForwardedFrom | null;
     /** What it shows beside its words, in order: an agent's artifacts, Spaces, and cards. */
     readonly embeds: readonly HappyMessagingEmbed[];
     /** Its text summoned its writer's @happy agent; never on an agent's or a service message. */

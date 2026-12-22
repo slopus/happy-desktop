@@ -714,6 +714,8 @@ export default translation<"pl", typeof en>()({
         }),
     },
     entryView: {
+        reply: "Odpowiedz",
+        forward: "Przekaż dalej",
         newerMessages: "Nowsze wiadomości",
         unreadMessages: "Nieprzeczytane wiadomości",
         unknownAuthor: "Nieznana osoba",

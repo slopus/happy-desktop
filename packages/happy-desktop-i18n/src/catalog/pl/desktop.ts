@@ -986,6 +986,9 @@ export default translation<"pl", typeof en>()({
         attachmentsMax: "Wiadomość może mieć najwyżej 10 załączników.",
         downloadsUnavailable: "Pobieranie plików nie jest tu dostępne.",
         fileNotReturned: "Serwer nie zwrócił pliku.",
+        replyDeleted: "Wiadomość, na którą odpowiadasz, została usunięta.",
+        forwardFailed: "Nie udało się przekazać ({names}): {reason}",
+        forwardDeleted: "Ta wiadomość została usunięta.",
         messageUnavailable:
             "Ta wiadomość jest niedostępna. Mogła zostać usunięta lub nie masz do niej dostępu.",
         browser: "Przeglądarka",

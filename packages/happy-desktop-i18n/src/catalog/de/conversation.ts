@@ -607,6 +607,8 @@ export default translation<"de", typeof en>()({
         }),
     },
     entryView: {
+        reply: "Antworten",
+        forward: "Weiterleiten",
         newerMessages: "Neuere Nachrichten",
         unreadMessages: "Ungelesene Nachrichten",
         unknownAuthor: "Unbekannt",

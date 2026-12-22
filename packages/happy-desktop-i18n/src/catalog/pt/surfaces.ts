@@ -243,6 +243,15 @@ export default translation<"pt", typeof en>()({
             show: "Mostrar",
             join: "Entrar",
         },
+        forward: {
+            title: "Encaminhar para…",
+            comment: "Adicionar uma mensagem",
+            search: "Buscar canais e pessoas",
+            none: "Ainda não há conversas para encaminhar.",
+            noMatch: "Nenhuma conversa corresponde a “{query}”.",
+            submit: "Encaminhar",
+            sent: "Mensagem encaminhada",
+        },
         picker: {
             search: "Buscar pessoas",
             noMatch: "Ninguém corresponde a “{query}”.",
@@ -1079,7 +1088,13 @@ export default translation<"pt", typeof en>()({
     channelReplies: {
         earlierMessage: "Mensagem anterior",
         deletedMessage: "Mensagem excluída",
-        attachment: "Anexo",
+        photo: "Foto",
+        video: "Vídeo",
+        replyingTo: "Respondendo a {name}",
+        cancelReply: "Cancelar resposta",
+        forwardedFrom: "Encaminhada de {name}",
+        forwardedFromChannel: "Encaminhada de {name} em #{channel}",
+        agentFor: "Happy (para {name})",
         card: "Cartão",
     },
 });

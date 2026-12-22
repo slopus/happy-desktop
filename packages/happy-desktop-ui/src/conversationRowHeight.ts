@@ -2191,8 +2191,9 @@ export function conversationRowHeight(
         entry.contextNote !== undefined &&
         /* A named run carries the note on its name's line (`.happy-message__peer-note`). */
         (people ? people.opens && !people.named : !grouped);
-    /* The message it answers takes a line over its words, on every row that answers one. */
+    /* The message it answers takes a card over its words, on every row that answers one. */
     const replyLined = entry.replyTo !== undefined && message.deleted !== true;
+    const forwardLined = entry.forwardedFrom !== undefined && message.deleted !== true;
     /* The column the row's pictures and files are laid out in. */
     const mediaWidth =
         width - (people?.lane ? PEOPLE_FACE_LANE : 0) - (agent ? 0 : agentOwnLane(context, own));
@@ -2222,6 +2223,7 @@ export function conversationRowHeight(
             : `people:${people.opens ? "o" : ""}${people.closes ? "c" : ""}${people.named ? "n" : ""}${people.lane ? "l" : ""}${people.leads ? "L" : ""}`,
         contextNoted ? "note" : "",
         replyLined ? "reply" : "",
+        forwardLined ? "forwarded" : "",
         linkPreviewSignature(context.linkPreview),
         message.reactions
             .map((reaction) => `${reaction.emoji ?? reaction.key}${String(reaction.count)}`)
@@ -2310,6 +2312,7 @@ export function conversationRowHeight(
                 videos;
         if (contextNoted) height += 21;
         if (replyLined) height += MESSAGE_REPLY_TO_HEIGHT;
+        if (forwardLined) height += MESSAGE_FORWARDED_HEIGHT;
         if (message.reactions.length > 0)
             height += messageReactionsHeight(
                 message.reactions.map((reaction) => reaction.count),
@@ -2320,8 +2323,11 @@ export function conversationRowHeight(
     });
 }
 
-/** `.happy-message__reply-to`: its 16px line and the 5px under it, as the context note's. */
-const MESSAGE_REPLY_TO_HEIGHT = 21;
+/** `.happy-message__reply-to`: its 44px card and the 4px under it. */
+const MESSAGE_REPLY_TO_HEIGHT = 48;
+
+/** `.happy-message__forwarded`: its 16px line and the 5px under it, as the context note's. */
+const MESSAGE_FORWARDED_HEIGHT = 21;
 
 /** `.happy-message__reactions`: its top margin, and the gap between chips and between lines. */
 const REACTIONS_MARGIN_TOP = 6;

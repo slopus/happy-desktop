@@ -5,6 +5,7 @@ import {
     type ConversationAttachment,
     type ConversationAuthor,
     type ConversationGenUiImage,
+    type ConversationMessageForwardedFrom,
     type ConversationMessageReplyTo,
     type ConversationCallEntry,
     type ConversationCallOutcome,
@@ -17,6 +18,7 @@ import {
     type ConversationMessageAction,
     type ConversationReaction,
     type HappyMessagingAgent,
+    type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingEmbed,
     type HappyMessagingFile,
@@ -32,6 +34,11 @@ const MESSAGE_ACTIONS = ["markUnread"] as const satisfies readonly ConversationM
 const OWN_ACTIONS = [
     "markUnread",
     "edit",
+    "delete",
+] as const satisfies readonly ConversationMessageAction[];
+/* A forwarded message holds someone else's words, so nobody edits it. */
+const OWN_FORWARDED_ACTIONS = [
+    "markUnread",
     "delete",
 ] as const satisfies readonly ConversationMessageAction[];
 /* An agent's message is not edited by hand; the reader's own agent's opens its conversation. */
@@ -159,7 +166,14 @@ type ChannelTranscript = Pick<
     HappyMessagingChannelSnapshot,
     "channelId" | "messages" | "sending" | "viewerId" | "people" | "unreadFromSeq"
 > &
-    Partial<Pick<HappyMessagingChannelSnapshot, "membership" | "reactions">> & {
+    Partial<Pick<HappyMessagingChannelSnapshot, "membership" | "reactions" | "referenced">> & {
+        /** The channel's held messages, where `messages` leaves them out: a reply may answer one. */
+        readonly held?: readonly HappyMessagingMessage[];
+        /** Messages may be answered, or forwarded, from their menu. */
+        readonly replyOffered?: boolean;
+        readonly forwardOffered?: boolean;
+        /** The names of the channels the reader knows, for where a message was forwarded from. */
+        readonly channelNames?: ReadonlyMap<HappyMessagingChannelId, string>;
         /**
          * The channel's calls, the oldest first, each set among the messages
          * by when it started. Those before the oldest message held wait until
@@ -186,37 +200,95 @@ function agentAuthorOf(agent: HappyMessagingAgent): ConversationAuthor {
 /** How long the words of a message that is answered may run on its line before it is cut. */
 const REPLY_EXCERPT_LIMIT = 160;
 
-/** The line over a message that answers another: who wrote it and how it begins. */
+/**
+ * How a message begins, on one line, where another names it: its words, or
+ * what it shows when it has none.
+ */
+export function messagingMessageExcerpt(
+    message: HappyMessagingMessage,
+    references?: MessageReferences,
+): string {
+    const words = t().surfaces.channelReplies;
+    if (message.status === "deleted") return words.deletedMessage;
+    const text = messageReferencesPlainText(message.text, references)
+        .replace(/\s+/gu, " ")
+        .trim()
+        .slice(0, REPLY_EXCERPT_LIMIT);
+    if (text !== "") return text;
+    const file = message.attachments[0];
+    if (file !== undefined)
+        return file.kind === "photo"
+            ? words.photo
+            : file.kind === "video"
+              ? words.video
+              : file.name;
+    return message.embeds.length > 0 ? words.card : "";
+}
+
+/** A message's first photo or recording, small, where another names it. */
+export function messagingMessageThumbnail(
+    message: HappyMessagingMessage,
+    source?: HappyMessagingMediaSource,
+): ConversationMessageReplyTo["thumbnail"] {
+    for (const file of message.attachments) {
+        if (file.kind === "document") continue;
+        const { url, thumbhash } =
+            file.kind === "photo"
+                ? {
+                      url: source?.(file.digest, file.photo.preview ? "preview" : undefined),
+                      thumbhash: file.photo.preview?.thumbhash ?? file.photo.thumbhash,
+                  }
+                : {
+                      url: file.video.poster ? source?.(file.digest, "poster") : undefined,
+                      thumbhash: file.video.poster?.thumbhash,
+                  };
+        return { ...(url ? { url } : {}), ...(thumbhash ? { thumbhash } : {}) };
+    }
+    return undefined;
+}
+
+/** The quote over a message that answers another: who wrote it and how it begins. */
 function replyToOf(
     replyToId: HappyMessagingMessage["replyToId"],
     replied: HappyMessagingMessage | undefined,
     snapshot: ChannelTranscript,
+    source: HappyMessagingMediaSource | undefined,
 ): ConversationMessageReplyTo | undefined {
     if (replyToId === null) return undefined;
     if (replied === undefined)
-        // Older than the history held: it is still there to be taken to.
+        // An older server does not say: it is still there to be taken to.
         return {
             messageId: replyToId,
             authorName: t().surfaces.channelReplies.earlierMessage,
             excerpt: "",
         };
-    const words =
-        replied.status === "deleted"
-            ? t().surfaces.channelReplies.deletedMessage
-            : messageReferencesPlainText(replied.text, snapshot.references)
-                  .replace(/\s+/gu, " ")
-                  .trim()
-                  .slice(0, REPLY_EXCERPT_LIMIT);
+    const thumbnail = messagingMessageThumbnail(replied, source);
     return {
         messageId: replied.id,
         authorName: happyMessagingAuthorName(replied, snapshot.people),
-        excerpt:
-            words ||
-            (replied.attachments.length > 0
-                ? t().surfaces.channelReplies.attachment
-                : replied.embeds.length > 0
-                  ? t().surfaces.channelReplies.card
-                  : ""),
+        excerpt: messagingMessageExcerpt(replied, snapshot.references),
+        ...(thumbnail ? { thumbnail } : {}),
+        ...(replied.status === "deleted" ? { deleted: true } : {}),
+    };
+}
+
+/** The line over a forwarded message: who first wrote it, and in which channel where that is known. */
+function forwardedFromOf(
+    from: NonNullable<HappyMessagingMessage["forwardedFrom"]>,
+    channel: string | undefined,
+    snapshot: ChannelTranscript,
+): ConversationMessageForwardedFrom {
+    const words = t().surfaces.channelReplies;
+    const person =
+        snapshot.people.get(from.agent?.ownerUserId ?? from.authorUserId)?.name ??
+        t().surfaces.messaging.someone;
+    const name = from.agent === null ? person : words.agentFor({ name: person });
+    return {
+        text:
+            channel === undefined
+                ? words.forwardedFrom({ name })
+                : words.forwardedFromChannel({ name, channel }),
+        ...(from.origin ? { origin: from.origin } : {}),
     };
 }
 
@@ -229,6 +301,7 @@ function replyToOf(
 function embedEntries(
     message: HappyMessagingMessage,
     source: HappyMessagingMediaSource | undefined,
+    own: boolean,
 ): readonly ConversationEntry[] {
     return message.embeds.map(
         (embed, index): ConversationEntry => ({
@@ -237,6 +310,7 @@ function embedEntries(
             sequence: String(message.seq),
             occurredAt: message.createdAt,
             shownAlone: true,
+            ...(own ? { own: true } : {}),
             activity: {
                 kind: "tool",
                 tool: {
@@ -425,6 +499,10 @@ const projected = new WeakMap<
         readonly source: HappyMessagingMediaSource | undefined;
         /** The message it answers, as held when it was made, and how its links read. */
         readonly replied: HappyMessagingMessage | undefined;
+        /** What its menu offers, and what the channel it was forwarded from is called. */
+        readonly replyOffered: boolean;
+        readonly forwardOffered: boolean;
+        readonly originName: string | undefined;
         readonly references: MessageReferences | undefined;
         /** What it posted besides, each a row after it. */
         readonly embeds: readonly ConversationEntry[];
@@ -497,8 +575,16 @@ export function messagingConversationEntries(
     };
     let divided = false;
     const admin = snapshot.membership?.role === "admin";
-    /* The messages held, by ID, for the lines naming what a message answers. */
-    const byId = new Map(snapshot.messages.map((message) => [message.id, message]));
+    /* The messages held, by ID, for the quotes of what a message answers. */
+    const byId = new Map(
+        (snapshot.held ?? snapshot.messages).map((message) => [message.id, message]),
+    );
+    const repliedOf = (replyToId: HappyMessagingMessage["replyToId"]) =>
+        replyToId === null
+            ? undefined
+            : (byId.get(replyToId) ?? snapshot.referenced?.get(replyToId));
+    const replyOffered = snapshot.replyOffered === true;
+    const forwardOffered = snapshot.forwardOffered === true;
     const calls = snapshot.calls ?? [];
     let callAt = 0;
     const first = snapshot.messages[0];
@@ -553,7 +639,9 @@ export function messagingConversationEntries(
         // A message, its reactions, and the people and media it names unchanged
         // keep the entry they made, so a change to one row leaves every other.
         const shown = deleted ? undefined : snapshot.reactions?.get(message.id);
-        const replied = message.replyToId === null ? undefined : byId.get(message.replyToId);
+        const replied = repliedOf(message.replyToId);
+        const origin = message.forwardedFrom?.origin;
+        const originName = origin ? snapshot.channelNames?.get(origin.channelId) : undefined;
         const held = projected.get(message);
         if (
             held !== undefined &&
@@ -562,13 +650,18 @@ export function messagingConversationEntries(
             held.viewerId === snapshot.viewerId &&
             held.source === source &&
             held.replied === replied &&
+            held.replyOffered === replyOffered &&
+            held.forwardOffered === forwardOffered &&
+            held.originName === originName &&
             held.references === snapshot.references
         ) {
             entries.push(held.entry, ...held.embeds);
             continue;
         }
         const agent = message.agent;
-        const replyTo = deleted ? undefined : replyToOf(message.replyToId, replied, snapshot);
+        const replyTo = deleted
+            ? undefined
+            : replyToOf(message.replyToId, replied, snapshot, source);
         const entry: ConversationEntry = {
             kind: "message",
             source: "server",
@@ -576,14 +669,19 @@ export function messagingConversationEntries(
             ...(deleted
                 ? {}
                 : {
-                      actions:
-                          agent !== null
+                      actions: [
+                          ...(replyOffered ? (["reply"] as const) : []),
+                          ...(forwardOffered ? (["forward"] as const) : []),
+                          ...(agent !== null
                               ? agent.ownerUserId === snapshot.viewerId
                                   ? OWN_AGENT_ACTIONS
                                   : MESSAGE_ACTIONS
                               : own
-                                ? OWN_ACTIONS
-                                : MESSAGE_ACTIONS,
+                                ? message.forwardedFrom === null
+                                    ? OWN_ACTIONS
+                                    : OWN_FORWARDED_ACTIONS
+                                : MESSAGE_ACTIONS),
+                      ],
                   }),
             // Whose agent it is, under its name: every member's is "Happy".
             ...(agent === null
@@ -592,6 +690,9 @@ export function messagingConversationEntries(
                       contextNote: `for ${snapshot.people.get(agent.ownerUserId)?.name ?? "someone"}`,
                   }),
             ...(replyTo === undefined ? {} : { replyTo }),
+            ...(message.forwardedFrom === null
+                ? {}
+                : { forwardedFrom: forwardedFromOf(message.forwardedFrom, originName, snapshot) }),
             message: {
                 id: message.id,
                 chatId: snapshot.channelId,
@@ -617,7 +718,7 @@ export function messagingConversationEntries(
                       : {}),
             },
         };
-        const embeds = embedEntries(message, source);
+        const embeds = embedEntries(message, source, own);
         projected.set(message, {
             entry,
             reactions: shown,
@@ -625,6 +726,9 @@ export function messagingConversationEntries(
             viewerId: snapshot.viewerId,
             source,
             replied,
+            replyOffered,
+            forwardOffered,
+            originName,
             references: snapshot.references,
             embeds,
         });
@@ -634,10 +738,17 @@ export function messagingConversationEntries(
     const viewer = snapshot.viewerId === undefined ? undefined : author(snapshot.viewerId);
     for (const message of snapshot.sending) {
         dayDivide(message.createdAt, message.id);
+        const replyTo = replyToOf(
+            message.replyToId,
+            repliedOf(message.replyToId),
+            snapshot,
+            source,
+        );
         entries.push({
             kind: "message",
             source: "local",
             delivery: "sending",
+            ...(replyTo === undefined ? {} : { replyTo }),
             message: {
                 id: message.id,
                 chatId: snapshot.channelId,

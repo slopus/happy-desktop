@@ -244,6 +244,15 @@ export default translation<"it", typeof en>()({
             show: "Mostra",
             join: "Unisciti",
         },
+        forward: {
+            title: "Inoltra a…",
+            comment: "Aggiungi un messaggio",
+            search: "Cerca canali e persone",
+            none: "Ancora nessuna chat a cui inoltrare.",
+            noMatch: "Nessuna chat corrisponde a “{query}”.",
+            submit: "Inoltra",
+            sent: "Messaggio inoltrato",
+        },
         picker: {
             search: "Cerca persone",
             noMatch: "Nessuno corrisponde a “{query}”.",
@@ -1079,7 +1088,13 @@ export default translation<"it", typeof en>()({
     channelReplies: {
         earlierMessage: "Messaggio precedente",
         deletedMessage: "Messaggio eliminato",
-        attachment: "Allegato",
+        photo: "Foto",
+        video: "Video",
+        replyingTo: "Risposta a {name}",
+        cancelReply: "Annulla risposta",
+        forwardedFrom: "Inoltrato da {name}",
+        forwardedFromChannel: "Inoltrato da {name} in #{channel}",
+        agentFor: "Happy (per {name})",
         card: "Scheda",
     },
 });

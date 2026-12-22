@@ -245,6 +245,15 @@ export default translation<"fr", typeof en>()({
             show: "Afficher",
             join: "Rejoindre",
         },
+        forward: {
+            title: "Transférer à…",
+            comment: "Ajouter un message",
+            search: "Rechercher des canaux et des personnes",
+            none: "Aucune conversation vers laquelle transférer pour le moment.",
+            noMatch: "Aucune conversation ne correspond à «\u00a0{query}\u00a0».",
+            submit: "Transférer",
+            sent: "Message transféré",
+        },
         picker: {
             search: "Rechercher des personnes",
             noMatch: "Personne ne correspond à «\u00a0{query}\u00a0».",
@@ -1093,7 +1102,13 @@ export default translation<"fr", typeof en>()({
     channelReplies: {
         earlierMessage: "Message précédent",
         deletedMessage: "Message supprimé",
-        attachment: "Pièce jointe",
+        photo: "Photo",
+        video: "Vidéo",
+        replyingTo: "Réponse à {name}",
+        cancelReply: "Annuler la réponse",
+        forwardedFrom: "Transféré de {name}",
+        forwardedFromChannel: "Transféré de {name} dans #{channel}",
+        agentFor: "Happy (pour {name})",
         card: "Carte",
     },
 });

@@ -245,6 +245,15 @@ export default translation<"es", typeof en>()({
             show: "Mostrar",
             join: "Unirse",
         },
+        forward: {
+            title: "Reenviar a…",
+            comment: "Añadir un mensaje",
+            search: "Buscar canales y personas",
+            none: "Aún no hay chats a los que reenviar.",
+            noMatch: "Ningún chat coincide con “{query}”.",
+            submit: "Reenviar",
+            sent: "Mensaje reenviado",
+        },
         picker: {
             search: "Buscar personas",
             noMatch: "Nadie coincide con “{query}”.",
@@ -1082,7 +1091,13 @@ export default translation<"es", typeof en>()({
     channelReplies: {
         earlierMessage: "Mensaje anterior",
         deletedMessage: "Mensaje eliminado",
-        attachment: "Archivo adjunto",
+        photo: "Foto",
+        video: "Vídeo",
+        replyingTo: "Respondiendo a {name}",
+        cancelReply: "Cancelar respuesta",
+        forwardedFrom: "Reenviado de {name}",
+        forwardedFromChannel: "Reenviado de {name} en #{channel}",
+        agentFor: "Happy (para {name})",
         card: "Tarjeta",
     },
 });

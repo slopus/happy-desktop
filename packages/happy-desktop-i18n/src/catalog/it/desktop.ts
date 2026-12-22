@@ -1008,6 +1008,9 @@ export default translation<"it", typeof en>()({
         attachmentsMax: "Un messaggio può avere fino a 10 allegati.",
         downloadsUnavailable: "I download di file non sono disponibili qui.",
         fileNotReturned: "Il server non ha restituito il file.",
+        replyDeleted: "Il messaggio a cui stai rispondendo è stato eliminato.",
+        forwardFailed: "Impossibile inoltrare a {names}: {reason}",
+        forwardDeleted: "Quel messaggio è stato eliminato.",
         messageUnavailable:
             "Questo messaggio non è disponibile. Potrebbe essere stato eliminato o potresti non avervi accesso.",
         browser: "Browser",

@@ -683,6 +683,8 @@ export default translation<"fr", typeof en>()({
         }),
     },
     entryView: {
+        reply: "Répondre",
+        forward: "Transférer",
         newerMessages: "Messages plus récents",
         unreadMessages: "Messages non lus",
         unknownAuthor: "Anonyme",

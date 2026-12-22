@@ -594,6 +594,8 @@ export default translation<"ja", typeof en>()({
         }),
     },
     entryView: {
+        reply: "返信",
+        forward: "転送",
         newerMessages: "新しいメッセージ",
         unreadMessages: "未読メッセージ",
         unknownAuthor: "不明",

@@ -1031,6 +1031,9 @@ export default translation<"fr", typeof en>()({
         attachmentsMax: "Un message peut contenir jusqu’à 10 pièces jointes.",
         downloadsUnavailable: "Le téléchargement de fichiers n’est pas disponible ici.",
         fileNotReturned: "Le serveur n’a pas renvoyé le fichier.",
+        replyDeleted: "Le message auquel vous répondez a été supprimé.",
+        forwardFailed: "Impossible de transférer à {names}\u00a0: {reason}",
+        forwardDeleted: "Ce message a été supprimé.",
         messageUnavailable:
             "Ce message n’est pas disponible. Il a peut-être été supprimé, ou vous n’y avez peut-être pas accès.",
         browser: "Navigateur",

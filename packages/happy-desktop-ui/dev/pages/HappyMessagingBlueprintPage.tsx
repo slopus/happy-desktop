@@ -15,6 +15,7 @@ import {
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
     type HappyMessagingFileDigest,
+    type HappyMessagingForwardedFrom,
     type HappyMessagingMessage,
     type HappyMessagingMessageId,
     type HappyMessagingPerson,
@@ -46,6 +47,8 @@ import {
     HappyMessagingBrowseDialog,
     HappyMessagingChannelCreateDialog,
     HappyMessagingDmCreateDialog,
+    HappyMessagingForwardDialog,
+    type HappyMessagingForwardChat,
 } from "../../src/pages/messaging/HappyMessagingDialogs";
 import {
     HappyAgentUserProfilePage,
@@ -99,6 +102,7 @@ type FixtureMessage = {
     readonly service?: HappyMessagingService;
     readonly agent?: HappyMessagingAgent;
     readonly replyToId?: HappyMessagingMessageId;
+    readonly forwardedFrom?: HappyMessagingForwardedFrom;
     readonly embeds?: readonly HappyMessagingEmbed[];
     readonly summonsHappy?: boolean;
     readonly text: string;
@@ -120,6 +124,7 @@ function messagesOf(list: readonly FixtureMessage[]): HappyMessagingChannelSnaps
             service: message.service ?? null,
             agent: message.agent ?? null,
             replyToId: message.replyToId ?? null,
+            forwardedFrom: message.forwardedFrom ?? null,
             embeds: message.deleted ? [] : [...(message.embeds ?? [])],
             summonsHappy: message.summonsHappy ?? false,
             text: message.deleted ? "" : message.text,
@@ -551,6 +556,7 @@ function ChannelMediaStable() {
         text: "",
         mentions: [],
         mentionsChannel: false,
+        replyToId: null,
         attachments: [stableOwn],
         createdAt: time + 30 * 60_000,
     };
@@ -763,6 +769,116 @@ const agentInlinePages: ConversationInlinePages = {
     pageOpen: noop,
 };
 
+/* ---- Replies and forwards --------------------------------------------- */
+/* One reply to each kind of message: held above it, older than what is held
+   and known only through the lookup, deleted, a photo, a file, and one an
+   older server does not say. */
+const answered = (id: string) => id as HappyMessagingMessageId;
+const replyReferenced = new Map(
+    messagesOf([
+        {
+            authorUserId: "u-noor",
+            text: "Before we lock the sidebar: should hidden direct messages come back on their own when someone writes, or wait to be shown again?",
+        },
+        { authorUserId: "u-jamie", text: "", attachments: [fixturePhotoTwo] },
+    ]).map((message, index) => {
+        const id = answered(`older-${String(index)}`);
+        return [id, { ...message, id, seq: -10 + index }] as const;
+    }),
+);
+const replyMessages = messagesOf([
+    { authorUserId: "u-jamie", text: "The sidebar rows are in. Notes are on the board." },
+    { authorUserId: "u-remy", text: "The trail from this morning.", attachments: [fixturePhoto] },
+    { authorUserId: "u-remy", text: "", deleted: true },
+    {
+        authorUserId: "u-ada",
+        text: "Reading them now, thank you.",
+        replyToId: answered("design-message-0"),
+    },
+    {
+        authorUserId: "u-jamie",
+        text: "On their own, I think. That is what people expect.",
+        replyToId: answered("older-0"),
+    },
+    {
+        authorUserId: "u-noor",
+        text: "What a view.",
+        replyToId: answered("design-message-1"),
+    },
+    { authorUserId: "u-ada", text: "This one too.", replyToId: answered("older-1") },
+    {
+        authorUserId: "u-remy",
+        text: "Never mind that one.",
+        replyToId: answered("design-message-2"),
+    },
+    { authorUserId: "u-ada", text: "Agreed.", replyToId: answered("gone") },
+]);
+const replyChannel: HappyMessagingChannelSnapshot = {
+    ...read,
+    channel: { ...channel, lastSeq: replyMessages.length },
+    messages: replyMessages,
+    referenced: replyReferenced,
+};
+const forwardMessages = messagesOf([
+    {
+        authorUserId: "u-jamie",
+        text: "The release notes are up. Please read them before Friday.",
+        forwardedFrom: {
+            authorUserId: "u-noor",
+            agent: null,
+            createdAt: time - 3_600_000,
+            origin: {
+                channelId: "engineering" as HappyMessagingChannelId,
+                messageId: answered("engineering-1"),
+            },
+        },
+    },
+    { authorUserId: "u-ada", text: "For the design folks too:" },
+    {
+        authorUserId: "u-ada",
+        text: "",
+        attachments: [fixturePhoto],
+        forwardedFrom: { authorUserId: "u-remy", agent: null, createdAt: time, origin: null },
+    },
+    {
+        authorUserId: "u-remy",
+        text: "Three things are still open on the sidebar review.",
+        forwardedFrom: { authorUserId: "u-ada", agent: adaAgent, createdAt: time, origin: null },
+        embeds: [
+            {
+                type: "artifact",
+                artifactId: agentArtifactId,
+                version: null,
+                title: "Sidebar review",
+                artifactType: "markdown",
+            },
+        ],
+    },
+    {
+        authorUserId: "u-ada",
+        text: "And mine, passed on.",
+        forwardedFrom: { authorUserId: "u-ada", agent: adaAgent, createdAt: time, origin: null },
+        embeds: [
+            {
+                type: "artifact",
+                artifactId: agentArtifactId,
+                version: null,
+                title: "Sidebar review",
+                artifactType: "markdown",
+            },
+        ],
+    },
+]);
+const forwardChannelNames = new Map([["engineering" as HappyMessagingChannelId, "engineering"]]);
+const forwardChats: readonly HappyMessagingForwardChat[] = [
+    { id: "engineering" as HappyMessagingChannelId, title: "engineering", kind: "channel" },
+    { id: "dm-jamie" as HappyMessagingChannelId, title: "Jamie Flores", kind: "dm" },
+    { id: "founders" as HappyMessagingChannelId, title: "founders", kind: "private" },
+    { id: "dm-group" as HappyMessagingChannelId, title: "Remy Chen, Noor Haddad", kind: "dm" },
+    { id: "design" as HappyMessagingChannelId, title: "design", kind: "channel" },
+    { id: "random" as HappyMessagingChannelId, title: "random", kind: "channel" },
+];
+
 /** A channel in its pane; it posts what is typed, so sending can be tried. */
 function Channel(props: {
     channel: HappyMessagingChannelSnapshot;
@@ -771,10 +887,18 @@ function Channel(props: {
     calls?: HappyMessagingChannelCalls;
     inlinePages?: ConversationInlinePages;
     typing?: string;
+    /** The message the draft answers as the channel opens. */
+    replyingTo?: HappyMessagingMessageId;
 }) {
     const [draft, setDraft] = useState("");
+    const [replyingToId, setReplyingTo] = useState(props.replyingTo);
     const [sent, setSent] = useState<HappyMessagingChannelSnapshot["sending"]>([]);
-    const shown = { ...props.channel, draft, sending: [...props.channel.sending, ...sent] };
+    const shown = {
+        ...props.channel,
+        draft,
+        sending: [...props.channel.sending, ...sent],
+        ...(replyingToId === undefined ? {} : { replyingToId }),
+    };
     return (
         <ChannelPane channel={shown}>
             <HappyMessagingChannelPage
@@ -782,10 +906,16 @@ function Channel(props: {
                 attachmentMediaSource={props.source ?? ((digest) => fixturePictures.get(digest))}
                 channel={shown}
                 onDraftChange={setDraft}
+                onMessageReplyStart={setReplyingTo}
+                onMessageReplyCancel={() => setReplyingTo(undefined)}
+                onMessageForward={noop}
+                onForwardedFromOpen={noop}
+                onMessageReveal={noop}
+                channelNames={forwardChannelNames}
                 {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
                 {...(props.calls ? { calls: props.calls } : {})}
                 {...(props.inlinePages
-                    ? { inlinePages: props.inlinePages, onAgentOpen: noop, onMessageReveal: noop }
+                    ? { inlinePages: props.inlinePages, onAgentOpen: noop }
                     : {})}
                 {...(props.typing === undefined ? {} : { typing: props.typing })}
                 onImageCopy={async () => undefined}
@@ -800,8 +930,10 @@ function Channel(props: {
                             mentions: [],
                             mentionsChannel: false,
                             attachments: [],
+                            replyToId: replyingToId ?? null,
                         },
                     ]);
+                    setReplyingTo(undefined);
                     setDraft("");
                 }}
             />
@@ -1569,6 +1701,77 @@ export function HappyMessagingBlueprintPage() {
                     source={(digest) => fixturePictures.get(digest)}
                 />
             </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A reply carries what it answers over its words, at one height whatever that is: a message held here, one older than the history read, a photo, a deleted one, which opens nothing, and one an older server does not name. Reply in a message's menu puts the same quote over the composer; Escape or its cross puts it away."
+                label="Replies"
+                number="01d"
+                screen="channel-replies"
+                window={{ width: 1080, height: 1080 }}
+            >
+                <Channel channel={replyChannel} replyingTo={answered("older-0")} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Answering a photo with no words: its picture and what it is."
+                label="Replying to a photo"
+                number="01e"
+                screen="channel-reply-photo"
+                window={{ width: 760, height: 420 }}
+            >
+                <Channel
+                    channel={{ ...replyChannel, messages: replyMessages.slice(0, 2) }}
+                    replyingTo={answered("older-1")}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A forwarded message says whose words it holds, and the channel they were written in where that is public and known here. An agent's name the member it acts for."
+                label="Forwarded messages"
+                number="01f"
+                screen="channel-forwarded"
+                window={{ width: 1080, height: 1200 }}
+            >
+                <Channel
+                    channel={{ ...read, messages: forwardMessages }}
+                    inlinePages={agentInlinePages}
+                />
+            </FullScreenSpecimen>
+            {(["picking", "failed", "sent"] as const).map((state, index) => (
+                <FullScreenSpecimen
+                    detail={
+                        state === "picking"
+                            ? "Any number of chats, with a message to go first."
+                            : state === "failed"
+                              ? "Chats that have it stay ticked; those it did not reach are named, to send again."
+                              : "Said for a moment, then the dialog closes itself."
+                    }
+                    key={state}
+                    label={`Forward to a chat, ${state}`}
+                    number={`01${["g", "h", "i"][index]!}`}
+                    screen={`forward-${state}`}
+                    window={windowSize}
+                >
+                    <DialogWindow>
+                        <HappyMessagingForwardDialog
+                            chats={forwardChats}
+                            commentHeld={state !== "picking"}
+                            {...(state === "failed"
+                                ? {
+                                      error: "Couldn’t forward to #founders: You don't have permission to do that here.",
+                                  }
+                                : {})}
+                            onClose={noop}
+                            onSubmit={noop}
+                            sent={
+                                state === "picking"
+                                    ? []
+                                    : state === "failed"
+                                      ? [forwardChats[0]!.id]
+                                      : [forwardChats[0]!.id, forwardChats[1]!.id]
+                            }
+                            status={state === "sent" ? "sent" : "picking"}
+                        />
+                    </DialogWindow>
+                </FullScreenSpecimen>
+            ))}
             <FullScreenSpecimen
                 detail="Typing `@` offers Happy first, as the reader's own agent; choosing it writes `@happy`."
                 label="Summoning Happy"

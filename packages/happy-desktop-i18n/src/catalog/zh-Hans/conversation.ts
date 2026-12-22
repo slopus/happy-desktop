@@ -592,6 +592,8 @@ export default translation<"zh-Hans", typeof en>()({
         }),
     },
     entryView: {
+        reply: "回复",
+        forward: "转发",
         newerMessages: "较新的消息",
         unreadMessages: "未读消息",
         unknownAuthor: "未知",

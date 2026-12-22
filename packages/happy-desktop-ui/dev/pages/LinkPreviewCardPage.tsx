@@ -277,6 +277,7 @@ function channelSnapshotOf(list: readonly (readonly [string, string])[]) {
                 service: null,
                 agent: null,
                 replyToId: null,
+                forwardedFrom: null,
                 embeds: [],
                 summonsHappy: false,
                 text,
