@@ -652,6 +652,17 @@ function wordsRank(text: string, words: readonly string[]): number | undefined {
     return worst;
 }
 
+/** How well one name answers a query, whole or word by word in any order; lower is better. */
+export function commandPaletteTextRank(text: string, query: string): number | undefined {
+    return (
+        textRank(text, query) ??
+        wordsRank(
+            text,
+            query.split(/\s+/u).filter((word) => word.length > 0),
+        )
+    );
+}
+
 /**
  * A row's rank over its title and its supporting text. Anything that is not the
  * title is demoted below every title match, so a chat whose name contains the
@@ -665,7 +676,7 @@ function rowRank(
     ...secondary: (string | undefined)[]
 ): number | undefined {
     const words = query.split(/\s+/u).filter((word) => word.length > 0);
-    const primary = textRank(title, query) ?? wordsRank(title, words);
+    const primary = commandPaletteTextRank(title, query);
     if (primary === 0) return 0;
     let best = primary;
     const demote = (rank: number | undefined) => {

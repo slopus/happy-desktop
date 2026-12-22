@@ -12,6 +12,7 @@ import {
     type HappyMessagingChannelStore,
     type HappyMessagingFile,
     type HappyMessagingFileDigest,
+    type HappyMessagingMessage,
     type HappyMessagingSettingsView,
     type HappyMessagingSideStore,
     type HappyMessagingSideTabId,
@@ -49,6 +50,7 @@ import {
     messagingRowId,
     messagingSections,
 } from "./views/HappyMessagingView";
+import { HappyMessagingForwardSurface, messagingSidebarChats } from "./views/HappyMessagingForward";
 import { AppHappyCallButton, AppHappyCallStatus, AppHappyCallVoice } from "./calls/AppHappyCalls";
 import { callMediaOpenCreate, type CallMicrophoneAccess } from "./calls/callMedia";
 import { callRecordingPlayerOpen } from "./calls/callRecordingPlayer";
@@ -7568,7 +7570,26 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
                     {...(active?.session?.channelRepliesSupported?.() ? { replies: true } : {})}
                     {...(active?.session?.channelForwardsSupported?.()
-                        ? { onMessageForward: messagingStore.messageForwardOpen }
+                        ? {
+                              onMessageForward: (message: HappyMessagingMessage) =>
+                                  messagingStore.messageForwardOpen(
+                                      message,
+                                      sidebarLayoutShown
+                                          ? messagingSidebarChats(sidebarLayoutShown.sections)
+                                          : undefined,
+                                  ),
+                          }
+                        : {})}
+                    {...(active?.session?.messagingMedia
+                        ? {
+                              forwardedMediaSource:
+                                  (channelId: HappyMessagingChannelId) =>
+                                  (
+                                      digest: HappyMessagingFileDigest,
+                                      variant?: "preview" | "poster",
+                                  ) =>
+                                      active.session?.messagingMedia?.(channelId, digest, variant),
+                          }
                         : {})}
                     channelNames={messagingChannelNames(messaging)}
                     onForwardedFromOpen={(channelId, messageId) => {
@@ -9073,6 +9094,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                     store={messagingStore}
                                                                     snapshot={messaging}
                                                                     onOpen={messagingChannelOpen}
+                                                                />
+                                                            ) : null}
+                                                            {active &&
+                                                            messaging.dialog?.kind === "forward" ? (
+                                                                <HappyMessagingForwardSurface
+                                                                    dialog={messaging.dialog}
+                                                                    onChoose={(id, forwarding) => {
+                                                                        active.session
+                                                                            ?.messagingChannel?.(id)
+                                                                            ?.messageForwardStart(
+                                                                                forwarding,
+                                                                            );
+                                                                        messagingChannelOpen(id);
+                                                                    }}
+                                                                    snapshot={messaging}
+                                                                    store={messagingStore}
                                                                 />
                                                             ) : null}
                                                             {active &&

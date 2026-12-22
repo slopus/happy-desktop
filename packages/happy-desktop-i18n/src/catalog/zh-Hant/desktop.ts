@@ -908,7 +908,7 @@ export default translation<"zh-Hant", typeof en>()({
         downloadsUnavailable: "此處無法下載檔案。",
         fileNotReturned: "伺服器未傳回該檔案。",
         replyDeleted: "你要回覆的訊息已被刪除。",
-        forwardFailed: "無法轉寄到 {names}：{reason}",
+        forwardFailed: "無法轉寄該訊息：{reason}",
         forwardDeleted: "該訊息已被刪除。",
         messageUnavailable: "此訊息無法使用。它可能已被刪除，或你可能沒有存取權限。",
         browser: "瀏覽器",

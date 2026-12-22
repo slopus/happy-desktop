@@ -955,7 +955,7 @@ export default translation<"ko", typeof en>()({
         downloadsUnavailable: "여기에서는 파일을 다운로드할 수 없어요.",
         fileNotReturned: "서버가 파일을 반환하지 않았어요.",
         replyDeleted: "답장하려는 메시지가 삭제되었어요.",
-        forwardFailed: "{names}에 전달하지 못했어요: {reason}",
+        forwardFailed: "메시지를 전달하지 못했어요: {reason}",
         forwardDeleted: "메시지가 삭제되었어요.",
         messageUnavailable: "이 메시지를 볼 수 없어요. 삭제되었거나 접근 권한이 없을 수 있어요.",
         browser: "브라우저",

@@ -204,7 +204,9 @@ export function messagingJoinedRead(
     const membership = messagingMembershipRead(joined?.membership);
     const read = messagingReadStateRead(joined?.read);
     if (channel === undefined || membership === undefined || read === undefined) return undefined;
-    return { channel, membership, read };
+    const lastMessage =
+        joined?.lastMessage === null ? null : messagingMessageRead(joined?.lastMessage);
+    return { channel, membership, read, ...(lastMessage === undefined ? {} : { lastMessage }) };
 }
 
 export function messagingMemberRead(value: unknown): HappyMessagingMember | undefined {

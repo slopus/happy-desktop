@@ -997,8 +997,8 @@ export default translation<"es", typeof en>()({
         downloadsUnavailable: "Las descargas de archivos no están disponibles aquí.",
         fileNotReturned: "El servidor no devolvió el archivo.",
         replyDeleted: "El mensaje al que respondes se eliminó.",
-        forwardFailed: "No se pudo reenviar a {names}: {reason}",
-        forwardDeleted: "Ese mensaje se eliminó.",
+        forwardFailed: "No se pudo reenviar el mensaje: {reason}",
+        forwardDeleted: "El mensaje se eliminó.",
         messageUnavailable:
             "Este mensaje no está disponible. Puede que se haya eliminado o que no tengas acceso a él.",
         browser: "Navegador",

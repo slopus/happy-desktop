@@ -982,8 +982,8 @@ export default translation<"ja", typeof en>()({
         downloadsUnavailable: "ここではファイルをダウンロードできません。",
         fileNotReturned: "サーバーからファイルが返されませんでした。",
         replyDeleted: "返信先のメッセージは削除されました。",
-        forwardFailed: "{names}に転送できませんでした：{reason}",
-        forwardDeleted: "そのメッセージは削除されました。",
+        forwardFailed: "メッセージを転送できませんでした：{reason}",
+        forwardDeleted: "メッセージは削除されました。",
         messageUnavailable:
             "このメッセージは利用できません。削除されたか、アクセス権がない可能性があります。",
         browser: "ブラウザー",

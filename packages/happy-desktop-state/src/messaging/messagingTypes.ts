@@ -150,6 +150,11 @@ export interface HappyMessagingJoinedChannel {
     readonly channel: HappyMessagingChannel;
     readonly membership: HappyMessagingMembership;
     readonly read: HappyMessagingReadState;
+    /**
+     * The channel's last message, deleted and service ones included, or `null`
+     * where nothing was written yet. Absent until the server's list says.
+     */
+    readonly lastMessage?: HappyMessagingMessage | null;
 }
 
 export type HappyMessagingFileDigest = `sha256:${string}`;
@@ -245,6 +250,13 @@ export interface HappyMessagingForwardedFrom {
         readonly channelId: HappyMessagingChannelId;
         readonly messageId: HappyMessagingMessageId;
     } | null;
+}
+
+/** A message on its way to another chat, and what its copy there will say it came from. */
+export interface HappyMessagingForwarding {
+    /** The message as it stands in `message.channelId`, whose files are read there. */
+    readonly message: HappyMessagingMessage;
+    readonly from: HappyMessagingForwardedFrom;
 }
 
 export interface HappyMessagingMessage {

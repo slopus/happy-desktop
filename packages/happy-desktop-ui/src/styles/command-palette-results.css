@@ -218,3 +218,74 @@
 .happy-command-palette-results__caps {
     flex: none;
 }
+
+/* ---- Two lines -------------------------------------------------------- */
+
+/* A chat list's rows: 52px, a 28px mark, then the title and its time over the
+   preview, 20px and 18px. The preview's line is there whether or not it is
+   known, so nothing moves when it is. The mark's lane and the 8px beside it end
+   on the column the field's words start on. */
+.happy-command-palette-results[data-lines="two"] .happy-command-palette-results__row {
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 12px 0 8px;
+}
+
+.happy-command-palette-results[data-lines="two"] .happy-command-palette-results__caption {
+    padding-left: 8px;
+}
+
+.happy-command-palette-results[data-lines="two"] .happy-command-palette-results__leading {
+    position: relative;
+    width: 28px;
+    height: 28px;
+}
+
+/* Two faces of a group in the one lane, the second over the first's corner. */
+.happy-command-palette-results__leading[data-faces] > .happy-command-palette-results__face {
+    position: absolute;
+}
+
+.happy-command-palette-results__face:first-child {
+    top: 0;
+    left: 0;
+}
+
+.happy-command-palette-results__face:nth-child(2) {
+    right: 0;
+    bottom: 0;
+}
+
+.happy-command-palette-results__lines {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-command-palette-results__line {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.happy-command-palette-results__line > .happy-command-palette-results__title {
+    flex: 1 1 auto;
+}
+
+.happy-command-palette-results__preview {
+    display: block;
+    height: 18px;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-command-palette-results__preview[data-tone="danger"] {
+    color: var(--text-destructive);
+}

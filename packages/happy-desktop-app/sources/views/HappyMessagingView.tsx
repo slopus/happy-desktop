@@ -28,6 +28,7 @@ import {
     type HappyMessagingFileDigest,
     type HappyMessagingJoinedChannel,
     type HappyMessagingNotifyLevel,
+    type HappyMessagingPerson,
     type HappyMessagingSettingsView,
     type HappyMessagingSideStore,
     type HappyMessagingSnapshot,
@@ -48,21 +49,29 @@ import {
     HappyMessagingChannelAbout,
     HappyMessagingChannelCreateDialog,
     HappyMessagingChannelPage,
+    type HappyMessagingChannelPageProps,
     HappyMessagingChannelSettingsDialog,
     HappyMessagingDmCreateDialog,
-    HappyMessagingForwardDialog,
-    type HappyMessagingForwardChat,
     TabbedPane,
     TaskLayout,
     type LinkOpenHandler,
     type LinkOpenPlacement,
     type MenuItem,
+    type SidebarItem,
     type SidebarSection,
     type TabItem,
     PersonOpenContext,
 } from "happy-desktop-ui";
 
-export const messagingRowId = (id: string) => `messaging:${id}`;
+const MESSAGING_ROW_PREFIX = "messaging:";
+export const messagingRowId = (id: string) => `${MESSAGING_ROW_PREFIX}${id}`;
+
+/** The channel or direct message a sidebar row stands for, if it is one. */
+export function messagingRowChannelId(rowId: string): HappyMessagingChannelId | undefined {
+    return rowId.startsWith(MESSAGING_ROW_PREFIX)
+        ? (rowId.slice(MESSAGING_ROW_PREFIX.length) as HappyMessagingChannelId)
+        : undefined;
+}
 
 /** The Direct messages heading's menu item that shows one hidden direct message again. */
 const MESSAGING_MENU_SHOW_PREFIX = "show:";
@@ -74,48 +83,70 @@ export function messagingSectionMenuShown(actionId: string): HappyMessagingChann
         : undefined;
 }
 
+function initialsOf(name: string): string {
+    return name
+        .split(/\s+/u)
+        .slice(0, 2)
+        .map((word) => word.charAt(0))
+        .join("");
+}
+
+/** The row a channel or direct message is drawn as, wherever the reader's chats are listed. */
+export function messagingChannelRow(
+    { channel, read }: HappyMessagingJoinedChannel,
+    snapshot: HappyMessagingSnapshot,
+): SidebarItem {
+    const dm = channel.kind === "dm";
+    const ids = channel.dmUserIds?.filter((id) => id !== snapshot.viewerId) ?? [];
+    const title = happyMessagingChannelTitle(channel, snapshot.people, snapshot.viewerId);
+    const face = ids.length === 1 && ids[0] ? snapshot.people.get(ids[0]) : undefined;
+    return {
+        id: messagingRowId(channel.id),
+        kind: "project",
+        label: dm ? title : (channel.name ?? ""),
+        ...(dm
+            ? face?.imageUrl
+                ? { imageUrl: face.imageUrl }
+                : ids.length > 1
+                  ? {
+                        contextAvatars: ids.slice(0, 3).map((id) => {
+                            const person = snapshot.people.get(id);
+                            return {
+                                id,
+                                label: person?.name ?? t().app.who.someone,
+                                placeholderSeed: id,
+                                ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
+                            };
+                        }),
+                    }
+                  : {
+                        initials: initialsOf(title),
+                    }
+            : channel.avatar
+              ? { imageUrl: channel.avatar.url }
+              : { icon: channel.visibility === "private" ? "lock" : "hash" }),
+        reorderable: false,
+        unread: happyMessagingUnread(read),
+        ...(read.unread > 0 ? { badge: read.unread, badgeTone: "unread" } : {}),
+    };
+}
+
+/** The row of someone the reader has no direct message with yet, as that message's would be. */
+export function messagingPersonRow(person: HappyMessagingPerson): SidebarItem {
+    return {
+        id: messagingRowId(person.id),
+        kind: "project",
+        label: person.name,
+        ...(person.imageUrl
+            ? { imageUrl: person.imageUrl }
+            : { initials: initialsOf(person.name) }),
+    };
+}
+
 export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSection[] {
     if (snapshot.status !== "ready") return [];
     const rows = (entries: readonly HappyMessagingJoinedChannel[]): SidebarSection["items"] =>
-        entries.map(({ channel, read }) => {
-            const dm = channel.kind === "dm";
-            const ids = channel.dmUserIds?.filter((id) => id !== snapshot.viewerId) ?? [];
-            const title = happyMessagingChannelTitle(channel, snapshot.people, snapshot.viewerId);
-            const face = ids.length === 1 && ids[0] ? snapshot.people.get(ids[0]) : undefined;
-            return {
-                id: messagingRowId(channel.id),
-                kind: "project",
-                label: dm ? title : (channel.name ?? ""),
-                ...(dm
-                    ? face?.imageUrl
-                        ? { imageUrl: face.imageUrl }
-                        : ids.length > 1
-                          ? {
-                                contextAvatars: ids.slice(0, 3).map((id) => {
-                                    const person = snapshot.people.get(id);
-                                    return {
-                                        id,
-                                        label: person?.name ?? t().app.who.someone,
-                                        placeholderSeed: id,
-                                        ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
-                                    };
-                                }),
-                            }
-                          : {
-                                initials: title
-                                    .split(/\s+/u)
-                                    .slice(0, 2)
-                                    .map((word) => word.charAt(0))
-                                    .join(""),
-                            }
-                    : channel.avatar
-                      ? { imageUrl: channel.avatar.url }
-                      : { icon: channel.visibility === "private" ? "lock" : "hash" }),
-                reorderable: false,
-                unread: happyMessagingUnread(read),
-                ...(read.unread > 0 ? { badge: read.unread, badgeTone: "unread" } : {}),
-            };
-        });
+        entries.map((entry) => messagingChannelRow(entry, snapshot));
     // Channels, hidden or not joined, are found through the window's search;
     // hidden direct messages from their heading, which offers them while there
     // are any.
@@ -310,39 +341,6 @@ export function messagingMenuSelect(
     }
 }
 
-/** The chats a message can be forwarded to: every one the reader is in, the latest first. */
-function messagingForwardChats(
-    snapshot: HappyMessagingSnapshot,
-): readonly HappyMessagingForwardChat[] {
-    const at = ({ channel }: HappyMessagingJoinedChannel) =>
-        channel.lastMessageAt ?? channel.createdAt;
-    return [...snapshot.channels, ...snapshot.dms, ...snapshot.hidden]
-        .sort((left, right) => at(right) - at(left))
-        .map(({ channel }) => {
-            const others = (channel.dmUserIds ?? []).filter((id) => id !== snapshot.viewerId);
-            const imageUrl =
-                channel.kind === "dm"
-                    ? others.length === 1
-                        ? snapshot.people.get(others[0]!)?.imageUrl
-                        : undefined
-                    : channel.avatar?.url;
-            return {
-                id: channel.id,
-                title:
-                    channel.kind === "dm"
-                        ? happyMessagingChannelTitle(channel, snapshot.people, snapshot.viewerId)
-                        : (channel.name ?? ""),
-                kind:
-                    channel.kind === "dm"
-                        ? "dm"
-                        : channel.visibility === "private"
-                          ? "private"
-                          : "channel",
-                ...(imageUrl === undefined ? {} : { imageUrl }),
-            };
-        });
-}
-
 /** What the channels the reader is in are called, for where a message was forwarded from. */
 export function messagingChannelNames(
     snapshot: HappyMessagingSnapshot,
@@ -361,7 +359,8 @@ export function HappyMessagingDialogs(props: {
 }) {
     const { dialog, people, viewerId } = props.snapshot;
     const { store } = props;
-    if (!dialog) return null;
+    // Forwarding has its own surface, which needs the sidebar around it.
+    if (!dialog || dialog.kind === "forward") return null;
     const error = dialog.error ? { error: dialog.error.message } : {};
     const candidates = [...people.values()].filter((person) => person.id !== viewerId);
     switch (dialog.kind) {
@@ -385,19 +384,6 @@ export function HappyMessagingDialogs(props: {
                     saving={dialog.saving}
                     onClose={store.dialogClose}
                     onSubmit={(ids) => void store.dmOpen(ids).then(props.onOpen, () => undefined)}
-                />
-            );
-        case "forward":
-            return (
-                <HappyMessagingForwardDialog
-                    {...error}
-                    chats={messagingForwardChats(props.snapshot)}
-                    commentHeld={dialog.commentHeld}
-                    key={dialog.message.id}
-                    onClose={store.dialogClose}
-                    onSubmit={store.messageForward}
-                    sent={dialog.sent}
-                    status={dialog.status}
                 />
             );
         case "browse":
@@ -592,6 +578,8 @@ export function HappyMessagingView(props: {
     replies?: boolean;
     /** Asks where to forward a message, on a server that forwards them. */
     onMessageForward?: (message: HappyMessagingMessage) => void;
+    /** Reads another chat's files, for a message being forwarded from there. */
+    forwardedMediaSource?: HappyMessagingChannelPageProps["forwardedMediaSource"];
     /** The names of the reader's channels, for where a message was forwarded from. */
     channelNames?: ReadonlyMap<HappyMessagingChannelId, string>;
     /** Opens the message a forwarded one was made from, in its own channel. */
@@ -771,6 +759,10 @@ export function HappyMessagingView(props: {
                           onMessageReplyStart: store.messageReplyStart,
                           onMessageReplyCancel: store.messageReplyCancel,
                       }
+                    : {})}
+                onMessageForwardCancel={store.messageForwardCancel}
+                {...(props.forwardedMediaSource
+                    ? { forwardedMediaSource: props.forwardedMediaSource }
                     : {})}
                 {...((forward) =>
                     forward

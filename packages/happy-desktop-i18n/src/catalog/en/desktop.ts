@@ -947,8 +947,8 @@ export default source({
         downloadsUnavailable: "File downloads are not available here.",
         fileNotReturned: "The server didn’t return the file.",
         replyDeleted: "The message you're replying to was deleted.",
-        forwardFailed: "Couldn’t forward to {names}: {reason}",
-        forwardDeleted: "That message was deleted.",
+        forwardFailed: "The message couldn’t be forwarded: {reason}",
+        forwardDeleted: "The message was deleted.",
         messageUnavailable:
             "This message isn’t available. It may have been deleted, or you may not have access to it.",
         browser: "Browser",

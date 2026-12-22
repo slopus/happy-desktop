@@ -984,8 +984,8 @@ export default translation<"ru", typeof en>()({
         downloadsUnavailable: "Скачивание файлов здесь недоступно.",
         fileNotReturned: "Сервер не вернул файл.",
         replyDeleted: "Сообщение, на которое вы отвечаете, удалено.",
-        forwardFailed: "Не удалось переслать ({names}): {reason}",
-        forwardDeleted: "Это сообщение удалено.",
+        forwardFailed: "Не удалось переслать сообщение: {reason}",
+        forwardDeleted: "Сообщение удалено.",
         messageUnavailable:
             "Это сообщение недоступно. Возможно, оно удалено или у вас нет к нему доступа.",
         browser: "Браузер",

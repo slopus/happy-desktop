@@ -49,6 +49,11 @@ export type CommandPaletteProps = {
     children: ReactNode;
     placeholder?: string;
     /**
+     * What the card is for, on a line over the field, where the card asks for
+     * one thing rather than searching everything.
+     */
+    title?: string;
+    /**
      * Focuses the input on mount, caret after the query. On by default so the palette is
      * ready to type; disable it only for deterministic screenshot fixtures.
      */
@@ -83,6 +88,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         "onNumberCommit",
         "children",
         "placeholder",
+        "title",
         "autoFocus",
         "className",
         "style",
@@ -141,7 +147,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     return (
         <div
             {...rest}
-            aria-label={label()}
+            aria-label={local.title ?? label()}
             aria-modal="true"
             className={["happy-command-palette", local.className].filter(Boolean).join(" ")}
             // It keeps its own Escape, which also waits out an IME
@@ -180,6 +186,14 @@ export function CommandPalette(props: CommandPaletteProps) {
             role="dialog"
             style={local.style}
         >
+            {local.title === undefined ? null : (
+                <h2
+                    className="happy-command-palette__title"
+                    data-happy-desktop-ui="command-palette-title"
+                >
+                    {local.title}
+                </h2>
+            )}
             <div
                 className="happy-command-palette__header"
                 data-happy-desktop-ui="command-palette-header"
