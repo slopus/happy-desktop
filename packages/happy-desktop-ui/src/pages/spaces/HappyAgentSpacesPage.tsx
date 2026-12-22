@@ -34,10 +34,10 @@ export interface HappyAgentSpacesPageProps {
     /** What this server calls its Chief of Staff; the generic name stands while unknown. */
     readonly chiefOfStaffName?: string;
     /**
-     * Opens the Share dialog for a Space the reader may share. Absent, no row
-     * offers it.
+     * Opens the Share sheet for a Space, saying whether the reader may also
+     * share it into people's recents (`canShare`). Absent, no row offers it.
      */
-    readonly onShare?: (id: string, title: string) => void;
+    readonly onShare?: (id: string, title: string, canShare: boolean) => void;
 }
 
 const ROW_HEIGHT = 60;
@@ -253,7 +253,7 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                     {space.joined ? words.joined : words.join}
                                                 </Button>
                                             )}
-                                            {props.onShare && space.canShare === true && (
+                                            {props.onShare && (
                                                 <Button
                                                     size="small"
                                                     variant="ghost"
@@ -263,9 +263,12 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                         title: space.title,
                                                     })}
                                                     title={words.shareEllipsis}
-                                                    disabled={!props.online}
                                                     onClick={() =>
-                                                        props.onShare?.(space.id, space.title)
+                                                        props.onShare?.(
+                                                            space.id,
+                                                            space.title,
+                                                            space.canShare === true,
+                                                        )
                                                     }
                                                 />
                                             )}

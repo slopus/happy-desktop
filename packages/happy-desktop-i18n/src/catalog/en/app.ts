@@ -309,6 +309,7 @@ export default source({
         unmuteBot: "Unmute bot",
         muteBot: "Mute bot",
         openInNewWindow: "Open in new window",
+        share: "Share…",
         copyLinkTo: select("noun", {
             task: "Copy link to task",
             bot: "Copy link to bot",

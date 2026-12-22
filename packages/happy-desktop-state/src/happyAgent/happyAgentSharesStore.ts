@@ -1,3 +1,7 @@
+import { escapeMarkdownText } from "happy-desktop-client";
+import type { HappyShareLinkRole } from "../happyLinks/happyShareLink.js";
+import { messagingJoinedRead } from "../messaging/messagingRead.js";
+import { happyMessagingChannelPath } from "../messaging/messagingStore.js";
 import { UserError } from "../types.js";
 import {
     HappyCloudRequestRefusal,
@@ -12,21 +16,64 @@ export type HappyAgentShareItem = `space:${string}` | `automaton:${string}`;
 /** The most people one share names, and the longest note it carries (`POST /v0/shares`). */
 export const HAPPY_AGENT_SHARE_LIMITS = { people: 64, message: 500 } as const;
 
-/** The Share dialog while it is open: who is picked, the note, and how sending went. */
-export interface HappyAgentShareDialogSnapshot {
-    readonly item: HappyAgentShareItem;
-    /** What the item is called, for the dialog's title. */
+/**
+ * What is being shared, for the sheet's icon and words: an agent (a task, a
+ * bot, a subtask, a subagent, or a session), an automaton, a Space, a channel
+ * or direct message, any other shared Surface, a person, an artifact, one
+ * message (or an attachment in it), a file, a settings page, or a page of the
+ * app that is none of these.
+ */
+export type HappyAgentShareKind =
+    | "agent"
+    | "automaton"
+    | "space"
+    | "channel"
+    | "surface"
+    | "user"
+    | "artifact"
+    | "message"
+    | "file"
+    | "settings"
+    | "page";
+
+/** One thing the Share sheet opens for. */
+export interface HappyAgentShareTarget {
+    readonly kind: HappyAgentShareKind;
+    /** What it is called, for the sheet's title and the label of the link sent. */
     readonly title: string;
+    /** Its link inside the app, `happy://…`, without an instance. */
+    readonly url: string;
+    /** What an agent is; the share link says it. */
+    readonly as?: HappyShareLinkRole;
+    /**
+     * The server's own key for a Space or an automaton the reader may share,
+     * which sending also shares through `POST /v0/shares`: it raises the item
+     * in each person's recents and lets them in where it was private.
+     */
+    readonly item?: HappyAgentShareItem;
+}
+
+/** The Share sheet while it is open: its link, who is picked, the note, and how sending went. */
+export interface HappyAgentShareDialogSnapshot {
+    readonly target: HappyAgentShareTarget;
+    /** The link Copy link copies and each message carries: a share link where the server has one. */
+    readonly link: string;
+    /** Whether the link was copied since the sheet opened. */
+    readonly copied: boolean;
+    /** Whether this server can send it to people: it has members and direct messages. */
+    readonly sendable: boolean;
     readonly query: string;
     readonly selected: readonly string[];
     readonly message: string;
-    /** `sent` once the server answered: `sharedWith` is then who it went to. */
+    /** `sent` once every send was answered: `sentTo` and `failed` then say how. */
     readonly phase: "editing" | "sending" | "sent";
-    /** The people the server says it was shared with, in its order. */
-    readonly sharedWith: readonly string[];
+    /** The people a direct message carrying the link reached, in the order picked. */
+    readonly sentTo: readonly string[];
+    /** The people it could not be sent to. */
+    readonly failed: readonly string[];
     /** The people it gave access to because the item was private to them. */
     readonly granted: readonly string[];
-    /** Why the last send did not go, in words to show. */
+    /** Why nothing was sent, in words to show. */
     readonly error: UserError | null;
 }
 
@@ -35,19 +82,31 @@ export interface HappyAgentSharesSnapshot {
 }
 
 /**
- * Sharing a Happy Space or an automaton with people on the server: it raises
- * the item in each one's sidebar recents, marked as new, and lets them in if
- * it was private. One dialog at a time; nothing is read until it is sent.
+ * The one Share sheet of a connection: copy the link to anything a person can
+ * open, or send it to people on the server, each in their direct message with
+ * the reader, with a note if wanted. A Space or an automaton is also shared
+ * through `POST /v0/shares`. One sheet at a time; nothing is read until it is
+ * sent.
  */
 export interface HappyAgentSharesStore {
     get(): HappyAgentSharesSnapshot;
     subscribe(listener: () => void): () => void;
-    shareOpen(item: HappyAgentShareItem, title: string): void;
+    /** Whether a Space or an automaton can be shared into people's recents here. */
+    itemShareable(): boolean;
+    /**
+     * The link that leaves the app for an internal one, `happy://…`: a
+     * link.happy.page share link where the server has an instance, else the
+     * internal link itself, as Copy link copies it.
+     */
+    link(url: string, as?: HappyShareLinkRole): string;
+    shareOpen(target: HappyAgentShareTarget): void;
     shareClose(): void;
+    /** The link was put on the clipboard by the window, which owns it. */
+    linkCopied(): void;
     queryUpdate(value: string): void;
     messageUpdate(value: string): void;
     personToggle(userId: string): void;
-    /** Sends the share once, retried under one mutation ID; the answer or the refusal lands in the dialog. */
+    /** Sends to everyone picked, each send retried under one mutation ID; the outcome lands in the sheet. */
     shareSubmit(): void;
     errorDismiss(): void;
     [Symbol.dispose](): void;
@@ -86,15 +145,35 @@ function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
     });
 }
 
+/**
+ * The message each person is sent: the note, if any, then the link under the
+ * thing's title. Readers show the item's live title over the label anyway.
+ */
+export function happyAgentShareMessageText(note: string, title: string, link: string): string {
+    const label = escapeMarkdownText(title.trim());
+    const line = `[${label}](${link})`;
+    const words = note.trim();
+    return words === "" ? line : `${words}\n\n${line}`;
+}
+
 /** The constructor opens nothing; only `shareSubmit` reaches the server. */
 export function happyAgentSharesStoreCreate(deps: {
-    readonly request: HappyCloudRequest;
+    /** The server's own routes; absent on a server with no people to send to. */
+    readonly request?: HappyCloudRequest;
+    /** Whether the server shares Spaces and automata (`capabilities.shares`). */
+    readonly itemShareable: () => boolean;
+    /** The link that leaves the app for an internal one, or undefined where the server has none. */
+    readonly linkFormat: (url: string, as?: HappyShareLinkRole) => string | undefined;
     readonly idCreate: () => string;
+    /** A new message's ID, as the server takes one. */
+    readonly messageIdCreate: () => string;
+    /** Where the server serves channel icons from, to read the direct message it answers. */
+    readonly endpoint: string;
 }): HappyAgentSharesStore {
     const listeners = new Set<() => void>();
     const life = new AbortController();
     let snapshot = EMPTY;
-    /** The send in flight, which a closed or reopened dialog abandons. */
+    /** The send in flight, which a closed or reopened sheet abandons. */
     let sending: AbortController | undefined;
 
     const set = (dialog: HappyAgentShareDialogSnapshot | null): void => {
@@ -109,51 +188,109 @@ export function happyAgentSharesStoreCreate(deps: {
         set(change(dialog));
     };
 
-    const send = async (dialog: HappyAgentShareDialogSnapshot, abort: AbortController) => {
-        const mutationId = deps.idCreate();
-        const message = dialog.message.trim();
-        const body = {
-            item: dialog.item,
-            userIds: dialog.selected,
-            ...(message ? { message } : {}),
-            mutationId,
-        };
-        let answer: unknown;
-        let failure: unknown;
-        for (let attempt = 0; ; attempt += 1) {
+    /** One request, retried under one mutation ID until the server answers or refuses. */
+    const attempt = async (
+        request: HappyCloudRequest,
+        method: "POST",
+        path: string,
+        body: Record<string, unknown>,
+        signal: AbortSignal,
+    ): Promise<unknown> => {
+        for (let tries = 0; ; tries += 1) {
             try {
-                answer = await deps.request("POST", "v0/shares", body, undefined, abort.signal);
-                failure = undefined;
-                break;
+                return await request(method, path, body, undefined, signal);
             } catch (error) {
-                failure = error;
-                if (error instanceof HappyCloudRequestRefusal || attempt + 1 >= RETRIES) break;
-                await pause(500 * 2 ** attempt, abort.signal);
+                if (
+                    error instanceof HappyCloudRequestRefusal ||
+                    tries + 1 >= RETRIES ||
+                    signal.aborted
+                )
+                    throw error;
+                await pause(500 * 2 ** tries, signal);
             }
-            if (abort.signal.aborted) return;
         }
+    };
+
+    /** Finds or makes the direct message with one person, and posts the link in it. */
+    const sendTo = async (
+        request: HappyCloudRequest,
+        userId: string,
+        text: string,
+        signal: AbortSignal,
+    ): Promise<void> => {
+        const answer = await attempt(request, "POST", "v0/messaging/dms", { userIds: [userId] }, signal);
+        const channelId = messagingJoinedRead(answer, deps.endpoint)?.channel.id;
+        if (channelId === undefined) throw new UserError(t().desktop.messaging.noChannel);
+        await attempt(
+            request,
+            "POST",
+            `${happyMessagingChannelPath(channelId)}/messages`,
+            { id: deps.messageIdCreate(), text, mentions: [], mutationId: deps.idCreate() },
+            signal,
+        );
+    };
+
+    const send = async (
+        request: HappyCloudRequest,
+        dialog: HappyAgentShareDialogSnapshot,
+        abort: AbortController,
+    ) => {
+        const note = dialog.message.trim();
+        const item = deps.itemShareable() ? dialog.target.item : undefined;
+        let granted: string[] = [];
+        let itemFailure: unknown;
+        if (item !== undefined) {
+            try {
+                const answer = await attempt(
+                    request,
+                    "POST",
+                    "v0/shares",
+                    {
+                        item,
+                        userIds: dialog.selected,
+                        ...(note ? { message: note } : {}),
+                        mutationId: deps.idCreate(),
+                    },
+                    abort.signal,
+                );
+                granted = userIdsRead((answer as { granted?: unknown } | null)?.granted);
+            } catch (error) {
+                itemFailure = error;
+            }
+        }
+        if (abort.signal.aborted || sending !== abort) return;
+        // A Space or an automaton the server refused to share would reach
+        // nobody who could open it, so nothing is sent.
+        if (itemFailure !== undefined) {
+            sending = undefined;
+            const current = snapshot.dialog;
+            if (current?.target === dialog.target)
+                set({ ...current, phase: "editing", error: refusalError(itemFailure) });
+            return;
+        }
+        const text = happyAgentShareMessageText(note, dialog.target.title, dialog.link);
+        const outcomes = await Promise.all(
+            dialog.selected.map((userId) =>
+                sendTo(request, userId, text, abort.signal).then(
+                    () => ({ userId, sent: true, error: undefined }),
+                    (error: unknown) => ({ userId, sent: false, error }),
+                ),
+            ),
+        );
         if (abort.signal.aborted || sending !== abort) return;
         sending = undefined;
         const current = snapshot.dialog;
-        if (!current || current.item !== dialog.item) return;
-        if (failure !== undefined) {
-            set({ ...current, phase: "editing", error: refusalError(failure) });
+        if (current?.target !== dialog.target) return;
+        const sentTo = outcomes.filter((outcome) => outcome.sent).map((outcome) => outcome.userId);
+        const failed = outcomes
+            .filter((outcome) => !outcome.sent)
+            .map((outcome) => outcome.userId);
+        const firstError = outcomes.find((outcome) => !outcome.sent)?.error;
+        if (sentTo.length === 0 && item === undefined) {
+            set({ ...current, phase: "editing", error: refusalError(firstError) });
             return;
         }
-        const record = answer as { shared?: unknown; granted?: unknown } | null;
-        const sharedWith = Array.isArray(record?.shared)
-            ? record.shared.flatMap((entry) => {
-                  const userId = (entry as { userId?: unknown } | null)?.userId;
-                  return typeof userId === "string" ? [userId] : [];
-              })
-            : [];
-        set({
-            ...current,
-            phase: "sent",
-            sharedWith,
-            granted: userIdsRead(record?.granted),
-            error: null,
-        });
+        set({ ...current, phase: "sent", sentTo, failed, granted, error: null });
     };
 
     return {
@@ -162,18 +299,23 @@ export function happyAgentSharesStoreCreate(deps: {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
-        shareOpen(item, title) {
+        itemShareable: () => deps.request !== undefined && deps.itemShareable(),
+        link: (url, as) => deps.linkFormat(url, as) ?? url,
+        shareOpen(target) {
             if (life.signal.aborted) return;
             sending?.abort();
             sending = undefined;
             set({
-                item,
-                title,
+                target,
+                link: deps.linkFormat(target.url, target.as) ?? target.url,
+                copied: false,
+                sendable: deps.request !== undefined,
                 query: "",
                 selected: [],
                 message: "",
                 phase: "editing",
-                sharedWith: [],
+                sentTo: [],
+                failed: [],
                 granted: [],
                 error: null,
             });
@@ -181,6 +323,11 @@ export function happyAgentSharesStoreCreate(deps: {
         shareClose() {
             if (!snapshot.dialog || snapshot.dialog.phase === "sending") return;
             set(null);
+        },
+        linkCopied() {
+            const dialog = snapshot.dialog;
+            if (!dialog || dialog.copied) return;
+            set({ ...dialog, copied: true });
         },
         queryUpdate(value) {
             edit((dialog) => ({ ...dialog, query: value }));
@@ -202,14 +349,15 @@ export function happyAgentSharesStoreCreate(deps: {
         },
         shareSubmit() {
             const dialog = snapshot.dialog;
+            const request = deps.request;
             if (!dialog || dialog.phase !== "editing" || dialog.selected.length === 0) return;
-            if (life.signal.aborted) return;
+            if (life.signal.aborted || request === undefined) return;
             const abort = new AbortController();
             life.signal.addEventListener("abort", () => abort.abort(), { once: true });
             sending = abort;
             const next = { ...dialog, phase: "sending" as const, error: null };
             set(next);
-            void send(next, abort);
+            void send(request, next, abort);
         },
         errorDismiss() {
             edit((dialog) => (dialog.error ? { ...dialog, error: null } : dialog));
@@ -232,4 +380,36 @@ export function happyAgentShareSpaceItem(spaceId: string): HappyAgentShareItem {
 /** The item key of an automaton. */
 export function happyAgentShareAutomatonItem(automatonId: string): HappyAgentShareItem {
     return `automaton:${automatonId}`;
+}
+
+/** The Share sheet's target for a Space; `canShare` also shares it into people's recents. */
+export function happyAgentShareSpaceTarget(
+    spaceId: string,
+    title: string,
+    canShare: boolean,
+): HappyAgentShareTarget {
+    return {
+        kind: "space",
+        title,
+        url: `happy://spaces/${spaceId}`,
+        ...(canShare ? { item: happyAgentShareSpaceItem(spaceId) } : {}),
+    };
+}
+
+/**
+ * The Share sheet's target for an automaton: its conversation's link, and
+ * where the reader may share it, the automaton itself into people's recents.
+ */
+export function happyAgentShareAutomatonTarget(automaton: {
+    readonly id: string;
+    readonly name: string;
+    readonly agentId: string;
+    readonly canShare: boolean;
+}): HappyAgentShareTarget {
+    return {
+        kind: "automaton",
+        title: automaton.name,
+        url: `happy://agents/${automaton.agentId}`,
+        ...(automaton.canShare ? { item: happyAgentShareAutomatonItem(automaton.id) } : {}),
+    };
 }

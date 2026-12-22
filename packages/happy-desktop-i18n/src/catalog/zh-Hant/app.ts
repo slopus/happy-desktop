@@ -305,6 +305,7 @@ export default translation<"zh-Hant", typeof en>()({
         unmuteBot: "取消靜音機器人",
         muteBot: "將機器人靜音",
         openInNewWindow: "在新視窗中開啟",
+        share: "分享…",
         copyLinkTo: select("noun", {
             task: "拷貝任務連結",
             bot: "拷貝機器人連結",

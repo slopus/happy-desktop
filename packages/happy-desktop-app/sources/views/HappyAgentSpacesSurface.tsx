@@ -1,7 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import {
-    happyAgentShareSpaceItem,
+    happyAgentShareSpaceTarget,
     type HappyAgentSharesStore,
     type HappyAgentViewers,
     type HappyAgentSpaces,
@@ -104,8 +104,10 @@ function SpaceCatalog(props: SpacesProps) {
                     : { chiefOfStaffName: props.chiefOfStaffName })}
                 {...(props.shares
                     ? {
-                          onShare: (id: string, title: string) =>
-                              props.shares?.shareOpen(happyAgentShareSpaceItem(id), title),
+                          onShare: (id: string, title: string, canShare: boolean) =>
+                              props.shares?.shareOpen(
+                                  happyAgentShareSpaceTarget(id, title, canShare),
+                              ),
                       }
                     : {})}
                 onHelp={() =>
@@ -170,13 +172,19 @@ function Management(
             onMemoryPromptChange={store.memoryPromptUpdate}
             onMemoryAccessChange={store.memoryAccessUpdate}
             onErrorDismiss={store.errorDismiss}
-            {...(props.shares && viewer.space?.canShare === true
+            {...(props.shares && viewer.space
                 ? {
                       onShare: () => {
                           const space = viewer.space;
                           if (!space) return;
                           props.onClose();
-                          props.shares?.shareOpen(happyAgentShareSpaceItem(space.id), space.title);
+                          props.shares?.shareOpen(
+                              happyAgentShareSpaceTarget(
+                                  space.id,
+                                  space.title,
+                                  space.canShare === true,
+                              ),
+                          );
                       },
                   }
                 : {})}
@@ -215,15 +223,20 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                         <CopyButton
                             glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
                             label={t().app.spaces.copyLink}
-                            text={link}
+                            text={shares?.link(link) ?? link}
                         />
                     ) : null}
-                    {shares && space?.canShare === true ? (
+                    {shares && space ? (
                         <Button
-                            disabled={!props.online}
                             icon="users"
                             onClick={() =>
-                                shares.shareOpen(happyAgentShareSpaceItem(space.id), space.title)
+                                shares.shareOpen(
+                                    happyAgentShareSpaceTarget(
+                                        space.id,
+                                        space.title,
+                                        space.canShare === true,
+                                    ),
+                                )
                             }
                             size="small"
                             variant="ghost"

@@ -494,6 +494,12 @@ export default translation<"zh-Hans", typeof en>()({
         nobodyElse: "此服务器上还没有其他人。",
         noteLabel: "备注",
         notePlaceholder: "添加备注（可选）",
+        linkLabel: "链接",
+        copyOnly: "复制链接即可分享。打开它的人需要在此服务器上有访问权限。",
+        sendNote: "也可以发送给这里的人。每个人都会在与你的私信中收到。",
+        sentTo: "已发送给{names}。",
+        sentToOpen: "已发送给{names}。他们现在可以打开了。",
+        notSentTo: "无法发送给{names}。",
     },
     spaces: {
         everyone: "所有人",

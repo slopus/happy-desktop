@@ -8,7 +8,7 @@ import {
     happyAgentAutomatonLocation,
     happyAgentAutomatonMenus,
     happyAgentAutomatonReplyPending,
-    happyAgentShareAutomatonItem,
+    happyAgentShareAutomatonTarget,
     type HappyAgentSharesStore,
     type HappyAgentViewers,
     type HappyAgentActivities,
@@ -666,15 +666,11 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                     target={{ type: "automaton", id: automaton.id }}
                     viewers={props.viewers}
                 />
-                {shares && automaton.canShare ? (
+                {shares ? (
                     <Button
-                        disabled={!props.online()}
                         icon="users"
                         onClick={() =>
-                            shares.shareOpen(
-                                happyAgentShareAutomatonItem(automaton.id),
-                                automaton.name,
-                            )
+                            shares.shareOpen(happyAgentShareAutomatonTarget(automaton))
                         }
                         size="small"
                         variant="ghost"

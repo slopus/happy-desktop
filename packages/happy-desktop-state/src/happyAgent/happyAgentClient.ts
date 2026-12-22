@@ -13,6 +13,8 @@ import type {
     TerminalDriverCreate,
 } from "../modules/terminal/terminalState.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import { happyExternalLinkFormat } from "../happyLinks/happyInstanceLink.js";
+import { happyShareLinkFormat } from "../happyLinks/happyShareLink.js";
 import {
     endpointUrl,
     HappyAgentApiError,
@@ -666,10 +668,11 @@ export interface HappyAgentWorkspaceClient {
      */
     sidebarLayoutOffered(): boolean | undefined;
     /**
-     * Sharing a Happy Space or an automaton with people on the server;
-     * undefined without `capabilities.shares`.
+     * The Share sheet: copying the link to anything, or sending it to people
+     * on the server; a Space or an automaton is also shared into their
+     * recents where the server has `capabilities.shares`.
      */
-    shares(): HappyAgentSharesStore | undefined;
+    shares(): HappyAgentSharesStore;
     /**
      * Changing the icon of a task, a Happy Space, a channel, or an artifact;
      * undefined without `capabilities.entityAvatars`.
@@ -2749,11 +2752,19 @@ export function happyAgentWorkspaceClientCreate(
         shares() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
-            if (!request || !happyAgentHealthCapability(deps.connection.sync.health(), "shares"))
-                return undefined;
             sharesStore ??= happyAgentSharesStoreCreate({
-                request,
+                ...(request === undefined ? {} : { request }),
+                itemShareable: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "shares"),
+                linkFormat: (url, as) => {
+                    const instanceId = deps.connection.sync.health()?.instanceId;
+                    return instanceId === undefined
+                        ? undefined
+                        : happyShareLinkFormat(happyExternalLinkFormat(instanceId, url), as);
+                },
                 idCreate: () => globalThis.crypto.randomUUID(),
+                messageIdCreate: cuid2Create(Date.now),
+                endpoint: deps.client.endpoint,
             });
             return sharesStore;
         },
