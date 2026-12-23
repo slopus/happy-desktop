@@ -6401,9 +6401,10 @@ export function happyAgentWorkspaceStoreCreate(
 
     /**
      * Remembers what a draft holds. Files stay for the window's life. Quotes
-     * are words rather than bytes, so the host's storage keeps them too, and
-     * a window that closes or crashes mid-thought gets them back; quotes on
-     * their way out stay written down until their message has left.
+     * and the message it forwards or answers are words rather than bytes, so
+     * the host's storage keeps them too, and a window that closes or crashes
+     * mid-thought gets them back; quotes on their way out stay written down
+     * until their message has left.
      */
     const attachmentsRemember = <Key extends string>(
         held: Map<Key, readonly ComposerAttachment[]>,
@@ -6427,6 +6428,21 @@ export function happyAgentWorkspaceStoreCreate(
         if (files.length === 0) held.delete(key);
         else held.set(key, files);
         client.memory.quoteDraftWrite(key, quotes);
+        client.memory.carriedDraftWrite(key, files.find(composerCarriedMessageIs));
+    };
+
+    /**
+     * What this window last left a draft holding, quotes apart; before it held
+     * anything, the message the draft forwarded or answered before a restart.
+     */
+    const attachmentsHeld = <Key extends string>(
+        held: Map<Key, readonly ComposerAttachment[]>,
+        key: Key,
+    ): readonly ComposerAttachment[] => {
+        const kept = held.get(key);
+        if (kept) return kept;
+        const carried = client.memory.carriedDraftRead(key);
+        return carried ? [{ ...carried, id: `attachment:${++attachmentSequence}` }] : [];
     };
 
     /** What a draft starts holding: what it was last left holding. */
@@ -6434,7 +6450,7 @@ export function happyAgentWorkspaceStoreCreate(
         held: Map<Key, readonly ComposerAttachment[]>,
         key: Key,
     ): readonly ComposerAttachment[] => [
-        ...(held.get(key) ?? []),
+        ...attachmentsHeld(held, key),
         ...(client.memory.quoteDraftRead(key) ?? []).flatMap((quote) =>
             quotesSending.has(quote.id) ? [] : [{ ...quote, kind: "messageQuote" as const }],
         ),
@@ -6517,11 +6533,16 @@ export function happyAgentWorkspaceStoreCreate(
         const carries = attachments.some(composerCarriedMessageIs);
         conversationAttachments.set(conversationId, [
             // A draft forwards or answers one message, the newest.
-            ...(conversationAttachments.get(conversationId) ?? []).filter(
+            ...attachmentsHeld(conversationAttachments, conversationId).filter(
                 (attachment) => !carries || !composerCarriedMessageIs(attachment),
             ),
             ...attachments,
         ]);
+        if (carries)
+            client.memory.carriedDraftWrite(
+                conversationId,
+                attachments.find(composerCarriedMessageIs),
+            );
     };
 
     /**
@@ -7782,7 +7803,8 @@ export function happyAgentWorkspaceStoreCreate(
                 (task.conversation.lastActivityAt ?? task.createdAt) <= task.createdAt &&
                 task.conversation.draftPreview === undefined &&
                 (conversationDraftTexts.get(conversationId) ?? "").trim().length === 0 &&
-                (conversationAttachments.get(conversationId)?.length ?? 0) === 0
+                (conversationAttachments.get(conversationId)?.length ?? 0) === 0 &&
+                client.memory.carriedDraftRead(conversationId) === undefined
             );
         });
     };

@@ -5,6 +5,12 @@ import {
     type ComposerMessageQuote,
     type ComposerQuoteSource,
 } from "../modules/composer/composerState.js";
+import {
+    happyAgentCarriedDraftParse,
+    happyAgentCarriedDraftStore,
+    type HappyAgentCarriedDraft,
+    type HappyAgentCarriedDraftMemory,
+} from "./happyAgentCarriedDraft.js";
 import type { HappyAgentFileTabKind } from "./happyAgentWorkspaceStore.js";
 import type {
     HappyAgentBrowserNetworkId,
@@ -193,6 +199,8 @@ export interface HappyAgentWorkspaceMemoryDocument {
      * them back.
      */
     readonly quoteDrafts?: readonly HappyAgentQuoteDraftMemory[];
+    /** The message each unsent draft forwards or answers, least recently changed first. */
+    readonly carriedDrafts?: readonly HappyAgentCarriedDraftMemory[];
 }
 
 /** The quotes one unsent draft holds. */
@@ -266,6 +274,10 @@ export interface HappyAgentWorkspaceMemoryStore {
     quoteDraftRead(draftId: string): readonly ComposerMessageQuote[] | undefined;
     /** Records a draft's quotes; none forgets the draft. */
     quoteDraftWrite(draftId: string, quotes: readonly ComposerMessageQuote[]): void;
+    /** The message an unsent draft forwarded or answered when it was last changed, if any. */
+    carriedDraftRead(draftId: string): HappyAgentCarriedDraft | undefined;
+    /** Records what a draft forwards or answers; nothing forgets it. */
+    carriedDraftWrite(draftId: string, carried: HappyAgentCarriedDraft | undefined): void;
 }
 
 const FILE_KINDS: readonly HappyAgentFileTabKind[] = ["file", "diff", "document", "media"];
@@ -283,6 +295,8 @@ const SURFACES_EXPANDED_LIMIT = 500;
 const TASK_LAYOUTS_LIMIT = 500;
 /** Drafts whose quotes are remembered; the one changed longest ago is forgotten first. */
 const QUOTE_DRAFTS_LIMIT = 100;
+/** Drafts whose forwarded or answered message is remembered, by the same rule; each may be large. */
+const CARRIED_DRAFTS_LIMIT = 20;
 
 /** Reads one stored quote, rejecting anything that is not the shape we wrote. */
 function quoteParse(value: unknown): ComposerMessageQuote | undefined {
@@ -593,6 +607,8 @@ export function happyAgentWorkspaceMemoryStoreCreate(
     const taskLayouts = new Map<string, HappyAgentTaskLayout>();
     /** By draft, least recently changed first, as `quoteDrafts` is kept. */
     const quoteDrafts = new Map<string, readonly ComposerMessageQuote[]>();
+    /** The same, for `carriedDrafts`, in the form the host's storage keeps. */
+    const carriedDrafts = new Map<string, HappyAgentCarriedDraftMemory>();
     const stored = (() => {
         try {
             return persistence?.read();
@@ -648,6 +664,10 @@ export function happyAgentWorkspaceMemoryStoreCreate(
             quoteDrafts.delete(draftId);
             if (parsed.length > 0) quoteDrafts.set(draftId, parsed);
         }
+        for (const entry of Array.isArray(document.carriedDrafts)
+            ? document.carriedDrafts.slice(-CARRIED_DRAFTS_LIMIT)
+            : [])
+            if (happyAgentCarriedDraftParse(entry)) carriedDrafts.set(entry.draftId, entry);
     }
 
     const flush = (): void => {
@@ -674,6 +694,7 @@ export function happyAgentWorkspaceMemoryStoreCreate(
                               quotes,
                           })),
                       }),
+                ...(carriedDrafts.size === 0 ? {} : { carriedDrafts: [...carriedDrafts.values()] }),
             });
         } catch {
             // Storage the host refused still keeps this client's memory alive.
@@ -802,6 +823,17 @@ export function happyAgentWorkspaceMemoryStoreCreate(
                 quoteDrafts.set(draftId, quotes.slice(0, COMPOSER_QUOTE_MAX_COUNT));
             for (const forgotten of [...quoteDrafts.keys()].slice(0, -QUOTE_DRAFTS_LIMIT))
                 quoteDrafts.delete(forgotten);
+            flush();
+        },
+        carriedDraftRead: (draftId) =>
+            happyAgentCarriedDraftParse(carriedDrafts.get(draftId))?.carried,
+        carriedDraftWrite(draftId, carried) {
+            const stored = carried && happyAgentCarriedDraftStore(draftId, carried);
+            if (stored === undefined && !carriedDrafts.has(draftId)) return;
+            carriedDrafts.delete(draftId);
+            if (stored) carriedDrafts.set(draftId, stored);
+            for (const forgotten of [...carriedDrafts.keys()].slice(0, -CARRIED_DRAFTS_LIMIT))
+                carriedDrafts.delete(forgotten);
             flush();
         },
     };

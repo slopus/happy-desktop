@@ -14,7 +14,7 @@ type Kept = { readonly [conversationId: string]: HappyAgentWorkspaceMemoryDocume
 
 /**
  * Where a chat window keeps how its one conversation was left: what is open
- * beside it and the quotes in its unsent draft. The main window writes its own
+ * beside it, and the quotes and the message carried in its unsent draft. The main window writes its own
  * record whole, so this one is apart from it, and holds nothing of any other
  * conversation. A conversation first given a window opens as the main window
  * has it.
@@ -43,6 +43,9 @@ export function desktopChatWindowMemoryPersistence(
             ),
             quoteDrafts: (document.quoteDrafts ?? []).filter(
                 (draft) => draft.draftId === conversationId || draft.draftId === groupId,
+            ),
+            carriedDrafts: (document.carriedDrafts ?? []).filter(
+                (draft) => draft.draftId === conversationId,
             ),
         } satisfies HappyAgentWorkspaceMemoryDocument;
     };
