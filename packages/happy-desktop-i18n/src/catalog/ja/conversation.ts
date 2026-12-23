@@ -987,6 +987,7 @@ export default translation<"ja", typeof en>()({
         deleted: "このメッセージは削除されました",
         edited: "（編集済み）{time}",
         withAi: "AIを使用",
+        nameWithAi: "{name}（AIを使用）",
     },
     diffSnippet: {
         new: "新規",

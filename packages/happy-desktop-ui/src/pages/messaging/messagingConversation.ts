@@ -314,6 +314,16 @@ export function messagingMessageThumbnail(
     return undefined;
 }
 
+/** A name as a quote gives it: marked when that person's agent wrote the quoted message as them. */
+export function messagingNameMarked(
+    name: string,
+    { viaAgent }: Pick<HappyMessagingMessage, "viaAgent">,
+): string {
+    return viaAgent === undefined
+        ? name
+        : t().conversation.messagePresentation.nameWithAi({ name });
+}
+
 /** The quote over a message that answers another: who wrote it and how it begins. */
 function replyToOf(
     replyToId: HappyMessagingMessage["replyToId"],
@@ -332,7 +342,10 @@ function replyToOf(
     const thumbnail = messagingMessageThumbnail(replied, source);
     return {
         messageId: replied.id,
-        authorName: happyMessagingAuthorName(replied, snapshot.people),
+        authorName: messagingNameMarked(
+            happyMessagingAuthorName(replied, snapshot.people),
+            replied,
+        ),
         excerpt: messagingMessageExcerpt(replied, snapshot.references),
         ...(thumbnail ? { thumbnail } : {}),
         ...(replied.status === "deleted" ? { deleted: true } : {}),

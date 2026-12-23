@@ -735,7 +735,11 @@ const viaAgentMessages = messagesOf([
     { authorUserId: "u-ada", viaAgent: viaAda, text: "Thanks, I’ll look at it this afternoon." },
     { authorUserId: "u-ada", viaAgent: viaAda, edited: true, text: "Moved to 4 pm." },
     { authorUserId: "u-ada", viaAgent: viaAda, text: "", attachments: [fixturePdf] },
-    { authorUserId: "u-ada", text: "That was me again." },
+    {
+        authorUserId: "u-ada",
+        text: "That was me again.",
+        replyToId: "design-message-1" as HappyMessagingMessageId,
+    },
     {
         authorUserId: "u-remy",
         forwardedFrom: {
@@ -2288,13 +2292,16 @@ export function HappyMessagingBlueprintPage() {
                 </FullScreenSpecimen>
             ))}
             <FullScreenSpecimen
-                detail="A message its author's agent wrote as them says so beside its time, in every bubble of a run, edited or not, and on a forward of one, whose mark a long name never cuts."
+                detail="A message its author's agent wrote as them says so beside its time, in every bubble of a run, edited or not, and on a forward of one, whose mark a long name never cuts; a quote of one, in a bubble and over the composer, marks its author."
                 label="Sent with AI"
                 number="08c"
                 screen="sent-with-ai"
-                window={{ width: 900, height: 640 }}
+                window={{ width: 900, height: 760 }}
             >
-                <Channel channel={{ ...read, messages: viaAgentMessages }} />
+                <Channel
+                    channel={{ ...read, messages: viaAgentMessages }}
+                    replyingTo={"design-message-2" as HappyMessagingMessageId}
+                />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A direct message among several people names and shows them as a channel does."

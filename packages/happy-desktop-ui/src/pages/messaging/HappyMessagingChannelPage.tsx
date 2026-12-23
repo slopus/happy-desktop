@@ -48,6 +48,7 @@ import {
     messagingConversationReferences,
     messageForwardingFiles,
     messagingForwardedName,
+    messagingNameMarked,
 } from "./messagingConversation";
 import { formatDate, t } from "happy-desktop-i18n";
 
@@ -411,7 +412,12 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const carried: ComposerMessageBarProps | undefined = replyingTo
         ? {
               kind: "reply",
-              label: barWords.replyingTo({ name: happyMessagingAuthorName(replyingTo, people) }),
+              label: barWords.replyingTo({
+                  name: messagingNameMarked(
+                      happyMessagingAuthorName(replyingTo, people),
+                      replyingTo,
+                  ),
+              }),
               message: replyingTo,
               closeLabel: barWords.cancelReply,
               onClose: props.onMessageReplyCancel,
@@ -422,7 +428,10 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
           ? {
                 kind: "forward",
                 label: barWords.forwardingFrom({
-                    name: messagingForwardedName(forwarding.from, people),
+                    name: messagingNameMarked(
+                        messagingForwardedName(forwarding.from, people),
+                        forwarding.from,
+                    ),
                 }),
                 message: forwarding.message,
                 closeLabel: barWords.cancelForward,

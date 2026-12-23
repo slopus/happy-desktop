@@ -983,6 +983,7 @@ export default translation<"ko", typeof en>()({
         deleted: "삭제된 메시지예요",
         edited: "(편집됨) {time}",
         withAi: "AI 사용",
+        nameWithAi: "{name} (AI 사용)",
     },
     diffSnippet: {
         new: "새 파일",
