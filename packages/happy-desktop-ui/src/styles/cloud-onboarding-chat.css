@@ -505,6 +505,15 @@
     min-width: 0;
 }
 
+/*
+ * A payment step's card is only its title and its two buttons: it keeps one
+ * width of its own in every state, so it never stretches across the column.
+ */
+.happy-cloud-chat__card-slot .happy-step-card[data-step="paymentMethod"],
+.happy-cloud-chat__card-slot .happy-step-card[data-step="payment"] {
+    flex: 0 1 440px;
+}
+
 /* Inline in the lane, the theme picker starts where the agent's bubbles do. */
 .happy-cloud-chat__slot .happy-chat-themes {
     align-items: flex-start;

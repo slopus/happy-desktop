@@ -854,8 +854,8 @@ export default translation<"ja", typeof en>()({
         titleInference: "AI を接続",
         titlePlugins: "コードを接続",
         titleTeammates: "チームを招待",
-        titlePaymentMethod: "カードを追加",
-        titlePayment: "クレジットを追加",
+        titlePaymentMethod: "支払い方法",
+        titlePayment: "クレジット",
         titleUnknown: "セットアップのステップ",
         whyProfile: "チームが誰と一緒に働いているかわかるように。",
         whyComputer:
@@ -866,9 +866,8 @@ export default translation<"ja", typeof en>()({
             "すでに支払っているプランを使えば、Happy のために新たなサブスクリプションは不要です。",
         whyPlugins: "エージェントがコードを読み、マージリクエストを作成し、CI を確認できるように。",
         whyTeammates: "全員が同じエージェントの作業を確認し、指示できます。",
-        whyPaymentMethod: "カードを登録しておくと、後でクレジットを1ステップで追加できます。",
-        whyPayment:
-            "クレジットは、エージェントが使う AI である Happy Inference の支払いに使われます。",
+        whyPaymentMethod: "詳細は Stripe が安全に保管します。",
+        whyPayment: "エージェントが使う AI、Happy Inference の支払いに使われます。",
         whyUnknown: "サーバーは、このバージョンの Happy では表示できないステップを求めています。",
         optional: "任意。後で設定から行えます。",
         required: "セットアップを完了するには、サーバーにこのステップが必要です。",
@@ -881,6 +880,7 @@ export default translation<"ja", typeof en>()({
         skippedNote: "後回しにしました。設定からいつでも行えます。",
         superseded: "下に続きます",
         supersededNote: "このステップは下で改めて提示されます。",
+        notNow: "今はしない",
         privateNote: "使用するのはあなたとあなたのエージェントだけで、チームメイトは使用しません。",
         hereNote: select("os", {
             mac: "この Mac。{note}",

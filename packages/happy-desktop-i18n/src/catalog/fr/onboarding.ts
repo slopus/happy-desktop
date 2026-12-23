@@ -876,8 +876,8 @@ export default translation<"fr", typeof en>()({
         titleInference: "Connectez votre IA",
         titlePlugins: "Connectez votre code",
         titleTeammates: "Invitez votre équipe",
-        titlePaymentMethod: "Ajoutez une carte",
-        titlePayment: "Ajoutez du crédit",
+        titlePaymentMethod: "Moyen de paiement",
+        titlePayment: "Crédit",
         titleUnknown: "Étape de configuration",
         whyProfile: "Pour que votre équipe sache avec qui elle travaille.",
         whyComputer:
@@ -889,9 +889,8 @@ export default translation<"fr", typeof en>()({
         whyPlugins:
             "Pour que les agents puissent lire votre code, ouvrir des merge requests et suivre la CI.",
         whyTeammates: "Tout le monde voit et pilote le travail des mêmes agents.",
-        whyPaymentMethod:
-            "Avec une carte enregistrée, ajouter du crédit plus tard ne prend qu’une étape.",
-        whyPayment: "Le crédit paie Happy Inference, l’IA sur laquelle tournent vos agents.",
+        whyPaymentMethod: "Stripe conserve les données en toute sécurité.",
+        whyPayment: "Paie Happy Inference, l’IA sur laquelle tournent vos agents.",
         whyUnknown:
             "Votre serveur demande une étape que cette version de Happy ne peut pas afficher.",
         optional: "Facultatif. Vous pourrez le faire plus tard dans les Réglages.",
@@ -905,6 +904,7 @@ export default translation<"fr", typeof en>()({
         skippedNote: "Remis à plus tard. Vous pouvez le faire à tout moment dans les Réglages.",
         superseded: "Suite plus bas",
         supersededNote: "Cette étape est proposée à nouveau plus bas.",
+        notNow: "Pas maintenant",
         privateNote: "Réservé à vous et à vos agents, pas au reste de l’équipe.",
         hereNote: select("os", {
             mac: "Ce Mac. {note}",

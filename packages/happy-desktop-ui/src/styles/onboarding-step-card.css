@@ -290,6 +290,16 @@
     width: 240px;
 }
 
+/* With no status line under them, the buttons end on the frame's inset, as the top does. */
+.happy-step-card:has(.happy-step-card__footer > .happy-step-card__actions:last-child) {
+    padding-bottom: 19px;
+}
+
+/* An even pair: the secondary as wide as the primary beside it. */
+.happy-step-card__actions[data-even] .happy-step-card__secondary.happy-button {
+    width: 168px;
+}
+
 /* Later's ink ends on the frame's inset; its hover pill reaches past it. */
 .happy-step-card__later.happy-button {
     margin-inline: auto -14px;

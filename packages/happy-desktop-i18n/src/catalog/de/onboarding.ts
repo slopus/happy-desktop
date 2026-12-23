@@ -864,8 +864,8 @@ export default translation<"de", typeof en>()({
         titleInference: "Verbinde deine KI",
         titlePlugins: "Verbinde deinen Code",
         titleTeammates: "Lade dein Team ein",
-        titlePaymentMethod: "Karte hinzufügen",
-        titlePayment: "Guthaben aufladen",
+        titlePaymentMethod: "Zahlungsmethode",
+        titlePayment: "Guthaben",
         titleUnknown: "Einrichtungsschritt",
         whyProfile: "Damit dein Team weiß, mit wem es arbeitet.",
         whyComputer:
@@ -876,10 +876,8 @@ export default translation<"de", typeof en>()({
         whyPlugins:
             "Damit Agenten deinen Code lesen, Merge-Requests öffnen und CI verfolgen können.",
         whyTeammates: "Alle sehen und steuern die Arbeit derselben Agenten.",
-        whyPaymentMethod:
-            "Mit hinterlegter Karte ist das spätere Aufladen von Guthaben nur ein Schritt.",
-        whyPayment:
-            "Mit dem Guthaben bezahlst du Happy Inference, die KI, mit der deine Agenten laufen.",
+        whyPaymentMethod: "Stripe verwahrt die Daten sicher.",
+        whyPayment: "Bezahlt Happy Inference, die KI, mit der deine Agenten arbeiten.",
         whyUnknown:
             "Dein Server verlangt einen Schritt, den diese Version von Happy nicht anzeigen kann.",
         optional: "Optional. Du kannst das später in den Einstellungen erledigen.",
@@ -894,6 +892,7 @@ export default translation<"de", typeof en>()({
             "Für später aufgehoben. Du kannst das jederzeit in den Einstellungen erledigen.",
         superseded: "Weiter unten fortgesetzt",
         supersededNote: "Dieser Schritt wird weiter unten erneut angeboten.",
+        notNow: "Nicht jetzt",
         privateNote: "Nur du und deine Agenten nutzen ihn, nicht deine Teammitglieder.",
         hereNote: select("os", {
             mac: "Dieser Mac. {note}",

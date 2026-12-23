@@ -286,10 +286,16 @@ export function StepCardActions(props: {
      * has no primary: what it waits for, where the primary would be.
      */
     readonly waiting?: string;
+    /** The secondary is the primary's equal: a bordered button of the same width, such as Not now. */
+    readonly even?: true;
 }) {
     const { primary, secondary, later } = props;
     return (
-        <div className="happy-step-card__actions" data-happy-desktop-ui="step-card-actions">
+        <div
+            className="happy-step-card__actions"
+            data-even={props.even ? "" : undefined}
+            data-happy-desktop-ui="step-card-actions"
+        >
             {!primary && props.waiting ? (
                 <span className="happy-step-card__waiting" role="status">
                     <span aria-hidden className="happy-step-card__waiting-mark">
@@ -318,7 +324,7 @@ export function StepCardActions(props: {
                     loading={secondary.busy}
                     onClick={secondary.onSelect}
                     size="medium"
-                    variant="ghost"
+                    variant={props.even ? "secondary" : "ghost"}
                 >
                     {secondary.label}
                 </Button>
