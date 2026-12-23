@@ -338,7 +338,7 @@ export default translation<"ca", typeof en>()({
         color: "Color",
         loadFailed: "No s’han pogut carregar les icones.",
         remove: "Treu la icona",
-        art: "Color",
+        minimal: "Mínim",
         emoji: "Emoji",
         emojiSearch: "Cerca emojis",
         emojiNone: "No s’ha trobat cap emoji.",

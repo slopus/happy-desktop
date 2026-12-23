@@ -291,7 +291,7 @@ export default translation<"zh-Hant", typeof en>()({
         color: "顏色",
         loadFailed: "無法載入圖示。",
         remove: "移除圖示",
-        art: "彩色",
+        minimal: "極簡",
         emoji: "表情符號",
         emojiSearch: "搜尋表情符號",
         emojiNone: "找不到表情符號。",

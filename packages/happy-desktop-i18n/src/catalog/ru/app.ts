@@ -359,7 +359,7 @@ export default translation<"ru", typeof en>()({
         color: "Цвет",
         loadFailed: "Не удалось загрузить значки.",
         remove: "Удалить значок",
-        art: "Цветные",
+        minimal: "Минимал",
         emoji: "Эмодзи",
         emojiSearch: "Поиск эмодзи",
         emojiNone: "Эмодзи не найдены.",

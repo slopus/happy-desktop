@@ -1,6 +1,6 @@
 import { t } from "happy-desktop-i18n";
 import { type CSSProperties, useRef, useState } from "react";
-import { Avatar } from "./Avatar";
+import { Avatar, type AvatarProps } from "./Avatar";
 import { Button } from "./Button";
 import { EntityEmoji, EntityIconImage, type EntityIconTile } from "./EntityIconImage";
 import { escapeLayerRegister } from "./escapeLayers";
@@ -15,6 +15,8 @@ export interface EntityIconPickerTile {
     readonly url: string;
     /** The same icon in its colour's dark tone, drawn in a dark appearance where the server has one. */
     readonly darkUrl?: string;
+    /** A full-colour icon's section, named over it; absent, it joins one unnamed section. */
+    readonly section?: string;
 }
 
 /** One emoji of the catalog, drawn as text in the platform's emoji font. */
@@ -26,7 +28,27 @@ export interface EntityIconPickerEmoji {
     readonly keywords: readonly string[];
 }
 
-/** Tinted icons with their colours, full-colour icons, and emoji. */
+/** An entity's face as `Avatar` draws it. */
+export type EntityIconPickerFace = Partial<
+    Pick<
+        AvatarProps,
+        | "grayscale"
+        | "icon"
+        | "imageTile"
+        | "imageUrl"
+        | "initials"
+        | "placeholderSeed"
+        | "tint"
+        | "tone"
+        | "type"
+    >
+>;
+
+/**
+ * The tabs, by the kind each puts on: `art`, the full-colour icons shown as
+ * "Icons"; `icons`, the tinted ones with their colours, shown as "Minimal";
+ * and `emoji`.
+ */
 export type EntityIconPickerTab = "icons" | "art" | "emoji";
 
 export interface EntityIconPickerProps {
@@ -37,10 +59,12 @@ export interface EntityIconPickerProps {
      * Absent, the name is shown and cannot be changed here.
      */
     readonly onTitleCommit?: (title: string) => void;
-    /** The picture it wears now, beside its name; its initial stands in without one. */
-    readonly currentUrl?: string;
-    /** Says `currentUrl` is an icon, drawn on this tile. */
-    readonly currentTile?: EntityIconTile;
+    /**
+     * What it wears now, beside its name, exactly as its row draws it: its
+     * picture or icon, else its placeholder, its owner's face or its mark.
+     * Its initial stands in only when nothing is given.
+     */
+    readonly face?: EntityIconPickerFace;
     /**
      * The tabs its server offers for it, in order; none leaves just the name
      * and a picture. A single tab is shown without the switch.
@@ -160,12 +184,11 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
         >
             <div className="happy-entity-icon-picker__header">
                 <Avatar
-                    className="happy-entity-icon-picker__current"
-                    imageTile={props.currentTile}
-                    imageUrl={props.currentUrl}
                     initials={props.title.slice(0, 1).toUpperCase()}
-                    size="sm"
                     type="agent"
+                    {...props.face}
+                    className="happy-entity-icon-picker__current"
+                    size="sm"
                 />
                 <TextField
                     aria-label={words.name}
@@ -218,17 +241,16 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
                                 chosen={
                                     props.chosen?.kind === "icon" ? props.chosen.name : undefined
                                 }
-                                label={words.icons}
+                                label={words.minimal}
                                 onChoose={props.onIconChoose}
                                 tiles={props.tiles}
                             />
                         </>
                     ) : props.tab === "art" ? (
-                        <EntityIconPickerGrid
+                        <EntityIconPickerArt
+                            art={props.art}
                             chosen={props.chosen?.kind === "art" ? props.chosen.name : undefined}
-                            label={words.art}
                             onChoose={props.onArtChoose}
-                            tiles={props.art}
                         />
                     ) : (
                         <EntityIconPickerEmoji
@@ -283,7 +305,62 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
 
 function tabLabel(tab: EntityIconPickerTab): string {
     const words = t().app.iconPicker;
-    return tab === "icons" ? words.icons : tab === "art" ? words.art : words.emoji;
+    return tab === "icons" ? words.minimal : tab === "art" ? words.icons : words.emoji;
+}
+
+/**
+ * The full-colour icons, under their sections' names as the emoji are under
+ * their categories; all in one unnamed section while the server gives none.
+ */
+function EntityIconPickerArt(props: {
+    readonly art: readonly EntityIconPickerTile[];
+    readonly chosen: string | undefined;
+    readonly onChoose: (name: string) => void;
+}) {
+    const words = t().app.iconPicker;
+    const sections: { readonly name: string | undefined; tiles: EntityIconPickerTile[] }[] = [];
+    for (const tile of props.art) {
+        const last = sections[sections.length - 1];
+        if (last !== undefined && last.name === tile.section) last.tiles.push(tile);
+        else sections.push({ name: tile.section, tiles: [tile] });
+    }
+    return (
+        <div
+            aria-label={words.icons}
+            className="happy-entity-icon-picker__emoji"
+            data-happy-desktop-ui="entity-icon-picker-art"
+            role="listbox"
+        >
+            {sections.map((section, index) => (
+                <div
+                    className="happy-entity-icon-picker__section"
+                    key={section.name ?? `section:${index}`}
+                >
+                    {section.name === undefined ? null : (
+                        <span className="happy-entity-icon-picker__category">{section.name}</span>
+                    )}
+                    <span className="happy-entity-icon-picker__section-tiles">
+                        {section.tiles.map((tile) => (
+                            <button
+                                aria-label={tile.name}
+                                aria-selected={tile.name === props.chosen}
+                                className="happy-entity-icon-picker__tile"
+                                data-happy-desktop-ui="entity-icon-picker-tile"
+                                data-selected={tile.name === props.chosen ? "" : undefined}
+                                key={tile.name}
+                                onClick={() => props.onChoose(tile.name)}
+                                role="option"
+                                title={tile.name}
+                                type="button"
+                            >
+                                <EntityIconImage cssPixels={TILE} url={tile.url} />
+                            </button>
+                        ))}
+                    </span>
+                </div>
+            ))}
+        </div>
+    );
 }
 
 /** A grid of the server's icons, scrolled when there are more than its room holds. */

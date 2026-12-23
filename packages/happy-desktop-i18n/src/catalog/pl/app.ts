@@ -359,7 +359,7 @@ export default translation<"pl", typeof en>()({
         color: "Kolor",
         loadFailed: "Nie udało się wczytać ikon.",
         remove: "Usuń ikonę",
-        art: "Kolor",
+        minimal: "Minimalne",
         emoji: "Emoji",
         emojiSearch: "Szukaj emoji",
         emojiNone: "Nie znaleziono emoji.",

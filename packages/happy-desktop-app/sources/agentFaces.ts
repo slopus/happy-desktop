@@ -1,5 +1,10 @@
 import { happyAgentEntityTile } from "happy-desktop-state";
-import type { HappyAgentBot, HappyAgentTask, HappyAgentTaskOwner } from "happy-desktop-state";
+import type {
+    HappyAgentBot,
+    HappyAgentEntityIcon,
+    HappyAgentTask,
+    HappyAgentTaskOwner,
+} from "happy-desktop-state";
 import type { AvatarProps } from "happy-desktop-ui";
 
 /** What an avatar of a bot, task, or person is drawn from. */
@@ -21,6 +26,17 @@ export function botFace(
             ...(bot.avatar.icon ? { imageTile: happyAgentEntityTile(bot.avatar.icon) } : {}),
         };
     return bot.systemKey === "chief_of_staff" ? {} : { placeholderSeed: bot.id };
+}
+
+/** A Space's face, as its row wears it: its picture or icon, else the Space mark. */
+export function spaceFace(
+    imageUrl: string | undefined,
+    icon: HappyAgentEntityIcon | undefined,
+): Pick<AvatarProps, "icon" | "imageTile" | "imageUrl" | "tint"> {
+    const imageTile = happyAgentEntityTile(icon);
+    return imageUrl
+        ? { imageUrl, ...(imageTile ? { imageTile } : {}) }
+        : { icon: "space", tint: "indigo" };
 }
 
 /**

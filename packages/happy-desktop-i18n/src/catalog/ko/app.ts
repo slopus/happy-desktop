@@ -296,7 +296,7 @@ export default translation<"ko", typeof en>()({
         color: "색상",
         loadFailed: "아이콘을 불러오지 못했습니다.",
         remove: "아이콘 제거",
-        art: "컬러",
+        minimal: "미니멀",
         emoji: "이모지",
         emojiSearch: "이모지 검색",
         emojiNone: "이모지를 찾을 수 없습니다.",

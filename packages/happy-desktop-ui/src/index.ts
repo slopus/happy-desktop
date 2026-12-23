@@ -839,6 +839,7 @@ export {
 export { EntityEmoji, EntityIconImage, type EntityIconTile } from "./EntityIconImage";
 export {
     EntityIconPicker,
+    type EntityIconPickerFace,
     type EntityIconPickerProps,
     type EntityIconPickerTile,
 } from "./EntityIconPicker";

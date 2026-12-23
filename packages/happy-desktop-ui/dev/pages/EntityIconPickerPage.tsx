@@ -72,7 +72,41 @@ const ART_TILES: readonly EntityIconPickerTile[] = ART.map((name) => ({
 
 const EMOJI: readonly EntityIconPickerEmoji[] = ENTITY_EMOJI_FIXTURE;
 
-const TABS: readonly EntityIconPickerTab[] = ["icons", "art", "emoji"];
+const TABS: readonly EntityIconPickerTab[] = ["art", "icons", "emoji"];
+
+/** The full-colour icons as a server that gives sections would group them. */
+const ART_SECTIONS: Readonly<Record<string, string>> = {
+    rocket: "Work",
+    briefcase: "Work",
+    folder: "Work",
+    book: "Work",
+    target: "Work",
+    trophy: "Work",
+    flag: "Work",
+    calendar: "Work",
+    chart: "Work",
+    chat: "People",
+    mail: "People",
+    bell: "People",
+    megaphone: "People",
+    phone: "People",
+    heart: "People",
+    code: "Engineering",
+    terminal: "Engineering",
+    bug: "Engineering",
+    gear: "Engineering",
+    wrench: "Engineering",
+    bulb: "Ideas",
+    star: "Ideas",
+    bolt: "Ideas",
+    flame: "Ideas",
+    house: "Ideas",
+};
+const ORDER = ["Work", "People", "Engineering", "Ideas"];
+const ART_SECTIONED: readonly EntityIconPickerTile[] = ART_TILES.map((tile) => ({
+    ...tile,
+    section: ART_SECTIONS[tile.name] ?? "Ideas",
+})).sort((a, b) => ORDER.indexOf(a.section) - ORDER.indexOf(b.section));
 const noop = () => {};
 
 /** What every specimen shares; each says only what it is about. */
@@ -116,7 +150,7 @@ const channelMenu: MenuItem[] = [
 ];
 
 function Live() {
-    const [tab, setTab] = useState<EntityIconPickerTab>("icons");
+    const [tab, setTab] = useState<EntityIconPickerTab>("art");
     const [color, setColor] = useState("#1a73e8");
     const [chosen, setChosen] = useState<EntityIconPickerProps["chosen"]>({
         kind: "icon",
@@ -127,17 +161,21 @@ function Live() {
     const current =
         chosen?.kind === "icon"
             ? {
-                  currentUrl: tiles.find((tile) => tile.name === chosen.name)?.url ?? "",
-                  currentTile: { color, ...(dark ? { darkColor: dark } : {}) },
+                  face: {
+                      imageUrl: tiles.find((tile) => tile.name === chosen.name)?.url ?? "",
+                      imageTile: { color, ...(dark ? { darkColor: dark } : {}) },
+                  },
               }
             : chosen?.kind === "art"
               ? {
-                    currentUrl: ART_TILES.find((tile) => tile.name === chosen.name)?.url ?? "",
-                    currentTile: "neutral" as const,
+                    face: {
+                        imageUrl: ART_TILES.find((tile) => tile.name === chosen.name)?.url ?? "",
+                        imageTile: "neutral" as const,
+                    },
                 }
               : chosen?.kind === "emoji"
-                ? { currentTile: { emoji: chosen.emoji } }
-                : {};
+                ? { face: { imageTile: { emoji: chosen.emoji } } }
+                : { face: { initials: "", placeholderSeed: "launch-checklist" } };
     return (
         <EntityIconPicker
             {...base}
@@ -163,7 +201,7 @@ export function EntityIconPickerPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The name and picture of a task, a Happy Space, a channel or a bot, edited in place from its row's or tab's one Edit item. Its name sits at the top with its picture beside it and is renamed on Enter or as the picker closes. Under it a tab for each kind of icon the server keeps: Icons, the tinted set under a row of colours, each icon in the one colour chosen with its second tone lighter; Color, full-colour icons; and Emoji, searched by name and listed by category, drawing only the lines in view. In a dark appearance the colours and the tinted icons are drawn in their dark tones. The tabs keep one height, so nothing under them moves. Upload image, for a picture of its own, leads the bottom line; Remove icon trails it while one is worn. Where the server keeps no icons for the kind, the tabs are left out."
+            summary="The name and picture of a task, a Happy Space, a channel or a bot, edited in place from its row's or tab's one Edit item. Its name sits at the top with its picture beside it and is renamed on Enter or as the picker closes. Its picture is exactly what its row draws now: its icon or picture, else its placeholder, its owner's face or its mark. Under it a tab for each kind of icon the server keeps: Icons, full-colour icons, under their sections' names once the server gives them; Minimal, the tinted set under a row of colours, each icon in the one colour chosen with its second tone lighter; and Emoji, searched by name and listed by category, drawing only the lines in view. In a dark appearance the colours and the tinted icons are drawn in their dark tones. It opens on the tab of what is worn, else on Icons. The tabs keep one height, so nothing under them moves. Upload image, for a picture of its own, leads the bottom line; Remove icon trails it while one is worn. Where the server keeps no icons for the kind, the tabs are left out."
             title="Entity icon picker"
         >
             <div className="specimen-grid">
@@ -180,7 +218,7 @@ export function EntityIconPickerPage() {
                 </Specimen>
                 <Specimen
                     detail="the tinted set under the colours · rocket in blue worn"
-                    label="Icons"
+                    label="Minimal"
                     number="EIP-02"
                     stage="app"
                 >
@@ -190,8 +228,10 @@ export function EntityIconPickerPage() {
                             catalog="ready"
                             chosen={{ kind: "icon", name: "rocket" }}
                             color="#1a73e8"
-                            currentTile={{ color: "#1a73e8", darkColor: "#8ab4f8" }}
-                            currentUrl={served("entity-icons/blue/rocket.png")}
+                            face={{
+                                imageTile: { color: "#1a73e8", darkColor: "#8ab4f8" },
+                                imageUrl: served("entity-icons/blue/rocket.png"),
+                            }}
                             removable
                             tab="icons"
                             tiles={tilesOf("#1a73e8")}
@@ -200,8 +240,8 @@ export function EntityIconPickerPage() {
                     </div>
                 </Specimen>
                 <Specimen
-                    detail="full-colour icons on the neutral chip · no colours"
-                    label="Color"
+                    detail="full-colour icons on the neutral chip · one unnamed section until the server gives sections"
+                    label="Icons"
                     number="EIP-03"
                     stage="app"
                 >
@@ -211,12 +251,53 @@ export function EntityIconPickerPage() {
                             catalog="ready"
                             chosen={{ kind: "art", name: "bulb" }}
                             color="#1a73e8"
-                            currentTile="neutral"
-                            currentUrl={served("entity-icons/art/bulb.png")}
+                            face={{
+                                imageTile: "neutral",
+                                imageUrl: served("entity-icons/art/bulb.png"),
+                            }}
                             removable
                             tab="art"
                             tiles={tilesOf("#1a73e8")}
                             title="Ideas"
+                        />
+                    </div>
+                </Specimen>
+                <Specimen
+                    detail="full-colour icons under the sections a server's catalog gives"
+                    label="Icons, in sections"
+                    number="EIP-10"
+                    stage="app"
+                >
+                    <div data-shot="tab-art-sections">
+                        <EntityIconPicker
+                            {...base}
+                            art={ART_SECTIONED}
+                            catalog="ready"
+                            color="#1a73e8"
+                            face={{ initials: "", placeholderSeed: "roadmap" }}
+                            removable={false}
+                            tab="art"
+                            tiles={tilesOf("#1a73e8")}
+                            title="Roadmap"
+                        />
+                    </div>
+                </Specimen>
+                <Specimen
+                    detail="nothing of its own yet · the preview is what its row draws, here its placeholder · opens on Icons"
+                    label="No icon yet"
+                    number="EIP-11"
+                    stage="app"
+                >
+                    <div data-shot="empty">
+                        <EntityIconPicker
+                            {...base}
+                            catalog="ready"
+                            color="#1a73e8"
+                            face={{ initials: "", placeholderSeed: "fix-login-redirect" }}
+                            removable={false}
+                            tab="art"
+                            tiles={tilesOf("#1a73e8")}
+                            title="Fix login redirect"
                         />
                     </div>
                 </Specimen>
@@ -232,7 +313,7 @@ export function EntityIconPickerPage() {
                             catalog="ready"
                             chosen={{ kind: "emoji", emoji: "😀" }}
                             color="#1a73e8"
-                            currentTile={{ emoji: "😀" }}
+                            face={{ imageTile: { emoji: "😀" } }}
                             removable
                             tab="emoji"
                             tiles={tilesOf("#1a73e8")}
@@ -284,7 +365,10 @@ export function EntityIconPickerPage() {
                         {...base}
                         catalog="loading"
                         color=""
-                        currentUrl={new URL("../assets/repo-photo-fox.webp", import.meta.url).href}
+                        face={{
+                            imageUrl: new URL("../assets/repo-photo-fox.webp", import.meta.url)
+                                .href,
+                        }}
                         removable
                         tab="icons"
                         tabs={[]}

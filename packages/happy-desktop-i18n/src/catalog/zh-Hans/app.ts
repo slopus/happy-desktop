@@ -291,7 +291,7 @@ export default translation<"zh-Hans", typeof en>()({
         color: "颜色",
         loadFailed: "无法加载图标。",
         remove: "移除图标",
-        art: "彩色",
+        minimal: "极简",
         emoji: "表情",
         emojiSearch: "搜索表情",
         emojiNone: "未找到表情。",

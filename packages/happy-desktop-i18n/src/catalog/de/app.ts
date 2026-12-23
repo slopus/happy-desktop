@@ -308,7 +308,7 @@ export default translation<"de", typeof en>()({
         color: "Farbe",
         loadFailed: "Die Symbole konnten nicht geladen werden.",
         remove: "Symbol entfernen",
-        art: "Farbe",
+        minimal: "Minimal",
         emoji: "Emoji",
         emojiSearch: "Emoji suchen",
         emojiNone: "Keine Emoji gefunden.",

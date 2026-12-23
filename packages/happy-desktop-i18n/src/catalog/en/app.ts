@@ -295,7 +295,7 @@ export default source({
         color: "Color",
         loadFailed: "The icons could not be loaded.",
         remove: "Remove icon",
-        art: "Color",
+        minimal: "Minimal",
         emoji: "Emoji",
         emojiSearch: "Search emoji",
         emojiNone: "No emoji found.",

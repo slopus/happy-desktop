@@ -303,7 +303,7 @@ export default translation<"ja", typeof en>()({
         color: "色",
         loadFailed: "アイコンを読み込めませんでした。",
         remove: "アイコンを削除",
-        art: "カラー",
+        minimal: "ミニマル",
         emoji: "絵文字",
         emojiSearch: "絵文字を検索",
         emojiNone: "絵文字が見つかりません。",

@@ -108,6 +108,19 @@
     line-height: 16px;
 }
 
+.happy-entity-icon-picker__section {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+}
+
+.happy-entity-icon-picker__section-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-bottom: 4px;
+}
+
 .happy-entity-icon-picker__emoji-row {
     display: flex;
     flex: none;

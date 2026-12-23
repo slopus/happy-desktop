@@ -451,6 +451,7 @@ import {
     MarkdownDocument,
     ConfirmPopover,
     EntityIconPicker,
+    type EntityIconPickerFace,
     ProfilePhotoCropDialog,
     Modal,
     ModalOverlay,
@@ -683,7 +684,7 @@ import {
 } from "./sharesContext";
 import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
 import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
-import { botFace, ownerInitials, taskFace } from "./agentFaces";
+import { botFace, ownerInitials, spaceFace, taskFace } from "./agentFaces";
 import {
     layoutOwnerChangeStats,
     subtaskChangeStats,
@@ -6114,8 +6115,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         | {
               readonly key: string;
               readonly title: string;
-              readonly url: string | undefined;
-              readonly tile: import("happy-desktop-state").HappyAgentEntityTile | undefined;
+              /** What it wears now, as its row draws it. */
+              readonly face: EntityIconPickerFace;
               readonly rename: ((name: string) => void) | undefined;
           }
         | undefined => {
@@ -6127,8 +6128,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 return {
                     key: `task:${target.taskId}`,
                     title: task?.name ?? target.name,
-                    url: task?.avatar?.url,
-                    tile: happyAgentEntityTile(task?.avatar?.icon),
+                    face: task ? taskFace(task) : {},
                     rename: workspace
                         ? (name) =>
                               void workspace.taskRename(target.taskId, name).catch(() => undefined)
@@ -6142,8 +6142,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 return {
                     key: `channel:${target.channelId}`,
                     title: entry?.channel.name ?? target.name,
-                    url: entry?.channel.avatar?.url,
-                    tile: happyAgentEntityTile(entry?.channel.avatar?.icon),
+                    face: entry?.channel.avatar
+                        ? {
+                              imageUrl: entry.channel.avatar.url,
+                              ...(entry.channel.avatar.icon
+                                  ? { imageTile: happyAgentEntityTile(entry.channel.avatar.icon) }
+                                  : {}),
+                          }
+                        : { icon: entry?.channel.visibility === "private" ? "lock" : "hash" },
                     rename:
                         messaging.owner || entry?.membership.role === "admin"
                             ? (name) => messagingStore.channelRename(target.channelId, name)
@@ -6156,8 +6162,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 return {
                     key: `bot:${target.botId}`,
                     title: bot?.name ?? target.name,
-                    url: bot?.avatar?.url,
-                    tile: happyAgentEntityTile(bot?.avatar?.icon),
+                    face: bot ? { initials: ownerInitials(bot.name), ...botFace(bot) } : {},
                     rename: workspace
                         ? (name) =>
                               void workspace.botRename(target.botId, name).catch(() => undefined)
@@ -6169,8 +6174,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 return {
                     key: `space:${target.spaceId}`,
                     title: navigation.titles.get(target.spaceId) ?? target.name,
-                    url: navigation.avatars.get(target.spaceId),
-                    tile: happyAgentEntityTile(navigation.icons.get(target.spaceId)),
+                    face: spaceFace(
+                        navigation.avatars.get(target.spaceId),
+                        navigation.icons.get(target.spaceId),
+                    ),
                     rename:
                         spaces && entityAvatars?.spaceRenameOffered()
                             ? (name) =>
@@ -6191,8 +6198,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 at={iconPicker.at}
                 catalog={iconPicker.catalog}
                 chosen={iconPicker.chosen}
-                {...(iconPickerFace.tile ? { currentTile: iconPickerFace.tile } : {})}
-                currentUrl={iconPickerFace.url}
+                face={iconPickerFace.face}
                 onClose={entityAvatars.pickerClose}
                 onColorChoose={entityAvatars.pickerColorChoose}
                 onIconChoose={entityAvatars.pickerIconChoose}

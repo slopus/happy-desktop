@@ -339,7 +339,7 @@ export default translation<"it", typeof en>()({
         color: "Colore",
         loadFailed: "Impossibile caricare le icone.",
         remove: "Rimuovi icona",
-        art: "Colore",
+        minimal: "Minimale",
         emoji: "Emoji",
         emojiSearch: "Cerca emoji",
         emojiNone: "Nessuna emoji trovata.",

@@ -52,6 +52,11 @@ export interface HappyAgentEntityIconTile {
     readonly url: string;
     /** The same icon in its colour's dark tone, for a dark theme; absent from older servers. */
     readonly darkUrl?: string;
+    /**
+     * A full-colour icon's section, under which the picker groups it; absent
+     * until the server's catalog gives sections, when they all share one.
+     */
+    readonly section?: string;
 }
 
 /** One emoji of the picker's grid (`capabilities.entityEmoji`), drawn as text in the platform's emoji font. */
@@ -63,7 +68,11 @@ export interface HappyAgentEntityEmojiTile {
     readonly keywords: readonly string[];
 }
 
-/** The picker's tabs: tinted icons with their colours, full-colour icons, and emoji. */
+/**
+ * The picker's tabs, by the kind each puts on: `art`, the full-colour icons
+ * shown first as "Icons"; `icons`, the tinted ones with their colours, shown
+ * as "Minimal"; and `emoji`.
+ */
 export type HappyAgentEntityIconPickerTab = "icons" | "art" | "emoji";
 
 /** What the target wears, or was given here last, as the picker rings it. */
@@ -450,8 +459,8 @@ export function happyAgentEntityAvatarsStoreCreate(
     const tabsOf = (target: HappyAgentEntityIconPickerTarget): HappyAgentEntityIconPickerTab[] => {
         if (target.kind === "bot" && !deps.picturesOffered()) return [];
         return [
-            ...(deps.iconsOffered() ? (["icons"] as const) : []),
             ...(deps.artOffered() ? (["art"] as const) : []),
+            ...(deps.iconsOffered() ? (["icons"] as const) : []),
             ...(deps.emojiOffered() ? (["emoji"] as const) : []),
         ];
     };
@@ -641,8 +650,9 @@ export function happyAgentEntityAvatarsStoreCreate(
             const icon = typeof current === "object" ? current : undefined;
             const color =
                 (icon?.kind === "icon" ? icon.color : undefined) ?? catalog?.colors[0] ?? "";
+            // The tab of what it wears; with no icon, the full-colour icons.
             const worn: HappyAgentEntityIconPickerTab =
-                icon?.kind === "art" ? "art" : icon?.kind === "emoji" ? "emoji" : "icons";
+                icon?.kind === "icon" ? "icons" : icon?.kind === "emoji" ? "emoji" : "art";
             const chosen: HappyAgentEntityIconChosen | undefined =
                 icon === undefined
                     ? undefined
