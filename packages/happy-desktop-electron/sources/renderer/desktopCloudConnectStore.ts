@@ -71,8 +71,13 @@ export interface DesktopCloudConnectStore {
     waitlistShow(name: string): void;
     /** The close button, Esc and Cancel. */
     connectCancel(): void;
-    /** Cancel this attempt and return only the server session acquired by it. */
+    /** Cancel this attempt and return only the server `signOutScope` names. */
     connectRestart(): Promise<string | undefined>;
+    /**
+     * What `connectRestart` signs out of, for its question to say: the server
+     * by name, or without one only the account. Absent, nobody is signed in.
+     */
+    signOutScope(): { readonly serverName?: string } | undefined;
     /** Try again after a failure. */
     connectConfirm(): void;
     /** The welcome's Apple, Google or GitHub: that provider's sign-in in the browser. */
@@ -238,6 +243,7 @@ const HOME_ACCOUNT_MS = 3_000;
 const DEVICE_SESSION_MS = 10_000;
 
 const SIGN_IN_REQUIRED = "sign_in_required";
+const ACCOUNT_ONLY = {} as const;
 
 /** What an effect answered, with the shell's words where it failed; `taken` runs once the step took it. */
 interface Answer {
@@ -353,9 +359,47 @@ export function desktopCloudConnectStoreCreate(input: {
     // last answer taken; the name form; the server the form made, with the
     // picture it was kept with; and where the person pressed to connect.
     let fromStart = false;
-    // Scope cleanup to this walk. An already signed-in server picked from the
-    // list still belongs to the workspace, even while we check its access.
-    let setupServer: Promise<string | undefined> | undefined;
+    // The one server signing out of this walk removes, named before it is: one
+    // it signed in to, or the waitlisted server whose own screen it opened on.
+    // An already signed-in server picked from the list still belongs to the
+    // workspace, even while we check its access.
+    let setupServer:
+        | {
+              readonly signOut: { readonly serverName: string };
+              readonly connected: Promise<string | undefined>;
+          }
+        | undefined;
+    const setupServerSet = (
+        serverName: string,
+        connected: Promise<string | undefined> = Promise.resolve(
+            happyCloudConnectionId(serverName),
+        ),
+    ): void => {
+        const next = { signOut: { serverName }, connected };
+        setupServer = next;
+        void connected.then((id) => {
+            // Never signed in to: there is nothing of it to sign out of.
+            if (id !== undefined || setupServer !== next) return;
+            setupServer = undefined;
+            publish();
+        });
+    };
+    const setupServerConnect = (
+        server: HappyCloudServer,
+    ): ReturnType<DesktopHappyCloud["serverConnect"]> => {
+        const connecting = cloud.serverConnect(server.id);
+        setupServerSet(
+            server.name,
+            connecting.then(
+                (answer) =>
+                    answer.ok && answer.value === happyCloudConnectionId(server.name)
+                        ? answer.value
+                        : undefined,
+                () => undefined,
+            ),
+        );
+        return connecting;
+    };
     // Only the pass obtained for this walk can be reused for retries and
     // reservation polls. The shell's signedIn alone says nothing about who.
     let acquired: { connectionId: string; unsubscribe?: () => void } | undefined;
@@ -841,9 +885,12 @@ export function desktopCloudConnectStoreCreate(input: {
             await signedOut;
             if (!open() || sessionOf(pass) !== "signedOut") return fail();
             if (input.inApp?.(pass) !== true) fresh.add(server);
-            const added = await cloud
-                .serverConnect(listed.id)
-                .catch(() => ({ ok: false as const, code: "unreachable" }));
+            const connecting = setupServerConnect(listed);
+            publish();
+            const added = await connecting.catch(() => ({
+                ok: false as const,
+                code: "unreachable",
+            }));
             if (!added.ok) return fail(added.code);
             if (added.value !== pass || !open()) return fail();
             acquiredClear();
@@ -981,11 +1028,8 @@ export function desktopCloudConnectStoreCreate(input: {
             }
             if (sessionOf(pass) !== "signedOut") return failed(t().desktop.cloud.verifyFailed);
             if (input.inApp?.(pass) !== true) fresh.add(server);
-            const connecting = cloud.serverConnect(listed.id);
-            setupServer = connecting.then(
-                (answer) => (answer.ok && answer.value === pass ? answer.value : undefined),
-                () => undefined,
-            );
+            const connecting = setupServerConnect(listed);
+            publish();
             const added = await connecting;
             if (!added.ok) return refused(added);
             if (added.value !== pass || !live(ticket)) return failed();
@@ -1572,7 +1616,8 @@ export function desktopCloudConnectStoreCreate(input: {
         const server = happyCloudServerNameOf(connectionId);
         if (begun?.provider !== "qr_code") return;
         if (server === undefined) return signInFailed("unknown");
-        setupServer = Promise.resolve(connectionId);
+        setupServerSet(server);
+        publish();
         const attempt = begun;
         begun = undefined;
         report({ kind: "signInCompleted", ...attempt });
@@ -1612,10 +1657,8 @@ export function desktopCloudConnectStoreCreate(input: {
     const flowOpen = (inPlace: boolean, event: HappyCloudFlowEvent, first = false): void => {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
         accountStarted = false;
-        setupServer =
-            event.type === "openedKept"
-                ? Promise.resolve(happyCloudConnectionId(event.server))
-                : undefined;
+        setupServer = undefined;
+        if (event.type === "openedKept") setupServerSet(event.server);
         drawnAs = "row";
         deviceOffered = deviceStore !== undefined;
         fromStart = inPlace;
@@ -1659,7 +1702,7 @@ export function desktopCloudConnectStoreCreate(input: {
         connectCancel: () => void send({ type: "dismissed" }),
         async connectRestart() {
             if (!view) return undefined;
-            const server = setupServer;
+            const server = setupServer?.connected;
             setupServer = undefined;
             // Past the sign-in the way out says Sign out, so an account held
             // from before this walk is signed out too.
@@ -1670,6 +1713,8 @@ export function desktopCloudConnectStoreCreate(input: {
             if (signedIn) run({ type: "signOut" });
             return server;
         },
+        signOutScope: () =>
+            setupServer?.signOut ?? (flow.screen.kind === "signedOut" ? undefined : ACCOUNT_ONLY),
         connectConfirm() {
             if (flow.screen.kind !== "signedOut") send({ type: "retry" });
             else if (signInView?.kind === "failed") browserSignIn();
