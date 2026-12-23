@@ -2,7 +2,7 @@ import {
     HappyAgentApiError,
     type AnswerClientToolCallRequest,
     type ClientToolCall,
-    type ClientToolCallStatus,
+    type ClientToolFrame,
     type ClientToolPlatform,
     type HappyAgentClient,
     type PutClientToolsRequest,
@@ -27,7 +27,7 @@ export const CLIENT_TOOLS_REGISTER_MS = 60_000;
 const CHANGE_SETTLE_MS = 250;
 /** How soon a registration that got no answer, or a server's failure, is tried again: longer each time. */
 const REGISTER_RETRY_FIRST_MS = 5_000;
-/** How long one request may take, and how long a status or an answer is tried for. */
+/** How long one request may take, and how long an answer is tried for. */
 const REQUEST_TIMEOUT_MS = 10_000;
 const POST_RETRY_FOR_MS = 45_000;
 const POST_RETRY_FIRST_MS = 500;
@@ -41,6 +41,9 @@ const RESULT_MAX_BYTES = 64 * 1024;
 const ERROR_MAX_LENGTH = 1024;
 /** Answers kept to be given again, should the server ask for one it lost. */
 const ANSWERS_KEPT = 32;
+/** How far the two clocks part, or how late a timer runs, once this window was suspended. */
+const SUSPENDED_CLOCK_MS = 2_000;
+const SUSPENDED_TIMER_MS = 65_000;
 
 /** What a window says about itself when it registers. */
 export interface HappyAgentClientToolsDevice {
@@ -108,10 +111,8 @@ type Answer = Omit<AnswerClientToolCallRequest, "clientId">;
  * is ever done twice. `over` aborts once nothing more may happen for it.
  */
 interface CallRecord {
-    readonly call: ClientToolCall;
+    readonly id: string;
     readonly over: AbortController;
-    /** Set once `running` was accepted: from then on the act has begun. */
-    begun: boolean;
     /** What this window answered, until it is old enough to forget. */
     answer?: Answer;
 }
@@ -133,18 +134,16 @@ interface Followed {
 
 const EMPTY: HappyAgentClientToolsSnapshot = {};
 
-/** What became of a status or an answer: taken, refused because the call is over, or never heard. */
-type Posted = "accepted" | "ended" | "failed";
-
 /**
  * Registers the window's tools with each connection's server and runs the
  * calls that come back.
  *
- * A call is received, then asked about when it must be, then run. It is run
- * only after the server accepted `running`, and once per call ID however often
- * the call arrives: as a frame, and again in the answer to any registration.
- * A cancel, a call the server no longer lists, and a `409` or `404` all end it
- * where it stands: its prompt closes and nothing more is done.
+ * A call acts, or its prompt shows, in the turn it arrives: nothing is asked
+ * of the server first. Once allowed it acts at once, and `running` goes out
+ * beside the act. It is run once per call ID however often the call arrives:
+ * as a frame, and again in the answer to any registration. A cancel, a call
+ * the server no longer lists, and a `409` or `404` to `running` all end it
+ * where it stands: its prompt closes and nothing more is done or said.
  *
  * Nothing is sent to a server whose health does not say `clientTools`.
  */
@@ -182,57 +181,60 @@ export function happyAgentClientToolsStoreCreate(
         askedDrop(record);
     };
 
-    const post = async (
-        signal: AbortSignal,
-        send: (signal: AbortSignal) => Promise<void>,
-    ): Promise<Posted> => {
+    const answerSend = async (owner: Followed, record: CallRecord, answer: Answer) => {
+        const { signal } = owner.life;
         const until = clock() + POST_RETRY_FOR_MS;
         let wait = POST_RETRY_FIRST_MS;
         while (!signal.aborted) {
             try {
-                await send(AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]));
-                return "accepted";
+                await owner.connection.client.answerClientToolCall(
+                    record.id,
+                    { clientId: deps.clientId, ...answer },
+                    { signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) },
+                );
+                return;
             } catch (error) {
-                if (error instanceof HappyAgentApiError && error.happyError) {
-                    if (error.status === 404 || error.code === "call_ended") return "ended";
-                    // Asking again would be refused the same way.
-                    if (error.status < 500 && error.status !== 429) return "failed";
-                }
+                // Asking again would be refused the same way.
+                if (
+                    error instanceof HappyAgentApiError &&
+                    error.happyError &&
+                    error.status < 500 &&
+                    error.status !== 429
+                )
+                    return;
             }
-            if (clock() + wait >= until) return "failed";
+            if (clock() + wait >= until) return;
             await delay(wait, signal);
             wait = Math.min(wait * 2, POST_RETRY_MAX_MS);
         }
-        return "failed";
-    };
-
-    const statusPost = async (
-        owner: Followed,
-        record: CallRecord,
-        status: ClientToolCallStatus,
-    ): Promise<Posted> => {
-        const posted = await post(record.over.signal, (signal) =>
-            owner.connection.client.reportClientToolCallStatus(
-                record.call.id,
-                { clientId: deps.clientId, status },
-                { signal },
-            ),
-        );
-        if (posted === "ended") callEnd(record);
-        return posted;
     };
 
     /** Says the call's one answer; the same one is said again when the server still lists the call. */
-    const answerPost = async (owner: Followed, record: CallRecord): Promise<void> => {
-        const { answer } = record;
-        if (answer === undefined) return;
-        await post(owner.life.signal, (signal) =>
-            owner.connection.client.answerClientToolCall(
-                record.call.id,
-                { clientId: deps.clientId, ...answer },
-                { signal },
-            ),
-        );
+    const answerPost = (owner: Followed, record: CallRecord): void => {
+        if (record.answer) void answerSend(owner, record, record.answer);
+    };
+
+    /** Says once that the person allowed the call, and waits for nothing but a refusal. */
+    const runningPost = (owner: Followed, record: CallRecord): void => {
+        void owner.connection.client
+            .reportClientToolCallStatus(
+                record.id,
+                { clientId: deps.clientId, status: "running" },
+                {
+                    signal: AbortSignal.any([
+                        owner.life.signal,
+                        AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+                    ]),
+                },
+            )
+            .catch((error: unknown) => {
+                if (
+                    error instanceof HappyAgentApiError &&
+                    error.happyError &&
+                    (error.status === 404 || error.code === "call_ended")
+                )
+                    callEnd(record);
+            });
     };
 
     const answerGive = (owner: Followed, record: CallRecord, answer: Answer): void => {
@@ -241,7 +243,7 @@ export function happyAgentClientToolsStoreCreate(
         answered.push(record);
         while (answered.length > ANSWERS_KEPT) delete answered.shift()?.answer;
         callEnd(record);
-        void answerPost(owner, record);
+        answerPost(owner, record);
     };
 
     const failed = (error: unknown): Answer => ({
@@ -252,54 +254,47 @@ export function happyAgentClientToolsStoreCreate(
         ).slice(0, ERROR_MAX_LENGTH),
     });
 
-    /** Asks the server for leave to act and, once it is given, acts: once, and never late. */
-    const callRun = async (
+    /** Acts, in this turn, and answers with what came of it. */
+    const callRun = (
         owner: Followed,
         record: CallRecord,
+        call: ClientToolCall,
         act: HappyAgentClientToolAct,
-    ): Promise<void> => {
-        const posted = await statusPost(owner, record, "running");
-        if (posted !== "accepted" || record.over.signal.aborted || record.begun) {
-            // Leave never came, so nothing was done and nothing may be done later.
-            callEnd(record);
-            return;
-        }
-        record.begun = true;
-        const { signal } = record.over;
+    ): void => {
         const timer = setTimeout(() => {
             answerGive(
                 owner,
                 record,
                 failed(new Error("The app did not finish in time. It may have happened.")),
             );
-        }, record.call.timeoutMs);
-        try {
-            const result = await act.run(signal);
-            const size = new TextEncoder().encode(JSON.stringify(result)).byteLength;
-            answerGive(
-                owner,
-                record,
-                size > RESULT_MAX_BYTES
-                    ? failed(new Error("It was done, but the result is too large to send."))
-                    : { outcome: "completed", result },
-            );
-        } catch (error) {
-            answerGive(owner, record, failed(error));
-        } finally {
-            clearTimeout(timer);
-        }
+        }, call.timeoutMs);
+        void (async () => {
+            try {
+                const result = await act.run(record.over.signal);
+                const size = new TextEncoder().encode(JSON.stringify(result)).byteLength;
+                answerGive(
+                    owner,
+                    record,
+                    size > RESULT_MAX_BYTES
+                        ? failed(new Error("It was done, but the result is too large to send."))
+                        : { outcome: "completed", result },
+                );
+            } catch (error) {
+                answerGive(owner, record, failed(error));
+            } finally {
+                clearTimeout(timer);
+            }
+        })();
     };
 
     const callAsk = (
         owner: Followed,
         record: CallRecord,
+        call: ClientToolCall,
         tool: HappyAgentClientTool,
         act: HappyAgentClientToolAct,
     ): void => {
-        const { call } = record;
-        // Said when it is queued, not when its prompt appears: the server's
-        // clock for the person's answer covers the time it waits here too.
-        void statusPost(owner, record, "confirming");
+        const until = clock() + call.confirmMs;
         const timer = setTimeout(() => callEnd(record), call.confirmMs);
         record.over.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
         queue = [
@@ -316,47 +311,53 @@ export function happyAgentClientToolsStoreCreate(
                 },
                 allow() {
                     clearTimeout(timer);
+                    // A timer runs late in a window that slept; the answer's time is up all the same.
+                    if (clock() >= until) {
+                        callEnd(record);
+                        return;
+                    }
                     askedDrop(record);
-                    void callRun(owner, record, act);
+                    callRun(owner, record, call, act);
+                    runningPost(owner, record);
                 },
             },
         ];
         publish();
     };
 
+    const callKey = (owner: Followed, callId: string): string => `${owner.happyAgentId}\n${callId}`;
+
     const callReceive = (owner: Followed, call: ClientToolCall): void => {
-        const key = `${owner.happyAgentId}\n${call.id}`;
+        const key = callKey(owner, call.id);
         const known = records.get(key);
         if (known) {
-            if (known.answer) void answerPost(owner, known);
+            answerPost(owner, known);
             return;
         }
-        const record: CallRecord = { call, over: new AbortController(), begun: false };
+        const record: CallRecord = { id: call.id, over: new AbortController() };
         records.set(key, record);
-        void (async () => {
-            if ((await statusPost(owner, record, "received")) !== "accepted") {
-                callEnd(record);
-                return;
-            }
-            if (record.over.signal.aborted) return;
+        try {
             const tool = clientToolsCatalogFind(deps.catalog, call.tool);
-            let act: HappyAgentClientToolAct;
-            try {
-                if (!tool) throw new Error(`This app has no tool named ${call.tool}.`);
-                act = tool.prepare(call.arguments, owner.connection.window);
-            } catch (error) {
-                answerGive(owner, record, failed(error));
-                return;
-            }
+            if (!tool) throw new Error(`This app has no tool named ${call.tool}.`);
+            const act = tool.prepare(call.arguments, owner.connection.window);
+            if (!call.confirm) callRun(owner, record, call, act);
             // Always allow covers attended runs only, so a run nobody is
             // attending is asked about every time.
-            const ask =
-                !call.attended ||
-                ((call.confirm || tool.confirmation === "always") &&
-                    !deps.allowed.toolAllowed(owner.happyAgentId, tool.name));
-            if (ask) callAsk(owner, record, tool, act);
-            else await callRun(owner, record, act);
-        })();
+            else if (call.attended && deps.allowed.toolAllowed(owner.happyAgentId, tool.name)) {
+                callRun(owner, record, call, act);
+                runningPost(owner, record);
+            } else callAsk(owner, record, call, tool, act);
+        } catch (error) {
+            answerGive(owner, record, failed(error));
+        }
+    };
+
+    /** Ends a call, or remembers that it is over should it come after its cancel. */
+    const callCancel = (owner: Followed, callId: string): void => {
+        const key = callKey(owner, callId);
+        let record = records.get(key);
+        if (!record) records.set(key, (record = { id: callId, over: new AbortController() }));
+        callEnd(record);
     };
 
     const callsOpen = (happyAgentId: string): CallRecord[] =>
@@ -381,12 +382,39 @@ export function happyAgentClientToolsStoreCreate(
         let again: "changed" | "forced" | undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
         let changeTimer: ReturnType<typeof setTimeout> | undefined;
+        /**
+         * Set when this window was suspended, as by a computer that slept: calls
+         * may have waited unread in the stream and be long over. Until the server
+         * has said again which are open, a frame only makes it be asked.
+         */
+        let suspended = false;
+        let suspensions = 0;
+        let clocksApart = Date.now() - performance.now();
+        let timerDue = Number.POSITIVE_INFINITY;
         /** Set once the server is known to take registrations, so no other server costs a read. */
         let windowRelease: (() => void) | undefined;
 
+        /**
+         * The monotonic clock stands still while most computers sleep, and a
+         * timer long overdue tells of the others.
+         */
+        const suspendedCheck = (): void => {
+            const apart = Date.now() - performance.now();
+            if (
+                Math.abs(apart - clocksApart) > SUSPENDED_CLOCK_MS ||
+                Date.now() - timerDue > SUSPENDED_TIMER_MS
+            ) {
+                suspended = true;
+                suspensions += 1;
+            }
+            clocksApart = apart;
+        };
+
         const timerSet = (ms: number): void => {
             if (timer !== undefined) clearTimeout(timer);
+            timerDue = Date.now() + ms;
             timer = setTimeout(() => {
+                suspendedCheck();
                 refused = undefined;
                 timerSet(CLIENT_TOOLS_REGISTER_MS);
                 register(true);
@@ -428,6 +456,7 @@ export function happyAgentClientToolsStoreCreate(
             // Calls that were open before the server was asked, and that it does
             // not list, ended while no cancel could reach this window.
             const before = callsOpen(happyAgentId);
+            const suspensionsBefore = suspensions;
             void connection.client
                 .putClientTools(stream, request, {
                     signal: AbortSignal.any([
@@ -443,7 +472,15 @@ export function happyAgentClientToolsStoreCreate(
                         refused = undefined;
                         retryMs = REGISTER_RETRY_FIRST_MS;
                         const open = new Set(answer.calls.map((call) => call.id));
-                        for (const record of before) if (!open.has(record.call.id)) callEnd(record);
+                        for (const record of before) if (!open.has(record.id)) callEnd(record);
+                        suspendedCheck();
+                        if (suspensions !== suspensionsBefore) {
+                            // It may itself have waited unread.
+                            again = "forced";
+                            return;
+                        }
+                        // Asked again already, that answer covers what came meanwhile.
+                        if (again !== "forced") suspended = false;
                         for (const call of answer.calls) callReceive(owner, call);
                     },
                     (error: unknown) => {
@@ -475,6 +512,7 @@ export function happyAgentClientToolsStoreCreate(
             refused = undefined;
             retryMs = REGISTER_RETRY_FIRST_MS;
             sent = undefined;
+            suspended = false;
             streamId = next;
         };
 
@@ -497,15 +535,21 @@ export function happyAgentClientToolsStoreCreate(
             },
             { once: true },
         );
+        const frameReceive = (frame: ClientToolFrame): void => {
+            if (frame.type === "client_tool.cancel") callCancel(owner, frame.data.callId);
+            else {
+                suspendedCheck();
+                if (suspended) register(true);
+                else callReceive(owner, frame.data.call);
+            }
+        };
         void (async () => {
             for await (const input of connection.sync.follow({
                 signal: life.signal,
                 events: [],
-                clientTools: true,
+                onClientTool: frameReceive,
             })) {
-                // Health is known from the bootstrap onwards, and a reconcile
-                // stands for frames that were dropped: the calls the server
-                // still lists make up for them.
+                // Health is known from the bootstrap onwards.
                 if (input.kind === "bootstrap" || input.kind === "reconcile") register(true);
                 if (input.kind !== "update") continue;
                 const { update } = input;
@@ -514,14 +558,6 @@ export function happyAgentClientToolsStoreCreate(
                     streamSet(update.streamId);
                     register(true);
                 } else if (update.kind === "disconnected") streamSet(undefined);
-                else if (update.kind === "client_tool") {
-                    if (update.frame.type === "client_tool.call")
-                        callReceive(owner, update.frame.data.call);
-                    else {
-                        const record = records.get(`${happyAgentId}\n${update.frame.data.callId}`);
-                        if (record) callEnd(record);
-                    }
-                }
             }
         })().catch(() => undefined);
         return () => life.abort();

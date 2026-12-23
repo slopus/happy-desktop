@@ -81,7 +81,7 @@ export const clientToolCallSchema = Type.Object({
     tool: Type.String(),
     /** Written by an agent: data, never the client's own words. */
     arguments: Type.Record(Type.String(), Type.Unknown()),
-    /** The server's decision that the person is asked first. */
+    /** The server's decision that the person is asked first. When false, the client acts at once. */
     confirm: Type.Boolean(),
     /** Whether the run was started by a message the person sent themselves. */
     attended: Type.Boolean(),
@@ -102,13 +102,8 @@ export const putClientToolsResponseSchema = Type.Object({
 });
 export type PutClientToolsResponse = Static<typeof putClientToolsResponseSchema>;
 
-export const clientToolCallStatusSchema = Type.Union([
-    Type.Literal("received"),
-    /** The person is being asked, or the call waits behind another prompt. */
-    Type.Literal("confirming"),
-    /** The licence to act, once this is answered `204`. */
-    Type.Literal("running"),
-]);
+/** Says only that the person allowed a call whose `confirm` is true, once and without waiting. */
+export const clientToolCallStatusSchema = Type.Literal("running");
 export type ClientToolCallStatus = Static<typeof clientToolCallStatusSchema>;
 
 export const reportClientToolCallStatusRequestSchema = Type.Object({
@@ -120,8 +115,8 @@ export type ReportClientToolCallStatusRequest = Static<
 >;
 
 /**
- * `completed` answers a running call, `denied` one that has not run, and `failed` any open call.
- * `result` is at most 64 KiB of JSON.
+ * Taken from any open call, whether or not `running` came first. `result` is at most 64 KiB of
+ * JSON.
  */
 export const answerClientToolCallRequestSchema = Type.Object({
     clientId: clientToolClientIdSchema,

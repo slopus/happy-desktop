@@ -4980,7 +4980,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     message: "Opening managed update feed",
                     source: "sse",
                 });
-                for await (const update of besideFeed ?? updates(attemptSignal, cursor)) {
+                const feed = updatesAhead(
+                    (signal) =>
+                        besideFeed ?? updates(AbortSignal.any([attemptSignal, signal]), cursor),
+                    sync.writer.updateReceived,
+                );
+                for await (const update of feed) {
                     if (floorHelloPending && update.kind === "connected") {
                         floorHelloPending = false;
                         if (feedFloor !== undefined && update.cursor.localeCompare(feedFloor) > 0) {
@@ -5011,7 +5016,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             update.event.type === "message.updated" ||
                             update.event.type === "message.partial")
                     ) {
-                        await ensureMessageUsers([update.event.payload.message]);
+                        // Somebody new is asked about before what they wrote is shown.
+                        await feed.during(ensureMessageUsers([update.event.payload.message]));
                     }
                     if (rootController.signal.aborted) return;
                     sync.writer.updateReceived(update);
@@ -8940,6 +8946,61 @@ function abortableWait(milliseconds: number, signal: AbortSignal): Promise<void>
  */
 /** A publish that projected nothing replaced no group. */
 const GROUPS_UNCHANGED: GroupsChanges = { projects: new Set() };
+
+/**
+ * A feed that is read on while applying one of its updates waits for the
+ * server. What comes meanwhile is held and applied in order, all but client
+ * tool calls and cancels, which go to `clientTool` at once: an agent's call
+ * acts on the window now, whatever the journal is waiting for.
+ */
+function updatesAhead(
+    open: (signal: AbortSignal) => AsyncIterable<HappyAgentUpdate>,
+    clientTool: (update: HappyAgentUpdate) => void,
+) {
+    const controller = new AbortController();
+    const iterator = open(controller.signal)[Symbol.asyncIterator]();
+    const held: IteratorResult<HappyAgentUpdate>[] = [];
+    let pending: Promise<IteratorResult<HappyAgentUpdate>> | undefined;
+    return {
+        async during(wait: Promise<void>): Promise<void> {
+            const waited = wait.then(
+                () => undefined,
+                () => undefined,
+            );
+            while (held.length < FEED_READ_AHEAD_LIMIT) {
+                pending ??= iterator.next();
+                const step = await Promise.race([waited, pending]);
+                if (step === undefined) break;
+                pending = undefined;
+                if (step.done !== true && step.value.kind === "client_tool") clientTool(step.value);
+                else held.push(step);
+                if (step.done === true) break;
+            }
+            await wait;
+        },
+        [Symbol.asyncIterator]: () => ({
+            next: (): Promise<IteratorResult<HappyAgentUpdate>> => {
+                const step = held.shift();
+                if (step !== undefined) return Promise.resolve(step);
+                const taken = pending;
+                pending = undefined;
+                return taken ?? iterator.next();
+            },
+            async return(): Promise<IteratorResult<HappyAgentUpdate>> {
+                held.length = 0;
+                const ended = iterator.return?.(undefined);
+                if (pending === undefined) await ended;
+                else {
+                    // Ends the read nobody will take, which its end would wait for.
+                    controller.abort();
+                    void pending.catch(() => undefined);
+                    void ended?.catch(() => undefined);
+                }
+                return { done: true, value: undefined };
+            },
+        }),
+    };
+}
 
 function taskQueueCreate(): { post(run: () => void): void; close(): void } {
     const queued: (() => void)[] = [];
