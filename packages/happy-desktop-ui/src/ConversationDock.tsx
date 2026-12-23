@@ -25,6 +25,7 @@ import {
     messagingConversationReferences,
     messageForwardingFiles,
     messagingForwardedName,
+    messagingNameMarked,
 } from "./pages/messaging/messagingConversation";
 import {
     Composer,
@@ -583,9 +584,12 @@ export function ConversationDock(props: ConversationDockProps) {
                         closeLabel={t().surfaces.channelReplies.cancelForward}
                         kind="forward"
                         label={t().surfaces.channelReplies.forwardingFrom({
-                            name: messagingForwardedName(
+                            name: messagingNameMarked(
+                                messagingForwardedName(
+                                    carried.forwarding.from,
+                                    naming?.people ?? PEOPLE_NONE,
+                                ),
                                 carried.forwarding.from,
-                                naming?.people ?? PEOPLE_NONE,
                             ),
                         })}
                         message={carried.forwarding.message}

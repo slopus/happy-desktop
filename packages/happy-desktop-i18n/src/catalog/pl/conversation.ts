@@ -1124,6 +1124,7 @@ export default translation<"pl", typeof en>()({
         deleted: "Ta wiadomość została usunięta",
         edited: "(edytowano) {time}",
         withAi: "z pomocą AI",
+        nameWithAi: "{name} (z pomocą AI)",
     },
     diffSnippet: {
         new: "Nowe",

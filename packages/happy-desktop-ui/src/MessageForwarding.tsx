@@ -14,6 +14,7 @@ import {
     messagingForwardedName,
     messagingMessageExcerpt,
     messagingMessageThumbnail,
+    messagingNameMarked,
 } from "./pages/messaging/messagingConversation";
 
 /**
@@ -47,7 +48,7 @@ export function messageQuotedLine(
     return {
         author:
             from.agent === null
-                ? messagingForwardedName(from, people)
+                ? messagingNameMarked(messagingForwardedName(from, people), from)
                 : (from.agent.name ?? agentAuthor.displayName),
         excerpt: messagingMessageExcerpt(
             message,

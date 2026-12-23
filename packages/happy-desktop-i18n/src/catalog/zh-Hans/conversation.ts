@@ -980,6 +980,7 @@ export default translation<"zh-Hans", typeof en>()({
         deleted: "此消息已删除",
         edited: "（已编辑）{time}",
         withAi: "使用 AI",
+        nameWithAi: "{name}（使用 AI）",
     },
     diffSnippet: {
         new: "新",

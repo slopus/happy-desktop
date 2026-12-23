@@ -1074,6 +1074,7 @@ export default translation<"ca", typeof en>()({
         deleted: "S'ha suprimit aquest missatge",
         edited: "(editat) {time}",
         withAi: "amb IA",
+        nameWithAi: "{name} (amb IA)",
     },
     diffSnippet: {
         new: "Nou",
