@@ -40,8 +40,23 @@ export interface HappyMessagingForwardAgent {
     readonly row: SidebarItem;
 }
 
-/** What choosing one row does: attaches to a chat, or makes a direct message with someone first. */
-type ForwardChoice = HappyMessagingForwardDestination | { readonly userId: string };
+/** What choosing one row does: goes to a chat, or makes a direct message with someone first. */
+export type HappyMessagingChatChoice =
+    | HappyMessagingForwardDestination
+    | { readonly userId: string };
+
+/** What a picker of one chat lists from: the chats as they stood when it opened, and what is typed. */
+export interface HappyMessagingChatPicker {
+    readonly openedAt: number;
+    readonly pinned: readonly HappyMessagingForwardDestination[];
+    readonly recent: readonly HappyMessagingForwardDestination[];
+    readonly every: readonly HappyMessagingForwardDestination[];
+    readonly query: string;
+    /** The person whose new direct message is being made, or could not be. */
+    readonly person?: { readonly userId: string; readonly error?: { readonly message: string } };
+    /** The chat left out while nothing is typed: the one the thing already is in. */
+    readonly source?: HappyMessagingChannelId;
+}
 
 /**
  * The chats a sidebar draws, pinned and recent, in its own order; a split
@@ -107,13 +122,13 @@ function rowOf(id: string, item: SidebarItem): CommandPaletteCommandRow {
  * one the message is in; otherwise every chat found by its name or its
  * people, the best match first, then teammates with no direct message yet.
  */
-function forwardList(
+export function messagingChatPickerList(
     snapshot: HappyMessagingSnapshot,
-    dialog: ForwardDialog,
+    dialog: HappyMessagingChatPicker,
     agents: readonly HappyMessagingForwardAgent[],
 ): {
     readonly sections: readonly CommandPaletteResultsSection[];
-    readonly choices: readonly ForwardChoice[];
+    readonly choices: readonly HappyMessagingChatChoice[];
 } {
     const words = t().surfaces.messaging.forward;
     const { people, viewerId } = snapshot;
@@ -167,7 +182,7 @@ function forwardList(
         );
     const query = dialog.query.trim().replace(/^#/u, "").toLowerCase();
     if (query === "") {
-        const source = dialog.forwarding.message.channelId;
+        const source = dialog.source;
         const elsewhere = (chats: readonly HappyMessagingForwardDestination[]) =>
             held(chats.filter((chat) => chat.kind !== "channel" || chat.channelId !== source));
         const pinned = elsewhere(dialog.pinned);
@@ -237,7 +252,11 @@ export function HappyMessagingForwardSurface(props: {
     ) => void;
 }) {
     const { store, dialog } = props;
-    const { sections, choices } = forwardList(props.snapshot, dialog, props.agents);
+    const { sections, choices } = messagingChatPickerList(
+        props.snapshot,
+        { ...dialog, source: dialog.forwarding.message.channelId },
+        props.agents,
+    );
     const choose = (index: number) => {
         const choice = choices[Math.min(index, choices.length - 1)];
         if (choice === undefined) return;

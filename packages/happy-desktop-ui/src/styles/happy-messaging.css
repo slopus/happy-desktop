@@ -410,3 +410,23 @@ button.happy-messaging-about__members:focus-visible {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* The Share sheet's link, between its search field and the chats to send it to. */
+.happy-agent-share__link {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-share__glyph {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}

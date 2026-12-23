@@ -576,13 +576,7 @@ export default translation<"pl", typeof en>()({
         noteLabel: "Notatka",
         notePlaceholder: "Dodaj notatkę (opcjonalnie)",
         linkLabel: "Link",
-        copyOnly:
-            "Skopiuj link, aby go udostępnić. Otworzy go każdy, kto ma do tego dostęp na tym serwerze.",
-        sendNote:
-            "Albo wyślij go osobom tutaj. Każda dostanie go w wiadomości prywatnej od Ciebie.",
-        sentTo: "Wysłano do: {names}.",
-        sentToOpen: "Wysłano do: {names}. Mogą to już otworzyć.",
-        notSentTo: "Nie udało się wysłać do: {names}.",
+        sendTo: "Wyślij do…",
     },
     spaces: {
         everyone: "Wszyscy",

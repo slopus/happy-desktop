@@ -401,7 +401,9 @@ export { HAPPY_CALLS_FEATURE_FLAG } from "./calls/callsRead.js";
 export * from "./messaging/messagingTypes.js";
 export { HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT } from "./messaging/messagingText.js";
 export {
+    happyMessagingChatsOrder,
     happyMessagingStoreNoop,
+    type HappyMessagingChatsOrdered,
     type HappyMessagingDialog,
     type HappyMessagingForwardDestination,
     type HappyMessagingSidebarChats,
@@ -454,6 +456,7 @@ export * from "./happyAgent/happyAgentSidebarLayout.js";
 export * from "./happyAgent/happyAgentSidebarLayoutStore.js";
 export * from "./happyAgent/happyAgentSplitFocusStore.js";
 export * from "./happyAgent/happyAgentSharesStore.js";
+export { happyAgentDraftAppended } from "./happyAgent/happyAgentChatDraftAppend.js";
 export * from "./happyAgent/happyAgentEntityAvatarsStore.js";
 export * from "./pins/messagePinsStore.js";
 export * from "./receipts/receiptsStore.js";

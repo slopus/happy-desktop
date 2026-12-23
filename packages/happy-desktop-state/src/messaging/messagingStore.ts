@@ -105,6 +105,54 @@ export interface HappyMessagingSidebarChats {
     readonly agents: readonly { readonly agentId: string; readonly at: number }[];
 }
 
+/** The reader's chats in the order a picker of one lists them. */
+export interface HappyMessagingChatsOrdered {
+    /** Those pinned in the sidebar. */
+    readonly pinned: readonly HappyMessagingForwardDestination[];
+    /** Those in the sidebar's recents, or the latest chats where it draws none. */
+    readonly recent: readonly HappyMessagingForwardDestination[];
+    /** Every chat the reader is in and every agent conversation given, the latest first. */
+    readonly every: readonly HappyMessagingForwardDestination[];
+}
+
+/**
+ * The reader's chats as a picker of one lists them: the sidebar's pinned
+ * chats, then its recents, each listed once, and every chat the latest first.
+ */
+export function happyMessagingChatsOrder(
+    snapshot: Pick<HappyMessagingSnapshot, "channels" | "dms" | "hidden">,
+    around: HappyMessagingSidebarChats,
+): HappyMessagingChatsOrdered {
+    const at = ({ channel }: HappyMessagingJoinedChannel): number =>
+        channel.lastMessageAt ?? channel.createdAt;
+    const chats = [...snapshot.channels, ...snapshot.dms];
+    const latest = (
+        entries: readonly HappyMessagingJoinedChannel[],
+    ): readonly HappyMessagingForwardDestination[] =>
+        [
+            ...entries.map((entry) => ({
+                at: at(entry),
+                chat: { kind: "channel", channelId: entry.channel.id } as const,
+            })),
+            ...around.agents.map((agent) => ({
+                at: agent.at,
+                chat: { kind: "agent", agentId: agent.agentId } as const,
+            })),
+        ]
+            .sort((left, right) => right.at - left.at)
+            .map(({ chat }) => chat);
+    const every = latest([...chats, ...snapshot.hidden]);
+    const keyOf = (chat: HappyMessagingForwardDestination) =>
+        chat.kind === "channel" ? `channel:${chat.channelId}` : `agent:${chat.agentId}`;
+    /** The chats still to be listed, each taken the first time it is. */
+    const left = new Set(every.map(keyOf));
+    const taken = (listed: readonly HappyMessagingForwardDestination[]) =>
+        listed.filter((chat) => left.delete(keyOf(chat)));
+    const pinned = taken(around.sidebar?.pinned ?? []);
+    const recent = taken(around.sidebar?.recent ?? latest(chats));
+    return { pinned, recent, every };
+}
+
 type HappyMessagingBrowse = Extract<HappyMessagingDialog, { readonly kind: "browse" }>;
 
 export interface HappyMessagingSnapshot {
@@ -840,36 +888,12 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 !happyAgentHealthCapability(deps.sync.health(), "channelForwards")
             )
                 return;
-            const at = ({ channel }: HappyMessagingJoinedChannel): number =>
-                channel.lastMessageAt ?? channel.createdAt;
-            const chats = [...snapshot.channels, ...snapshot.dms];
-            const agents = happyAgentHealthCapability(deps.sync.health(), "agentForwards")
-                ? around.agents
-                : [];
-            const latest = (
-                entries: readonly HappyMessagingJoinedChannel[],
-            ): readonly HappyMessagingForwardDestination[] =>
-                [
-                    ...entries.map((entry) => ({
-                        at: at(entry),
-                        chat: { kind: "channel", channelId: entry.channel.id } as const,
-                    })),
-                    ...agents.map((agent) => ({
-                        at: agent.at,
-                        chat: { kind: "agent", agentId: agent.agentId } as const,
-                    })),
-                ]
-                    .sort((left, right) => right.at - left.at)
-                    .map(({ chat }) => chat);
-            const every = latest([...chats, ...snapshot.hidden]);
-            const keyOf = (chat: HappyMessagingForwardDestination) =>
-                chat.kind === "channel" ? `channel:${chat.channelId}` : `agent:${chat.agentId}`;
-            /** The chats still to be listed, each taken the first time it is. */
-            const left = new Set(every.map(keyOf));
-            const taken = (listed: readonly HappyMessagingForwardDestination[]) =>
-                listed.filter((chat) => left.delete(keyOf(chat)));
-            const pinned = taken(around.sidebar?.pinned ?? []);
-            const recent = taken(around.sidebar?.recent ?? latest(chats));
+            const { pinned, recent, every } = happyMessagingChatsOrder(
+                snapshot,
+                happyAgentHealthCapability(deps.sync.health(), "agentForwards")
+                    ? around
+                    : { ...around, agents: [] },
+            );
             const source = joined.get(message.channelId)?.channel;
             dialogUpdate({
                 kind: "forward",
