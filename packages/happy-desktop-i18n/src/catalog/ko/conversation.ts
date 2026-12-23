@@ -565,6 +565,11 @@ export default translation<"ko", typeof en>()({
         instance: "인스턴스",
         elapsed: "경과 시간",
     },
+    chatPanel: {
+        placeholder: "{name}에게 메시지 보내기…",
+        card: "이 카드는 전체 채팅에서 사용할 수 있습니다",
+        open: "Happy에서 {name}와(과)의 채팅 열기",
+    },
     dock: {
         comments: plural({ other: "댓글 {count}개" }),
         compressing: "압축 중… {percent}",

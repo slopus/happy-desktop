@@ -47,6 +47,7 @@ export function chatPanelTargetPublish(
 export interface DesktopChatPanelWindow {
     readonly shown: HappyAgentWindowShown;
     hide(): void;
+    heightSet(height: number): void;
     dispose(): void;
 }
 
@@ -89,6 +90,7 @@ export function desktopChatPanelWindowCreate(
             },
         },
         hide: () => panel.hide(),
+        heightSet: (height) => panel.heightSet(height),
         dispose() {
             shownUnsubscribe();
             window.removeEventListener("keydown", escapeSeen, true);
@@ -101,6 +103,6 @@ export function desktopChatPanelWindowCreate(
 function messageFocus(): void {
     if (windowShortcutBlocked()) return;
     document
-        .querySelector<HTMLTextAreaElement>('[data-happy-desktop-ui="composer-textarea"]')
+        .querySelector<HTMLInputElement>('[data-happy-desktop-ui="chat-panel-input"]')
         ?.focus({ preventScroll: true });
 }

@@ -20,6 +20,7 @@ import { createRoot } from "react-dom/client";
 import { formatDate, formatLocale, localeCurrent, localeSubscribe, t } from "happy-desktop-i18n";
 import { RouterProvider } from "@tanstack/react-router";
 import {
+    AppChatPanel,
     DesktopStartupScreen,
     useAppMobilePairingOptions,
     happyAgentHistoryCreate,
@@ -2557,6 +2558,9 @@ if (cloudWebJoinOpened) {
     );
 } else if (chatWindowPath !== undefined && bridge?.mainWindowOpen) {
     const desktopBridge = bridge;
+    // Before its first frame, which macOS's material must show through.
+    if (desktopChatWindowPanelRead(location.search))
+        document.documentElement.dataset.chatPanel = "";
     // Its name until the conversation's own is read.
     document.title = "Happy";
     desktopGuestKeysFollow(desktopBridge);
@@ -2618,37 +2622,41 @@ if (cloudWebJoinOpened) {
                                     {...(reset ? { onReset: () => reset(chat.happyAgentId) } : {})}
                                     windowDragRegion
                                 >
-                                    <HappyAgentBoundary
-                                        appearance={chat.appearance}
-                                        attention={chat.attention}
-                                        artifactPage={desktopArtifactPageRender}
-                                        bridge={desktopBridge}
-                                        browserContent={(props) => (
-                                            <DesktopBrowserView
-                                                {...props}
-                                                appLinkTake={chat.appLinkTake}
-                                            />
-                                        )}
-                                        chatWindow={chat.chatWindow}
-                                        commandPalette={chat.ui.commandPalette}
-                                        // This computer's own setup is the main window's.
-                                        connectionOnboarding={
-                                            chat.happyAgentId !== LOCAL_HAPPY_AGENT_ID
-                                        }
-                                        experiments={chat.experiments}
-                                        happyAgents={chat.ui.directory}
-                                        htmlPreview={desktopHtmlPreviewRender}
-                                        mediaWindow={desktopMediaWindowOpen(desktopBridge)}
-                                        navigationOrder={chat.ui.navigationOrder}
-                                        notifications={chat.notifications}
-                                        platform="desktop"
-                                        router={chat.ui.router}
-                                        settings={chat.ui.settings}
-                                        sidebarCollapse={chat.ui.sidebarCollapse}
-                                        sidebarVisibility={chat.ui.sidebarVisibility}
-                                        titleShimmer={chat.titleShimmer}
-                                        windowState={chat.windowState}
-                                    />
+                                    {chat.panel ? (
+                                        <AppChatPanel {...chat.panel} />
+                                    ) : (
+                                        <HappyAgentBoundary
+                                            appearance={chat.appearance}
+                                            attention={chat.attention}
+                                            artifactPage={desktopArtifactPageRender}
+                                            bridge={desktopBridge}
+                                            browserContent={(props) => (
+                                                <DesktopBrowserView
+                                                    {...props}
+                                                    appLinkTake={chat.appLinkTake}
+                                                />
+                                            )}
+                                            chatWindow={chat.chatWindow}
+                                            commandPalette={chat.ui.commandPalette}
+                                            // This computer's own setup is the main window's.
+                                            connectionOnboarding={
+                                                chat.happyAgentId !== LOCAL_HAPPY_AGENT_ID
+                                            }
+                                            experiments={chat.experiments}
+                                            happyAgents={chat.ui.directory}
+                                            htmlPreview={desktopHtmlPreviewRender}
+                                            mediaWindow={desktopMediaWindowOpen(desktopBridge)}
+                                            navigationOrder={chat.ui.navigationOrder}
+                                            notifications={chat.notifications}
+                                            platform="desktop"
+                                            router={chat.ui.router}
+                                            settings={chat.ui.settings}
+                                            sidebarCollapse={chat.ui.sidebarCollapse}
+                                            sidebarVisibility={chat.ui.sidebarVisibility}
+                                            titleShimmer={chat.titleShimmer}
+                                            windowState={chat.windowState}
+                                        />
+                                    )}
                                 </HappyAgentConnectionBoundary>
                             </DesktopWindowZoom>
                         </CodeHighlightWorkers>

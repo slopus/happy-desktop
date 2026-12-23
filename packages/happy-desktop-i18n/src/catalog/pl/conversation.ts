@@ -681,6 +681,11 @@ export default translation<"pl", typeof en>()({
         instance: "Instancja",
         elapsed: "Upłynęło",
     },
+    chatPanel: {
+        placeholder: "Wiadomość do {name}…",
+        card: "Ta karta działa w pełnym czacie",
+        open: "Otwórz czat z {name} w Happy",
+    },
     dock: {
         comments: plural({
             one: "{count} komentarz",

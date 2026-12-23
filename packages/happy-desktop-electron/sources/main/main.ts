@@ -427,7 +427,8 @@ function windowsTitleBarOverlay(): Electron.TitleBarOverlay {
 
 function windowAppearanceApply(): void {
     for (const window of BrowserWindow.getAllWindows()) {
-        if (window.isDestroyed()) continue;
+        // The chat panel paints no background: macOS draws its material.
+        if (window.isDestroyed() || window === chatPanel?.windowGet()) continue;
         window.setBackgroundColor(windowBackgroundColor());
         if (process.platform === "win32") window.setTitleBarOverlay(windowsTitleBarOverlay());
     }
@@ -2025,6 +2026,10 @@ function chatPanelInstall(): void {
     });
     ipcMain.on(desktopIpc.chatPanelRecordingSet, (event, recording: unknown) => {
         if (fromMain(event.sender)) panel.recordingSet(event.sender, recording === true);
+    });
+    ipcMain.on(desktopIpc.chatPanelHeightSet, (event, height: unknown) => {
+        if (panel.windowGet()?.webContents === event.sender && typeof height === "number")
+            panel.heightSet(height);
     });
     ipcMain.on(desktopIpc.chatPanelHide, (event) => {
         if (panel.windowGet()?.webContents === event.sender) panel.hide();

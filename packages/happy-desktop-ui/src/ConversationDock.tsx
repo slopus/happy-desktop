@@ -134,7 +134,7 @@ export type ConversationDockProps = {
 const PEOPLE_NONE: MessageForwarding["people"] = new Map();
 
 /** Projects draft payloads into presentation-only square previews. */
-function attachmentPreviewsOf(
+export function attachmentPreviewsOf(
     composer: ComposerSnapshot,
     compressions: ReadonlyMap<string, HappyAgentAttachmentCompression> | undefined,
 ): ComposerAttachmentPreview[] {

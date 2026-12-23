@@ -169,6 +169,8 @@ export type ConversationViewProps = {
     running?: boolean;
     /** The message this client most recently sent during a running turn. */
     steeringSendId?: string;
+    /** A change takes the reader to the newest entry from wherever they are. */
+    endKey?: number;
     /** An idle send that should lift once while the reader follows the end. */
     liftSendId?: string;
     /** Reports whether the newest entry is on screen. */
@@ -182,6 +184,8 @@ export type ConversationViewProps = {
     loading?: boolean;
     /** Elapsed run time in ms, supplied by the owner (no timers live in the UI). */
     elapsedMs?: number;
+    /** Told the height the transcript's rows take in all, whatever height it is given. */
+    onContentHeightChange?: (height: number) => void;
     /** Current reader-facing phase of the active turn. */
     workingPhase?: AgentWorkingPhase;
     /** Humanized activity text from the agent, preferred over the phase word. */
@@ -1417,6 +1421,7 @@ export function ConversationView(props: ConversationViewProps) {
                         footerFollowed={sendPending || replyNext || resumeNext}
                         footerReserveHeight={queuedStatusHeight}
                         followKey={props.steeringSendId}
+                        endKey={props.endKey}
                         liftKey={props.liftSendId}
                         {...(props.leadingHeader
                             ? {
@@ -1434,6 +1439,7 @@ export function ConversationView(props: ConversationViewProps) {
                         // restore its own position instead of inheriting one.
                         // Being taken to a message lays it out again there.
                         key={`${props.conversationId ?? ""}:${String(props.revealKey ?? 0)}`}
+                        onContentHeightChange={props.onContentHeightChange}
                         onScrollPositionChange={props.onScrollPositionChange}
                         onStartReached={props.onStartReached}
                         {...(props.onTracesSeen ||

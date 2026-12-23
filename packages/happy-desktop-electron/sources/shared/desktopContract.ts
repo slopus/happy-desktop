@@ -1617,6 +1617,8 @@ export interface DesktopChatPanelBridge {
     recordingSet(recording: boolean): void;
     /** From the panel itself: puts it away, keeping it as it is. */
     hide(): void;
+    /** From the panel itself: the height its content wants, in the page's pixels. */
+    heightSet(height: number): void;
     /** In the panel itself: whether it is on screen, now and then on every change. */
     shownSubscribe(listener: (shown: boolean) => void): () => void;
 }
@@ -1722,6 +1724,7 @@ export const desktopIpc = {
     chatPanelTargetSet: "happy:chat-panel:target-set",
     chatPanelRecordingSet: "happy:chat-panel:recording-set",
     chatPanelHide: "happy:chat-panel:hide",
+    chatPanelHeightSet: "happy:chat-panel:height-set",
     chatPanelShownGet: "happy:chat-panel:shown-get",
     chatPanelShownChanged: "happy:chat-panel:shown-changed",
     mainWindowOpen: "happy:main-window:open",

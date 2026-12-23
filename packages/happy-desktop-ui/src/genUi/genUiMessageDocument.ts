@@ -2,6 +2,7 @@ import { happyAgentSpaceLinkParse, parseHappyUrl } from "happy-desktop-state";
 import {
     genUiRenderParseText,
     type GenUiRenderDocument,
+    type GenUiActionType,
     type GenUiRenderNode,
 } from "./genUiRender";
 import { t } from "happy-desktop-i18n";
@@ -89,4 +90,26 @@ function messageDocument(document: GenUiRenderDocument): GenUiRenderDocument {
     const root = document.root ? visit(document.root) : undefined;
     if (!root) return fallback(document.fallback);
     return { ...document, root };
+}
+
+const actionsKnown = new WeakMap<object, ReadonlySet<GenUiActionType>>();
+
+/** Every kind of action a direct message's card offers, read once for each document. */
+export function genUiMessageActions(value: object): ReadonlySet<GenUiActionType> {
+    const known = actionsKnown.get(value);
+    if (known) return known;
+    const actions = new Set<GenUiActionType>();
+    const visit = (node: GenUiRenderNode): void => {
+        if ((node.type === "button" || node.type === "press") && node.action)
+            actions.add(node.action.type);
+        if (node.type === "switch") {
+            if (node.compact) visit(node.compact);
+            if (node.regular) visit(node.regular);
+        }
+        if ("children" in node) for (const child of node.children) visit(child);
+    };
+    const { root } = genUiMessageDocumentParse(value);
+    if (root) visit(root);
+    actionsKnown.set(value, actions);
+    return actions;
 }

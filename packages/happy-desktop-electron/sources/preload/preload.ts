@@ -405,6 +405,8 @@ const bridge: HappyDesktopBridge = {
                   recordingSet: (recording: boolean) =>
                       ipcRenderer.send(desktopIpc.chatPanelRecordingSet, recording),
                   hide: () => ipcRenderer.send(desktopIpc.chatPanelHide),
+                  heightSet: (height: number) =>
+                      ipcRenderer.send(desktopIpc.chatPanelHeightSet, height),
                   shownSubscribe: (listener: (shown: boolean) => void) =>
                       currentSubscribe(
                           desktopIpc.chatPanelShownGet,

@@ -12,6 +12,7 @@ import {
     Children,
     Fragment,
     isValidElement,
+    useEffectEvent,
     useLayoutEffect,
     useRef,
     useState,
@@ -1371,6 +1372,8 @@ function MessageForwardedLine(props: { readonly forwardedFrom: MessageForwardedF
 export type MessageListProps = {
     children: ReactNode;
     className?: string;
+    /** Told the height a virtualized list's rows take in all, for an owner that sizes to them. */
+    onContentHeightChange?: (height: number) => void;
     /**
      * A row at the start of the list's content, above the oldest message. Like
      * the footer it is part of the virtualized row collection with a reserved
@@ -1415,6 +1418,8 @@ export type MessageListProps = {
     footerReserveHeight?: number;
     /** A send queued during a run: carry it into view from near the bottom, without reserving reply space. */
     followKey?: string;
+    /** A change takes the reader to the newest row from wherever they are, and follows it. */
+    endKey?: number;
     /** An idle send: while already following, hold it one third down as its reply space fills. */
     liftKey?: string;
     /**
@@ -1837,6 +1842,7 @@ export function MessageList(props: MessageListProps) {
        arriving, the reply first of all, releases the hold. */
     const followSentHold = useRef<number | undefined>(undefined);
     const followSeen = useRef(props.followKey);
+    const endSeen = useRef(props.endKey);
     const liftSeen = useRef<string | undefined>(undefined);
     const liftPending = useRef<string | undefined>(undefined);
     const wheelScrollPending = useRef(false);
@@ -2293,6 +2299,16 @@ export function MessageList(props: MessageListProps) {
                 followSentPending.current = props.followKey;
                 focus = { type: "end" };
             }
+        }
+        if (props.endKey !== endSeen.current) {
+            endSeen.current = props.endKey;
+            following.current = true;
+            escapedFromFollow.current = false;
+            disclosureFollowed.current = false;
+            pendingAnchor.current = undefined;
+            readerAnchor.current = undefined;
+            geometryFollowInset.current = 0;
+            focus = { type: "end" };
         }
         const model = rowSizeModel;
         const { keys, sizes, starts, exact } = model;
@@ -3987,6 +4003,12 @@ export function MessageList(props: MessageListProps) {
               return item.key === key ? item : { ...item, key };
           })
         : [];
+    const contentHeight = virtualizer.getTotalSize();
+    const contentHeightReport = useEffectEvent(() => props.onContentHeightChange?.(contentHeight));
+    // eslint-disable-next-line happy-react/no-layout-effect -- an owner that sizes itself to the rows must hear their height in the commit that changes it
+    useLayoutEffect(() => {
+        if (virtualized) contentHeightReport();
+    }, [virtualized, contentHeight]);
     // eslint-disable-next-line happy-react/no-layout-effect -- streaming React commits publish a new modeled scrollHeight; a follower must pin in this same pre-paint commit
     useLayoutEffect(() => {
         headerRestApply();

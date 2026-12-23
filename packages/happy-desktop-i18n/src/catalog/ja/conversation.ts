@@ -571,6 +571,11 @@ export default translation<"ja", typeof en>()({
         instance: "インスタンス",
         elapsed: "経過時間",
     },
+    chatPanel: {
+        placeholder: "{name}にメッセージ…",
+        card: "このカードはフル表示のチャットで操作できます",
+        open: "{name}とのチャットをHappyで開く",
+    },
     dock: {
         comments: plural({ other: "{count}件のコメント" }),
         compressing: "圧縮中… {percent}",

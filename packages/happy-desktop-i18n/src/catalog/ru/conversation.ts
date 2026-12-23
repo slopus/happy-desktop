@@ -681,6 +681,11 @@ export default translation<"ru", typeof en>()({
         instance: "Экземпляр",
         elapsed: "Прошло",
     },
+    chatPanel: {
+        placeholder: "Сообщение для {name}…",
+        card: "Эта карточка работает в полном чате",
+        open: "Открыть чат с {name} в Happy",
+    },
     dock: {
         comments: plural({
             one: "{count} комментарий",

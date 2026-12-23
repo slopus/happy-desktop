@@ -1,4 +1,5 @@
 import {
+    appChatPanelModelCreate,
     happyAgentChatWindowCreate,
     happyAgentRouterConversationOpen,
     happyAgentRouterCreate,
@@ -10,6 +11,7 @@ import {
     happyAgentRouterWebLinkOpen,
     happyNetworkProbeBrowser,
     viewersActivityCreate,
+    type AppChatPanelProps,
     type HappyAgentChatWindow,
 } from "happy-desktop-app";
 import {
@@ -76,6 +78,8 @@ export function desktopChatWindowPanelRead(search: string): boolean {
 /** Everything a window showing one conversation is drawn from. */
 export interface DesktopChatWindow {
     readonly chatWindow: HappyAgentChatWindow;
+    /** Set in the floating chat panel, which draws its own small view of the conversation. */
+    readonly panel?: AppChatPanelProps;
     /** The connection the conversation is on. */
     readonly happyAgentId: string;
     readonly ui: DesktopConnectionUi;
@@ -291,8 +295,25 @@ export function desktopChatWindowCreate(
                 directory.get().happyAgents.some((entry) => entry.webOrigin === webOrigin),
         }),
     );
+    const panelModel =
+        panel && subject.route.kind === "chat"
+            ? appChatPanelModelCreate({ directory, route: subject.route, shown: panel.shown })
+            : undefined;
+    // Ahead of the stores it reads.
+    if (panelModel) disposers.unshift(() => panelModel.dispose());
     return {
         chatWindow,
+        ...(panel && panelModel
+            ? {
+                  panel: {
+                      model: panelModel,
+                      elsewhereOpen: (target) =>
+                          mainWindowOpen({ ...target, connectionId: happyAgentId }),
+                      externalOpen: (url: string) => void window.open(url, "_blank", "noopener"),
+                      onHeightChange: panel.heightSet,
+                  } satisfies AppChatPanelProps,
+              }
+            : {}),
         happyAgentId,
         ui,
         appearance,

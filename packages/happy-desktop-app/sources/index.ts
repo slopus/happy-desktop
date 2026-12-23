@@ -13,6 +13,12 @@ export {
     type AppHappyAgentUpdate,
     type AppHappyAgentViewProps,
 } from "./AppHappyAgentView";
+export {
+    AppChatPanel,
+    appChatPanelModelCreate,
+    type AppChatPanelModel,
+    type AppChatPanelProps,
+} from "./views/AppChatPanel";
 export { type CallMicrophoneAccess } from "./calls/callMedia";
 export {
     appMobilePairingOptions,

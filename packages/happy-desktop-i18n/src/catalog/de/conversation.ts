@@ -579,6 +579,11 @@ export default translation<"de", typeof en>()({
         instance: "Instanz",
         elapsed: "Vergangen",
     },
+    chatPanel: {
+        placeholder: "Nachricht an {name}…",
+        card: "Diese Karte lässt sich im vollständigen Chat nutzen",
+        open: "Chat mit {name} in Happy öffnen",
+    },
     dock: {
         comments: plural({ one: "{count} Kommentar", other: "{count} Kommentare" }),
         compressing: "Wird komprimiert… {percent}",

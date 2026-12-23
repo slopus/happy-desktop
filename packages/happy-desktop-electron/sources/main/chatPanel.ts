@@ -22,7 +22,10 @@ import {
 import type { ChatWindowSubject } from "./chatWindow";
 import type { DesktopWindowBounds } from "./windowLifecycle";
 
-const PANEL_SIZE = { width: 480, height: 640 };
+/** The panel's card alone; its page asks for the height its chat takes below it. */
+const PANEL_SIZE = { width: 360, height: 136 };
+/** What a page may ask for; anything taller scrolls inside it. */
+const PANEL_HEIGHT = { min: 80, max: 720 };
 /** How far the panel stands from the screen's top edge, or from the menu bar icon. */
 const PANEL_GAP = { screen: 12, menuBar: 4 };
 /** The mark's size in the menu bar, whose own icons are drawn in about 16 points. */
@@ -30,14 +33,20 @@ const MENU_BAR_MARK_SIZE = 14;
 
 /**
  * What makes the panel's window a panel: it takes the keyboard without
- * activating Happy, floats over other apps, and draws no title bar.
+ * activating Happy, floats over other apps, and draws no title bar. Its page
+ * paints only a tint, over the blur macOS draws of whatever is behind it.
  */
 export const chatPanelWindowOptions: BrowserWindowConstructorOptions = {
     type: "panel",
     frame: false,
     titleBarStyle: "default",
-    minWidth: 400,
-    minHeight: 420,
+    minWidth: PANEL_SIZE.width,
+    minHeight: PANEL_HEIGHT.min,
+    resizable: false,
+    backgroundColor: "#00000000",
+    vibrancy: "popover",
+    // It is used while another app is the active one, where macOS would grey it.
+    visualEffectState: "active",
     alwaysOnTop: true,
     fullscreenable: false,
     maximizable: false,
@@ -96,7 +105,8 @@ export class ChatPanel {
     private config: DesktopConfig;
     private target?: ChatWindowSubject;
     private panel?: ChatPanelWindow;
-    private size = PANEL_SIZE;
+    /** The height its page last asked for, in the page's own pixels. */
+    private height = PANEL_SIZE.height;
     private shown = false;
     private tray?: Tray;
     private accelerator?: string;
@@ -163,18 +173,45 @@ export class ChatPanel {
 
     hide(): void {
         const window = this.windowGet();
-        if (window) {
-            const { width, height } = window.getBounds();
-            this.size = { width, height };
-            window.hide();
-        }
+        window?.hide();
         this.shownChange(false);
+    }
+
+    /** The page of the panel wants this height. Its top edge stays where it is. */
+    heightSet(wanted: number): void {
+        const window = this.windowGet();
+        if (!window || !Number.isFinite(wanted)) return;
+        this.height = Math.min(Math.max(wanted, PANEL_HEIGHT.min), PANEL_HEIGHT.max);
+        const bounds = window.getBounds();
+        const { workArea } = screen.getDisplayMatching(bounds);
+        const { width, height } = this.size();
+        window.setBounds({
+            // The width changes only with the page's zoom, about the middle.
+            x: Math.round(bounds.x + (bounds.width - width) / 2),
+            y: bounds.y,
+            width,
+            // Dragged low, it keeps to its screen, but never to nothing.
+            height: Math.max(
+                PANEL_HEIGHT.min,
+                Math.min(height, workArea.y + workArea.height - bounds.y),
+            ),
+        });
+    }
+
+    /** The panel's size on screen, where the page may be zoomed. */
+    private size(): { readonly width: number; readonly height: number } {
+        const zoom = this.windowGet()?.webContents.zoomFactor ?? 1;
+        return {
+            width: Math.round(PANEL_SIZE.width * zoom),
+            height: Math.round(this.height * zoom),
+        };
     }
 
     /** Closes the panel's window for good; the next opening builds a new one. */
     windowClose(): void {
         const window = this.windowGet();
         this.panel = undefined;
+        this.height = PANEL_SIZE.height;
         this.shownChange(false);
         window?.destroy();
     }
@@ -189,7 +226,7 @@ export class ChatPanel {
         const display = anchor
             ? screen.getDisplayMatching(anchor)
             : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-        const bounds = chatPanelBounds(this.size, display.workArea, anchor);
+        const bounds = chatPanelBounds(this.size(), display.workArea, anchor);
         this.shown = true;
         if (!this.panel) {
             this.windowOpen(bounds, target);

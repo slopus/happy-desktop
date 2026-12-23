@@ -651,6 +651,11 @@ export default translation<"fr", typeof en>()({
         instance: "Instance",
         elapsed: "Écoulé",
     },
+    chatPanel: {
+        placeholder: "Écrire à {name}…",
+        card: "Cette carte s’utilise dans la discussion complète",
+        open: "Ouvrir la discussion avec {name} dans Happy",
+    },
     dock: {
         comments: plural({
             one: "{count} commentaire",

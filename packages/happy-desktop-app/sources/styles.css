@@ -15,6 +15,14 @@ body,
     font-synthesis: none;
 }
 
+/* The floating chat panel's window has a material of its own, which macOS
+ * draws and its page only tints. */
+:root[data-chat-panel],
+:root[data-chat-panel] body,
+:root[data-chat-panel] #root {
+    background: none;
+}
+
 html,
 body {
     color-scheme: light dark;

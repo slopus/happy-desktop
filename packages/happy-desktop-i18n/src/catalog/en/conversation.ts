@@ -573,6 +573,11 @@ export default source({
         instance: "Instance",
         elapsed: "Elapsed",
     },
+    chatPanel: {
+        placeholder: "Message {name}…",
+        card: "This card works in the full chat",
+        open: "Open the chat with {name} in Happy",
+    },
     dock: {
         comments: plural({ one: "1 comment", other: "{count} comments" }),
         compressing: "Compressing… {percent}",

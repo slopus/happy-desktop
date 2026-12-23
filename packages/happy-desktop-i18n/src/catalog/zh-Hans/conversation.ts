@@ -569,6 +569,11 @@ export default translation<"zh-Hans", typeof en>()({
         instance: "实例",
         elapsed: "已用时间",
     },
+    chatPanel: {
+        placeholder: "给 {name} 发消息…",
+        card: "此卡片需在完整聊天中操作",
+        open: "在 Happy 中打开与 {name} 的聊天",
+    },
     dock: {
         comments: plural({ other: "{count} 条评论" }),
         compressing: "正在压缩… {percent}",

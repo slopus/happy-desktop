@@ -1,0 +1,209 @@
+/*
+ * C-423 ChatPanel — a 360px card that floats over other apps. Its window gives
+ * it a material, or nothing; it lays only a tint of the surface over that.
+ * The card's height is its own; the exchange is given its rows' height, and the
+ * window follows both.
+ */
+
+.happy-chat-panel {
+    --happy-chat-panel-inset: 12px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--surface) 68%, transparent);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    -webkit-app-region: drag;
+}
+
+.happy-chat-panel button,
+.happy-chat-panel input,
+.happy-chat-panel__attachments,
+.happy-chat-panel__exchange {
+    -webkit-app-region: no-drag;
+}
+
+.happy-chat-panel__card {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 8px var(--happy-chat-panel-inset) var(--happy-chat-panel-inset);
+}
+
+.happy-chat-panel__identity {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%;
+    margin: 0 0 8px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--happy-radius-md);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.happy-chat-panel__identity:focus-visible,
+.happy-chat-panel__elsewhere:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+/* The name stands clear of the face: a mark drawn to its box's edge stays whole. */
+.happy-chat-panel__name {
+    box-sizing: border-box;
+    max-width: 200px;
+    height: 20px;
+    margin-top: 4px;
+    padding: 0 8px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-chat-panel__field {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    align-self: stretch;
+    height: 40px;
+    padding: 0 4px;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    border-radius: var(--happy-radius-pill);
+}
+
+.happy-chat-panel__input {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    outline: none;
+    color: var(--input-text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-chat-panel__input::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+}
+
+.happy-chat-panel__attach.happy-button[data-icon-only][data-size="small"],
+.happy-chat-panel__send.happy-button[data-icon-only][data-size="small"] {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+}
+
+.happy-chat-panel__send.happy-button {
+    background: var(--composer-send-background);
+    color: var(--composer-send-icon);
+}
+
+.happy-chat-panel__attach .happy-button__icon .happy-icon,
+.happy-chat-panel__send .happy-button__icon .happy-icon {
+    width: 16px !important;
+    height: 16px !important;
+    font-size: 16px !important;
+}
+
+/* Solid ink reads heavier than the arrow it replaces, as in the composer. */
+.happy-chat-panel__stop .happy-button__icon .happy-icon {
+    width: 11px !important;
+    height: 11px !important;
+    font-size: 11px !important;
+}
+
+.happy-chat-panel__attachments {
+    align-self: stretch;
+    margin-top: 8px;
+}
+
+.happy-chat-panel__notice {
+    align-self: stretch;
+    margin: 8px 8px 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-chat-panel__exchange {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    box-sizing: border-box;
+    border-top: 1px solid var(--modal-border);
+}
+
+/* The transcript keeps a 29px lane for faces (`AGENT_FACE_LANE`), which the
+   card's own face makes needless. It stands outside the panel, so the rows keep
+   the width their height is modelled at. */
+.happy-chat-panel__exchange {
+    overflow: hidden;
+}
+
+.happy-chat-panel__exchange > .happy-conversation {
+    width: calc(100% + 29px);
+    margin-left: -29px;
+    background: none;
+}
+
+.happy-chat-panel__elsewhere {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    margin: 0;
+    padding: 0 16px;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--modal-border);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-chat-panel__elsewhere:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-chat-panel__elsewhere-label {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-chat-panel__elsewhere-action {
+    flex: none;
+    font-weight: 600;
+}

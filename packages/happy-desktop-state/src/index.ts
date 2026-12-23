@@ -18,6 +18,7 @@ export * from "./appearance/customTheme.js";
 export * from "./appearance/appearanceThemeSync.js";
 export * from "./locale/localeStore.js";
 export * from "./keepAwake/keepAwakeStore.js";
+export * from "./chatPanel/chatPanelExchangeStore.js";
 export * from "./chatPanel/chatPanelStore.js";
 export * from "./chatPanel/hotkey.js";
 export * from "./network/happyNetworkStore.js";
