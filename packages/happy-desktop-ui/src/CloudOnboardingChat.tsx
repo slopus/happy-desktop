@@ -321,15 +321,14 @@ function glideAttach(
         }
     }
     const follow = () => {
-        // A step card's rows band gliding by itself carries this box with it.
+        // A step card's rows or status band gliding by itself carries this box with it.
         if (
             !leaving &&
             outer.style.height !== "" &&
             !("gliding" in outer.dataset) &&
-            inner
-                .querySelector(".happy-step-card__rows")
-                ?.getAnimations()
-                .some((running) => running instanceof CSSTransition)
+            [...inner.querySelectorAll(".happy-step-card__rows, .happy-step-card__status")].some(
+                (band) => band.getAnimations().some((running) => running instanceof CSSTransition),
+            )
         ) {
             outer.style.height = `${String(inner.getBoundingClientRect().height)}px`;
             return;

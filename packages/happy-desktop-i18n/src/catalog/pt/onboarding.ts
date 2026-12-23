@@ -878,7 +878,7 @@ export default translation<"pt", typeof en>()({
         done: "Concluído",
         doneNote: "Você pode mudar isso quando quiser em Configurações.",
         skipped: "Pulado",
-        skippedNote: "Deixado para depois. Você pode fazer isso quando quiser em Configurações.",
+        skippedNote: "Para depois. Você pode fazer isso em Configurações.",
         superseded: "Continua abaixo",
         supersededNote: "Esta etapa é oferecida de novo mais abaixo.",
         notNow: "Agora não",

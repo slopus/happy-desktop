@@ -30,6 +30,11 @@ uncovers them; the chat's box follows it, and the chat scrolls on just far
 enough to keep the card's foot in sight. Once found, they stay to the end of
 the card's life, so the card grows once.
 
+A payment step's card (a card, credit) has no status line while it stands
+open: it is 136px, and 160px once it has something to say (Stripe's page is
+open, it failed, it is done or skipped). The status band glides open the same
+way, under the buttons, which do not move.
+
 ## Anatomy
 
 One frame, four bands, always in this order. Two columns run through all of
@@ -40,7 +45,7 @@ them: the **marks** (44px) and the **words** (12px after it).
 | Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted. The same words in every state.                                                                                                           |
 | Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last. |
 | Actions or summary | 36         | Open: `StepCardActions`, a primary in a 168px box, one ghost secondary, and the quiet way out (Skip) with its ink on the right inset. No longer open: `StepCardSummary` in the same box.                                                            |
-| Status             | 20         | `StepCardStatus`, one line, 13/20, 8px under the actions. It always says something.                                                                                                                                                                 |
+| Status             | 20         | `StepCardStatus`, one line, 13/20, 8px under the actions. It says something on every card but an open payment step's.                                                                                                                               |
 
 - Frame: 1px edge (`--onboarding-panel-edge`) plus 19px padding, so content is
   20px from every side; radius 16, and 6 on the corners that join its run in
@@ -211,16 +216,21 @@ parsed for it.
 
 ## The cards
 
-| Step                                 | Rows                                                                                                                                                                                                     | Primary                                 | Secondary          | Over the chat                          |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------ | -------------------------------------- |
-| Pair your computer                   | 1: this computer, or the machine joined by command                                                                                                                                                       | Use this Mac / Try again / Show command | Advanced           | The command for another machine        |
-| Connect your AI                      | 3, and one for each sign-in found: ChatGPT, Claude (their own sign-in), the agent's focus (the AI they said) first, none highlighted; then Find AI sign-ins on this computer, and what it found under it | none: each row acts                     | Use something else | Other providers; a provider's own form |
-| Connect your code                    | 2: GitHub, GitLab, the agent's focus first and suggested                                                                                                                                                 | none: each row acts                     | Other tools        | The other tools                        |
-| Get Happy on your phone              | The code and its four steps (176px)                                                                                                                                                                      | none: "Waiting for your phone…"         |                    |                                        |
-| Notifications                        | none: two lines of why in a 40px body                                                                                                                                                                    | Turn on mobile notifications (240px)    |                    |                                        |
-| Profile, team, card, credit, unknown | 1: what the step is and where it stands                                                                                                                                                                  | Opens the step's form                   |                    | The step's form                        |
+| Step                    | Rows                                                                                                                                                                                                     | Primary                                 | Secondary          | Over the chat                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------ | -------------------------------------- |
+| Pair your computer      | 1: this computer, or the machine joined by command                                                                                                                                                       | Use this Mac / Try again / Show command | Advanced           | The command for another machine        |
+| Connect your AI         | 3, and one for each sign-in found: ChatGPT, Claude (their own sign-in), the agent's focus (the AI they said) first, none highlighted; then Find AI sign-ins on this computer, and what it found under it | none: each row acts                     | Use something else | Other providers; a provider's own form |
+| Connect your code       | 2: GitHub, GitLab, the agent's focus first and suggested                                                                                                                                                 | none: each row acts                     | Other tools        | The other tools                        |
+| Get Happy on your phone | The code and its four steps (176px)                                                                                                                                                                      | none: "Waiting for your phone…"         |                    |                                        |
+| Notifications           | none: two lines of why in a 40px body                                                                                                                                                                    | Turn on mobile notifications (240px)    |                    |                                        |
+| Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                  | Opens the step's form                   |                    | The step's form                        |
 
-Every open card has Skip, on every step whatever it requires, from the
+A card and credit have no rows: the title, one line of why, then Add a card
+or Add credit and, only while the step is optional, Not now beside it at the
+same width (168px each). Not now is Skip, in the agent's words where it gives
+some. The card is 440px wide in every state.
+
+Every other open card has Skip, on every step whatever it requires, from the
 card's first frame: it comes from the chat alone, never from the step's gate,
 so nothing appears and then goes. Skip answers the card in the chat
 (`stepSkip`, `option_id: "skip"`); the server writes the step's skipped
@@ -437,7 +447,7 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
 Card sizes, light and dark, in every state: computer 556×233, AI 556×345 and 56 more for each sign-in found, code
-556×289, phone 556×352, the others 556×233. The dock is 100px with one line in its field;
+556×289, phone 556×352, card and credit 440×136 (160 with a status line), the others 556×233. The dock is 100px with one line in its field;
 the theme picker 592×160.
 
 `gym:electron:onboarding-chat` holds the dock and the card nodes to this on

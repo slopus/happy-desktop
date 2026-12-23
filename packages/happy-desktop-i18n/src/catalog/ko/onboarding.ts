@@ -842,7 +842,7 @@ export default translation<"ko", typeof en>()({
         whyPlugins: "에이전트가 코드를 읽고, 머지 리퀘스트를 열고, CI를 확인할 수 있도록요.",
         whyTeammates: "모두가 같은 에이전트의 작업을 함께 보고 방향을 잡아요.",
         whyPaymentMethod: "결제 정보는 Stripe가 안전하게 보관해요.",
-        whyPayment: "에이전트를 구동하는 AI인 Happy Inference 비용으로 쓰여요.",
+        whyPayment: "에이전트의 AI인 Happy Inference 비용으로 쓰여요.",
         whyUnknown: "서버가 요청하는 단계를 이 버전의 Happy에서는 표시할 수 없어요.",
         optional: "선택 사항이에요. 나중에 설정에서 할 수 있어요.",
         required: "설정을 마치려면 서버에 이 단계가 필요해요.",

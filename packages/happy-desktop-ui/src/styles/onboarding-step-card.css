@@ -290,11 +290,6 @@
     width: 240px;
 }
 
-/* With no status line under them, the buttons end on the frame's inset, as the top does. */
-.happy-step-card:has(.happy-step-card__footer > .happy-step-card__actions:last-child) {
-    padding-bottom: 19px;
-}
-
 /* An even pair: the secondary as wide as the primary beside it. */
 .happy-step-card__actions[data-even] .happy-step-card__secondary.happy-button {
     width: 168px;
@@ -359,6 +354,23 @@
     color: var(--onboarding-muted);
     font-size: 13px;
     line-height: 20px;
+    /* Only a payment step's opens and closes; it glides as the rows band does. */
+    transition:
+        height 280ms cubic-bezier(0.2, 0, 0, 1),
+        margin-top 280ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Closed: the buttons over it end on the frame's inset, as the top does. */
+.happy-step-card__status[data-empty] {
+    height: 0;
+    margin-top: -4px;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-step-card__status {
+        transition-duration: 1ms;
+    }
 }
 
 .happy-step-card__status[data-tone="problem"] {

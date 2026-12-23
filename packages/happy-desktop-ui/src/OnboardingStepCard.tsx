@@ -381,16 +381,18 @@ export function StepCardSummary(props: {
 /**
  * The status band: one line under the actions that always says something.
  * Quiet, it is the step's standing note; `working`, what is under way, with a
- * spinner; `problem`, why it stopped.
+ * spinner; `problem`, why it stopped. With no words it is closed, and glides
+ * open once it has some: a payment step's card says nothing while it stands.
  */
 export function StepCardStatus(props: {
     readonly tone?: "quiet" | "working" | "problem";
-    readonly children: string;
+    readonly children: string | undefined;
 }) {
     const tone = props.tone ?? "quiet";
     return (
         <p
             className="happy-step-card__status"
+            data-empty={props.children === undefined ? "" : undefined}
             data-happy-desktop-ui="step-card-status"
             data-tone={tone}
             role={tone === "problem" ? "alert" : "status"}

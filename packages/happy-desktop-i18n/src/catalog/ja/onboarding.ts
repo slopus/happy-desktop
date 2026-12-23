@@ -868,7 +868,7 @@ export default translation<"ja", typeof en>()({
         whyPlugins: "エージェントがコードを読み、マージリクエストを作成し、CI を確認できるように。",
         whyTeammates: "全員が同じエージェントの作業を確認し、指示できます。",
         whyPaymentMethod: "詳細は Stripe が安全に保管します。",
-        whyPayment: "エージェントが使う AI、Happy Inference の支払いに使われます。",
+        whyPayment: "エージェントの AI、Happy Inference に使われます。",
         whyUnknown: "サーバーは、このバージョンの Happy では表示できないステップを求めています。",
         optional: "任意。後で設定から行えます。",
         required: "セットアップを完了するには、サーバーにこのステップが必要です。",

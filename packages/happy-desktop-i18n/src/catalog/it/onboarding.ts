@@ -887,7 +887,7 @@ export default translation<"it", typeof en>()({
         done: "Fatto",
         doneNote: "Puoi cambiarlo in qualsiasi momento in Impostazioni.",
         skipped: "Saltato",
-        skippedNote: "Rimandato. Puoi farlo in qualsiasi momento in Impostazioni.",
+        skippedNote: "Rimandato. Puoi farlo quando vuoi in Impostazioni.",
         superseded: "Continua più sotto",
         supersededNote: "Questo passaggio viene riproposto più avanti.",
         notNow: "Non ora",

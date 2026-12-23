@@ -822,7 +822,7 @@ export default translation<"zh-Hant", typeof en>()({
         whyPlugins: "讓代理程式可以讀取你的程式碼、建立合併要求並追蹤 CI。",
         whyTeammates: "每個人都能看到並操控相同代理程式的工作。",
         whyPaymentMethod: "詳細資料由 Stripe 安全保管。",
-        whyPayment: "用於支付 Happy Inference，也就是你的代理程式所用的 AI。",
+        whyPayment: "用於支付 Happy Inference，即代理程式所用的 AI。",
         whyUnknown: "你的伺服器要求的步驟無法在此版本的 Happy 中顯示。",
         optional: "選用。你可以稍後在「設定」中完成。",
         required: "你的伺服器需要完成此步驟才能結束設定。",

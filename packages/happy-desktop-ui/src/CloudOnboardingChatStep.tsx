@@ -1379,9 +1379,9 @@ function OtherCard(props: {
     const close = () => form.onClose("closed");
     const action = step.action;
     // A payment step is its title and its button: no row, no standing line,
-    // and its way out is Not now.
+    // and its way out is Not now, unless the agent words it, while it is optional.
     const paying = kind === "paymentMethod" || kind === "payment";
-    const later = laterOf(step);
+    const later = paying && step.required ? undefined : laterOf(step);
     return (
         <>
             <Card
@@ -1393,7 +1393,9 @@ function OtherCard(props: {
                                       // Beside the button it answers, not at the card's far end.
                                       secondary: {
                                           ...later,
-                                          label: t().onboarding.chatStep.notNow,
+                                          label:
+                                              step.copy?.skipLabel ??
+                                              t().onboarding.chatStep.notNow,
                                       },
                                       even: true,
                                   }
@@ -1426,8 +1428,8 @@ function OtherCard(props: {
                         <StepCardStatus tone="working">
                             {t().onboarding.chatStep.browser}
                         </StepCardStatus>
-                    ) : paying ? null : (
-                        <StepCardStatus>{standingNote(step)}</StepCardStatus>
+                    ) : (
+                        <StepCardStatus>{paying ? undefined : standingNote(step)}</StepCardStatus>
                     )
                 }
             >
