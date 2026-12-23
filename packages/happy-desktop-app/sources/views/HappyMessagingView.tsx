@@ -19,8 +19,10 @@ import {
     happyMessagingChannelTitle,
     happyMessagingSideStoreCreate,
     happyMessagingUnread,
+    type HappyAgentAgentTitlesStore,
     type HappyAgentArtifactId,
     type HappyAgentArtifactTitlesStore,
+    type HappyAgentGroupId,
     type HappyAgentInlineArtifactsStore,
     type HappyCallsHistoryStore,
     type HappyCallsStore,
@@ -572,6 +574,15 @@ export function HappyMessagingView(props: {
     onSpaceOpen?: (spaceId: string, preview: boolean) => void;
     /** The Surfaces and channels the channel's messages can name, and opening them. */
     referenceSurfaces?: MessageReferenceSurfaces;
+    /**
+     * The bots, tasks, and chats the channel's messages can name, where
+     * opening one goes, and the titles of those the list does not hold.
+     */
+    referenceAgents?: {
+        readonly entities: MessageReferenceEntities;
+        readonly open: (groupId: HappyAgentGroupId, agentId?: string) => void;
+        readonly titles: HappyAgentAgentTitlesStore;
+    };
     /** Opens a `happy://` link, a link to one message among them. */
     onHappyLinkOpen?: (url: string) => void;
     /** Puts a link to one of the channel's messages on the clipboard; absent, none is offered. */
@@ -654,6 +665,13 @@ export function HappyMessagingView(props: {
         artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
         artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
     );
+    // An agent the list does not hold reads as its title once that is read.
+    const agentTitlesStore = props.referenceAgents?.titles;
+    useSyncExternalStore(
+        agentTitlesStore?.subscribe ?? TITLES_NONE_SUBSCRIBE,
+        () => agentTitlesStore?.get(),
+        () => agentTitlesStore?.get(),
+    );
     const inlineStore = artifacts?.inline ?? inlineArtifactsStoreNoop;
     const inlineArtifacts = useSyncExternalStore(
         inlineStore.subscribe,
@@ -676,7 +694,8 @@ export function HappyMessagingView(props: {
         artifacts === undefined &&
         !props.onSpaceOpen &&
         !props.onHappyLinkOpen &&
-        !props.referenceSurfaces
+        !props.referenceSurfaces &&
+        !props.referenceAgents
             ? undefined
             : messageReferencesCreate({
                   ...(artifacts?.instanceId === undefined
@@ -685,7 +704,13 @@ export function HappyMessagingView(props: {
                   ...(artifacts?.webOrigin === undefined ? {} : { webOrigin: artifacts.webOrigin }),
                   titles,
                   titlesStore: artifacts?.titles ?? artifactTitlesStoreNoop,
-                  entities: ENTITIES_NONE,
+                  entities: props.referenceAgents?.entities ?? ENTITIES_NONE,
+                  ...(props.referenceAgents
+                      ? {
+                            onGroupOpen: props.referenceAgents.open,
+                            agentTitles: props.referenceAgents.titles,
+                        }
+                      : {}),
                   onSpaceOpen: props.onSpaceOpen,
                   ...(props.onHappyLinkOpen ? { onMessageLinkOpen: props.onHappyLinkOpen } : {}),
                   ...(props.referenceSurfaces ? { surfaces: props.referenceSurfaces } : {}),

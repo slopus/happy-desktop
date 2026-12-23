@@ -575,6 +575,8 @@ export default translation<"zh-Hans", typeof en>()({
         teammate: "团队成员",
         bot: "机器人",
         task: "任务",
+        artifact: "产物",
+        space: "空间",
         removeFromDraft: "从草稿中移除 {name}",
         attachment: "附件",
         retry: "重试",

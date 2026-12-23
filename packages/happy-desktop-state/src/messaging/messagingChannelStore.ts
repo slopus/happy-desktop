@@ -1,4 +1,4 @@
-import { formatHappyMarkdownLink, parseHappyLinks } from "happy-desktop-client";
+import { parseHappyLinks } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
@@ -9,6 +9,10 @@ import {
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentScrollPosition } from "../happyAgent/happyAgentTypes.js";
+import {
+    happyAgentMentionPlaces,
+    type HappyAgentMentionSources,
+} from "../happyAgent/happyAgentMentionPlaces.js";
 import {
     composerMentionTokenOf,
     type ComposerMention,
@@ -88,8 +92,6 @@ const PAGE_LIMIT = 50;
 const PAGE_LIMIT_MAX = 200;
 /** How often one change is sent again after the message moved on under it. */
 const CONFLICT_RETRIES = 3;
-/** How many people one `@` token offers, members and everyone else together. */
-const MENTION_CANDIDATES_LIMIT = 8;
 /**
  * The candidate that summons the reader's own @happy agent, offered first: it
  * writes the words `@happy`, and names nobody in `mentions`.
@@ -355,10 +357,10 @@ export interface HappyMessagingChannelStoreDeps {
     /** Told the link previews each read of messages carried, before its messages are shown. */
     readonly linkPreviewsRead?: (values: unknown) => void;
     /**
-     * The Surfaces and chats an `@` token names beyond the channel's people,
-     * each written as its `happy://` link; absent, it names only people.
+     * What an `@` token names, people and places alike, as every `@` picker
+     * reads it; absent, it names only `@happy` and `@channel`.
      */
-    readonly mentionPlaces?: (query: string) => readonly ComposerMention[];
+    readonly mentionSources?: HappyAgentMentionSources;
     /** The channels a `#` token names; absent, `#` names nothing. */
     readonly channelPlaces?: (query: string) => readonly ComposerMention[];
     /** Asks for every public channel to be read, for `channelPlaces`, when a `#` opens. */
@@ -547,6 +549,8 @@ export function happyMessagingChannelStoreCreate(
     let following: AbortController | undefined;
     /** Stops hearing that the places and channels a token names changed. */
     let placesRelease: (() => void) | undefined;
+    /** Lets go of the lists an open `@` token holds read; set while one is open. */
+    let mentionRelease: (() => void) | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let reads = new AbortController();
     /** The read that brings the held run up to the newest, while one is going. */
@@ -791,34 +795,19 @@ export function happyMessagingChannelStoreCreate(
             HAPPY_MESSAGING_CHANNEL_CANDIDATE.label.includes(needle)
         )
             next.push(HAPPY_MESSAGING_CHANNEL_CANDIDATE);
-        // The chat's own people first, then everyone else on the server. Only
-        // members are mentioned when it is sent (`mentionsOf`); anyone else
-        // is a link to their profile, which the server would refuse to notify.
-        const members = memberIds();
-        const peopleIds = [
-            ...snapshot.members.map((member) => member.userId),
-            ...[...snapshot.people.keys()].filter((userId) => !members.has(userId)),
-        ];
-        let peopleCount = 0;
-        for (const userId of peopleIds) {
-            if (userId === snapshot.viewerId) continue;
-            const person = snapshot.people.get(userId);
-            if (person === undefined || !person.name.toLowerCase().includes(needle)) continue;
-            next.push({
-                id: person.id,
-                label: person.name,
-                subject: {
-                    kind: "person",
-                    ...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl }),
-                },
-                insertion: formatHappyMarkdownLink(
-                    { type: "reference", reference: { kind: "user", id: person.id } },
-                    person.name,
-                ),
-            });
-            if (++peopleCount >= MENTION_CANDIDATES_LIMIT) break;
-        }
-        next.push(...(deps.mentionPlaces?.(query) ?? NO_MENTIONS));
+        // The same list every `@` picker offers, this channel's members
+        // first among its people. Only members are mentioned when it is sent
+        // (`mentionsOf`); anyone else is a link to their profile, whom the
+        // server would refuse to notify here.
+        const sources = deps.mentionSources;
+        if (sources)
+            next.push(
+                ...happyAgentMentionPlaces({
+                    query,
+                    lists: sources.get(),
+                    present: memberIds(),
+                }),
+            );
         const kept = referencesPreserve(snapshot.mentionCandidates, next);
         return kept.length === 0 ? NO_MENTIONS : kept;
     };
@@ -842,6 +831,24 @@ export function happyMessagingChannelStoreCreate(
         const { mentionQuery: _query, mentionTrigger: _trigger, ...rest } = snapshot;
         snapshot = { ...rest, ...next };
         publish(mentionState());
+        mentionHold();
+    };
+
+    /**
+     * Holds what an `@` names read and followed while a token is open here,
+     * as the agent's composer does, and answers it again as those lists
+     * change; lets go once the token closes or nobody watches the channel.
+     */
+    const mentionHold = (): void => {
+        const open = following !== undefined && snapshot.mentionTrigger === "@";
+        if (!open) {
+            mentionRelease?.();
+            mentionRelease = undefined;
+            return;
+        }
+        mentionRelease ??= deps.mentionSources?.hold(() => {
+            if (snapshot.mentionTrigger === "@") composerPublish({});
+        });
     };
 
     const peopleRefresh = (): void => {
@@ -1411,6 +1418,8 @@ export function happyMessagingChannelStoreCreate(
         following = undefined;
         placesRelease?.();
         placesRelease = undefined;
+        mentionRelease?.();
+        mentionRelease = undefined;
         reads.abort();
         reads = new AbortController();
         forward = undefined;

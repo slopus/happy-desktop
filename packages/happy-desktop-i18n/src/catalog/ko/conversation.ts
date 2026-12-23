@@ -571,6 +571,8 @@ export default translation<"ko", typeof en>()({
         teammate: "팀원",
         bot: "봇",
         task: "작업",
+        artifact: "아티팩트",
+        space: "스페이스",
         removeFromDraft: "초안에서 {name} 제거",
         attachment: "첨부 파일",
         retry: "다시 시도",

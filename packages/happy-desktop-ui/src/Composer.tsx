@@ -180,6 +180,17 @@ function filterMentions(mentions: Mentionable[], query: string) {
  * composer it belongs to and wears the command picker's geometry — quiet
  * section headings over one-line 32px rows — so `@` and `/` are one surface.
  */
+/** Keeps the highlighted row in view as the arrow keys move it through a scrolled list. */
+function activeRowReveal(element: HTMLButtonElement | null): void {
+    // Only the list scrolls: `scrollIntoView` would move the transcript too.
+    const rows = element?.parentElement;
+    if (!element || !rows) return;
+    const top = element.offsetTop;
+    if (top < rows.scrollTop) rows.scrollTop = top;
+    else if (top + element.offsetHeight > rows.scrollTop + rows.clientHeight)
+        rows.scrollTop = top + element.offsetHeight - rows.clientHeight;
+}
+
 export function MentionPicker(props: MentionPickerProps) {
     const candidates = () => props.mentions ?? [];
     const activeId = () => props.activeId ?? candidates()[0]?.id;
@@ -192,6 +203,7 @@ export function MentionPicker(props: MentionPickerProps) {
             data-happy-desktop-ui="mention-picker-row"
             data-mention-id={mention.id}
             onClick={() => props.onSelect(mention)}
+            ref={mention.id === activeId() ? activeRowReveal : undefined}
             role="option"
             type="button"
         >
@@ -259,7 +271,15 @@ export function MentionPicker(props: MentionPickerProps) {
                 {props.label ?? t().conversation.composer.mentions}
             </div>
             {candidates().length > 0 ? (
-                candidates().map(row)
+                // People, chats, artifacts, Spaces, and Surfaces run longer
+                // than the room above a composer: the rows scroll under the
+                // header, on the browser's own bar.
+                <div
+                    className="happy-mention-picker__rows"
+                    data-happy-desktop-ui="mention-picker-rows"
+                >
+                    {candidates().map(row)}
+                </div>
             ) : (
                 <div
                     className="happy-mention-picker__empty"

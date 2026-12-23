@@ -692,6 +692,8 @@ export default translation<"ru", typeof en>()({
         teammate: "Участник команды",
         bot: "Бот",
         task: "Задача",
+        artifact: "Артефакт",
+        space: "Space",
         removeFromDraft: "Убрать «{name}» из черновика",
         attachment: "вложение",
         retry: "Повторить",

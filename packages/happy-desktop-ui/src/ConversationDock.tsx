@@ -4,6 +4,7 @@ import {
     composerQuoteOf,
     composerQuoteRefusal,
     type ComposerMentionSubject,
+    type HappyAgentArtifactType,
     type ComposerMessageQuote,
     type ComposerSnapshot,
     type HappyAgentAttachmentCompression,
@@ -195,6 +196,28 @@ function attachmentSizeFormat(bytes: number): string {
     });
 }
 
+/** The house glyph nearest an artifact's type, as its own glyph in the catalog reads. */
+function artifactTypeIcon(type: HappyAgentArtifactType): IconName {
+    switch (type) {
+        case "html":
+            return "globe";
+        case "image":
+        case "image_series":
+        case "video":
+            return "image";
+        case "model":
+            return "model";
+        case "todo":
+            return "tasks";
+        case "calendar":
+            return "calendar";
+        case "unknown":
+            return "package";
+        default:
+            return "doc";
+    }
+}
+
 /** The glyph and the words beside a candidate's name, for what it names. */
 function mentionSubjectOf(subject: ComposerMentionSubject): {
     icon?: IconName;
@@ -213,6 +236,13 @@ function mentionSubjectOf(subject: ComposerMentionSubject): {
             return { icon: "users" };
         case "channel":
             return { icon: "hash" };
+        case "artifact":
+            return {
+                icon: artifactTypeIcon(subject.type),
+                description: t().conversation.dock.artifact,
+            };
+        case "space":
+            return { icon: "space", description: t().conversation.dock.space };
         case "person":
             // A person wears their photo, or their initials, as everywhere else.
             return { description: t().conversation.dock.teammate };

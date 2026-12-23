@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { HappyAgentArtifactType } from "../../artifacts/artifactTypes.js";
 import type { HappyAgentSurfaceType } from "../../surfaces/surfaceTypes.js";
 import type { HappyMessagingForwarding } from "../../messaging/messagingTypes.js";
 import { type MessageAudience, type UserError } from "../../types.js";
@@ -33,7 +34,11 @@ export type ComposerMentionSubject =
      */
     | { readonly kind: "agent"; readonly owner: "bot" | "task" | "conversation" | "channel" }
     /** Someone on the team; mentioning them in a task's chat brings them into it. */
-    | { readonly kind: "person"; readonly imageUrl?: string }
+    | { readonly kind: "person"; readonly userId: string; readonly imageUrl?: string }
+    /** A published artifact, of its type. */
+    | { readonly kind: "artifact"; readonly type: HappyAgentArtifactType }
+    /** A Space, an HTML app on the server. */
+    | { readonly kind: "space" }
     /** Everyone in a channel at once, as `@channel` notifies them. */
     | { readonly kind: "everyone" }
     /** A channel among people, offered by `#`. */

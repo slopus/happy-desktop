@@ -648,6 +648,8 @@ export default translation<"ca", typeof en>()({
         teammate: "Membre de l'equip",
         bot: "Bot",
         task: "Tasca",
+        artifact: "Artefacte",
+        space: "Espai",
         removeFromDraft: "Treu «{name}» de l'esborrany",
         attachment: "fitxer adjunt",
         retry: "Torna-ho a provar",

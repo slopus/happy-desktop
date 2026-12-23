@@ -579,6 +579,8 @@ export default source({
         teammate: "Teammate",
         bot: "Bot",
         task: "Task",
+        artifact: "Artifact",
+        space: "Space",
         removeFromDraft: "Remove {name} from draft",
         attachment: "attachment",
         retry: "Retry",

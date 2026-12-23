@@ -758,9 +758,15 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                             return;
                                         if (mention.id === HAPPY_MESSAGING_CHANNEL_CANDIDATE.id)
                                             props.onChannelMentionSelect();
-                                        // Only people are mentioned; a Surface,
-                                        // a chat, or a channel is a plain link.
-                                        else if (mention.person) props.onMentionSelect(mention.id);
+                                        else {
+                                            // Only people are mentioned; anything
+                                            // else is a plain link.
+                                            const subject = snapshot.mentionCandidates.find(
+                                                (candidate) => candidate.id === mention.id,
+                                            )?.subject;
+                                            if (subject?.kind === "person")
+                                                props.onMentionSelect(subject.userId);
+                                        }
                                     }}
                                     onComposerSend={
                                         editing === undefined

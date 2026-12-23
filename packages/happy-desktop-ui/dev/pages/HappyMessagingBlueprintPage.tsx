@@ -745,9 +745,41 @@ const agentChannel: HappyMessagingChannelSnapshot = {
         ...people.slice(1, 4).map((person) => ({
             id: person.id,
             label: person.name,
-            subject: { kind: "person" as const },
+            subject: { kind: "person" as const, userId: person.id },
             insertion: `[${person.name}](happy://users/${person.id})`,
         })),
+        // Then what every `@` picker names: tasks, bots, chats, artifacts,
+        // Spaces, and Surfaces.
+        {
+            id: "agent:task-badges",
+            label: "Badge audit",
+            subject: { kind: "agent", owner: "task" },
+            insertion: "[Badge audit](happy://agents/taskbadges)",
+        },
+        {
+            id: "agent:bot-release",
+            label: "Release bot",
+            subject: { kind: "agent", owner: "bot" },
+            insertion: "[Release bot](happy://agents/botrelease)",
+        },
+        {
+            id: `artifact:${agentArtifactId}`,
+            label: "Sidebar review",
+            subject: { kind: "artifact", type: "markdown" },
+            insertion: `[Sidebar review](happy://artifacts/${agentArtifactId})`,
+        },
+        {
+            id: "space:spcdesignboard0000000001",
+            label: "Design board",
+            subject: { kind: "space" },
+            insertion: "[Design board](happy://spaces/spcdesignboard0000000001)",
+        },
+        {
+            id: "surface:design-vault",
+            label: "Design files",
+            subject: { kind: "surface", type: { kind: "vault" } },
+            insertion: "[Design files](happy://surfaces/designvault)",
+        },
     ],
 };
 const agentInlinePages: ConversationInlinePages = {

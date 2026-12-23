@@ -7713,6 +7713,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <HappyMessagingView
                     onSpaceOpen={spaceOpen}
                     {...(referenceSurfaces ? { referenceSurfaces } : {})}
+                    {...(active?.session
+                        ? {
+                              referenceAgents: {
+                                  entities: messageReferenceEntities(workspaceList),
+                                  open: (groupId: HappyAgentGroupId, agentId?: string) =>
+                                      props.onChatSelect(active.id, groupId, agentId),
+                                  titles: active.session.workspace.agentTitles(),
+                              },
+                          }
+                        : {})}
                     {...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {})}
                     {...(active?.session?.messageWindowSupported?.()
                         ? {

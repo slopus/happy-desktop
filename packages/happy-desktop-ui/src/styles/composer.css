@@ -754,6 +754,17 @@
     overflow: hidden;
 }
 
+.happy-mention-picker__rows {
+    display: flex;
+    flex-direction: column;
+    /* The header and ten rows; more scroll. */
+    max-height: 320px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Rows measure their offsets from here, to keep the highlighted one in view. */
+    position: relative;
+}
+
 .happy-mention-picker__header {
     display: flex;
     flex: none;

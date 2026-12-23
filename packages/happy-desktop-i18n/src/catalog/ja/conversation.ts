@@ -577,6 +577,8 @@ export default translation<"ja", typeof en>()({
         teammate: "チームメンバー",
         bot: "ボット",
         task: "タスク",
+        artifact: "アーティファクト",
+        space: "スペース",
         removeFromDraft: "{name}を下書きから削除",
         attachment: "添付ファイル",
         retry: "再試行",

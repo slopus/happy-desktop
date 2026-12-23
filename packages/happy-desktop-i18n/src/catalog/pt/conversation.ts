@@ -652,6 +652,8 @@ export default translation<"pt", typeof en>()({
         teammate: "Membro da equipe",
         bot: "Bot",
         task: "Tarefa",
+        artifact: "Artefato",
+        space: "Espaço",
         removeFromDraft: "Remover {name} do rascunho",
         attachment: "anexo",
         retry: "Tentar novamente",

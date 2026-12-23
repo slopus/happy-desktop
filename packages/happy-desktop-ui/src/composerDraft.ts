@@ -1,4 +1,4 @@
-import { parseHappyLinks } from "happy-desktop-state";
+import { happyAgentSpaceLinkParse, parseHappyLinks } from "happy-desktop-state";
 
 /**
  * One mention in the draft the reader sees: `[start, end)` of its text reads
@@ -17,6 +17,15 @@ export interface ComposerDraft {
     readonly text: string;
     /** In order, never overlapping. */
     readonly tags: readonly ComposerTag[];
+}
+
+/**
+ * Whether a Markdown link names a Space, `[Title](happy://spaces/<id>)`, which
+ * has a link grammar of its own beside the one `parseHappyLinks` reads.
+ */
+function spaceLinkIs(source: string): boolean {
+    const href = /\]\((happy:\/\/spaces\/[^)\s]+)\)$/u.exec(source)?.[1];
+    return href !== undefined && happyAgentSpaceLinkParse(href) !== undefined;
 }
 
 /** A Markdown label read as the words it shows. */
@@ -49,7 +58,7 @@ export function composerDraftParse(markdown: string): ComposerDraft {
         if (
             segment.syntax !== "link" ||
             segment.image ||
-            segment.link === undefined ||
+            (segment.link === undefined && !spaceLinkIs(segment.source)) ||
             name.length === 0
         ) {
             text += segment.source;

@@ -58,7 +58,7 @@ import {
 } from "./happyAgentChatStore.js";
 import {
     happyAgentChannelMentionPlaces,
-    happyAgentMentionPlaces,
+    type HappyAgentMentionSources,
 } from "./happyAgentMentionPlaces.js";
 import {
     happyAgentSessionListStoreCreate,
@@ -815,6 +815,8 @@ export interface HappyAgentWorkspaceClient {
     viewers(): HappyAgentViewers;
     /** The other people on the team `@` offers, held since the connection's bootstrap. */
     teammates(): readonly HappyAgentTeammate[];
+    /** Everything an `@` token names beside files, for every composer that has one. */
+    mentionSources(): HappyAgentMentionSources;
     /** Everyone on the team, the reader included, held since the connection's bootstrap. */
     team(): HappyAgentTeamRoster;
     /**
@@ -1428,6 +1430,7 @@ export function happyAgentWorkspaceClientCreate(
         (pipelineRequest ??= featureAvailabilityOf(request).writer.requestWatch(request));
     let cloudTeamsStore: HappyCloudTeamsStore | undefined;
     let spaces: HappyAgentSpaces | undefined;
+    let mentionSources: HappyAgentMentionSources | undefined;
     let handbookStore: HappyAgentHandbookStore | undefined;
     let pipelinesStore: PipelinesStore | undefined;
     const pipelineStores = new Map<string, PipelineStore>();
@@ -1979,6 +1982,35 @@ export function happyAgentWorkspaceClientCreate(
             }));
         },
         teammates: () => deps.connection.teammates(),
+        mentionSources() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            return (mentionSources ??= {
+                get: () => ({
+                    teammates: deps.connection.teammates(),
+                    list: workspace.sessionList().get(),
+                    automata: automataOf()?.list().get().automata ?? [],
+                    artifacts: workspace.artifacts().search().get().artifacts,
+                    spaces: workspace.spaces()?.catalog().get().spaces ?? [],
+                    catalog: workspace.surfaces().catalog().get(),
+                }),
+                // Each list is read and followed while a token holds it, as
+                // its own screen does while shown.
+                hold: (listener) => {
+                    const releases = [
+                        workspace.sessionList().subscribe(listener),
+                        workspace.surfaces().catalog().subscribe(listener),
+                        workspace.artifacts().search().subscribe(listener),
+                    ];
+                    const spaceCatalog = workspace.spaces()?.catalog();
+                    if (spaceCatalog) releases.push(spaceCatalog.subscribe(listener));
+                    const automataList = automataOf()?.list();
+                    if (automataList) releases.push(automataList.subscribe(listener));
+                    return () => {
+                        for (const release of releases) release();
+                    };
+                },
+            });
+        },
         team: () => deps.connection.team(),
         surfaces() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2548,13 +2580,7 @@ export function happyAgentWorkspaceClientCreate(
                     linkPreviewsRead: deps.connection.historyLinkPreviews.previewsRead,
                     // The people are the channel's own; these are the rest
                     // of what an `@` names, and the channels a `#` does.
-                    mentionPlaces: (query) =>
-                        happyAgentMentionPlaces({
-                            query,
-                            list: workspace.sessionList().get(),
-                            catalog: workspace.surfaces().catalog().get(),
-                            teammates: [],
-                        }),
+                    mentionSources: workspace.mentionSources(),
                     channelPlaces: (query) =>
                         happyAgentChannelMentionPlaces({
                             query,

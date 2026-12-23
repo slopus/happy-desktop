@@ -79,6 +79,7 @@ import {
     composerStoreCreate,
     type ComposerAttachment,
     type ComposerCommand,
+    type ComposerMention,
     type ComposerMentionTrigger,
     type ComposerMessageQuote,
     type ComposerReviewComment,
@@ -6601,15 +6602,7 @@ export function happyAgentWorkspaceStoreCreate(
         return undefined;
     };
 
-    /**
-     * Answers one composer's `@` or `#` token. A `#` names the reader's
-     * channels, held here. The people, Surfaces, and chats an `@` names are
-     * held here too, so they answer at once; the files the token still
-     * names stand beside them until the search of the group the draft is
-     * written in answers. A draft with no group yet names no files. `current`
-     * is whether the composer still wants this token answered.
-     */
-    const mentionAnswer = (input: {
+    type MentionAnswerInput = {
         readonly target: ComposerStore;
         readonly query: string;
         readonly trigger: ComposerMentionTrigger;
@@ -6617,9 +6610,65 @@ export function happyAgentWorkspaceStoreCreate(
         readonly conversationId?: HappyAgentSessionId;
         readonly present?: ReadonlySet<string>;
         readonly current: () => boolean;
-    }): void => {
+    };
+    /**
+     * The composers with an `@` token open, each holding the lists it names
+     * read and followed, with the token it last answered: a list that
+     * changes answers it again.
+     */
+    const mentionHolds = new Map<
+        ComposerStore,
+        { readonly release: () => void; input: MentionAnswerInput }
+    >();
+    /** Lets go of the lists a composer's `@` token held, once it has none. */
+    const mentionRelease = (target: ComposerStore): void => {
+        mentionHolds.get(target)?.release();
+        mentionHolds.delete(target);
+    };
+    /**
+     * Answers an `@` token with what the client holds, the shared list every
+     * `@` picker offers (`happyAgentMentionPlaces`), the files already found
+     * for it standing after them.
+     */
+    const mentionPlacesAnswer = (input: MentionAnswerInput): readonly ComposerMention[] => {
+        const { target, query, trigger } = input;
+        const places = happyAgentMentionPlaces({
+            query,
+            lists: client.mentionSources().get(),
+            ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
+            ...(input.present === undefined ? {} : { present: input.present }),
+        });
+        const needle = query.toLowerCase();
+        const filesStanding = target
+            .getState()
+            .mentionCandidates.filter(
+                (candidate) =>
+                    candidate.subject.kind === "file" &&
+                    candidate.label.toLowerCase().includes(needle),
+            );
+        if (places.length > 0 || input.groupId === undefined)
+            target.getState().composerInput({
+                type: "mentionCandidatesReconciled",
+                query,
+                trigger,
+                candidates: [...places, ...filesStanding],
+            });
+        return places;
+    };
+
+    /**
+     * Answers one composer's `@` or `#` token. A `#` names the reader's
+     * channels, held here. The people, chats, artifacts, Spaces, and
+     * Surfaces an `@` names are held here too, so they answer at once, and
+     * again as their lists are read; the files the token still names stand
+     * beside them until the search of the group the draft is written in
+     * answers. A draft with no group yet names no files. `current` is
+     * whether the composer still wants this token answered.
+     */
+    const mentionAnswer = (input: MentionAnswerInput): void => {
         const { target, query, trigger } = input;
         if (trigger === "#") {
+            mentionRelease(target);
             const messaging = client.messaging();
             const answer = (): void =>
                 target.getState().composerInput({
@@ -6646,40 +6695,21 @@ export function happyAgentWorkspaceStoreCreate(
             messaging.channelsPublicRead();
             return;
         }
-        const places = happyAgentMentionPlaces({
-            query,
-            list: list.get(),
-            catalog: client.surfaces().catalog().get(),
-            ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
-            teammates: client.teammates(),
-            ...(input.present === undefined ? {} : { present: input.present }),
-        });
-        const needle = query.toLowerCase();
-        const filesStanding = target
-            .getState()
-            .mentionCandidates.filter(
-                (candidate) =>
-                    candidate.subject.kind === "file" &&
-                    candidate.label.toLowerCase().includes(needle),
-            );
-        if (places.length > 0)
-            target.getState().composerInput({
-                type: "mentionCandidatesReconciled",
-                query,
-                trigger,
-                candidates: [...places, ...filesStanding],
-            });
-        const group = input.groupId;
-        if (!group) {
-            if (places.length === 0)
-                target.getState().composerInput({
-                    type: "mentionCandidatesReconciled",
-                    query,
-                    trigger,
-                    candidates: [],
-                });
-            return;
+        const held = mentionHolds.get(target);
+        if (held) held.input = input;
+        else {
+            const hold: { readonly release: () => void; input: MentionAnswerInput } = {
+                input,
+                release: client.mentionSources().hold(() => {
+                    if (hold.input.current()) mentionPlacesAnswer(hold.input);
+                    else mentionRelease(target);
+                }),
+            };
+            mentionHolds.set(target, hold);
         }
+        const places = mentionPlacesAnswer(input);
+        const group = input.groupId;
+        if (!group) return;
         void client.filesSearch(group, query, MENTION_LIMIT).then(
             (files: readonly HappyAgentFileSearchResult[]) => {
                 if (!input.current()) return;
@@ -6947,9 +6977,12 @@ export function happyAgentWorkspaceStoreCreate(
                     case "mentionQueryUpdated": {
                         const requestGeneration = ++mentionGeneration;
                         const { query, trigger } = event;
-                        if (query === undefined || trigger === undefined) return;
                         const target = composer;
                         if (target === undefined) return;
+                        if (query === undefined || trigger === undefined) {
+                            mentionRelease(target);
+                            return;
+                        }
                         mentionAnswer({
                             target,
                             query,
@@ -8138,7 +8171,10 @@ export function happyAgentWorkspaceStoreCreate(
                 // Nothing exists to search for files yet, so the token is
                 // answered at once with the people, Surfaces, and chats.
                 if (event.type === "mentionQueryUpdated") {
-                    if (event.query === undefined || event.trigger === undefined) return;
+                    if (event.query === undefined || event.trigger === undefined) {
+                        mentionRelease(created);
+                        return;
+                    }
                     mentionAnswer({
                         target: created,
                         query: event.query,
@@ -9712,7 +9748,10 @@ export function happyAgentWorkspaceStoreCreate(
                         }
                         case "mentionQueryUpdated": {
                             const request = ++mentionRequest;
-                            if (event.query === undefined || event.trigger === undefined) return;
+                            if (event.query === undefined || event.trigger === undefined) {
+                                mentionRelease(created);
+                                return;
+                            }
                             mentionAnswer({
                                 target: created,
                                 query: event.query,

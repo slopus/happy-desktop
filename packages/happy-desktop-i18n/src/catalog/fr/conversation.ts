@@ -661,6 +661,8 @@ export default translation<"fr", typeof en>()({
         teammate: "Membre de l’équipe",
         bot: "Bot",
         task: "Tâche",
+        artifact: "Artefact",
+        space: "Espace",
         removeFromDraft: "Retirer {name} du brouillon",
         attachment: "pièce jointe",
         retry: "Réessayer",
