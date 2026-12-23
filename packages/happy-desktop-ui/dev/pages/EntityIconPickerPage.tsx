@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EntityIconPicker, type EntityIconPickerTile } from "../../src/EntityIconPicker";
+import { Menu, type MenuItem } from "../../src/Menu";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -36,6 +37,27 @@ function tilesOf(color: string): EntityIconPickerTile[] {
     }));
 }
 
+/* A bot's row menu and a channel's: one item opens this picker for the name
+   and the icon, in place of Rename, Change and Remove. */
+const botMenu: MenuItem[] = [
+    { kind: "item", id: "link", label: "Copy link to bot", icon: "link" },
+    { kind: "separator" },
+    { kind: "item", id: "edit", label: "Edit", icon: "edit" },
+    { kind: "item", id: "settings", label: "Bot settings…", icon: "settings" },
+    { kind: "separator" },
+    { kind: "item", id: "mute", label: "Mute bot", icon: "bell-off" },
+    { kind: "item", id: "hide", label: "Hide from sidebar", icon: "eye-off" },
+];
+
+const channelMenu: MenuItem[] = [
+    { kind: "item", id: "settings", label: "Channel settings…", icon: "settings" },
+    { kind: "item", id: "members", label: "Members", icon: "users" },
+    { kind: "item", id: "members-add", label: "Add people", icon: "plus" },
+    { kind: "item", id: "edit", label: "Edit", icon: "edit" },
+    { kind: "separator" },
+    { kind: "item", id: "unread", label: "Mark as unread" },
+];
+
 function Live() {
     const [color, setColor] = useState("#1a73e8");
     const [chosen, setChosen] = useState<string | undefined>("rocket");
@@ -44,6 +66,7 @@ function Live() {
         <EntityIconPicker
             catalog="ready"
             chosen={chosen}
+            icons
             currentUrl={chosen ? tiles.find((tile) => tile.name === chosen)?.url : undefined}
             currentIconColor={chosen ? color : undefined}
             onClose={() => {}}
@@ -65,7 +88,7 @@ export function EntityIconPickerPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The picture of a task, a Happy Space or a channel, picked in place from its row's menu. Its name sits at the top with its picture beside it and is renamed on Enter or as the picker closes. Under it a row of colours chooses the one colour the server draws every icon in, its second tone the same colour lighter, and under that the server's icons are drawn in it. Upload image, for a picture of its own, leads the bottom line; Remove icon trails it while one is worn. The grid keeps its rows' room while it is read, so nothing under it moves."
+            summary="The name and picture of a task, a Happy Space, a channel or a bot, edited in place from its row's or tab's one Edit item. Its name sits at the top with its picture beside it and is renamed on Enter or as the picker closes. Under it a row of colours chooses the one colour the server draws every icon in, its second tone the same colour lighter, and under that the server's icons are drawn in it. Upload image, for a picture of its own, leads the bottom line; Remove icon trails it while one is worn. The grid keeps its rows' room while it is read, so nothing under it moves. Where the server keeps no built-in icons for the kind, the colours and the grid are left out."
             title="Entity icon picker"
         >
             <div className="specimen-grid">
@@ -87,6 +110,7 @@ export function EntityIconPickerPage() {
                     stage="app"
                 >
                     <EntityIconPicker
+                        icons
                         catalog="ready"
                         onClose={() => {}}
                         onIconChoose={() => {}}
@@ -108,6 +132,7 @@ export function EntityIconPickerPage() {
                     stage="app"
                 >
                     <EntityIconPicker
+                        icons
                         catalog="loading"
                         onClose={() => {}}
                         onIconChoose={() => {}}
@@ -129,6 +154,7 @@ export function EntityIconPickerPage() {
                     stage="app"
                 >
                     <EntityIconPicker
+                        icons
                         catalog="failed"
                         onClose={() => {}}
                         onIconChoose={() => {}}
@@ -141,6 +167,49 @@ export function EntityIconPickerPage() {
                         tiles={[]}
                         title="Team dashboard"
                     />
+                </Specimen>
+                <Specimen
+                    detail="a kind whose server keeps no built-in icons for it · name, Upload image and Remove only"
+                    label="Pictures only (a bot today)"
+                    number="EIP-05"
+                    stage="app"
+                >
+                    <EntityIconPicker
+                        catalog="loading"
+                        currentUrl={new URL("../assets/repo-photo-fox.webp", import.meta.url).href}
+                        icons={false}
+                        onClose={() => {}}
+                        onIconChoose={() => {}}
+                        onColorChoose={() => {}}
+                        onRemove={() => {}}
+                        onTitleCommit={() => {}}
+                        onUpload={() => {}}
+                        color=""
+                        colors={[]}
+                        removable
+                        tiles={[]}
+                        title="Release Bot"
+                    />
+                </Specimen>
+                <Specimen
+                    detail="a bot's row menu · one item opens the picker"
+                    label="Bot menu"
+                    number="EIP-06"
+                    stage="app"
+                >
+                    <div data-shot="bot-menu" style={{ display: "flex" }}>
+                        <Menu items={botMenu} width={232} />
+                    </div>
+                </Specimen>
+                <Specimen
+                    detail="a channel's row and tab menu · one item opens the picker"
+                    label="Channel menu"
+                    number="EIP-07"
+                    stage="app"
+                >
+                    <div data-shot="channel-menu" style={{ display: "flex" }}>
+                        <Menu items={channelMenu} width={232} />
+                    </div>
                 </Specimen>
             </div>
         </ComponentPage>

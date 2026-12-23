@@ -26,6 +26,11 @@ export interface EntityIconPickerProps {
     readonly currentUrl?: string;
     /** Says `currentUrl` is an icon in this colour, drawn on its own tinted tile. */
     readonly currentIconColor?: string;
+    /**
+     * Whether its server keeps built-in icons for it: the colours and the grid
+     * are offered only then, and otherwise just the name and a picture.
+     */
+    readonly icons: boolean;
     /** The server's icons, each drawn in `color`. */
     readonly tiles: readonly EntityIconPickerTile[];
     /** The icon it wears, or the one last picked here, ringed in the grid. */
@@ -141,51 +146,57 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
                     value={draft}
                 />
             </div>
-            <EntityIconPickerSwatches
-                chosen={props.color}
-                colors={props.colors}
-                label={words.color}
-                onChoose={props.onColorChoose}
-            />
-            <div
-                aria-label={words.icons}
-                className="happy-entity-icon-picker__grid"
-                data-happy-desktop-ui="entity-icon-picker-grid"
-                data-state={props.catalog}
-                role="listbox"
-                style={{ height: rows * TILE + (rows - 1) * GAP }}
-            >
-                {props.catalog === "ready" ? (
-                    <>
-                        {props.tiles.map((tile) => (
-                            <button
-                                aria-label={tile.name}
-                                aria-selected={tile.name === props.chosen}
-                                className="happy-entity-icon-picker__tile"
-                                data-happy-desktop-ui="entity-icon-picker-tile"
-                                data-selected={tile.name === props.chosen ? "" : undefined}
-                                key={tile.name}
-                                onClick={() => props.onIconChoose(tile.name)}
-                                role="option"
-                                title={tile.name}
-                                type="button"
-                            >
-                                <img
-                                    alt=""
-                                    draggable={false}
-                                    src={entityAvatarSizedUrl(tile.url, TILE)}
-                                />
-                            </button>
-                        ))}
-                    </>
-                ) : props.catalog === "loading" ? (
-                    <span className="happy-entity-icon-picker__status">
-                        <Spinner />
-                    </span>
-                ) : (
-                    <span className="happy-entity-icon-picker__status">{words.loadFailed}</span>
-                )}
-            </div>
+            {props.icons ? (
+                <>
+                    <EntityIconPickerSwatches
+                        chosen={props.color}
+                        colors={props.colors}
+                        label={words.color}
+                        onChoose={props.onColorChoose}
+                    />
+                    <div
+                        aria-label={words.icons}
+                        className="happy-entity-icon-picker__grid"
+                        data-happy-desktop-ui="entity-icon-picker-grid"
+                        data-state={props.catalog}
+                        role="listbox"
+                        style={{ height: rows * TILE + (rows - 1) * GAP }}
+                    >
+                        {props.catalog === "ready" ? (
+                            <>
+                                {props.tiles.map((tile) => (
+                                    <button
+                                        aria-label={tile.name}
+                                        aria-selected={tile.name === props.chosen}
+                                        className="happy-entity-icon-picker__tile"
+                                        data-happy-desktop-ui="entity-icon-picker-tile"
+                                        data-selected={tile.name === props.chosen ? "" : undefined}
+                                        key={tile.name}
+                                        onClick={() => props.onIconChoose(tile.name)}
+                                        role="option"
+                                        title={tile.name}
+                                        type="button"
+                                    >
+                                        <img
+                                            alt=""
+                                            draggable={false}
+                                            src={entityAvatarSizedUrl(tile.url, TILE)}
+                                        />
+                                    </button>
+                                ))}
+                            </>
+                        ) : props.catalog === "loading" ? (
+                            <span className="happy-entity-icon-picker__status">
+                                <Spinner />
+                            </span>
+                        ) : (
+                            <span className="happy-entity-icon-picker__status">
+                                {words.loadFailed}
+                            </span>
+                        )}
+                    </div>
+                </>
+            ) : null}
             <div className="happy-entity-icon-picker__footer">
                 <Button
                     data-happy-desktop-ui="entity-icon-picker-upload"

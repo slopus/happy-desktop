@@ -313,8 +313,9 @@ export default translation<"ja", typeof en>()({
         renameBot: "ボット名を変更",
         changePicture: "画像を変更…",
         removePicture: "画像を削除",
-        changeIcon: "アイコンを変更…",
+        edit: "編集",
         removeIcon: "アイコンを削除",
+        changeIcon: "アイコンを変更…",
         botSettings: "ボットの設定…",
         archiveBot: "ボットをアーカイブ",
         newSession: "新規セッション",
@@ -1240,10 +1241,6 @@ export default translation<"ja", typeof en>()({
         noneDescription: "このサーバーはウィジェットを保存しません。",
         noneDescriptionUpdate:
             "このサーバーはウィジェットを保存しません。サーバーを更新すると、ここにウィジェットが表示されます。",
-    },
-    botAsk: {
-        picture: "{name}に新しい画像を頼む",
-        rename: "{name}に名前の変更を頼む",
     },
     channelAgent: {
         open: "Happy との自分の会話を開く",

@@ -215,9 +215,8 @@ function levels(): readonly { id: HappyMessagingNotifyLevel; label: string }[] {
     ];
 }
 
-/** A channel's menu actions that change or take away its own icon. */
-export const MESSAGING_MENU_ICON_CHANGE = "icon-change";
-export const MESSAGING_MENU_ICON_REMOVE = "icon-remove";
+/** A channel's menu action that opens the picker of its name and icon. */
+export const MESSAGING_MENU_EDIT = "edit";
 /** A channel's menu action that opens the Share sheet for it. */
 export const MESSAGING_MENU_SHARE = "share";
 
@@ -238,8 +237,8 @@ export function messagingMenuItems(
     /** The reader's own Happy has a conversation for this channel. */
     agent = false,
     /**
-     * Whether a channel may be given an icon of its own here: by whoever may
-     * change its settings, its admins and the server's owners.
+     * Whether a channel's name and icon may be edited in the picker here: by
+     * whoever may change its settings, its admins and the server's owners.
      */
     iconOffered = false,
     /** Whether the Share sheet can be opened for it here. */
@@ -270,20 +269,10 @@ export function messagingMenuItems(
                       ? ([
                             {
                                 kind: "item",
-                                id: MESSAGING_MENU_ICON_CHANGE,
-                                label: t().app.menu.changeIcon,
-                                icon: "image",
+                                id: MESSAGING_MENU_EDIT,
+                                label: t().app.menu.edit,
+                                icon: "edit",
                             },
-                            ...(entry.channel.avatar
-                                ? ([
-                                      {
-                                          kind: "item",
-                                          id: MESSAGING_MENU_ICON_REMOVE,
-                                          label: t().app.menu.removeIcon,
-                                          icon: "close",
-                                      },
-                                  ] satisfies MenuItem[])
-                                : []),
                         ] satisfies MenuItem[])
                       : []),
                   { kind: "separator" },
@@ -321,10 +310,9 @@ export function messagingMenuSelect(
     action: string,
     /** Shows the channel with one part of its settings open. */
     onSettingsOpen: (channelId: HappyMessagingChannelId, view: HappyMessagingSettingsView) => void,
-    /** Picks a new icon for the channel, or takes its icon away; absent where icons are not kept. */
+    /** Opens the picker of the channel's name and icon; absent where icons are not kept. */
     onIcon?: (
         channelId: HappyMessagingChannelId,
-        change: "change" | "remove",
         at: { readonly x: number; readonly y: number },
     ) => void,
     /** Opens the Share dialog for the channel; absent where it cannot be shared. */
@@ -336,11 +324,8 @@ export function messagingMenuSelect(
         case MESSAGING_MENU_SHARE:
             onShare?.(channelId);
             break;
-        case MESSAGING_MENU_ICON_CHANGE:
-            onIcon?.(channelId, "change", at);
-            break;
-        case MESSAGING_MENU_ICON_REMOVE:
-            onIcon?.(channelId, "remove", at);
+        case MESSAGING_MENU_EDIT:
+            onIcon?.(channelId, at);
             break;
         case "settings":
         case "members":

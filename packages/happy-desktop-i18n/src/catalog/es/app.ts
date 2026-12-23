@@ -345,8 +345,9 @@ export default translation<"es", typeof en>()({
         renameBot: "Cambiar nombre del bot",
         changePicture: "Cambiar imagen…",
         removePicture: "Quitar imagen",
-        changeIcon: "Cambiar icono…",
+        edit: "Editar",
         removeIcon: "Quitar icono",
+        changeIcon: "Cambiar icono…",
         botSettings: "Ajustes del bot…",
         archiveBot: "Archivar bot",
         newSession: "Nueva sesión",
@@ -1335,10 +1336,6 @@ export default translation<"es", typeof en>()({
         noneDescription: "Este servidor no guarda widgets.",
         noneDescriptionUpdate:
             "Este servidor no guarda widgets. Actualízalo para ver widgets aquí.",
-    },
-    botAsk: {
-        picture: "Pedir a {name} una imagen nueva",
-        rename: "Pedir a {name} que cambie el nombre",
     },
     channelAgent: {
         open: "Abrir mi conversación con Happy",

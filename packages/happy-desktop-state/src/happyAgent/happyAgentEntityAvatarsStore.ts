@@ -18,6 +18,7 @@ import type { HappyAgentProfilePhotoCropView } from "./happyAgentProfileStore.js
 import { happyAgentUserError } from "./happyAgentSupport.js";
 import type {
     HappyAgentAvatarImage,
+    HappyAgentBotId,
     HappyAgentEntityIcon,
     HappyAgentEntityIconSet,
     HappyAgentTaskId,
@@ -48,12 +49,23 @@ export interface HappyAgentEntityIconTile {
 }
 
 /**
- * The icon picker, open on one target, on a server that says
- * `capabilities.entityIcons`. Its grid and colours are the server's own
- * (`GET /v0/entity-icons`), read once a connection and kept.
+ * What the picker edits: a task, a Happy Space, a channel, or a bot. A bot's
+ * picture is put up and taken away by its owner, through the bot's own route.
+ */
+export type HappyAgentEntityIconPickerTarget =
+    | Exclude<HappyAgentEntityAvatarTarget, { readonly kind: "artifact" }>
+    | { readonly kind: "bot"; readonly botId: HappyAgentBotId; readonly name: string };
+
+/**
+ * The picker of a name and an icon, open on one target. Where the target's
+ * server keeps built-in icons for it (`capabilities.entityIcons`), it offers
+ * the server's grid and colours (`GET /v0/entity-icons`), read once a
+ * connection and kept; anywhere else only the name and a picture.
  */
 export interface HappyAgentEntityIconPicker {
-    readonly target: HappyAgentEntityAvatarTarget;
+    readonly target: HappyAgentEntityIconPickerTarget;
+    /** Whether the target's server keeps built-in icons for it, so the grid and colours are offered. */
+    readonly icons: boolean;
     /** Where it was asked for, in window coordinates: the popover hangs from here. */
     readonly at: { readonly x: number; readonly y: number };
     /** Whether the target wears an icon of any kind, so it can be taken away. */
@@ -109,14 +121,13 @@ export interface HappyAgentEntityAvatarsStore {
     cropConfirm(region: HappyAgentProfilePhotoCropRegion): void;
     cropCancel(): void;
     avatarRemove(target: HappyAgentEntityAvatarTarget): void;
-    /** Whether the server keeps built-in icons, so "Change icon…" opens the picker. */
-    iconsOffered(): boolean;
     /**
-     * Opens the icon picker on a task, a Happy Space or a channel, on a server
-     * that says `capabilities.entityIcons`; anywhere else it does nothing.
+     * Opens the picker of a name and an icon on a task, a Happy Space, a
+     * channel or a bot, with the grid and colours where its server keeps
+     * built-in icons for it.
      */
     pickerOpen(
-        target: HappyAgentEntityAvatarTarget,
+        target: HappyAgentEntityIconPickerTarget,
         at: { readonly x: number; readonly y: number },
         /** What the target wears now: an icon, a picture (`true`), or nothing. */
         current: HappyAgentEntityIcon | boolean,
@@ -387,14 +398,15 @@ export function happyAgentEntityAvatarsStoreCreate(
      */
     const recolor = (): void => {
         const picker = snapshot.picker;
-        if (picker === undefined) return;
+        if (picker === undefined || !picker.icons || picker.target.kind === "bot") return;
+        const target = picker.target;
         const icon: HappyAgentEntityIconSet | undefined =
             picker.chosen !== undefined
                 ? { name: picker.chosen, color: picker.color }
                 : picker.custom
                   ? { color: picker.color }
                   : undefined;
-        if (icon !== undefined) change(picker.target, () => Promise.resolve({ icon }));
+        if (icon !== undefined) change(target, () => Promise.resolve({ icon }));
     };
 
     return {
@@ -491,14 +503,16 @@ export function happyAgentEntityAvatarsStoreCreate(
             publish(rest);
         },
         avatarRemove: (target) => change(target, () => Promise.resolve(null)),
-        iconsOffered: () => deps.iconsOffered(),
         pickerOpen(target, at, current) {
-            if (disposed || target.kind === "artifact" || !deps.iconsOffered()) return;
+            if (disposed) return;
+            // A bot's avatar route takes pictures only, for now.
+            const icons = target.kind !== "bot" && deps.iconsOffered();
             const icon = typeof current === "object" ? current : undefined;
             const color = icon?.color ?? catalog?.colors[0] ?? "";
             publish({
                 picker: {
                     target,
+                    icons,
                     at,
                     pictured: current !== false,
                     ...(icon?.source === "catalog" ? { chosen: icon.name } : {}),
@@ -509,7 +523,7 @@ export function happyAgentEntityAvatarsStoreCreate(
                     color,
                 },
             });
-            catalogRead_();
+            if (icons) catalogRead_();
         },
         pickerClose() {
             if (snapshot.picker !== undefined) publish(snapshotWith(snapshot.failure, undefined));
@@ -523,9 +537,11 @@ export function happyAgentEntityAvatarsStoreCreate(
         pickerIconChoose(name) {
             const picker = snapshot.picker;
             if (picker === undefined || picker.catalog !== "ready") return;
+            const target = picker.target;
+            if (!picker.icons || target.kind === "bot") return;
             pickerUpdate({ chosen: name, custom: false, pictured: true });
             const icon = { name, color: picker.color };
-            change(picker.target, () => Promise.resolve({ icon }));
+            change(target, () => Promise.resolve({ icon }));
         },
         failureDismiss() {
             if (snapshot.failure !== undefined) publish(snapshotWith(undefined, snapshot.picker));

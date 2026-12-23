@@ -348,8 +348,9 @@ export default translation<"ca", typeof en>()({
         renameBot: "Canvia el nom del bot",
         changePicture: "Canvia la imatge…",
         removePicture: "Elimina la imatge",
-        changeIcon: "Canvia la icona…",
+        edit: "Edita",
         removeIcon: "Elimina la icona",
+        changeIcon: "Canvia la icona…",
         botSettings: "Configuració del bot…",
         archiveBot: "Arxiva el bot",
         newSession: "Sessió nova",
@@ -1335,10 +1336,6 @@ export default translation<"ca", typeof en>()({
         noneTitle: "No hi ha cap giny",
         noneDescription: "Aquest servidor no desa ginys.",
         noneDescriptionUpdate: "Aquest servidor no desa ginys. Actualitza'l per veure-hi ginys.",
-    },
-    botAsk: {
-        picture: "Demana a {name} una imatge nova",
-        rename: "Demana a {name} que canviï el nom",
     },
     channelAgent: {
         open: "Obre la meva conversa amb Happy",

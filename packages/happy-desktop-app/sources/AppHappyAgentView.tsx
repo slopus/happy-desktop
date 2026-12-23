@@ -2313,11 +2313,9 @@ const ROW_MENU_RENAME = "rename";
 const ROW_MENU_SETTINGS = "settings";
 /** Opens a Happy Cloud bot's name, picture, and instructions. */
 const ROW_MENU_BOT_SETTINGS = "bot-settings";
+/** A bot's picture, on a server that keeps no icons, where the picker is not offered. */
 const ROW_MENU_BOT_PICTURE_CHANGE = "bot-picture-change";
 const ROW_MENU_BOT_PICTURE_REMOVE = "bot-picture-remove";
-/** Opens the Chief of Staff with an unsent draft asking it to change the bot. */
-const ROW_MENU_BOT_PICTURE_ASK = "bot-picture-ask";
-const ROW_MENU_BOT_RENAME_ASK = "bot-rename-ask";
 /**
  * Starts another session in the row's project or worktree. The tab strip's
  * "+" does the same, but a workspace of one chat leaves its strip out, and
@@ -2327,27 +2325,15 @@ const ROW_MENU_SESSION_CREATE = "session-create";
 /** Takes a task off the reader's own list; it carries on for everyone else. */
 const ROW_MENU_LEAVE = "leave";
 /**
- * Gives a task, a Happy Space, or a channel an icon of its own, or takes it
- * away, on a server that keeps them (`HappyAgentEntityAvatarsStore`).
+ * Opens the picker of a task's, a Happy Space's, a channel's or a bot's name
+ * and icon where its menu stood, on a server that keeps icons
+ * (`HappyAgentEntityAvatarsStore`): the one item for renaming it, giving it
+ * an icon or a picture, and taking that away.
  */
-const ROW_MENU_ICON_CHANGE = "icon-change";
-const ROW_MENU_ICON_REMOVE = "icon-remove";
+const ROW_MENU_EDIT = "edit";
 
-/** What a row offers about its own icon: a new one, and taking away the one it wears. */
-function iconMenuItems(set: boolean): MenuItem[] {
-    return [
-        { kind: "item", id: ROW_MENU_ICON_CHANGE, label: t().app.menu.changeIcon, icon: "image" },
-        ...(set
-            ? ([
-                  {
-                      kind: "item",
-                      id: ROW_MENU_ICON_REMOVE,
-                      label: t().app.menu.removeIcon,
-                      icon: "close",
-                  },
-              ] as const)
-            : []),
-    ];
+function editMenuItem(): MenuItem {
+    return { kind: "item", id: ROW_MENU_EDIT, label: t().app.menu.edit, icon: "edit" };
 }
 /** Mutes or unmutes a bot: its unread stops counting anywhere but its own row. */
 const ROW_MENU_MUTE = "mute";
@@ -2508,10 +2494,11 @@ export function rowMenuItems(
     /** Whether this server keeps its Chief of Staff for good, as Happy Cloud does. */
     chiefOfStaffKept: boolean,
     /**
-     * Whether a task may be given an icon of its own here. Offered to anyone in
-     * it; the server refuses whoever may not, and says why.
+     * Whether a task or a bot may be given an icon of its own here, so its
+     * name and icon are edited in the picker. Offered to anyone in a task;
+     * the server refuses whoever may not, and says why.
      */
-    taskIconOffered = false,
+    iconsOffered = false,
 ): MenuItem[] {
     // A subtask's title is the daemon's to write, so archiving is all its row
     // offers. The task stops and leaves its bot; its history and its worktree
@@ -2555,17 +2542,18 @@ export function rowMenuItems(
         ];
     if (task)
         return [
-            ...(taskRenamable
-                ? ([
-                      {
-                          kind: "item",
-                          id: ROW_MENU_RENAME,
-                          label: t().app.menu.renameTask,
-                          icon: "edit",
-                      },
-                  ] as const)
-                : []),
-            ...(taskIconOffered ? iconMenuItems(task.avatar !== undefined) : []),
+            ...(iconsOffered
+                ? [editMenuItem()]
+                : taskRenamable
+                  ? ([
+                        {
+                            kind: "item",
+                            id: ROW_MENU_RENAME,
+                            label: t().app.menu.renameTask,
+                            icon: "edit",
+                        },
+                    ] as const)
+                  : []),
             { kind: "item", id: ROW_MENU_LEAVE, label: t().app.menu.leaveTask, icon: "close" },
             ...(task.canArchive
                 ? ([
@@ -2592,58 +2580,40 @@ export function rowMenuItems(
         // before kinds too, but never archived.
         const placed = bot.kind !== undefined;
         const archivable = !placed && !(chiefOfStaffKept && bot.systemKey === "chief_of_staff");
-        // Whoever may rename a bot may change or take away its picture too;
-        // Happy Cloud says so with `canRename`.
+        // Whoever may rename a bot may change or take away its icon too;
+        // Happy Cloud says so with `canRename`. Where icons are kept, one
+        // item opens the picker for both; elsewhere they stay separate.
         const renamable = placed ? bot.canRename === true : true;
-        // Asking needs a Chief of Staff whose draft the reader can write.
-        const chief = bots.find((candidate) => candidate.systemKey === "chief_of_staff");
         const groups: MenuItem[][] = [
             [
                 ...(renamable
-                    ? ([
-                          {
-                              kind: "item",
-                              id: ROW_MENU_RENAME,
-                              label: t().app.menu.renameBot,
-                              icon: "edit",
-                          },
-                          {
-                              kind: "item",
-                              id: ROW_MENU_BOT_PICTURE_CHANGE,
-                              label: t().app.menu.changePicture,
-                              icon: "image",
-                          },
-                          ...(bot.avatar === undefined
-                              ? []
-                              : ([
-                                    {
-                                        kind: "item",
-                                        id: ROW_MENU_BOT_PICTURE_REMOVE,
-                                        label: t().app.menu.removePicture,
-                                        icon: "close",
-                                    },
-                                ] as const)),
-                      ] as const)
+                    ? iconsOffered
+                        ? [editMenuItem()]
+                        : ([
+                              {
+                                  kind: "item",
+                                  id: ROW_MENU_RENAME,
+                                  label: t().app.menu.renameBot,
+                                  icon: "edit",
+                              },
+                              {
+                                  kind: "item",
+                                  id: ROW_MENU_BOT_PICTURE_CHANGE,
+                                  label: t().app.menu.changePicture,
+                                  icon: "image",
+                              },
+                              ...(bot.avatar === undefined
+                                  ? []
+                                  : ([
+                                        {
+                                            kind: "item",
+                                            id: ROW_MENU_BOT_PICTURE_REMOVE,
+                                            label: t().app.menu.removePicture,
+                                            icon: "close",
+                                        },
+                                    ] as const)),
+                          ] as const)
                     : []),
-                // Offered on every bot, whoever may change it directly: the
-                // Chief of Staff can make a picture, and refuses where policy
-                // forbids the change.
-                ...(chief === undefined
-                    ? []
-                    : ([
-                          {
-                              kind: "item",
-                              id: ROW_MENU_BOT_PICTURE_ASK,
-                              label: t().app.botAsk.picture({ name: chief.name }),
-                              icon: "image",
-                          },
-                          {
-                              kind: "item",
-                              id: ROW_MENU_BOT_RENAME_ASK,
-                              label: t().app.botAsk.rename({ name: chief.name }),
-                              icon: "edit",
-                          },
-                      ] as const)),
                 ...(bot.kind === "personal" && bot.editable === true
                     ? ([
                           {
@@ -5774,40 +5744,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         entityAvatars?.get ?? entityAvatarsNone,
         entityAvatars?.get ?? entityAvatarsNone,
     );
-    /**
-     * Opens the icon picker where the menu stood, on a server with built-in
-     * icons, or picks a picture for what the target names and opens it in the
-     * crop, which sends the square chosen; or takes its icon away.
-     */
+    /** Opens the picker of a target's name and icon where its menu stood. */
     const entityIconChange = (
         store: import("happy-desktop-state").HappyAgentEntityAvatarsStore,
-        crop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined,
-        target: import("happy-desktop-state").HappyAgentEntityAvatarTarget,
-        change: "change" | "remove",
+        target: import("happy-desktop-state").HappyAgentEntityIconPickerTarget,
         at: { readonly x: number; readonly y: number },
-        /** What it wears now: a built-in icon, a picture (`true`), or nothing. */
+        /** What it wears now: an icon, a picture (`true`), or nothing. */
         current: import("happy-desktop-state").HappyAgentEntityIcon | boolean,
-    ): void => {
-        if (change === "remove") store.avatarRemove(target);
-        else if (store.iconsOffered()) store.pickerOpen(target, at, current);
-        else if (crop)
-            filePick(PICTURE_PICKER_ACCEPT, (file) =>
-                crop.pictureChoose({ kind: "entity", target }, file),
-            );
-        else filePick(PICTURE_PICKER_ACCEPT, (file) => store.avatarChoose(target, file));
-    };
+    ): void => store.pickerOpen(target, at, current);
     const messagingIconChange = (
         channelId: HappyMessagingChannelId,
-        change: "change" | "remove",
         at: { readonly x: number; readonly y: number },
     ): void => {
         const entry = messagingEntries.find((candidate) => candidate.channel.id === channelId);
         if (!entityAvatars || entry?.channel.kind !== "channel") return;
         entityIconChange(
             entityAvatars,
-            pictureCrop,
             { kind: "channel", channelId, name: `#${entry.channel.name ?? ""}` },
-            change,
             at,
             entry.channel.avatar?.icon ?? entry.channel.avatar !== null,
         );
@@ -6090,7 +6043,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       messageId,
                       errors,
                   });
-    // The picker a row's "Change icon…" opens, hung where its menu stood. Its
+    // The picker a row's "Edit" opens, hung where its menu stood. Its
     // name and picture are read live, so the server's answer redraws them.
     const iconPicker = entityAvatarsSnapshot.picker;
     const iconPickerFace = (():
@@ -6133,6 +6086,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : undefined,
                 };
             }
+            case "bot": {
+                const bot = active?.bots.find((entry) => entry.id === target.botId);
+                const workspace = active?.session?.workspace;
+                return {
+                    key: `bot:${target.botId}`,
+                    title: bot?.name ?? target.name,
+                    url: bot?.avatar?.url,
+                    iconColor: undefined,
+                    rename: workspace
+                        ? (name) =>
+                              void workspace.botRename(target.botId, name).catch(() => undefined)
+                        : undefined,
+                };
+            }
             case "space":
                 // A Space's title is its app's, saved with its drafts: not renamed here.
                 return {
@@ -6158,19 +6125,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 onClose={entityAvatars.pickerClose}
                 onColorChoose={entityAvatars.pickerColorChoose}
                 onIconChoose={entityAvatars.pickerIconChoose}
+                icons={iconPicker.icons}
                 onRemove={() => {
-                    entityAvatars.avatarRemove(iconPicker.target);
+                    const target = iconPicker.target;
+                    if (target.kind === "bot")
+                        active?.session?.workspace.botAvatarRemove(target.botId);
+                    else entityAvatars.avatarRemove(target);
                     entityAvatars.pickerClose();
                 }}
                 onTitleCommit={iconPickerFace.rename}
                 onUpload={() => {
                     const target = iconPicker.target;
                     entityAvatars.pickerClose();
-                    filePick(PICTURE_PICKER_ACCEPT, (file) =>
-                        pictureCrop
-                            ? pictureCrop.pictureChoose({ kind: "entity", target }, file)
-                            : entityAvatars.avatarChoose(target, file),
-                    );
+                    filePick(PICTURE_PICKER_ACCEPT, (file) => {
+                        if (target.kind === "bot")
+                            pictureCrop?.pictureChoose({ kind: "bot", botId: target.botId }, file);
+                        else if (pictureCrop)
+                            pictureCrop.pictureChoose({ kind: "entity", target }, file);
+                        else entityAvatars.avatarChoose(target, file);
+                    });
                 }}
                 color={iconPicker.color}
                 colors={iconPicker.colors}
@@ -6644,8 +6617,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // A Happy Space is offered an icon of its own; the server refuses
         // whoever may not change it, and says why.
         const spaceId = spaceIdOfRow(item.id);
-        if (spaceId !== undefined)
-            return entityAvatars ? iconMenuItems(navigation.avatars.has(spaceId)) : [];
+        if (spaceId !== undefined) return entityAvatars ? [editMenuItem()] : [];
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
         if (!happyAgent) return [];
@@ -6681,20 +6653,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         at: { readonly x: number; readonly y: number },
     ): void => {
         const spaceId = spaceIdOfRow(item.id);
-        if (
-            spaceId !== undefined &&
-            entityAvatars &&
-            (actionId === ROW_MENU_ICON_CHANGE || actionId === ROW_MENU_ICON_REMOVE)
-        )
+        if (spaceId !== undefined && entityAvatars && actionId === ROW_MENU_EDIT)
             return entityIconChange(
                 entityAvatars,
-                pictureCrop,
                 {
                     kind: "space",
                     spaceId,
                     name: navigation.titles.get(spaceId) || t().app.spaces.space,
                 },
-                actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
                 at,
                 navigation.icons.get(spaceId) ?? navigation.avatars.has(spaceId),
             );
@@ -6795,12 +6761,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (actionId === ROW_MENU_ARCHIVE && task.canArchive)
                 void workspace.taskArchive(task.id).catch(() => undefined);
             const icons = happyAgent.session?.entityAvatars?.();
-            if (icons && (actionId === ROW_MENU_ICON_CHANGE || actionId === ROW_MENU_ICON_REMOVE))
+            if (icons && actionId === ROW_MENU_EDIT)
                 entityIconChange(
                     icons,
-                    happyAgent.session?.pictureCrop?.(),
                     { kind: "task", taskId: task.id, name: task.name },
-                    actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
                     at,
                     task.avatar?.icon ?? task.avatar !== undefined,
                 );
@@ -6818,20 +6782,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ?.pictureChoose({ kind: "bot", botId: bot.id }, file),
                 );
             if (actionId === ROW_MENU_BOT_PICTURE_REMOVE) workspace.botAvatarRemove(bot.id);
-            if (actionId === ROW_MENU_BOT_PICTURE_ASK || actionId === ROW_MENU_BOT_RENAME_ASK) {
-                const rename = actionId === ROW_MENU_BOT_RENAME_ASK;
-                void workspace
-                    .chiefOfStaffDraftAppend(
-                        bot.systemKey === "chief_of_staff"
-                            ? { kind: rename ? "chiefOfStaffRename" : "chiefOfStaffPictureChange" }
-                            : {
-                                  kind: rename ? "botRename" : "botPictureChange",
-                                  agentId: bot.conversation.id,
-                                  name: bot.name,
-                              },
-                    )
-                    .catch(() => undefined);
-            }
+            const icons = happyAgent.session?.entityAvatars?.();
+            if (icons && actionId === ROW_MENU_EDIT)
+                entityIconChange(
+                    icons,
+                    { kind: "bot", botId: bot.id, name: bot.name },
+                    at,
+                    bot.avatar !== undefined,
+                );
             return;
         }
         const owner = rowOwnerFind(happyAgent.projects, row.id);

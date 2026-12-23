@@ -301,8 +301,9 @@ export default translation<"zh-Hans", typeof en>()({
         renameBot: "重命名机器人",
         changePicture: "更改图片…",
         removePicture: "移除图片",
-        changeIcon: "更改图标…",
+        edit: "编辑",
         removeIcon: "移除图标",
+        changeIcon: "更改图标…",
         botSettings: "机器人设置…",
         archiveBot: "归档机器人",
         newSession: "新建会话",
@@ -1197,10 +1198,6 @@ export default translation<"zh-Hans", typeof en>()({
         noneTitle: "这里没有小组件",
         noneDescription: "此服务器不保存小组件。",
         noneDescriptionUpdate: "此服务器不保存小组件。更新服务器后即可在此查看小组件。",
-    },
-    botAsk: {
-        picture: "请 {name} 更换图片",
-        rename: "请 {name} 重命名",
     },
     channelAgent: {
         open: "打开我与 Happy 的对话",

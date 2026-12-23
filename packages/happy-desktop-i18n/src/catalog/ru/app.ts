@@ -369,8 +369,9 @@ export default translation<"ru", typeof en>()({
         renameBot: "Переименовать бота",
         changePicture: "Изменить изображение…",
         removePicture: "Удалить изображение",
-        changeIcon: "Изменить значок…",
+        edit: "Изменить",
         removeIcon: "Удалить значок",
+        changeIcon: "Изменить значок…",
         botSettings: "Настройки бота…",
         archiveBot: "Архивировать бота",
         newSession: "Новый сеанс",
@@ -1380,10 +1381,6 @@ export default translation<"ru", typeof en>()({
         noneDescription: "Этот сервер не хранит виджеты.",
         noneDescriptionUpdate:
             "Этот сервер не хранит виджеты. Обновите его, чтобы видеть виджеты здесь.",
-    },
-    botAsk: {
-        picture: "Попросить {name} сменить изображение",
-        rename: "Попросить {name} сменить имя",
     },
     channelAgent: {
         open: "Открыть мой разговор с Happy",

@@ -369,8 +369,9 @@ export default translation<"pl", typeof en>()({
         renameBot: "Zmień nazwę bota",
         changePicture: "Zmień obraz…",
         removePicture: "Usuń obraz",
-        changeIcon: "Zmień ikonę…",
+        edit: "Edytuj",
         removeIcon: "Usuń ikonę",
+        changeIcon: "Zmień ikonę…",
         botSettings: "Ustawienia bota…",
         archiveBot: "Archiwizuj bota",
         newSession: "Nowa sesja",
@@ -1373,10 +1374,6 @@ export default translation<"pl", typeof en>()({
         noneDescription: "Ten serwer nie przechowuje widżetów.",
         noneDescriptionUpdate:
             "Ten serwer nie przechowuje widżetów. Zaktualizuj go, aby widzieć tu widżety.",
-    },
-    botAsk: {
-        picture: "Poproś {name} o nowy obraz",
-        rename: "Poproś {name} o zmianę nazwy",
     },
     channelAgent: {
         open: "Otwórz moją rozmowę z Happy",
