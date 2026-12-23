@@ -2951,8 +2951,9 @@ export class HappyAgentClient {
     }
 
     /**
-     * Says how far a call has come. Act only after `running` resolved here, and once per call.
-     * `409 call_ended` means the call is over and nothing more may be done for it.
+     * Says that the person allowed a call, so the server waits for its result rather than for them.
+     * Sent once, beside the act and never before it. `409 call_ended` means the call is over and
+     * nothing more may be done for it.
      */
     async reportClientToolCallStatus(
         callId: string,
@@ -2967,7 +2968,7 @@ export class HappyAgentClient {
         });
     }
 
-    /** Answers a call. Sending the same answer again is harmless. */
+    /** Answers any open call. Sending the same answer again is harmless. */
     async answerClientToolCall(
         callId: string,
         request: AnswerClientToolCallRequest,

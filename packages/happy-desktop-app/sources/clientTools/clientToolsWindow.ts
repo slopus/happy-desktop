@@ -71,7 +71,7 @@ const REFUSALS: Readonly<
     superseded: "The person went somewhere else before it opened.",
 };
 
-/** How long a page may take to come up before what is on screen is read anyway. */
+/** How long a page, or the text in a message box, may take to be on screen. */
 const SETTLE_MS = 3_000;
 
 /** How long a conversation no listing holds may take to be read by its id. */
@@ -102,10 +102,15 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
     const activate = (): void => {
         if (!shown()) host.happyAgents.happyAgentActivate(happyAgentId);
     };
+    /** Waits until the page a router was sent to is the one on screen. */
     const settled = async (target: HappyAgentRouter, signal: AbortSignal): Promise<void> => {
-        const until = Date.now() + SETTLE_MS;
-        do await new Promise((resolve) => setTimeout(resolve, 50));
-        while (!signal.aborted && target.state.status === "pending" && Date.now() < until);
+        const on = await changeWait(
+            () => routerSettled(target) || undefined,
+            () => [(listener) => target.subscribe("onResolved", listener)],
+            SETTLE_MS,
+            signal,
+        );
+        if (!on) throw new Error("The page did not come up in time. It may still appear.");
     };
     const routeOpen = async (route: HappyAgentRoute, signal: AbortSignal): Promise<void> => {
         const target = router();
@@ -121,7 +126,10 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
      * Where a conversation is opened, found as a link to it finds it: among
      * all the listings, tasks and their subtasks included, or else read by id.
      */
-    const locationRead = async (agentId: string): Promise<HappyAgentSessionLocation> => {
+    const locationRead = async (
+        agentId: string,
+        signal: AbortSignal,
+    ): Promise<HappyAgentSessionLocation> => {
         const { workspace } = session();
         const at = (groupId: string): HappyAgentSessionLocation => ({
             groupId: groupId as HappyAgentGroupId,
@@ -131,19 +139,22 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
         if (listed) return at(listed.groupId);
         const titles = workspace.agentTitles();
         titles.request([agentId]);
-        const until = Date.now() + LOCATION_READ_MS;
-        for (;;) {
-            const read = titles.get().get(agentId);
-            if (read?.type === "ready") return at(read.workspaceId);
-            if (read?.type === "private") throw new Error(REFUSALS.noAccess);
-            if (read?.type === "missing" || Date.now() >= until)
-                throw new Error("No such conversation was found on this server.");
-            await new Promise((resolve) => setTimeout(resolve, 50));
-        }
+        const read = await changeWait(
+            () => titles.get().get(agentId),
+            () => [titles.subscribe],
+            LOCATION_READ_MS,
+            signal,
+        );
+        if (read?.type === "ready") return at(read.workspaceId);
+        throw new Error(
+            read?.type === "private"
+                ? REFUSALS.noAccess
+                : "No such conversation was found on this server.",
+        );
     };
 
     /** The path of the conversation a link names, or words for the agent on why there is none. */
-    const conversationPath = async (url: string): Promise<string> => {
+    const conversationPath = async (url: string, signal: AbortSignal): Promise<string> => {
         const current = session();
         const message = happyMessageLinkParse(url);
         const link = message ? undefined : parseHappyUrl(url);
@@ -157,7 +168,7 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
                   ? reference.id
                   : undefined;
         if (agentId !== undefined) {
-            const location = await locationRead(agentId);
+            const location = await locationRead(agentId, signal);
             return happyAgentRoutePath({
                 kind: "chat",
                 happyAgentId,
@@ -220,8 +231,12 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
         viewRead() {
             // Another server's names are not this server's to learn.
             if (!shown()) return { kind: "other_server" };
+            const focused = happyAgentRouterFocused(router());
+            // While another page is on its way, the one still on screen.
+            const { resolvedLocation } = focused.state;
             const route = happyAgentRoutePathParse(
-                happyAgentRouterFocused(router()).history.location.pathname,
+                resolvedLocation?.publicHref.replace(/[?#].*$/u, "") ??
+                    focused.history.location.pathname,
             );
             return route ? viewOf(route, session()) : { kind: "other" };
         },
@@ -246,7 +261,7 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
             const target = router();
             /** Whether the message box on screen, of this conversation where one is named, holds the text. */
             const shownIn = (sessionId: HappyAgentSessionId | undefined): boolean => {
-                if (!shown()) return false;
+                if (!shown() || !routerSettled(target)) return false;
                 const route = happyAgentRoutePathParse(target.history.location.pathname);
                 const { conversation, taskCreate } = workspace.get();
                 if (route?.kind === "taskCreate")
@@ -262,23 +277,35 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
                     conversation.value.composer.get().text.includes(text)
                 );
             };
-            const shownWait = async (sessionId?: HappyAgentSessionId): Promise<boolean> => {
-                await settled(target, signal);
-                const until = Date.now() + SETTLE_MS;
-                while (!shownIn(sessionId) && !signal.aborted && Date.now() < until)
-                    await new Promise((resolve) => setTimeout(resolve, 50));
-                return shownIn(sessionId);
-            };
+            const shownWait = async (sessionId?: HappyAgentSessionId): Promise<boolean> =>
+                (await changeWait(
+                    () => shownIn(sessionId) || undefined,
+                    () => {
+                        const { conversation, taskCreate } = workspace.get();
+                        return [
+                            (listener) => target.subscribe("onResolved", listener),
+                            host.happyAgents.subscribe,
+                            workspace.subscribe,
+                            ...(taskCreate ? [taskCreate.composer.subscribe] : []),
+                            ...(conversation.type === "ready"
+                                ? [conversation.value.composer.subscribe]
+                                : []),
+                        ];
+                    },
+                    SETTLE_MS,
+                    signal,
+                )) === true;
             if (agentId !== undefined) {
-                const location = await locationRead(agentId);
+                const location = await locationRead(agentId, signal);
                 if (signal.aborted) return { shown: false };
-                await workspace.draftAppend(location.sessionId, text);
-                if (signal.aborted) return { shown: false };
+                // Written while the conversation comes up, not before: one that is
+                // not loaded yet is read from the server first.
+                const written = workspace.draftAppend(location.sessionId, text);
                 activate();
-                // The draft holds the text by now, whatever becomes of opening it.
                 happyAgentRouterConversationOpen(target, happyAgentId, location).catch(
                     () => undefined,
                 );
+                await written;
                 return { shown: await shownWait(location.sessionId) };
             }
             activate();
@@ -316,12 +343,78 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
         ...(chatWindowOpen
             ? {
                   windowOpen: async (url: string, signal: AbortSignal) => {
-                      const path = await conversationPath(url);
+                      const path = await conversationPath(url, signal);
                       if (!signal.aborted) await chatWindowOpen(path);
                   },
               }
             : {}),
     };
+}
+
+/** Whether the page a router was last sent to is the one on screen. */
+function routerSettled(router: HappyAgentRouter): boolean {
+    const { resolvedLocation, status } = router.state;
+    // The status alone still says idle in the turn a new page is asked for.
+    return (
+        status === "idle" &&
+        resolvedLocation?.href === router.parseLocation(router.history.location).href
+    );
+}
+
+type Follow = (listener: () => void) => () => void;
+
+/**
+ * What `read` finds, looked for now and again whenever anything `follows`
+ * names changes; undefined once the time is up or the call is over. What to
+ * follow is asked again after each change, since one change can bring another
+ * store into view.
+ */
+function changeWait<Found>(
+    read: () => Found | undefined,
+    follows: () => readonly Follow[],
+    limitMs: number,
+    signal: AbortSignal,
+): Promise<Found | undefined> {
+    return new Promise((resolve, reject) => {
+        let releases: readonly (() => void)[] = [];
+        let over = false;
+        let queued = false;
+        const release = (): void => {
+            for (const each of releases) each();
+            releases = [];
+        };
+        const finish = (settle: () => void): void => {
+            over = true;
+            clearTimeout(timer);
+            signal.removeEventListener("abort", stop);
+            release();
+            settle();
+        };
+        const stop = (): void => finish(() => resolve(undefined));
+        // Once whoever tells of the change has told everybody and is done with it.
+        const changed = (): void => {
+            if (queued) return;
+            queued = true;
+            queueMicrotask(() => {
+                queued = false;
+                if (!over) check();
+            });
+        };
+        const check = (): void => {
+            release();
+            try {
+                const found = read();
+                if (found === undefined) releases = follows().map((follow) => follow(changed));
+                else finish(() => resolve(found));
+            } catch (error) {
+                finish(() => reject(error));
+            }
+        };
+        const timer = setTimeout(stop, limitMs);
+        signal.addEventListener("abort", stop, { once: true });
+        if (signal.aborted) stop();
+        else check();
+    });
 }
 
 /** The sections the sidebar offers for this server, and Settings. */

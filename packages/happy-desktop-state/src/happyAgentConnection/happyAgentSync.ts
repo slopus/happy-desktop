@@ -1,4 +1,9 @@
-import type { HappyAgentClient, HappyAgentEvent, HappyAgentUpdate } from "happy-desktop-client";
+import type {
+    ClientToolFrame,
+    HappyAgentClient,
+    HappyAgentEvent,
+    HappyAgentUpdate,
+} from "happy-desktop-client";
 import type { HappyAgentProfileSuggestedPhoto } from "../happyAgent/happyAgentProfileContract.js";
 
 type DesktopBootstrap = Awaited<ReturnType<HappyAgentClient["getDesktopBootstrap"]>>;
@@ -133,10 +138,11 @@ export interface HappyAgentSync {
         /** Opts into live `viewers.updated` frames, which only the viewers store reads. */
         readonly viewers?: boolean;
         /**
-         * Opts into live `client_tool.*` frames, which only the window's client tools read. A
-         * frame lost to a full queue is made up for by the `reconcile` that replaces it.
+         * Opts into live `client_tool.*` frames, which only the window's client tools read, and
+         * to the connection that names their stream. A frame is handed over in the turn it is
+         * read, ahead of whatever waits in the queue, and must not throw.
          */
-        readonly clientTools?: boolean;
+        readonly onClientTool?: (frame: ClientToolFrame) => void;
         /** Opts into narrow startup reads, without releasing protected surface reads. */
         readonly onOnboarding?: (input: HappyAgentOnboardingInput | undefined) => void;
     }): AsyncIterable<HappyAgentSyncInput>;
@@ -176,7 +182,7 @@ export function happyAgentSyncCreate() {
         for (const listener of listeners) listener(input);
     };
     const source: HappyAgentSync = {
-        async *follow({ signal, events, documents, viewers, clientTools, onOnboarding }) {
+        async *follow({ signal, events, documents, viewers, onClientTool, onOnboarding }) {
             if (closed || signal.aborted) return;
             // Every follower sees every event of the connection; most want few kinds.
             const wanted = new Set(events);
@@ -197,8 +203,10 @@ export function happyAgentSyncCreate() {
                 if (input.kind === "update" && input.update.kind === "document" && !documents)
                     return;
                 if (input.kind === "update" && input.update.kind === "viewers" && !viewers) return;
-                if (input.kind === "update" && input.update.kind === "client_tool" && !clientTools)
+                if (input.kind === "update" && input.update.kind === "client_tool") {
+                    if (!signal.aborted) onClientTool?.(input.update.frame);
                     return;
+                }
                 if (input.kind === "bootstrap") queue.length = 0;
                 // A slow endpoint cannot accumulate an unbounded journal. The
                 // authoritative narrow read repairs discarded delivery hints.
@@ -209,7 +217,7 @@ export function happyAgentSyncCreate() {
                     if (initialized) {
                         queue.push({ kind: "reconcile" });
                         // The connection that names the stream may be among what was dropped.
-                        if (clientTools && connected)
+                        if (onClientTool && connected)
                             queue.push({ kind: "update", update: connected });
                     } else if (onOnboarding) queue.push({ kind: "onboarding", input: onboarding });
                 }
@@ -226,7 +234,7 @@ export function happyAgentSyncCreate() {
                     // subscribed on and tools registered on, which only its
                     // connection named.
                     if (
-                        (documents || clientTools) &&
+                        (documents || onClientTool) &&
                         connectionUpdate?.kind === "draining" &&
                         connected
                     )
