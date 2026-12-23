@@ -13,6 +13,7 @@ import {
     analyticsErrorCodeOfStatus,
     analyticsErrorThrottleCreate,
     analyticsFailureKind,
+    analyticsProviderErrorCode,
     analyticsFlavor,
     analyticsDuration,
     analyticsHostLoopback,
@@ -1426,6 +1427,7 @@ function errorCodeOf(error: unknown): AnalyticsErrorCode {
 }
 
 function providerTypeOf(failure: ConversationFailure | undefined): string | undefined {
+    if (failure?.kind === "provider_error") return failure.providerType;
     return failure !== undefined && "provider" in failure ? failure.provider.type : undefined;
 }
 
@@ -1549,6 +1551,9 @@ function conversationObserve(deps: ConversationObserveDeps): () => void {
                 target: targetOf(snapshot, conversationId),
                 session_client: "happy_agent",
                 is_pool: kind === "no_account_available" || poolOf(snapshot),
+                provider_error_code: analyticsProviderErrorCode(
+                    row.failure?.kind === "provider_error" ? row.failure.code : null,
+                ),
             });
         }
     };
