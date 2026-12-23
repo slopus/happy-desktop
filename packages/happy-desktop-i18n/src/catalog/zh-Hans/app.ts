@@ -710,6 +710,10 @@ export default translation<"zh-Hans", typeof en>()({
                 label: "浏览器",
                 description: "用于打开 Happy 中链接的专属浏览器配置文件",
             },
+            computerUse: {
+                label: "电脑操控",
+                description: "查看和控制这台电脑上的应用",
+            },
             members: {
                 label: "成员",
                 description: "此服务器上有哪些人，以及他们所在的团队",

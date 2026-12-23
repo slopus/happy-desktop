@@ -791,6 +791,10 @@ export default translation<"fr", typeof en>()({
                 description:
                     "Votre propre profil de navigateur pour les liens ouverts depuis Happy",
             },
+            computerUse: {
+                label: "Utilisation de l'ordinateur",
+                description: "Voir et contrôler les apps de cet ordinateur",
+            },
             members: {
                 label: "Membres",
                 description: "Les personnes de ce serveur et leurs équipes",

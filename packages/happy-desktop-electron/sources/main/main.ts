@@ -1,6 +1,7 @@
 import {
     app,
     BrowserWindow,
+    desktopCapturer,
     dialog,
     ipcMain,
     Menu,
@@ -181,6 +182,7 @@ import {
 import { youtubeEmbedHostCreate } from "./youtubeEmbedHost";
 import { supervisorAccessCreate } from "./supervisorAccess";
 import { supervisorHostCreate } from "./supervisorHost";
+import { computerUseHostCreate } from "./computerUseHost";
 import {
     happyExternalLinkUrl,
     happyInviteLinkUrl,
@@ -615,6 +617,42 @@ const supervisorHost = supervisorHostCreate({
     servers: () => happyCloud.direct.servers(),
     computerName: hostname(),
     user: processUser(),
+});
+/** Computer use on this computer: the bundled Cua Driver, run only while the person has it on. */
+const computerUseHost = computerUseHostCreate({
+    enabledPath: join(app.getPath("userData"), "computer-use", "enabled"),
+    resources: app.isPackaged
+        ? process.resourcesPath
+        : join(import.meta.dirname, "..", ".context", "resources"),
+    env: process.env,
+    platform: process.platform,
+    appVersion: app.getVersion(),
+    permissionsRead: () =>
+        process.platform === "darwin"
+            ? {
+                  accessibility: systemPreferences.isTrustedAccessibilityClient(false),
+                  screenRecording: systemPreferences.getMediaAccessStatus("screen") === "granted",
+              }
+            : undefined,
+    async permissionRequest(permission) {
+        if (process.platform !== "darwin") return;
+        // Asking is what lists Happy in the system's settings; the page is where it is allowed.
+        if (permission === "accessibility") systemPreferences.isTrustedAccessibilityClient(true);
+        else
+            await desktopCapturer
+                .getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } })
+                .catch(() => undefined);
+        await shell.openExternal(
+            `x-apple.systempreferences:com.apple.preference.security?${
+                permission === "accessibility" ? "Privacy_Accessibility" : "Privacy_ScreenCapture"
+            }`,
+        );
+    },
+});
+computerUseHost.subscribe(() => {
+    const window = windowLifecycle.get();
+    if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
+    window.webContents.send(desktopIpc.computerUseChanged, computerUseHost.get());
 });
 function computerServerName(connectionId: string): string {
     const name = happyCloudServerNameOf(connectionId);
@@ -2528,6 +2566,28 @@ void app
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
             );
         });
+        const computerUseSenderRequire = (event: Electron.IpcMainInvokeEvent): void => {
+            desktopDaemonSenderRequire(event.sender);
+            if (event.senderFrame !== event.sender.mainFrame)
+                throw new Error("Only Happy can change computer use.");
+        };
+        ipcMain.handle(desktopIpc.computerUseGet, (event) => {
+            computerUseSenderRequire(event);
+            return computerUseHost.get();
+        });
+        ipcMain.handle(desktopIpc.computerUseEnabledSet, (event, enabled: unknown) => {
+            computerUseSenderRequire(event);
+            if (typeof enabled !== "boolean") throw new Error("Computer use is either on or off.");
+            computerUseHost.enabledSet(enabled);
+        });
+        ipcMain.handle(desktopIpc.computerUsePermissionRequest, (event, permission: unknown) => {
+            computerUseSenderRequire(event);
+            if (permission !== "accessibility" && permission !== "screenRecording")
+                throw new Error("Computer use has no such permission.");
+            return computerUseHost.permissionRequest(permission);
+        });
+        app.on("browser-window-focus", () => computerUseHost.permissionsCheck());
+        computerUseHost.resume();
         ipcMain.handle(desktopIpc.desktopConfigGet, () =>
             desktopConfigResolved(desktopConfigStore.get()),
         );
@@ -3342,6 +3402,7 @@ app.on("before-quit", (event) => {
         deviceBridges.close(),
         // Its links end their sessions and its commands stop with the app.
         supervisorHost.close(),
+        computerUseHost.close(),
     ]).finally(() => {
         for (const proxy of browserProxies.values()) proxy.close();
         browserProxies.clear();

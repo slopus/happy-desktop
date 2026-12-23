@@ -719,6 +719,10 @@ export default source({
                 label: "Browser",
                 description: "Your own browser profile for links opened from Happy",
             },
+            computerUse: {
+                label: "Computer use",
+                description: "See and control apps on this computer",
+            },
             members: {
                 label: "Members",
                 description: "Who is on this server, and their teams",

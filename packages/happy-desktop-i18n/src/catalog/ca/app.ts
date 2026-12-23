@@ -779,6 +779,10 @@ export default translation<"ca", typeof en>()({
                 label: "Navegador",
                 description: "El teu perfil de navegador per als enllaços oberts des de Happy",
             },
+            computerUse: {
+                label: "Ús de l'ordinador",
+                description: "Veure i controlar aplicacions en aquest ordinador",
+            },
             members: {
                 label: "Membres",
                 description: "Qui hi ha en aquest servidor i en quins equips",

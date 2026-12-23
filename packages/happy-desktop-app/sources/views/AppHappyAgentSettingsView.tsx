@@ -35,6 +35,7 @@ import type {
     HappyAgentSidebarVisibilityStore,
     HappyAgentWindowStore,
     HappyAgentPluginsSnapshot,
+    ComputerUseStore,
     KeepAwakeStore,
     StatusBarStore,
     TitleShimmerStore,
@@ -117,6 +118,7 @@ import {
     happyAgentAttentionConnection,
     happyAgentAttentionStoreNoop,
     happyAgentSurfaceSupportStoreNone,
+    computerUseStoreNoop,
     keepAwakeStoreCreate,
     statusBarStoreNoop,
     desktopNotificationsStoreNoop,
@@ -156,6 +158,7 @@ import {
     type HappyAgentProviderAddFormProps,
     type IconTileProps,
     HappyAgentBrowserSettings,
+    HappyAgentComputerUseSettings,
     HappyAgentDangerSettings,
     HappyAgentMembersSettings,
     type HappyAgentTeamChoiceRow,
@@ -267,6 +270,9 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly (Omit<
     // The person's own browser profile, where web links opened from Happy
     // load; offered only by a host that keeps one.
     { icon: "globe", id: "browser", tone: "teal" },
+    // Seeing and controlling apps on the computer in front of the person;
+    // offered only by a host that brings the driver.
+    { icon: "eye", id: "computer-use", tone: "purple" },
     // Who is on a Happy Cloud server and the teams they are in, above what
     // its agents do; offered only there.
     { group: "server", icon: "users", id: "members", tone: "orange" },
@@ -328,6 +334,7 @@ function settingsCategoryWords(
         devices: words.devices,
         voice: words.voice,
         browser: words.browser,
+        "computer-use": words.computerUse,
         members: words.members,
         teams: words.teams,
         policies: words.policies,
@@ -711,6 +718,8 @@ export interface AppHappyAgentSettingsViewProps {
      * browser profile. Absent where the host keeps none, which drops Browser.
      */
     browserDataClear?: () => Promise<void>;
+    /** Absent where the host has no computer use, which drops the category. */
+    computerUse?: ComputerUseStore;
     /** Present only in the cloud web app. */
     cloudWebSession?: AppCloudWebSession;
     /** The renderer and native app versions every server shares; absent outside the desktop shell. */
@@ -970,9 +979,17 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "devices" && host?.session?.cloudDevices?.() === undefined) &&
         !(props.section === "system-monitor" && !systemMonitorShown) &&
-        !(props.section === "browser" && props.browserDataClear === undefined)
+        !(props.section === "browser" && props.browserDataClear === undefined) &&
+        !(props.section === "computer-use" && props.computerUse === undefined)
             ? props.section
             : HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY;
+    const computerUseStore =
+        (section === "computer-use" ? props.computerUse : undefined) ?? computerUseStoreNoop;
+    const computerUse = useSyncExternalStore(
+        computerUseStore.subscribe,
+        computerUseStore.get,
+        computerUseStore.get,
+    );
     const stateOpen = section === "debug";
     const repositoriesStore = host?.session?.repositories?.();
     const computeStore = host?.session?.compute?.();
@@ -996,6 +1013,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "system-monitor" || systemMonitorShown) &&
             (category.id !== "browser" || props.browserDataClear !== undefined) &&
+            (category.id !== "computer-use" || props.computerUse !== undefined) &&
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
             (category.id !== "administration" ||
                 (onboardingSettingsStore !== undefined && onboardingSettings.available)) &&
@@ -1882,6 +1900,20 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 </>
             ) : section === "browser" && props.browserDataClear ? (
                 <HappyAgentBrowserSettings onDataClear={props.browserDataClear} />
+            ) : section === "computer-use" ? (
+                <HappyAgentComputerUseSettings
+                    enabled={computerUse.enabled}
+                    state={computerUse.state.kind}
+                    {...((error) => (error ? { error } : {}))(
+                        computerUse.error ??
+                            (computerUse.state.kind === "failed"
+                                ? computerUse.state.message
+                                : undefined),
+                    )}
+                    {...(computerUse.permissions ? { permissions: computerUse.permissions } : {})}
+                    onEnabledChange={computerUseStore.enabledUpdate}
+                    onPermissionRequest={computerUseStore.permissionRequest}
+                />
             ) : section === "file-tiers" ? (
                 fileTierSettings(changeTiers, changeTiersStore, unavailable)
             ) : section === "instructions" ? (

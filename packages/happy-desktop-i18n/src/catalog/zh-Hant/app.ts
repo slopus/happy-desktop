@@ -711,6 +711,10 @@ export default translation<"zh-Hant", typeof en>()({
                 label: "瀏覽器",
                 description: "用來開啟 Happy 中連結的專屬瀏覽器設定檔",
             },
+            computerUse: {
+                label: "電腦操控",
+                description: "查看和控制這台電腦上的 App",
+            },
             members: {
                 label: "成員",
                 description: "此伺服器上有哪些人，以及所屬的團隊",

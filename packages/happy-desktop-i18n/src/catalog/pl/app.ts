@@ -807,6 +807,10 @@ export default translation<"pl", typeof en>()({
                 label: "Przeglądarka",
                 description: "Twój własny profil przeglądarki dla linków otwieranych z Happy",
             },
+            computerUse: {
+                label: "Obsługa komputera",
+                description: "Podgląd i obsługa aplikacji na tym komputerze",
+            },
             members: {
                 label: "Członkowie",
                 description: "Kto jest na tym serwerze i w jakich zespołach",

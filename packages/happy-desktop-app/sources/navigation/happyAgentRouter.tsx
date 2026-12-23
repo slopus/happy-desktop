@@ -55,6 +55,7 @@ import type {
     GptLiveStore,
     HappyAgentGroupId,
     UsageAnalyticsStore,
+    ComputerUseStore,
     KeepAwakeStore,
     StatusBarStore,
     DesktopNotificationsStore,
@@ -239,6 +240,8 @@ export interface HappyAgentRouterContext {
      * footer without the control rather than with one wired to nothing.
      */
     readonly keepAwake?: KeepAwakeStore;
+    /** Present only in a host that can see and control this computer. */
+    readonly computerUse?: ComputerUseStore;
     /** The shell's leave for a voice call to use the microphone; absent in the browser. */
     readonly callMicrophone?: CallMicrophoneAccess;
     /** Which optional controls the sidebar's status bar shows. */
@@ -1616,6 +1619,7 @@ function HappyAgentSettingsRoute() {
             appearance={context.appearance}
             {...(context.externalLinkOpen ? { externalLinkOpen: context.externalLinkOpen } : {})}
             {...(context.browserDataClear ? { browserDataClear: context.browserDataClear } : {})}
+            {...(context.computerUse ? { computerUse: context.computerUse } : {})}
             {...(context.cloudWebSession ? { cloudWebSession: context.cloudWebSession } : {})}
             {...(context.appVersions ? { appVersions: context.appVersions } : {})}
             {...(context.daemon ? { daemon: context.daemon } : {})}

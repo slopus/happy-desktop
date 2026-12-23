@@ -66,6 +66,13 @@ checkout can supply the same commit for local builds. Use `pnpm --dir
 packages/happy-desktop-electron build:supervisor` to prepare a development build.
 The app never fetches or switches supervisor versions at runtime. A renderer
 release cannot change the executable or the bundled permission sheet.
+Desktop also ships [Cua Driver](https://github.com/trycua/cua) (MIT) for computer use on
+the person's own computer. `packages/happy-desktop-electron/build/bundle-cua-driver.mjs`
+pins its release and the checksum of each platform's archive, takes only the driver's
+executable and notices, and the app signs it like the supervisor. Building downloads the
+archive once; `build:cua-driver` prepares a development build. The driver never updates
+itself, and its AGPL perception extension is not included.
+
 Desktop displays the sheet as a separate, sandboxed view above the main window.
 It uses local HTML and CSS with JavaScript, preload scripts and network access
 disabled. The host intercepts the form submission and checks for recent input

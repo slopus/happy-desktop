@@ -1608,6 +1608,11 @@ export {
     type HappyAgentConsoleWatchSettingsProps,
 } from "./pages/settings/HappyAgentConsoleWatchSettings";
 export {
+    HappyAgentComputerUseSettings,
+    type HappyAgentComputerUseSettingsProps,
+    type HappyAgentComputerUseState,
+} from "./pages/settings/HappyAgentComputerUseSettings";
+export {
     HappyAgentDebugLogPanel,
     type HappyAgentDebugLogPanelEntry,
     type HappyAgentDebugLogPanelProps,

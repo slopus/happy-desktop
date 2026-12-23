@@ -18,6 +18,7 @@ export * from "./appearance/customTheme.js";
 export * from "./appearance/appearanceThemeSync.js";
 export * from "./locale/localeStore.js";
 export * from "./keepAwake/keepAwakeStore.js";
+export * from "./computerUse/computerUseStore.js";
 export * from "./network/happyNetworkStore.js";
 export * from "./fileDownloads/fileDownloadsStore.js";
 export * from "./commandPalette/commandPaletteStore.js";

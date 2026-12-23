@@ -718,6 +718,10 @@ export default translation<"ko", typeof en>()({
                 label: "브라우저",
                 description: "Happy에서 연 링크에 쓰는 나만의 브라우저 프로필",
             },
+            computerUse: {
+                label: "컴퓨터 제어",
+                description: "이 컴퓨터의 앱을 보고 제어합니다",
+            },
             members: {
                 label: "멤버",
                 description: "이 서버에 있는 사람과 소속 팀",

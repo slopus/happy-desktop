@@ -728,6 +728,10 @@ export default translation<"ja", typeof en>()({
                 label: "ブラウザ",
                 description: "Happy から開くリンク用の専用ブラウザプロファイル",
             },
+            computerUse: {
+                label: "コンピュータ操作",
+                description: "このコンピュータのアプリを見て操作します",
+            },
             members: {
                 label: "メンバー",
                 description: "このサーバーにいるユーザーと、その所属チーム",

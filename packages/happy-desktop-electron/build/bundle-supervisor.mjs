@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { bundleCuaDriver } from "./bundle-cua-driver.mjs";
 
 // The exact supervisor shipped by this version of the shell. No release feed or boot agent.
 const revision = "e63bcb9b6ae478a7b4d1d61a4a579e70ee98d538";
@@ -90,13 +91,14 @@ function buildSupervisor(platform, arch, resources) {
 // electron-builder runs this once per target, before signing, including the hosted-renderer flavor.
 export async function afterPack({ packager, appOutDir, electronPlatformName, arch }) {
     const { Arch } = createRequire(import.meta.url)("electron-builder");
-    const binary = buildSupervisor(
-        electronPlatformName,
-        Arch[arch],
-        packager.getResourcesDir(appOutDir),
-    );
-    // Windows signing walks only app.asar.unpacked, so the supervisor beside it is signed here.
-    if (electronPlatformName === "win32") await packager.signIf(binary);
+    const resources = packager.getResourcesDir(appOutDir);
+    const binaries = [
+        buildSupervisor(electronPlatformName, Arch[arch], resources),
+        await bundleCuaDriver(electronPlatformName, Arch[arch], resources),
+    ];
+    // Windows signing walks only app.asar.unpacked, so the programs beside it are signed here.
+    if (electronPlatformName === "win32")
+        for (const binary of binaries) await packager.signIf(binary);
 }
 
 if (import.meta.main)

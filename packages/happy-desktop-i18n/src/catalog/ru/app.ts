@@ -813,6 +813,10 @@ export default translation<"ru", typeof en>()({
                 label: "Браузер",
                 description: "Ваш собственный профиль браузера для ссылок из Happy",
             },
+            computerUse: {
+                label: "Управление компьютером",
+                description: "Видеть приложения на этом компьютере и управлять ими",
+            },
             members: {
                 label: "Участники",
                 description: "Кто есть на этом сервере и в каких командах",

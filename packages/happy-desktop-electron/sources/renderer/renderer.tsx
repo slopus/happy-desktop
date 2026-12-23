@@ -75,6 +75,8 @@ import {
     type ThemeMode,
     keepAwakeStoreOwnedCreate,
     type KeepAwakeStore,
+    computerUseStoreCreate,
+    type ComputerUseStore,
     commandPaletteStoreCreate,
     experimentsStoreCreate,
     happyNetworkStoreCreate,
@@ -728,6 +730,7 @@ function HappyAgentBoundary(props: {
     statusBar?: StatusBarStore;
     notifications: DesktopNotificationsStore;
     keepAwake?: KeepAwakeStore;
+    computerUse?: ComputerUseStore;
     platform: "desktop" | "web";
     gptLive?: GptLiveStore;
     usageAnalytics?: UsageAnalyticsStore;
@@ -806,6 +809,7 @@ function HappyAgentBoundary(props: {
                 gptLive: props.gptLive,
                 usageAnalytics: props.usageAnalytics,
                 keepAwake: props.keepAwake,
+                ...(props.computerUse ? { computerUse: props.computerUse } : {}),
                 ...(callMicrophone ? { callMicrophone } : {}),
                 navigationOrder: props.navigationOrder,
                 sidebarCollapse: props.sidebarCollapse,
@@ -1108,6 +1112,7 @@ interface DesktopRendererProps {
     ways: DesktopWaysStore;
     localHappy: DesktopLocalHappy;
     keepAwake: KeepAwakeStore;
+    computerUse?: ComputerUseStore;
     navigationOrder: HappyAgentNavigationOrderStore;
     sidebarCollapse: HappyAgentSidebarCollapseStore;
     sidebarVisibility: HappyAgentSidebarVisibilityStore;
@@ -1589,6 +1594,9 @@ function DesktopScreens(props: DesktopRendererProps) {
                                             gptLive={props.gptLive}
                                             usageAnalytics={props.usageAnalytics}
                                             keepAwake={props.keepAwake}
+                                            {...(props.computerUse
+                                                ? { computerUse: props.computerUse }
+                                                : {})}
                                             htmlPreview={props.htmlPreview}
                                             artifactPage={props.artifactPage}
                                             mediaWindow={props.mediaWindow}
@@ -1924,6 +1932,7 @@ function DesktopRuntimeContent(
             statusBar={props.statusBar}
             notifications={props.notifications}
             keepAwake={props.keepAwake}
+            {...(props.computerUse ? { computerUse: props.computerUse } : {})}
             gptLive={props.gptLive}
             usageAnalytics={props.usageAnalytics}
             navigationOrder={props.navigationOrder}
@@ -2784,6 +2793,9 @@ if (cloudWebJoinOpened) {
             !/^\d+\.\d+\.\d+$/u.test(__HAPPY_RENDERER_VERSION__)
                 ? desktopConsoleWatchCreate()
                 : undefined;
+        const computerUse = desktopBridge.computerUse
+            ? computerUseStoreCreate(desktopBridge.computerUse)
+            : undefined;
         const profiler = desktopProfilerStoreCreate(desktopBridge);
         // The main connection keeps the existing desktop defaults. Remote UIs
         // receive their own settings and model preference persistence below.
@@ -3899,6 +3911,7 @@ if (cloudWebJoinOpened) {
                                             ? { cloudConnect: cloudConnectShown }
                                             : {})}
                                         keepAwake={keepAwake}
+                                        {...(computerUse ? { computerUse } : {})}
                                         navigationOrder={navigationOrder}
                                         sidebarCollapse={sidebarCollapse}
                                         sidebarVisibility={sidebarVisibility}

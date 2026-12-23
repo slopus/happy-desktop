@@ -745,6 +745,10 @@ export default translation<"de", typeof en>()({
                 label: "Browser",
                 description: "Dein eigenes Browserprofil für Links aus Happy",
             },
+            computerUse: {
+                label: "Computersteuerung",
+                description: "Apps auf diesem Computer sehen und steuern",
+            },
             members: {
                 label: "Mitglieder",
                 description: "Wer auf diesem Server ist und in welchen Teams",

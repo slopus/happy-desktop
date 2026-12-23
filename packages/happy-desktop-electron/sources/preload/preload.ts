@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import type { ComputerUsePermission, ComputerUseSnapshot } from "happy-desktop-state";
 import {
     appVersionArgument,
     installIdArgument,
@@ -235,6 +236,19 @@ const bridge: HappyDesktopBridge = {
         ipcRenderer.invoke(desktopIpc.browserPreviewProfileOpen, preview),
     browserLocalProfileOpen: () => ipcRenderer.invoke(desktopIpc.browserLocalProfileOpen),
     browserLocalDataClear: () => ipcRenderer.invoke(desktopIpc.browserLocalDataClear),
+    computerUse: {
+        get: () => ipcRenderer.invoke(desktopIpc.computerUseGet),
+        subscribe(listener: (snapshot: ComputerUseSnapshot) => void) {
+            const receive = (_event: Electron.IpcRendererEvent, snapshot: ComputerUseSnapshot) =>
+                listener(snapshot);
+            ipcRenderer.on(desktopIpc.computerUseChanged, receive);
+            return () => ipcRenderer.removeListener(desktopIpc.computerUseChanged, receive);
+        },
+        enabledSet: (enabled: boolean) =>
+            ipcRenderer.invoke(desktopIpc.computerUseEnabledSet, enabled),
+        permissionRequest: (permission: ComputerUsePermission) =>
+            ipcRenderer.invoke(desktopIpc.computerUsePermissionRequest, permission),
+    },
     guestFitMeasure: (guestId, previous) =>
         ipcRenderer.invoke(desktopIpc.guestFitMeasure, guestId, previous),
     browserNetworkCommand: (partition, guestId, command) =>

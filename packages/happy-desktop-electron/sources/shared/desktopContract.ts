@@ -6,6 +6,7 @@ import type {
     DesktopReactDevtoolsMessage,
 } from "./desktopProfiler";
 import type {
+    ComputerUseHostPort,
     CustomTheme,
     HappyAgentPhonePairingHostUpdate,
     HappyCloudDeviceSignInHostUpdate,
@@ -1317,6 +1318,11 @@ export interface HappyDesktopBridge {
     /** Forgets every cookie, sign-in and stored page of the person's own profile. */
     browserLocalDataClear?(): Promise<void>;
     /**
+     * Computer use on this computer: its switch, permissions and state only.
+     * Nothing here sees or controls the screen. Absent from shells without it.
+     */
+    readonly computerUse?: ComputerUseHostPort;
+    /**
      * Resolves with an inline guest's content height once it differs from
      * `previous`, measured in a world of its own that the page's scripts cannot
      * reach or replace.
@@ -1691,6 +1697,11 @@ export const desktopIpc = {
     keepAwakeSet: "happy:keep-awake:set",
     /** Main → renderer only: the window's zoom, every time the View menu is used. */
     zoomChanged: "happy:zoom:changed",
+    computerUseGet: "happy:computer-use:get",
+    computerUseEnabledSet: "happy:computer-use:enabled-set",
+    computerUsePermissionRequest: "happy:computer-use:permission-request",
+    /** Main → renderer: the switch, a permission or the driver's state changed. */
+    computerUseChanged: "happy:computer-use:changed",
     powerSavingGet: "happy:power-saving:get",
     /** Main → renderer only: whether the system saves power, every time that changes. */
     powerSavingChanged: "happy:power-saving:changed",
