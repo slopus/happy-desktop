@@ -1662,6 +1662,9 @@ function HappyAgentSettingsRoute() {
                     formatHappyReferenceUrl({ kind: "agent", id: agentId }),
                 )
             }
+            onChannelOpen={(channelId) =>
+                happyAgentRouterHappyLinkOpen(router, `happy://surfaces/${channelId}`)
+            }
             happyAgents={context.happyAgents}
             platform={context.platform}
             {...(params.pluginId === undefined ? {} : { pluginId: params.pluginId })}

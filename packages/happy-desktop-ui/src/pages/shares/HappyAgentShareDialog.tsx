@@ -1,18 +1,16 @@
-import type { HappyAgentShareKind, HappyMessagingPerson } from "happy-desktop-state";
-import { formatList, t } from "happy-desktop-i18n";
-import { Banner } from "../../Banner";
-import { Button } from "../../Button";
+import type { HappyAgentShareKind } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
+import { CommandPalette } from "../../CommandPalette";
+import {
+    CommandPaletteResults,
+    type CommandPaletteResultsSection,
+} from "../../CommandPaletteResults";
 import { CopyButton } from "../../CopyButton";
-import type { IconName } from "../../Icon";
-import { Modal } from "../../Modal";
+import { Icon, type IconName } from "../../Icon";
 import { ModalOverlay } from "../../ModalOverlay";
 import { TextField } from "../../TextField";
-import { HappyMessagingPeoplePicker } from "../messaging/HappyMessagingPeoplePicker";
 
-/** The tallest view the dialog shows: its link, its picker, and the note under it. */
-const DIALOG_ANCHOR_HEIGHT = 620;
-
-/** The glyph each kind of thing is drawn with, in the sheet's title. */
+/** The glyph each kind of thing is drawn with, beside its link. */
 const KIND_ICONS: Record<HappyAgentShareKind, IconName> = {
     agent: "agents",
     automaton: "zap",
@@ -30,158 +28,78 @@ const KIND_ICONS: Record<HappyAgentShareKind, IconName> = {
 export interface HappyAgentShareDialogProps {
     /** What is being shared, as its title says it. */
     readonly title: string;
-    /** What kind of thing it is, for the sheet's glyph and words. */
+    /** What kind of thing it is, for the glyph beside its link. */
     readonly kind: HappyAgentShareKind;
-    /** The link Copy link copies and each message carries. */
+    /** The link Copy link copies and a chat's draft is given. */
     readonly link: string;
-    /** Whether it can be sent to people here; without, the sheet only copies its link. */
-    readonly sendable: boolean;
-    /** Whether a Space or an automaton is also shared into people's recents. */
-    readonly item: boolean;
-    /** Who it may be sent to: the people on the server but the reader. */
-    readonly people: readonly HappyMessagingPerson[];
     readonly query: string;
-    readonly selected: readonly string[];
-    /** The note sent with it; its owner keeps it within the server's limit. */
-    readonly message: string;
-    /** Whether no more people may be picked. */
-    readonly full: boolean;
-    /** `sending` while the server has not answered; `sent` once it did. */
-    readonly phase: "editing" | "sending" | "sent";
-    /** Who the link reached in a direct message, by name, once `sent`. */
-    readonly sentTo: readonly string[];
-    /** Who it could not be sent to, by name, once `sent`. */
-    readonly failed: readonly string[];
-    /** Whether any of them were let in because it was private to them. */
-    readonly granted: boolean;
-    /** Why the last send did not go. */
-    readonly error?: string;
+    /** The chats to send it to: the reader's own while nothing is typed, and what was found after. */
+    readonly sections: readonly CommandPaletteResultsSection[];
+    /** The highlighted row, counted across the sections. */
+    readonly activeIndex: number;
     onCopy: () => void;
-    onQueryChange: (value: string) => void;
-    onToggle: (userId: string) => void;
-    onMessageChange: (value: string) => void;
-    onSubmit: () => void;
-    onErrorDismiss: () => void;
+    onQueryChange: (query: string) => void;
+    onSelectionMove: (direction: 1 | -1) => void;
+    onActiveIndexChange: (index: number) => void;
+    /** A row was clicked, or Enter pressed on the highlighted one. */
+    onChoose: (index: number) => void;
     onClose: () => void;
 }
 
 /**
  * The one Share sheet: anything a person can open in Happy is shared here.
- * Its link is at the top to copy; under it, people on the server to send it
- * to, each in their direct message with the reader, with a note if wanted. A
- * Space or an automaton is also raised in their sidebar, marked new. Once the
- * server answers the same card says who it reached.
+ * Its link is at the top to copy; under it, one list of chats to send it to:
+ * people, channels, tasks, bots, and automata, the reader's recent ones first.
+ * Choosing one opens that chat with the link written at the end of its draft,
+ * for the reader to send; nothing is sent from here.
  */
 export function HappyAgentShareDialog(props: HappyAgentShareDialogProps) {
-    const sending = props.phase === "sending";
-    const sent = props.phase === "sent";
     const words = t().content.shares;
-    const submit = () => {
-        if (props.selected.length === 0 || sending || sent) return;
-        props.onSubmit();
-    };
     return (
-        <ModalOverlay onDismiss={sending ? undefined : props.onClose}>
-            <Modal
-                anchorHeight={DIALOG_ANCHOR_HEIGHT}
-                busy={sending}
+        <ModalOverlay backdrop="soft" onDismiss={props.onClose} placement="top">
+            <CommandPalette
                 data-testid="happy-agent-share"
-                footer={
-                    sent || !props.sendable ? (
-                        <Button onClick={props.onClose}>{t().common.action.done}</Button>
-                    ) : (
-                        <Button
-                            disabled={props.selected.length === 0}
-                            loading={sending}
-                            onClick={submit}
-                        >
-                            {t().common.action.send}
-                        </Button>
-                    )
-                }
-                frame="anchored"
-                icon={KIND_ICONS[props.kind]}
                 onClose={props.onClose}
-                size="medium"
+                onQueryChange={props.onQueryChange}
+                onSelectionCommit={() => props.onChoose(props.activeIndex)}
+                onSelectionMove={props.onSelectionMove}
+                placeholder={words.sendTo}
+                query={props.query}
                 title={
                     props.title ? words.shareNamed({ title: props.title }) : t().common.action.share
                 }
             >
-                <div className="happy-messaging-form" data-happy-desktop-ui="share-form">
-                    <div className="happy-messaging-form__row" data-happy-desktop-ui="share-link">
-                        <TextField
-                            aria-label={words.linkLabel}
-                            fullWidth
-                            readOnly
-                            size="small"
-                            value={props.link}
-                        />
-                        <CopyButton
-                            caption={t().common.action.copyLink}
-                            copiedCaption={t().common.state.copied}
-                            data-testid="happy-agent-share-copy"
-                            label={t().common.action.copyLink}
-                            onCopy={props.onCopy}
-                            text={props.link}
-                        />
-                    </div>
-                    {!props.sendable ? (
-                        <p className="happy-messaging-form__note">{words.copyOnly}</p>
-                    ) : sent ? (
-                        <>
-                            {props.sentTo.length > 0 ? (
-                                <Banner title={words.shared} tone="success">
-                                    {props.granted
-                                        ? words.sentToOpen({ names: formatList(props.sentTo) })
-                                        : words.sentTo({ names: formatList(props.sentTo) })}
-                                </Banner>
-                            ) : null}
-                            {props.failed.length > 0 ? (
-                                <Banner title={words.notShared} tone="danger">
-                                    {words.notSentTo({ names: formatList(props.failed) })}
-                                </Banner>
-                            ) : null}
-                        </>
-                    ) : (
-                        <>
-                            {props.error ? (
-                                <Banner
-                                    onDismiss={props.onErrorDismiss}
-                                    title={words.notShared}
-                                    tone="danger"
-                                >
-                                    {props.error}
-                                </Banner>
-                            ) : null}
-                            <p className="happy-messaging-form__note">
-                                {props.item &&
-                                (props.kind === "space" || props.kind === "automaton")
-                                    ? words.note({ kind: props.kind })
-                                    : words.sendNote}
-                            </p>
-                            <HappyMessagingPeoplePicker
-                                disabled={sending}
-                                full={props.full}
-                                none={words.nobodyElse}
-                                onQueryChange={props.onQueryChange}
-                                onToggle={props.onToggle}
-                                people={props.people}
-                                query={props.query}
-                                selected={props.selected}
-                            />
-                            <TextField
-                                disabled={sending}
-                                label={words.noteLabel}
-                                multiline
-                                onValueChange={props.onMessageChange}
-                                placeholder={words.notePlaceholder}
-                                rows={2}
-                                value={props.message}
-                            />
-                        </>
-                    )}
+                <div className="happy-agent-share__link" data-happy-desktop-ui="share-link">
+                    <span className="happy-agent-share__glyph">
+                        <Icon name={KIND_ICONS[props.kind]} size={16} />
+                    </span>
+                    <TextField
+                        aria-label={words.linkLabel}
+                        fullWidth
+                        readOnly
+                        size="small"
+                        value={props.link}
+                    />
+                    <CopyButton
+                        caption={t().common.action.copyLink}
+                        copiedCaption={t().common.state.copied}
+                        data-testid="happy-agent-share-copy"
+                        label={t().common.action.copyLink}
+                        onCopy={props.onCopy}
+                        text={props.link}
+                    />
                 </div>
-            </Modal>
+                <CommandPaletteResults
+                    activeIndex={props.activeIndex}
+                    data-testid="happy-agent-share-destinations"
+                    emptyLabel={t().surfaces.messaging.forward.none}
+                    label={words.sendTo}
+                    lines="two"
+                    onActiveIndexChange={props.onActiveIndexChange}
+                    onSelect={(_id, index) => props.onChoose(index)}
+                    sections={props.sections}
+                />
+            </CommandPalette>
         </ModalOverlay>
     );
 }

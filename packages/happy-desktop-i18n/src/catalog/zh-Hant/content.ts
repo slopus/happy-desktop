@@ -497,11 +497,7 @@ export default translation<"zh-Hant", typeof en>()({
         noteLabel: "備註",
         notePlaceholder: "新增備註（選填）",
         linkLabel: "連結",
-        copyOnly: "複製連結即可分享。開啟的人需要在此伺服器上有存取權限。",
-        sendNote: "也可以傳送給這裡的人。每個人都會在與你的私人訊息中收到。",
-        sentTo: "已傳送給{names}。",
-        sentToOpen: "已傳送給{names}。他們現在可以開啟了。",
-        notSentTo: "無法傳送給{names}。",
+        sendTo: "傳送到…",
     },
     spaces: {
         everyone: "所有人",

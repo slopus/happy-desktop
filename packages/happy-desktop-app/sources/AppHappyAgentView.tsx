@@ -36,7 +36,9 @@ import {
     happyAgentSidebarSplitOf,
     type HappyAgentSplitFocusStore,
     type HappyAgentSidebarItemKey,
+    happyAgentDraftAppended,
     happyAgentShareAutomatonTarget,
+    happyMessagingChatsOrder,
     happyAgentShareSpaceTarget,
     formatHappyFileUrl,
     formatHappyReferenceUrl,
@@ -4522,6 +4524,37 @@ function forwardAgentsOf(
 }
 
 /**
+ * Every agent conversation a share can be sent to: those a message can be
+ * forwarded to, and each subtask under them, which the reader may write in too.
+ */
+function shareAgentsOf(
+    happyAgent: AppHappyAgentEntry,
+    automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
+): readonly HappyMessagingForwardAgent[] {
+    const roots = [...happyAgent.bots, ...tasksShown(happyAgent)];
+    const subtaskOf = new Map(
+        happyAgentBotSubtasks(roots).map((task) => [task.conversation.id, task] as const),
+    );
+    const subtasks = roots
+        .flatMap((root) =>
+            botSubtaskSidebarItems(root.subtasks, happyAgent.projects, false, "shown"),
+        )
+        .flatMap((item): readonly HappyMessagingForwardAgent[] => {
+            const task = subtaskOf.get(item.id);
+            return task === undefined
+                ? []
+                : [
+                      {
+                          agentId: task.conversation.id,
+                          at: task.conversation.lastActivityAt ?? 0,
+                          row: { ...item, depth: 0, id: happyAgentItemId(happyAgent.id, item.id) },
+                      },
+                  ];
+        });
+    return [...forwardAgentsOf(happyAgent, automata), ...subtasks];
+}
+
+/**
  * Opens the conversation of the agent an activity belongs to: a bot's, a
  * task's, or a subtask's the sidebar lists. Any other agent, such as a
  * helper, has no conversation to open here.
@@ -5590,6 +5623,49 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // The addressed server's automata, for the sidebar's Automations row and
     // an automaton's page.
     const automataStore = active?.session?.automata?.()?.list();
+    const sharesStore = active?.session?.shares?.();
+    /** Every agent conversation a share can be sent to, by its sidebar row. */
+    const shareAgents = (): readonly HappyMessagingForwardAgent[] =>
+        active ? shareAgentsOf(active, automata) : [];
+    /**
+     * The connection's Share sheet, opened on the reader's chats as they stand
+     * then: the sidebar's pinned and recent ones first.
+     */
+    const sidebarShares: HappyAgentSharesStore | undefined = sharesStore && {
+        ...sharesStore,
+        shareOpen: (target) =>
+            sharesStore.shareOpen(
+                target,
+                happyMessagingChatsOrder(
+                    messaging,
+                    messagingSidebarChats(sidebarLayoutShown?.sections, shareAgents()),
+                ),
+            ),
+    };
+    /**
+     * Writes a share into the chosen chat's draft, after what is already
+     * there, then opens that chat with the caret at the end. Nothing is sent.
+     */
+    const shareSend = (chat: HappyMessagingForwardDestination, text: string): void => {
+        if (chat.kind === "channel") {
+            const store = active?.session?.messagingChannel?.(chat.channelId);
+            if (store) {
+                const draft = store.get().draft;
+                store.draftUpdate(happyAgentDraftAppended(draft, text) ?? draft);
+            }
+            messagingChannelOpen(chat.channelId);
+            composerTypingFocusAtEnd(text);
+            return;
+        }
+        const row = shareAgents().find(({ agentId }) => agentId === chat.agentId)?.row;
+        const workspace = active?.session?.workspace;
+        if (row === undefined || !workspace) return;
+        sidebarRowOpen(row.id);
+        void workspace.draftAppend(chat.agentId as HappyAgentSessionId, text).then(
+            () => composerTypingFocusAtEnd(text),
+            () => undefined,
+        );
+    };
     const automata = useSyncExternalStore(
         automataStore?.subscribe ?? SUBSCRIBE_NONE,
         automataStore?.get ?? automataNone,
@@ -5646,7 +5722,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       sidebarLayoutStore.itemSeen(`space:${id}`);
                       props.onSpaceOpen?.(active.id, id, preview);
                   },
-                  ...(active.session.shares?.() ? { shares: active.session.shares() } : {}),
+                  ...(sidebarShares ? { shares: sidebarShares } : {}),
                   ...(active.session.viewers ? { viewers: active.session.viewers } : {}),
                   onCatalogOpen: () => props.onSpacesOpen?.(active.id),
                   onLibraryOpen: () => props.onArtifactsOpen?.(),
@@ -6216,7 +6292,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 sidebarLayout.status === "loading"));
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
-    const sidebarShares = active?.session?.shares?.();
     /** Opens the Share sheet for a channel or direct message, as its surface, under its title. */
     const channelShareOpen = (channelId: HappyMessagingChannelId): void => {
         const entry = [...messaging.channels, ...messaging.dms, ...messaging.hidden].find(
@@ -6256,7 +6331,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     happyAgentShareSpaceTarget(
                         spaceId,
                         navigation.titles.get(spaceId) || t().app.spaces.space,
-                        navigation.shareable.has(spaceId),
                     ),
                 );
         }
@@ -8481,7 +8555,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWorkspaceSurface
                     place={workspacePlace}
-                    {...(active.session.shares?.() ? { shares: active.session.shares() } : {})}
+                    {...(sidebarShares ? { shares: sidebarShares } : {})}
                     // Every draft thread is a New Tab. A server without messaging
                     // offers its Channel and DM as unavailable, so the page keeps
                     // its shape.
@@ -9404,14 +9478,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                                 {/* One Share dialog for the window, whichever row, header or menu opened it. */}
                                                                                 {sidebarShares ? (
                                                                                     <HappyAgentShareSurface
+                                                                                        agents={shareAgents()}
+                                                                                        messaging={
+                                                                                            messaging
+                                                                                        }
+                                                                                        onSend={
+                                                                                            shareSend
+                                                                                        }
                                                                                         shares={
                                                                                             sidebarShares
-                                                                                        }
-                                                                                        team={
-                                                                                            sidebarTeam ?? {
-                                                                                                members:
-                                                                                                    [],
-                                                                                            }
                                                                                         }
                                                                                     />
                                                                                 ) : null}

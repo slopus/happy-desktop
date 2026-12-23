@@ -104,10 +104,8 @@ function SpaceCatalog(props: SpacesProps) {
                     : { chiefOfStaffName: props.chiefOfStaffName })}
                 {...(props.shares
                     ? {
-                          onShare: (id: string, title: string, canShare: boolean) =>
-                              props.shares?.shareOpen(
-                                  happyAgentShareSpaceTarget(id, title, canShare),
-                              ),
+                          onShare: (id: string, title: string) =>
+                              props.shares?.shareOpen(happyAgentShareSpaceTarget(id, title)),
                       }
                     : {})}
                 onHelp={() =>
@@ -179,11 +177,7 @@ function Management(
                           if (!space) return;
                           props.onClose();
                           props.shares?.shareOpen(
-                              happyAgentShareSpaceTarget(
-                                  space.id,
-                                  space.title,
-                                  space.canShare === true,
-                              ),
+                              happyAgentShareSpaceTarget(space.id, space.title),
                           );
                       },
                   }
@@ -230,13 +224,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                         <Button
                             icon="users"
                             onClick={() =>
-                                shares.shareOpen(
-                                    happyAgentShareSpaceTarget(
-                                        space.id,
-                                        space.title,
-                                        space.canShare === true,
-                                    ),
-                                )
+                                shares.shareOpen(happyAgentShareSpaceTarget(space.id, space.title))
                             }
                             size="small"
                             variant="ghost"

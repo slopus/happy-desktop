@@ -522,12 +522,7 @@ export default source({
         noteLabel: "Note",
         notePlaceholder: "Add a note (optional)",
         linkLabel: "Link",
-        copyOnly:
-            "Copy the link to share it. Anyone who opens it needs access to it on this server.",
-        sendNote: "Or send it to people here. Each gets it in a direct message from you.",
-        sentTo: "Sent to {names}.",
-        sentToOpen: "Sent to {names}. They can open it now.",
-        notSentTo: "Couldn't send it to {names}.",
+        sendTo: "Send to…",
     },
     spaces: {
         everyone: "Everyone",

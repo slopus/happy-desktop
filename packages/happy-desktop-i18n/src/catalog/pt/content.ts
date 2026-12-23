@@ -563,11 +563,7 @@ export default translation<"pt", typeof en>()({
         noteLabel: "Nota",
         notePlaceholder: "Adicionar uma nota (opcional)",
         linkLabel: "Link",
-        copyOnly: "Copie o link para compartilhar. Quem abrir precisa ter acesso neste servidor.",
-        sendNote: "Ou envie para pessoas daqui. Cada uma recebe em uma mensagem direta sua.",
-        sentTo: "Enviado para {names}.",
-        sentToOpen: "Enviado para {names}. Agora podem abrir.",
-        notSentTo: "Não foi possível enviar para {names}.",
+        sendTo: "Enviar para…",
     },
     spaces: {
         everyone: "Todos",

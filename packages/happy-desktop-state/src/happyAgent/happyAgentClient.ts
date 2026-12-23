@@ -2754,9 +2754,6 @@ export function happyAgentWorkspaceClientCreate(
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
             sharesStore ??= happyAgentSharesStoreCreate({
-                ...(request === undefined ? {} : { request }),
-                itemShareable: () =>
-                    happyAgentHealthCapability(deps.connection.sync.health(), "shares"),
                 // A Happy Cloud server's links go into its web app; elsewhere, a share link.
                 linkFormat: (url, as) => {
                     const cloud = deps.cloudServer;
@@ -2767,9 +2764,9 @@ export function happyAgentWorkspaceClientCreate(
                         ? undefined
                         : happyShareLinkFormat(happyExternalLinkFormat(instanceId, url), as);
                 },
-                idCreate: () => globalThis.crypto.randomUUID(),
-                messageIdCreate: cuid2Create(Date.now),
-                endpoint: deps.client.endpoint,
+                ...(request === undefined
+                    ? {}
+                    : { dmOpen: (userIds) => messagingOf(request).store.dmOpen(userIds) }),
             });
             return sharesStore;
         },

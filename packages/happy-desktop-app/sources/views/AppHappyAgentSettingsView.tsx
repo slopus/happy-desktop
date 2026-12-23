@@ -185,6 +185,17 @@ import {
 } from "happy-desktop-ui";
 import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
 import { HappyAgentShareSurface } from "./HappyAgentShareSurface";
+import type { HappyMessagingForwardAgent } from "./HappyMessagingForward";
+import {
+    happyAgentDraftAppended,
+    happyMessagingChatsOrder,
+    happyMessagingStoreNoop,
+    type HappyAgentSessionId,
+    type HappyAgentSharesStore,
+    type HappyMessagingChannelId,
+    type HappyMessagingForwardDestination,
+} from "happy-desktop-state";
+import { composerTypingFocusAtEnd } from "happy-desktop-ui";
 import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppSkillsSettings, appSkillsHeading } from "./AppSkillsSettings";
 import { AppPaymentsSettings, useBillingSnapshot } from "./AppPaymentsSettings";
@@ -749,6 +760,8 @@ export interface AppHappyAgentSettingsViewProps {
     computerMonitorId?: string;
     /** Opens an agent's conversation, as a sandbox links to the agent it was made for. */
     onAgentOpen?(agentId: string): void;
+    /** Opens a channel or direct message, as a share sent from a settings page goes to it. */
+    onChannelOpen?(channelId: HappyMessagingChannelId): void;
     /** Opens one Happy Cloud secret inside Settings › Secrets, as a tunnel's route links to it. */
     onClusterSecretOpen?(secretId: string): void;
     /** The Happy Cloud secret open inside Secrets, when the address names one. */
@@ -1414,11 +1427,18 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                           icon="users"
                           iconOnly
                           onClick={() =>
-                              settingsShares.shareOpen({
-                                  kind: "settings",
-                                  title: settingsTitle,
-                                  url: `happy://settings/${settingsPage}`,
-                              })
+                              settingsShares.shareOpen(
+                                  {
+                                      kind: "settings",
+                                      title: settingsTitle,
+                                      url: `happy://settings/${settingsPage}`,
+                                  },
+                                  happyMessagingChatsOrder(
+                                      host?.session?.messaging?.()?.get() ??
+                                          happyMessagingStoreNoop.get(),
+                                      { agents: settingsShareAgents(host?.session) },
+                                  ),
+                              )
                           }
                           size="small"
                           title={t().app.sidebar.share}
@@ -2649,13 +2669,74 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         <HappyAgentVersionProvider lastKnownVersion={host?.version}>
             {page}
             {/* Settings stand outside the workspace, so they draw the Share sheet themselves. */}
-            {settingsShares ? (
-                <HappyAgentShareSurface
+            {settingsShares && host?.session ? (
+                <SettingsShareSurface
+                    session={host.session}
                     shares={settingsShares}
-                    team={host?.session?.team?.() ?? { members: [] }}
+                    {...(props.onAgentOpen ? { onAgentOpen: props.onAgentOpen } : {})}
+                    {...(props.onChannelOpen ? { onChannelOpen: props.onChannelOpen } : {})}
                 />
             ) : null}
         </HappyAgentVersionProvider>
+    );
+}
+
+type SettingsSession = NonNullable<NonNullable<AppHappyAgentEntry["session"]>>;
+
+/** The bots a share from a settings page can be sent to, each as a plain row. */
+function settingsShareAgents(session: SettingsSession | undefined): HappyMessagingForwardAgent[] {
+    const list = session?.workspace.get().list;
+    return (list?.bots ?? []).map((bot) => ({
+        agentId: bot.conversation.id,
+        at: bot.conversation.lastActivityAt ?? 0,
+        row: {
+            id: bot.conversation.id,
+            kind: "workspace" as const,
+            label: bot.name,
+            placeholderSeed: bot.id,
+            ...(bot.avatar ? { imageUrl: bot.avatar.url } : {}),
+        },
+    }));
+}
+
+/**
+ * Settings stand outside the workspace, so they draw the Share sheet
+ * themselves: a chosen chat is given the link at the end of its draft and
+ * opened, with the caret after it.
+ */
+function SettingsShareSurface(props: {
+    readonly session: SettingsSession;
+    readonly shares: HappyAgentSharesStore;
+    readonly onAgentOpen?: (agentId: string) => void;
+    readonly onChannelOpen?: (channelId: HappyMessagingChannelId) => void;
+}) {
+    const { session } = props;
+    const store = session.messaging?.() ?? happyMessagingStoreNoop;
+    const messaging = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const send = (chat: HappyMessagingForwardDestination, text: string) => {
+        if (chat.kind === "channel") {
+            const channel = session.messagingChannel?.(chat.channelId);
+            if (channel) {
+                const draft = channel.get().draft;
+                channel.draftUpdate(happyAgentDraftAppended(draft, text) ?? draft);
+            }
+            props.onChannelOpen?.(chat.channelId);
+            composerTypingFocusAtEnd(text);
+            return;
+        }
+        props.onAgentOpen?.(chat.agentId);
+        void session.workspace.draftAppend(chat.agentId as HappyAgentSessionId, text).then(
+            () => composerTypingFocusAtEnd(text),
+            () => undefined,
+        );
+    };
+    return (
+        <HappyAgentShareSurface
+            agents={settingsShareAgents(session)}
+            messaging={messaging}
+            onSend={send}
+            shares={props.shares}
+        />
     );
 }
 

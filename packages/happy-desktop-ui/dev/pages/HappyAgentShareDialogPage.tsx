@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { HappyMessagingPerson } from "happy-desktop-state";
+import type { CommandPaletteResultsSection } from "../../src/CommandPaletteResults";
 import {
     HappyAgentShareDialog,
     type HappyAgentShareDialogProps,
@@ -10,36 +10,93 @@ export const componentNumber = "P-070";
 
 const noop = () => undefined;
 const windowSize = { width: 1080, height: 700 };
-const people: readonly HappyMessagingPerson[] = [
-    { id: "u-ada", name: "Ada Park" },
-    { id: "u-jamie", name: "Jamie Flores" },
-    { id: "u-remy", name: "Remy Chen" },
-    { id: "u-noor", name: "Noor Haddad" },
-    { id: "u-sam", name: "Sam Okafor" },
-    { id: "u-omar", name: "Omar Reyes" },
+
+const recent: CommandPaletteResultsSection[] = [
+    {
+        id: "pinned",
+        caption: "Pinned",
+        rows: [
+            {
+                kind: "command",
+                id: "c-launch",
+                title: "# launch",
+                avatar: { initials: "#", type: "agent", icon: "hash" },
+                preview: "Ada: Ship notes are in the doc",
+                time: "9:41 AM",
+            },
+        ],
+    },
+    {
+        id: "recent",
+        caption: "Recent",
+        rows: [
+            {
+                kind: "command",
+                id: "a-release",
+                title: "Release checklist",
+                avatar: { initials: "R", type: "agent" },
+                preview: null,
+                time: "Yesterday",
+            },
+            {
+                kind: "command",
+                id: "d-jamie",
+                title: "Jamie Flores",
+                avatar: { initials: "J", type: "agent" },
+                preview: "You: See you then",
+                time: "Mon",
+            },
+            {
+                kind: "command",
+                id: "a-happy",
+                title: "Happy",
+                avatar: { initials: "H", type: "agent" },
+                preview: null,
+            },
+        ],
+    },
+];
+
+const found: CommandPaletteResultsSection[] = [
+    {
+        id: "chats",
+        rows: [
+            {
+                kind: "command",
+                id: "d-noor",
+                title: "Noor Haddad",
+                avatar: { initials: "N", type: "agent" },
+                preview: "Noor: Thanks!",
+            },
+        ],
+    },
+    {
+        id: "people",
+        caption: "People",
+        rows: [
+            {
+                kind: "command",
+                id: "person:u-nina",
+                title: "Nina Ortiz",
+                avatar: { initials: "N", type: "agent" },
+                preview: "Direct message",
+            },
+        ],
+    },
 ];
 
 const base: HappyAgentShareDialogProps = {
     title: "Launch tracker",
     kind: "space",
-    link: "https://link.happy.page/#1/k3x9q2m7p0a4b8c1d5e6f7g2/spaces/t7bgxjt05aexj73frl6ul37e",
-    sendable: true,
-    item: true,
-    people,
+    link: "https://acme.happybases.com/spaces/t7bgxjt05aexj73frl6ul37e",
     query: "",
-    selected: ["u-jamie", "u-noor"],
-    message: "",
-    full: false,
-    phase: "editing",
-    sentTo: [],
-    failed: [],
-    granted: false,
+    sections: recent,
+    activeIndex: 0,
     onCopy: noop,
     onQueryChange: noop,
-    onToggle: noop,
-    onMessageChange: noop,
-    onSubmit: noop,
-    onErrorDismiss: noop,
+    onSelectionMove: noop,
+    onActiveIndexChange: noop,
+    onChoose: noop,
     onClose: noop,
 };
 
@@ -57,100 +114,35 @@ export function HappyAgentShareDialogPage() {
             number={componentNumber}
             title="Share dialog"
             width={1368}
-            summary="The one Share sheet: copy the link to anything, or send it to people on the server in direct messages. A Space or an automaton also shows in their sidebar, marked new."
+            summary="The one Share sheet: copy the link to anything, or pick one chat to send it to. The chat opens with the link at the end of its draft, for the reader to send."
         >
             <FullScreenSpecimen
-                detail="People picked, with a note. Share sends it to each of them."
-                label="Pick people"
+                detail="Pinned and recent chats: channels, people, tasks and bots."
+                label="Send to"
                 number="01"
-                screen="share-pick"
+                screen="share-recent"
                 window={windowSize}
             >
                 <DialogWindow>
-                    <HappyAgentShareDialog
-                        {...base}
-                        message="Have a look before Friday's review."
-                    />
+                    <HappyAgentShareDialog {...base} />
                 </DialogWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The button shows the work; close and the picker wait for the answer."
-                label="Sending"
+                detail="Chats found by name, then people with no direct message yet."
+                label="Search"
                 number="02"
-                screen="share-sending"
-                window={windowSize}
-            >
-                <DialogWindow>
-                    <HappyAgentShareDialog {...base} phase="sending" />
-                </DialogWindow>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="The server refused: the reason above the picker, which keeps the pick."
-                label="Refused"
-                number="03"
-                screen="share-refused"
+                screen="share-search"
                 window={windowSize}
             >
                 <DialogWindow>
                     <HappyAgentShareDialog
                         {...base}
-                        kind="automaton"
-                        title="Inbox triage"
-                        error="You can't share this."
-                    />
-                </DialogWindow>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="The same card says who it went to."
-                label="Shared"
-                number="04"
-                screen="share-sent"
-                window={windowSize}
-            >
-                <DialogWindow>
-                    <HappyAgentShareDialog
-                        {...base}
-                        phase="sent"
-                        sentTo={["Jamie Flores", "Noor Haddad"]}
-                        granted
-                    />
-                </DialogWindow>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="A message, sent to people as its link: one reached, one could not be."
-                label="Message, partly sent"
-                number="05"
-                screen="share-message-partial"
-                window={windowSize}
-            >
-                <DialogWindow>
-                    <HappyAgentShareDialog
-                        {...base}
-                        failed={["Remy Chen"]}
-                        item={false}
+                        activeIndex={1}
                         kind="message"
-                        link="https://link.happy.page/#1/k3x9q2m7p0a4b8c1d5e6f7g2/channels/c8xk2m9q0wd4e7f1a3b5c6d2/messages/m4kq8z2x0b7c1d9e5f3a6g2h"
-                        phase="sent"
-                        sentTo={["Ada Park"]}
-                        title="Release notes draft"
-                    />
-                </DialogWindow>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="A server with nobody to send to: the link to copy, and why."
-                label="Copy only"
-                number="06"
-                screen="share-copy-only"
-                window={windowSize}
-            >
-                <DialogWindow>
-                    <HappyAgentShareDialog
-                        {...base}
-                        item={false}
-                        kind="settings"
-                        link="happy://settings/providers"
-                        sendable={false}
-                        title="Providers"
+                        link="https://acme.happybases.com/channels/c8q2/messages/m4k1"
+                        query="n"
+                        sections={found}
+                        title="Ship notes are in the doc"
                     />
                 </DialogWindow>
             </FullScreenSpecimen>

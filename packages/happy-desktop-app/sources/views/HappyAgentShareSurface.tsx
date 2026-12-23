@@ -1,55 +1,74 @@
-import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
-import type { HappyAgentSharesStore, HappyAgentTeamRoster } from "happy-desktop-state";
-import { HAPPY_AGENT_SHARE_LIMITS } from "happy-desktop-state";
+import {
+    happyAgentShareMarkdown,
+    happyMessagingStoreNoop,
+    type HappyAgentSharesStore,
+    type HappyMessagingForwardDestination,
+    type HappyMessagingSnapshot,
+} from "happy-desktop-state";
 import { HappyAgentShareDialog } from "happy-desktop-ui";
+import { commandPaletteIndexMove } from "../commandPaletteResults";
+import { messagingChatPickerList, type HappyMessagingForwardAgent } from "./HappyMessagingForward";
 
 /**
- * The Share sheet of one connection, while one is open: its link to copy, the
- * people on the server but the reader to send it to, and who it reached by
- * name.
+ * The Share sheet of one connection, while one is open: its link to copy, and
+ * one chat to send it to. Choosing a chat closes the sheet and hands the owner
+ * the chat and the link as it is written into a draft; choosing a person with
+ * no direct message yet makes one first.
  */
 export function HappyAgentShareSurface(props: {
     readonly shares: HappyAgentSharesStore;
-    readonly team: HappyAgentTeamRoster;
+    /** The people and channels messaging holds; absent where the server has none. */
+    readonly messaging?: HappyMessagingSnapshot;
+    /** Every agent conversation the reader may write in, as the sidebar draws it. */
+    readonly agents: readonly HappyMessagingForwardAgent[];
+    /** Opens the chat with `text` written at the end of its draft and the caret after it. */
+    readonly onSend: (chat: HappyMessagingForwardDestination, text: string) => void;
 }) {
-    const { shares, team } = props;
+    const { shares } = props;
     const snapshot = useSyncExternalStore(shares.subscribe, shares.get, shares.get);
     const dialog = snapshot.dialog;
     if (!dialog) return null;
-    const people = team.members
-        .filter((member) => member.id !== team.viewerId)
-        .map((member) => ({
-            id: member.id,
-            name: member.name,
-            ...(member.imageUrl ? { imageUrl: member.imageUrl } : {}),
-        }));
-    const nameOf = (userId: string) =>
-        team.members.find((member) => member.id === userId)?.name ?? t().app.who.someone;
+    const { sections, choices } = messagingChatPickerList(
+        props.messaging ?? happyMessagingStoreNoop.get(),
+        {
+            openedAt: dialog.openedAt,
+            ...dialog.chats,
+            query: dialog.query,
+            ...(dialog.person ? { person: dialog.person } : {}),
+        },
+        props.agents,
+    );
+    const text = happyAgentShareMarkdown(dialog.target.title, dialog.link);
+    const choose = (index: number) => {
+        const choice = choices[Math.min(index, choices.length - 1)];
+        if (choice === undefined) return;
+        if ("kind" in choice) {
+            shares.shareClose();
+            props.onSend(choice, text);
+        } else
+            void shares.personChoose(choice.userId).then((channelId) => {
+                if (channelId !== undefined) props.onSend({ kind: "channel", channelId }, text);
+            });
+    };
     return (
         <HappyAgentShareDialog
-            failed={dialog.failed.map(nameOf)}
-            full={dialog.selected.length >= HAPPY_AGENT_SHARE_LIMITS.people}
-            granted={dialog.granted.length > 0}
-            item={dialog.target.item !== undefined && shares.itemShareable()}
+            activeIndex={dialog.activeIndex}
             kind={dialog.target.kind}
             link={dialog.link}
-            message={dialog.message}
+            onActiveIndexChange={shares.activeIndexUpdate}
+            onChoose={choose}
             onClose={shares.shareClose}
             onCopy={shares.linkCopied}
-            onErrorDismiss={shares.errorDismiss}
-            onMessageChange={shares.messageUpdate}
             onQueryChange={shares.queryUpdate}
-            onSubmit={shares.shareSubmit}
-            onToggle={shares.personToggle}
-            people={people}
-            phase={dialog.phase}
+            onSelectionMove={(direction) =>
+                shares.activeIndexUpdate(
+                    commandPaletteIndexMove(dialog.activeIndex, direction, choices.length),
+                )
+            }
             query={dialog.query}
-            selected={dialog.selected}
-            sendable={dialog.sendable && people.length > 0}
-            sentTo={dialog.sentTo.map(nameOf)}
+            sections={sections}
             title={dialog.target.title}
-            {...(dialog.error ? { error: dialog.error.message } : {})}
         />
     );
 }
