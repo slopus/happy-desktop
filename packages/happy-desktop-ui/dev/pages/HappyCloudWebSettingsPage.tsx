@@ -9,7 +9,7 @@ export function HappyCloudWebSettingsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The cloud web app's session in Account settings: switch server, or sign out."
+            summary="The Happy Cloud session in Account settings: sign out and, in the web app, switch server."
             title="Happy Cloud web settings"
         >
             <FullScreenSpecimen
@@ -36,6 +36,29 @@ export function HappyCloudWebSettingsPage() {
                             onSignOut={noop}
                             serverName="acme"
                         />
+                    </HappyAgentSettingsShell>
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The desktop app on one of its Happy Cloud servers"
+                label="Desktop app"
+                number="02"
+                screen="02-desktop-1100x760"
+                window={{ width: 1100, height: 760 }}
+            >
+                <div style={{ display: "flex", contain: "layout paint" }}>
+                    <HappyAgentSettingsShell
+                        activeCategoryId="account"
+                        categories={[
+                            { id: "general", icon: "settings", label: "General", tone: "gray" },
+                            { id: "account", icon: "users", label: "Account", tone: "blue" },
+                        ]}
+                        description="Your profile and Happy Cloud session"
+                        onCategorySelect={noop}
+                        onClose={noop}
+                        title="Account"
+                    >
+                        <HappyCloudWebSettings onSignOut={noop} serverName="acme" />
                     </HappyAgentSettingsShell>
                 </div>
             </FullScreenSpecimen>

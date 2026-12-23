@@ -156,7 +156,12 @@ export default translation<"zh-Hant", typeof en>()({
         status: "狀態",
         restart: "重新開始",
         restartTitle: "要重新開始設定嗎？",
-        restartServer: "這會中斷此電腦與 @{server} 的連線。你的其他伺服器和本機聊天會保留。",
+        signOutTitle: "要登出此伺服器嗎？",
+        signOutServer:
+            "此電腦會移除 @{server} 和你的登入資訊，清除未傳送的草稿，並停止該伺服器的代理程式在此電腦上的工作。該伺服器、你的其他伺服器和本機聊天會保留。你之後可以重新登入。",
+        signOutAccountTitle: "要登出 Happy Cloud 嗎？",
+        signOutAccount:
+            "你會回到起始畫面。你的伺服器及其設定會保留在帳號中，重新登入即可繼續。此應用程式中的其他伺服器和本機聊天會保留。",
         restartLocal: "這會重新開始目前的設定。你的其他工作階段和聊天會保留。",
     },
     splash: {

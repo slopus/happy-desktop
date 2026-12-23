@@ -29,6 +29,7 @@ import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
 import type { ThemeCrossfadeFrom } from "./themeCrossfade";
 import { WindowDragRegion } from "./TitleBar";
+import { useWindowCaptionTrailing } from "./windowCaption";
 
 /** One message of the onboarding chat. */
 export interface CloudOnboardingChatMessage {
@@ -117,6 +118,8 @@ export interface CloudOnboardingChatProps {
      * the network is not answering or Happy Cloud answers with an error.
      */
     readonly trouble?: "network" | "server";
+    /** The window's top-right corner, for the ⋯ menu; a host with a corner of its own gives none. */
+    readonly menu?: ReactNode;
     /** Back to the account's servers, where there are others. */
     readonly back?: { onSelect(): void };
     onTextChange(value: string): void;
@@ -624,6 +627,7 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input, composer } = props;
     const loaded = props.loaded ?? true;
+    const captionTrailing = useWindowCaptionTrailing();
     // Whether the chat had been read as it came on screen: if not, what the
     // first read shows opens as one glide.
     const [loadedAtMount] = useState(loaded);
@@ -800,6 +804,14 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             >
                 <OnboardingSky appearance={props.appearance} />
                 <WindowDragRegion />
+                {props.menu ? (
+                    <div
+                        className="happy-cloud-chat__menu"
+                        data-caption={captionTrailing ? "trailing" : undefined}
+                    >
+                        {props.menu}
+                    </div>
+                ) : null}
                 <div
                     className="happy-cloud-chat__scroll"
                     data-happy-desktop-ui="cloud-chat-scroll"

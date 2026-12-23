@@ -159,8 +159,12 @@ export default translation<"it", typeof en>()({
         status: "Stato",
         restart: "Ricomincia",
         restartTitle: "Ricominciare la configurazione?",
-        restartServer:
-            "Questo computer verrà scollegato da @{server}. Gli altri server e le chat locali restano.",
+        signOutTitle: "Uscire da questo server?",
+        signOutServer:
+            "Questo computer dimentica @{server} e i tuoi dati di accesso, cancella le bozze non inviate e interrompe il lavoro dei suoi agenti su questo computer. Il server, gli altri server e le chat locali restano. Potrai accedere di nuovo in seguito.",
+        signOutAccountTitle: "Uscire da Happy Cloud?",
+        signOutAccount:
+            "Tornerai all'inizio. I tuoi server e la loro configurazione restano nel tuo account, così puoi accedere di nuovo e continuare. Gli altri server in questa app e le chat locali restano.",
         restartLocal:
             "La configurazione attuale ricomincerà da capo. Le altre sessioni e chat restano.",
     },

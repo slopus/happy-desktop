@@ -156,7 +156,12 @@ export default translation<"zh-Hans", typeof en>()({
         status: "状态",
         restart: "重新开始",
         restartTitle: "要重新开始设置吗？",
-        restartServer: "这会断开此电脑与 @{server} 的连接。你的其他服务器和本地聊天会保留。",
+        signOutTitle: "要退出登录此服务器吗？",
+        signOutServer:
+            "此电脑会移除 @{server} 和你的登录信息，清除未发送的草稿，并停止该服务器的智能体在此电脑上的工作。该服务器、你的其他服务器和本地聊天会保留。你之后可以重新登录。",
+        signOutAccountTitle: "要退出登录 Happy Cloud 吗？",
+        signOutAccount:
+            "你将回到起始页面。你的服务器及其设置会保留在账户中，重新登录即可继续。此应用中的其他服务器和本地聊天会保留。",
         restartLocal: "这会重新开始当前的设置。你的其他会话和聊天会保留。",
     },
     splash: {

@@ -424,6 +424,7 @@ export default translation<"ru", typeof en>()({
         switchServer: "Сменить сервер",
         switchServerDescription: "Выберите другой из ваших серверов.",
         signOutDescription: "Выйти из Happy Cloud в этом браузере.",
+        signOutComputerDescription: "Выйти с этого сервера на этом компьютере.",
     },
     autoJoin: {
         surfaces: "Присоединяться к чужим документам, спискам и календарям",

@@ -368,6 +368,7 @@ export default translation<"zh-Hans", typeof en>()({
         switchServer: "切换服务器",
         switchServerDescription: "选择你的另一个服务器。",
         signOutDescription: "在此浏览器中退出 Happy Cloud。",
+        signOutComputerDescription: "在此电脑上退出登录此服务器。",
     },
     autoJoin: {
         surfaces: "加入他人的文档、列表和日历",

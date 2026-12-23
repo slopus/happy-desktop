@@ -698,10 +698,13 @@ const usageAnalyticsAbsent: UsageAnalyticsStore = {
     usageAnalyticsUpdate: () => undefined,
 };
 
-/** The cloud web app's session at the edge: its server, switching, and signing out. */
+/**
+ * The Happy Cloud session on the open server: the cloud web app's at the edge,
+ * or the desktop app's own, which has no page to switch servers on.
+ */
 export interface AppCloudWebSession {
     readonly serverName: string;
-    onServerSwitch(): void;
+    onServerSwitch?(): void;
     onSignOut(): void;
 }
 
@@ -714,7 +717,7 @@ export interface AppHappyAgentSettingsViewProps {
      * browser profile. Absent where the host keeps none, which drops Browser.
      */
     browserDataClear?: () => Promise<void>;
-    /** Present only in the cloud web app. */
+    /** Present in the cloud web app, and on a Happy Cloud server in the desktop app. */
     cloudWebSession?: AppCloudWebSession;
     /** The renderer and native app versions every server shares; absent outside the desktop shell. */
     appVersions?: AppHappyAgentAppVersions;
@@ -1797,7 +1800,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 <>
                     {props.cloudWebSession ? (
                         <HappyCloudWebSettings
-                            onServerSwitch={props.cloudWebSession.onServerSwitch}
+                            {...(props.cloudWebSession.onServerSwitch
+                                ? { onServerSwitch: props.cloudWebSession.onServerSwitch }
+                                : {})}
                             onSignOut={props.cloudWebSession.onSignOut}
                             serverName={props.cloudWebSession.serverName}
                         />

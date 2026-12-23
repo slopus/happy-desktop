@@ -159,8 +159,12 @@ export default translation<"pl", typeof en>()({
         status: "Stan",
         restart: "Zacznij od nowa",
         restartTitle: "Zacząć konfigurację od nowa?",
-        restartServer:
-            "Ten komputer zostanie odłączony od @{server}. Pozostałe serwery i lokalne czaty zostaną.",
+        signOutTitle: "Wylogować się z tego serwera?",
+        signOutServer:
+            "Ten komputer zapomni @{server} i Twoje logowanie, usunie niewysłane wersje robocze i zatrzyma pracę agentów serwera na tym komputerze. Serwer, pozostałe serwery i lokalne czaty zostaną. Później możesz zalogować się ponownie.",
+        signOutAccountTitle: "Wylogować się z Happy Cloud?",
+        signOutAccount:
+            "Wrócisz do początku. Twoje serwery i ich konfiguracja zostaną na koncie, więc możesz zalogować się ponownie i kontynuować. Inne serwery w tej aplikacji i lokalne czaty zostaną.",
         restartLocal: "Bieżąca konfiguracja zacznie się od nowa. Pozostałe sesje i czaty zostaną.",
     },
     splash: {

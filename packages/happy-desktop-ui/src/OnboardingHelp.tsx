@@ -1,5 +1,10 @@
 import { t } from "happy-desktop-i18n";
+import { use, useState } from "react";
 import { MenuButton } from "./MenuButton";
+import { SetupRestartContext } from "./SetupRestart";
+import { SignOutDialog } from "./SignOutDialog";
+
+const SIGN_OUT = "sign-out";
 
 /** Where somebody stuck during first-run setup can go, and to whom. */
 function helpLinks() {
@@ -45,30 +50,65 @@ export function OnboardingHelp(props: { onExternalOpen?(url: string): void }) {
 
 /**
  * The welcome's ⋯ in the window's top-right corner, as the phones have it:
- * what is not the point of the screen, so far only where to get help, kept
- * off the screen itself.
+ * what is not the point of the screen, kept off the screen itself: where to
+ * get help and, on a screen with no corner for it, Sign out.
  */
 export function OnboardingMore(props: {
     readonly className?: string;
+    /** Offers the setup's Sign out here: the screen has no bottom-left corner for it. */
+    readonly signOut?: boolean;
     onExternalOpen?(url: string): void;
 }) {
     const links = helpLinks();
+    const restart = use(SetupRestartContext);
+    const [asking, askingSet] = useState(false);
+    const signOut = props.signOut ? restart?.signOut : undefined;
     return (
-        <MenuButton
-            align="end"
-            className={props.className}
-            data-testid="onboarding-more"
-            icon="more"
-            items={links.map((link) => ({ id: link.id, kind: "item", label: link.label }))}
-            label={t().common.word.more}
-            menuLabel={t().onboarding.onboardingHelp.getHelp}
-            onSelect={(id) => {
-                const link = links.find((candidate) => candidate.id === id);
-                if (link) props.onExternalOpen?.(link.url);
-            }}
-            placement="below"
-            size="medium"
-            variant="ghost"
-        />
+        <>
+            <MenuButton
+                align="end"
+                className={props.className}
+                data-testid="onboarding-more"
+                icon="more"
+                items={[
+                    ...links.map((link) => ({
+                        id: link.id,
+                        kind: "item" as const,
+                        label: link.label,
+                    })),
+                    ...(signOut
+                        ? [
+                              { kind: "separator" as const },
+                              {
+                                  id: SIGN_OUT,
+                                  kind: "item" as const,
+                                  label: t().common.action.signOut,
+                                  danger: true,
+                              },
+                          ]
+                        : []),
+                ]}
+                label={t().common.word.more}
+                menuLabel={t().onboarding.onboardingHelp.getHelp}
+                onSelect={(id) => {
+                    if (id === SIGN_OUT) return askingSet(true);
+                    const link = links.find((candidate) => candidate.id === id);
+                    if (link) props.onExternalOpen?.(link.url);
+                }}
+                placement="below"
+                size="medium"
+                variant="ghost"
+            />
+            {asking && signOut ? (
+                <SignOutDialog
+                    {...signOut}
+                    onCancel={() => askingSet(false)}
+                    onConfirm={() => {
+                        askingSet(false);
+                        restart?.onRestart();
+                    }}
+                />
+            ) : null}
+        </>
     );
 }

@@ -162,8 +162,12 @@ export default translation<"fr", typeof en>()({
         status: "Statut",
         restart: "Recommencer",
         restartTitle: "Recommencer la configuration\u00a0?",
-        restartServer:
-            "Cet ordinateur sera déconnecté de @{server}. Vos autres serveurs et conversations locales sont conservés.",
+        signOutTitle: "Se déconnecter de ce serveur\u00a0?",
+        signOutServer:
+            "Cet ordinateur oublie @{server} et votre connexion, efface les brouillons non envoyés et arrête le travail de ses agents sur cet ordinateur. Le serveur, vos autres serveurs et vos conversations locales sont conservés. Vous pourrez vous reconnecter plus tard.",
+        signOutAccountTitle: "Se déconnecter de Happy Cloud\u00a0?",
+        signOutAccount:
+            "Vous revenez au début. Vos serveurs et leur configuration restent dans votre compte\u00a0: vous pourrez vous reconnecter et continuer. Les autres serveurs de cette application et vos conversations locales sont conservés.",
         restartLocal:
             "La configuration en cours reprendra depuis le début. Vos autres sessions et conversations sont conservées.",
     },

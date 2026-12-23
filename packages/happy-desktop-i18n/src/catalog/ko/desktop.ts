@@ -184,7 +184,6 @@ export default translation<"ko", typeof en>()({
         completionNever: "안 함",
         completionSound: "완료 알림음",
         clearNotifications: "모든 알림 지우기",
-        removeFromHappy: "Happy에서 제거",
     },
     window: {
         updateCheckFailed: "업데이트를 확인하지 못했어요.",

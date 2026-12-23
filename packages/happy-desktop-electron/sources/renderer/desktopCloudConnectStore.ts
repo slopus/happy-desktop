@@ -1661,11 +1661,13 @@ export function desktopCloudConnectStoreCreate(input: {
             if (!view) return undefined;
             const server = setupServer;
             setupServer = undefined;
+            // Past the sign-in the way out says Sign out, so an account held
+            // from before this walk is signed out too.
+            const signedIn = accountStarted || flow.screen.kind !== "signedOut";
             send({ type: "dismissed" });
-            // A previously held account can stay signed in. Still let the
-            // person pick a different account next time they choose Cloud.
+            // The next time they choose Cloud starts at its sign-in.
             chooseAccount = true;
-            if (accountStarted) run({ type: "signOut" });
+            if (signedIn) run({ type: "signOut" });
             return server;
         },
         connectConfirm() {

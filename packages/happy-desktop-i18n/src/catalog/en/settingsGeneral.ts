@@ -393,6 +393,7 @@ export default source({
         switchServer: "Switch server",
         switchServerDescription: "Pick another of your servers.",
         signOutDescription: "Sign out of Happy Cloud in this browser.",
+        signOutComputerDescription: "Sign out of this server on this computer.",
     },
     autoJoin: {
         surfaces: "Join other people’s docs, lists and calendars",

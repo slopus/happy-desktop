@@ -24,6 +24,33 @@
     inset: 0;
 }
 
+/* The ⋯ where every setup screen holds it. Above the drag lane, so a press
+   opens it instead of moving the window. */
+.happy-cloud-chat__menu {
+    position: absolute;
+    z-index: 3;
+    top: 12px;
+    right: 16px;
+    display: flex;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* Under the caption buttons where they own the corner, as on Windows. */
+.happy-cloud-chat__menu[data-caption="trailing"] {
+    top: calc(var(--happy-window-controls-height) + 8px);
+}
+
+.happy-cloud-chat__menu .happy-button {
+    border-radius: var(--happy-radius-pill);
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}
+
+.happy-cloud-chat__menu .happy-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+    color: var(--onboarding-foreground);
+}
+
 .happy-cloud-chat__scroll {
     position: absolute;
     inset: 0;

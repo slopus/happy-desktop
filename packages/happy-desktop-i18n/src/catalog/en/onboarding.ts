@@ -158,8 +158,12 @@ export default source({
         status: "Status",
         restart: "Restart",
         restartTitle: "Start setup over?",
-        restartServer:
-            "This disconnects this computer from @{server}. Your other servers and local chats stay.",
+        signOutTitle: "Sign out of this server?",
+        signOutServer:
+            "This computer forgets @{server} and your sign-in, clears unsent drafts, and stops its agents' work on this computer. The server, your other servers and local chats stay. You can sign in again later.",
+        signOutAccountTitle: "Sign out of Happy Cloud?",
+        signOutAccount:
+            "You go back to the start. Your servers and their setup stay in your account, so you can sign in again and continue. Other servers in this app and local chats stay.",
         restartLocal: "This starts the current setup over. Your other sessions and chats stay.",
     },
     splash: {

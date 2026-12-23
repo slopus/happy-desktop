@@ -190,7 +190,6 @@ export default translation<"pl", typeof en>()({
         completionNever: "Nigdy",
         completionSound: "Dźwięk zakończenia",
         clearNotifications: "Wyczyść wszystkie powiadomienia",
-        removeFromHappy: "Usuń z Happy",
     },
     window: {
         updateCheckFailed: "Sprawdzanie aktualizacji nie powiodło się.",

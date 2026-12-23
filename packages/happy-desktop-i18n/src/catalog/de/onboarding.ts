@@ -161,8 +161,12 @@ export default translation<"de", typeof en>()({
         status: "Status",
         restart: "Neu starten",
         restartTitle: "Einrichtung neu beginnen?",
-        restartServer:
-            "Dadurch wird dieser Computer von @{server} getrennt. Deine anderen Server und lokalen Chats bleiben erhalten.",
+        signOutTitle: "Von diesem Server abmelden?",
+        signOutServer:
+            "Dieser Computer vergisst @{server} und deine Anmeldung, löscht nicht gesendete Entwürfe und beendet die Arbeit der Agenten des Servers auf diesem Computer. Der Server, deine anderen Server und lokale Chats bleiben erhalten. Du kannst dich später wieder anmelden.",
+        signOutAccountTitle: "Von Happy Cloud abmelden?",
+        signOutAccount:
+            "Du kehrst zum Start zurück. Deine Server und ihre Einrichtung bleiben in deinem Konto, sodass du dich wieder anmelden und weitermachen kannst. Andere Server in dieser App und lokale Chats bleiben erhalten.",
         restartLocal:
             "Dadurch beginnt die aktuelle Einrichtung von vorn. Deine anderen Sitzungen und Chats bleiben erhalten.",
     },

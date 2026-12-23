@@ -22,6 +22,7 @@ import {
     CloudOnboardingChat,
     CloudOnboardingPhoneHandoff,
     LocalOnboardingScreen,
+    OnboardingMore,
     ProfileSetupScreen,
     SetupCover,
     SetupPage,
@@ -208,6 +209,7 @@ export function HappyAgentOnboardingBoundary(props: {
                         // The server is this window's own: choosing a look keeps it there.
                         { appearance: props.appearance, keep: () => undefined },
                     )}
+                    menu={<OnboardingMore onExternalOpen={props.onExternalOpen} signOut />}
                 />
                 <AppCloudChatHandoff
                     chatStore={chatStore}
