@@ -26,10 +26,6 @@ export default translation<"zh-Hans", typeof en>()({
         subtasksHidden: "隐藏子任务",
         subtasksHiddenDescription:
             "不在侧边栏、其文件夹和“最近”中显示子任务。它们仍会出现在所属任务的列表、搜索和链接中。保存到你的账户。",
-        privacy: "隐私",
-        sendReceipts: "发送已读回执",
-        sendReceiptsDescription:
-            "让他人知道你何时读了他们的消息。关闭后，没人能看到你读了什么；你仍能看到谁读了你的消息。保存到你的账户。",
         keepAwake: "保持唤醒",
         keepComputerAwake: "保持电脑唤醒",
         keepComputerAwakeDescription: "仅计算此电脑上的智能体。显示器仍可进入睡眠。",
@@ -218,14 +214,11 @@ export default translation<"zh-Hans", typeof en>()({
         lastChanged: "上次更改于 {date}。",
     },
     onboarding: {
-        dontKeep: "不保留",
-        oneYear: "1 年",
         immediately: "立即",
         withDefault: "{label}（默认）",
         days: plural({ other: "{count} 天" }),
         hours: plural({ other: "{count} 小时" }),
         minutes: plural({ other: "{count} 分钟" }),
-        members: plural({ other: "{count} 名成员" }),
         off: "关",
         optional: "可选",
         required: "必填",
@@ -240,13 +233,6 @@ export default translation<"zh-Hans", typeof en>()({
         tasks: "任务",
         archiveAfter: "已离开任务的归档时间",
         archiveAfterDescription: "所有人都已离开的任务，无活动达到此时长后归档。",
-        receipts: "已读回执",
-        receiptsDescription:
-            "让成员看到其消息何时被智能体或他人读过。关闭后，每条消息只显示一个勾。",
-        keepReadTimes: "保留阅读时间",
-        keepReadTimesDescription: "阅读消息的时间保留多久。较早的阅读仍会计入，只是不再保留时间。",
-        smallGroup: "显示阅读时间的对话人数上限",
-        smallGroupDescription: "更大的对话会显示谁读了消息，但不显示何时读的。",
     },
     analytics: {
         whatWeSend: "我们发送的内容",

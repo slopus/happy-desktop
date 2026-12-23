@@ -333,7 +333,6 @@ export interface HappyAgentSession {
     readonly receipts: (
         conversation: import("happy-desktop-state").HappyReceiptsConversation,
     ) => import("happy-desktop-state").HappyReceiptsStore | undefined;
-    readonly receiptsSettings: () => import("happy-desktop-state").HappyAgentReceiptsSettingsStore;
     readonly typing: (
         conversation: import("happy-desktop-state").HappyTypingConversation,
     ) => import("happy-desktop-state").HappyTypingStore | undefined;
@@ -1309,7 +1308,6 @@ export function happyAgentConnectionOpen(input: {
                     pictureCrop: () => client.pictureCrop(),
                     messagePins: (conversation) => client.messagePins(conversation),
                     receipts: (conversation) => client.receipts(conversation),
-                    receiptsSettings: () => client.receiptsSettings(),
                     typing: (conversation) => client.typing(conversation),
                     activityInbox: () => client.activityInbox(),
                     botConversationEnsure: (botId) => client.botConversationEnsure(botId),

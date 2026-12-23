@@ -125,10 +125,6 @@ import {
     happyAgentSidebarLayoutStoreCreate,
     type HappyAgentSidebarLayoutStore,
 } from "./happyAgentSidebarLayoutStore.js";
-import {
-    happyAgentReceiptsSettingsStoreCreate,
-    type HappyAgentReceiptsSettingsStore,
-} from "./happyAgentReceiptsSettingsStore.js";
 import { happyAgentCloudTeamUsageAllowed } from "./happyAgentCloudTeamUsage.js";
 import {
     happyAgentSurfaceSettingsStoreCreate,
@@ -698,8 +694,6 @@ export interface HappyAgentWorkspaceClient {
      * undefined on a host without an image engine.
      */
     pictureCrop(): HappyAgentPictureCropStore | undefined;
-    /** Whether the reader shares their read receipts, kept with their account (`receipts.send`). */
-    receiptsSettings(): HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages; absent on a server without pins. */
     messagePins(conversation: HappyMessagePinsConversation): HappyMessagePinsStore | undefined;
     /**
@@ -1494,7 +1488,6 @@ export function happyAgentWorkspaceClientCreate(
     let sharesStore: HappyAgentSharesStore | undefined;
     let entityAvatarsStore: HappyAgentEntityAvatarsStore | undefined;
     let pictureCropStore: HappyAgentPictureCropStore | undefined;
-    let receiptsSettingsStore: HappyAgentReceiptsSettingsStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
     const messagePinsId = cuid2Create(Date.now);
@@ -2763,7 +2756,6 @@ export function happyAgentWorkspaceClientCreate(
                     conversation,
                     request,
                     sync: deps.connection.sync,
-                    idCreate: messagePinsId,
                 });
                 receiptsStores.set(key, store);
             }
@@ -2897,14 +2889,6 @@ export function happyAgentWorkspaceClientCreate(
                 },
             });
             return pictureCropStore;
-        },
-        receiptsSettings() {
-            if (disposed) throw new Error("The Happy Agent client is disposed.");
-            receiptsSettingsStore ??= happyAgentReceiptsSettingsStoreCreate({
-                client: deps.client,
-                sync: deps.connection.sync,
-            });
-            return receiptsSettingsStore;
         },
         surfaceSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -3224,8 +3208,6 @@ export function happyAgentWorkspaceClientCreate(
             entityAvatarsStore = undefined;
             pictureCropStore?.[Symbol.dispose]();
             pictureCropStore = undefined;
-            receiptsSettingsStore?.[Symbol.dispose]();
-            receiptsSettingsStore = undefined;
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();
             messagePinsStores.clear();
             for (const store of receiptsStores.values()) store[Symbol.dispose]();

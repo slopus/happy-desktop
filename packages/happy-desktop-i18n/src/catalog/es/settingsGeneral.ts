@@ -31,10 +31,6 @@ export default translation<"es", typeof en>()({
         subtasksHidden: "Ocultar subtareas",
         subtasksHiddenDescription:
             "Quitar las subtareas de la barra lateral, sus carpetas y Recientes. Siguen en la lista de su tarea, en la búsqueda y en los enlaces. Se guarda en tu cuenta.",
-        privacy: "Privacidad",
-        sendReceipts: "Enviar confirmaciones de lectura",
-        sendReceiptsDescription:
-            "Permite que otras personas vean cuándo has leído sus mensajes. Si se desactiva, nadie ve lo que lees; tú sigues viendo quién lee los tuyos. Se guarda en tu cuenta.",
         keepAwake: "Mantener activo",
         keepComputerAwake: "Mantener el ordenador activo",
         keepComputerAwakeDescription:
@@ -243,8 +239,6 @@ export default translation<"es", typeof en>()({
         lastChanged: "Último cambio: {date}.",
     },
     onboarding: {
-        dontKeep: "No conservar",
-        oneYear: "1 año",
         immediately: "Inmediatamente",
         withDefault: "{label} (predeterminado)",
         days: plural({ one: "{count} día", many: "{count} de días", other: "{count} días" }),
@@ -253,11 +247,6 @@ export default translation<"es", typeof en>()({
             one: "{count} minuto",
             many: "{count} de minutos",
             other: "{count} minutos",
-        }),
-        members: plural({
-            one: "{count} miembro",
-            many: "{count} de miembros",
-            other: "{count} miembros",
         }),
         off: "Desactivado",
         optional: "Opcional",
@@ -274,15 +263,6 @@ export default translation<"es", typeof en>()({
         archiveAfter: "Archivar tareas sin participantes tras",
         archiveAfterDescription:
             "Las tareas que todo el mundo ha dejado se archivan tras este tiempo sin actividad.",
-        receipts: "Confirmaciones de lectura",
-        receiptsDescription:
-            "Mostrar a las personas cuándo se leyeron sus mensajes, por el agente o por otras personas. Si se desactiva, cada mensaje muestra una sola marca.",
-        keepReadTimes: "Conservar horas de lectura",
-        keepReadTimesDescription:
-            "Cuánto tiempo se conserva la hora en que alguien leyó un mensaje. Las lecturas más antiguas siguen contando; solo se borra la hora.",
-        smallGroup: "Horas de lectura en conversaciones de hasta",
-        smallGroupDescription:
-            "Las conversaciones más grandes muestran quién leyó un mensaje, pero no cuándo.",
     },
     analytics: {
         whatWeSend: "Qué enviamos",

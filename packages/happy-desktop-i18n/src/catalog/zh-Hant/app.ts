@@ -593,13 +593,11 @@ export default translation<"zh-Hant", typeof en>()({
         broken: "「{name}」無法正常運作。開啟它以進行修正。",
     },
     receipts: {
-        title: "已讀回條",
         readByAgent: "代理程式已讀",
         readBy: "{name} 已讀",
         more: plural({ other: "另外 +{count}" }),
         read: "已讀",
         sent: "已傳送",
-        serverOff: "此伺服器已關閉",
     },
     references: {
         untitled: "未命名",
@@ -839,7 +837,6 @@ export default translation<"zh-Hant", typeof en>()({
         sharedBy: "共享者：{name}",
         new: "新增",
         remove: "從側邊欄移除",
-        share: "共享…",
         unpin: "取消釘選",
         pin: "釘選",
         pinIcon: "釘選為圖示",

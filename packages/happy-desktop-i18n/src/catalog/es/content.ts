@@ -603,7 +603,6 @@ export default translation<"es", typeof en>()({
         joinSpace: "Unirse al Espacio",
         join: "Unirse",
         shareNamed: "Compartir {title}",
-        shareEllipsis: "Compartir…",
         manageNamed: "Gestionar {title}",
         spaceOptions: "Opciones del Espacio",
         unavailable: "Espacios no disponibles",

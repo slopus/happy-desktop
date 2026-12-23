@@ -655,7 +655,6 @@ export default translation<"fr", typeof en>()({
         broken: "{name} ne fonctionne pas. Ouvrez-le pour le réparer.",
     },
     receipts: {
-        title: "Accusés de lecture",
         readByAgent: "Lu par l’agent",
         readBy: "Lu par {name}",
         more: plural({
@@ -665,7 +664,6 @@ export default translation<"fr", typeof en>()({
         }),
         read: "Lu",
         sent: "Envoyé",
-        serverOff: "Désactivé pour ce serveur",
     },
     references: {
         untitled: "Sans titre",
@@ -928,7 +926,6 @@ export default translation<"fr", typeof en>()({
         sharedBy: "Partagé par {name}",
         new: "Nouveau",
         remove: "Retirer de la barre latérale",
-        share: "Partager…",
         unpin: "Désépingler",
         pin: "Épingler",
         pinIcon: "Épingler en icône",

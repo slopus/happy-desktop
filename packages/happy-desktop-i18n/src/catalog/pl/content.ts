@@ -620,7 +620,6 @@ export default translation<"pl", typeof en>()({
         joinSpace: "Dołącz do Przestrzeni",
         join: "Dołącz",
         shareNamed: "Udostępnij: {title}",
-        shareEllipsis: "Udostępnij…",
         manageNamed: "Zarządzaj: {title}",
         spaceOptions: "Opcje Przestrzeni",
         unavailable: "Przestrzenie niedostępne",

@@ -30,10 +30,6 @@ export default translation<"fr", typeof en>()({
         subtasksHidden: "Masquer les sous-tâches",
         subtasksHiddenDescription:
             "Retirer les sous-tâches de la barre latérale, de ses dossiers et de Récents. Elles restent dans la liste de leur tâche, dans la recherche et dans les liens. Enregistré dans votre compte.",
-        privacy: "Confidentialité",
-        sendReceipts: "Envoyer des confirmations de lecture",
-        sendReceiptsDescription:
-            "Permettre aux autres de voir quand vous avez lu leurs messages. Si l’option est désactivée, personne ne voit ce que vous lisez\u00a0; vous voyez toujours qui a lu les vôtres. Enregistré dans votre compte.",
         keepAwake: "Empêcher la veille",
         keepComputerAwake: "Empêcher la mise en veille de l’ordinateur",
         keepComputerAwakeDescription:
@@ -244,8 +240,6 @@ export default translation<"fr", typeof en>()({
         lastChanged: "Dernière modification\u00a0: {date}.",
     },
     onboarding: {
-        dontKeep: "Ne pas conserver",
-        oneYear: "1 an",
         immediately: "Immédiatement",
         withDefault: "{label} (par défaut)",
         days: plural({ one: "{count} jour", many: "{count} de jours", other: "{count} jours" }),
@@ -254,11 +248,6 @@ export default translation<"fr", typeof en>()({
             one: "{count} minute",
             many: "{count} de minutes",
             other: "{count} minutes",
-        }),
-        members: plural({
-            one: "{count} membre",
-            many: "{count} de membres",
-            other: "{count} membres",
         }),
         off: "Désactivé",
         optional: "Facultatif",
@@ -275,15 +264,6 @@ export default translation<"fr", typeof en>()({
         archiveAfter: "Archiver les tâches quittées après",
         archiveAfterDescription:
             "Les tâches que tout le monde a quittées sont archivées après cette durée sans activité.",
-        receipts: "Confirmations de lecture",
-        receiptsDescription:
-            "Montrer quand les messages ont été lus, par l’agent ou par d’autres. Sinon, chaque message affiche une seule coche.",
-        keepReadTimes: "Conserver les heures de lecture",
-        keepReadTimesDescription:
-            "Durée de conservation de l’heure à laquelle un message a été lu. Les lectures plus anciennes comptent toujours\u00a0; seule leur heure disparaît.",
-        smallGroup: "Heures de lecture dans les conversations jusqu’à",
-        smallGroupDescription:
-            "Les conversations plus grandes montrent qui a lu un message, mais pas quand.",
     },
     analytics: {
         whatWeSend: "Ce que nous envoyons",

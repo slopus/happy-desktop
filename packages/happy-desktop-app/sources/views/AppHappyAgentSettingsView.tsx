@@ -915,13 +915,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         sidebarSettingsStore?.get ?? sidebarSettingsUnavailable,
         sidebarSettingsStore?.get ?? sidebarSettingsUnavailable,
     );
-    // Whether the reader shares their read receipts, where the server keeps them.
-    const receiptsSettingsStore = host?.session?.receiptsSettings?.();
-    const receiptsSettings = useSyncExternalStore(
-        receiptsSettingsStore?.subscribe ?? noSubscribe,
-        receiptsSettingsStore?.get ?? receiptsSettingsUnavailable,
-        receiptsSettingsStore?.get ?? receiptsSettingsUnavailable,
-    );
     const billingAvailable = payments.available || payments.subscriptions !== undefined;
     const paymentsAbsent = !paymentsStore || (!payments.loading && !billingAvailable);
     // A link to Administration on a server that reports no onboarding gate the
@@ -2631,12 +2624,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                               onSubtasksHiddenChange: sidebarSettingsStore.subtasksHiddenUpdate,
                           }
                         : {})}
-                    {...(receiptsSettingsStore && receiptsSettings.status === "ready"
-                        ? {
-                              sendReceipts: receiptsSettings.sendReceipts,
-                              onSendReceiptsChange: receiptsSettingsStore.sendReceiptsUpdate,
-                          }
-                        : {})}
                     {...(defaultMenus ? { defaultAccessMenus: defaultMenus } : {})}
                     onPermissionModeChange={(mode) => {
                         if (happyAgentOnline()) props.settings.defaultPermissionModeUpdate(mode);
@@ -3090,9 +3077,6 @@ const INSTRUCTIONS_UNAVAILABLE: HappyAgentInstructionsSnapshot = {
 const instructionsUnavailable = () => INSTRUCTIONS_UNAVAILABLE;
 const SIDEBAR_SETTINGS_UNAVAILABLE: HappyAgentSidebarSettingsSnapshot = { status: "unsupported" };
 const sidebarSettingsUnavailable = () => SIDEBAR_SETTINGS_UNAVAILABLE;
-const RECEIPTS_SETTINGS_UNAVAILABLE: import("happy-desktop-state").HappyAgentReceiptsSettingsSnapshot =
-    { status: "unsupported" };
-const receiptsSettingsUnavailable = () => RECEIPTS_SETTINGS_UNAVAILABLE;
 const SECURITY_POLICY_UNAVAILABLE: HappyAgentSecurityPolicySnapshot = INSTRUCTIONS_UNAVAILABLE;
 const securityPolicyUnavailable = () => SECURITY_POLICY_UNAVAILABLE;
 

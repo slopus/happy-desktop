@@ -600,13 +600,11 @@ export default source({
         broken: "{name} isn’t working. Open it to fix it.",
     },
     receipts: {
-        title: "Read receipts",
         readByAgent: "Read by agent",
         readBy: "Read by {name}",
         more: plural({ one: "+{count} more", other: "+{count} more" }),
         read: "Read",
         sent: "Sent",
-        serverOff: "Off for this server",
     },
     references: {
         untitled: "Untitled",
@@ -850,7 +848,6 @@ export default source({
         sharedBy: "Shared by {name}",
         new: "New",
         remove: "Remove from sidebar",
-        share: "Share…",
         unpin: "Unpin",
         pin: "Pin",
         pinIcon: "Pin as icon",

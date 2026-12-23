@@ -30,18 +30,6 @@ export interface HappyAgentTaskAutoArchiveRow {
     readonly saving: boolean;
 }
 
-/** The server's read receipts, as Administration shows them. */
-export interface HappyAgentReceiptsServerRow {
-    readonly enabled: boolean;
-    /** Days read times are kept; 0 keeps none. */
-    readonly readTimesDays: number;
-    /** A conversation with more members keeps no read times. */
-    readonly smallGroupMaxMembers: number;
-    /** Whether the reader may change them; otherwise they are shown disabled. */
-    readonly editable: boolean;
-    readonly saving: boolean;
-}
-
 export interface HappyAgentOnboardingSettingsProps {
     readonly loading: boolean;
     readonly error?: string;
@@ -54,67 +42,6 @@ export interface HappyAgentOnboardingSettingsProps {
         requirement: HappyAgentOnboardingRequirementChoice,
     ): void;
     onTaskAutoArchiveChange?(minutes: number): void;
-    /** Absent where the server has no read receipt settings. */
-    readonly receipts?: HappyAgentReceiptsServerRow;
-    onReceiptsEnabledChange?(enabled: boolean): void;
-    onReceiptsReadTimesDaysChange?(days: number): void;
-    onReceiptsSmallGroupChange?(members: number): void;
-}
-
-/** How long read times are kept; a value set some other way is listed beside them. */
-function readTimesPresets(): readonly { readonly days: number; readonly label: string }[] {
-    const words = t().settingsGeneral.onboarding;
-    return [
-        { days: 0, label: words.dontKeep },
-        { days: 7, label: words.days({ count: 7 }) },
-        { days: 30, label: words.withDefault({ label: words.days({ count: 30 }) }) },
-        { days: 90, label: words.days({ count: 90 }) },
-        { days: 365, label: words.oneYear },
-    ];
-}
-
-/** Up to how many members a conversation keeps read times. */
-function smallGroupPresets(): readonly { readonly members: number; readonly label: string }[] {
-    const words = t().settingsGeneral.onboarding;
-    return [
-        { members: 10, label: words.members({ count: 10 }) },
-        { members: 25, label: words.members({ count: 25 }) },
-        { members: 50, label: words.members({ count: 50 }) },
-        { members: 100, label: words.withDefault({ label: words.members({ count: 100 }) }) },
-        { members: 500, label: words.members({ count: 500 }) },
-        { members: 1000, label: words.members({ count: 1000 }) },
-    ];
-}
-
-function readTimesOptions(days: number) {
-    const presets = readTimesPresets();
-    const options = presets.map((preset) => ({
-        value: String(preset.days),
-        label: preset.label,
-    }));
-    return presets.some((preset) => preset.days === days)
-        ? options
-        : [
-              ...options,
-              { value: String(days), label: t().settingsGeneral.onboarding.days({ count: days }) },
-          ];
-}
-
-function smallGroupOptions(members: number) {
-    const presets = smallGroupPresets();
-    const options = presets.map((preset) => ({
-        value: String(preset.members),
-        label: preset.label,
-    }));
-    return presets.some((preset) => preset.members === members)
-        ? options
-        : [
-              ...options,
-              {
-                  value: String(members),
-                  label: t().settingsGeneral.onboarding.members({ count: members }),
-              },
-          ];
 }
 
 function choiceLabels(): Readonly<Record<HappyAgentOnboardingRequirementChoice, string>> {
@@ -276,70 +203,6 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                         description={words.archiveAfterDescription}
                         htmlFor="happy-agent-settings-task-auto-archive"
                         label={words.archiveAfter}
-                    />
-                </HappyAgentSettingsSection>
-            ) : null}
-            {props.receipts ? (
-                <HappyAgentSettingsSection title={words.receipts}>
-                    <FormRow
-                        control={
-                            <Box className="happy-agent-settings__pending">
-                                {props.receipts.saving ? <Spinner size={14} /> : null}
-                                <Switch
-                                    aria-label={words.receipts}
-                                    checked={props.receipts.enabled}
-                                    disabled={!props.receipts.editable}
-                                    id="happy-agent-settings-receipts-enabled"
-                                    onChange={(enabled) => props.onReceiptsEnabledChange?.(enabled)}
-                                    size="small"
-                                />
-                            </Box>
-                        }
-                        description={words.receiptsDescription}
-                        htmlFor="happy-agent-settings-receipts-enabled"
-                        label={words.receipts}
-                    />
-                    <FormRow
-                        control={
-                            <Box width={220}>
-                                <Select
-                                    aria-label={words.keepReadTimes}
-                                    disabled={!props.receipts.editable || !props.receipts.enabled}
-                                    fullWidth
-                                    id="happy-agent-settings-receipts-read-times"
-                                    onValueChange={(value) =>
-                                        props.onReceiptsReadTimesDaysChange?.(Number(value))
-                                    }
-                                    options={readTimesOptions(props.receipts.readTimesDays)}
-                                    size="small"
-                                    value={String(props.receipts.readTimesDays)}
-                                />
-                            </Box>
-                        }
-                        description={words.keepReadTimesDescription}
-                        htmlFor="happy-agent-settings-receipts-read-times"
-                        label={words.keepReadTimes}
-                    />
-                    <FormRow
-                        control={
-                            <Box width={220}>
-                                <Select
-                                    aria-label={words.smallGroup}
-                                    disabled={!props.receipts.editable || !props.receipts.enabled}
-                                    fullWidth
-                                    id="happy-agent-settings-receipts-small-group"
-                                    onValueChange={(value) =>
-                                        props.onReceiptsSmallGroupChange?.(Number(value))
-                                    }
-                                    options={smallGroupOptions(props.receipts.smallGroupMaxMembers)}
-                                    size="small"
-                                    value={String(props.receipts.smallGroupMaxMembers)}
-                                />
-                            </Box>
-                        }
-                        description={words.smallGroupDescription}
-                        htmlFor="happy-agent-settings-receipts-small-group"
-                        label={words.smallGroup}
                     />
                 </HappyAgentSettingsSection>
             ) : null}

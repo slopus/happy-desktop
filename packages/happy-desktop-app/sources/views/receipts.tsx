@@ -5,23 +5,20 @@ import type {
     HappyReceiptsSnapshot,
     HappyReceiptsStore,
 } from "happy-desktop-state";
-import { MenuButton, type ConversationReceipts } from "happy-desktop-ui";
+import type { ConversationReceipts } from "happy-desktop-ui";
 
 /*
  * Read receipts (docs/sidebar-folders-mentions-presence.md, 5): ticks after
- * the time of the reader's own messages, who read one on hovering them, and
- * the conversation's own switch in its header.
+ * the time of the reader's own messages, and who read one on hovering them.
  */
 
 /** At most this many readers are named on a hover; the rest are counted. */
 const READERS_NAMED = 8;
-const RECEIPTS_MENU_TOGGLE = "receipts-toggle";
 
 const RECEIPTS_NONE: HappyReceiptsSnapshot = {
     policy: undefined,
     messages: new Map(),
     reads: undefined,
-    saving: false,
 };
 const receiptsNone = () => RECEIPTS_NONE;
 const SUBSCRIBE_NONE = () => () => undefined;
@@ -99,50 +96,5 @@ export function useReceipts(store: HappyReceiptsStore | undefined): HappyReceipt
         store?.subscribe ?? SUBSCRIBE_NONE,
         store?.get ?? receiptsNone,
         store?.get ?? receiptsNone,
-    );
-}
-
-/**
- * The conversation's "Read receipts" switch in its header, for someone who may
- * change it; nothing for anyone else. Off for the whole server, it says so and
- * cannot be turned on here.
- */
-export function ReceiptsSlot(props: { readonly store: HappyReceiptsStore }) {
-    const { store } = props;
-    const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
-    const policy = snapshot.policy;
-    if (policy === undefined || !policy.canChange) return null;
-    const serverOff = policy.conversation && !policy.enabled;
-    return (
-        <MenuButton
-            align="end"
-            icon="eye"
-            items={[
-                {
-                    kind: "item",
-                    id: RECEIPTS_MENU_TOGGLE,
-                    label: t().app.receipts.title,
-                    toggle: true,
-                    checked: policy.conversation,
-                    disabled: snapshot.saving || serverOff,
-                    ...(snapshot.failure
-                        ? { detail: t().common.state.notSaved }
-                        : serverOff
-                          ? { detail: t().app.receipts.serverOff }
-                          : {}),
-                },
-            ]}
-            label={t().app.receipts.title}
-            onOpenChange={(open) => {
-                if (!open) store.failureDismiss();
-            }}
-            onSelect={(id) => {
-                if (id === RECEIPTS_MENU_TOGGLE)
-                    store.conversationEnabledUpdate(!policy.conversation);
-            }}
-            overlay
-            size="small"
-            variant="ghost"
-        />
     );
 }

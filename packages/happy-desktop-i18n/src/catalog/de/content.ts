@@ -562,7 +562,6 @@ export default translation<"de", typeof en>()({
         joinSpace: "Space beitreten",
         join: "Beitreten",
         shareNamed: "{title} teilen",
-        shareEllipsis: "Teilen…",
         manageNamed: "{title} verwalten",
         spaceOptions: "Space-Optionen",
         unavailable: "Spaces nicht verfügbar",

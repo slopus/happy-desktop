@@ -30,10 +30,6 @@ export default translation<"pl", typeof en>()({
         subtasksHidden: "Ukryj podzadania",
         subtasksHiddenDescription:
             "Pomijaj podzadania na pasku bocznym, w jego folderach i w sekcji Ostatnie. Pozostają na liście swojego zadania, w wyszukiwaniu i w linkach. Zapisywane na koncie.",
-        privacy: "Prywatność",
-        sendReceipts: "Wysyłaj potwierdzenia odczytu",
-        sendReceiptsDescription:
-            "Inni widzą, kiedy ich wiadomości zostały przeczytane. Po wyłączeniu nikt nie widzi, co jest czytane na tym koncie, a potwierdzenia odczytu własnych wiadomości nadal są widoczne. Zapisywane na koncie.",
         keepAwake: "Bez usypiania",
         keepComputerAwake: "Nie usypiaj komputera",
         keepComputerAwakeDescription:
@@ -239,8 +235,6 @@ export default translation<"pl", typeof en>()({
         lastChanged: "Ostatnia zmiana: {date}.",
     },
     onboarding: {
-        dontKeep: "Nie przechowuj",
-        oneYear: "1 rok",
         immediately: "Natychmiast",
         withDefault: "{label} (domyślnie)",
         days: plural({
@@ -261,12 +255,6 @@ export default translation<"pl", typeof en>()({
             many: "{count} minut",
             other: "{count} minuty",
         }),
-        members: plural({
-            one: "{count} osoba",
-            few: "{count} osoby",
-            many: "{count} osób",
-            other: "{count} osoby",
-        }),
         off: "Wył.",
         optional: "Opcjonalne",
         required: "Wymagane",
@@ -282,15 +270,6 @@ export default translation<"pl", typeof en>()({
         archiveAfter: "Archiwizuj opuszczone zadania po",
         archiveAfterDescription:
             "Zadania opuszczone przez wszystkich są archiwizowane po takim czasie bez aktywności.",
-        receipts: "Potwierdzenia odczytu",
-        receiptsDescription:
-            "Pokazuj, kiedy wiadomości zostały przeczytane przez agenta lub inne osoby. Po wyłączeniu każda wiadomość ma jeden znacznik.",
-        keepReadTimes: "Przechowuj czas odczytu",
-        keepReadTimesDescription:
-            "Jak długo przechowywany jest czas przeczytania wiadomości. Starsze odczyty nadal się liczą; znika tylko ich czas.",
-        smallGroup: "Czas odczytu w rozmowach do",
-        smallGroupDescription:
-            "W większych rozmowach widać, kto przeczytał wiadomość, ale nie kiedy.",
     },
     analytics: {
         whatWeSend: "Co wysyłamy",

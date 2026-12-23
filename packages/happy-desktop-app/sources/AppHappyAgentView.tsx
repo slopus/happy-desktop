@@ -642,7 +642,7 @@ import {
 } from "./views/HappyAgentToolMediaPreview";
 import { BlueprintView } from "./views/BlueprintView";
 import { ChannelPinnedMessagesSlot, PinnedMessagesSlot } from "./views/PinnedMessagesSlot";
-import { conversationReceiptsOf, ReceiptsSlot, useReceipts } from "./views/receipts";
+import { conversationReceiptsOf, useReceipts } from "./views/receipts";
 import { typingSentence } from "./views/typingSentence";
 import {
     HappyAgentSpacesSurface,
@@ -1323,8 +1323,6 @@ export interface AppHappyAgentSession {
     readonly pictureCrop?: () =>
         | import("happy-desktop-state").HappyAgentPictureCropStore
         | undefined;
-    /** Whether the reader shares their read receipts, kept with their account. */
-    readonly receiptsSettings?: () => import("happy-desktop-state").HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages, on a server that keeps them. */
     readonly messagePins?: (
         conversation: import("happy-desktop-state").HappyMessagePinsConversation,
@@ -7815,15 +7813,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             const channelViewers = active?.session?.viewers;
             const channelReceipts = active?.session?.receipts?.({ kind: "channel", channelId: id });
             const channelTyping = active?.session?.typing?.({ kind: "channel", channelId: id });
+            // Every channel's and direct message's header offers Share, left of who is here.
+            const channelShare = sharesStore ? (
+                <ShareButton onClick={() => channelShareOpen(id)} />
+            ) : null;
             const frame = (content: ReactNode) => (
                 <HappyMessagingPane
-                    {...((channelViewers || channelReceipts) && store
+                    {...((channelViewers || channelShare) && store
                         ? {
                               viewers: (
                                   <>
-                                      {channelReceipts ? (
-                                          <ReceiptsSlot store={channelReceipts} />
-                                      ) : null}
+                                      {channelShare}
                                       {channelViewers ? (
                                           <HappyAgentViewersSlot
                                               compact
@@ -15565,10 +15565,34 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // way back, still being archived, or archived for good.
     const archiveStatus = workspace.archiveStatus;
     const taskPinsStore = chatPinsStore;
-    const taskReceiptsStore =
-        props.chatId === undefined
-            ? undefined
-            : props.workspace.receipts(props.chatId as HappyAgentSessionId);
+    /**
+     * Share for the chat the header stands over, by one rule for every kind:
+     * a task's or subtask's own agent, else the bot's, Chief of Staff's,
+     * automaton's or session's chat, wherever its agent has a link. A task
+     * with nothing said in it yet waits for its first message.
+     */
+    const chatShareAgentId = taskOwnAgentId ?? props.chatId;
+    const chatShareTitle =
+        taskOwnAgentId !== undefined
+            ? (layoutTask?.conversation.title ?? "")
+            : (groupTabs.find((tab) => tab.id === props.chatId)?.label ?? "");
+    const chatShare =
+        props.shares !== undefined &&
+        chatShareAgentId !== undefined &&
+        mainConversationShown &&
+        !taskChatEmpty &&
+        (taskOwnAgentId !== undefined || tabAgentLink(chatShareAgentId) !== undefined) ? (
+            <ShareButton
+                onClick={() =>
+                    props.shares?.shareOpen({
+                        kind: "agent",
+                        title: chatShareTitle,
+                        url: `happy://agents/${chatShareAgentId}`,
+                        as: tabAgentNoun(chatShareAgentId),
+                    })
+                }
+            />
+        ) : null;
     const taskHeaderPeople = (
         <>
             {previewStore !== undefined && taskPanes !== undefined ? (
@@ -15586,9 +15610,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     variant={archiveStatus === "archived" ? "neutral" : "warning"}
                 />
             ) : null}
-            {taskReceiptsStore !== undefined && mainConversationShown ? (
-                <ReceiptsSlot store={taskReceiptsStore} />
-            ) : null}
+            {chatShare}
             {props.chatId !== undefined && mainConversationShown ? (
                 <HappyAgentViewersSlot
                     compact
@@ -15616,19 +15638,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
                     label={t().app.menu.copyLinkTo({ noun: taskShareNoun ?? "task" })}
                     text={taskShareLink}
-                />
-            ) : null}
-            {props.shares !== undefined && taskOwnAgentId !== undefined && !taskChatEmpty ? (
-                <ShareButton
-                    onClick={() => {
-                        if (props.shares)
-                            props.shares.shareOpen({
-                                kind: "agent",
-                                title: layoutTask?.conversation.title ?? "",
-                                url: `happy://agents/${taskOwnAgentId}`,
-                                ...(taskShareNoun === undefined ? {} : { as: taskShareNoun }),
-                            });
-                    }}
                 />
             ) : null}
             {openTaskAudience}
@@ -16043,9 +16052,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         props.chatId !== undefined &&
                                         mainConversationShown ? (
                                             <>
-                                                {taskReceiptsStore !== undefined ? (
-                                                    <ReceiptsSlot store={taskReceiptsStore} />
-                                                ) : null}
+                                                {chatShare}
                                                 <HappyAgentViewersSlot
                                                     target={{
                                                         type: "agent",

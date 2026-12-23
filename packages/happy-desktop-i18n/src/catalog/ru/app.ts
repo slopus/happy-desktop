@@ -670,7 +670,6 @@ export default translation<"ru", typeof en>()({
         broken: "«{name}» не работает. Откройте, чтобы исправить.",
     },
     receipts: {
-        title: "Отметки о прочтении",
         readByAgent: "Прочитано агентом",
         readBy: "Прочитано: {name}",
         more: plural({
@@ -681,7 +680,6 @@ export default translation<"ru", typeof en>()({
         }),
         read: "Прочитано",
         sent: "Отправлено",
-        serverOff: "Выключено для этого сервера",
     },
     references: {
         untitled: "Без названия",
@@ -950,7 +948,6 @@ export default translation<"ru", typeof en>()({
         sharedBy: "Делится: {name}",
         new: "Создать",
         remove: "Убрать из бокового меню",
-        share: "Поделиться…",
         unpin: "Открепить",
         pin: "Закрепить",
         pinIcon: "Закрепить как значок",

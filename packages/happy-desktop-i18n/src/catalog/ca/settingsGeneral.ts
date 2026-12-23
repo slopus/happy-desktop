@@ -30,10 +30,6 @@ export default translation<"ca", typeof en>()({
         subtasksHidden: "Amaga les subtasques",
         subtasksHiddenDescription:
             "No mostris les subtasques a la barra lateral, a les seves carpetes ni a Recents. Es mantenen a la llista de la seva tasca, a la cerca i als enllaços. Es desa al teu compte.",
-        privacy: "Privadesa",
-        sendReceipts: "Envia confirmacions de lectura",
-        sendReceiptsDescription:
-            "Permet que els altres vegin quan has llegit els seus missatges. Si està desactivat, ningú no veu què llegeixes; tu continues veient qui ha llegit els teus. Es desa al teu compte.",
         keepAwake: "Sense repòs",
         keepComputerAwake: "Evita que l'ordinador entri en repòs",
         keepComputerAwakeDescription:
@@ -242,8 +238,6 @@ export default translation<"ca", typeof en>()({
         lastChanged: "Últim canvi: {date}.",
     },
     onboarding: {
-        dontKeep: "No conservis",
-        oneYear: "1 any",
         immediately: "Immediatament",
         withDefault: "{label} (per defecte)",
         days: plural({
@@ -261,11 +255,6 @@ export default translation<"ca", typeof en>()({
             many: "{count} de minuts",
             other: "{count} minuts",
         }),
-        members: plural({
-            one: "{count} membre",
-            many: "{count} de membres",
-            other: "{count} membres",
-        }),
         off: "Desactivat",
         optional: "Opcional",
         required: "Obligatori",
@@ -281,15 +270,6 @@ export default translation<"ca", typeof en>()({
         archiveAfter: "Arxiva les tasques abandonades al cap de",
         archiveAfterDescription:
             "Les tasques que tothom ha abandonat s'arxiven després d'aquest temps sense activitat.",
-        receipts: "Confirmacions de lectura",
-        receiptsDescription:
-            "Mostra quan s'han llegit els missatges, per part de l'agent o d'altres. Si està desactivat, cada missatge mostra una sola marca.",
-        keepReadTimes: "Conserva l'hora de lectura",
-        keepReadTimesDescription:
-            "Quant de temps es conserva l'hora en què algú va llegir un missatge. Les lectures més antigues continuen comptant; només se'n perd l'hora.",
-        smallGroup: "Hora de lectura en converses de fins a",
-        smallGroupDescription:
-            "Les converses més grans mostren qui ha llegit un missatge, però no quan.",
     },
     analytics: {
         whatWeSend: "Què enviem",

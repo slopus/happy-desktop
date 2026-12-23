@@ -608,7 +608,6 @@ export default translation<"fr", typeof en>()({
         joinSpace: "Rejoindre l’Espace",
         join: "Rejoindre",
         shareNamed: "Partager {title}",
-        shareEllipsis: "Partager…",
         manageNamed: "Gérer {title}",
         spaceOptions: "Options de l’Espace",
         unavailable: "Espaces indisponibles",

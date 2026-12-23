@@ -600,7 +600,6 @@ export default translation<"it", typeof en>()({
         joinSpace: "Unisciti allo Spazio",
         join: "Unisciti",
         shareNamed: "Condividi {title}",
-        shareEllipsis: "Condividi…",
         manageNamed: "Gestisci {title}",
         spaceOptions: "Opzioni dello Spazio",
         unavailable: "Spazi non disponibili",

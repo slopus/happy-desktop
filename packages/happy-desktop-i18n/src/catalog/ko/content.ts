@@ -546,7 +546,6 @@ export default translation<"ko", typeof en>()({
         joinSpace: "스페이스 참여",
         join: "참여",
         shareNamed: "{title} 공유",
-        shareEllipsis: "공유…",
         manageNamed: "{title} 관리",
         spaceOptions: "스페이스 옵션",
         unavailable: "스페이스를 사용할 수 없음",

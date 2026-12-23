@@ -615,7 +615,6 @@ export default translation<"ru", typeof en>()({
         joinSpace: "Вступить в Space",
         join: "Вступить",
         shareNamed: "Поделиться: {title}",
-        shareEllipsis: "Поделиться…",
         manageNamed: "Управление: {title}",
         spaceOptions: "Параметры Space",
         unavailable: "Space недоступны",

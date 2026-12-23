@@ -604,7 +604,6 @@ export default translation<"ca", typeof en>()({
         joinSpace: "Uneix-te a l'Espai",
         join: "Uneix-te",
         shareNamed: "Comparteix {title}",
-        shareEllipsis: "Comparteix…",
         manageNamed: "Gestiona {title}",
         spaceOptions: "Opcions de l'Espai",
         unavailable: "Espais no disponibles",

@@ -40,29 +40,6 @@ export interface HappyAgentTaskAutoArchiveSetting {
     readonly saving: boolean;
 }
 
-/**
- * The server's read receipts, as Settings › Administration shows them
- * (docs/sidebar-folders-mentions-presence.md, 5.4).
- */
-export interface HappyAgentReceiptsServerSetting {
-    /** Off, no conversation on the server has receipts. */
-    readonly enabled: boolean;
-    /** How many days read times are kept; 0 keeps none. */
-    readonly readTimesDays: number;
-    /** A conversation with more members keeps no read times. */
-    readonly smallGroupMaxMembers: number;
-    /** Always true: only the server's owner is shown them, and only an owner changes them. */
-    readonly editable: boolean;
-    /** A change the server has not answered yet. */
-    readonly saving: boolean;
-}
-
-/** The longest `receipts.readTimesDays` the server takes. */
-export const HAPPY_AGENT_RECEIPTS_READ_TIMES_DAYS_MAX = 365;
-/** The bounds of `receipts.smallGroupMaxMembers`. */
-export const HAPPY_AGENT_RECEIPTS_SMALL_GROUP_MIN = 2;
-export const HAPPY_AGENT_RECEIPTS_SMALL_GROUP_MAX = 100_000;
-
 /** The longest `tasks.autoArchiveMinutes` the server takes: a year. */
 export const HAPPY_AGENT_TASK_AUTO_ARCHIVE_MINUTES_MAX = 525_600;
 
@@ -79,8 +56,6 @@ export interface HappyAgentOnboardingSettingsSnapshot {
     readonly gates: readonly HappyAgentOnboardingGateSetting[];
     /** Absent where the server reports no `tasks.autoArchiveMinutes`, as an older one. */
     readonly taskAutoArchive?: HappyAgentTaskAutoArchiveSetting;
-    /** Absent where the server reports no read receipt settings, as an older one. */
-    readonly receipts?: HappyAgentReceiptsServerSetting;
     readonly error?: UserError;
     /** Why the last change was not saved; it was put back. */
     readonly saveError?: UserError;
@@ -98,19 +73,10 @@ export interface HappyAgentOnboardingSettingsStore {
     gateRequirementUpdate(gateId: string, requirement: HappyAgentOnboardingRequirement): void;
     /** Sets the task auto-archive delay, in whole minutes, where the reader may. */
     taskAutoArchiveMinutesUpdate(minutes: number): void;
-    /** Turns read receipts on or off for the whole server, where the reader may. */
-    receiptsEnabledUpdate(enabled: boolean): void;
-    /** Sets how many days read times are kept, 0 for none. */
-    receiptsReadTimesDaysUpdate(days: number): void;
-    /** Sets the most members a conversation may have and still keep read times. */
-    receiptsSmallGroupMaxMembersUpdate(members: number): void;
     [Symbol.dispose](): void;
 }
 
 const GATE_PREFIX = "onboarding.gates.";
-const RECEIPTS_ENABLED = "receipts.enabled";
-const RECEIPTS_READ_TIMES_DAYS = "receipts.readTimesDays";
-const RECEIPTS_SMALL_GROUP = "receipts.smallGroupMaxMembers";
 const CONFIG_MANAGE = "config.manage";
 
 const EMPTY: HappyAgentOnboardingSettingsSnapshot = {
@@ -157,7 +123,6 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
         const config = recordOf(recordOf(answer)?.config);
         const granted = recordOf(permissions)?.granted;
         const manage = Array.isArray(granted) && granted.includes(CONFIG_MANAGE);
-        const owner = recordOf(permissions)?.owner === true;
         const archiveMinutes = recordOf(config?.tasks)?.autoArchiveMinutes;
         const taskAutoArchive: HappyAgentTaskAutoArchiveSetting | undefined =
             typeof archiveMinutes === "number" && Number.isInteger(archiveMinutes)
@@ -188,46 +153,15 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
                 saving: pending.has(key),
             });
         }
-        // The server states its receipt settings where it has them; each
-        // left unset reads as its default. Only its owner changes them, even
-        // over `config.manage`, so nobody else is shown them.
-        const receiptsKnown = [
-            RECEIPTS_ENABLED,
-            RECEIPTS_READ_TIMES_DAYS,
-            RECEIPTS_SMALL_GROUP,
-        ].some((key) => key in layers || key in settings || key in operator || pending.has(key));
-        const enabled = valueOf(RECEIPTS_ENABLED);
-        const days = valueOf(RECEIPTS_READ_TIMES_DAYS);
-        const members = valueOf(RECEIPTS_SMALL_GROUP);
-        const receipts: HappyAgentReceiptsServerSetting | undefined =
-            receiptsKnown && owner
-                ? {
-                      enabled: enabled !== false,
-                      readTimesDays: typeof days === "number" ? days : 30,
-                      smallGroupMaxMembers: typeof members === "number" ? members : 100,
-                      editable: true,
-                      saving:
-                          pending.has(RECEIPTS_ENABLED) ||
-                          pending.has(RECEIPTS_READ_TIMES_DAYS) ||
-                          pending.has(RECEIPTS_SMALL_GROUP),
-                  }
-                : undefined;
         const current = store.getState();
-        const {
-            error: _cleared,
-            taskAutoArchive: _replaced,
-            receipts: _receiptsReplaced,
-            ...rest
-        } = current;
+        const { error: _cleared, taskAutoArchive: _replaced, ...rest } = current;
         store.setState(
             {
                 ...rest,
                 loading: false,
-                available:
-                    gates.length > 0 || taskAutoArchive !== undefined || receipts !== undefined,
+                available: gates.length > 0 || taskAutoArchive !== undefined,
                 gates: referencesPreserve(current.gates, gates),
                 ...(taskAutoArchive ? { taskAutoArchive } : {}),
-                ...(receipts ? { receipts } : {}),
             },
             true,
         );
@@ -347,39 +281,6 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
             });
             set({ taskAutoArchive: { ...setting, minutes, saving: true } });
         },
-        receiptsEnabledUpdate(enabled) {
-            const setting = store.getState().receipts;
-            if (disposed || !setting?.editable || setting.enabled === enabled) return;
-            save(RECEIPTS_ENABLED, enabled, () =>
-                set({ receipts: { ...setting, enabled, saving: true } }),
-            );
-        },
-        receiptsReadTimesDaysUpdate(days) {
-            const setting = store.getState().receipts;
-            if (disposed || !setting?.editable || setting.readTimesDays === days) return;
-            if (
-                !Number.isInteger(days) ||
-                days < 0 ||
-                days > HAPPY_AGENT_RECEIPTS_READ_TIMES_DAYS_MAX
-            )
-                return;
-            save(RECEIPTS_READ_TIMES_DAYS, days, () =>
-                set({ receipts: { ...setting, readTimesDays: days, saving: true } }),
-            );
-        },
-        receiptsSmallGroupMaxMembersUpdate(members) {
-            const setting = store.getState().receipts;
-            if (disposed || !setting?.editable || setting.smallGroupMaxMembers === members) return;
-            if (
-                !Number.isInteger(members) ||
-                members < HAPPY_AGENT_RECEIPTS_SMALL_GROUP_MIN ||
-                members > HAPPY_AGENT_RECEIPTS_SMALL_GROUP_MAX
-            )
-                return;
-            save(RECEIPTS_SMALL_GROUP, members, () =>
-                set({ receipts: { ...setting, smallGroupMaxMembers: members, saving: true } }),
-            );
-        },
         [Symbol.dispose]() {
             disposed = true;
             follow?.abort();
@@ -397,8 +298,5 @@ export const happyAgentOnboardingSettingsStoreNoop: HappyAgentOnboardingSettings
     subscribe: () => () => undefined,
     gateRequirementUpdate: () => undefined,
     taskAutoArchiveMinutesUpdate: () => undefined,
-    receiptsEnabledUpdate: () => undefined,
-    receiptsReadTimesDaysUpdate: () => undefined,
-    receiptsSmallGroupMaxMembersUpdate: () => undefined,
     [Symbol.dispose]: () => undefined,
 };

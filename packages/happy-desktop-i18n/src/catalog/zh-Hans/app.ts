@@ -592,13 +592,11 @@ export default translation<"zh-Hans", typeof en>()({
         broken: "“{name}”无法正常工作。打开它进行修复。",
     },
     receipts: {
-        title: "已读回执",
         readByAgent: "智能体已读",
         readBy: "{name} 已读",
         more: plural({ other: "另外 +{count}" }),
         read: "已读",
         sent: "已发送",
-        serverOff: "此服务器已关闭",
     },
     references: {
         untitled: "未命名",
@@ -836,7 +834,6 @@ export default translation<"zh-Hans", typeof en>()({
         sharedBy: "共享者：{name}",
         new: "新建",
         remove: "从边栏中移除",
-        share: "共享…",
         unpin: "取消固定",
         pin: "固定",
         pinIcon: "固定为图标",

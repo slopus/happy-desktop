@@ -609,13 +609,11 @@ export default translation<"ja", typeof en>()({
         broken: "「{name}」が動作していません。開いて修正してください。",
     },
     receipts: {
-        title: "既読通知",
         readByAgent: "エージェントが既読",
         readBy: "{name} が既読",
         more: plural({ other: "ほか +{count}" }),
         read: "既読",
         sent: "送信済み",
-        serverOff: "このサーバーではオフ",
     },
     references: {
         untitled: "無題",
@@ -859,7 +857,6 @@ export default translation<"ja", typeof en>()({
         sharedBy: "共有者：{name}",
         new: "新規",
         remove: "サイドバーから削除",
-        share: "共有…",
         unpin: "ピン留めを解除",
         pin: "ピン留め",
         pinIcon: "アイコンとしてピン留め",

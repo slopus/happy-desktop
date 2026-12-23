@@ -36,6 +36,7 @@ import { ShareButton, shareMenuItem } from "../../src/shareMenu";
 import { ShareOpenContext } from "../../src/ShareOpenContext";
 import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
+import { ViewerStack } from "../../src/ViewerStack";
 import { HappyAgentArtifactsPage } from "../../src/pages/artifacts/HappyAgentArtifactsPage";
 import { HappyAgentArtifactViewer } from "../../src/pages/artifacts/HappyAgentArtifactViewer";
 import { HappyMessagingChannelPage } from "../../src/pages/messaging/HappyMessagingChannelPage";
@@ -221,7 +222,7 @@ const item = (id: string, label: string, icon?: MenuItem extends never ? never :
     ({ kind: "item", id, label, ...(icon ? { icon } : {}) }) as MenuItem;
 const windowOpen = item("window", t().app.menu.openInNewWindow, "open-external");
 
-/** Each row's menu, as the app gives it: its window, Share…, then its own items. */
+/** Each row's menu, as the app gives it: its window, Share, then its own items. */
 function rowMenu(row: SidebarItem): MenuItem[] {
     const words = t().app.menu;
     const messaging = t().app.messaging;
@@ -508,6 +509,7 @@ const channelHandlers = {
 function Channel(props: {
     channel: HappyMessagingChannelSnapshot;
     previews?: LinkPreviewsSnapshot;
+    header?: ReactNode;
 }) {
     const dm = props.channel.channel?.kind === "dm";
     return (
@@ -517,6 +519,7 @@ function Channel(props: {
             size="medium"
             tabSizing="content"
             tabs={[{ id: "channel", closable: false, label: dm ? "Ann Lee" : "#general" }]}
+            trailing={props.header}
         >
             <HappyMessagingChannelPage
                 {...channelHandlers}
@@ -653,6 +656,27 @@ function Agent(props: {
         </TabbedPane>
     );
 }
+
+/** Every chat header: Share, then who else is here. */
+const chatHeader = (
+    <>
+        <ShareButton onClick={noop} />
+        <ViewerStack
+            compact
+            now={TIME}
+            viewers={[
+                {
+                    id: ID.ann,
+                    name: "Ann Lee",
+                    imageUrl: ANN_PHOTO,
+                    tier: "here",
+                    lastSeenAt: TIME,
+                },
+                { id: ID.ben, name: "Ben Ortiz", tier: "recent", lastSeenAt: TIME - 600_000 },
+            ]}
+        />
+    </>
+);
 
 /** A header's Share control: a small menu of Copy link and Send to…. */
 const shareButton = <ShareButton onClick={noop} />;
@@ -1305,7 +1329,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "50-modal-bot",
-        detail: "Share… from a bot's row: the same dialog and the same chats",
+        detail: "Share from a bot's row: the same dialog and the same chats",
         render: () => (
             <>
                 <Window active={ROW.bot}>
@@ -1333,6 +1357,38 @@ const SCREENS: readonly Screen[] = [
                 {taskWindow(ROW.task)}
                 <Sheet query="ann" sections={FOUND} />
             </>
+        ),
+    },
+    {
+        name: "60-header-task",
+        detail: "A task's header: Share, then who is here",
+        render: () => taskWindow(ROW.task, { header: chatHeader }),
+    },
+    {
+        name: "61-header-channel",
+        detail: "A channel's header",
+        render: () => (
+            <Window active={ROW.general}>
+                <Channel channel={snapshotOf(ID.general, GENERAL)} header={chatHeader} />
+            </Window>
+        ),
+    },
+    {
+        name: "62-header-dm",
+        detail: "A direct message's header",
+        render: () => (
+            <Window active={ROW.dm}>
+                <Channel channel={snapshotOf(ID.dm, DM)} header={chatHeader} />
+            </Window>
+        ),
+    },
+    {
+        name: "63-header-bot",
+        detail: "A bot's header, with Share as every chat has it",
+        render: () => (
+            <Window active={ROW.bot}>
+                <Agent entries={BOT_CHAT} header={chatHeader} title="Release Bot" />
+            </Window>
         ),
     },
     {

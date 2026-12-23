@@ -665,7 +665,6 @@ export default translation<"pl", typeof en>()({
         broken: "„{name}” nie działa. Otwórz, aby naprawić.",
     },
     receipts: {
-        title: "Potwierdzenia odczytu",
         readByAgent: "Przeczytane przez agenta",
         readBy: "Przeczytane przez: {name}",
         more: plural({
@@ -676,7 +675,6 @@ export default translation<"pl", typeof en>()({
         }),
         read: "Przeczytane",
         sent: "Wysłane",
-        serverOff: "Wyłączone na tym serwerze",
     },
     references: {
         untitled: "Bez nazwy",
@@ -944,7 +942,6 @@ export default translation<"pl", typeof en>()({
         sharedBy: "Udostępnia: {name}",
         new: "Nowe",
         remove: "Usuń z paska bocznego",
-        share: "Udostępnij…",
         unpin: "Odepnij",
         pin: "Przypnij",
         pinIcon: "Przypnij jako ikonę",

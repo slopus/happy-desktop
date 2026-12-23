@@ -359,7 +359,7 @@ export function sidebarLayoutMenuItems(
     layout: HappyAgentSidebarLayoutSnapshot,
     entries: SidebarLayoutEntries,
     key: HappyAgentSidebarItemKey,
-    /** Whether the reader may share what the row stands for, which offers Share… first. */
+    /** Whether the reader may share what the row stands for, which offers Share first. */
     shareable = false,
     /** Opens the row's chat in a window of its own; a split's half has it among the split's items. */
     windowOpen?: MenuItem,

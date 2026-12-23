@@ -600,13 +600,11 @@ export default translation<"ko", typeof en>()({
         broken: "{name}이(가) 작동하지 않아요. 열어서 해결하세요.",
     },
     receipts: {
-        title: "읽음 확인",
         readByAgent: "에이전트가 읽음",
         readBy: "{name}님이 읽음",
         more: plural({ other: "+{count}명" }),
         read: "읽음",
         sent: "보냄",
-        serverOff: "이 서버에서 꺼짐",
     },
     references: {
         untitled: "제목 없음",
@@ -848,7 +846,6 @@ export default translation<"ko", typeof en>()({
         sharedBy: "{name}님이 공유함",
         new: "새로 만들기",
         remove: "사이드바에서 제거",
-        share: "공유…",
         unpin: "고정 해제",
         pin: "고정",
         pinIcon: "아이콘으로 고정",

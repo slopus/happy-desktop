@@ -26,10 +26,6 @@ export default translation<"zh-Hant", typeof en>()({
         subtasksHidden: "隱藏子任務",
         subtasksHiddenDescription:
             "不在側邊欄、其資料夾和「最近」中顯示子任務。它們仍會出現在所屬任務的列表、搜尋和連結中。儲存至你的帳號。",
-        privacy: "隱私",
-        sendReceipts: "傳送已讀回條",
-        sendReceiptsDescription:
-            "讓他人知道你何時讀了他們的訊息。關閉後，沒人看得到你讀了什麼；你仍看得到誰讀了你的訊息。儲存至你的帳號。",
         keepAwake: "保持喚醒",
         keepComputerAwake: "保持電腦喚醒",
         keepComputerAwakeDescription: "只計算此電腦上的代理程式。顯示器仍可進入睡眠。",
@@ -218,14 +214,11 @@ export default translation<"zh-Hant", typeof en>()({
         lastChanged: "上次變更於 {date}。",
     },
     onboarding: {
-        dontKeep: "不保留",
-        oneYear: "1 年",
         immediately: "立即",
         withDefault: "{label}（預設）",
         days: plural({ other: "{count} 天" }),
         hours: plural({ other: "{count} 小時" }),
         minutes: plural({ other: "{count} 分鐘" }),
-        members: plural({ other: "{count} 位成員" }),
         off: "關",
         optional: "選填",
         required: "必填",
@@ -240,13 +233,6 @@ export default translation<"zh-Hant", typeof en>()({
         tasks: "任務",
         archiveAfter: "已離開任務的封存時間",
         archiveAfterDescription: "所有人都已離開的任務，在無活動達到此時長後封存。",
-        receipts: "已讀回條",
-        receiptsDescription:
-            "讓成員看到其訊息何時被代理程式或他人讀取。關閉後，每則訊息只顯示一個勾。",
-        keepReadTimes: "保留讀取時間",
-        keepReadTimesDescription: "讀取訊息的時間保留多久。較早的讀取仍會計入，只是不再保留時間。",
-        smallGroup: "顯示讀取時間的對話人數上限",
-        smallGroupDescription: "較大的對話會顯示誰讀了訊息，但不顯示何時讀取。",
     },
     analytics: {
         whatWeSend: "我們傳送的內容",

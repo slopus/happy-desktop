@@ -31,10 +31,6 @@ export default translation<"ru", typeof en>()({
         subtasksHidden: "Скрыть подзадачи",
         subtasksHiddenDescription:
             "Не показывать подзадачи в боковой панели, её папках и в «Недавних». Они остаются в списке своей задачи, в поиске и в ссылках. Сохраняется в аккаунте.",
-        privacy: "Конфиденциальность",
-        sendReceipts: "Отправлять отчёты о прочтении",
-        sendReceiptsDescription:
-            "Показывать другим, когда их сообщения прочитаны вами. Если выключено, никто не видит, что вы читаете, а вы по-прежнему видите отметки о прочтении своих сообщений. Сохраняется в аккаунте.",
         keepAwake: "Без сна",
         keepComputerAwake: "Не давать компьютеру засыпать",
         keepComputerAwakeDescription:
@@ -241,8 +237,6 @@ export default translation<"ru", typeof en>()({
         lastChanged: "Последнее изменение: {date}.",
     },
     onboarding: {
-        dontKeep: "Не хранить",
-        oneYear: "1 год",
         immediately: "Сразу",
         withDefault: "{label} (по умолчанию)",
         days: plural({
@@ -263,12 +257,6 @@ export default translation<"ru", typeof en>()({
             many: "{count} минут",
             other: "{count} минуты",
         }),
-        members: plural({
-            one: "{count} участник",
-            few: "{count} участника",
-            many: "{count} участников",
-            other: "{count} участника",
-        }),
         off: "Выкл.",
         optional: "Необязательно",
         required: "Обязательно",
@@ -284,15 +272,6 @@ export default translation<"ru", typeof en>()({
         archiveAfter: "Архивировать покинутые задачи через",
         archiveAfterDescription:
             "Задачи, которые покинули все участники, архивируются после такого периода без активности.",
-        receipts: "Отчёты о прочтении",
-        receiptsDescription:
-            "Показывать, когда сообщения прочитаны агентом или другими участниками. Если выключено, у каждого сообщения одна галочка.",
-        keepReadTimes: "Хранить время прочтения",
-        keepReadTimesDescription:
-            "Сколько хранится время прочтения сообщения. Более старые прочтения по-прежнему учитываются; удаляется только время.",
-        smallGroup: "Время прочтения в разговорах до",
-        smallGroupDescription:
-            "В более крупных разговорах видно, кто прочитал сообщение, но не когда.",
     },
     analytics: {
         whatWeSend: "Что мы отправляем",

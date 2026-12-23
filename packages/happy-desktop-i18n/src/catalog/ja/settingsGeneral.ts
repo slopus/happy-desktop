@@ -30,10 +30,6 @@ export default translation<"ja", typeof en>()({
         subtasksHidden: "サブタスクを非表示",
         subtasksHiddenDescription:
             "サイドバー、そのフォルダ、「最近」からサブタスクを外します。親タスクの一覧、検索、リンクには引き続き表示されます。アカウントに保存されます。",
-        privacy: "プライバシー",
-        sendReceipts: "既読を送信",
-        sendReceiptsDescription:
-            "メッセージを読んだことを相手に知らせます。オフにすると、あなたが何を読んだかは誰にも見えません。自分のメッセージを誰が読んだかは引き続き確認できます。アカウントに保存されます。",
         keepAwake: "スリープ防止",
         keepComputerAwake: "コンピュータをスリープさせない",
         keepComputerAwakeDescription:
@@ -238,14 +234,11 @@ export default translation<"ja", typeof en>()({
         lastChanged: "最終変更：{date}",
     },
     onboarding: {
-        dontKeep: "保持しない",
-        oneYear: "1年",
         immediately: "すぐに",
         withDefault: "{label}（デフォルト）",
         days: plural({ other: "{count}日" }),
         hours: plural({ other: "{count}時間" }),
         minutes: plural({ other: "{count}分" }),
-        members: plural({ other: "{count}人のメンバー" }),
         off: "オフ",
         optional: "任意",
         required: "必須",
@@ -261,15 +254,6 @@ export default translation<"ja", typeof en>()({
         archiveAfter: "退出済みタスクのアーカイブまでの期間",
         archiveAfterDescription:
             "全員が退出したタスクは、この期間アクティビティがないとアーカイブされます。",
-        receipts: "既読表示",
-        receiptsDescription:
-            "メッセージがエージェントやほかの人にいつ読まれたかを表示します。オフにすると、すべてのメッセージにチェックが1つだけ表示されます。",
-        keepReadTimes: "既読時刻の保持期間",
-        keepReadTimesDescription:
-            "メッセージが読まれた時刻を保持する期間です。古い既読も引き続き数えられ、時刻だけが消去されます。",
-        smallGroup: "既読時刻を表示する会話の人数上限",
-        smallGroupDescription:
-            "それより大きな会話では、誰が読んだかは表示されますが、いつ読んだかは表示されません。",
     },
     analytics: {
         whatWeSend: "送信する情報",

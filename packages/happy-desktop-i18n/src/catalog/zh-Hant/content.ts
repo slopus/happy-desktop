@@ -526,7 +526,6 @@ export default translation<"zh-Hant", typeof en>()({
         joinSpace: "加入空間",
         join: "加入",
         shareNamed: "分享 {title}",
-        shareEllipsis: "分享…",
         manageNamed: "管理 {title}",
         spaceOptions: "空間選項",
         unavailable: "空間無法使用",

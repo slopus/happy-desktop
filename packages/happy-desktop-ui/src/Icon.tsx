@@ -108,6 +108,7 @@ export type IconName =
     | "folder-open"
     | "book"
     | "memory"
+    | "share"
     | "folder"
     | "pin"
     | "pushpin"
@@ -342,6 +343,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     mic: { set: "ionicons", name: "mic-outline" },
     "mic-off": { set: "ionicons", name: "mic-off-outline" },
     users: { set: "ionicons", name: "people-outline" },
+    // Share, as iOS draws it: a box with an arrow leaving it.
+    share: { set: "ionicons", name: "share-outline" },
     star: { set: "ionicons", name: "star-outline" },
     reply: { set: "ionicons", name: "arrow-undo-outline" },
     // Passing a message on to another chat: `reply` turned the other way.

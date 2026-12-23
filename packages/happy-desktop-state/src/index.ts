@@ -460,7 +460,6 @@ export { happyAgentDraftAppended } from "./happyAgent/happyAgentChatDraftAppend.
 export * from "./happyAgent/happyAgentEntityAvatarsStore.js";
 export * from "./pins/messagePinsStore.js";
 export * from "./receipts/receiptsStore.js";
-export * from "./happyAgent/happyAgentReceiptsSettingsStore.js";
 export * from "./typing/typingStore.js";
 export * from "./inbox/inboxStore.js";
 export type {

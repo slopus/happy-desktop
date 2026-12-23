@@ -550,7 +550,6 @@ export default translation<"ja", typeof en>()({
         joinSpace: "スペースに参加",
         join: "参加",
         shareNamed: "{title}を共有",
-        shareEllipsis: "共有…",
         manageNamed: "{title}を管理",
         spaceOptions: "スペースのオプション",
         unavailable: "スペースを利用できません",

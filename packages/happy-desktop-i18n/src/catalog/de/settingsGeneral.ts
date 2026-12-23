@@ -29,10 +29,6 @@ export default translation<"de", typeof en>()({
         subtasksHidden: "Unteraufgaben ausblenden",
         subtasksHiddenDescription:
             "Unteraufgaben aus der Seitenleiste, ihren Ordnern und „Zuletzt“ ausblenden. Sie bleiben in der Liste ihrer Aufgabe, in der Suche und in Links. In deinem Konto gespeichert.",
-        privacy: "Datenschutz",
-        sendReceipts: "Lesebestätigungen senden",
-        sendReceiptsDescription:
-            "Andere sehen lassen, wann du ihre Nachrichten gelesen hast. Ist das aus, sieht niemand, was du liest; du siehst weiterhin, wer deine gelesen hat. In deinem Konto gespeichert.",
         keepAwake: "Wach halten",
         keepComputerAwake: "Computer wach halten",
         keepComputerAwakeDescription:
@@ -241,14 +237,11 @@ export default translation<"de", typeof en>()({
         lastChanged: "Zuletzt geändert: {date}.",
     },
     onboarding: {
-        dontKeep: "Nicht aufbewahren",
-        oneYear: "1 Jahr",
         immediately: "Sofort",
         withDefault: "{label} (Standard)",
         days: plural({ one: "{count} Tag", other: "{count} Tage" }),
         hours: plural({ one: "{count} Stunde", other: "{count} Stunden" }),
         minutes: plural({ one: "{count} Minute", other: "{count} Minuten" }),
-        members: plural({ one: "{count} Mitglied", other: "{count} Mitglieder" }),
         off: "Aus",
         optional: "Optional",
         required: "Erforderlich",
@@ -264,15 +257,6 @@ export default translation<"de", typeof en>()({
         archiveAfter: "Verlassene Aufgaben archivieren nach",
         archiveAfterDescription:
             "Aufgaben, die alle verlassen haben, werden nach dieser Zeit ohne Aktivität archiviert.",
-        receipts: "Lesebestätigungen",
-        receiptsDescription:
-            "Zeigt Personen, wann ihre Nachrichten gelesen wurden, vom Agenten oder von anderen. Ist das aus, zeigt jede Nachricht ein Häkchen.",
-        keepReadTimes: "Lesezeiten aufbewahren",
-        keepReadTimesDescription:
-            "Wie lange der Zeitpunkt aufbewahrt wird, zu dem jemand eine Nachricht gelesen hat. Ältere Lesevorgänge zählen weiter; nur ihr Zeitpunkt entfällt.",
-        smallGroup: "Lesezeiten in Chats bis",
-        smallGroupDescription:
-            "Größere Chats zeigen, wer eine Nachricht gelesen hat, aber nicht wann.",
     },
     analytics: {
         whatWeSend: "Was wir senden",

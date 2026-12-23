@@ -49,10 +49,6 @@ export function AppOnboardingSettings(props: {
                 }),
             )}
             {...(snapshot.taskAutoArchive ? { taskAutoArchive: snapshot.taskAutoArchive } : {})}
-            {...(snapshot.receipts ? { receipts: snapshot.receipts } : {})}
-            onReceiptsEnabledChange={store.receiptsEnabledUpdate}
-            onReceiptsReadTimesDaysChange={store.receiptsReadTimesDaysUpdate}
-            onReceiptsSmallGroupChange={store.receiptsSmallGroupMaxMembersUpdate}
         />
     );
 }

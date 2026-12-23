@@ -29,10 +29,6 @@ export default translation<"ko", typeof en>()({
         subtasksHidden: "하위 작업 숨기기",
         subtasksHiddenDescription:
             "사이드바와 그 폴더, 최근 항목에 하위 작업을 표시하지 않아요. 상위 작업의 목록, 검색, 링크에는 그대로 남아요. 내 계정에 저장돼요.",
-        privacy: "개인정보 보호",
-        sendReceipts: "읽음 확인 보내기",
-        sendReceiptsDescription:
-            "내가 메시지를 읽었는지 다른 사람이 볼 수 있어요. 끄면 내가 무엇을 읽었는지 아무도 볼 수 없지만, 내 메시지를 누가 읽었는지는 계속 볼 수 있어요. 내 계정에 저장돼요.",
         keepAwake: "잠자기 방지",
         keepComputerAwake: "컴퓨터 잠자기 방지",
         keepComputerAwakeDescription:
@@ -229,14 +225,11 @@ export default translation<"ko", typeof en>()({
         lastChanged: "마지막 변경: {date}.",
     },
     onboarding: {
-        dontKeep: "보관 안 함",
-        oneYear: "1년",
         immediately: "즉시",
         withDefault: "{label}(기본값)",
         days: plural({ other: "{count}일" }),
         hours: plural({ other: "{count}시간" }),
         minutes: plural({ other: "{count}분" }),
-        members: plural({ other: "멤버 {count}명" }),
         off: "끔",
         optional: "선택 사항",
         required: "필수",
@@ -251,15 +244,6 @@ export default translation<"ko", typeof en>()({
         tasks: "작업",
         archiveAfter: "모두 나간 작업 보관 시점",
         archiveAfterDescription: "모두가 나간 작업은 이 기간 동안 활동이 없으면 보관돼요.",
-        receipts: "읽음 확인",
-        receiptsDescription:
-            "에이전트나 다른 사람이 메시지를 읽었을 때 보여 줘요. 끄면 모든 메시지에 체크 표시가 하나만 보여요.",
-        keepReadTimes: "읽은 시간 보관",
-        keepReadTimesDescription:
-            "누군가 메시지를 읽은 시간을 보관하는 기간이에요. 기간이 지나도 읽음 표시는 유지되고 시간만 사라져요.",
-        smallGroup: "읽은 시간을 표시할 최대 대화 인원",
-        smallGroupDescription:
-            "이보다 큰 대화에서는 누가 읽었는지만 보여 주고 언제 읽었는지는 보여 주지 않아요.",
     },
     analytics: {
         whatWeSend: "보내는 정보",

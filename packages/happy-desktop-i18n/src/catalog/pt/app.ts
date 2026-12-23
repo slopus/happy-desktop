@@ -645,13 +645,11 @@ export default translation<"pt", typeof en>()({
         broken: "{name} não está funcionando. Abra para corrigir.",
     },
     receipts: {
-        title: "Confirmações de leitura",
         readByAgent: "Lida pelo agente",
         readBy: "Lida por {name}",
         more: plural({ one: "+{count}", many: "+{count}", other: "+{count}" }),
         read: "Lida",
         sent: "Enviada",
-        serverOff: "Desativadas neste servidor",
     },
     references: {
         untitled: "Sem título",
@@ -906,7 +904,6 @@ export default translation<"pt", typeof en>()({
         sharedBy: "Compartilhado por {name}",
         new: "Novo",
         remove: "Remover da barra lateral",
-        share: "Compartilhar…",
         unpin: "Desafixar",
         pin: "Fixar",
         pinIcon: "Fixar como ícone",

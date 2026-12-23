@@ -551,7 +551,6 @@ export default source({
         joinSpace: "Join Space",
         join: "Join",
         shareNamed: "Share {title}",
-        shareEllipsis: "Share…",
         manageNamed: "Manage {title}",
         spaceOptions: "Space options",
         unavailable: "Spaces unavailable",

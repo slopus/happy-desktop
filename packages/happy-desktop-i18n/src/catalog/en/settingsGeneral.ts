@@ -28,10 +28,6 @@ export default source({
         subtasksHidden: "Hide subtasks",
         subtasksHiddenDescription:
             "Leave subtasks out of the sidebar, its folders and Recent. They stay in their task's list, in search and in links. Saved to your account.",
-        privacy: "Privacy",
-        sendReceipts: "Send read receipts",
-        sendReceiptsDescription:
-            "Let others see when you have read their messages. Turned off, nobody sees what you read; you still see who read yours. Saved to your account.",
         keepAwake: "Keep awake",
         keepComputerAwake: "Keep computer awake",
         keepComputerAwakeDescription:
@@ -233,14 +229,11 @@ export default source({
         lastChanged: "Last changed {date}.",
     },
     onboarding: {
-        dontKeep: "Don't keep",
-        oneYear: "1 year",
         immediately: "Immediately",
         withDefault: "{label} (default)",
         days: plural({ one: "{count} day", other: "{count} days" }),
         hours: plural({ one: "{count} hour", other: "{count} hours" }),
         minutes: plural({ one: "{count} minute", other: "{count} minutes" }),
-        members: plural({ one: "{count} member", other: "{count} members" }),
         off: "Off",
         optional: "Optional",
         required: "Required",
@@ -256,14 +249,6 @@ export default source({
         archiveAfter: "Archive left tasks after",
         archiveAfterDescription:
             "Tasks everyone has left are archived after this long without activity.",
-        receipts: "Read receipts",
-        receiptsDescription:
-            "Show people when their messages were read, by the agent or by others. Off, every message shows one tick.",
-        keepReadTimes: "Keep read times",
-        keepReadTimesDescription:
-            "How long the time someone read a message is kept. Older reads still count; only their time goes.",
-        smallGroup: "Read times in conversations up to",
-        smallGroupDescription: "Larger conversations show who read a message, but not when.",
     },
     analytics: {
         whatWeSend: "What we send",

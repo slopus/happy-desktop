@@ -649,13 +649,11 @@ export default translation<"ca", typeof en>()({
         broken: "«{name}» no funciona. Obre-ho per arreglar-ho.",
     },
     receipts: {
-        title: "Confirmacions de lectura",
         readByAgent: "Llegit per l'agent",
         readBy: "Llegit per {name}",
         more: plural({ one: "+{count} més", many: "+{count} més", other: "+{count} més" }),
         read: "Llegit",
         sent: "Enviat",
-        serverOff: "Desactivat per a aquest servidor",
     },
     references: {
         untitled: "Sense títol",
@@ -919,7 +917,6 @@ export default translation<"ca", typeof en>()({
         sharedBy: "Compartit per {name}",
         new: "Nou",
         remove: "Treu de la barra lateral",
-        share: "Comparteix…",
         unpin: "Deixa de fixar",
         pin: "Fixa",
         pinIcon: "Fixa com a icona",
