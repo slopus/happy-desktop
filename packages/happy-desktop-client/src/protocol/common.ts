@@ -56,8 +56,8 @@ export const entityAvatarSchema = Type.Union([
     }),
     /** A full-colour built-in icon (`capabilities.entityArt`). */
     Type.Object({ kind: Type.Literal("art"), name: Type.String(), thumbhash: Type.String() }),
-    /** One emoji, drawn by Twemoji (`capabilities.entityEmoji`). */
-    Type.Object({ kind: Type.Literal("emoji"), emoji: Type.String(), thumbhash: Type.String() }),
+    /** One emoji, which the app draws as text; it has no picture (`capabilities.entityEmoji`). */
+    Type.Object({ kind: Type.Literal("emoji"), emoji: Type.String() }),
 ]);
 export type EntityAvatar = Static<typeof entityAvatarSchema>;
 

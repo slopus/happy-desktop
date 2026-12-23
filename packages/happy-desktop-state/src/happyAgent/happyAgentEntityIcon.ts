@@ -39,6 +39,13 @@ export function happyAgentEntityIconRead(value: unknown): HappyAgentEntityIcon |
     }
 }
 
+/** What versions an avatar's address: its thumbhash, or an emoji's character, as an emoji has no picture. */
+export function happyAgentEntityAvatarVersion(
+    avatar: { readonly thumbhash: string } | { readonly kind: "emoji"; readonly emoji: string },
+): string {
+    return "thumbhash" in avatar ? avatar.thumbhash : avatar.emoji;
+}
+
 /** The tile an icon is drawn on; none for a picture. */
 export function happyAgentEntityTile(icon: HappyAgentEntityIcon): HappyAgentEntityTile;
 export function happyAgentEntityTile(

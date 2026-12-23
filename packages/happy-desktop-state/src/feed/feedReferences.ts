@@ -1,4 +1,5 @@
 import {
+    happyAgentEntityAvatarVersion,
     happyAgentEntityIconRead,
     happyAgentEntityTile,
 } from "../happyAgent/happyAgentEntityIcon.js";
@@ -144,9 +145,9 @@ function feedBotOf(endpoint: string, bot: Bot): HappyAgentFeedBot {
                       url: happyAgentImageUrl(
                           endpoint,
                           `/v0/bots/${bot.id}/avatar`,
-                          bot.avatar.thumbhash,
+                          happyAgentEntityAvatarVersion(bot.avatar),
                       ),
-                      thumbhash: bot.avatar.thumbhash,
+                      thumbhash: happyAgentEntityAvatarVersion(bot.avatar),
                       ...tileOf(bot.avatar),
                   },
         archived: bot.archivedAt !== null || bot.status !== "active",

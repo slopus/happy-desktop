@@ -12,6 +12,7 @@ import { spacePath, spaceRead, type HappyAgentSpace } from "./spaceRead.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 import {
+    happyAgentEntityAvatarVersion,
     happyAgentEntityIconEqual,
     happyAgentEntityIconRead,
 } from "../happyAgent/happyAgentEntityIcon.js";
@@ -73,7 +74,11 @@ export function happyAgentSpacesCreate(
         const avatar =
             space.avatar == null
                 ? undefined
-                : happyAgentImageUrl(endpoint, `/${spacePath(id)}/avatar`, space.avatar.thumbhash);
+                : happyAgentImageUrl(
+                      endpoint,
+                      `/${spacePath(id)}/avatar`,
+                      happyAgentEntityAvatarVersion(space.avatar),
+                  );
         const icon = happyAgentEntityIconRead(space.avatar);
         const iconSame = happyAgentEntityIconEqual(icons.get(id), icon);
         if (

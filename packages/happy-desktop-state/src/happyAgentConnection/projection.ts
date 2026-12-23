@@ -75,7 +75,10 @@ import type {
     WorkspaceGroup,
 } from "./types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
-import { happyAgentEntityIconRead } from "../happyAgent/happyAgentEntityIcon.js";
+import {
+    happyAgentEntityAvatarVersion,
+    happyAgentEntityIconRead,
+} from "../happyAgent/happyAgentEntityIcon.js";
 import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 import { clusterBotFields } from "./clusterBot.js";
 import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
@@ -1160,9 +1163,9 @@ export function projectBots(
                               url: happyAgentImageUrl(
                                   endpoint,
                                   `/v0/bots/${bot.id}/avatar`,
-                                  bot.avatar.thumbhash,
+                                  happyAgentEntityAvatarVersion(bot.avatar),
                               ),
-                              thumbhash: bot.avatar.thumbhash,
+                              thumbhash: happyAgentEntityAvatarVersion(bot.avatar),
                               ...entityIconOf(bot.avatar),
                           },
                       }),
@@ -1309,9 +1312,9 @@ export function projectTasks(
                               url: happyAgentImageUrl(
                                   endpoint,
                                   `/v0/tasks/${encodeURIComponent(task.id)}/avatar`,
-                                  task.avatar.thumbhash,
+                                  happyAgentEntityAvatarVersion(task.avatar),
                               ),
-                              thumbhash: task.avatar.thumbhash,
+                              thumbhash: happyAgentEntityAvatarVersion(task.avatar),
                               ...entityIconOf(task.avatar),
                           },
                       }),

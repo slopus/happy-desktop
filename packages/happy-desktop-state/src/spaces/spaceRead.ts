@@ -54,7 +54,6 @@ const space = Type.Object({
             Type.Object({
                 kind: Type.Literal("emoji"),
                 emoji: Type.String(),
-                thumbhash: Type.String({ minLength: 1 }),
             }),
             Type.Null(),
         ]),
