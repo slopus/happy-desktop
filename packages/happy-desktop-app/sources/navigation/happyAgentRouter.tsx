@@ -2115,6 +2115,19 @@ export function happyAgentRouterHappyLinkOpen(
         case "agent":
         case "workspace":
         case "project": {
+            // An automaton's own agent talks on the automaton's page.
+            const automata =
+                reference.kind === "agent"
+                    ? session.automata?.()?.list().get().automata
+                    : undefined;
+            const automaton = automata?.find((held) => held.agentId === reference.id);
+            if (automaton !== undefined) {
+                void router.navigate({
+                    params: { automatonId: automaton.id, happyAgentId },
+                    to: "/automata/$happyAgentId/$automatonId",
+                });
+                return LINK_OPENED;
+            }
             const workspace = session.workspace.get();
             const entities = messageReferenceEntities(workspace.list);
             const entity = (
