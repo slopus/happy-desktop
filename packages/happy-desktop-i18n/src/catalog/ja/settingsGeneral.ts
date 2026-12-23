@@ -304,6 +304,13 @@ export default translation<"ja", typeof en>()({
         emailDescription: "ここで行うすべてのコミットの Git 作成者アドレス",
         email: "Git メールアドレス",
         revert: "元に戻す",
+        status: "ステータス",
+        statusDescription: "名前の横に表示される絵文字とひとこと",
+        statusPlaceholder: "いま何をしていますか？",
+        statusEmojiChoose: "絵文字を選択",
+        statusEmojiRemove: "絵文字を削除",
+        statusClear: "ステータスを消去",
+        statusNotChanged: "ステータスは変更されませんでした",
     },
     profiler: {
         unavailable: "プロファイラを利用できません",

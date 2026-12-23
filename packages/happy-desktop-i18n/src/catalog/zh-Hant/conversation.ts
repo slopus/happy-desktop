@@ -979,6 +979,7 @@ export default translation<"zh-Hant", typeof en>()({
     messagePresentation: {
         deleted: "此訊息已刪除",
         edited: "（已編輯）{time}",
+        withAi: "使用 AI",
     },
     diffSnippet: {
         new: "新",

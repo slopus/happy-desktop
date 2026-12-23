@@ -799,6 +799,16 @@ export default translation<"ja", typeof en>()({
         minutes: plural({ other: "{count}分" }),
         seconds: plural({ other: "{count}秒" }),
     },
+    presence: {
+        online: "オンライン",
+        typing: "入力中…",
+        connecting: "接続中…",
+        lastSeenNow: "最終接続：たった今",
+        lastSeenMinutes: plural({ other: "最終接続：{count}分前" }),
+        lastSeenAt: "最終接続：{time}",
+        lastSeenYesterday: "最終接続：昨日 {time}",
+        lastSeenOn: "最終接続：{date}",
+    },
     localTime: {
         now: "今",
         tomorrowAt: "明日 {time}",

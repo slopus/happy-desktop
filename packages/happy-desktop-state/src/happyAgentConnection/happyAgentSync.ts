@@ -47,6 +47,7 @@ export type HappyCloudEventType =
     | "onboarding.updated"
     | "invite.created"
     | "member.updated"
+    | "presence.updated"
     | "member.removed"
     | "team.created"
     | "team.updated"

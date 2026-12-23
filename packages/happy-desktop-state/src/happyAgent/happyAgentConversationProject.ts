@@ -1076,6 +1076,7 @@ function happyAgentConnectGroupProject(
                         messageId: element.messageId,
                         forwardedFrom: {
                             text: words.forwardedFrom({ name: t().surfaces.messaging.someone }),
+                            ...(forwarded.from.viaAgent ? { viaAgent: true as const } : {}),
                             from: forwarded.from,
                             ...(forwarded.from.origin ? { origin: forwarded.from.origin } : {}),
                         },

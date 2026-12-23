@@ -1,3 +1,4 @@
+import { AppHappyAgentStatusSettings } from "./AppHappyAgentStatusSettings";
 import { formatDate, formatList, formatTime, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import type {
@@ -1045,6 +1046,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         profileStore.get,
         profileStore.get,
     );
+    const ownStatusStore = section === "account" ? host?.session?.ownStatus?.() : undefined;
     // The connection keeps both identities synchronized. This category only
     // observes their already-warm snapshots while it is visible.
     const cloudStore =
@@ -1851,6 +1853,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         {...(profile.saveError ? { saveError: profile.saveError } : {})}
                         {...(unavailable === undefined ? {} : { unavailable })}
                     />
+                    {ownStatusStore ? (
+                        <AppHappyAgentStatusSettings
+                            store={ownStatusStore}
+                            {...(unavailable === undefined ? {} : { unavailable })}
+                        />
+                    ) : null}
                     {/* The web app's Happy Cloud session stands in for the
                         machine's own WorkOS connection, which it has none of. */}
                     {happyCloud || props.cloudWebSession ? null : (

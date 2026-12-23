@@ -1122,6 +1122,7 @@ export default translation<"ru", typeof en>()({
     messagePresentation: {
         deleted: "Это сообщение удалено",
         edited: "(изменено) {time}",
+        withAi: "с ИИ",
     },
     diffSnippet: {
         new: "Новое",

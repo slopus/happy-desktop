@@ -822,6 +822,19 @@ export default source({
         minutes: plural({ one: "{count}m", other: "{count}m" }),
         seconds: plural({ one: "{count}s", other: "{count}s" }),
     },
+    presence: {
+        online: "online",
+        typing: "typing…",
+        connecting: "connecting…",
+        lastSeenNow: "last seen just now",
+        lastSeenMinutes: plural({
+            one: "last seen {count} minute ago",
+            other: "last seen {count} minutes ago",
+        }),
+        lastSeenAt: "last seen at {time}",
+        lastSeenYesterday: "last seen yesterday at {time}",
+        lastSeenOn: "last seen {date}",
+    },
     localTime: {
         now: "now",
         tomorrowAt: "tomorrow at {time}",

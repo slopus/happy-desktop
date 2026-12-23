@@ -281,6 +281,13 @@ export default translation<"zh-Hant", typeof en>()({
         emailDescription: "在此進行的每次提交所用的 Git 作者位址",
         email: "Git 電子郵件",
         revert: "還原",
+        status: "狀態",
+        statusDescription: "顯示在你名字旁的表情符號和一句話",
+        statusPlaceholder: "你在做什麼？",
+        statusEmojiChoose: "選擇表情符號",
+        statusEmojiRemove: "移除表情符號",
+        statusClear: "清除狀態",
+        statusNotChanged: "狀態未變更",
     },
     profiler: {
         unavailable: "無法使用效能分析器",

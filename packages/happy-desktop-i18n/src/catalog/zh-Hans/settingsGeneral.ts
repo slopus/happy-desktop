@@ -280,6 +280,13 @@ export default translation<"zh-Hans", typeof en>()({
         emailDescription: "在此进行的每次提交所用的 Git 作者地址",
         email: "Git 电子邮件",
         revert: "还原",
+        status: "状态",
+        statusDescription: "显示在你名字旁的表情和一句话",
+        statusPlaceholder: "你在做什么？",
+        statusEmojiChoose: "选择表情",
+        statusEmojiRemove: "移除表情",
+        statusClear: "清除状态",
+        statusNotChanged: "状态未更改",
     },
     profiler: {
         unavailable: "性能分析器不可用",

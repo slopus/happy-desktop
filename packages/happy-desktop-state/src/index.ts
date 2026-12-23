@@ -474,6 +474,9 @@ export * from "./happyAgent/happyAgentEntityIcon.js";
 export * from "./pins/messagePinsStore.js";
 export * from "./receipts/receiptsStore.js";
 export * from "./typing/typingStore.js";
+export * from "./presence/ownStatusStore.js";
+export * from "./presence/userPresence.js";
+export * from "./presence/userPresenceStore.js";
 export * from "./inbox/inboxStore.js";
 export type {
     HappyReaction,

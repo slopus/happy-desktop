@@ -9,6 +9,29 @@ import { userIdSchema } from "./userId.js";
 export const profilePhotoSchema = Type.Object({ thumbhash: Type.String() });
 export type ProfilePhoto = Static<typeof profilePhotoSchema>;
 
+/** What a member says they are up to: at least one of an emoji and a line of text. */
+export const userStatusSchema = Type.Object({
+    /** Exactly one emoji. */
+    emoji: Nullable(Type.String({ minLength: 1 })),
+    /** One line, trimmed; empty when the emoji says it alone. */
+    text: Type.String({ maxLength: 100 }),
+    updatedAt: timestampSchema,
+});
+export type UserStatus = Static<typeof userStatusSchema>;
+
+/** `PUT /v0/profile/status`; `DELETE` on the same path clears it. */
+export const userStatusUpdateRequestSchema = Type.Object({
+    emoji: Nullable(Type.String({ minLength: 1 })),
+    text: Type.String({ maxLength: 100 }),
+    /** Echoed verbatim in the events this mutation produces. */
+    mutationId: Type.Optional(mutationIdSchema),
+});
+export type UserStatusUpdateRequest = Static<typeof userStatusUpdateRequestSchema>;
+
+/** The answer to `PUT /v0/profile/status`. */
+export const userStatusResponseSchema = Type.Object({ status: Nullable(userStatusSchema) });
+export type UserStatusResponse = Static<typeof userStatusResponseSchema>;
+
 /** The current person's profile; display fields start out `null`. */
 export const profileSchema = Type.Object({
     email: Nullable(Type.String()),
@@ -18,6 +41,8 @@ export const profileSchema = Type.Object({
     role: Type.Optional(Nullable(Type.String())),
     /** Team mode: what the member follows. Standalone and older daemons omit it. */
     follows: Type.Optional(Nullable(Type.String())),
+    /** What the member says they are up to, under `capabilities.userStatus`. */
+    status: Type.Optional(Nullable(userStatusSchema)),
     /** Local authenticated team user ID, or null outside onboarded team mode. Absent on older daemons. */
     userId: Type.Optional(Nullable(userIdSchema)),
     updatedAt: timestampSchema,

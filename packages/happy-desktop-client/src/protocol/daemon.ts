@@ -242,6 +242,16 @@ export const healthResponseSchema = Type.Object({
              */
             viewersPresence: Type.Optional(Type.Boolean()),
             /**
+             * True when users carry `presence` and `presence.updated` says who came online or went
+             * offline, under Users. Happy Agent does not report it.
+             */
+            presence: Type.Optional(Type.Boolean()),
+            /**
+             * True when users carry `status` and `/v0/profile/status` sets the caller's own, under
+             * Profile. Happy Agent does not report it.
+             */
+            userStatus: Type.Optional(Type.Boolean()),
+            /**
              * True when the server takes the tools an app offers to agents and routes their calls to
              * it, under Client tools. Happy Agent does not report it.
              */

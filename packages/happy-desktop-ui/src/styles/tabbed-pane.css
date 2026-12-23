@@ -126,7 +126,7 @@
    drag could end on is the whole strip again (below), taking the pointer. */
 .happy-tabbed-pane[data-bar-overlay][data-bar-hidden]
     > .happy-tabbed-pane__bar:not([data-transfer-drag]):has(
-        > .happy-tabbed-pane__trailing:not(:empty)
+        > :is(.happy-tabbed-pane__trailing:not(:empty), .happy-tabbed-pane__leading)
     ) {
     /* Over the body's veil, which would otherwise wash the controls out. */
     z-index: 4;
@@ -138,7 +138,7 @@
 
 .happy-tabbed-pane[data-bar-overlay][data-bar-hidden]
     > .happy-tabbed-pane__bar
-    > :not(.happy-tabbed-pane__trailing) {
+    > :not(.happy-tabbed-pane__trailing, .happy-tabbed-pane__leading) {
     visibility: hidden;
 }
 
@@ -146,6 +146,27 @@
     > .happy-tabbed-pane__bar
     > .happy-tabbed-pane__trailing {
     pointer-events: auto;
+}
+
+/* A title standing at the start of a hidden bar's band. It takes the strip's
+   place, and never the pointer, so the band still holds the window. What
+   scrolls up fades out under it, as under a floating strip (below). */
+.happy-tabbed-pane__leading {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    min-width: 0;
+    padding: 0 8px 0 16px;
+    pointer-events: none;
+    user-select: none;
+}
+
+.happy-tabbed-pane:not([data-bar-hidden]) > .happy-tabbed-pane__bar > .happy-tabbed-pane__leading,
+.happy-tabbed-pane__bar[data-transfer-drag] > .happy-tabbed-pane__leading,
+.happy-tabbed-pane[data-bar-hidden]
+    > .happy-tabbed-pane__bar:not([data-transfer-drag]):has(> .happy-tabbed-pane__leading)
+    > .happy-tabbed-pane__scroller {
+    display: none;
 }
 
 /* Without its bar the body runs to the pane's top edge, under whatever window
@@ -177,7 +198,8 @@
    within the app's overlay feather (theme.css): a short soft edge rather than
    a wide band washing out the content below it. */
 .happy-tabbed-pane[data-bar-overlay][data-bar-float]:not([data-bar-hidden])
-    > .happy-tabbed-pane__veil {
+    > .happy-tabbed-pane__veil,
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden][data-bar-leading] > .happy-tabbed-pane__veil {
     background: linear-gradient(
         to bottom,
         var(--surface) calc(100% - var(--happy-overlay-feather)),

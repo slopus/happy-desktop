@@ -99,6 +99,7 @@ export function happyMessagingForwardingOf(
         from: message.forwardedFrom ?? {
             authorUserId: message.authorUserId,
             agent: message.agent === null ? null : { ...message.agent, name: null },
+            ...(message.viaAgent === undefined ? {} : { viaAgent: message.viaAgent }),
             createdAt: message.createdAt,
             origin:
                 channel?.kind === "channel" && channel.visibility === "public"

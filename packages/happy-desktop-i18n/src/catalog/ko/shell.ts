@@ -795,6 +795,16 @@ export default translation<"ko", typeof en>()({
         minutes: plural({ other: "{count}분" }),
         seconds: plural({ other: "{count}초" }),
     },
+    presence: {
+        online: "온라인",
+        typing: "입력 중…",
+        connecting: "연결 중…",
+        lastSeenNow: "마지막 접속: 방금",
+        lastSeenMinutes: plural({ other: "마지막 접속: {count}분 전" }),
+        lastSeenAt: "마지막 접속: {time}",
+        lastSeenYesterday: "마지막 접속: 어제 {time}",
+        lastSeenOn: "마지막 접속: {date}",
+    },
     localTime: {
         now: "지금",
         tomorrowAt: "내일 {time}",

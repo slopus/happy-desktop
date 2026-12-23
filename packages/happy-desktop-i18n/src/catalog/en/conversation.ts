@@ -992,6 +992,7 @@ export default source({
     messagePresentation: {
         deleted: "This message was deleted",
         edited: "(edited) {time}",
+        withAi: "with AI",
     },
     diffSnippet: {
         new: "New",

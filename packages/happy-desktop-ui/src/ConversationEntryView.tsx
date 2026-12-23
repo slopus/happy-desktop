@@ -1224,6 +1224,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         : {
                               forwardedFrom: {
                                   text: forwardedFrom.text,
+                                  ...(forwardedFrom.viaAgent ? { viaAgent: true as const } : {}),
                                   ...(forwardedFrom.from ? { from: forwardedFrom.from } : {}),
                                   ...((origin) =>
                                       origin && props.onForwardedFromOpen

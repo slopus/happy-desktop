@@ -896,6 +896,20 @@ export default translation<"ca", typeof en>()({
         minutes: plural({ one: "{count} min", many: "{count} min", other: "{count} min" }),
         seconds: plural({ one: "{count} s", many: "{count} s", other: "{count} s" }),
     },
+    presence: {
+        online: "en línia",
+        typing: "escrivint…",
+        connecting: "connectant…",
+        lastSeenNow: "última connexió ara mateix",
+        lastSeenMinutes: plural({
+            one: "última connexió fa {count} minut",
+            many: "última connexió fa {count} minuts",
+            other: "última connexió fa {count} minuts",
+        }),
+        lastSeenAt: "última connexió: {time}",
+        lastSeenYesterday: "última connexió ahir, {time}",
+        lastSeenOn: "última connexió: {date}",
+    },
     localTime: {
         now: "ara",
         tomorrowAt: "demà a les {time}",

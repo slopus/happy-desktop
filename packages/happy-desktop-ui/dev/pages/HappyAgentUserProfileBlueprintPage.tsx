@@ -30,6 +30,9 @@ const profile: HappyAgentUserProfileView = {
     ],
 };
 
+/** As a server that says who is online shows it: without the tasks' last activity. */
+const { lastActive: _lastActive, ...profilePresent } = profile;
+
 const newcomer: HappyAgentUserProfileView = {
     name: "Theo Lindqvist",
     placeholderSeed: "user-theo",
@@ -60,6 +63,40 @@ export function HappyAgentUserProfileBlueprintPage() {
                     loading={false}
                     onTaskOpen={() => undefined}
                     profile={profile}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Whether they are online and what they say they are up to: the emoji after the name, the words under it."
+                label="Online, with a status"
+                number="01b"
+                screen="01b-presence-online-1100x760"
+                window={WINDOW}
+            >
+                <HappyAgentUserProfilePage
+                    loading={false}
+                    onTaskOpen={() => undefined}
+                    presence={{
+                        emoji: "🌴",
+                        state: { text: "online", active: true },
+                        statusText: "On vacation until Monday",
+                    }}
+                    profile={profilePresent}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Someone away, in a side pane."
+                label="Last seen"
+                number="01c"
+                screen="01c-presence-last-seen-420x760"
+                window={{ width: 420, height: 760 }}
+            >
+                <HappyAgentUserProfilePage
+                    loading={false}
+                    onMessage={() => undefined}
+                    onTaskOpen={() => undefined}
+                    placement="panel"
+                    presence={{ state: { text: "last seen 5 minutes ago", active: false } }}
+                    profile={profilePresent}
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen

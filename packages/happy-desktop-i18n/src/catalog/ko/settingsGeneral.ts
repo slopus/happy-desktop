@@ -294,6 +294,13 @@ export default translation<"ko", typeof en>()({
         emailDescription: "여기서 만드는 모든 커밋의 Git 작성자 주소",
         email: "Git 이메일",
         revert: "되돌리기",
+        status: "상태",
+        statusDescription: "이름 옆에 표시되는 이모지와 짧은 글",
+        statusPlaceholder: "지금 무엇을 하고 있나요?",
+        statusEmojiChoose: "이모지 선택",
+        statusEmojiRemove: "이모지 제거",
+        statusClear: "상태 지우기",
+        statusNotChanged: "상태 변경 안 됨",
     },
     profiler: {
         unavailable: "프로파일러를 사용할 수 없음",

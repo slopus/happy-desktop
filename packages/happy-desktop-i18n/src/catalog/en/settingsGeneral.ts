@@ -299,6 +299,13 @@ export default source({
         emailDescription: "The Git author address on every commit made here",
         email: "Git email",
         revert: "Revert",
+        status: "Status",
+        statusDescription: "An emoji and a few words, shown next to your name",
+        statusPlaceholder: "What are you up to?",
+        statusEmojiChoose: "Choose an emoji",
+        statusEmojiRemove: "Remove emoji",
+        statusClear: "Clear status",
+        statusNotChanged: "Status not changed",
     },
     profiler: {
         unavailable: "Profiler unavailable",

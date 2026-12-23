@@ -1690,6 +1690,46 @@ button.happy-agent-members__row:focus-visible {
     gap: 8px;
 }
 
+/* The status row's emoji and text, together as wide as the fields above. */
+.happy-agent-status__fields {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    width: 260px;
+}
+
+.happy-agent-status__text {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.happy-agent-status__emoji {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--divider);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.happy-agent-status__emoji:hover:not(:disabled) {
+    background: var(--surface-high);
+}
+
+.happy-agent-status__emoji:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 /* Remove leads and the picker trails, so the picker stays at the row's edge
    whether or not there is a photo to remove. */
 .happy-agent-profile__photo-actions {
