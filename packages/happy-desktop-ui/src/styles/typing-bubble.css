@@ -1,0 +1,58 @@
+/*
+ * TypingBubble — a person's one-line bubble (`.happy-message[data-peer]`) with
+ * three dots for words: 35px tall, 8px under what came before it, or 2px where
+ * it goes on under that person's own bubble (`conversationTypingHeight`).
+ */
+.happy-typing-bubble {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    box-sizing: border-box;
+    width: 54px;
+    height: 35px;
+    margin: 8px 0 0 20px;
+    border-radius: 16px;
+    background: var(--surface-high);
+    box-shadow: var(--happy-messaging-bubble-shadow);
+}
+
+.happy-typing-bubble[data-continues] {
+    margin-top: 2px;
+}
+
+.happy-typing-bubble > span {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-secondary);
+    opacity: 0.4;
+    animation: happy-typing-bubble 1200ms ease-in-out infinite;
+}
+
+.happy-typing-bubble > span:nth-child(2) {
+    animation-delay: 160ms;
+}
+
+.happy-typing-bubble > span:nth-child(3) {
+    animation-delay: 320ms;
+}
+
+@keyframes happy-typing-bubble {
+    0%,
+    60%,
+    100% {
+        opacity: 0.4;
+    }
+
+    30% {
+        opacity: 0.9;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-typing-bubble > span {
+        animation: none;
+    }
+}

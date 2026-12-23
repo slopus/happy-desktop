@@ -1,8 +1,8 @@
 /*
  * C-423 ChatPanel — a 360px card that floats over other apps. Its window gives
- * it a material, or nothing; it lays only a tint of the surface over that.
- * The card's height is its own; the exchange is given its rows' height, and the
- * window follows both.
+ * it a material, or nothing; it lays only a tint of the surface over that. The
+ * header and the dock keep their own heights at its two ends; the exchange
+ * between them is given its rows' height, and the window follows all three.
  */
 
 .happy-chat-panel {
@@ -23,17 +23,32 @@
 .happy-chat-panel button,
 .happy-chat-panel input,
 .happy-chat-panel__attachments,
-.happy-chat-panel__exchange {
+.happy-chat-panel__middle,
+.happy-chat-panel__elsewhere {
     -webkit-app-region: no-drag;
 }
 
-.happy-chat-panel__card {
+.happy-chat-panel__header {
     display: flex;
     flex: none;
     flex-direction: column;
     align-items: center;
     box-sizing: border-box;
-    padding: 8px var(--happy-chat-panel-inset) var(--happy-chat-panel-inset);
+    padding: 8px var(--happy-chat-panel-inset) 0;
+}
+
+.happy-chat-panel__dock {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: 0 var(--happy-chat-panel-inset) var(--happy-chat-panel-inset);
+}
+
+/* With messages over it the dock is told from them by a shade that comes in
+   softly, not by a line. */
+.happy-chat-panel[data-expanded] .happy-chat-panel__dock {
+    background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 8%) 24px);
 }
 
 .happy-chat-panel__identity {
@@ -138,36 +153,56 @@
 
 .happy-chat-panel__attachments {
     align-self: stretch;
-    margin-top: 8px;
+    margin-bottom: 8px;
 }
 
 .happy-chat-panel__notice {
     align-self: stretch;
-    margin: 8px 8px 0;
+    margin: 0 8px 8px;
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
 }
 
-.happy-chat-panel__exchange {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    box-sizing: border-box;
-    border-top: 1px solid var(--modal-border);
+/* Takes what the window has given so far, and cuts the rest. */
+.happy-chat-panel__middle {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: clip;
 }
 
-/* The transcript keeps a 29px lane for faces (`AGENT_FACE_LANE`), which the
-   card's own face makes needless. It stands outside the panel, so the rows keep
-   the width their height is modelled at. */
 .happy-chat-panel__exchange {
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
 }
 
 .happy-chat-panel__exchange > .happy-conversation {
-    width: calc(100% + 29px);
-    margin-left: -29px;
     background: none;
+}
+
+/* Messages come and go under the name and the input as a fade, inside the 12px
+   the list keeps clear at either end. */
+.happy-chat-panel__exchange .happy-message-list__viewport {
+    -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        black 12px,
+        black calc(100% - 12px),
+        transparent
+    );
+    mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        black 12px,
+        black calc(100% - 12px),
+        transparent
+    );
+}
+
+/* A bubble is lighter than the material it lies on, whatever shows through that. */
+.happy-chat-panel .happy-message[data-peer]:not([data-agent]):not([data-own]) .happy-message__body,
+.happy-chat-panel .happy-typing-bubble {
+    background: var(--chat-panel-bubble-background);
 }
 
 .happy-chat-panel__elsewhere {
@@ -177,12 +212,12 @@
     gap: 6px;
     box-sizing: border-box;
     width: 100%;
-    height: 40px;
-    margin: 0;
-    padding: 0 16px;
+    height: 32px;
+    margin: 0 0 8px;
+    padding: 0 8px;
     background: none;
     border: 0;
-    border-top: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-md);
     color: var(--text);
     font: inherit;
     font-size: 13px;

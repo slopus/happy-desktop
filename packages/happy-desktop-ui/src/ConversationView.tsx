@@ -81,10 +81,12 @@ import {
 } from "./conversationMessageGrouped";
 import {
     agentContentWidth,
+    bareContentWidth,
     contentWidth,
     conversationMessagePeople,
     conversationReferencesSignature,
     conversationRowHeight,
+    conversationTypingHeight,
     conversationWorkingStatusHeight,
     conversationRowHeightCached,
     conversationRowHeightPrepare,
@@ -134,6 +136,8 @@ import {
     mediaVideoFramesSubscribe,
     mediaVideoFramesVersion,
 } from "./mediaVideoFrames";
+import { conversationEntriesSaid, conversationReplyAwaited } from "./conversationSaid";
+import { TypingBubble } from "./TypingBubble";
 import { t } from "happy-desktop-i18n";
 
 /** The transcript's first row: what it shows, and how tall it is at a row width. */
@@ -243,6 +247,13 @@ export type ConversationViewProps = {
     motion?: ActivityMotion;
     /** Activity-row content/chrome policy, independent of animation. */
     activityTreatment?: ActivityTreatment;
+    /**
+     * Only what was said is drawn: messages, what the agent showed or asks,
+     * and what went wrong, with no times, no names over rows and no steps.
+     * While a reply has not begun, three dots stand where it will. For a small
+     * surface, with `people` for its bubbles.
+     */
+    bare?: boolean;
     /**
      * How the agent's messages are drawn: as prose on the surface, or as
      * bubbles like a person's, as an automaton's replies are. Prose by default.
@@ -732,6 +743,8 @@ function failureRowContext(failure: ConversationEntryFailureProps): Conversation
 }
 
 export function ConversationView(props: ConversationViewProps) {
+    const bare = props.bare === true;
+    const entries = bare ? conversationEntriesSaid(props.entries) : props.entries;
     // The passages quoted out of this transcript into its dock's draft.
     const [quoteSources] = useState(quoteSourcesCreate);
     /* The switch target picked on each failure card. Picking only changes the
@@ -809,8 +822,8 @@ export function ConversationView(props: ConversationViewProps) {
        it keeps the row it will have once accepted. */
     const steering =
         props.running === true
-            ? conversationPendingSteering(props.entries)
-            : { transcript: props.entries, queued: [] };
+            ? conversationPendingSteering(entries)
+            : { transcript: entries, queued: [] };
     const queued = steering.queued;
     /* Under Group tool calls, runs of one-line tool calls are one row each:
        live, the row shows the run's latest call; ended, it sums the run up on
@@ -833,7 +846,9 @@ export function ConversationView(props: ConversationViewProps) {
     // A queued message keeps its entity key and virtual row when Stop ends
     // the turn and when the daemon accepts it into the next one.
     const listEntries = queued.length === 0 ? transcript : [...transcript, ...queued];
-    const traceSpans = conversationTraceSpans(transcript);
+    /* A bare transcript draws none of a turn's steps, but a turn the reader
+       watched holds what it said between them, which folds away with them. */
+    const traceSpans = conversationTraceSpans(bare ? props.entries : transcript);
     /* This view, as the chat's owner counts the views holding a turn open:
        one whose list has left the document holds nothing. */
     const traceList = useRef<HTMLElement | undefined>(undefined);
@@ -1131,6 +1146,18 @@ export function ConversationView(props: ConversationViewProps) {
      * so, rather than leaving the transcript looking finished.
      */
     const statusVisible = props.running === true || awaitingInput || delegating || awaitingReply;
+    /* Bare, only the dots of a reply not begun stand for the work: a question
+       says for itself that it waits, and a reply that it is being written. */
+    const typing =
+        bare &&
+        !awaitingInput &&
+        conversationReplyAwaited(
+            conversationPendingSteering(props.entries).transcript,
+            props.running === true || awaitingReply,
+        );
+    const last = transcript.at(-1);
+    const typingContinues = last?.kind === "message" && last.message.sender?.kind === "agent";
+    const footerShown = bare ? typing : statusVisible;
     const workingStatusStartsGroup =
         statusVisible &&
         !delegating &&
@@ -1182,21 +1209,24 @@ export function ConversationView(props: ConversationViewProps) {
             {workingStatus}
         </div>
     );
-    const workingStatusRow =
-        workingStatusStartsGroup && props.agentAuthor ? (
-            <Message
-                agent
-                author={props.agentAuthor.displayName}
-                body=""
-                className="happy-message--activity-lead happy-message--working-lead"
-                initials={initialsOf(props.agentAuthor.displayName)}
-                {...authorAvatar(props.agentAuthor)}
-            >
-                {workingStatusLine}
-            </Message>
-        ) : (
-            workingStatusLine
-        );
+    const workingStatusRow = bare ? (
+        typing ? (
+            <TypingBubble continues={typingContinues} />
+        ) : undefined
+    ) : workingStatusStartsGroup && props.agentAuthor ? (
+        <Message
+            agent
+            author={props.agentAuthor.displayName}
+            body=""
+            className="happy-message--activity-lead happy-message--working-lead"
+            initials={initialsOf(props.agentAuthor.displayName)}
+            {...authorAvatar(props.agentAuthor)}
+        >
+            {workingStatusLine}
+        </Message>
+    ) : (
+        workingStatusLine
+    );
     const rowContext = (index: number, width: number): ConversationRowContext => {
         const entry = listEntries[index];
         const inlinePage = inlinePageOf(entry);
@@ -1216,7 +1246,8 @@ export function ConversationView(props: ConversationViewProps) {
                     ? messageExpanded(entry)
                     : undefined,
             surface: "conversation",
-            liveStatus: index < transcript.length && statusVisible,
+            ...(bare ? { bare } : {}),
+            liveStatus: !bare && index < transcript.length && statusVisible,
             ...(props.references ? { references: props.references } : {}),
             ...(inlinePage ? { inlinePage: inlinePage.geometry } : {}),
             ...((run) => (run ? { mediaRun: run } : {}))(
@@ -1245,17 +1276,23 @@ export function ConversationView(props: ConversationViewProps) {
         index < transcript.length ? transcript : listEntries;
     const rowGeometry = (index: number, width: number) =>
         [conversationRowSource(index), index, rowContext(index, width), rowHeightCache] as const;
-    const workingStatusHeight = conversationWorkingStatusHeight({
-        visible: statusVisible,
-        startsGroup: workingStatusStartsGroup,
-        closesMessage: workingStatusClosesMessage,
-    });
+    const workingStatusHeight = bare
+        ? typing
+            ? conversationTypingHeight(typingContinues)
+            : 0
+        : conversationWorkingStatusHeight({
+              visible: statusVisible,
+              startsGroup: workingStatusStartsGroup,
+              closesMessage: workingStatusClosesMessage,
+          });
     /* Sends waiting to be taken up have a turn coming whose status will show
        under them, whether they wait under a running turn or, once it is
        stopped, at the end of the transcript. */
     const queuedStatusHeight =
-        queued.length === 0 &&
-        (props.running === true || conversationPendingSteering(props.entries).queued.length === 0)
+        bare ||
+        (queued.length === 0 &&
+            (props.running === true ||
+                conversationPendingSteering(props.entries).queued.length === 0))
             ? 0
             : conversationWorkingStatusHeight({
                   visible: true,
@@ -1265,6 +1302,7 @@ export function ConversationView(props: ConversationViewProps) {
     return (
         <section
             className={["happy-conversation", props.className].filter(Boolean).join(" ")}
+            data-bare={bare ? "" : undefined}
             data-happy-desktop-ui="conversation-view"
             data-people={props.people ?? "agent"}
             data-testid={props["data-testid"]}
@@ -1353,6 +1391,7 @@ export function ConversationView(props: ConversationViewProps) {
                             props.people,
                             props.activityTreatment,
                             props.agentMessages,
+                            bare,
                             rowExpansion,
                             conversationReferencesSignature(steering.transcript, props.references),
                             inlinePageGeneration,
@@ -1408,7 +1447,13 @@ export function ConversationView(props: ConversationViewProps) {
                                     : "";
                             return frames === "" ? placed : `${placed}|${frames}`;
                         })}
-                        estimateRowWidth={props.people ? contentWidth : agentContentWidth}
+                        estimateRowWidth={
+                            bare
+                                ? bareContentWidth
+                                : props.people
+                                  ? contentWidth
+                                  : agentContentWidth
+                        }
                         estimateVersion={textLayoutGeneration}
                         footer={workingStatusRow}
                         footerBefore={transcript.length}
@@ -1417,7 +1462,7 @@ export function ConversationView(props: ConversationViewProps) {
                            failed turn; a reader at the bottom sees where the
                            reply will start rather than having it held below
                            the composer. */
-                        footerFollowed={sendPending || replyNext || resumeNext}
+                        footerFollowed={bare || sendPending || replyNext || resumeNext}
                         footerReserveHeight={queuedStatusHeight}
                         followKey={props.steeringSendId}
                         endKey={props.endKey}
@@ -1470,7 +1515,9 @@ export function ConversationView(props: ConversationViewProps) {
                                           }
                                       props.onTracesSeen?.(
                                           traceViewer,
-                                          conversationTracesOnScreen(traceSpans, first, last),
+                                          bare
+                                              ? new Set(traceSpans.keys())
+                                              : conversationTracesOnScreen(traceSpans, first, last),
                                       );
                                       props.onEntriesSeen?.(
                                           entriesViewer,
@@ -1488,7 +1535,7 @@ export function ConversationView(props: ConversationViewProps) {
                         /* Shimmers exactly while the status line spins: not on
                            a question or a wait, and on through delegation. */
                         jumpToEndWorking={
-                            statusVisible &&
+                            footerShown &&
                             !awaitingInput &&
                             !scheduledWait &&
                             (delegating || props.workingWait === undefined)
@@ -1497,7 +1544,7 @@ export function ConversationView(props: ConversationViewProps) {
                            below, so the list makes up the difference: the newest
                            bubble stands the same 40px above the composer in a
                            channel as an agent's row does in its conversation. */
-                        paddingEnd={props.people ? 40 : 24}
+                        paddingEnd={bare ? 12 : props.people ? 40 : 24}
                         {...(props.people
                             ? {
                                   sections: listEntries.flatMap((entry, index) =>
@@ -1547,7 +1594,9 @@ export function ConversationView(props: ConversationViewProps) {
                                     {...(entry.kind === "message" && entry.contextNote !== undefined
                                         ? { contextNote: entry.contextNote }
                                         : {})}
+                                    {...(bare ? { bare } : {})}
                                     activityAuthor={
+                                        !bare &&
                                         props.agentAuthor &&
                                         (conversationAgentRowStartsGroup(source, index) ||
                                             conversationTurnStatusStartsGroup(source, index))
@@ -1559,7 +1608,7 @@ export function ConversationView(props: ConversationViewProps) {
                                             conversationRowClassName(
                                                 source,
                                                 index,
-                                                index < transcript.length && statusVisible,
+                                                !bare && index < transcript.length && statusVisible,
                                                 props.viewerId,
                                             ),
                                             index >= transcript.length,

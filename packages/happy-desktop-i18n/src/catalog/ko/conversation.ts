@@ -566,7 +566,7 @@ export default translation<"ko", typeof en>()({
         elapsed: "경과 시간",
     },
     chatPanel: {
-        placeholder: "{name}에게 메시지 보내기…",
+        placeholder: "메시지 보내기",
         card: "이 카드는 전체 채팅에서 사용할 수 있습니다",
         open: "Happy에서 {name}와(과)의 채팅 열기",
     },

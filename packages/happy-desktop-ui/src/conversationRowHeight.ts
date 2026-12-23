@@ -138,6 +138,19 @@ export function conversationWorkingStatusHeight(input: {
 }
 
 /**
+ * The three dots that stand for a reply not begun: a one-line bubble, its gap
+ * above it the one the reply's own bubble will have, so the words take their
+ * place without moving anything.
+ */
+export function conversationTypingHeight(continues: boolean): number {
+    return (
+        (continues ? PEOPLE_PADDING.within : PEOPLE_PADDING.opens) +
+        PEOPLE_BUBBLE_PADDING_BLOCK +
+        MESSAGE_PLAIN_LINE_HEIGHT
+    );
+}
+
+/**
  * Height of one conversation row, computed from the entry and the list's measure
  * alone — no mounted element, no render.
  *
@@ -208,6 +221,8 @@ export type ConversationRowContext = {
     readonly toolSection?: boolean;
     /** The transcript is among people; see `ConversationPeople`. */
     readonly people?: ConversationBubbles;
+    /** The transcript shows only what was said: no times, no identity headers. */
+    readonly bare?: boolean;
     /**
      * The row is the first under the live status line: queued steering, which
      * the line parts from the transcript above it. Its bubble opens a run
@@ -437,6 +452,8 @@ function agentOwnLane(context: Pick<ConversationRowContext, "people" | "surface"
 const INCOMING_INSET = 50;
 const OWN_INSET = 48;
 const BUBBLE_CAP = 0.76;
+/** `.happy-conversation[data-bare]`: with no work and no times beside them, bubbles take more of a narrow column. */
+const BARE_BUBBLE_CAP = 0.88;
 const BUBBLE_PADDING = 24;
 /** A bubble's own top and bottom padding, which a row without a body has none of. */
 const BUBBLE_PADDING_BLOCK = 20;
@@ -509,6 +526,15 @@ const MEDIA_MARGIN_BARE = 4;
 /** Linked attachment cards: 64px cards, 4px gaps, and the message slot's top inset. */
 const ATTACHMENT_CARD_HEIGHT = 64;
 const ATTACHMENT_CARD_GAP = 4;
+/**
+ * `.happy-conversation[data-bare] .happy-message-list__virtual`: a bare
+ * transcript's rows reach 8px further out on the left and 24px on the right,
+ * so bubbles end 12px inside a small surface instead of at a chat's insets.
+ */
+const BARE_OUTSET = 8 + 24;
+export function bareContentWidth(width: number): number {
+    return contentWidth(width) + BARE_OUTSET;
+}
 /** Collapsed `.happy-agent-activity-row` heights, by activity kind. */
 const ACTIVITY_HEIGHT = { tool: 32, labeled: 32, reasoning: 40, agentMessage: 32 } as const;
 /** `.happy-agent-activity__line`, which a shown Gen UI card's row leaves out. */
@@ -862,13 +888,14 @@ export function messageBodyMeasure(
     cache?: MessageTextLayoutCache,
     /** Among people: the bubble's own padding and its width cap, and no time beside it. */
     people = false,
+    /** How much of its column a bubble among people may take. */
+    cap = BUBBLE_CAP,
 ): number {
     if (treatment === "agent") return width - agentInset();
     if (people)
         return (
             Math.min(
-                (width - (treatment === "incoming" ? PEOPLE_INCOMING_INSET : OWN_INSET)) *
-                    BUBBLE_CAP,
+                (width - (treatment === "incoming" ? PEOPLE_INCOMING_INSET : OWN_INSET)) * cap,
                 PEOPLE_BUBBLE_MAX,
             ) - PEOPLE_BUBBLE_PADDING
         );
@@ -945,25 +972,32 @@ type MessageRowHeightInput = {
     readonly width: number;
     /** The layouts the body's placeholders stand for. */
     readonly layouts?: MessageInlineLayouts;
+    /** How much of its column a bubble among people may take, where it is not the usual share. */
+    readonly cap?: number;
     /** Among people: where the row stands in its run, and whether it opens on the name. */
     readonly people?: ConversationPeopleRun & {
         readonly named: boolean;
         readonly leads?: boolean;
     };
 };
+/** The measure a row's body wraps at. */
+function messageInputMeasure(input: MessageRowHeightInput): number {
+    return messageBodyMeasure(
+        input.width,
+        input.treatment,
+        input.time,
+        input.textCache,
+        input.people !== undefined,
+        input.cap,
+    );
+}
 const MESSAGE_PREVIEW_HEIGHT = 10 * MESSAGE_PLAIN_LINE_HEIGHT;
 // Existing trace metadata control: 16px plus the plain body's 8px sibling gap.
 const MESSAGE_FOLD_CONTROL_HEIGHT = 24;
 function messagePlainBodyHeight(input: MessageRowHeightInput): number {
     return plainTextHeight(
         messageReferencesPlainText(input.body, input.references),
-        messageBodyMeasure(
-            input.width,
-            input.treatment,
-            input.time,
-            input.textCache,
-            input.people !== undefined,
-        ),
+        messageInputMeasure(input),
         input.textCache,
         input.trailingExtraWidth,
     );
@@ -974,13 +1008,7 @@ function messagePlainBodyHeight(input: MessageRowHeightInput): number {
  * to the bubble cap, and the text wraps at that width.
  */
 function messageFoldedBodyMeasure(input: MessageRowHeightInput): number {
-    const measure = messageBodyMeasure(
-        input.width,
-        input.treatment,
-        input.time,
-        input.textCache,
-        input.people !== undefined,
-    );
+    const measure = messageInputMeasure(input);
     if (input.treatment === "agent") return measure;
     const control = Math.max(
         monoTextNaturalWidth(messagePlainFoldLabels().closed, 11, input.textCache),
@@ -989,7 +1017,8 @@ function messageFoldedBodyMeasure(input: MessageRowHeightInput): number {
     const cap =
         input.people !== undefined
             ? Math.min(
-                  messageContentMeasure(input.width, input.treatment, true) * BUBBLE_CAP,
+                  messageContentMeasure(input.width, input.treatment, true) *
+                      (input.cap ?? BUBBLE_CAP),
                   PEOPLE_BUBBLE_MAX,
               ) - PEOPLE_BUBBLE_PADDING
             : messageContentMeasure(input.width, input.treatment) * BUBBLE_CAP - BUBBLE_PADDING;
@@ -1021,13 +1050,7 @@ export function messageRowHeight(input: MessageRowHeightInput): number {
             : input.grouped
               ? tight
               : leading;
-    const measure = messageBodyMeasure(
-        input.width,
-        input.treatment,
-        input.time,
-        input.textCache,
-        input.people !== undefined,
-    );
+    const measure = messageInputMeasure(input);
     if (input.bodyFormat === "plain") {
         const full = messagePlainBodyHeight(input);
         if (input.bodyExpanded === undefined || full <= MESSAGE_PREVIEW_HEIGHT)
@@ -1058,13 +1081,7 @@ export function messageRowHeight(input: MessageRowHeightInput): number {
 
 function messageMarkdownBodyHeight(
     input: MessageRowHeightInput,
-    measure = messageBodyMeasure(
-        input.width,
-        input.treatment,
-        input.time,
-        input.textCache,
-        input.people !== undefined,
-    ),
+    measure = messageInputMeasure(input),
 ): number {
     return markdownBodyHeight(
         /* Rendered from the same resolution `renderMessageMarkdown` makes:
@@ -1122,7 +1139,7 @@ function conversationMessageHeightInput(
         trace.status !== "pending" &&
         trace.status !== "running" &&
         trace.entryCount > 0;
-    const time = conversationMessageTime(message) ?? "";
+    const time = context.bare ? "" : (conversationMessageTime(message) ?? "");
     const references = conversationMessageReferences(message, context.references);
     const layouts = context.messageLayouts;
     return {
@@ -1171,6 +1188,7 @@ function conversationMessageHeightInput(
             (people?.lane ? PEOPLE_FACE_LANE : 0) -
             (agent ? 0 : agentOwnLane(context, own)),
         ...(layouts ? { layouts } : {}),
+        ...(context.bare ? { cap: BARE_BUBBLE_CAP } : {}),
         ...(people ? { people } : {}),
     };
 }
@@ -1318,7 +1336,7 @@ function peerWordsWidth(
     name: string,
 ): { readonly measure: number; readonly width: number } | undefined {
     if (!input.bodyVisible || input.streaming) return undefined;
-    const measure = messageBodyMeasure(input.width, input.treatment, "", input.textCache, true);
+    const measure = messageInputMeasure(input);
     const text =
         input.bodyFormat === "plain"
             ? plainTextBodyWidth(
@@ -1355,6 +1373,7 @@ export function conversationMessageTimeOnCard(
     const message = entry.message;
     return (
         people !== undefined &&
+        context.bare !== true &&
         context.linkPreview?.kind === "artifact" &&
         message.sender?.kind === "human" &&
         message.deleted !== true &&
@@ -1399,13 +1418,7 @@ export function conversationMessageLinkPreviewLayout(
         timeOnCard,
     );
     if (!input.bodyVisible) return undefined;
-    const measure = messageBodyMeasure(
-        input.width,
-        input.treatment,
-        input.time,
-        input.textCache,
-        input.people !== undefined,
-    );
+    const measure = messageInputMeasure(input);
     if (!timeOnCard || people === undefined)
         return linkPreviewCardLayout(preview, measure, input.textCache);
     /* Among people an artifact's card spans the bubble its words make, as
@@ -1517,13 +1530,7 @@ export function* conversationRowHeightPrepare(
         if (input.bodyVisible && input.bodyFormat !== "plain" && !input.streaming)
             yield* markdownBodyPrepare(
                 messageReferencesResolve(input.body, input.references, false),
-                messageBodyMeasure(
-                    input.width,
-                    input.treatment,
-                    input.time,
-                    input.textCache,
-                    input.people !== undefined,
-                ),
+                messageInputMeasure(input),
                 input.textCache,
                 input.trailingExtraWidth,
                 input.mermaidEnabled,
@@ -1809,7 +1816,9 @@ export function conversationRowHeight(
     const width = contentWidth(context.width);
     if (entry.kind === "agentActivity") {
         const startsGroup =
-            context.surface === "conversation" && conversationAgentRowStartsGroup(entries, index);
+            !context.bare &&
+            context.surface === "conversation" &&
+            conversationAgentRowStartsGroup(entries, index);
         const expanded = context.expanded ?? entry.activity.kind === "shell";
         /* A section is the one line a tool row takes, and reads nothing of
            its calls: one arriving, finishing, or failing, and the run ending,
@@ -1944,7 +1953,9 @@ export function conversationRowHeight(
     }
     if (entry.kind === "delegation") {
         const startsGroup =
-            context.surface === "conversation" && conversationAgentRowStartsGroup(entries, index);
+            !context.bare &&
+            context.surface === "conversation" &&
+            conversationAgentRowStartsGroup(entries, index);
         return rowHeightCached(
             cache,
             entry,
@@ -1968,7 +1979,9 @@ export function conversationRowHeight(
            tool-first row does, and therefore the same chrome above it, with
            the same 6px a run of tool rows opens under it. */
         const lead =
-            context.surface === "conversation" && conversationAgentRowStartsGroup(entries, index)
+            !context.bare &&
+            context.surface === "conversation" &&
+            conversationAgentRowStartsGroup(entries, index)
                 ? ACTIVITY_LEAD_CHROME + ACTIVITY_LEAD_RUN_SEPARATION
                 : 0;
         if (entry.failure !== undefined) {
@@ -2117,6 +2130,7 @@ export function conversationRowHeight(
         /* An answered question that opens its turn carries the identity line. */
         const lead =
             entry.request.kind === "userInput" &&
+            !context.bare &&
             context.surface === "conversation" &&
             conversationAgentRowStartsGroup(entries, index);
         return rowHeightCached(
@@ -2224,6 +2238,7 @@ export function conversationRowHeight(
         "message",
         String(width),
         context.surface,
+        context.bare ? "bare" : "",
         treatment,
         grouped ? "grouped" : "leading",
         context.messageExpanded === undefined

@@ -682,7 +682,7 @@ export default translation<"pl", typeof en>()({
         elapsed: "Upłynęło",
     },
     chatPanel: {
-        placeholder: "Wiadomość do {name}…",
+        placeholder: "Wyślij wiadomość",
         card: "Ta karta działa w pełnym czacie",
         open: "Otwórz czat z {name} w Happy",
     },

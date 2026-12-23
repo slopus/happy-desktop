@@ -46,6 +46,7 @@
 @import "./styles/text-field.css";
 @import "./styles/select.css";
 @import "./styles/switch.css";
+@import "./styles/typing-bubble.css";
 @import "./styles/chat-panel.css";
 @import "./styles/hotkey-field.css";
 @import "./styles/spinner.css";

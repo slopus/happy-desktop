@@ -682,7 +682,7 @@ export default translation<"ru", typeof en>()({
         elapsed: "Прошло",
     },
     chatPanel: {
-        placeholder: "Сообщение для {name}…",
+        placeholder: "Отправить сообщение",
         card: "Эта карточка работает в полном чате",
         open: "Открыть чат с {name} в Happy",
     },

@@ -647,7 +647,7 @@ export default translation<"es", typeof en>()({
         elapsed: "Tiempo transcurrido",
     },
     chatPanel: {
-        placeholder: "Mensaje para {name}…",
+        placeholder: "Envía un mensaje",
         card: "Esta tarjeta se usa en el chat completo",
         open: "Abrir el chat con {name} en Happy",
     },

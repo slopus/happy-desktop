@@ -8,7 +8,6 @@ import {
     type ChatPanelExchangeStore,
     type ChatPanelSource,
     type ComposerSnapshot,
-    type ConversationEntry,
     type HappyAgentConversationSnapshot,
     type HappyAgentGroupId,
     type HappyAgentSessionId,
@@ -192,23 +191,6 @@ const compressionsNone = () => COMPRESSIONS_NONE;
 const zero = () => 0;
 const nothing = () => undefined;
 
-const namedEntries = new WeakMap<ConversationEntry, ConversationEntry>();
-
-/** A reply signed with the name on the card; one object per entry, so its row stays as it is. */
-function entryNamed(entry: ConversationEntry, name: string): ConversationEntry {
-    if (entry.kind !== "message") return entry;
-    const { sender } = entry.message;
-    if (sender?.kind !== "agent" || sender.displayName === name) return entry;
-    const known = namedEntries.get(entry);
-    if (known?.kind === "message" && known.message.sender?.displayName === name) return known;
-    const named = {
-        ...entry,
-        message: { ...entry.message, sender: { ...sender, displayName: name } },
-    };
-    namedEntries.set(entry, named);
-    return named;
-}
-
 export type AppChatPanelProps = {
     readonly model: AppChatPanelModel;
     /** Opens a place in the main window. */
@@ -325,14 +307,17 @@ export function AppChatPanel(props: AppChatPanelProps) {
                       exchange: {
                           activityTreatment: "focused" as const,
                           conversationId: conversation.conversationId,
-                          entries: exchange.entries.map((item) => entryNamed(item, name)),
+                          entries: exchange.entries,
                           endKey: exchange.sent,
-                          elapsedMs:
-                              conversation.runStartedAt === undefined
-                                  ? undefined
-                                  : Math.max(0, now - conversation.runStartedAt),
                           expandedMessageIds: conversation.expandedMessageIds,
-                          expandedTurnIds: conversation.expandedTurnIds,
+                          ...(submitDisabled
+                              ? {}
+                              : {
+                                    failureActions: {
+                                        onRetry: (entryId: string) =>
+                                            swallow(workspace.failureRetry(entryId)),
+                                    },
+                                }),
                           genUi: conversationGenUiHostCreate({
                               workspace,
                               conversationId: route.chatId as HappyAgentSessionId,
@@ -353,7 +338,6 @@ export function AppChatPanel(props: AppChatPanelProps) {
                           onMessageExpandedChange: workspace.messageExpandedSet,
                           onRequestSelectionChange: workspace.requestSelectionUpdate,
                           onToolMediaOpen: fullOpen,
-                          onTraceToggle: workspace.turnTraceToggle,
                           onTracesSeen: workspace.turnTracesSeen,
                           ...(submitDisabled
                               ? {}
@@ -396,8 +380,6 @@ export function AppChatPanel(props: AppChatPanelProps) {
                           running: conversation.running,
                           steeringSendId: conversation.steeringSendId,
                           viewerId: happyAgentOwnerAuthor.id,
-                          workingLabel: conversation.workingLabel,
-                          workingPhase: conversation.workingPhase,
                       },
                   }
                 : {})}
@@ -419,7 +401,7 @@ export function AppChatPanel(props: AppChatPanelProps) {
                 ? { onStop: () => swallow(workspace.runAbort()) }
                 : {})}
             onValueChange={(value) => workspace?.composerTextUpdate(composer.scopeId, value)}
-            placeholder={t().conversation.chatPanel.placeholder({ name })}
+            placeholder={t().conversation.chatPanel.placeholder}
             running={conversation?.running === true}
             submitDisabled={submitDisabled}
         />

@@ -643,7 +643,7 @@ export default translation<"it", typeof en>()({
         elapsed: "Tempo trascorso",
     },
     chatPanel: {
-        placeholder: "Scrivi a {name}…",
+        placeholder: "Invia un messaggio",
         card: "Questa scheda si usa nella chat completa",
         open: "Apri la chat con {name} in Happy",
     },

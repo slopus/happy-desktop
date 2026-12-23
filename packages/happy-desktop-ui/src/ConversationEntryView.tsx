@@ -288,6 +288,8 @@ export type ConversationEntryViewProps = {
     activityMotion?: ActivityMotion;
     /** Content/chrome policy for activity rows; independent of motion. */
     activityTreatment?: ActivityTreatment;
+    /** Only what was said: no time, no trace control; see `ConversationView`. */
+    bare?: boolean;
     /** How the agent's messages are drawn; see `ConversationView`. */
     agentMessages?: ConversationAgentMessages;
     /** Shows a caret at the end of a still-streaming reply body. */
@@ -441,7 +443,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         );
     }
     if (entry.kind === "agentActivity") {
-        const time = eventTime(entry.occurredAt);
+        const time = props.bare ? undefined : eventTime(entry.occurredAt);
         /* An expanded turn hangs its "Hide traces" control on the row it began
            with, which is this one when the agent reached for a tool before it
            said anything. The row's identity header is the only meta line it
@@ -921,7 +923,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const traceCollapsible = traceSettled(trace);
     /* A grouped row has no header to carry a quiet control in. */
     const traceRow =
-        trace?.quiet && props.grouped
+        props.bare || (trace?.quiet && props.grouped)
             ? undefined
             : traceControl(trace, props.traceOpen, props.onTraceToggle);
     const compact =
@@ -936,6 +938,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       viewerId: props.viewerId,
                       references: props.references,
                       messageExpanded: props.messageExpanded,
+                      ...(props.bare ? { bare: true } : {}),
                   },
                   textCache,
                   props.people,
@@ -952,6 +955,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   viewerId: props.viewerId,
                   references: props.references,
                   messageExpanded: props.messageExpanded,
+                  ...(props.bare ? { bare: true } : {}),
                   linkPreview,
               };
     const card =
@@ -996,6 +1000,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       viewerId: props.viewerId,
                       references: props.references,
                       messageExpanded: props.messageExpanded,
+                      ...(props.bare ? { bare: true } : {}),
                       ...(linkPreview ? { linkPreview } : {}),
                   },
                   textCache,
@@ -1239,7 +1244,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 }
                 {...(props.arrival === undefined ? {} : { arrival: props.arrival })}
                 style={props.style}
-                time={conversationMessageTime(message)}
+                time={props.bare ? undefined : conversationMessageTime(message)}
             >
                 {linked.map((attachment) =>
                     attachment.sticker && attachment.openUrl ? (

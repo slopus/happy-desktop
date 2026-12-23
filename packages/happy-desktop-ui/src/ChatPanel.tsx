@@ -13,8 +13,6 @@ import { Icon } from "./Icon";
 const EXCHANGE_MAX_HEIGHT = 440;
 /** The tallest window the panel is given. */
 const PANEL_MAX_HEIGHT = 720;
-/** The line above the exchange, drawn inside its box. */
-const EXCHANGE_BORDER = 1;
 
 export type ChatPanelProps = {
     /** The face the server gives the bot. */
@@ -26,19 +24,22 @@ export type ChatPanelProps = {
     "data-testid"?: string;
     /** The conversation takes no message at all. */
     disabled?: boolean;
-    /** The transcript below the card; absent, the panel is the card alone. */
-    exchange?: Omit<ConversationViewProps, "className" | "dock" | "onContentHeightChange">;
-    /** One row under the exchange for what is answered or opened in the full conversation. */
+    /** The transcript between the face and the input; absent, the panel is those two alone. */
+    exchange?: Omit<
+        ConversationViewProps,
+        "bare" | "className" | "dock" | "onContentHeightChange" | "people"
+    >;
+    /** One row over the input for what is answered or opened in the full conversation. */
     elsewhere?: { readonly label: string; readonly action: string };
     name: string;
-    /** Lines under the input: why it is held, or why the last message was not sent. */
+    /** Lines over the input: why it is held, or why the last message was not sent. */
     notice?: readonly string[];
     onAttachmentRemove: (attachmentId: string) => void;
     onAttachmentsSelect: (files: File[], origin: ComposerAttachmentsOrigin) => void;
     onFocusChange?: (focused: boolean) => void;
     /** Told the height the panel's content wants, whatever height it has; read once, at mount. */
     onHeightChange?: (height: number) => void;
-    /** Opens the full conversation, from the face, the name, or the row under the exchange. */
+    /** Opens the full conversation, from the face, the name, or the row over the input. */
     onOpen: () => void;
     onSend: () => void;
     /** Stops the reply; given while it may be stopped. */
@@ -52,15 +53,16 @@ export type ChatPanelProps = {
 
 /**
  * C-423 ChatPanel — one bot's chat as a small card that floats over other
- * apps: its face, its name, and a one-line input. Sending opens the exchange
- * below the card, which never moves; the panel asks its window for the height
- * it wants. It paints a tint rather than a surface, so the window's own
- * material shows through.
+ * apps: its face and name on top, a one-line input at the bottom. Sending opens
+ * the exchange between the two, so the input goes down with the panel's lower
+ * edge and the top never moves; the panel asks its window for the height it
+ * wants. It paints a tint rather than a surface, so the window's own material
+ * shows through.
  */
 export function ChatPanel(props: ChatPanelProps) {
     const { composer } = props;
     const fileInput = useRef<HTMLInputElement>(null);
-    const [{ cardRef, elsewhereRef, exchangeRef, part }] = useState(() =>
+    const [{ dockRef, exchangeRef, headerRef, part }] = useState(() =>
         panelHeightCreate(props.onHeightChange),
     );
     const attachments = attachmentPreviewsOf(composer, props.attachmentCompressions);
@@ -107,7 +109,7 @@ export function ChatPanel(props: ChatPanelProps) {
             data-happy-desktop-ui="chat-panel"
             data-testid={props["data-testid"]}
         >
-            <div className="happy-chat-panel__card" ref={cardRef}>
+            <div className="happy-chat-panel__header" ref={headerRef}>
                 <button
                     aria-label={t().conversation.chatPanel.open({ name: props.name })}
                     className="happy-chat-panel__identity"
@@ -127,6 +129,50 @@ export function ChatPanel(props: ChatPanelProps) {
                     />
                     <span className="happy-chat-panel__name">{props.name}</span>
                 </button>
+            </div>
+            {/* The window follows a frame or more after its content: rows it has
+                no room for yet are cut at the dock, and nothing else moves. */}
+            <div className="happy-chat-panel__middle">
+                {props.exchange ? (
+                    <div className="happy-chat-panel__exchange" ref={exchangeRef}>
+                        <ConversationView
+                            {...props.exchange}
+                            bare
+                            onContentHeightChange={(content) => part("exchange", content)}
+                            people="direct"
+                        />
+                    </div>
+                ) : null}
+            </div>
+            <div className="happy-chat-panel__dock" ref={dockRef}>
+                {props.elsewhere ? (
+                    <button
+                        className="happy-chat-panel__elsewhere"
+                        data-happy-desktop-ui="chat-panel-elsewhere"
+                        onClick={props.onOpen}
+                        type="button"
+                    >
+                        <span className="happy-chat-panel__elsewhere-label">
+                            {props.elsewhere.label}
+                        </span>
+                        <span className="happy-chat-panel__elsewhere-action">
+                            {props.elsewhere.action}
+                        </span>
+                        <Icon name="chevron-right" size={12} />
+                    </button>
+                ) : null}
+                {attachments.length > 0 ? (
+                    <ComposerAttachmentPreviews
+                        className="happy-chat-panel__attachments"
+                        items={attachments}
+                        onRemove={props.onAttachmentRemove}
+                    />
+                ) : null}
+                {props.notice?.map((line) => (
+                    <p className="happy-chat-panel__notice" key={line} role="status">
+                        {line}
+                    </p>
+                ))}
                 <div className="happy-chat-panel__field" data-happy-desktop-ui="chat-panel-field">
                     <Button
                         aria-label={t().conversation.composer.attachFile}
@@ -188,44 +234,7 @@ export function ChatPanel(props: ChatPanelProps) {
                         type="file"
                     />
                 </div>
-                {attachments.length > 0 ? (
-                    <ComposerAttachmentPreviews
-                        className="happy-chat-panel__attachments"
-                        items={attachments}
-                        onRemove={props.onAttachmentRemove}
-                    />
-                ) : null}
-                {props.notice?.map((line) => (
-                    <p className="happy-chat-panel__notice" key={line} role="status">
-                        {line}
-                    </p>
-                ))}
             </div>
-            {props.exchange ? (
-                <div className="happy-chat-panel__exchange" ref={exchangeRef}>
-                    <ConversationView
-                        {...props.exchange}
-                        onContentHeightChange={(content) => part("exchange", content)}
-                    />
-                </div>
-            ) : null}
-            {props.elsewhere ? (
-                <button
-                    className="happy-chat-panel__elsewhere"
-                    data-happy-desktop-ui="chat-panel-elsewhere"
-                    onClick={props.onOpen}
-                    ref={elsewhereRef}
-                    type="button"
-                >
-                    <span className="happy-chat-panel__elsewhere-label">
-                        {props.elsewhere.label}
-                    </span>
-                    <span className="happy-chat-panel__elsewhere-action">
-                        {props.elsewhere.action}
-                    </span>
-                    <Icon name="chevron-right" size={12} />
-                </button>
-            ) : null}
         </section>
     );
 }
@@ -237,18 +246,18 @@ export function ChatPanel(props: ChatPanelProps) {
  * scroll up for each new line, and back once it had grown.
  */
 function panelHeightCreate(report: ((height: number) => void) | undefined) {
-    const parts = { card: 0, exchange: 0, elsewhere: 0 };
+    const parts = { header: 0, exchange: 0, dock: 0 };
     let exchange: HTMLElement | undefined;
     let reported = 0;
     const layout = (): void => {
-        // Until its card is laid out there is no panel to size.
-        if (parts.card === 0) return;
-        let total = parts.card + parts.elsewhere;
+        // Until its header and dock are laid out there is no panel to size.
+        if (parts.header === 0 || parts.dock === 0) return;
+        let total = parts.header + parts.dock;
         if (exchange) {
-            const room = panelRoom(exchange.ownerDocument.defaultView!) - total - EXCHANGE_BORDER;
+            const room = panelRoom(exchange.ownerDocument.defaultView!) - total;
             const rows = Math.max(0, Math.min(parts.exchange, EXCHANGE_MAX_HEIGHT, room));
-            exchange.style.height = `${String(rows + EXCHANGE_BORDER)}px`;
-            total += rows + EXCHANGE_BORDER;
+            exchange.style.height = `${String(rows)}px`;
+            total += rows;
         }
         total = Math.ceil(total);
         if (total === reported) return;
@@ -259,7 +268,7 @@ function panelHeightCreate(report: ((height: number) => void) | undefined) {
         parts[name] = value;
         layout();
     };
-    const measure = (name: "card" | "elsewhere") => (node: HTMLElement | null) => {
+    const measure = (name: "header" | "dock") => (node: HTMLElement | null) => {
         if (!node) return;
         const observer = new ResizeObserver(() => part(name, node.offsetHeight));
         observer.observe(node);
@@ -270,8 +279,8 @@ function panelHeightCreate(report: ((height: number) => void) | undefined) {
     };
     return {
         part,
-        cardRef: measure("card"),
-        elsewhereRef: measure("elsewhere"),
+        headerRef: measure("header"),
+        dockRef: measure("dock"),
         exchangeRef: (node: HTMLElement | null) => {
             if (!node) return;
             const view = node.ownerDocument.defaultView!;

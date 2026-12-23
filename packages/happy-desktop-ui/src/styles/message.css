@@ -868,6 +868,23 @@ button.happy-message__forwarded:focus-visible {
     box-shadow: var(--happy-messaging-bubble-shadow);
 }
 
+/* Rows of a bare transcript reach past its column, 8px and 24px
+   (`BARE_OUTSET`), so their own insets leave 12px at both sides. */
+.happy-conversation[data-bare] .happy-message-list__content {
+    overflow-x: clip;
+}
+
+.happy-conversation[data-bare] .happy-message-list__virtual {
+    width: calc(100% + 32px);
+    margin-left: -8px;
+}
+
+/* With no work and no times beside them, bubbles take more of a narrow column
+   (`BARE_BUBBLE_CAP`). */
+.happy-conversation[data-bare] .happy-message[data-peer]:not([data-agent]) .happy-message__body {
+    max-width: min(88%, 480px);
+}
+
 .happy-message[data-peer][data-own]:not([data-agent]) .happy-message__body {
     border-radius: var(--happy-peer-radius) var(--happy-peer-radius-top)
         var(--happy-peer-radius-bottom) var(--happy-peer-radius);

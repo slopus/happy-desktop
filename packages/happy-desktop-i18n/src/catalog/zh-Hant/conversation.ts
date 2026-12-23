@@ -570,7 +570,7 @@ export default translation<"zh-Hant", typeof en>()({
         elapsed: "經過時間",
     },
     chatPanel: {
-        placeholder: "傳訊息給 {name}…",
+        placeholder: "傳送訊息",
         card: "此卡片需在完整聊天中操作",
         open: "在 Happy 中開啟與 {name} 的聊天",
     },

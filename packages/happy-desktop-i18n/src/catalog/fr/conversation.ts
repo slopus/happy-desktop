@@ -652,7 +652,7 @@ export default translation<"fr", typeof en>()({
         elapsed: "Écoulé",
     },
     chatPanel: {
-        placeholder: "Écrire à {name}…",
+        placeholder: "Envoyer un message",
         card: "Cette carte s’utilise dans la discussion complète",
         open: "Ouvrir la discussion avec {name} dans Happy",
     },

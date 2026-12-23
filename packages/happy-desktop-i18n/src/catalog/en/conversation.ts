@@ -574,7 +574,7 @@ export default source({
         elapsed: "Elapsed",
     },
     chatPanel: {
-        placeholder: "Message {name}…",
+        placeholder: "Send a message",
         card: "This card works in the full chat",
         open: "Open the chat with {name} in Happy",
     },

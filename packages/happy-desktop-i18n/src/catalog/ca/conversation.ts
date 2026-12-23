@@ -639,7 +639,7 @@ export default translation<"ca", typeof en>()({
         elapsed: "Temps transcorregut",
     },
     chatPanel: {
-        placeholder: "Missatge per a {name}…",
+        placeholder: "Envia un missatge",
         card: "Aquesta targeta es completa al xat complet",
         open: "Obre el xat amb {name} a Happy",
     },

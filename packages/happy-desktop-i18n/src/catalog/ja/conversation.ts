@@ -572,7 +572,7 @@ export default translation<"ja", typeof en>()({
         elapsed: "経過時間",
     },
     chatPanel: {
-        placeholder: "{name}にメッセージ…",
+        placeholder: "メッセージを送信",
         card: "このカードはフル表示のチャットで操作できます",
         open: "{name}とのチャットをHappyで開く",
     },

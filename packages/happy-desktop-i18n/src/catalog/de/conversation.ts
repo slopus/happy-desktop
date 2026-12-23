@@ -580,7 +580,7 @@ export default translation<"de", typeof en>()({
         elapsed: "Vergangen",
     },
     chatPanel: {
-        placeholder: "Nachricht an {name}…",
+        placeholder: "Nachricht senden",
         card: "Diese Karte lässt sich im vollständigen Chat nutzen",
         open: "Chat mit {name} in Happy öffnen",
     },

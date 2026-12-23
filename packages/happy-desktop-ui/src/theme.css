@@ -293,6 +293,7 @@
     --happy-messaging-background: #eef0f3;
     --happy-messaging-wallpaper-ink: #dce0e8;
     --happy-messaging-incoming-background: #ffffff;
+    --chat-panel-bubble-background: #ffffff;
     --happy-messaging-bubble-shadow: 0 1px 1px rgb(0 0 0 / 0.08);
     --happy-messaging-separator-background: rgb(255 255 255 / 0.8);
     --happy-messaging-unread-text: #006ee6;
@@ -821,6 +822,7 @@
         --happy-messaging-background: #181818;
         --happy-messaging-wallpaper-ink: #272727;
         --happy-messaging-incoming-background: #2c2c2e;
+        --chat-panel-bubble-background: rgb(255 255 255 / 0.14);
         --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
         --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
         --happy-messaging-unread-text: #6cb4ff;
@@ -1091,6 +1093,7 @@
     --happy-messaging-background: #181818;
     --happy-messaging-wallpaper-ink: #272727;
     --happy-messaging-incoming-background: #2c2c2e;
+    --chat-panel-bubble-background: rgb(255 255 255 / 0.14);
     --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
     --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
     --happy-messaging-unread-text: #6cb4ff;
@@ -1151,6 +1154,7 @@
     --happy-messaging-background: #0a0a0a;
     --happy-messaging-wallpaper-ink: #161616;
     --happy-messaging-incoming-background: #1c1c1c;
+    --chat-panel-bubble-background: rgb(255 255 255 / 0.14);
     --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
     --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
     --happy-messaging-unread-text: #6cb4ff;
