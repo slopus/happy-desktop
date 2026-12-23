@@ -17,7 +17,7 @@ import {
 } from "../conversation/conversationEntry.js";
 import {
     chatElementRunOutput,
-    MessageForwardGoneError,
+    MessageCarriedGoneError,
     MessageRefusedError,
     type ChatElement,
     type MutationRejectedDelta,
@@ -25,9 +25,14 @@ import {
     type SessionState,
     type SessionUsage,
 } from "../happyAgentConnection/index.js";
-import type { HappyMessagingForwarding } from "../messaging/messagingTypes.js";
+import type {
+    HappyMessagingForwarding,
+    HappyMessagingReplying,
+} from "../messaging/messagingTypes.js";
+import type { ComposerCarriedMessage } from "../modules/composer/composerState.js";
 import {
     happyAgentMessageForwarding,
+    happyAgentMessageReplying,
     type HappyAgentForwardWho,
 } from "./happyAgentMessageForwarding.js";
 import { UserError } from "../types.js";
@@ -843,12 +848,12 @@ export interface HappyAgentChatStore {
     messageSend(
         text: string,
         images?: readonly HappyAgentImageInput[],
-        refused?: (error: UserError, forwardGone: boolean) => void,
+        refused?: (error: UserError, carriedGone: boolean) => void,
         /** Files already uploaded to this Happy Cloud conversation. */
         files?: readonly HappyCloudFileBlock[],
         uploads?: readonly HappyCloudAttachmentFile[],
-        /** A message to forward, whose comment `text` is; `forwardGone` says it never can be. */
-        forwarding?: HappyMessagingForwarding,
+        /** The message forwarded or answered with it; `carriedGone` says it never can be. */
+        carried?: ComposerCarriedMessage,
     ): Promise<void>;
     /**
      * What forwarding one of its messages sends; undefined for one that is
@@ -856,10 +861,15 @@ export interface HappyAgentChatStore {
      */
     messageForwarding(messageId: string): HappyMessagingForwarding | undefined;
     /**
-     * Sends a sticker at once, as a message of its own; the draft and its
-     * attachments stay as they are.
+     * What answering one of its messages quotes; undefined for one whose words
+     * are still being written, or that shows nothing.
      */
-    stickerSend(sticker: HappyAgentSticker): Promise<void>;
+    messageReplying(messageId: string): HappyMessagingReplying | undefined;
+    /**
+     * Sends a sticker at once, as a message of its own, answering one of this
+     * conversation's where given; the draft and its files stay as they are.
+     */
+    stickerSend(sticker: HappyAgentSticker, reply?: ComposerCarriedMessage): Promise<void>;
     /** Exact-text human confirmation from voice. Never routes text into a pending question. */
     voiceMessageSendConfirmed(
         text: string,
@@ -986,7 +996,7 @@ export interface HappyAgentChatDeps {
     /** Names the agents that send messages into this conversation. */
     readonly agentIdentities?: HappyAgentAgentIdentitySource;
     /** Who wrote its messages, for one forwarded from here; absent where none can be. */
-    readonly forwardWho?: () => HappyAgentForwardWho;
+    readonly messageWho?: (use: "forward" | "reply") => HappyAgentForwardWho;
     /** The protocol the connection's daemon last reported in its health, once heard. */
     readonly daemonProtocol?: () => number | undefined;
     /** How much of the transcript is shown, followed live; in full when absent. */
@@ -1151,7 +1161,7 @@ export function happyAgentChatStoreCreate(
     const sendersFollow = (elements: readonly ChatElement[]): void => {
         if (elements === senderIdsFrom) return;
         senderIdsFrom = elements;
-        const ids = happyAgentTranscriptSenderIds(elements);
+        const ids = happyAgentTranscriptSenderIds(elements, sessionId);
         if (ids.size === senderIds.size && [...ids].every((agentId) => senderIds.has(agentId)))
             return;
         senderIds = ids;
@@ -1781,31 +1791,37 @@ export function happyAgentChatStoreCreate(
         return mutations;
     };
 
-    /** One message on its way: a draft's words, pictures, files and forward, or a sticker by itself. */
+    /** One message on its way: a draft's words, pictures, files and what it forwards or answers, or a sticker. */
     const messageSendRun = (
         text: string,
         images?: readonly HappyAgentImageInput[],
-        refused?: (error: UserError, forwardGone: boolean, code?: string) => void,
+        refused?: (error: UserError, carriedGone: boolean, code?: string) => void,
         files?: readonly HappyCloudFileBlock[],
         uploads?: readonly HappyCloudAttachmentFile[],
-        forwarding?: HappyMessagingForwarding,
+        carried?: ComposerCarriedMessage,
         sticker?: HappyAgentSticker,
     ): Promise<void> =>
         rejecting(async () => {
             if (!arrived()) await arrivalWait();
             const pendingQuestion = store.getState().pendingUserInputs[0];
             const steered = runStatus === "running";
+            const carries =
+                carried === undefined
+                    ? {}
+                    : carried.kind === "messageForward"
+                      ? { forwarding: carried.forwarding }
+                      : { replying: carried.replying };
             const mutationId = deps.connectActions.sendMessage(
                 sessionId,
                 sticker
-                    ? { text, sticker }
+                    ? { text, sticker, ...carries }
                     : (images && images.length > 0) ||
                         (files && files.length > 0) ||
                         uploads?.length ||
-                        forwarding !== undefined
+                        carried !== undefined
                       ? {
                             text,
-                            ...(forwarding === undefined ? {} : { forwarding }),
+                            ...carries,
                             ...(uploads?.length ? { uploads } : {}),
                             content: [
                                 { type: "text", text },
@@ -1870,7 +1886,7 @@ export function happyAgentChatStoreCreate(
                     if (error instanceof MessageRefusedError)
                         refused(
                             happyAgentUserError(error),
-                            error instanceof MessageForwardGoneError,
+                            error instanceof MessageCarriedGoneError,
                             error.code,
                         );
                 });
@@ -1891,14 +1907,37 @@ export function happyAgentChatStoreCreate(
             };
         },
         messageForwarding: (messageId) =>
-            deps.forwardWho &&
+            deps.messageWho &&
             happyAgentMessageForwarding({
                 agentId: sessionId,
                 messageId,
                 elements: transcriptElements ?? [],
                 display: transcriptDisplay,
-                who: deps.forwardWho(),
+                who: deps.messageWho("forward"),
             }),
+        messageReplying(messageId) {
+            const who = deps.messageWho?.("reply");
+            return (
+                who &&
+                happyAgentMessageReplying({
+                    agentId: sessionId,
+                    messageId,
+                    elements: transcriptElements ?? [],
+                    display: transcriptDisplay,
+                    who: {
+                        ...who,
+                        // Another agent's message is under its name here, a task's too.
+                        agent: (agentId) =>
+                            agentId === sessionId
+                                ? who.agent(agentId)
+                                : {
+                                      ...who.agent(agentId),
+                                      name: senders.get(agentId)?.name ?? who.agent(agentId).name,
+                                  },
+                    },
+                })
+            );
+        },
         deliveryAction: (id, action) => deps.connectActions.deliveryAction?.(sessionId, id, action),
         sessionRetry() {
             if (!active || status !== "error") return;
@@ -1956,17 +1995,21 @@ export function happyAgentChatStoreCreate(
                 output({ type: "messageSent", sessionId, steered });
             }),
         messageSend: messageSendRun,
-        stickerSend(sticker) {
+        stickerSend(sticker, reply) {
             if (stickerFailure !== undefined) {
                 stickerFailure = undefined;
                 commit();
             }
-            const refused = (_error: UserError, _forwardGone: boolean, code?: string) => {
-                stickerFailure = stickerRefusalMessage(code);
+            const refused = (error: UserError, _carriedGone: boolean, code?: string) => {
+                // Without a code it was refused for the message it answers, which says so itself.
+                stickerFailure =
+                    reply !== undefined && code === undefined
+                        ? error.message
+                        : stickerRefusalMessage(code);
                 if (code === "sticker_not_found") deps.stickerGone?.();
                 commit();
             };
-            return messageSendRun("", undefined, refused, undefined, undefined, undefined, sticker);
+            return messageSendRun("", undefined, refused, undefined, undefined, reply, sticker);
         },
         stickerFailureDismiss() {
             if (stickerFailure === undefined) return;

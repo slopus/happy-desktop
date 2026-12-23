@@ -9,6 +9,8 @@ import type {
     HappyMessagingEmbed,
     HappyMessagingForwardedFrom,
     HappyMessagingForwarding,
+    HappyMessagingQuoted,
+    HappyMessagingReplying,
 } from "../messaging/messagingTypes.js";
 import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
 import type {
@@ -247,6 +249,8 @@ export interface UserMessageElement extends BaseChatElement {
         /** What it shows besides: cards, artifacts, and Spaces. */
         readonly embeds: readonly HappyMessagingEmbed[];
     };
+    /** The message it answers, whole, whether or not that is loaded here. */
+    replied?: { readonly messageId: string; readonly quoted: HappyMessagingQuoted };
     /** Whether the daemon has acknowledged this exact message ID. */
     authority: "local" | "server";
     /** Rendering identity: null is the local viewer; userId retains the real account ID. */
@@ -1198,6 +1202,8 @@ export interface SendMessageInput {
      * and one that says `capabilities.agentMessageForwards` an agent conversation's.
      */
     readonly forwarding?: HappyMessagingForwarding;
+    /** The message of the same conversation it answers; only for `capabilities.agentReplies`. */
+    readonly replying?: HappyMessagingReplying;
     /** A sticker, sent by its id alone; `text` and `content` are then left out. */
     readonly sticker?: HappyAgentSticker;
     content?: readonly (

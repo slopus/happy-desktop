@@ -1004,8 +1004,9 @@ export default translation<"es", typeof en>()({
         forwardFailed: "No se pudo reenviar el mensaje: {reason}",
         forwardDeleted: "El mensaje se eliminó.",
         forwardUnavailable: "El mensaje o el chat de destino no está disponible.",
-        forwardUnfinished:
+        messageUnfinished:
             "El mensaje aún se está escribiendo. Inténtalo de nuevo cuando esté terminado.",
+        replyRefused: "No se puede responder a este mensaje.",
         forwardRefused: "Este mensaje no se puede reenviar.",
         messageUnavailable:
             "Este mensaje no está disponible. Puede que se haya eliminado o que no tengas acceso a él.",

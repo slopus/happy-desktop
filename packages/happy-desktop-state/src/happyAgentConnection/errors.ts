@@ -24,11 +24,11 @@ export class MessageRefusedError extends Error {
     }
 }
 
-/** A send refused for good because the message it forwards is gone; its own words can still go. */
-export class MessageForwardGoneError extends MessageRefusedError {
+/** A send refused for good for the message it forwards or answers; its own words can still go. */
+export class MessageCarriedGoneError extends MessageRefusedError {
     constructor(message: string) {
         super(message);
-        this.name = "MessageForwardGoneError";
+        this.name = "MessageCarriedGoneError";
     }
 }
 

@@ -48,8 +48,10 @@ import type {
     HappyAgentRepositoryBinding,
     HappyAgentSubtaskActivity,
 } from "../happyAgent/happyAgentTypes.js";
+import { happyAgentMessageForwardFiles } from "../happyAgent/happyAgentToolForward.js";
 import { messageForwardedRead } from "./messageForwarded.js";
-import type { HappyMessagingEmbed } from "../messaging/messagingTypes.js";
+import { messageRepliedBlocks, messageRepliedRead, type MessageReplied } from "./messageReplied.js";
+import type { HappyMessagingEmbed, HappyMessagingQuoted } from "../messaging/messagingTypes.js";
 import type { UserProfile } from "./userProfiles.js";
 import type {
     BotGroup,
@@ -2009,6 +2011,22 @@ function userMessageImages(
         });
 }
 
+/** The message another answers, its files read in the conversation both are in. */
+function repliedQuoted(
+    { from, text, files, embeds }: MessageReplied,
+    reader: TranscriptReader,
+    pendingSend: boolean,
+): HappyMessagingQuoted {
+    const held = happyAgentMessageForwardFiles({
+        files: userMessageFiles(files, reader, pendingSend),
+    });
+    return {
+        from,
+        message: { text, attachments: held.map(({ file }) => file), embeds },
+        files: new Map(held.map(({ file, url }) => [file.digest, url])),
+    };
+}
+
 /** What a forwarded message shows, its cards' pictures read in the conversation it is in now. */
 function embedsReadHere(
     embeds: readonly HappyMessagingEmbed[],
@@ -2067,9 +2085,12 @@ function messageElementsProject(
         const metadata = message.metadata as Readonly<Record<string, unknown>>;
         const pendingSend = entry.pendingSend === true;
         const forwarded = messageForwardedRead(metadata.forwarded, pendingSend);
-        // What its sender wrote and attached, after what they forwarded.
-        const own =
-            forwarded === undefined ? message.content : message.content.slice(forwarded.blocks);
+        const replied = messageRepliedRead(metadata.replyTo);
+        // What its sender wrote and attached, after what they forwarded, or
+        // what the server told the agent of the message they answer.
+        const own = message.content.slice(
+            (forwarded?.blocks ?? 0) + messageRepliedBlocks(metadata),
+        );
         const files = userMessageFiles(own, reader, pendingSend);
         const text = messageText(own);
         // The server's own metadata, read once here into its typed shape.
@@ -2108,6 +2129,14 @@ function messageElementsProject(
                         : text,
                 ...(files.length === 0 ? {} : { files }),
                 attachments: userMessageImages(own, message.id, reader),
+                ...(replied === undefined
+                    ? {}
+                    : {
+                          replied: {
+                              messageId: replied.messageId,
+                              quoted: repliedQuoted(replied, reader, pendingSend),
+                          },
+                      }),
                 ...(forwarded === undefined
                     ? {}
                     : ((content) => ({

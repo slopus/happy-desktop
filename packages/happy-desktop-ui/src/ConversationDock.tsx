@@ -1,7 +1,10 @@
 import { useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
     COMPOSER_QUOTE_MAX_LENGTH,
+    composerCarriedMessageIs,
+    composerHasContent,
     composerQuoteOf,
+    messageReplyingQuoted,
     composerQuoteRefusal,
     type ComposerMentionSubject,
     type HappyAgentArtifactType,
@@ -13,7 +16,11 @@ import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { commandPickerItems } from "./CommandPicker";
 import { ComposerMessageBar } from "./ComposerMessageBar";
-import { MessageForwardingContext, type MessageForwarding } from "./MessageForwarding";
+import {
+    MessageForwardingContext,
+    messageQuotedLine,
+    type MessageForwarding,
+} from "./MessageForwarding";
 import {
     messagingConversationReferences,
     messageForwardingFiles,
@@ -142,7 +149,7 @@ function attachmentPreviewsOf(
     // Quotes are not previewed: they are drawn as rows of their own, and a
     // message being forwarded in a bar over the input.
     return composer.attachments.flatMap((attachment) => {
-        if (attachment.kind === "messageQuote" || attachment.kind === "messageForward") return [];
+        if (attachment.kind === "messageQuote" || composerCarriedMessageIs(attachment)) return [];
         // Notes have no bytes and nothing to look at: what the reader needs to
         // see is that they are still going with this message, and how many.
         if (attachment.kind === "reviewComments")
@@ -332,10 +339,7 @@ export function ConversationDock(props: ConversationDockProps) {
                       .toLowerCase()
                       .startsWith(composer.commandQuery!.toLowerCase()),
               );
-    const sendEnabled =
-        composer.text.trim().length > 0 ||
-        composer.attachments.length > 0 ||
-        props.composerHasAttachments === true;
+    const sendEnabled = composerHasContent(composer) || props.composerHasAttachments === true;
     const attachmentPreviews =
         props.composerAttachmentPreviews ??
         attachmentPreviewsOf(composer, props.attachmentCompressions);
@@ -386,12 +390,17 @@ export function ConversationDock(props: ConversationDockProps) {
     const attachmentRemoveEnabled =
         !props.disabled && props.onComposerAttachmentRemove !== undefined;
     const quotes = composer.attachments.filter((attachment) => attachment.kind === "messageQuote");
-    const forward = composer.attachments.find((attachment) => attachment.kind === "messageForward");
-    const forwarding = useContext(MessageForwardingContext);
-    const forwardClose =
-        forward && attachmentRemoveEnabled && composer.submission.status !== "pending"
-            ? () => attachmentRemove(forward.id)
+    /** The one message the draft carries: what it forwards, or what it answers. */
+    const carried = composer.attachments.find(composerCarriedMessageIs);
+    const naming = useContext(MessageForwardingContext);
+    const carriedClose =
+        carried && attachmentRemoveEnabled && composer.submission.status !== "pending"
+            ? () => attachmentRemove(carried.id)
             : undefined;
+    const references = messagingConversationReferences(
+        naming?.people ?? PEOPLE_NONE,
+        naming?.viewerId,
+    );
     const quoteRefusal = composerQuoteRefusal(composer);
     // A draft being sent is not edited under it, so its editor closes too, as
     // it does once its quote is removed or sent.
@@ -504,11 +513,11 @@ export function ConversationDock(props: ConversationDockProps) {
             ref={dockRoot}
             // Ahead of the input, whose own Escape stops the run.
             onKeyDownCapture={(event) => {
-                if (event.key !== "Escape" || forwardClose === undefined) return;
+                if (event.key !== "Escape" || carriedClose === undefined) return;
                 if ((event.target as HTMLElement).closest("[data-escape-own]")) return;
                 event.preventDefault();
                 event.stopPropagation();
-                forwardClose();
+                carriedClose();
             }}
             style={props.style}
         >
@@ -569,26 +578,33 @@ export function ConversationDock(props: ConversationDockProps) {
                         ))}
                     </div>
                 )}
-                {forward ? (
+                {carried?.kind === "messageForward" ? (
                     <ComposerMessageBar
                         closeLabel={t().surfaces.channelReplies.cancelForward}
                         kind="forward"
                         label={t().surfaces.channelReplies.forwardingFrom({
                             name: messagingForwardedName(
-                                forward.forwarding.from,
-                                forwarding?.people ?? PEOPLE_NONE,
+                                carried.forwarding.from,
+                                naming?.people ?? PEOPLE_NONE,
                             ),
                         })}
-                        message={forward.forwarding.message}
-                        onClose={forwardClose}
-                        references={messagingConversationReferences(
-                            forwarding?.people ?? PEOPLE_NONE,
-                            forwarding?.viewerId,
-                        )}
-                        source={messageForwardingFiles(
-                            forward.forwarding.source,
-                            forwarding?.sourceOf,
-                        )}
+                        message={carried.forwarding.message}
+                        onClose={carriedClose}
+                        references={references}
+                        source={messageForwardingFiles(carried.forwarding.source, naming?.sourceOf)}
+                    />
+                ) : carried ? (
+                    <ComposerMessageBar
+                        closeLabel={t().surfaces.channelReplies.cancelReply}
+                        kind="reply"
+                        label={t().surfaces.channelReplies.replyingTo({
+                            name: messageQuotedLine(messageReplyingQuoted(carried.replying), naming)
+                                .author,
+                        })}
+                        message={messageReplyingQuoted(carried.replying).message}
+                        onClose={carriedClose}
+                        references={references}
+                        source={(digest) => carried.replying.source.files.get(digest)}
                     />
                 ) : null}
                 <Composer
@@ -603,10 +619,10 @@ export function ConversationDock(props: ConversationDockProps) {
                     {...(props.composerFocusKey === undefined
                         ? {}
                         : {
-                              // A message brought here to be forwarded takes the caret
-                              // too, and so does putting it away.
-                              focusKey: forward
-                                  ? `${props.composerFocusKey}:${forward.id}`
+                              // A message brought here to be forwarded or answered takes
+                              // the caret too, and so does putting it away.
+                              focusKey: carried
+                                  ? `${props.composerFocusKey}:${carried.id}`
                                   : props.composerFocusKey,
                           })}
                     hint={t().conversation.dock.hint}
@@ -652,7 +668,7 @@ export function ConversationDock(props: ConversationDockProps) {
                         ? {
                               // A sticker goes with no forward: emoji only while one waits.
                               stickers:
-                                  forward === undefined
+                                  carried?.kind !== "messageForward"
                                       ? props.composerStickers
                                       : { ...props.composerStickers, onSend: undefined },
                           }

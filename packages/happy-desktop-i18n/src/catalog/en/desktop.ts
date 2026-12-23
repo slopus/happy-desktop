@@ -954,7 +954,8 @@ export default source({
         forwardFailed: "The message couldn’t be forwarded: {reason}",
         forwardDeleted: "The message was deleted.",
         forwardUnavailable: "The message or destination chat is unavailable.",
-        forwardUnfinished: "The message is still being written. Try again once it’s finished.",
+        messageUnfinished: "The message is still being written. Try again once it’s finished.",
+        replyRefused: "This message can’t be replied to.",
         forwardRefused: "This message can’t be forwarded.",
         messageUnavailable:
             "This message isn’t available. It may have been deleted, or you may not have access to it.",

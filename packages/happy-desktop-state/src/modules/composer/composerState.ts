@@ -1,7 +1,10 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { HappyAgentArtifactType } from "../../artifacts/artifactTypes.js";
 import type { HappyAgentSurfaceType } from "../../surfaces/surfaceTypes.js";
-import type { HappyMessagingForwarding } from "../../messaging/messagingTypes.js";
+import type {
+    HappyMessagingForwarding,
+    HappyMessagingReplying,
+} from "../../messaging/messagingTypes.js";
 import { type MessageAudience, type UserError } from "../../types.js";
 import { t } from "happy-desktop-i18n";
 
@@ -256,7 +259,34 @@ export type ComposerAttachment =
           /** Client-minted; unique within this draft only. */
           readonly id: string;
           readonly forwarding: HappyMessagingForwarding;
+      }
+    /** The message of this agent's chat the draft answers, never beside a forwarded one. */
+    | {
+          readonly kind: "messageReply";
+          /** Client-minted; unique within this draft only. */
+          readonly id: string;
+          readonly replying: HappyMessagingReplying;
       };
+
+/** The one message a draft carries: what it forwards, or what it answers. */
+export type ComposerCarriedMessage = Extract<
+    ComposerAttachment,
+    { readonly kind: "messageForward" | "messageReply" }
+>;
+
+export function composerCarriedMessageIs(
+    attachment: ComposerAttachment,
+): attachment is ComposerCarriedMessage {
+    return attachment.kind === "messageForward" || attachment.kind === "messageReply";
+}
+
+/** Whether a draft has something of its own to send: answering a message is nothing by itself. */
+export function composerHasContent(draft: Pick<ComposerSnapshot, "text" | "attachments">): boolean {
+    return (
+        draft.text.trim().length > 0 ||
+        draft.attachments.some((attachment) => attachment.kind !== "messageReply")
+    );
+}
 
 export type ComposerSubmission =
     | { readonly status: "idle" }
@@ -552,7 +582,7 @@ function draftDerive(
         draft.voiceDraft === true ||
         draft.attachments.some(
             (attachment) =>
-                attachment.kind === "messageQuote" || attachment.kind === "messageForward",
+                attachment.kind === "messageQuote" || composerCarriedMessageIs(attachment),
         );
     const commandQuery = message ? undefined : commandQueryOf(text, capabilities.commands);
     const shellCommand =
@@ -637,11 +667,10 @@ export function composerStoreCreate(
             const previous = get();
             if (previous.attachments.some((item) => item.id === attachment.id)) return;
             const storedAttachment = { ...attachment };
-            // A draft forwards one message: the newer takes the older's place.
-            const kept =
-                attachment.kind === "messageForward"
-                    ? previous.attachments.filter((item) => item.kind !== "messageForward")
-                    : previous.attachments;
+            // A draft carries one message, forwarded or answered: the newer takes the older's place.
+            const kept = composerCarriedMessageIs(attachment)
+                ? previous.attachments.filter((item) => !composerCarriedMessageIs(item))
+                : previous.attachments;
             const attachments = [...kept, storedAttachment];
             set({
                 attachments,
@@ -770,7 +799,9 @@ export function composerStoreCreate(
             const previous = get();
             if (
                 previous.submission.status === "pending" ||
-                (previous.text.length === 0 && previous.attachments.length === 0)
+                (previous.attachments.length === 0
+                    ? previous.text.length === 0
+                    : !composerHasContent(previous))
             )
                 return;
             const commandInvocation =
@@ -822,12 +853,12 @@ export function composerStoreCreate(
                 case "voiceTextAppended": {
                     if (snapshot.submission.status === "pending") return;
                     if (snapshot.text.length > 0 && !snapshot.voiceDraft) return;
-                    // Quotes are a reply typed by hand, and a forwarded message waits for
-                    // words of the reader's own; a voice draft goes without either.
+                    // Quotes are a reply typed by hand, and a forwarded or answered message
+                    // waits for words of the reader's own; a voice draft goes without either.
                     if (
                         snapshot.attachments.some(
                             (item) =>
-                                item.kind === "messageQuote" || item.kind === "messageForward",
+                                item.kind === "messageQuote" || composerCarriedMessageIs(item),
                         )
                     )
                         return;

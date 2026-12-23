@@ -4,11 +4,14 @@ import {
     happyAgentConversationAgentAuthor,
     happyAgentConversationProject,
     happyAgentMessageForwarding,
+    happyAgentMessageReplying,
     happyAgentOwnerAuthor,
     type ChatElement,
     type HappyAgentTranscriptDisplay,
     type HappyMessagingForwardedFrom,
     type HappyMessagingForwarding,
+    type HappyMessagingQuoted,
+    type HappyMessagingReplying,
 } from "happy-desktop-state";
 import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
@@ -39,6 +42,7 @@ function asked(
     minute: number,
     text: string,
     forwarded?: Extract<ChatElement, { kind: "user_message" }>["forwarded"],
+    replied?: { readonly messageId: string; readonly quoted: HappyMessagingQuoted },
 ): ChatElement {
     return {
         ...turn(runId, minute),
@@ -51,6 +55,7 @@ function asked(
         userId: VIEWER,
         text,
         ...(forwarded === undefined ? {} : { forwarded }),
+        ...(replied === undefined ? {} : { replied }),
     };
 }
 
@@ -194,6 +199,53 @@ const SENT: readonly ChatElement[] = [
 const attached = (forwarding: HappyMessagingForwarding) =>
     ({ kind: "messageForward", id: forwarding.source.messageId, forwarding }) as const;
 
+const answering = (replying: HappyMessagingReplying) =>
+    ({ kind: "messageReply", id: replying.source.messageId, replying }) as const;
+
+const quotedOf = (
+    text: string,
+    name: string | null,
+    embeds: HappyMessagingQuoted["message"]["embeds"] = [],
+): HappyMessagingQuoted => ({
+    from: {
+        authorUserId: VIEWER,
+        agent: { agentId: "agent", ownerUserId: VIEWER, name },
+        createdAt: at(21),
+        origin: null,
+    },
+    message: { text, attachments: [], embeds },
+    files: new Map(),
+});
+/** The same chats with an answer sent to a message, to a card of no words, and to the reader's own. */
+const TASK_REPLIED: readonly ChatElement[] = [
+    ...TASK,
+    asked("then", 24, "Start with the second one, please.", undefined, {
+        messageId: "review:answer",
+        quoted: quotedOf(
+            "Three things are still open:\n\n1. **Badges** read heavy next to the date.\n2. The unread pill needs a quieter tint.",
+            null,
+        ),
+    }),
+    answered("then", 25, "The pill now takes the muted tint in both themes."),
+    ended("then", 25),
+    asked("card", 26, "Keep this list up to date.", undefined, {
+        messageId: "review:answer",
+        quoted: quotedOf("", null, [{ type: "genui", text: "Sidebar review: 3 open, 5 done." }]),
+    }),
+];
+const AUTOMATON_REPLIED: readonly ChatElement[] = [
+    ...AUTOMATON,
+    asked("after", 33, "Great, tell the design channel too.", undefined, {
+        messageId: "release:answer",
+        quoted: quotedOf(
+            "Signed and notarized. The preview is live for everyone on the preview channel.",
+            AUTOMATON_IDENTITY.name,
+        ),
+    }),
+    called("after", 34, "automaton_reply", { text: "Posted there with the release notes." }),
+    ended("after", 34),
+];
+
 /** One agent's chat on its real projection, whose Forward attaches the message right here. */
 function Chat(props: {
     id: string;
@@ -201,29 +253,33 @@ function Chat(props: {
     display?: HappyAgentTranscriptDisplay;
     /** The message the draft carries as the chat opens. */
     forwarding?: string;
+    replying?: string;
 }) {
     const display = props.display ?? "full";
     const automaton = display === "automatonReplies";
-    const forwardingOf = (messageId: string): HappyMessagingForwarding | undefined =>
-        happyAgentMessageForwarding({
-            agentId: props.id,
-            messageId,
-            elements: props.elements,
-            display,
-            who: {
-                viewerId: VIEWER,
-                userName: (userId) => people.get(userId)?.name,
-                agent: () => ({
-                    agentId: null,
-                    ownerUserId: VIEWER,
-                    name: automaton ? AUTOMATON_IDENTITY.name : null,
-                }),
-            },
-        });
+    const carryOf = (messageId: string) => ({
+        agentId: props.id,
+        messageId,
+        elements: props.elements,
+        display,
+        who: {
+            viewerId: VIEWER,
+            userName: (userId: string) => people.get(userId)?.name,
+            agent: () => ({
+                agentId: null,
+                ownerUserId: VIEWER,
+                name: automaton ? AUTOMATON_IDENTITY.name : null,
+            }),
+        },
+    });
+    const forwardingOf = (messageId: string) => happyAgentMessageForwarding(carryOf(messageId));
+    const replyingOf = (messageId: string) => happyAgentMessageReplying(carryOf(messageId));
     const [store] = useState(() => {
-        const created = composerStoreCreate(`blueprint-forward-${props.id}`);
+        const created = composerStoreCreate(`blueprint-carry-${props.id}`);
         const forwarding = props.forwarding && forwardingOf(props.forwarding);
         if (forwarding) created.getState().attachmentAdd(attached(forwarding));
+        const replying = props.replying && replyingOf(props.replying);
+        if (replying) created.getState().attachmentAdd(answering(replying));
         return created;
     });
     const composer = useSyncExternalStore(store.subscribe, store.getState, store.getState);
@@ -260,7 +316,15 @@ function Chat(props: {
                         if (forwarding) store.getState().attachmentAdd(attached(forwarding));
                     },
                 }}
+                messageReply={{
+                    offered: (messageId) => replyingOf(messageId) !== undefined,
+                    onReply: (messageId) => {
+                        const replying = replyingOf(messageId);
+                        if (replying) store.getState().attachmentAdd(answering(replying));
+                    },
+                }}
                 onMessageShare={noop}
+                onReplyToOpen={noop}
                 running={false}
                 style={{ flex: "1 1 auto", minHeight: 0 }}
                 viewerId={happyAgentOwnerAuthor.id}
@@ -269,18 +333,18 @@ function Chat(props: {
     );
 }
 
-/** Forwarding out of and into an agent's chat, on the projection the app draws it with. */
-export function AgentChatForwardPage() {
+/** Answering in an agent's chat, and forwarding out of and into it, on the projection the app draws it with. */
+export function AgentChatMessagesPage() {
     return (
         <ComponentPage
             contract="Surface store"
             number={componentNumber}
-            summary="Any message of a bot's, task's, or automation's chat can be forwarded, from its own menu or a card's. The message goes over the composer of the chat chosen, and arrives under a line saying whose words it holds; the cards it showed come along to look at."
-            title="Forwarding in agent chats"
+            summary="Any message of a bot's, task's, or automation's chat can be answered or forwarded, from its own menu or a card's. The message goes over the composer of the chat chosen, and arrives under a line saying whose words it holds; the cards it showed come along to look at."
+            title="Replies and forwards in agent chats"
             width={880}
         >
             <FullScreenSpecimen
-                detail="Right-click a message or the card: Forward stands beside Share."
+                detail="Right-click a message or the card: Reply and Forward stand first."
                 label="A task's chat"
                 number="01"
                 screen="agent-forward-task"
@@ -319,6 +383,51 @@ export function AgentChatForwardPage() {
                 window={{ width: 760, height: 760 }}
             >
                 <Chat elements={SENT} id="sent" />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Alone it sends nothing: an answer has words or files of its own."
+                label="Replying, over the composer"
+                number="05"
+                screen="agent-reply-bar"
+                window={windowSize}
+            >
+                <Chat elements={TASK} id="reply-bar" replying="review:answer" />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Named for the automation, by what it said to people."
+                label="Replying to an automation"
+                number="06"
+                screen="agent-reply-automation"
+                window={windowSize}
+            >
+                <Chat
+                    display="automatonReplies"
+                    elements={AUTOMATON}
+                    id="reply-automation"
+                    replying="release:answer"
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A card of no words is quoted by what it says."
+                label="Replies sent to a task"
+                number="07"
+                screen="agent-replied-task"
+                window={{ width: 760, height: 900 }}
+            >
+                <Chat elements={TASK_REPLIED} id="replied-task" />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The quote stands above the words, as in a channel."
+                label="A reply sent to an automation"
+                number="08"
+                screen="agent-replied-automation"
+                window={windowSize}
+            >
+                <Chat
+                    display="automatonReplies"
+                    elements={AUTOMATON_REPLIED}
+                    id="replied-automation"
+                />
             </FullScreenSpecimen>
         </ComponentPage>
     );

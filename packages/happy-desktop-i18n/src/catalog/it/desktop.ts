@@ -1016,7 +1016,8 @@ export default translation<"it", typeof en>()({
         forwardFailed: "Impossibile inoltrare il messaggio: {reason}",
         forwardDeleted: "Il messaggio è stato eliminato.",
         forwardUnavailable: "Il messaggio o la chat di destinazione non è disponibile.",
-        forwardUnfinished: "Il messaggio è ancora in fase di scrittura. Riprova quando è completo.",
+        messageUnfinished: "Il messaggio è ancora in fase di scrittura. Riprova quando è completo.",
+        replyRefused: "Non è possibile rispondere a questo messaggio.",
         forwardRefused: "Questo messaggio non può essere inoltrato.",
         messageUnavailable:
             "Questo messaggio non è disponibile. Potrebbe essere stato eliminato o potresti non avervi accesso.",

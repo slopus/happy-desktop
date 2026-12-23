@@ -994,7 +994,8 @@ export default translation<"pl", typeof en>()({
         forwardFailed: "Nie udało się przekazać wiadomości: {reason}",
         forwardDeleted: "Wiadomość została usunięta.",
         forwardUnavailable: "Wiadomość lub czat docelowy są niedostępne.",
-        forwardUnfinished: "Wiadomość jest jeszcze pisana. Spróbuj ponownie, gdy będzie gotowa.",
+        messageUnfinished: "Wiadomość jest jeszcze pisana. Spróbuj ponownie, gdy będzie gotowa.",
+        replyRefused: "Na tę wiadomość nie można odpowiedzieć.",
         forwardRefused: "Tej wiadomości nie można przekazać.",
         messageUnavailable:
             "Ta wiadomość jest niedostępna. Mogła zostać usunięta lub nie masz do niej dostępu.",

@@ -4,6 +4,23 @@ import { happyAgentSubtaskTree } from "./happyAgentBotSubtasks.js";
 import type { HappyAgentSessionListSnapshot } from "./happyAgentSessionListStore.js";
 
 /**
+ * An agent as its own conversation names it to one answering it: a bot or
+ * automaton by its name, whoever may know it, and any other as Happy.
+ */
+export function happyAgentRepliedAgent(
+    agentId: string,
+    list: Pick<HappyAgentSessionListSnapshot, "bots" | "taskDirectory">,
+    automata: HappyAgentAutomataSnapshot | undefined,
+    viewerId: string | undefined,
+): HappyMessagingForwardedAgent {
+    const name =
+        automata?.automata.find((held) => held.agentId === agentId)?.name ??
+        list.bots.find((held) => held.conversation.id === agentId)?.name ??
+        null;
+    return { ...happyAgentForwardedAgent(agentId, list, automata, viewerId), agentId, name };
+}
+
+/**
  * An agent as a message forwarded from it names it until the server says: a
  * bot or automaton by its name, any other as Happy, for the person it acts
  * for. Its ID is never passed on, and a task's name never is.

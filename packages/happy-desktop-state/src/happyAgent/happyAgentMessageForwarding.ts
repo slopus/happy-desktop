@@ -4,6 +4,7 @@ import type {
     HappyMessagingForwardedAgent,
     HappyMessagingForwardedFrom,
     HappyMessagingForwarding,
+    HappyMessagingReplying,
 } from "../messaging/messagingTypes.js";
 import {
     HAPPY_AGENT_AUTOMATON_REPLY_TOOL,
@@ -35,18 +36,43 @@ interface MessageSaid {
     readonly embeds: readonly HappyMessagingEmbed[];
 }
 
-/**
- * What forwarding one message of an agent's conversation sends, whoever wrote
- * it. Undefined where Forward is not offered: a message still on its way or
- * being written, a service record, and one with nothing people see in it.
- */
-export function happyAgentMessageForwarding(input: {
+/** One message of an agent's conversation, and what is known around it. */
+export interface HappyAgentMessageCarry {
     readonly agentId: string;
     readonly messageId: string;
     readonly elements: readonly ChatElement[];
     readonly display: HappyAgentTranscriptDisplay;
     readonly who: HappyAgentForwardWho;
-}): HappyMessagingForwarding | undefined {
+}
+
+/**
+ * What forwarding one message of an agent's conversation sends, whoever wrote
+ * it. Undefined where Forward is not offered: a message still on its way or
+ * being written, a service record, and one with nothing people see in it.
+ */
+export function happyAgentMessageForwarding(
+    input: HappyAgentMessageCarry,
+): HappyMessagingForwarding | undefined {
+    return messageCarried(input, false);
+}
+
+/**
+ * What answering one message of an agent's conversation quotes, by the same
+ * rules, with `who.agent` naming each agent as this conversation does. An
+ * agent's words are final once a call stands after them, so its message can
+ * be answered while the call runs or waits for the reader. One that forwards
+ * another is quoted by its sender's comment, or else by what it forwards.
+ */
+export function happyAgentMessageReplying(
+    input: HappyAgentMessageCarry,
+): HappyMessagingReplying | undefined {
+    return messageCarried(input, true);
+}
+
+function messageCarried(
+    input: HappyAgentMessageCarry,
+    answered: boolean,
+): HappyMessagingReplying | undefined {
     const { agentId, messageId, elements, who } = input;
     const own = elements.filter(
         (element) => "messageId" in element && element.messageId === messageId,
@@ -66,7 +92,9 @@ export function happyAgentMessageForwarding(input: {
     };
     if (first.kind === "user_message") {
         if (first.authority !== "server") return undefined;
-        const sent = userMessageSaid(first, who);
+        const sent: UserMessageSaid = answered
+            ? { said: userMessageShown(first) }
+            : userMessageSaid(first, who);
         said = sent.said;
         from =
             first.senderAgent === undefined
@@ -81,7 +109,8 @@ export function happyAgentMessageForwarding(input: {
         said = { text: inboundAgentText(first.text, first.agentId), files: [], embeds: [] };
         from = agentFrom(first.agentId);
     } else {
-        if (!messageWritten(elements, first.runId, messageId)) return undefined;
+        const worded = answered && own.some((element) => element.kind === "tool_call");
+        if (!worded && !messageWritten(elements, first.runId, messageId)) return undefined;
         said = input.display === "automatonReplies" ? automatonSaid(own) : agentSaid(own);
         from = agentFrom(agentId);
     }
@@ -181,14 +210,17 @@ function embedsLast(embeds: readonly HappyMessagingEmbed[]): readonly HappyMessa
     });
 }
 
+interface UserMessageSaid {
+    readonly said: MessageSaid;
+    /** Whose words they are, when not the sender's. */
+    readonly from?: HappyMessagingForwardedFrom;
+}
+
 /**
  * What a person sent. One that itself forwards a message, and adds nothing,
  * is that message again; with a comment it is its sender's, quoting it.
  */
-function userMessageSaid(
-    element: UserMessage,
-    who: HappyAgentForwardWho,
-): { readonly said: MessageSaid; readonly from?: HappyMessagingForwardedFrom } {
+function userMessageSaid(element: UserMessage, who: HappyAgentForwardWho): UserMessageSaid {
     const files = happyAgentMessageForwardFiles(element);
     const { forwarded } = element;
     if (forwarded === undefined) return { said: { text: element.text, files, embeds: [] } };
@@ -208,6 +240,19 @@ function userMessageSaid(
             embeds,
         },
     };
+}
+
+/** What a person's message says to one answering it: their own words, or else what it forwards. */
+function userMessageShown(element: UserMessage): MessageSaid {
+    const files = happyAgentMessageForwardFiles(element);
+    const { forwarded } = element;
+    return forwarded !== undefined && element.text.trim() === "" && files.length === 0
+        ? {
+              text: forwarded.text,
+              files: happyAgentMessageForwardFiles(forwarded),
+              embeds: forwarded.embeds,
+          }
+        : { text: element.text, files, embeds: [] };
 }
 
 /**

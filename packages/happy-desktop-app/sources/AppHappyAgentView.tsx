@@ -18373,6 +18373,11 @@ function HappyAgentConversationSurface(props: {
     const receipts = useReceipts(receiptsStore);
     const automatonChat = conversation.transcriptDisplay === "automatonReplies";
     const automatonReplyPending = props.automatonReplyPending ?? null;
+    const replyingOf = (messageId: string) =>
+        workspace.conversationMessageReplying(
+            conversation.conversationId as HappyAgentSessionId,
+            messageId,
+        );
     const forwardingOf = (messageId: string) =>
         workspace.conversationMessageForwarding(
             conversation.conversationId as HappyAgentSessionId,
@@ -19011,6 +19016,34 @@ function HappyAgentConversationSurface(props: {
                               ),
                       }
                     : {})}
+                {...(conversation.messageReplies &&
+                props.writeRefusal === undefined &&
+                !props.readOnly &&
+                !props.composerOverride
+                    ? {
+                          messageReply: {
+                              offered: (messageId: string) => replyingOf(messageId) !== undefined,
+                              onReply: (messageId: string) => {
+                                  const replying = replyingOf(messageId);
+                                  if (replying === undefined) return;
+                                  workspace.conversationReplyStart(
+                                      conversation.conversationId as HappyAgentSessionId,
+                                      replying,
+                                  );
+                              },
+                          },
+                      }
+                    : {})}
+                onReplyToOpen={(messageId) =>
+                    void workspace
+                        .messageReveal(
+                            conversation.conversationId as HappyAgentSessionId,
+                            messageId,
+                            // Its quote already shows it, so one that is gone is said nowhere else.
+                            { quiet: true },
+                        )
+                        .catch(() => undefined)
+                }
                 {...(conversation.messageForwards && shares
                     ? {
                           messageForward: {

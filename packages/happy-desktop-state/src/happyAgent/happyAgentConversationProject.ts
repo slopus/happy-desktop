@@ -1,4 +1,5 @@
 import { happyMessagingEmbedEntries } from "../messaging/messagingForward.js";
+import type { HappyMessagingQuoted } from "../messaging/messagingTypes.js";
 import { happyAgentToolForwardOf } from "./happyAgentToolForward.js";
 import type {
     ChatElement,
@@ -673,6 +674,24 @@ type ProjectableUserInput =
     | { readonly state: "answered"; readonly request: HappyAgentAnsweredUserInput };
 
 /**
+ * A quoted message under the name this conversation knows its agent by. The
+ * server names bots and automata; another task's agent only by its ID.
+ */
+function quotedNamed(
+    input: Pick<HappyAgentConversationInput, "agentIdentities" | "sessionId">,
+    quoted: HappyMessagingQuoted,
+): HappyMessagingQuoted {
+    const { agent } = quoted.from;
+    if (agent === null || agent.name !== null || agent.agentId === null) return quoted;
+    // The conversation's own agent, unnamed, is Happy here as on its messages.
+    if (agent.agentId === input.sessionId) return quoted;
+    const known = input.agentIdentities?.get(agent.agentId);
+    return known === undefined
+        ? quoted
+        : { ...quoted, from: { ...quoted.from, agent: { ...agent, name: known.name } } };
+}
+
+/**
  * What another agent said, without the line Happy Agent puts ahead of it for
  * the receiving model: "Message from agent <id>:" names the sender by ID, and
  * the row already names it by its title.
@@ -1099,9 +1118,20 @@ function happyAgentConnectGroupProject(
                 );
                 if (forwarded !== undefined && element.text.trim() === "" && added.length === 0)
                     break;
+                const { replied } = element;
                 entries.push({
                     ...sent,
                     ...(forwarded === undefined ? {} : { messageId: element.messageId }),
+                    ...(replied === undefined
+                        ? {}
+                        : {
+                              replyTo: {
+                                  messageId: replied.messageId,
+                                  authorName: t().surfaces.messaging.someone,
+                                  excerpt: "",
+                                  original: quotedNamed(input, replied.quoted),
+                              },
+                          }),
                     message: messageProject({
                         id:
                             forwarded === undefined

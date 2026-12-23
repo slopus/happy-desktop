@@ -989,7 +989,8 @@ export default translation<"ja", typeof en>()({
         forwardFailed: "メッセージを転送できませんでした：{reason}",
         forwardDeleted: "メッセージは削除されました。",
         forwardUnavailable: "メッセージまたは転送先のチャットを利用できません。",
-        forwardUnfinished: "メッセージはまだ作成中です。完了してからもう一度お試しください。",
+        messageUnfinished: "メッセージはまだ作成中です。完了してからもう一度お試しください。",
+        replyRefused: "このメッセージには返信できません。",
         forwardRefused: "このメッセージは転送できません。",
         messageUnavailable:
             "このメッセージは利用できません。削除されたか、アクセス権がない可能性があります。",

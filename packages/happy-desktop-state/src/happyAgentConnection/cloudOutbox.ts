@@ -8,6 +8,7 @@ import type {
     TaskResponse,
 } from "happy-desktop-client";
 import type { MessageForwardedSend } from "./messageForwarded.js";
+import type { MessageRepliedSend } from "./messageReplied.js";
 import type { CreateTaskMode } from "./types.js";
 import { CLOUD_RETRY_MS, cloudRequest, cloudRetryable } from "./cloudRequest.js";
 
@@ -40,6 +41,8 @@ export type CloudOutgoing = {
           readonly request: SendMessageRequest;
           /** What `request.forward` forwards, for showing the message until the server's copy. */
           readonly forwarded?: MessageForwardedSend;
+          /** What `request.replyToId` answers, for the same. */
+          readonly replied?: MessageRepliedSend;
           readonly uploads?: readonly CloudUpload[];
           /**
            * The block a sticker's row is drawn from until the server's message
@@ -121,6 +124,8 @@ interface CloudOutboxOptions {
     readonly refused: (item: CloudOutgoing, reason?: Error) => void;
     /** Why an answer means this item can never be sent, when it does; it then leaves the queue. */
     readonly unsendable: (item: CloudOutgoing, error: unknown) => Error | undefined;
+    /** What a refused item waits as instead, when no attempt can send it as it is. */
+    readonly revised: (item: CloudOutgoing, error: unknown) => CloudOutgoing | undefined;
     readonly event?: (event: CloudNetworkEvent) => void;
 }
 
@@ -294,7 +299,7 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
                 const requiresAction = !cloudRetryable(error);
                 const delay = Math.min((item.delay ?? CLOUD_RETRY_MS / 2) * 2, 30_000);
                 const next = {
-                    ...item,
+                    ...(options.revised(item, error) ?? item),
                     failed: requiresAction,
                     pending: !requiresAction || item.pending === true,
                     delay,

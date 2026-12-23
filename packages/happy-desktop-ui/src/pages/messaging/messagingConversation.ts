@@ -23,7 +23,9 @@ import {
     type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
     happyMessagingEmbedEntries,
+    type HappyMessagingEmbed,
     type HappyMessagingFile,
+    type HappyMessagingQuotedEmbed,
     type HappyMessagingForwardedFrom,
     type HappyMessagingForwardedMessage,
     type HappyMessagingForwardingSource,
@@ -254,7 +256,10 @@ const REPLY_EXCERPT_READ = 4_000;
  * what it shows when it has none.
  */
 export function messagingMessageExcerpt(
-    message: HappyMessagingForwardedMessage & { readonly status?: HappyMessagingMessage["status"] },
+    message: Pick<HappyMessagingForwardedMessage, "text" | "attachments"> & {
+        readonly embeds: readonly (HappyMessagingEmbed | HappyMessagingQuotedEmbed)[];
+        readonly status?: HappyMessagingMessage["status"];
+    },
     references?: MessageReferences,
 ): string {
     const words = t().surfaces.channelReplies;
@@ -279,7 +284,11 @@ export function messagingMessageExcerpt(
             : file.kind === "video"
               ? words.video
               : file.name;
-    return message.embeds.length > 0 ? words.card : "";
+    const embed = message.embeds[0];
+    if (embed === undefined) return "";
+    // A quote holds a card as what it says.
+    const said = embed.type === "genui" && "text" in embed ? embed.text.trim() : "";
+    return said === "" ? words.card : said.replace(/\s+/gu, " ").slice(0, REPLY_EXCERPT_LIMIT);
 }
 
 /** A message's first photo or recording, small, where another names it. */

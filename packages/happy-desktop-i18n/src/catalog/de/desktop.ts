@@ -1034,8 +1034,9 @@ export default translation<"de", typeof en>()({
         forwardFailed: "Die Nachricht konnte nicht weitergeleitet werden: {reason}",
         forwardDeleted: "Die Nachricht wurde gelöscht.",
         forwardUnavailable: "Die Nachricht oder der Zielchat ist nicht verfügbar.",
-        forwardUnfinished:
+        messageUnfinished:
             "Die Nachricht wird noch geschrieben. Versuche es erneut, sobald sie fertig ist.",
+        replyRefused: "Auf diese Nachricht kann nicht geantwortet werden.",
         forwardRefused: "Diese Nachricht kann nicht weitergeleitet werden.",
         messageUnavailable:
             "Diese Nachricht ist nicht verfügbar. Sie wurde eventuell gelöscht, oder du hast keinen Zugriff darauf.",
