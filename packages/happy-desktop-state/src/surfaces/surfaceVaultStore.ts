@@ -300,6 +300,12 @@ function nameTakenItem(error: unknown): HappyAgentVaultItem | undefined {
         : undefined;
 }
 
+/** The longest wait before a tree that could not be read is asked for again. */
+const TREE_RETRY_LONGEST_MS = 60_000;
+/** How long a vault nothing shows any more is still followed: once its tree was read, and before. */
+const READ_LINGER_MS = 5 * 60_000;
+const UNREAD_LINGER_MS = 2_000;
+
 function notFound(error: unknown): boolean {
     return error instanceof HappyAgentApiError && error.status === 404;
 }
@@ -363,7 +369,9 @@ function foldersOf(relativePath: string | undefined): readonly string[] {
  * tree is held in full: the browser, the tree, the breadcrumb, and every path
  * are drawn from it, and a folder in the Trash keeps its contents known so
  * restoring it brings them back without a read. A folder restored from the
- * Trash whose contents were never read here reads the tree again.
+ * Trash whose contents were never read here reads the tree again. A vault
+ * nothing shows any more is followed a few minutes longer, so going back to
+ * it reads nothing.
  *
  * Renames, moves, new folders, and deletions apply at once and are held over
  * the Happy Agent's tree until it answers, sent one at a time with the
@@ -402,8 +410,20 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
     let following: AbortController | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let reads = new AbortController();
-    let readsInFlight = 0;
-    let readLatest = 0;
+    /** The tree is being read, or waiting to be asked again; it is never read twice at once. */
+    let reading = false;
+    /** Something the read in flight may have missed: the tree is read once more after it. */
+    let readAgain = false;
+    /** Ends the wait before a failed page is asked for again. */
+    let retryNow: (() => void) | undefined;
+    /** The tree may have changed unseen while nothing showed it: read again once shown. */
+    let stale = false;
+    /** Events were applied while nothing showed the vault, so what is drawn is behind them. */
+    let unseen = false;
+    /** Stops following the vault a while after the last thing showing it went. */
+    let linger: ReturnType<typeof setTimeout> | undefined;
+    /** Folders held without knowing that everything in them is held too. */
+    const contentsUnread = new Set<HappyAgentVaultItemId>();
     let journal: HappyAgentVaultEvent[] = [];
     let failed = false;
     let disposed = false;
@@ -879,6 +899,14 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
 
     // ---- Reading the tree and following events -------------------------------------------
 
+    /**
+     * A folder came back from the Trash. One that went there while its tree
+     * was held still has its contents here; any other is read with the tree.
+     */
+    const folderRestored = (held: boolean, folderId: HappyAgentVaultItemId): void => {
+        if (!held || contentsUnread.has(folderId)) reload();
+    };
+
     const entryAdopt = (entry: HappyAgentVaultItem): boolean => {
         if (entry.surfaceId !== surfaceId) return false;
         const current = authoritative.get(entry.id);
@@ -913,7 +941,13 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                       .then((response) => happyAgentVaultFileProject(response.file));
         void read.then(
             (item) => {
-                if (entryAdopt(item)) republish();
+                const held = authoritative.has(item.id);
+                if (!entryAdopt(item)) return;
+                if (!held && item.kind === "folder") {
+                    contentsUnread.add(item.id);
+                    if (item.deletedAt === null) reload();
+                }
+                republish();
             },
             (error: unknown) => {
                 if (!notFound(error) || !authoritative.has(itemId)) return;
@@ -949,8 +983,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     folderId,
                     happyAgentVaultFolderChangesApply(current, payload),
                 );
-                // A folder back from the Trash may hold what this window never read.
-                if (payload.changes.deletedAt === null) reload();
+                if (payload.changes.deletedAt === null) folderRestored(true, folderId);
                 return true;
             }
             case "vault.file.updated": {
@@ -1062,20 +1095,28 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         }
     };
 
+    /**
+     * Reads the whole live tree. The server walks all of the vault for every
+     * page, so one read runs at a time, a page that failed is asked again
+     * without the ones before it, and nothing is read while nothing shows it.
+     */
     const reload = (): void => {
         if (following === undefined) return;
-        readsInFlight += 1;
-        readLatest += 1;
-        const token = readLatest;
+        if (listeners.size === 0) {
+            stale = true;
+            return;
+        }
+        if (reading) {
+            readAgain = true;
+            return;
+        }
+        reading = true;
+        readAgain = false;
+        stale = false;
         const signal = reads.signal;
-        const mark = journal.length;
-        let ended = false;
-        const end = (): void => {
-            if (ended || signal.aborted) return;
-            ended = true;
-            readsInFlight -= 1;
-            if (readsInFlight === 0) journal = [];
-        };
+        const items: VaultItem[] = [];
+        let pageCursor: string | undefined;
+        journal = [];
         void happyAgentSyncRead(
             signal,
             async () => {
@@ -1085,8 +1126,6 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     return undefined;
                 }
                 try {
-                    const items: VaultItem[] = [];
-                    let pageCursor: string | undefined;
                     for (;;) {
                         const page = await client.listVaultTree(
                             surfaceId,
@@ -1108,9 +1147,15 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 snapshot = { ...snapshot, error: happyAgentUserError(error) };
                 notify();
             },
+            {
+                longestDelayMs: TREE_RETRY_LONGEST_MS,
+                waiting(finish) {
+                    retryNow = finish;
+                },
+            },
         )
             .then((items) => {
-                if (signal.aborted || token !== readLatest) return;
+                if (signal.aborted) return;
                 failed = false;
                 const { error: _error, ...rest } = snapshot;
                 snapshot = rest;
@@ -1131,7 +1176,20 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     );
                 }
                 authoritative = read;
-                for (const event of journal.slice(mark)) eventApply(event);
+                contentsUnread.clear();
+                const arrived = journal;
+                journal = [];
+                for (const event of arrived) {
+                    if (
+                        event.type === "vault.folder.updated" &&
+                        event.payload.changes.deletedAt !== undefined
+                    ) {
+                        // Pages read while a folder was in the Trash left out what it holds.
+                        contentsUnread.add(event.payload.folderId as HappyAgentVaultItemId);
+                        if (event.payload.changes.deletedAt === null) readAgain = true;
+                    }
+                    eventApply(event);
+                }
                 republish({ status: "ready" });
                 if (openWaiting !== undefined) {
                     const itemId = openWaiting;
@@ -1147,11 +1205,20 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 trashSchedule();
             })
             .catch(() => undefined)
-            .finally(end);
+            .finally(() => {
+                // Stopped meanwhile, when another read may have begun.
+                if (signal.aborted) return;
+                reading = false;
+                journal = [];
+                if (readAgain) reload();
+            });
     };
 
     const start = (): void => {
-        if (disposed || following || listeners.size === 0) return;
+        if (disposed || listeners.size === 0) return;
+        if (linger) clearTimeout(linger);
+        linger = undefined;
+        if (following) return;
         const active = new AbortController();
         following = active;
         void (async () => {
@@ -1168,6 +1235,11 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     input.kind === "reconcile" ||
                     (input.kind === "update" && input.update.kind === "connected" && failed)
                 ) {
+                    if (input.kind === "update" && reading) {
+                        // The read in flight goes on from the page that failed.
+                        retryNow?.();
+                        continue;
+                    }
                     reload();
                     settingsLoad(reads.signal);
                     continue;
@@ -1181,7 +1253,13 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 }
                 if (happyAgentVaultEventSurface(raw) !== surfaceId) continue;
                 const event = raw as HappyAgentVaultEvent;
-                if (readsInFlight > 0) journal.push(event);
+                if (reading) journal.push(event);
+                if (listeners.size === 0) {
+                    // Kept up to date for the next thing to show it, and drawn then.
+                    if (snapshot.status === "ready") eventApply(event);
+                    unseen = true;
+                    continue;
+                }
                 if (snapshot.status === "ready" && eventApply(event)) republish();
                 eventSideApply(event);
             }
@@ -1196,12 +1274,30 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             });
     };
 
+    /** Something shows the vault again while it is still followed: draws and reads what it missed. */
+    const resume = (): void => {
+        if (disposed || listeners.size === 0) return;
+        if (stale) reload();
+        if (!unseen) return;
+        unseen = false;
+        settingsLoad(reads.signal);
+        if (snapshot.status !== "ready") return;
+        republish();
+        if (snapshot.preview !== undefined) historyLoad(false);
+        trashSchedule();
+    };
+
     const stop = (): void => {
+        if (linger) clearTimeout(linger);
+        linger = undefined;
         following?.abort();
         following = undefined;
         reads.abort();
         reads = new AbortController();
-        readsInFlight = 0;
+        reading = false;
+        readAgain = false;
+        stale = false;
+        unseen = false;
         journal = [];
         if (retry) clearTimeout(retry);
         retry = undefined;
@@ -1612,14 +1708,21 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         get: () => snapshot,
         subscribe(listener) {
             if (disposed) return () => undefined;
+            const resuming = listeners.size === 0 && following !== undefined;
             listeners.add(listener);
             start();
+            // Subscribing during React's commit never publishes synchronously.
+            if (resuming) queueMicrotask(resume);
             let released = false;
             return () => {
                 if (released) return;
                 released = true;
                 listeners.delete(listener);
-                if (listeners.size === 0) stop();
+                if (listeners.size > 0 || disposed) return;
+                // Reading the tree is heavy on the server and following it is not: a vault gone
+                // back to soon is still current. One not read yet is let go of sooner.
+                if (following === undefined) stop();
+                else linger = setTimeout(stop, reading ? UNREAD_LINGER_MS : READ_LINGER_MS);
             };
         },
         observe(listener) {
@@ -1932,8 +2035,11 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                                           )
                                       ).file,
                                   );
-                        entryAdopt(restored);
-                        if (restored.kind === "folder") reload();
+                        const held = authoritative.has(itemId);
+                        if (entryAdopt(restored) && restored.kind === "folder") {
+                            if (!held) contentsUnread.add(itemId);
+                            folderRestored(held, itemId);
+                        }
                         republish();
                         trashSchedule();
                         return;

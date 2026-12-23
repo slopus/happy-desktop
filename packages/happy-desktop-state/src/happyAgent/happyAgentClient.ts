@@ -2689,6 +2689,7 @@ export function happyAgentWorkspaceClientCreate(
                 request,
                 endpoint: deps.client.endpoint,
                 sync: deps.connection.sync,
+                taskAgent: (taskId) => deps.connection.conversationAt(taskId)?.agentId,
             });
             return taskRepositoriesStore;
         },
