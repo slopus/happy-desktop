@@ -447,6 +447,7 @@ export default translation<"de", typeof en>()({
         looking: "Suche auf diesem Computer nach KI-Anmeldungen und -Schlüsseln…",
         lookingNamed: "Suche auf {computer} nach KI-Anmeldungen und -Schlüsseln…",
         failed: "Die Suche auf diesem Computer hat nicht funktioniert.",
+        denied: "Zugriff verweigert. Setze ihn im Happy-Menü unter „Computerzugriff“ zurück.",
         failedNamed: "Die Suche auf {computer} hat nicht funktioniert.",
     },
     mobileAccess: {

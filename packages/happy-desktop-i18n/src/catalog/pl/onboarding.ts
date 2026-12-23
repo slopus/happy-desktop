@@ -439,6 +439,7 @@ export default translation<"pl", typeof en>()({
         looking: "Wyszukiwanie logowań i kluczy AI na tym komputerze…",
         lookingNamed: "Wyszukiwanie logowań i kluczy AI na komputerze {computer}…",
         failed: "Wyszukiwanie na tym komputerze nie powiodło się.",
+        denied: "Odmówiono dostępu. Zresetuj go w menu Happy, Dostęp do komputera.",
         failedNamed: "Wyszukiwanie na komputerze {computer} nie powiodło się.",
     },
     mobileAccess: {

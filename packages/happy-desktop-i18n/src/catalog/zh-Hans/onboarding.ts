@@ -426,6 +426,7 @@ export default translation<"zh-Hans", typeof en>()({
         looking: "正在这台电脑上查找 AI 登录信息和密钥…",
         lookingNamed: "正在 {computer} 上查找 AI 登录信息和密钥…",
         failed: "在这台电脑上查找失败。",
+        denied: "访问被拒绝。请在 Happy 菜单的“计算机访问”中重置。",
         failedNamed: "在 {computer} 上查找失败。",
     },
     mobileAccess: {

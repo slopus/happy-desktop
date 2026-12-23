@@ -443,6 +443,7 @@ export default translation<"it", typeof en>()({
         looking: "Ricerca di accessi e chiavi IA su questo computer…",
         lookingNamed: "Ricerca di accessi e chiavi IA su {computer}…",
         failed: "La ricerca su questo computer non ha funzionato.",
+        denied: "Accesso negato. Reimpostalo nel menu Happy, Accesso al computer.",
         failedNamed: "La ricerca su {computer} non ha funzionato.",
     },
     mobileAccess: {

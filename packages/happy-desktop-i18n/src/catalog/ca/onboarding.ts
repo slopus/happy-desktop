@@ -443,6 +443,7 @@ export default translation<"ca", typeof en>()({
         looking: "S'estan cercant inicis de sessió i claus d'IA en aquest ordinador…",
         lookingNamed: "S'estan cercant inicis de sessió i claus d'IA a {computer}…",
         failed: "No s'ha pogut cercar en aquest ordinador.",
+        denied: "Accés denegat. Restableix-lo al menú de Happy, Accés a l'ordinador.",
         failedNamed: "No s'ha pogut cercar a {computer}.",
     },
     mobileAccess: {

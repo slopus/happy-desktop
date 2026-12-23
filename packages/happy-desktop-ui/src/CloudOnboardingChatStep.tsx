@@ -907,7 +907,9 @@ function AiCard(props: {
                     ...base,
                     ...(discover.failed
                         ? {
-                              detail: t().onboarding.inferenceDiscovery.failed,
+                              detail: discover.denied
+                                  ? t().onboarding.inferenceDiscovery.denied
+                                  : t().onboarding.inferenceDiscovery.failed,
                               tone: "problem" as const,
                           }
                         : discover.none

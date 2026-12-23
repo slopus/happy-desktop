@@ -444,6 +444,7 @@ export default translation<"es", typeof en>()({
         looking: "Buscando inicios de sesión y claves de IA en este ordenador…",
         lookingNamed: "Buscando inicios de sesión y claves de IA en {computer}…",
         failed: "La búsqueda en este ordenador no ha funcionado.",
+        denied: "Acceso denegado. Restablécelo en el menú de Happy, Acceso al ordenador.",
         failedNamed: "La búsqueda en {computer} no ha funcionado.",
     },
     mobileAccess: {

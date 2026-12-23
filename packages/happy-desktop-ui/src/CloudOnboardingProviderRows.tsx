@@ -385,6 +385,8 @@ export type CloudOnboardingDiscover =
           readonly none: boolean;
           /** A previous look failed. The person can start a new one. */
           readonly failed?: true;
+          /** It failed because access to this computer was denied, which stays so until it is reset. */
+          readonly denied?: true;
           onSearch(): void;
       }
     | {

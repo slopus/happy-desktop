@@ -450,6 +450,7 @@ export default translation<"fr", typeof en>()({
         looking: "Recherche de connexions et de clés d’IA sur cet ordinateur…",
         lookingNamed: "Recherche de connexions et de clés d’IA sur {computer}…",
         failed: "La recherche sur cet ordinateur a échoué.",
+        denied: "Accès refusé. Réinitialisez-le dans le menu Happy, Accès à l’ordinateur.",
         failedNamed: "La recherche sur {computer} a échoué.",
     },
     mobileAccess: {

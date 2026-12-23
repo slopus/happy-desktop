@@ -438,6 +438,7 @@ export default translation<"ru", typeof en>()({
         looking: "Поиск входов и ключей ИИ на этом компьютере…",
         lookingNamed: "Поиск входов и ключей ИИ на компьютере {computer}…",
         failed: "Не удалось выполнить поиск на этом компьютере.",
+        denied: "Доступ запрещён. Сбросьте его в меню Happy, «Доступ к компьютеру».",
         failedNamed: "Не удалось выполнить поиск на компьютере {computer}.",
     },
     mobileAccess: {

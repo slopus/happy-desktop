@@ -243,7 +243,7 @@ function runFailure(code: string): string | undefined {
         case "desktop_access_scope":
             return t().onboarding.chatStepMore.privateSearch;
         case "desktop_access_denied":
-            return t().onboarding.inferenceDiscovery.failed;
+            return t().onboarding.inferenceDiscovery.denied;
         case "forbidden":
             return words.runForbidden;
         case "unavailable":

@@ -426,6 +426,7 @@ export default translation<"zh-Hant", typeof en>()({
         looking: "正在這台電腦上尋找 AI 登入資訊和金鑰…",
         lookingNamed: "正在 {computer} 上尋找 AI 登入資訊和金鑰…",
         failed: "在這台電腦上尋找失敗。",
+        denied: "存取遭拒。請在 Happy 選單的「電腦存取」中重設。",
         failedNamed: "在 {computer} 上尋找失敗。",
     },
     mobileAccess: {

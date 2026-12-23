@@ -442,6 +442,7 @@ export default translation<"pt", typeof en>()({
         looking: "Procurando logins e chaves de IA neste computador…",
         lookingNamed: "Procurando logins e chaves de IA em {computer}…",
         failed: "A busca neste computador não funcionou.",
+        denied: "Acesso negado. Redefina-o no menu do Happy, Acesso ao computador.",
         failedNamed: "A busca em {computer} não funcionou.",
     },
     mobileAccess: {

@@ -207,6 +207,9 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
     }),
     ai("ai-none", { discover: { kind: "ask", none: true, onSearch: noop } }),
     ai("ai-failed", { discover: { kind: "ask", failed: true, none: false, onSearch: noop } }),
+    ai("ai-denied", {
+        discover: { kind: "ask", failed: true, denied: true, none: false, onSearch: noop },
+    }),
     ai("ai-restricted", { discover: { kind: "unavailable", reason: "scope" } }),
     ai("ai-signing-in", { discover: AI_FIND, dialog: chatGptDialog }),
     ai("ai-connected", {
@@ -233,10 +236,10 @@ const SPECIMENS: readonly {
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-ai-${mode}`,
         label: "The AI card in each state",
-        detail: "this computer not connected, failed to, connecting; Find, looking; found, importing, one refused, one imported, at 556 × 513 for three; nothing found, failed, not allowed; ChatGPT signing in; connected · the others 556 × 345",
+        detail: "this computer not connected, failed to, connecting; Find, looking; found, importing, one refused, one imported, at 556 × 513 for three; nothing found, failed, access denied, not allowed; ChatGPT signing in; connected · the others 556 × 345",
         mode,
         messages: AI_STATES,
-        height: 6700,
+        height: 7050,
     })),
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,

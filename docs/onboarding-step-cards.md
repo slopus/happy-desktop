@@ -164,6 +164,8 @@ button: neither opening the card nor connecting a computer ever starts one.
 The server may count "Pair your computer" done as soon as the app signs in,
 before anything is paired, so the row offers Connect whenever nothing is
 connecting this computer. Each provider's own sign-in stays open throughout.
+Where access to this computer was denied, every look fails until it is reset in
+the Happy menu under Computer access, so the row says that instead.
 Once an account is connected and nothing was found, the row is quiet, with no
 button.
 

@@ -436,6 +436,7 @@ export default translation<"ko", typeof en>()({
         looking: "이 컴퓨터에서 AI 로그인과 키를 찾는 중…",
         lookingNamed: "{computer}에서 AI 로그인과 키를 찾는 중…",
         failed: "이 컴퓨터에서 찾지 못했어요.",
+        denied: "접근이 거부됐어요. Happy 메뉴의 컴퓨터 접근 권한에서 초기화하세요.",
         failedNamed: "{computer}에서 찾지 못했어요.",
     },
     mobileAccess: {

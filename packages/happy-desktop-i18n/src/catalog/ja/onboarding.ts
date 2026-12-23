@@ -442,6 +442,7 @@ export default translation<"ja", typeof en>()({
         looking: "このコンピュータで AI のサインインとキーを探しています…",
         lookingNamed: "{computer}で AI のサインインとキーを探しています…",
         failed: "このコンピュータでの検索に失敗しました。",
+        denied: "アクセスが拒否されています。Happy メニューの「コンピュータへのアクセス」でリセットしてください。",
         failedNamed: "{computer}での検索に失敗しました。",
     },
     mobileAccess: {

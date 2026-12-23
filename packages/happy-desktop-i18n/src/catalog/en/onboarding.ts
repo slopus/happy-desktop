@@ -431,6 +431,7 @@ export default source({
         looking: "Looking on this computer for AI sign-ins and keys…",
         lookingNamed: "Looking on {computer} for AI sign-ins and keys…",
         failed: "Looking on this computer didn’t work.",
+        denied: "Access denied. Reset it in the Happy menu, Computer access.",
         failedNamed: "Looking on {computer} didn’t work.",
     },
     mobileAccess: {

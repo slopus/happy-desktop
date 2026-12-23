@@ -354,6 +354,7 @@ export function appCloudDiscovered(
                 discover: {
                     kind: "ask",
                     failed: true,
+                    ...(snapshot.accessDenied === "denied" ? { denied: true as const } : {}),
                     none: false,
                     onSearch: () => store.searchStart(source),
                 },
