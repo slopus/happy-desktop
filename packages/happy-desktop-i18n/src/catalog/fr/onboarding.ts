@@ -902,7 +902,7 @@ export default translation<"fr", typeof en>()({
         done: "Terminé",
         doneNote: "Modifiable à tout moment dans les Réglages.",
         skipped: "Étape passée",
-        skippedNote: "Remis à plus tard. À faire dans les Réglages.",
+        skippedNote: "Pour plus tard. Vous pouvez le faire dans les Réglages.",
         superseded: "Suite plus bas",
         supersededNote: "Cette étape est proposée à nouveau plus bas.",
         notNow: "Pas maintenant",

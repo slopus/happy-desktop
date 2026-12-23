@@ -1379,9 +1379,9 @@ function OtherCard(props: {
     const close = () => form.onClose("closed");
     const action = step.action;
     // A payment step is its title and its button: no row, no standing line,
-    // and its way out is Not now, unless the agent words it, while it is optional.
+    // and its way out is Not now, unless the agent words it.
     const paying = kind === "paymentMethod" || kind === "payment";
-    const later = paying && step.required ? undefined : laterOf(step);
+    const later = laterOf(step);
     return (
         <>
             <Card

@@ -226,11 +226,11 @@ parsed for it.
 | Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                  | Opens the step's form                   |                    | The step's form                        |
 
 A card and credit have no rows: the title, one line of why, then Add a card
-or Add credit and, only while the step is optional, Not now beside it at the
-same width (168px each). Not now is Skip, in the agent's words where it gives
-some. The card is 440px wide in every state.
+or Add credit and Not now beside it at the same width (168px each). Not now
+is these cards' Skip, in the agent's words where it gives some. The card is
+440px wide in every state.
 
-Every other open card has Skip, on every step whatever it requires, from the
+Every open card has Skip, on every step whatever it requires, from the
 card's first frame: it comes from the chat alone, never from the step's gate,
 so nothing appears and then goes. Skip answers the card in the chat
 (`stepSkip`, `option_id: "skip"`); the server writes the step's skipped

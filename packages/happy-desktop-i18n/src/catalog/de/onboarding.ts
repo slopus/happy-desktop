@@ -883,7 +883,7 @@ export default translation<"de", typeof en>()({
             "Dein Server verlangt einen Schritt, den diese Version von Happy nicht anzeigen kann.",
         optional: "Optional. Du kannst das später in den Einstellungen erledigen.",
         required: "Dein Server braucht diesen Schritt, um die Einrichtung abzuschließen.",
-        browser: "Schließe im Browser ab. Es geht automatisch weiter.",
+        browser: "Im Browser abschließen. Es geht automatisch weiter.",
         moving: "Der Chat geht automatisch weiter.",
         movingLabel: "Es geht weiter…",
         done: "Erledigt",
