@@ -861,8 +861,8 @@ export default translation<"ca", typeof en>()({
         titleInference: "Connecta la teva IA",
         titlePlugins: "Connecta el teu codi",
         titleTeammates: "Convida el teu equip",
-        titlePaymentMethod: "Afegeix una targeta",
-        titlePayment: "Afegeix crèdit",
+        titlePaymentMethod: "Mètode de pagament",
+        titlePayment: "Crèdit",
         titleUnknown: "Pas de configuració",
         whyProfile: "Perquè el teu equip sàpiga amb qui treballa.",
         whyComputer:
@@ -874,8 +874,8 @@ export default translation<"ca", typeof en>()({
         whyPlugins:
             "Perquè els agents puguin llegir el teu codi, obrir merge requests i seguir la CI.",
         whyTeammates: "Tothom veu i dirigeix la feina dels mateixos agents.",
-        whyPaymentMethod: "Amb una targeta desada, afegir crèdit més endavant és un sol pas.",
-        whyPayment: "El crèdit paga Happy Inference, la IA amb què funcionen els teus agents.",
+        whyPaymentMethod: "Stripe guarda les dades amb seguretat.",
+        whyPayment: "Paga Happy Inference, la IA amb què funcionen els teus agents.",
         whyUnknown: "El teu servidor demana un pas que aquesta versió de Happy no pot mostrar.",
         optional: "Opcional. Ho pots fer més tard a Configuració.",
         required: "El teu servidor necessita aquest pas per acabar la configuració.",
@@ -888,6 +888,7 @@ export default translation<"ca", typeof en>()({
         skippedNote: "Queda per a més tard. Ho pots fer quan vulguis a Configuració.",
         superseded: "Continua a sota",
         supersededNote: "Aquest pas es torna a oferir més avall.",
+        notNow: "Ara no",
         privateNote: "Només el fas servir tu i els teus agents, no el teu equip.",
         hereNote: select("os", {
             mac: "Aquest Mac. {note}",

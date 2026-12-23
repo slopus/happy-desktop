@@ -1317,12 +1317,6 @@ function otherDetail(view: CloudOnboardingView, fallback: string): string {
             return view.invites.length === 0
                 ? fallback
                 : t().onboarding.chatStepMore.invitesSent({ count: view.invites.length });
-        case "payment":
-            return view.ask === "method"
-                ? (view.method ?? fallback)
-                : view.balance
-                  ? t().onboarding.chatStepMore.balance({ balance: view.balance })
-                  : fallback;
         default:
             return fallback;
     }
@@ -1384,12 +1378,27 @@ function OtherCard(props: {
             : undefined;
     const close = () => form.onClose("closed");
     const action = step.action;
+    // A payment step is its title and its button: no row, no standing line,
+    // and its way out is Not now.
+    const paying = kind === "paymentMethod" || kind === "payment";
+    const later = laterOf(step);
     return (
         <>
             <Card
                 actions={
                     <StepCardActions
-                        later={laterOf(step)}
+                        {...(paying
+                            ? later
+                                ? {
+                                      // Beside the button it answers, not at the card's far end.
+                                      secondary: {
+                                          ...later,
+                                          label: t().onboarding.chatStep.notNow,
+                                      },
+                                      even: true,
+                                  }
+                                : {}
+                            : { later })}
                         primary={
                             // While Stripe's page is open in the browser, the
                             // card opens it again: a page closed unfinished
@@ -1417,12 +1426,16 @@ function OtherCard(props: {
                         <StepCardStatus tone="working">
                             {t().onboarding.chatStep.browser}
                         </StepCardStatus>
-                    ) : (
+                    ) : paying ? null : (
                         <StepCardStatus>{standingNote(step)}</StepCardStatus>
                     )
                 }
             >
-                <StepCardRows reserve={1}>{rows.map((entry) => rowDraw(entry, kind))}</StepCardRows>
+                {paying ? null : (
+                    <StepCardRows reserve={1}>
+                        {rows.map((entry) => rowDraw(entry, kind))}
+                    </StepCardRows>
+                )}
             </Card>
             {form.open && page && !notice && !settled ? (
                 <ModalOverlay onDismiss={close} onEscape={close}>
