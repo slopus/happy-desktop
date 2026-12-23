@@ -581,6 +581,12 @@ button.happy-media-model-tile:focus-visible {
     border-radius: var(--happy-radius-pill);
 }
 
+/* Focused by a drag: a key pressed afterwards moves the recording in plain view,
+   and must not throw a ring around the bar. Tab still draws it. */
+.happy-media-video-tile__timeline[data-pointed]:focus-visible {
+    outline: none;
+}
+
 /* Tabular digits, so the readout never shuffles its own width. */
 .happy-media-video-tile__time {
     flex: none;

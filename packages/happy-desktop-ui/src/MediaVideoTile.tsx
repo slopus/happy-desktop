@@ -7,7 +7,9 @@ import {
     type PointerEvent as ReactPointerEvent,
 } from "react";
 import { mediaVideoFrameRecord } from "./mediaVideoFrames";
+import { mediaVideoHandOver, videoPlaybackApply, videoPlaybackRead } from "./mediaVideoHandoff";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { videoScrubStart, type VideoScrub } from "./videoScrub";
 import { t } from "happy-desktop-i18n";
 
 export type MediaVideoTileProps = {
@@ -94,12 +96,19 @@ function timeFormat(seconds: number): string {
  * it. A pause, a seek, a rate change, or the end paints the exact fraction
  * into one custom property and lets the glide go; `timeupdate` only moves the
  * clock's seconds.
+ *
+ * While the timeline is dragged the recording is held still and every drawing
+ * follows the hand; it carries on from there when let go (`videoScrub`). The
+ * full viewer goes on from this tile's moment and gives it back when it closes
+ * (`mediaVideoHandoff`).
  */
 export function MediaVideoTile(props: MediaVideoTileProps) {
     const root = useRef<HTMLSpanElement>(null);
     const video = useRef<HTMLVideoElement>(null);
     const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
     const moved = useRef(0);
+    /** The drag along the timeline in progress, while there is one. */
+    const scrub = useRef<VideoScrub>(undefined);
     const [held, setPlayback] = useState<MediaVideoTilePlayback>();
     const playback = held?.url === props.url ? held : playbackInitial(props.url);
     /* Functional, and a no-op when nothing changed: `timeupdate` reports
@@ -117,16 +126,16 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
     const progressFills = () =>
         root.current?.querySelectorAll<HTMLElement>(".happy-media-video-tile__played") ?? [];
     /* The exact fraction, painted once, with any glide let go. */
-    const progressPaint = (element: HTMLVideoElement) => {
+    const progressPaint = (element: HTMLVideoElement, time = element.currentTime) => {
         const duration = element.duration;
         const fraction =
             Number.isFinite(duration) && duration > 0
-                ? Math.min(1, Math.max(0, element.currentTime / duration))
+                ? Math.min(1, Math.max(0, time / duration))
                 : 0;
         for (const fill of progressFills())
             for (const animation of fill.getAnimations()) animation.cancel();
         root.current?.style.setProperty("--happy-media-video-tile-progress", String(fraction));
-        update({ second: Math.floor(element.currentTime) });
+        update({ second: Math.floor(time) });
     };
     /* From where the recording is to its end, at its rate: one compositor
        animation per fill instead of a paint on every frame. */
@@ -180,12 +189,47 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
         progressPaint(element);
         if (playback.phase === "idle") update({ phase: "paused" });
     };
-    const seekPointer = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    const scrubTo = (event: ReactPointerEvent<HTMLSpanElement>) => {
+        const element = video.current;
         const rect = event.currentTarget.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        seekTo(((event.clientX - rect.left) / rect.width) * playback.duration);
+        if (!element || !scrub.current || rect.width <= 0) return;
+        const along = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        scrub.current.to(along * playback.duration);
+        progressPaint(element, along * playback.duration);
+    };
+    const scrubEnd = () => {
+        const held = scrub.current;
+        if (!held) return;
+        scrub.current = undefined;
+        if (held.end(() => update({ phase: "paused" }))) chromeWake();
+        else update({ phase: "paused" });
+    };
+    const open = () => {
+        const element = video.current;
+        if (element) {
+            mediaVideoHandOver({
+                url: props.url,
+                playback: videoPlaybackRead(element),
+                back: (returned) => {
+                    // The tile may have scrolled away or changed its recording.
+                    if (video.current !== element) return;
+                    videoPlaybackApply(element, returned);
+                    if (returned.playing) {
+                        chromeWake();
+                        element.play().catch(() => undefined);
+                    } else if (returned.time > 0) update({ phase: "paused" });
+                },
+            });
+            element.pause();
+        }
+        props.onOpen?.();
     };
     const seekKey = (event: ReactKeyboardEvent<HTMLSpanElement>) => {
+        if (event.key === " ") {
+            event.preventDefault();
+            if (!event.repeat) toggle();
+            return;
+        }
         const time = video.current?.currentTime ?? 0;
         const target =
             event.key === "ArrowLeft" || event.key === "ArrowDown"
@@ -246,6 +290,8 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
                     update({ duration: element.duration });
                 }}
                 onPause={(event) => {
+                    // Held still by a drag, not stopped by the reader.
+                    if (scrub.current) return;
                     progressPaint(event.currentTarget);
                     delete root.current?.dataset.resting;
                     if (!event.currentTarget.ended) update({ phase: "paused" });
@@ -257,17 +303,21 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
                 onRateChange={(event) => {
                     if (!event.currentTarget.paused) progressFollow(event.currentTarget);
                 }}
-                onSeeked={(event) =>
-                    event.currentTarget.paused
-                        ? progressPaint(event.currentTarget)
-                        : progressFollow(event.currentTarget)
-                }
-                onTimeUpdate={(event) =>
-                    update({ second: Math.floor(event.currentTarget.currentTime) })
-                }
+                onSeeked={(event) => {
+                    // The decoder trails the hand; the drawing is the hand's.
+                    if (scrub.current) return;
+                    if (event.currentTarget.paused) progressPaint(event.currentTarget);
+                    else progressFollow(event.currentTarget);
+                }}
+                onTimeUpdate={(event) => {
+                    if (scrub.current) return;
+                    update({ second: Math.floor(event.currentTarget.currentTime) });
+                }}
                 /* Buffering holds the line where the recording stopped;
                    it glides again once frames flow. */
-                onWaiting={(event) => progressPaint(event.currentTarget)}
+                onWaiting={(event) => {
+                    if (!scrub.current) progressPaint(event.currentTarget);
+                }}
                 onPlaying={(event) => progressFollow(event.currentTarget)}
                 onVolumeChange={(event) => update({ muted: event.currentTarget.muted })}
                 playsInline
@@ -309,10 +359,7 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
                                 aria-label={t().conversation.videoTile.open({ name: props.name })}
                                 className="happy-media-video-tile__control"
                                 data-happy-desktop-ui="media-video-tile-open"
-                                onClick={() => {
-                                    video.current?.pause();
-                                    props.onOpen?.();
-                                }}
+                                onClick={open}
                                 type="button"
                             >
                                 <Ionicon name="expand-outline" size={14} />
@@ -369,14 +416,20 @@ export function MediaVideoTile(props: MediaVideoTileProps) {
                         })}
                         className="happy-media-video-tile__timeline"
                         data-happy-desktop-ui="media-video-tile-timeline"
+                        onBlur={(event) => delete event.currentTarget.dataset.pointed}
                         onKeyDown={seekKey}
+                        onLostPointerCapture={scrubEnd}
                         onPointerDown={(event) => {
+                            const element = video.current;
+                            if (event.button !== 0 || !element || !known || scrub.current) return;
+                            event.currentTarget.dataset.pointed = "";
                             event.currentTarget.setPointerCapture(event.pointerId);
-                            seekPointer(event);
+                            scrub.current = videoScrubStart(element);
+                            scrubTo(event);
                         }}
                         onPointerMove={(event) => {
                             if (event.currentTarget.hasPointerCapture(event.pointerId))
-                                seekPointer(event);
+                                scrubTo(event);
                         }}
                         role="slider"
                         tabIndex={0}

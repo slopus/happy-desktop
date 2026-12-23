@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { Lightbox, type LightboxProps } from "./Lightbox";
+import { mediaVideoHandBack, mediaVideoHandedOver } from "./mediaVideoHandoff";
 import { ModalOverlay } from "./ModalOverlay";
 
 /** One picture or recording of a conversation, open full size, and its place among the rest. */
@@ -31,12 +33,20 @@ export type ConversationMediaLightboxProps = {
  * ConversationMediaLightbox — the one viewer every conversation opens a
  * picture or a recording in, an agent's and a channel's alike: full window,
  * stepping through the conversation's media with the arrows, copy and
- * download in the header. The owner passes it as the transcript's `overlay`.
+ * download in the header. A recording goes on from where its tile had got to,
+ * and the tile goes on from here once this closes. The owner passes it as the transcript's `overlay`.
  */
 export function ConversationMediaLightbox(props: ConversationMediaLightboxProps) {
     const { media, onCopy } = props;
+    // Closing carries playback back to the tile; stepping on to other media
+    // leaves the tile paused where the recording had got to.
+    const closing = useRef(false);
+    const close = () => {
+        closing.current = true;
+        props.onClose();
+    };
     return (
-        <ModalOverlay onDismiss={props.onClose} placement="fill">
+        <ModalOverlay onDismiss={close} placement="fill">
             <Lightbox
                 alt={media.alt}
                 {...(media.kind === "video"
@@ -47,7 +57,14 @@ export function ConversationMediaLightbox(props: ConversationMediaLightboxProps)
                           imageUrl: media.url,
                           ...(onCopy ? { onCopy: () => onCopy(media.url) } : {}),
                       })}
-                onClose={props.onClose}
+                onClose={close}
+                onPlaybackLeave={(url, playback) =>
+                    mediaVideoHandBack(url, {
+                        ...playback,
+                        playing: playback.playing && closing.current,
+                    })
+                }
+                playbackStart={mediaVideoHandedOver}
                 onDownload={props.onDownload}
                 {...(media.total > 1
                     ? {

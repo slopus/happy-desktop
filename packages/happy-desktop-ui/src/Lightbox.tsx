@@ -20,7 +20,7 @@ import {
 import { ImageViewer, type ImageViewerProps } from "./ImageViewer";
 import { commandShortcut, commandShortcutMatches } from "./keyboardShortcut";
 import type { MenuItem } from "./Menu";
-import { VideoViewer } from "./VideoViewer";
+import { VideoViewer, type VideoViewerProps } from "./VideoViewer";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
@@ -60,6 +60,9 @@ type LightboxSharedProps = {
         /** Pixels per point, for a high-density picture; absent is 1×. */
         readonly scale?: number;
     };
+    /** Where a recording goes on from, and who is told where it had got to. */
+    playbackStart?: VideoViewerProps["playbackStart"];
+    onPlaybackLeave?: VideoViewerProps["onPlaybackLeave"];
     /** Wire both to step through a set; the header then carries its controls. */
     onPrevious?: () => void;
     onNext?: () => void;
@@ -120,6 +123,8 @@ export function Lightbox(props: LightboxProps) {
         "adjacentImages",
         "loadedImage",
         "imageThumbnail",
+        "playbackStart",
+        "onPlaybackLeave",
         "onPrevious",
         "onNext",
         "navigationLabel",
@@ -325,6 +330,8 @@ export function Lightbox(props: LightboxProps) {
                             autoFocus
                             content={{ type: "url", url: local.videoUrl }}
                             name={mediaName}
+                            onPlaybackLeave={local.onPlaybackLeave}
+                            playbackStart={local.playbackStart}
                         />
                     ) : local.imageUrl !== undefined ? (
                         <ImageViewer

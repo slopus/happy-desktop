@@ -15,6 +15,8 @@ import { Menu } from "./Menu";
 import { Spinner } from "./Spinner";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import { escapeLayerRef } from "./escapeLayers";
+import { videoPlaybackApply, videoPlaybackRead, type VideoPlayback } from "./mediaVideoHandoff";
+import { videoScrubStart, type VideoScrub } from "./videoScrub";
 
 /** What the viewer is looking at, once the caller has resolved the recording. */
 export type VideoViewerContent =
@@ -53,6 +55,10 @@ export type VideoViewerProps = {
     autoFocus?: boolean;
     /** Reported once metadata arrives, so the caller can state the frame size. */
     onNaturalSize?: (size: { readonly width: number; readonly height: number }) => void;
+    /** Where a recording goes on from, when it was already playing somewhere else. */
+    playbackStart?: (url: string) => VideoPlayback | undefined;
+    /** Told where a recording had got to as the viewer closes or moves to another. */
+    onPlaybackLeave?: (url: string, playback: VideoPlayback) => void;
 };
 
 /** How far the arrow keys and the timeline's own keys move through a recording. */
@@ -281,6 +287,8 @@ export function VideoViewer(props: VideoViewerProps) {
         "tone",
         "autoFocus",
         "onNaturalSize",
+        "playbackStart",
+        "onPlaybackLeave",
     ]);
     const root = useRef<HTMLDivElement>(null);
     const frameElement = useRef<HTMLDivElement>(null);
@@ -330,9 +338,11 @@ export function VideoViewer(props: VideoViewerProps) {
      * a new source is a new element and a new element starts at the defaults.
      */
     const born = useRef(settings);
+    const handoff = useRef({ start: local.playbackStart, leave: local.onPlaybackLeave });
     // eslint-disable-next-line happy-react/no-layout-effect -- the committed settings are what the create-once attach callback below must see; assigning them here rather than during render leaves render itself pure
     useLayoutEffect(() => {
         born.current = settings;
+        handoff.current = { start: local.playbackStart, leave: local.onPlaybackLeave };
     });
 
     const stateSet = (change: Partial<VideoPlaybackState>): void => {
@@ -435,6 +445,29 @@ export function VideoViewer(props: VideoViewerProps) {
         if (element) seekTo(element.currentTime + delta);
     };
 
+    /** The drag along the timeline in progress, while there is one. */
+    const scrubbing = useRef<VideoScrub>(undefined);
+
+    const scrubMove = (pointerId: number, time: number): void => {
+        const element = video.current;
+        if (!element || !showing) return;
+        scrubbing.current ??= videoScrubStart(element);
+        scrubbing.current.to(time);
+        setScrub({ pointerId, time, url });
+    };
+
+    const scrubEnd = (): void => {
+        const held = scrubbing.current;
+        setScrub(undefined);
+        if (!held) return;
+        scrubbing.current = undefined;
+        const playing = held.end(() => stateSet({ playing: false }));
+        const element = video.current;
+        // The hand's last position, drawn until the decoder reports its own.
+        stateSet({ playing, ...(element ? { time: element.currentTime } : {}) });
+        stir();
+    };
+
     const volumeSet = (value: number): number => {
         const element = video.current;
         const next = Math.min(1, Math.max(0, value));
@@ -515,11 +548,18 @@ export function VideoViewer(props: VideoViewerProps) {
         // at, and stored state saying so would hold the old error over an element
         // that had not been given its chance to speak. The element knows which
         // address it was born for, so it is the one that says so.
-        setState(playbackInitial(element.getAttribute("src") ?? ""));
+        const source = element.getAttribute("src") ?? "";
+        const from = handoff.current.start?.(source);
+        setState({ ...playbackInitial(source), time: from?.time ?? 0 });
         const start = born.current;
         element.volume = start.volume;
         element.muted = start.muted;
         element.playbackRate = start.rate;
+        if (from) {
+            videoPlaybackApply(element, from);
+            // A refusal leaves it paused at the same moment, ready to be played.
+            if (from.playing) element.play().catch(() => undefined);
+        }
         const entered = () => setState((previous) => ({ ...previous, pictureInPicture: true }));
         const left = () => setState((previous) => ({ ...previous, pictureInPicture: false }));
         element.addEventListener("enterpictureinpicture", entered);
@@ -527,6 +567,9 @@ export function VideoViewer(props: VideoViewerProps) {
         return () => {
             element.removeEventListener("enterpictureinpicture", entered);
             element.removeEventListener("leavepictureinpicture", left);
+            scrubbing.current = undefined;
+            if (element.readyState >= HTMLMediaElement.HAVE_METADATA)
+                handoff.current.leave?.(source, videoPlaybackRead(element));
             // Stop the transfer and let the decoder go now rather than whenever
             // the element is collected: a viewer that has been closed must not
             // still be pulling a file across the proxy behind the reader.
@@ -678,6 +721,10 @@ export function VideoViewer(props: VideoViewerProps) {
                     onActivate={pictureActivate}
                     onFullscreen={fullscreenToggle}
                     onNaturalSize={local.onNaturalSize}
+                    onPause={() => {
+                        // Held still by a drag, not stopped by the reader.
+                        if (!scrubbing.current) stateSet({ playing: false, waiting: false });
+                    }}
                     onSettings={setSettings}
                     onState={stateSet}
                     state={live}
@@ -696,11 +743,12 @@ export function VideoViewer(props: VideoViewerProps) {
                         disabled={!showing}
                         duration={duration}
                         name={local.name}
-                        onScrub={setScrub}
+                        onPlayToggle={playToggle}
+                        onScrub={scrubMove}
+                        onScrubEnd={scrubEnd}
                         onSeek={seekTo}
                         scrub={dragging}
                         time={position}
-                        url={url}
                     />
                     <div
                         className="happy-video-viewer__transport"
@@ -826,6 +874,7 @@ function VideoViewerStage(props: {
     onActivate: () => void;
     onFullscreen: () => void;
     onNaturalSize?: (size: VideoSize) => void;
+    onPause: () => void;
     onSettings: (update: (previous: VideoSettings) => VideoSettings) => void;
     onState: (change: Partial<VideoPlaybackState>) => void;
     state: VideoPlaybackState;
@@ -842,6 +891,7 @@ function VideoViewerStage(props: {
         onActivate,
         onFullscreen,
         onNaturalSize,
+        onPause,
         onSettings,
         onState,
         state,
@@ -892,7 +942,7 @@ function VideoViewerStage(props: {
                 // on purpose. Without this, a transfer that stalls while paused
                 // leaves a spinner turning over a still frame with no `playing`
                 // event ever coming to take it down.
-                onPause={() => onState({ playing: false, waiting: false })}
+                onPause={onPause}
                 onPlay={(event) =>
                     onState({
                         playing: true,
@@ -1034,15 +1084,12 @@ function VideoViewerTimeline(props: {
     disabled: boolean;
     duration: number;
     name: string;
-    onScrub: (
-        scrub:
-            | { readonly pointerId: number; readonly time: number; readonly url: string }
-            | undefined,
-    ) => void;
+    onPlayToggle: () => void;
+    onScrub: (pointerId: number, time: number) => void;
+    onScrubEnd: () => void;
     onSeek: (seconds: number) => void;
     scrub?: { readonly pointerId: number; readonly time: number };
     time: number;
-    url: string;
 }) {
     const known = lengthKnown(props.duration);
     const track = useRef<HTMLDivElement>(null);
@@ -1076,26 +1123,25 @@ function VideoViewerTimeline(props: {
         if (inert || event.button !== 0) return;
         const time = timeAt(event.clientX);
         event.currentTarget.setPointerCapture(event.pointerId);
-        props.onScrub({ pointerId: event.pointerId, time, url: props.url });
-        props.onSeek(time);
+        props.onScrub(event.pointerId, time);
     };
 
     const pointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
         if (props.scrub?.pointerId !== event.pointerId) return;
-        const time = timeAt(event.clientX);
-        props.onScrub({ pointerId: event.pointerId, time, url: props.url });
-        props.onSeek(time);
+        props.onScrub(event.pointerId, timeAt(event.clientX));
     };
 
     const pointerRelease = (event: ReactPointerEvent<HTMLDivElement>): void => {
         if (props.scrub?.pointerId !== event.pointerId) return;
-        props.onScrub(undefined);
+        props.onScrubEnd();
     };
 
     const keyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
         if (inert) return;
         const key = event.key;
-        if (key === "ArrowLeft") props.onSeek(props.time - SEEK_STEP);
+        if (key === " " || key === "k") {
+            if (!event.repeat) props.onPlayToggle();
+        } else if (key === "ArrowLeft") props.onSeek(props.time - SEEK_STEP);
         else if (key === "ArrowRight") props.onSeek(props.time + SEEK_STEP);
         else if (key === "PageDown") props.onSeek(props.time - SEEK_STEP_LONG);
         else if (key === "PageUp") props.onSeek(props.time + SEEK_STEP_LONG);
