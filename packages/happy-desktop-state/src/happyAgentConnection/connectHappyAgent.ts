@@ -445,7 +445,9 @@ interface PendingDraftSave extends DraftSave {
 export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgentConnection {
     const sync = happyAgentSyncCreate();
     const historyArtifacts = happyAgentArtifactHistoryReadsCreate();
-    const historyLinkPreviews = linkPreviewReadsCreate();
+    const historyLinkPreviews = linkPreviewReadsCreate(
+        options.endpoint.toString().replace(/\/$/u, ""),
+    );
     /** What a read of messages carried besides them, taken before they are published. */
     const historyCarried = (page: {
         readonly artifacts?: readonly Artifact[];
