@@ -836,7 +836,7 @@ export {
     type ConfirmPopoverProps,
     type ConfirmPopoverTone,
 } from "./ConfirmPopover";
-export { EntityIconImage, type EntityIconTile } from "./EntityIconImage";
+export { EntityEmoji, EntityIconImage, type EntityIconTile } from "./EntityIconImage";
 export {
     EntityIconPicker,
     type EntityIconPickerProps,

@@ -31,11 +31,13 @@ const icon = (name: keyof typeof COLORS) => ({
     imageUrl: `/__entity-icons/entity-avatars/${name}.png`,
     imageTile: { color: COLORS[name][0], darkColor: COLORS[name][1] },
 });
-/** A full-colour icon or an emoji: its own colours, on the neutral chip. */
+/** A full-colour icon: its own colours, on the neutral chip. */
 const neutral = (file: string) => ({
     imageUrl: `/__entity-icons/entity-avatars/${file}.png`,
     imageTile: "neutral" as const,
 });
+/** An emoji: text in the platform's emoji font on the neutral chip, with no picture. */
+const emoji = (text: string) => ({ imageTile: { emoji: text } });
 const photo = new URL("../assets/profile-photo.webp", import.meta.url).href;
 
 const SECTIONS: readonly SidebarSection[] = [
@@ -47,7 +49,7 @@ const SECTIONS: readonly SidebarSection[] = [
             { id: "i-bug", kind: "project", label: "Bugs", ...icon("bug") },
             { id: "i-hash", kind: "project", label: "random", icon: "hash" },
             { id: "i-art", kind: "project", label: "Ideas", ...neutral("art-bulb") },
-            { id: "i-emoji", kind: "project", label: "Party", ...neutral("emoji-1f389") },
+            { id: "i-emoji", kind: "project", label: "Party", ...emoji("🎉") },
             { id: "i-photo", kind: "project", label: "design", imageUrl: photo },
         ],
     },
@@ -68,7 +70,7 @@ const SECTIONS: readonly SidebarSection[] = [
             { id: "t-bug", kind: "project", label: "Fix login redirect", ...icon("bug") },
             { id: "t-gear", kind: "project", label: "Build settings", ...icon("gear") },
             { id: "t-art", kind: "project", label: "Ship it", ...neutral("art-rocket") },
-            { id: "t-emoji", kind: "project", label: "Launch party", ...neutral("emoji-1f680") },
+            { id: "t-emoji", kind: "project", label: "Launch party", ...emoji("🚀") },
             { id: "t-none", kind: "agent", label: "No icon yet", placeholderSeed: "none" },
         ],
     },
@@ -104,7 +106,7 @@ export function EntityIconAvatarsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Icon avatars as the server renders them, their margin baked in, drawn over the whole tile like the default # mark. A tinted icon (one colour, its second layer at 30%) sits on its own colour at 14% (light) or 22% (dark); a dark appearance asks for its dark-tone rendition and tints the tile from that tone. A full-colour icon or an emoji sits on the neutral chip the # mark uses. Sidebar rows, icon tiles, avatar tiles and channel tabs, beside the # and lock marks and an uploaded photo, light and dark. The dark renditions follow the window's appearance (prefers-color-scheme), so the dark specimen shows them only in a dark window."
+            summary="Icon avatars as the server renders them, their margin baked in, drawn over the whole tile like the default # mark. A tinted icon (one colour, its second layer at 30%) sits on its own colour at 14% (light) or 22% (dark); a dark appearance asks for its dark-tone rendition and tints the tile from that tone. A full-colour icon sits on the neutral chip the # mark uses; an emoji is text in the platform's emoji font on the same chip, its glyph's box two thirds of the tile, never a picture. Sidebar rows, icon tiles, avatar tiles and channel tabs, beside the # and lock marks and an uploaded photo, light and dark. The dark renditions follow the window's appearance (prefers-color-scheme), so the dark specimen shows them only in a dark window."
             title="Entity icon avatars"
         >
             {(["light", "dark"] as const).map((appearance, index) => (

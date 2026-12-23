@@ -2,7 +2,7 @@ import { t } from "happy-desktop-i18n";
 import { type CSSProperties, useRef, useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
-import { EntityIconImage, type EntityIconTile } from "./EntityIconImage";
+import { EntityEmoji, EntityIconImage, type EntityIconTile } from "./EntityIconImage";
 import { escapeLayerRegister } from "./escapeLayers";
 import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
@@ -17,14 +17,13 @@ export interface EntityIconPickerTile {
     readonly darkUrl?: string;
 }
 
-/** One emoji, as the server draws it. */
+/** One emoji of the catalog, drawn as text in the platform's emoji font. */
 export interface EntityIconPickerEmoji {
     readonly emoji: string;
     readonly name: string;
     /** Its section: smileys, people, animals, food, travel, activities, objects, symbols or flags. */
     readonly category: string;
     readonly keywords: readonly string[];
-    readonly url: string;
 }
 
 /** Tinted icons with their colours, full-colour icons, and emoji. */
@@ -444,7 +443,7 @@ function EntityIconPickerEmoji(props: {
                                             title={entry.name}
                                             type="button"
                                         >
-                                            <EntityIconImage cssPixels={TILE} url={entry.url} />
+                                            <EntityEmoji cssPixels={TILE} emoji={entry.emoji} />
                                         </button>
                                     ))}
                                 </span>

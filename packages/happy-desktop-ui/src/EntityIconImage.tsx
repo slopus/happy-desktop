@@ -2,10 +2,14 @@ import { entityAvatarSizedUrl } from "./entityAvatarSizedUrl";
 
 /**
  * The tile an entity's icon is drawn on: a tinted icon's colour (lower-case
- * `#rrggbb`) and, where the server has one, its tone for a dark theme; or the
- * neutral chip full-colour icons and emoji sit on.
+ * `#rrggbb`) and, where the server has one, its tone for a dark theme; the
+ * neutral chip full-colour icons sit on; or an emoji, drawn as text on that
+ * chip in the platform's emoji font instead of any picture.
  */
-export type EntityIconTile = { readonly color: string; readonly darkColor?: string } | "neutral";
+export type EntityIconTile =
+    | { readonly color: string; readonly darkColor?: string }
+    | "neutral"
+    | { readonly emoji: string };
 
 /**
  * The server's square PNG of an entity's icon, its margin baked in, asked for
@@ -43,12 +47,37 @@ export function EntityIconImage(props: {
     );
 }
 
+/**
+ * An emoji in the platform's emoji font (Apple Color Emoji, Segoe UI Emoji,
+ * Noto Color Emoji), centred in its tile with its glyph's box at two thirds of
+ * it: the sixth of a margin the server bakes into its icons.
+ */
+export function EntityEmoji(props: {
+    readonly emoji: string;
+    /** The tile's size, in CSS pixels. */
+    readonly cssPixels: number;
+    readonly "data-happy-desktop-ui"?: string;
+}) {
+    return (
+        <span
+            className="happy-entity-emoji"
+            data-happy-desktop-ui={props["data-happy-desktop-ui"] ?? "entity-emoji"}
+            style={{ ["--happy-entity-emoji-tile" as string]: `${props.cssPixels}px` }}
+        >
+            {props.emoji}
+        </span>
+    );
+}
+
 /** An entity avatar's address in a dark theme, for a tinted icon whose server has dark tones. */
 export function entityIconDarkUrl(
     url: string,
     tile: EntityIconTile | undefined,
 ): string | undefined {
-    return tile !== undefined && tile !== "neutral" && tile.darkColor !== undefined
+    return tile !== undefined &&
+        tile !== "neutral" &&
+        "color" in tile &&
+        tile.darkColor !== undefined
         ? `${url}${url.includes("?") ? "&" : "?"}theme=dark`
         : undefined;
 }

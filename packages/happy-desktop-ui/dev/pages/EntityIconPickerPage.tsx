@@ -70,12 +70,7 @@ const ART_TILES: readonly EntityIconPickerTile[] = ART.map((name) => ({
     url: served(`entity-icons/art/${name}.png`),
 }));
 
-const EMOJI: readonly EntityIconPickerEmoji[] = ENTITY_EMOJI_FIXTURE.map((entry) => ({
-    ...entry,
-    url: served(
-        `entity-icons/emoji/${Array.from(entry.emoji, (char) => char.codePointAt(0)!.toString(16)).join("-")}.png`,
-    ),
-}));
+const EMOJI: readonly EntityIconPickerEmoji[] = ENTITY_EMOJI_FIXTURE;
 
 const TABS: readonly EntityIconPickerTab[] = ["icons", "art", "emoji"];
 const noop = () => {};
@@ -141,10 +136,7 @@ function Live() {
                     currentTile: "neutral" as const,
                 }
               : chosen?.kind === "emoji"
-                ? {
-                      currentUrl: EMOJI.find((entry) => entry.emoji === chosen.emoji)?.url ?? "",
-                      currentTile: "neutral" as const,
-                  }
+                ? { currentTile: { emoji: chosen.emoji } }
                 : {};
     return (
         <EntityIconPicker
@@ -240,8 +232,7 @@ export function EntityIconPickerPage() {
                             catalog="ready"
                             chosen={{ kind: "emoji", emoji: "😀" }}
                             color="#1a73e8"
-                            currentTile="neutral"
-                            currentUrl={EMOJI[0]!.url}
+                            currentTile={{ emoji: "😀" }}
                             removable
                             tab="emoji"
                             tiles={tilesOf("#1a73e8")}

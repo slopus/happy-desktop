@@ -542,12 +542,14 @@ export type HappyAgentEntityIcon =
 
 /**
  * The tile an icon is drawn on: a tinted icon's colour, in its dark tone in a
- * dark theme where there is one, or the neutral chip full-colour icons and
- * emoji sit on.
+ * dark theme where there is one, or the neutral chip full-colour icons sit
+ * on; an emoji is drawn as text in the platform's emoji font on that chip,
+ * its server picture never loaded.
  */
 export type HappyAgentEntityTile =
     | { readonly color: string; readonly darkColor?: string }
-    | "neutral";
+    | "neutral"
+    | { readonly emoji: string };
 
 /**
  * An icon being put on something, as its `PUT …/avatar` body says it: a

@@ -15,7 +15,6 @@ import {
     type HappyAgentProfilePhotoCropSource,
 } from "./happyAgentProfilePhoto.js";
 import type { HappyAgentProfilePhotoCropView } from "./happyAgentProfileStore.js";
-import { happyAgentEmojiCodepoints } from "./happyAgentEntityIcon.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 import type {
     HappyAgentAvatarImage,
@@ -55,14 +54,13 @@ export interface HappyAgentEntityIconTile {
     readonly darkUrl?: string;
 }
 
-/** One emoji of the picker's grid (`capabilities.entityEmoji`), as the server draws it. */
+/** One emoji of the picker's grid (`capabilities.entityEmoji`), drawn as text in the platform's emoji font. */
 export interface HappyAgentEntityEmojiTile {
     readonly emoji: string;
     readonly name: string;
     /** smileys, people, animals, food, travel, activities, objects, symbols or flags. */
     readonly category: string;
     readonly keywords: readonly string[];
-    readonly url: string;
 }
 
 /** The picker's tabs: tinted icons with their colours, full-colour icons, and emoji. */
@@ -244,7 +242,7 @@ interface Catalog {
     /** Parallel to `colors`, or empty where the server gives no dark tones. */
     readonly darkColors: readonly string[];
     readonly art: readonly string[];
-    readonly emoji: readonly Omit<HappyAgentEntityEmojiTile, "url">[];
+    readonly emoji: readonly HappyAgentEntityEmojiTile[];
 }
 
 function namesOf(value: unknown): string[] {
@@ -485,10 +483,7 @@ export function happyAgentEntityAvatarsStoreCreate(
                         name,
                         url: `${base()}/art/${encodeURIComponent(name)}.png`,
                     }));
-                    emojiTiles = catalog.emoji.map((entry) => ({
-                        ...entry,
-                        url: `${base()}/emoji/${happyAgentEmojiCodepoints(entry.emoji)}.png`,
-                    }));
+                    emojiTiles = catalog.emoji;
                 }
                 if (picker === undefined) return;
                 if (catalog === undefined) return pickerUpdate({ catalog: "failed" });

@@ -261,6 +261,32 @@
     background: var(--surface-ripple);
 }
 
+/* An emoji is text in the platform's emoji font, never a picture: centred in
+ * its tile with the glyph's box at two thirds of it, the sixth of a margin the
+ * server bakes into its icons. Apple Color Emoji and Segoe UI Emoji paint
+ * about one em; Noto Color Emoji paints about 1.17 em, so Linux sets it
+ * smaller to the same box. */
+.happy-entity-emoji {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--happy-entity-emoji-tile);
+    height: var(--happy-entity-emoji-tile);
+    overflow: hidden;
+    border-radius: inherit;
+    font-family: var(--happy-font-emoji);
+    font-size: calc(var(--happy-entity-emoji-tile) * 2 / 3);
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1;
+    user-select: none;
+}
+
+[data-linux-fonts] .happy-entity-emoji {
+    font-size: calc(var(--happy-entity-emoji-tile) * 2 / 3 / 1.17);
+}
+
 /* The dark-theme rendition's wrapper takes no box of its own. */
 .happy-entity-icon-image {
     display: contents;

@@ -48,6 +48,7 @@ export function happyAgentEntityTile(
     icon: HappyAgentEntityIcon | undefined,
 ): HappyAgentEntityTile | undefined {
     if (icon === undefined) return undefined;
+    if (icon.kind === "emoji") return { emoji: icon.emoji };
     if (icon.kind !== "icon") return "neutral";
     return icon.darkColor === undefined
         ? { color: icon.color }
@@ -61,9 +62,4 @@ export function happyAgentEntityIconEqual(
 ): boolean {
     if (left === undefined || right === undefined) return left === right;
     return JSON.stringify(left) === JSON.stringify(right);
-}
-
-/** An emoji's code points in hex joined by `-`, as the server names its tiles (Twemoji's files). */
-export function happyAgentEmojiCodepoints(emoji: string): string {
-    return Array.from(emoji, (char) => char.codePointAt(0)!.toString(16)).join("-");
 }

@@ -1,8 +1,7 @@
 /**
  * Twelve emoji of each of the server's categories, from its catalog
- * (`GET /v0/entity-icons` `emoji`), for the picker's Emoji tab. The server
- * draws them with Twemoji; the blueprint's pictures in `assets/entity-icons/emoji`
- * are drawn with the system's colour emoji font instead.
+ * (`GET /v0/entity-icons` `emoji`), for the picker's Emoji tab, which draws
+ * them as text in the platform's emoji font.
  */
 export const ENTITY_EMOJI_FIXTURE: readonly {
     readonly emoji: string;

@@ -1,7 +1,12 @@
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type HTMLAttributes } from "react";
 import { AvatarPlaceholder } from "./AvatarPlaceholder";
-import { EntityIconImage, entityIconDarkUrl, type EntityIconTile } from "./EntityIconImage";
+import {
+    EntityEmoji,
+    EntityIconImage,
+    entityIconDarkUrl,
+    type EntityIconTile,
+} from "./EntityIconImage";
 import { Icon, type IconName } from "./Icon";
 export type AvatarSize = "xs" | "sm" | "md" | "lg";
 export type AvatarType = "human" | "agent";
@@ -83,8 +88,20 @@ export function Avatar(props: AvatarProps) {
     const size = () => local.size ?? "md";
     const type = () => local.type ?? "human";
     const tone = () => local.tone ?? "slate";
+    // An emoji is text in the platform's emoji font, never its server picture.
+    const emoji =
+        local.imageTile !== undefined && local.imageTile !== "neutral" && "emoji" in local.imageTile
+            ? local.imageTile.emoji
+            : undefined;
+    const tint =
+        local.imageUrl &&
+        local.imageTile !== undefined &&
+        local.imageTile !== "neutral" &&
+        "color" in local.imageTile
+            ? local.imageTile
+            : undefined;
     const placeholder =
-        !local.imageUrl && !local.icon && local.placeholderSeed !== undefined
+        emoji === undefined && !local.imageUrl && !local.icon && local.placeholderSeed !== undefined
             ? local.placeholderSeed
             : undefined;
     return (
@@ -92,13 +109,15 @@ export function Avatar(props: AvatarProps) {
             {...rest}
             className={["happy-avatar", local.className].filter(Boolean).join(" ")}
             data-grayscale={local.grayscale ? "" : undefined}
-            data-image={local.imageUrl ? "" : undefined}
+            data-image={local.imageUrl || emoji !== undefined ? "" : undefined}
             data-image-tile={
-                local.imageUrl && local.imageTile
-                    ? local.imageTile === "neutral"
-                        ? "neutral"
-                        : "icon"
-                    : undefined
+                emoji !== undefined
+                    ? "neutral"
+                    : local.imageUrl && local.imageTile
+                      ? tint === undefined
+                          ? "neutral"
+                          : "icon"
+                      : undefined
             }
             data-image-theme={local.imageTheme}
             data-placeholder={placeholder === undefined ? undefined : ""}
@@ -108,20 +127,26 @@ export function Avatar(props: AvatarProps) {
             data-tone={tone()}
             data-type={type()}
             style={
-                local.imageUrl && local.imageTile && local.imageTile !== "neutral"
+                tint !== undefined
                     ? {
                           ...local.style,
                           // The icon's colours are the server's data, not colours of the design.
-                          ["--happy-avatar-icon-color" as string]: local.imageTile.color,
+                          ["--happy-avatar-icon-color" as string]: tint.color,
                           ["--happy-avatar-icon-color-dark" as string]:
-                              local.imageTile.darkColor ?? local.imageTile.color,
+                              tint.darkColor ?? tint.color,
                       }
                     : local.style
             }
             role={props["aria-label"] ? "img" : undefined}
             aria-hidden={props["aria-label"] ? undefined : "true"}
         >
-            {local.imageUrl && local.imageTile ? (
+            {emoji !== undefined ? (
+                <EntityEmoji
+                    cssPixels={boxSize[size()]}
+                    data-happy-desktop-ui="avatar-emoji"
+                    emoji={emoji}
+                />
+            ) : local.imageUrl && local.imageTile ? (
                 <EntityIconImage
                     className="happy-avatar__image"
                     cssPixels={boxSize[size()]}
