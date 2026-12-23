@@ -1,5 +1,9 @@
 import {
     formatHappyReferenceUrl,
+    type HappyLinkPreview,
+    type HappyLinkPreviewImage,
+    type HappyLinkPreviewType,
+    type LinkPreviewsSnapshot,
     type HappyLink,
     type HappyReference,
     type HappyReferenceKind,
@@ -116,14 +120,21 @@ const CARDS_LIMIT = 2_000;
 export function messageLinkCard(
     text: string,
     references: MessageReferences | undefined,
+    /** The server's previews; one it gave for the link is drawn ahead of anything known here. */
+    previews?: LinkPreviewsSnapshot,
 ): MessageArtifactLinkPreview | undefined {
-    const artifact = messageArtifactLinkPreview(text, references);
+    const found = references && messageCardLink(text, references);
+    const said = found && previews?.get(found.written);
+    const server =
+        said?.status === "happy" && references && found
+            ? serverCard(said.preview, found.link, found.href, references)
+            : undefined;
+    const artifact = server ? undefined : messageArtifactLinkPreview(text, references);
     if (artifact !== undefined || references === undefined) return artifact;
-    const found = messageCardLink(text, references);
     if (found === undefined) return undefined;
-    const card = cardOf(found.link, found.href, references);
+    const card = server ?? cardOf(found.link, found.href, references);
     if (card === undefined) return undefined;
-    const key = `${found.href}\u0000${card.glyph}\u0000${card.title}\u0000${card.description ?? ""}\u0000${card.image ?? ""}`;
+    const key = `${found.href}\u0000${card.glyph}\u0000${card.title}\u0000${card.description ?? ""}\u0000${card.image ?? ""}\u0000${card.picture?.url ?? ""}`;
     const kept = cards.get(key);
     if (kept !== undefined) return kept;
     const made: MessageArtifactLinkPreview = {
@@ -137,6 +148,19 @@ export function messageLinkCard(
             ...(card.image === undefined
                 ? {}
                 : { image: { width: 1, height: 1, url: card.image }, round: true }),
+            ...(card.picture === undefined
+                ? {}
+                : {
+                      image: {
+                          width: card.picture.width ?? 1,
+                          height: card.picture.height ?? 1,
+                          url: card.picture.url,
+                          ...(card.picture.thumbhash === undefined
+                              ? {}
+                              : { thumbhash: card.picture.thumbhash }),
+                      },
+                      ...(card.round ? { round: true } : {}),
+                  }),
         },
     };
     if (cards.size >= CARDS_LIMIT) cards.clear();
@@ -150,7 +174,61 @@ interface Card {
     readonly glyph: IconName;
     /** A person's face. */
     readonly image?: string;
+    /** The picture the server gave, and whether it is a face, drawn round. */
+    readonly picture?: HappyLinkPreviewImage;
+    readonly round?: boolean;
     readonly open: () => void;
+}
+
+/** The glyph each kind of thing the server names stands as without a picture. */
+const SERVER_GLYPHS: Record<HappyLinkPreviewType, IconName> = {
+    agent: "agents",
+    message: "chat",
+    channel: "hash",
+    surface: "list",
+    vaultFile: "doc",
+    user: "users",
+    artifact: "spark",
+    space: "space",
+    workspace: "folder",
+    project: "folder",
+    file: "doc",
+    settings: "settings",
+};
+
+/** Opens what a card's link names, as its own card would. */
+function linkOpen(link: HappyLink, href: string, references: MessageReferences): () => void {
+    if (link.type === "reference") return () => references.open(link.reference);
+    if (link.type === "space") return () => references.spaceOpen?.(link.spaceId, false);
+    return () => references.messageLinkOpen?.call(references, href);
+}
+
+/**
+ * A card from what the server said of the link, for the reader: its title,
+ * what it is (or a message's own words), and its picture; or "No access".
+ */
+function serverCard(
+    preview: HappyLinkPreview,
+    link: HappyLink,
+    href: string,
+    references: MessageReferences,
+): Card {
+    const words = t().conversation.messageReferences.linkCard;
+    const open = linkOpen(link, href, references);
+    if (!preview.access) return { title: words.noAccess, glyph: "lock", open };
+    const description = preview.snippet ?? preview.subtitle;
+    return {
+        title: preview.title ?? preview.subtitle ?? href,
+        ...(description === undefined ? {} : { description }),
+        glyph: SERVER_GLYPHS[preview.type],
+        ...(preview.image === undefined
+            ? {}
+            : {
+                  picture: preview.image,
+                  round: preview.type === "user",
+              }),
+        open,
+    };
 }
 
 function cardOf(link: HappyLink, href: string, references: MessageReferences): Card | undefined {

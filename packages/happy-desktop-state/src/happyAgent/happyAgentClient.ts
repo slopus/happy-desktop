@@ -2480,6 +2480,9 @@ export function happyAgentWorkspaceClientCreate(
             if (!request) return undefined;
             linkPreviewsStore ??= linkPreviewsStoreCreate({
                 request,
+                origin: deps.client.endpoint.replace(/\/$/u, ""),
+                happyPreviews: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "happyLinkPreviews"),
                 reads: deps.connection.historyLinkPreviews,
             });
             return linkPreviewsStore;

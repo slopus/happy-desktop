@@ -929,8 +929,15 @@ export function messageArtifactReference(
     return found;
 }
 
+/** The first link a message's card is for: what it names, its `happy://` form, and as written. */
+export interface MessageCardLink {
+    readonly link: HappyLink;
+    readonly href: string;
+    readonly written: string;
+}
+
 /** The link a message closes with a card for, by its text and the server it was read for. */
-const cardLinks = new Map<string, { readonly link: HappyLink; readonly href: string } | null>();
+const cardLinks = new Map<string, MessageCardLink | null>();
 
 /**
  * The first link a message names that a card can show here: a thing on this
@@ -943,13 +950,13 @@ const cardLinks = new Map<string, { readonly link: HappyLink; readonly href: str
 export function messageCardLink(
     text: string,
     references: MessageReferences | undefined,
-): { readonly link: HappyLink; readonly href: string } | undefined {
+): MessageCardLink | undefined {
     if (references === undefined || !/happy/iu.test(text)) return undefined;
     const key = `${references.instanceId ?? ""}\u0000${references.webOrigin ?? ""}\u0000${text}`;
     const held = cardLinks.get(key);
     if (held !== undefined) return held ?? undefined;
     const instanceId = references.instanceId;
-    let found: { readonly link: HappyLink; readonly href: string } | undefined;
+    let found: MessageCardLink | undefined;
     for (const segment of parseHappyLinks(
         happyShareLinksRewrite(webLinksHere(text, references), (id) => id === instanceId),
     )) {
@@ -965,7 +972,13 @@ export function messageCardLink(
             link.type === "vaultFile"
         ) {
             const { instanceId: _instance, ...internal } = link;
-            found = { link: internal, href: formatHappyUrl(internal) };
+            const href = formatHappyUrl(internal);
+            // The server names its previews by the link as it was written: its web form, if that.
+            const web =
+                references.webOrigin === undefined
+                    ? undefined
+                    : `${references.webOrigin}/${href.slice("happy://".length)}`;
+            found = { link: internal, href, written: web && text.includes(web) ? web : href };
             break;
         }
     }

@@ -62,6 +62,7 @@ export type HappyAgentHealthCapabilityName =
     | "channelReplies"
     | "channelForwards"
     | "agentForwards"
+    | "happyLinkPreviews"
     | "stickers";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */

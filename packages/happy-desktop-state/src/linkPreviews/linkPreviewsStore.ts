@@ -26,9 +26,69 @@ export interface LinkPreview {
     readonly image?: LinkPreviewImage;
 }
 
+/** What a link into the reader's own server names. */
+export type HappyLinkPreviewType =
+    | "agent"
+    | "message"
+    | "channel"
+    | "surface"
+    | "vaultFile"
+    | "user"
+    | "artifact"
+    | "space"
+    | "workspace"
+    | "project"
+    | "file"
+    | "settings";
+
+const HAPPY_LINK_PREVIEW_TYPES: readonly HappyLinkPreviewType[] = [
+    "agent",
+    "message",
+    "channel",
+    "surface",
+    "vaultFile",
+    "user",
+    "artifact",
+    "space",
+    "workspace",
+    "project",
+    "file",
+    "settings",
+];
+
+/** A picture the server shows for a thing on it: an avatar, a photo, or a cover. */
+export interface HappyLinkPreviewImage {
+    /** Absolute, on the server's own origin, read with the member's own access. */
+    readonly url: string;
+    readonly width?: number;
+    readonly height?: number;
+    readonly thumbhash?: string;
+}
+
+/**
+ * What the server says a link into it names, as the reader may see it
+ * (`kind: "happy"`). Without access it says nothing more, and the card says so.
+ */
+export interface HappyLinkPreview {
+    /** The link as it was written. */
+    readonly url: string;
+    readonly type: HappyLinkPreviewType;
+    readonly access: boolean;
+    readonly title?: string;
+    /** What it is, as "Task · Working" or "Message in #general" says it. */
+    readonly subtitle?: string;
+    readonly agentRole?: "task" | "bot" | "subtask" | "automaton";
+    readonly status?: "working" | "idle";
+    readonly image?: HappyLinkPreviewImage;
+    /** A message link's own words, on one line. */
+    readonly snippet?: string;
+}
+
 export type LinkPreviewState =
     | { readonly status: "loading" }
     | { readonly status: "ready"; readonly preview: LinkPreview }
+    /** A link into the reader's own server, as the server says it. */
+    | { readonly status: "happy"; readonly preview: HappyLinkPreview }
     /** The link has nothing to show, or the server could not say: no card is drawn. */
     | { readonly status: "none" };
 
@@ -115,6 +175,62 @@ function previewRead(url: string, value: unknown): LinkPreview | undefined {
     };
 }
 
+function oneOf<Value extends string>(value: unknown, values: readonly Value[]): Value | undefined {
+    return (values as readonly unknown[]).includes(value) ? (value as Value) : undefined;
+}
+
+/** Reads a `kind: "happy"` entry; a picture's path is taken on the server's own origin. */
+function happyPreviewRead(
+    url: string,
+    value: unknown,
+    origin: string | undefined,
+): HappyLinkPreview | undefined {
+    const result = object(value);
+    const happy = object(result?.happy);
+    if (result?.kind !== "happy" || !happy || typeof happy.access !== "boolean") return undefined;
+    const type = oneOf(happy.type, HAPPY_LINK_PREVIEW_TYPES);
+    if (type === undefined) return undefined;
+    if (!happy.access) return { url, type, access: false };
+    const title = text(happy.title);
+    const subtitle = text(happy.subtitle);
+    const snippet = text(happy.snippet);
+    const agentRole = oneOf(happy.agentRole, ["task", "bot", "subtask", "automaton"] as const);
+    const status = oneOf(happy.status, ["working", "idle"] as const);
+    const picture = object(happy.image);
+    const path = picture?.url;
+    let image: HappyLinkPreviewImage | undefined;
+    if (typeof path === "string" && path.startsWith("/") && !path.startsWith("//") && origin) {
+        const width = dimension(picture?.width);
+        const height = dimension(picture?.height);
+        const thumbhash = text(picture?.thumbhash);
+        image = {
+            url: `${origin}${path}`,
+            ...(width === undefined ? {} : { width }),
+            ...(height === undefined ? {} : { height }),
+            ...(thumbhash === undefined ? {} : { thumbhash }),
+        };
+    }
+    return {
+        url,
+        type,
+        access: true,
+        ...(title ? { title } : {}),
+        ...(subtitle ? { subtitle } : {}),
+        ...(agentRole ? { agentRole } : {}),
+        ...(status ? { status } : {}),
+        ...(image ? { image } : {}),
+        ...(snippet ? { snippet } : {}),
+    };
+}
+
+/** What one entry a read or an answer carried says, by its kind. */
+function stateRead(url: string, value: unknown, origin: string | undefined): LinkPreviewState {
+    const happy = happyPreviewRead(url, value, origin);
+    if (happy) return { status: "happy", preview: happy };
+    const preview = previewRead(url, value);
+    return preview ? { status: "ready", preview } : { status: "none" };
+}
+
 /** Links held before the ones read longest ago are let go. */
 const READS_LIMIT = 1_000;
 
@@ -140,7 +256,8 @@ export interface LinkPreviewReadsWriter extends LinkPreviewReads {
     previewsRead(values: unknown): void;
 }
 
-export function linkPreviewReadsCreate(): LinkPreviewReadsWriter {
+/** `origin` is the server's own, where a Happy link's picture is read. */
+export function linkPreviewReadsCreate(origin?: string): LinkPreviewReadsWriter {
     const held = new Map<string, LinkPreviewState>();
     const listeners = new Set<(previews: ReadonlyMap<string, LinkPreviewState>) => void>();
     return {
@@ -155,8 +272,7 @@ export function linkPreviewReadsCreate(): LinkPreviewReadsWriter {
             for (const value of values) {
                 const url = object(value)?.url;
                 if (typeof url !== "string" || url.length === 0) continue;
-                const preview = previewRead(url, value);
-                batch.set(url, preview ? { status: "ready", preview } : { status: "none" });
+                batch.set(url, stateRead(url, value, origin));
             }
             if (batch.size === 0) return;
             for (const [url, state] of batch) {
@@ -184,6 +300,13 @@ function webUrl(url: string): boolean {
 
 export function linkPreviewsStoreCreate(input: {
     readonly request: HappyCloudRequest;
+    /** The server's own origin, where a Happy link's picture is read. */
+    readonly origin?: string;
+    /**
+     * Whether the server previews links into itself (`capabilities.happyLinkPreviews`),
+     * so a `happy://` link is asked about too.
+     */
+    readonly happyPreviews?: () => boolean;
     /** The previews message reads carried, held as read without asking for them. */
     readonly reads?: LinkPreviewReads;
 }): LinkPreviewsStore {
@@ -220,9 +343,8 @@ export function linkPreviewsStoreCreate(input: {
             )
             .then(
                 (value) => {
-                    const preview = previewRead(url, value);
                     failures.delete(url);
-                    publish(url, preview ? { status: "ready", preview } : { status: "none" });
+                    publish(url, stateRead(url, value, input.origin));
                 },
                 () => {
                     // Quietly nothing: the card is an extra, never an error.
@@ -260,7 +382,9 @@ export function linkPreviewsStoreCreate(input: {
             return () => observers.delete(listener);
         },
         previewRequest(url) {
-            if (disposed || !webUrl(url)) return;
+            if (disposed) return;
+            if (!webUrl(url) && !(url.startsWith("happy://") && input.happyPreviews?.() === true))
+                return;
             const held = snapshot.get(url);
             const failure = failures.get(url);
             if (held !== undefined) {

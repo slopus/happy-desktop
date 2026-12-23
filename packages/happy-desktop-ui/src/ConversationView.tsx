@@ -34,6 +34,7 @@ import {
 } from "happy-desktop-state";
 import { messageLinkPreviewUrl } from "./messageLinkPreviewUrl";
 import { messageLinkCard } from "./messageArtifactLinkPreview";
+import { messageCardLink } from "./messageReferences";
 import { linkPreviewSignature } from "./linkPreviewLayout";
 import { type ActivityMotion, type ActivityTreatment } from "./AgentActivityRow";
 import { ToolCallsGroupedContext } from "./AgentToolSection";
@@ -932,7 +933,14 @@ export function ConversationView(props: ConversationViewProps) {
         entry?.kind === "message" &&
         entry.message.sender?.kind === "human" &&
         entry.message.deleted !== true
-            ? messageLinkCard(entry.message.text, props.references)
+            ? messageLinkCard(entry.message.text, props.references, props.linkPreviews)
+            : undefined;
+    /** The link into this server a person's message closes with a card for, as written. */
+    const happyCardUrlOf = (entry: ConversationEntry | undefined) =>
+        entry?.kind === "message" &&
+        entry.message.sender?.kind === "human" &&
+        entry.message.deleted !== true
+            ? messageCardLink(entry.message.text, props.references)?.written
             : undefined;
     const cardContentOf = (entry: ConversationEntry | undefined) =>
         artifactPreviewOf(entry)?.preview ?? linkPreviewOf(entry);
@@ -1448,6 +1456,10 @@ export function ConversationView(props: ConversationViewProps) {
                                           )) {
                                               const url = linkPreviewUrlOf(entry);
                                               if (url !== undefined) linkPreviewRequest(url);
+                                              // A link into this server is asked about as it was written.
+                                              const own = happyCardUrlOf(entry);
+                                              if (own !== undefined && own !== url)
+                                                  linkPreviewRequest(own);
                                           }
                                       props.onTracesSeen?.(
                                           traceViewer,
