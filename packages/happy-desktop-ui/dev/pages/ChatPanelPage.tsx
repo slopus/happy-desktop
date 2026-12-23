@@ -93,7 +93,7 @@ const STATES = [
     {
         label: "Exchange over the input",
         number: "S-07",
-        height: 300,
+        height: 313,
         props: {
             composer: draft(""),
             exchange: exchange([
