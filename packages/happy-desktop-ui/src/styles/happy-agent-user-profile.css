@@ -108,6 +108,20 @@
     overflow-wrap: anywhere;
 }
 
+/* Whether they are online and what they say they are up to. Its line is held
+ * while it is empty, so nothing under it moves as their presence arrives. */
+.happy-agent-user-profile__presence {
+    min-height: 20px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.happy-agent-user-profile__presence > [data-active] {
+    color: var(--radio-active);
+}
+
 /* ---- Sections ------------------------------------------------------------ */
 
 .happy-agent-user-profile__section {

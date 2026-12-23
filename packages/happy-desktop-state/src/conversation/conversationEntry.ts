@@ -202,6 +202,8 @@ export interface ConversationMessageProjection {
      * says whether that names the reader, who did not write it.
      */
     readonly channelMention?: { readonly reader: boolean };
+    /** Its author's agent wrote it as them, which its time always says. */
+    readonly viaAgent?: true;
     readonly edited?: true;
     readonly deleted?: true;
     readonly generationStatus?: "streaming" | "complete" | "failed";
@@ -834,6 +836,8 @@ export interface ConversationMessageReplyTo {
  */
 export interface ConversationMessageForwardedFrom {
     readonly text: string;
+    /** Its first author's agent wrote it as them, which the line always says. */
+    readonly viaAgent?: true;
     /** Who and where, for a surface that knows the people and channels to say it itself. */
     readonly from?: HappyMessagingForwardedFrom;
     /** The message it was forwarded from, where the reader may be taken to it. */

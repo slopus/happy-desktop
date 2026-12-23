@@ -371,6 +371,12 @@ button.happy-message__reply-to:focus-visible {
     white-space: nowrap;
 }
 
+/* Never cut: a long name gives way to it. */
+.happy-message__forwarded-mark {
+    flex: none;
+    white-space: nowrap;
+}
+
 button.happy-message__forwarded {
     cursor: pointer;
 }
@@ -1024,13 +1030,13 @@ button.happy-message__forwarded:focus-visible {
 .happy-message__attachments[data-peer-time="file"]
     > .happy-file-attachment:nth-last-child(2)
     .happy-file-attachment__meta {
-    padding-right: 116px;
+    padding-right: max(116px, calc(var(--happy-message-file-time, 0px) + 44px));
 }
 
 .happy-message__attachments[data-peer-time="file"]
     > button.happy-file-attachment:nth-last-child(2)
     .happy-file-attachment__meta {
-    padding-right: 72px;
+    padding-right: max(72px, var(--happy-message-file-time, 0px));
 }
 
 /* The ticks sit over the card, not in it: pointing at them keeps the card as

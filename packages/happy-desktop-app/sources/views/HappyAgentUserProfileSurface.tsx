@@ -1,11 +1,14 @@
 import { t } from "happy-desktop-i18n";
 import { use, useSyncExternalStore } from "react";
 import { AppSharesContext } from "../sharesContext";
+import { usePresenceText } from "./HappyPersonTitleSlot";
 import type {
     HappyAgentClockStore,
     HappyAgentUserProfile,
     HappyAgentUserProfileStore,
     HappyAgentUserProfileTask,
+    HappyUserPresenceSnapshot,
+    HappyUserPresenceStore,
 } from "happy-desktop-state";
 import {
     HappyAgentUserProfilePage,
@@ -44,7 +47,11 @@ function taskMeta(task: HappyAgentUserProfileTask, now: number): string {
     return ago;
 }
 
-function profileView(profile: HappyAgentUserProfile, now: number): HappyAgentUserProfileView {
+function profileView(
+    profile: HappyAgentUserProfile,
+    now: number,
+    presenceOffered: boolean,
+): HappyAgentUserProfileView {
     return {
         name: profile.name,
         ...(profile.avatar
@@ -57,10 +64,15 @@ function profileView(profile: HappyAgentUserProfile, now: number): HappyAgentUse
             : { serverRole: profile.owner ? t().app.teams.owner : t().app.teams.member }),
         tasks: profile.tasks,
         activeDays: profile.activeDays,
-        lastActive:
-            profile.lastActivityAt === null
-                ? t().app.profile.never
-                : localAgoTime(profile.lastActivityAt, now),
+        // Their tasks' last activity, which would contradict when they were last online.
+        ...(presenceOffered
+            ? {}
+            : {
+                  lastActive:
+                      profile.lastActivityAt === null
+                          ? t().app.profile.never
+                          : localAgoTime(profile.lastActivityAt, now),
+              }),
         ...(profile.tokens === null ? {} : { tokens: profile.tokens }),
         recentTasks: profile.recentTasks.map((task) => ({
             id: task.id,
@@ -70,12 +82,22 @@ function profileView(profile: HappyAgentUserProfile, now: number): HappyAgentUse
     };
 }
 
+const PRESENCE_NONE: HappyUserPresenceSnapshot = {
+    presenceOffered: false,
+    presence: null,
+    status: null,
+};
+const presenceNone = () => PRESENCE_NONE;
+const subscribeNone = () => () => undefined;
+
 /** One member's profile on Happy Cloud, read live while it is on screen. */
 export function HappyAgentUserProfileSurface(props: {
     /** Whose profile it is, for the link the Share sheet shares. */
     readonly userId: string;
     readonly store: HappyAgentUserProfileStore;
     readonly clock: HappyAgentClockStore;
+    /** Whether they are online and what they say they are up to, where the server says. */
+    readonly presence: HappyUserPresenceStore | undefined;
     readonly onTaskOpen: (task: HappyAgentUserProfileTask) => void;
     /** Their name and face from the team roster, shown until the profile arrives. */
     readonly identity?: HappyAgentUserProfileIdentity;
@@ -86,12 +108,34 @@ export function HappyAgentUserProfileSurface(props: {
 }) {
     const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
+    const { presenceOffered, presence, status } = useSyncExternalStore(
+        props.presence?.subscribe ?? subscribeNone,
+        props.presence?.get ?? presenceNone,
+        props.presence?.get ?? presenceNone,
+    );
+    const presenceSaid = usePresenceText(presence, props.clock);
     const profile = snapshot.profile;
     const shares = use(AppSharesContext);
     return (
         <HappyAgentUserProfilePage
             loading={snapshot.loading}
-            {...(profile ? { profile: profileView(profile, now) } : {})}
+            {...(profile ? { profile: profileView(profile, now, presenceOffered) } : {})}
+            {...(props.presence
+                ? {
+                      presence: {
+                          ...(status?.emoji ? { emoji: status.emoji } : {}),
+                          ...(status?.text ? { statusText: status.text } : {}),
+                          ...(presenceSaid === undefined
+                              ? {}
+                              : {
+                                    state: {
+                                        text: presenceSaid,
+                                        active: presence?.online === true,
+                                    },
+                                }),
+                      },
+                  }
+                : {})}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
             {...(props.placement ? { placement: props.placement } : {})}
             {...(props.identity ? { identity: props.identity } : {})}

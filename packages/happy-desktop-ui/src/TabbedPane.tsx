@@ -112,6 +112,13 @@ export type TabbedPaneProps = {
      */
     trailing?: ReactNode;
     /**
+     * A title at the start of the band a hidden overlaid bar leaves, opposite
+     * its trailing controls, for a pane whose one document says more of itself
+     * than a tab can. What scrolls up fades out under it. A shown strip names
+     * its documents itself and draws none.
+     */
+    leading?: ReactNode;
+    /**
      * Floats the bar over the top of the body instead of stacking it above.
      * The body then fills the whole pane and keeps the bar's height clear as
      * its own top padding, so the bar can come and go without moving the
@@ -443,6 +450,7 @@ export function TabbedPane(props: TabbedPaneProps) {
         "closeShortcut",
         "closePresentation",
         "closeRevealedId",
+        "leading",
         "onClose",
         "onDoubleClick",
         "onIntent",
@@ -517,6 +525,7 @@ export function TabbedPane(props: TabbedPaneProps) {
             data-bar-float={local.barFloat ? "" : undefined}
             data-bar-held={local.barHeld ? "" : undefined}
             data-bar-hidden={barHidden ? "" : undefined}
+            data-bar-leading={local.leading ? "" : undefined}
             data-bar-overlay={local.barOverlay ? "" : undefined}
             data-happy-desktop-ui="tabbed-pane"
             data-size={local.size ?? "small"}
@@ -564,6 +573,14 @@ export function TabbedPane(props: TabbedPaneProps) {
                 className="happy-tabbed-pane__bar"
                 data-happy-desktop-ui="tabbed-pane-bar"
             >
+                {local.leading ? (
+                    <div
+                        className="happy-tabbed-pane__leading"
+                        data-happy-desktop-ui="tabbed-pane-leading"
+                    >
+                        {local.leading}
+                    </div>
+                ) : null}
                 <div
                     className="happy-tabbed-pane__scroller"
                     data-fade-end={local.overflowFade && overflowEnd ? "" : undefined}

@@ -337,6 +337,10 @@ export interface HappyAgentSession {
     readonly typing: (
         conversation: import("happy-desktop-state").HappyTypingConversation,
     ) => import("happy-desktop-state").HappyTypingStore | undefined;
+    readonly userPresence: (
+        userId: string,
+    ) => import("happy-desktop-state").HappyUserPresenceStore | undefined;
+    readonly ownStatus: () => import("happy-desktop-state").HappyOwnStatusStore | undefined;
     readonly activityInbox: () => import("happy-desktop-state").HappyInboxStore | undefined;
     readonly botConversationEnsure: (botId: string) => Promise<string | undefined>;
     /** Gen UI forms in chats, where the server serves them (`capabilities.forms`); undefined elsewhere. */
@@ -1324,6 +1328,8 @@ export function happyAgentConnectionOpen(input: {
                     messagePins: (conversation) => client.messagePins(conversation),
                     receipts: (conversation) => client.receipts(conversation),
                     typing: (conversation) => client.typing(conversation),
+                    userPresence: (userId) => client.userPresence(userId),
+                    ownStatus: () => client.ownStatus(),
                     activityInbox: () => client.activityInbox(),
                     botConversationEnsure: (botId) => client.botConversationEnsure(botId),
                     genUiForms: () => client.genUiForms(),

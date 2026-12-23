@@ -1073,6 +1073,7 @@ export default translation<"ca", typeof en>()({
     messagePresentation: {
         deleted: "S'ha suprimit aquest missatge",
         edited: "(editat) {time}",
+        withAi: "amb IA",
     },
     diffSnippet: {
         new: "Nou",

@@ -36,6 +36,8 @@ import { ConversationView } from "../../src/ConversationView";
 import { ConversationDock } from "../../src/ConversationDock";
 import { Sidebar } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
+import { ConversationPersonTitle } from "../../src/ConversationPersonTitle";
+import { lastSeenText } from "../../src/presenceText";
 import { WindowOverlayHostContext } from "../../src/WindowOverlay";
 import { HappyMessagingChannelAbout } from "../../src/pages/messaging/HappyMessagingChannelAbout";
 import {
@@ -103,6 +105,7 @@ type FixtureMessage = {
     readonly agent?: HappyMessagingAgent;
     readonly replyToId?: HappyMessagingMessageId;
     readonly forwardedFrom?: HappyMessagingForwardedFrom;
+    readonly viaAgent?: HappyMessagingMessage["viaAgent"];
     readonly embeds?: readonly HappyMessagingEmbed[];
     readonly summonsHappy?: boolean;
     readonly text: string;
@@ -125,6 +128,7 @@ function messagesOf(list: readonly FixtureMessage[]): HappyMessagingChannelSnaps
             agent: message.agent ?? null,
             replyToId: message.replyToId ?? null,
             forwardedFrom: message.forwardedFrom ?? null,
+            ...(message.viaAgent ? { viaAgent: message.viaAgent } : {}),
             embeds: message.deleted ? [] : [...(message.embeds ?? [])],
             summonsHappy: message.summonsHappy ?? false,
             text: message.deleted ? "" : message.text,
@@ -608,7 +612,12 @@ const attachmentMessages = messagesOf([
  * its name and, on the strip's trailing lane, its topic and the people in it.
  * The page under the strip has no header of its own.
  */
-function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: ReactNode }) {
+function ChannelPane(props: {
+    channel: HappyMessagingChannelSnapshot;
+    /** Who a one-to-one direct message is with, over its transcript. */
+    title?: ReactNode;
+    children: ReactNode;
+}) {
     const shown = props.channel.channel;
     const others = shown?.dmUserIds?.filter((id) => id !== props.channel.viewerId) ?? [];
     return (
@@ -617,6 +626,7 @@ function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: 
             barHidden
             barOverlay
             className="happy-messaging-pane"
+            {...(props.title ? { leading: props.title } : {})}
             onSelect={noop}
             size="medium"
             tabSizing="content"
@@ -642,6 +652,102 @@ function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: 
         </TabbedPane>
     );
 }
+
+/* ---- A direct message's person ---------------------------------------- */
+const personTitles: readonly {
+    readonly screen: string;
+    readonly label: string;
+    readonly detail: string;
+    readonly title: ReactNode;
+    readonly narrow?: true;
+}[] = [
+    {
+        screen: "dm-title-online",
+        label: "Direct message, online",
+        detail: "The person is in one of their apps now. What scrolls up fades out under the title.",
+        title: (
+            <ConversationPersonTitle name="Jamie Flores" state={{ text: "online", active: true }} />
+        ),
+    },
+    {
+        screen: "dm-title-last-seen",
+        label: "Direct message, last seen",
+        detail: "They are away: when they were last online, on the reader's clock.",
+        title: (
+            <ConversationPersonTitle
+                name="Jamie Flores"
+                state={{ text: lastSeenText(time - 5 * 60_000, time) }}
+            />
+        ),
+    },
+    {
+        screen: "dm-title-status",
+        label: "Direct message, with a status",
+        detail: "Their status emoji stands after the name, and its text after their presence.",
+        title: (
+            <ConversationPersonTitle
+                emoji="🌴"
+                name="Jamie Flores"
+                state={{ text: "online", active: true }}
+                statusText="On vacation until Monday"
+            />
+        ),
+    },
+    {
+        screen: "dm-title-typing",
+        label: "Direct message, typing",
+        detail: "Typing takes the line over while it lasts; the name does not move.",
+        title: (
+            <ConversationPersonTitle
+                emoji="🌴"
+                name="Jamie Flores"
+                state={{ text: "typing…", active: true }}
+            />
+        ),
+    },
+    {
+        screen: "dm-title-long",
+        label: "Direct message, long in a narrow pane",
+        detail: "The name and the status text give way; the emoji and the presence stay whole.",
+        narrow: true,
+        title: (
+            <ConversationPersonTitle
+                emoji="🧑‍💻"
+                name="Alexandrina Featherstonehaugh-Montgomery"
+                state={{ text: lastSeenText(time - 5 * 60_000, time) }}
+                statusText="Heads down on the release, back for messages after lunch"
+            />
+        ),
+    },
+];
+
+/* What Jamie's and Ada's own agents wrote as them, among what they wrote. */
+const viaJamie = { agentId: "agent-jamie" } as const;
+const viaAda = { agentId: "agent-ada-design" } as const;
+const viaAgentMessages = messagesOf([
+    { authorUserId: "u-jamie", text: "I’ll ask my agent to send you the summary." },
+    {
+        authorUserId: "u-jamie",
+        viaAgent: viaJamie,
+        text: "Here is the summary of the review: three rows are still open, and the rest is done.",
+    },
+    { authorUserId: "u-jamie", viaAgent: viaJamie, text: "The build is up too." },
+    { authorUserId: "u-ada", viaAgent: viaAda, text: "Thanks, I’ll look at it this afternoon." },
+    { authorUserId: "u-ada", viaAgent: viaAda, edited: true, text: "Moved to 4 pm." },
+    { authorUserId: "u-ada", viaAgent: viaAda, text: "", attachments: [fixturePdf] },
+    { authorUserId: "u-ada", text: "That was me again." },
+    {
+        authorUserId: "u-remy",
+        forwardedFrom: {
+            authorUserId: "u-jamie",
+            agent: null,
+            viaAgent: viaJamie,
+            createdAt: time,
+            origin: null,
+        },
+        text: "The build is up too.",
+    },
+]);
 
 /* ---- @happy agents --------------------------------------------------- */
 /* Each member has their own Happy here: Ada's and Remy's answer them in the
@@ -934,6 +1040,7 @@ function Channel(props: {
     calls?: HappyMessagingChannelCalls;
     inlinePages?: ConversationInlinePages;
     typing?: string;
+    title?: ReactNode;
     /** The message the draft answers as the channel opens. */
     replyingTo?: HappyMessagingMessageId;
     /** The message attached to the draft as the channel opens. */
@@ -951,7 +1058,7 @@ function Channel(props: {
         ...(forwarding === undefined ? {} : { forwarding }),
     };
     return (
-        <ChannelPane channel={shown}>
+        <ChannelPane channel={shown} title={props.title}>
             <HappyMessagingChannelPage
                 {...handlers}
                 attachmentMediaSource={props.source ?? ((digest) => fixturePictures.get(digest))}
@@ -2159,6 +2266,35 @@ export function HappyMessagingBlueprintPage() {
                         messages: directMessages,
                     }}
                 />
+            </FullScreenSpecimen>
+            {personTitles.map(({ screen, label, detail, title, narrow }) => (
+                <FullScreenSpecimen
+                    detail={detail}
+                    key={screen}
+                    label={label}
+                    number="08b"
+                    screen={screen}
+                    window={{ width: narrow ? 420 : 1080, height: 420 }}
+                >
+                    <Channel
+                        channel={{
+                            ...read,
+                            channel: { ...dmChannel, dmUserIds: ["u-ada", "u-jamie"] },
+                            members: read.members.slice(0, 2),
+                            messages: directMessages,
+                        }}
+                        title={title}
+                    />
+                </FullScreenSpecimen>
+            ))}
+            <FullScreenSpecimen
+                detail="A message its author's agent wrote as them says so beside its time, in every bubble of a run, edited or not, and on a forward of one, whose mark a long name never cuts."
+                label="Sent with AI"
+                number="08c"
+                screen="sent-with-ai"
+                window={{ width: 900, height: 640 }}
+            >
+                <Channel channel={{ ...read, messages: viaAgentMessages }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A direct message among several people names and shows them as a channel does."

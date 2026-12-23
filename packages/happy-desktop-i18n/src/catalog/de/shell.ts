@@ -839,6 +839,19 @@ export default translation<"de", typeof en>()({
         minutes: plural({ one: "{count} min", other: "{count} min" }),
         seconds: plural({ one: "{count} s", other: "{count} s" }),
     },
+    presence: {
+        online: "online",
+        typing: "schreibt…",
+        connecting: "Verbindung wird hergestellt…",
+        lastSeenNow: "gerade eben online",
+        lastSeenMinutes: plural({
+            one: "zuletzt online vor {count} Minute",
+            other: "zuletzt online vor {count} Minuten",
+        }),
+        lastSeenAt: "zuletzt online um {time}",
+        lastSeenYesterday: "zuletzt online gestern um {time}",
+        lastSeenOn: "zuletzt online am {date}",
+    },
     localTime: {
         now: "jetzt",
         tomorrowAt: "morgen um {time}",

@@ -118,6 +118,11 @@ import {
     type HappyTypingConversation,
     type HappyTypingStore,
 } from "../typing/typingStore.js";
+import { happyOwnStatusStoreCreate, type HappyOwnStatusStore } from "../presence/ownStatusStore.js";
+import {
+    happyUserPresenceStoreCreate,
+    type HappyUserPresenceStore,
+} from "../presence/userPresenceStore.js";
 import {
     happyAgentSidebarSettingsStoreCreate,
     type HappyAgentSidebarSettingsStore,
@@ -724,6 +729,13 @@ export interface HappyAgentWorkspaceClient {
      * server that says `capabilities.readReceipts`.
      */
     receipts(conversation: HappyReceiptsConversation): HappyReceiptsStore | undefined;
+    /**
+     * Whether one member is online and what they say they are up to, on a server that says
+     * `capabilities.presence` or `capabilities.userStatus`; undefined elsewhere.
+     */
+    userPresence(userId: string): HappyUserPresenceStore | undefined;
+    /** The reader's own status and its editor, on a server that says `capabilities.userStatus`. */
+    ownStatus(): HappyOwnStatusStore | undefined;
     /** Who is typing in one conversation, on a server that says `capabilities.typing`. */
     typing(conversation: HappyTypingConversation): HappyTypingStore | undefined;
     /** The authenticated person's Surface autojoin preference, materialized on first access. */
@@ -1508,6 +1520,8 @@ export function happyAgentWorkspaceClientCreate(
     let activityInboxStore: HappyInboxStore | undefined;
     const receiptsStores = new Map<string, HappyReceiptsStore>();
     const typingStores = new Map<string, HappyTypingStore>();
+    const userPresenceStores = new Map<string, HappyUserPresenceStore>();
+    let ownStatusStore: HappyOwnStatusStore | undefined;
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
     let instructionsStore: HappyAgentInstructionsStore | undefined;
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
@@ -2791,6 +2805,32 @@ export function happyAgentWorkspaceClientCreate(
             }
             return store;
         },
+        userPresence(userId) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            const { sync } = deps.connection;
+            const offered = () => ({
+                presence: happyAgentHealthCapability(sync.health(), "presence"),
+                status: happyAgentHealthCapability(sync.health(), "userStatus"),
+            });
+            const { presence, status } = offered();
+            if (!request || (!presence && !status)) return undefined;
+            let store = userPresenceStores.get(userId);
+            if (store === undefined) {
+                store = happyUserPresenceStoreCreate({ userId, request, sync, offered });
+                userPresenceStores.set(userId, store);
+            }
+            return store;
+        },
+        ownStatus() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            const { sync } = deps.connection;
+            if (!request || !happyAgentHealthCapability(sync.health(), "userStatus"))
+                return undefined;
+            ownStatusStore ??= happyOwnStatusStoreCreate({ request, sync });
+            return ownStatusStore;
+        },
         typing(conversation) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -3281,6 +3321,9 @@ export function happyAgentWorkspaceClientCreate(
             receiptsStores.clear();
             for (const store of typingStores.values()) store[Symbol.dispose]();
             typingStores.clear();
+            for (const store of userPresenceStores.values()) store[Symbol.dispose]();
+            userPresenceStores.clear();
+            ownStatusStore?.[Symbol.dispose]();
             activityInboxStore?.[Symbol.dispose]();
             activityInboxStore = undefined;
             surfaceSettingsStore?.[Symbol.dispose]();

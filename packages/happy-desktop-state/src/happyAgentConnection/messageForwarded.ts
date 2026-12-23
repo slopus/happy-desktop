@@ -83,6 +83,7 @@ export interface MessageForwardedSend {
                 readonly ownerUserId: string;
                 readonly name: string | null;
             } | null;
+            readonly viaAgent?: { readonly agentId: string };
             readonly createdAt: number;
             readonly channelId: string | null;
             readonly messageId: string | null;
@@ -115,6 +116,7 @@ export function messageForwardedSend(
                               ownerUserId: from.agent.ownerUserId,
                               name: from.agent.name,
                           },
+                ...(from.viaAgent === undefined ? {} : { viaAgent: from.viaAgent }),
                 createdAt: from.createdAt,
                 channelId: from.origin?.channelId ?? null,
                 messageId: from.origin?.messageId ?? null,

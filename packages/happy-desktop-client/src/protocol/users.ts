@@ -1,7 +1,7 @@
 import { Type, type Static } from "@sinclair/typebox";
 
 import { Nullable, resourceVersionSchema, timestampSchema } from "./common.js";
-import { profilePhotoSchema } from "./profile.js";
+import { profilePhotoSchema, userStatusSchema } from "./profile.js";
 import { externalUserIdSchema, userIdSchema } from "./userId.js";
 
 export { externalUserIdSchema, userIdSchema } from "./userId.js";
@@ -22,6 +22,14 @@ export type UserIds = Static<typeof userIdsSchema>;
 export const userKindSchema = Type.Union([Type.Literal("member"), Type.Literal("guest")]);
 export type UserKind = Static<typeof userKindSchema>;
 
+/** Whether a member is in any of their apps now, and when they last were. */
+export const userPresenceSchema = Type.Object({
+    online: Type.Boolean(),
+    /** `null` for someone never seen. */
+    lastSeenAt: Nullable(timestampSchema),
+});
+export type UserPresence = Static<typeof userPresenceSchema>;
+
 /** Public display information for one installation-local team member or exported-bot guest. */
 export const userSchema = Type.Object({
     id: userIdSchema,
@@ -37,6 +45,10 @@ export const userSchema = Type.Object({
     role: Type.Optional(Nullable(Type.String({ minLength: 1, maxLength: 64 }))),
     /** What the member follows, such as "all voice features"; `null` when unset. */
     follows: Type.Optional(Nullable(Type.String({ minLength: 1, maxLength: 500 }))),
+    /** Under `capabilities.presence`; `null` for guests, bots and automata. */
+    presence: Type.Optional(Nullable(userPresenceSchema)),
+    /** What the member says they are up to, under `capabilities.userStatus`. */
+    status: Type.Optional(Nullable(userStatusSchema)),
 });
 export type User = Static<typeof userSchema>;
 

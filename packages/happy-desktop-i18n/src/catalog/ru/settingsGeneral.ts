@@ -323,6 +323,13 @@ export default translation<"ru", typeof en>()({
         emailDescription: "Адрес автора Git в каждом коммите, сделанном здесь",
         email: "Эл. почта Git",
         revert: "Вернуть",
+        status: "Статус",
+        statusDescription: "Эмодзи и несколько слов рядом с вашим именем",
+        statusPlaceholder: "Чем вы заняты?",
+        statusEmojiChoose: "Выбрать эмодзи",
+        statusEmojiRemove: "Убрать эмодзи",
+        statusClear: "Очистить статус",
+        statusNotChanged: "Статус не изменён",
     },
     profiler: {
         unavailable: "Профилировщик недоступен",

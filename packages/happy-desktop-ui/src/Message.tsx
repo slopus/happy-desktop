@@ -77,6 +77,7 @@ import { AgentTraceRow } from "./AgentTraceRow";
 import { MessageListRowWidthContext } from "./messageListRowWidth";
 import { useMessageArrival, type MessageArrival } from "./messageArrival";
 import { t } from "happy-desktop-i18n";
+import { uiTextNaturalWidth } from "./messageTextLayout";
 export type MessageSegment =
     | {
           kind: "text";
@@ -216,6 +217,8 @@ export type MessageReplyTo = {
 /** Whose words a forwarded message holds, as `Message` says over them. */
 export type MessageForwardedFrom = {
     readonly text: string;
+    /** Its first author's agent wrote it as them, which the line always says, whole. */
+    readonly viaAgent?: true;
     /** Who and where, which `MessageForwardingContext` says in place of `text` where it is given. */
     readonly from?: HappyMessagingForwardedFrom;
     onOpen?(): void;
@@ -1229,6 +1232,17 @@ export function Message(props: MessageProps) {
                         data-peer-time={
                             peerMode && local.time ? local.peer?.attachmentTime : undefined
                         }
+                        // The file's own line ends before the time, however long it is.
+                        style={
+                            peerMode && local.peer?.attachmentTime === "file" && local.time
+                                ? ({
+                                      "--happy-message-file-time": `${String(
+                                          Math.ceil(uiTextNaturalWidth(local.time, 11)) +
+                                              (receiptTicks ? MESSAGE_RECEIPT_WIDTH : 0),
+                                      )}px`,
+                                  } as CSSProperties)
+                                : undefined
+                        }
                     >
                         {attachments}
                         {/* A message of only recordings and files has no
@@ -1366,6 +1380,14 @@ function MessageForwardedLine(props: { readonly forwardedFrom: MessageForwardedF
         <>
             <Icon name="forward" size={12} />
             <span className="happy-message__forwarded-text">{text}</span>
+            {forwardedFrom.viaAgent ? (
+                <span
+                    className="happy-message__forwarded-mark"
+                    data-happy-desktop-ui="message-forwarded-mark"
+                >
+                    {`· ${t().conversation.messagePresentation.withAi}`}
+                </span>
+            ) : null}
         </>
     );
     return onOpen ? (

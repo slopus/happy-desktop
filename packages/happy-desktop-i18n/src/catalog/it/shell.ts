@@ -886,6 +886,20 @@ export default translation<"it", typeof en>()({
         minutes: plural({ one: "{count} min", many: "{count} min", other: "{count} min" }),
         seconds: plural({ one: "{count} s", many: "{count} s", other: "{count} s" }),
     },
+    presence: {
+        online: "online",
+        typing: "sta scrivendo…",
+        connecting: "connessione…",
+        lastSeenNow: "ultimo accesso proprio ora",
+        lastSeenMinutes: plural({
+            one: "ultimo accesso {count} minuto fa",
+            many: "ultimo accesso {count} minuti fa",
+            other: "ultimo accesso {count} minuti fa",
+        }),
+        lastSeenAt: "ultimo accesso alle {time}",
+        lastSeenYesterday: "ultimo accesso ieri alle {time}",
+        lastSeenOn: "ultimo accesso il {date}",
+    },
     localTime: {
         now: "ora",
         tomorrowAt: "domani alle {time}",

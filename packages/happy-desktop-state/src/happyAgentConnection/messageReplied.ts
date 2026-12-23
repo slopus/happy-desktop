@@ -109,7 +109,10 @@ export function messageReplyingQuoted({
  */
 export interface MessageRepliedSend {
     readonly messageId: string;
-    readonly from: Pick<HappyMessagingForwardedFrom, "authorUserId" | "agent" | "createdAt">;
+    readonly from: Pick<
+        HappyMessagingForwardedFrom,
+        "authorUserId" | "agent" | "viaAgent" | "createdAt"
+    >;
     readonly text: string;
     readonly blocks: number;
     readonly attachments: readonly MessageForwardedFile[];
@@ -121,7 +124,12 @@ export function messageRepliedSend(replying: HappyMessagingReplying): MessageRep
     const { from, message } = messageReplyingQuoted(replying);
     return {
         messageId: source.messageId,
-        from: { authorUserId: from.authorUserId, agent: from.agent, createdAt: from.createdAt },
+        from: {
+            authorUserId: from.authorUserId,
+            agent: from.agent,
+            ...(from.viaAgent === undefined ? {} : { viaAgent: from.viaAgent }),
+            createdAt: from.createdAt,
+        },
         text: message.text,
         blocks: 0,
         attachments: message.attachments.map((file) =>

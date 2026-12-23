@@ -933,6 +933,21 @@ export default translation<"pl", typeof en>()({
             other: "{count} s",
         }),
     },
+    presence: {
+        online: "online",
+        typing: "pisze…",
+        connecting: "łączenie…",
+        lastSeenNow: "ostatnia aktywność: przed chwilą",
+        lastSeenMinutes: plural({
+            one: "ostatnia aktywność: {count} minutę temu",
+            few: "ostatnia aktywność: {count} minuty temu",
+            many: "ostatnia aktywność: {count} minut temu",
+            other: "ostatnia aktywność: {count} minuty temu",
+        }),
+        lastSeenAt: "ostatnia aktywność o {time}",
+        lastSeenYesterday: "ostatnia aktywność wczoraj o {time}",
+        lastSeenOn: "ostatnia aktywność: {date}",
+    },
     localTime: {
         now: "teraz",
         tomorrowAt: "jutro o {time}",

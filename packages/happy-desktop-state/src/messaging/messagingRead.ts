@@ -13,6 +13,7 @@ import type {
     HappyMessagingFileDigest,
     HappyMessagingForwardedAgent,
     HappyMessagingForwardedFrom,
+    HappyMessagingViaAgent,
     HappyMessagingGenUiMedia,
     HappyMessagingJoinedChannel,
     HappyMessagingMember,
@@ -426,6 +427,12 @@ function forwardedAgentRead(value: unknown): HappyMessagingForwardedAgent | null
     };
 }
 
+/** The agent that wrote a message as its author; nothing for a message they wrote themselves. */
+function viaAgentRead(value: unknown): { readonly viaAgent?: HappyMessagingViaAgent } {
+    const via = messagingRecordOf(value);
+    return typeof via?.agentId === "string" ? { viaAgent: { agentId: via.agentId } } : {};
+}
+
 /** A forwarded message's first author; `null` for a message written where it stands. */
 export function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom | null {
     const from = messagingRecordOf(value);
@@ -434,6 +441,7 @@ export function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom |
     return {
         authorUserId: from.authorUserId,
         agent: forwardedAgentRead(from.agent),
+        ...viaAgentRead(from.viaAgent),
         createdAt: timeOf(from.createdAt) ?? 0,
         origin:
             typeof channelId === "string" && typeof messageId === "string"
@@ -469,6 +477,7 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
         // A server older than service messages sends no `kind`; all of its are written.
         service: message.kind === "service" ? serviceRead(message.service) : null,
         agent: agent ?? null,
+        ...viaAgentRead(message.viaAgent),
         replyToId:
             typeof message.replyToId === "string" && message.replyToId !== ""
                 ? (message.replyToId as HappyMessagingMessageId)

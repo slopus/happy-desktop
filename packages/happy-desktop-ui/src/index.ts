@@ -154,6 +154,11 @@ export {
     type ToneName,
 } from "./Avatar";
 export {
+    ConversationPersonTitle,
+    type ConversationPersonTitleProps,
+} from "./ConversationPersonTitle";
+export { lastSeenText, presenceText } from "./presenceText";
+export {
     ViewerStack,
     type ViewerStackPerson,
     type ViewerStackProps,
@@ -1247,6 +1252,7 @@ export {
     type HappyAgentUserProfilePageProps,
     type HappyAgentUserProfileTaskRow,
     type HappyAgentUserProfileIdentity,
+    type HappyAgentUserProfilePresence,
     type HappyAgentUserProfileView,
 } from "./pages/people/HappyAgentUserProfilePage";
 export {
@@ -1993,6 +1999,10 @@ export {
     type HappyAgentProfileSettingsPhoto,
     type HappyAgentProfileSettingsProps,
 } from "./pages/settings/HappyAgentProfileSettings";
+export {
+    HappyAgentStatusSettings,
+    type HappyAgentStatusSettingsProps,
+} from "./pages/settings/HappyAgentStatusSettings";
 export {
     HappyAgentStateSettings,
     type HappyAgentStateDocument,

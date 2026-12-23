@@ -1,0 +1,65 @@
+/*
+ * The title of a one-to-one direct message, standing in its pane's 40px band:
+ * an 18px name line over a 16px line about the person.
+ */
+.happy-conversation-person-title {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    font-family: var(--happy-font-ui);
+}
+
+.happy-conversation-person-title__name-row,
+.happy-conversation-person-title__line {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-conversation-person-title__name-row {
+    height: 18px;
+}
+
+.happy-conversation-person-title__name {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-conversation-person-title__emoji {
+    flex: none;
+    font-size: 14px;
+    line-height: 18px;
+}
+
+/* Held while it is empty, so the name never moves. */
+.happy-conversation-person-title__line {
+    height: 16px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-conversation-person-title__state {
+    flex: none;
+    white-space: nowrap;
+}
+
+.happy-conversation-person-title__state[data-active] {
+    color: var(--radio-active);
+}
+
+.happy-conversation-person-title__status {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

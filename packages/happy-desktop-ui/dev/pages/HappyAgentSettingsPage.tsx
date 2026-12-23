@@ -15,6 +15,8 @@ import {
     HappyAgentProfilerSettings,
     HappyAgentProfileSettings,
     HappyAgentSecretSettings,
+    HappyAgentStatusSettings,
+    type HappyAgentStatusSettingsProps,
     HappyAgentSettingsShell,
     GptLiveSettings,
     HappyAgentUsageSettings,
@@ -718,6 +720,36 @@ function ProfileSpecimen(props: {
     );
 }
 
+const statuses: readonly {
+    readonly screen: string;
+    readonly label: string;
+    readonly detail: string;
+    readonly status: Partial<HappyAgentStatusSettingsProps>;
+}[] = [
+    {
+        screen: "status-empty",
+        label: "Status, none set",
+        detail: "An emoji button and a text field; nothing to save or clear yet.",
+        status: {},
+    },
+    {
+        screen: "status-set",
+        label: "Status, set",
+        detail: "What the server has, with a change not saved yet.",
+        status: { emoji: "🌴", text: "On vacation until Monday", stored: true, dirty: true },
+    },
+    {
+        screen: "status-refused",
+        label: "Status, refused",
+        detail: "The last change was refused; what was typed stays.",
+        status: {
+            text: "Heads down",
+            dirty: true,
+            error: "This server is not taking changes right now.",
+        },
+    },
+];
+
 export function HappyAgentSettingsBlueprintPage() {
     return (
         <ComponentPage
@@ -759,6 +791,47 @@ export function HappyAgentSettingsBlueprintPage() {
                     />
                 </HappyAgentSettingsShell>
             </FullScreenSpecimen>
+            {statuses.map(({ screen, label, detail, status }) => (
+                <FullScreenSpecimen
+                    detail={detail}
+                    key={screen}
+                    label={label}
+                    number="01s"
+                    screen={screen}
+                >
+                    <HappyAgentSettingsShell
+                        activeCategoryId="account"
+                        categories={categories}
+                        description={accountDescription}
+                        onCategorySelect={noop}
+                        onClose={noop}
+                        title="Account"
+                    >
+                        <HappyAgentProfileSettings
+                            email="steve@korshakov.com"
+                            name="Steve Korshakov"
+                            onEmailChange={noop}
+                            onNameChange={noop}
+                            onPhotoChoose={noop}
+                            onPhotoCropCancel={noop}
+                            onPhotoCropConfirm={noop}
+                            onPhotoRemove={noop}
+                            onRevert={noop}
+                            onSave={noop}
+                        />
+                        <HappyAgentStatusSettings
+                            emoji={null}
+                            onClear={noop}
+                            onEmojiChange={noop}
+                            onSave={noop}
+                            onTextChange={noop}
+                            stored={false}
+                            text=""
+                            {...status}
+                        />
+                    </HappyAgentSettingsShell>
+                </FullScreenSpecimen>
+            ))}
             {(["available", "downloading", "downloaded"] as const).map((updateStatus) => (
                 <FullScreenSpecimen
                     detail="Desktop update status stays in Settings while downloading; Restart appears once the download finishes."

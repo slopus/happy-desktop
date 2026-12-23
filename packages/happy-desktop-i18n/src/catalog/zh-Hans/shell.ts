@@ -784,6 +784,16 @@ export default translation<"zh-Hans", typeof en>()({
         minutes: plural({ other: "{count}分钟" }),
         seconds: plural({ other: "{count}秒" }),
     },
+    presence: {
+        online: "在线",
+        typing: "正在输入…",
+        connecting: "正在连接…",
+        lastSeenNow: "刚刚在线",
+        lastSeenMinutes: plural({ other: "{count} 分钟前在线" }),
+        lastSeenAt: "最后在线：{time}",
+        lastSeenYesterday: "最后在线：昨天 {time}",
+        lastSeenOn: "最后在线：{date}",
+    },
     localTime: {
         now: "现在",
         tomorrowAt: "明天 {time}",

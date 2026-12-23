@@ -1008,6 +1008,7 @@ export default translation<"de", typeof en>()({
     messagePresentation: {
         deleted: "Diese Nachricht wurde gelöscht",
         edited: "(bearbeitet) {time}",
+        withAi: "mit KI",
     },
     diffSnippet: {
         new: "Neu",

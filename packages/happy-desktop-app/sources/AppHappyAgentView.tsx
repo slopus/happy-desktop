@@ -6,6 +6,7 @@ import {
     type ConversationMediaItem,
     type HappyAgentContextGauge,
     happyMessagingChannelTitle,
+    happyMessagingDmPerson,
     happyMessagingStoreNoop,
     happyNetworkExplain,
     type HappyMessagingChannelId,
@@ -645,6 +646,7 @@ import {
 import { BlueprintView } from "./views/BlueprintView";
 import { ChannelPinnedMessagesSlot, PinnedMessagesSlot } from "./views/PinnedMessagesSlot";
 import { conversationReceiptsOf, useReceipts } from "./views/receipts";
+import { HappyPersonTitleSlot } from "./views/HappyPersonTitleSlot";
 import { typingSentence } from "./views/typingSentence";
 import {
     HappyAgentSpacesSurface,
@@ -1348,6 +1350,12 @@ export interface AppHappyAgentSession {
     readonly typing?: (
         conversation: import("happy-desktop-state").HappyTypingConversation,
     ) => import("happy-desktop-state").HappyTypingStore | undefined;
+    /** Whether one member is online and what they say they are up to, where the server says. */
+    readonly userPresence?: (
+        userId: string,
+    ) => import("happy-desktop-state").HappyUserPresenceStore | undefined;
+    /** The reader's own status and its editor, where the server keeps one. */
+    readonly ownStatus?: () => import("happy-desktop-state").HappyOwnStatusStore | undefined;
     /** This connection's authenticated person's Surface membership preference. */
     readonly surfaceSettings?: () => import("happy-desktop-state").HappyAgentSurfaceSettingsStore;
     /** This Happy Agent's machine-wide instructions, as the settings window edits them. */
@@ -7967,6 +7975,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ...(active?.happyCloud && session.userProfile
                 ? { userProfile: session.userProfile }
                 : {}),
+            ...(active?.happyCloud && session.userPresence
+                ? { userPresence: session.userPresence }
+                : {}),
             onProfileTaskOpen: (task: HappyAgentUserProfileTask) => taskOpen(task.id),
             onMessage: (userId: string) =>
                 void messagingStore.dmOpen([userId]).then(messagingChannelOpen, () => undefined),
@@ -8009,6 +8020,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             const channelViewers = active?.session?.viewers;
             const channelReceipts = active?.session?.receipts?.({ kind: "channel", channelId: id });
             const channelTyping = active?.session?.typing?.({ kind: "channel", channelId: id });
+            // A one-to-one direct message is titled by the person: their own presence, in place
+            // of who is looking at the conversation.
+            const personId = entry
+                ? happyMessagingDmPerson(entry.channel, messaging.viewerId)
+                : undefined;
+            const personPresence =
+                personId === undefined ? undefined : active?.session?.userPresence?.(personId);
             // Every channel's and direct message's header offers Share, left of who is here.
             const channelShare = sharesStore ? (
                 <ShareButton onClick={() => channelShareOpen(id)} />
@@ -8023,6 +8041,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       {channelViewers ? (
                                           <HappyAgentViewersSlot
                                               compact
+                                              silent={personPresence !== undefined}
                                               target={{ type: "channel", id }}
                                               viewers={channelViewers}
                                           />
@@ -8048,6 +8067,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                           ? { people: active.session.artifacts.people() }
                                           : {})}
                                       store={channelPins}
+                                  />
+                              ),
+                          }
+                        : {})}
+                    {...(personId !== undefined && personPresence && active?.session
+                        ? {
+                              title: (
+                                  <HappyPersonTitleSlot
+                                      clock={active.session.clock}
+                                      connected={active.status === "connected"}
+                                      key={personId}
+                                      name={title}
+                                      store={personPresence}
+                                      {...(channelTyping ? { typing: channelTyping } : {})}
+                                      userId={personId}
                                   />
                               ),
                           }
@@ -8388,6 +8422,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         )}
                         clock={active.session.clock}
                         onTaskOpen={(task) => taskOpen(task.id)}
+                        presence={active.session.userPresence?.(props.userProfileId)}
                         store={userProfileStore}
                     />
                 </>
@@ -12101,6 +12136,9 @@ function HappyMessagingSidePane(props: {
     viewerId?: string;
     /** One person's profile, read live while its tab is in front; absent off Happy Cloud. */
     userProfile?: (userId: string) => HappyAgentUserProfileStore | undefined;
+    userPresence?: (
+        userId: string,
+    ) => import("happy-desktop-state").HappyUserPresenceStore | undefined;
     /** Opens one of the tasks a profile lists. */
     onProfileTaskOpen: (task: HappyAgentUserProfileTask) => void;
     /** Opens or starts the reader's direct message with someone. */
@@ -12312,6 +12350,7 @@ function HappyMessagingSidePane(props: {
                             ? {}
                             : { onMessage: () => props.onMessage(personTab.userId) })}
                         placement="panel"
+                        presence={props.userPresence?.(personTab.userId)}
                         store={profileStore}
                     />
                 ) : (

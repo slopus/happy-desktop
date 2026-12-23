@@ -784,6 +784,16 @@ export default translation<"zh-Hant", typeof en>()({
         minutes: plural({ other: "{count}分" }),
         seconds: plural({ other: "{count}秒" }),
     },
+    presence: {
+        online: "在線上",
+        typing: "正在輸入…",
+        connecting: "正在連線…",
+        lastSeenNow: "剛剛上線",
+        lastSeenMinutes: plural({ other: "{count} 分鐘前上線" }),
+        lastSeenAt: "上次上線：{time}",
+        lastSeenYesterday: "上次上線：昨天 {time}",
+        lastSeenOn: "上次上線：{date}",
+    },
     localTime: {
         now: "現在",
         tomorrowAt: "明天 {time}",

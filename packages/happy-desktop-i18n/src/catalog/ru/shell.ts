@@ -931,6 +931,21 @@ export default translation<"ru", typeof en>()({
             other: "{count} с",
         }),
     },
+    presence: {
+        online: "в сети",
+        typing: "печатает…",
+        connecting: "соединение…",
+        lastSeenNow: "в сети только что",
+        lastSeenMinutes: plural({
+            one: "в сети {count} минуту назад",
+            few: "в сети {count} минуты назад",
+            many: "в сети {count} минут назад",
+            other: "в сети {count} минуты назад",
+        }),
+        lastSeenAt: "последняя активность в {time}",
+        lastSeenYesterday: "последняя активность вчера в {time}",
+        lastSeenOn: "последняя активность: {date}",
+    },
     localTime: {
         now: "сейчас",
         tomorrowAt: "завтра в {time}",

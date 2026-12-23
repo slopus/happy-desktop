@@ -46,8 +46,11 @@ export interface HappyAgentUserProfileView {
     readonly tasks: { readonly total: number; readonly active: number };
     /** UTC days in the last 30 they used anything. */
     readonly activeDays: number;
-    /** When they last did anything, worded: "2 h ago", or "Never". */
-    readonly lastActive: string;
+    /**
+     * When their tasks last did anything, worded: "2 h ago", or "Never". Absent
+     * where the server says when they were last online, which it would contradict.
+     */
+    readonly lastActive?: string;
     /** Tokens per window, summed over every provider and model; absent where the reader may not see them. */
     readonly tokens?: {
         readonly hour: number;
@@ -59,12 +62,25 @@ export interface HappyAgentUserProfileView {
     readonly recentTasks: readonly HappyAgentUserProfileTaskRow[];
 }
 
+/** What stands by the person's name: their status emoji, and the line under it. */
+export interface HappyAgentUserProfilePresence {
+    readonly emoji?: string;
+    /** "online" or "last seen …"; absent for someone never seen. */
+    readonly state?: { readonly text: string; readonly active: boolean };
+    readonly statusText?: string;
+}
+
 export interface HappyAgentUserProfilePageProps {
     /** True before the first answer, so nothing is claimed early. */
     readonly loading: boolean;
     readonly profile?: HappyAgentUserProfileView;
     /** Their name and face from the team roster, shown until `profile` arrives. */
     readonly identity?: HappyAgentUserProfileIdentity;
+    /**
+     * Whether they are online, already worded, and what they say they are up
+     * to; absent on a server that says neither.
+     */
+    readonly presence?: HappyAgentUserProfilePresence;
     /** Why the profile could not be read; what was read stays beneath it. */
     readonly error?: string;
     readonly onTaskOpen: (taskId: string) => void;
@@ -139,6 +155,7 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                             {...(props.onMessage ? { onMessage: props.onMessage } : {})}
                             {...(props.onShare ? { onShare: props.onShare } : {})}
                             placeholderSeed={identity.placeholderSeed}
+                            {...(props.presence ? { presence: props.presence } : {})}
                             {...(identity.jobTitle ? { role: identity.jobTitle } : {})}
                         />
                     ) : null}
@@ -162,6 +179,7 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                                 {...(props.onMessage ? { onMessage: props.onMessage } : {})}
                                 {...(props.onShare ? { onShare: props.onShare } : {})}
                                 placeholderSeed={profile.placeholderSeed}
+                                {...(props.presence ? { presence: props.presence } : {})}
                                 {...((role) => (role ? { role } : {}))(
                                     [profile.jobTitle, profile.serverRole]
                                         .filter((part) => part)
@@ -185,11 +203,13 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                                         label={words.activeDays}
                                         value={formatNumber(profile.activeDays)}
                                     />
-                                    <StatTile
-                                        className="happy-agent-user-profile__tile"
-                                        label={words.lastActive}
-                                        value={profile.lastActive}
-                                    />
+                                    {profile.lastActive === undefined ? null : (
+                                        <StatTile
+                                            className="happy-agent-user-profile__tile"
+                                            label={words.lastActive}
+                                            value={profile.lastActive}
+                                        />
+                                    )}
                                 </div>
                                 {profile.tokens ? (
                                     <HappyAgentUserProfileTokens tokens={profile.tokens} />
@@ -251,6 +271,7 @@ function HappyAgentUserProfileIdentityBlock(props: {
     readonly thumbhash?: string;
     readonly placeholderSeed: string;
     readonly role?: string;
+    readonly presence?: HappyAgentUserProfilePresence;
     readonly onMessage?: () => void;
     readonly onShare?: () => void;
 }) {
@@ -281,7 +302,23 @@ function HappyAgentUserProfileIdentityBlock(props: {
                     />
                 )}
             </span>
-            <h2 className="happy-agent-user-profile__name">{props.name}</h2>
+            <h2 className="happy-agent-user-profile__name">
+                {props.presence?.emoji ? `${props.name} ${props.presence.emoji}` : props.name}
+            </h2>
+            {props.presence ? (
+                <span
+                    className="happy-agent-user-profile__presence"
+                    data-happy-desktop-ui="happy-agent-user-profile-presence"
+                >
+                    {props.presence.state ? (
+                        <span data-active={props.presence.state.active ? "" : undefined}>
+                            {props.presence.state.text}
+                        </span>
+                    ) : null}
+                    {props.presence.state && props.presence.statusText ? " · " : null}
+                    {props.presence.statusText}
+                </span>
+            ) : null}
             {props.role ? (
                 <span className="happy-agent-user-profile__role">{props.role}</span>
             ) : null}

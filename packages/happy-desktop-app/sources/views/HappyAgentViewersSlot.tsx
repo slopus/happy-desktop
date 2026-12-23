@@ -23,10 +23,15 @@ export function HappyAgentViewersSlot(props: {
     target: HappyAgentViewerTarget;
     /** Smaller faces, for a header pill. */
     compact?: boolean;
+    /**
+     * Draws nobody, and still says the reader is here: for a header that
+     * names the one other person and whether they are online itself.
+     */
+    silent?: boolean;
 }) {
     const store = props.viewers?.target(props.target) ?? UNAVAILABLE;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
-    if (snapshot.status === "unavailable") return null;
+    if (snapshot.status === "unavailable" || props.silent) return null;
     return (
         <ViewerStack
             compact={props.compact}

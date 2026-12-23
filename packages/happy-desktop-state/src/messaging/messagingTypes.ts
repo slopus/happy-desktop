@@ -257,6 +257,11 @@ export interface HappyMessagingForwardedAgent {
     readonly name: string | null;
 }
 
+/** The member's own agent, which wrote a message as them. */
+export interface HappyMessagingViaAgent {
+    readonly agentId: string;
+}
+
 /**
  * Whose words a forwarded message holds, and when they were first written.
  * Forwarding a forwarded message keeps the first author.
@@ -266,6 +271,8 @@ export interface HappyMessagingForwardedFrom {
     readonly authorUserId: string;
     /** The agent that wrote it; `null` for a person's. */
     readonly agent: HappyMessagingForwardedAgent | null;
+    /** Set when its author's agent wrote it as them. */
+    readonly viaAgent?: HappyMessagingViaAgent;
     readonly createdAt: number;
     /**
      * Where it was written, only when that was a public channel: the server
@@ -339,6 +346,8 @@ export interface HappyMessagingMessage {
     readonly service: HappyMessagingService | null;
     /** The member's @happy agent that posted it; `null` for anything else. */
     readonly agent: HappyMessagingAgent | null;
+    /** Set when its author's agent wrote it as them: it is always shown marked "with AI". */
+    readonly viaAgent?: HappyMessagingViaAgent;
     /** The message it answers, when it answers one. */
     readonly replyToId: HappyMessagingMessageId | null;
     /** Where its words come from, when its author forwarded them; `null` once deleted. */
@@ -466,6 +475,16 @@ export function happyMessagingChannelNameNormalize(value: string): string {
 /** The name a finished channel name is sent as: normalized, with no dash at either end. */
 export function happyMessagingChannelNameFinish(value: string): string {
     return happyMessagingChannelNameNormalize(value).replace(/-+$/u, "");
+}
+
+/** The other person of a one-to-one direct message; undefined for any other channel. */
+export function happyMessagingDmPerson(
+    channel: Pick<HappyMessagingChannel, "kind" | "dmUserIds">,
+    viewerId: string | undefined,
+): string | undefined {
+    if (channel.kind !== "dm" || viewerId === undefined) return undefined;
+    const others = (channel.dmUserIds ?? []).filter((id) => id !== viewerId);
+    return others.length === 1 ? others[0] : undefined;
 }
 
 /**

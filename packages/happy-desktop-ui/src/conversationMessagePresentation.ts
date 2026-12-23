@@ -16,15 +16,16 @@ export function conversationMessageText(message: ConversationMessageProjection):
     return message.text.trim();
 }
 
+/** A message's time, after its mark when its author's agent wrote it as them. */
 export function conversationMessageTime(
     message: ConversationMessageProjection,
 ): string | undefined {
     const date = new Date(message.createdAt);
     if (!Number.isFinite(date.getTime())) return undefined;
     const time = formatTime(date, { hour: "numeric", minute: "2-digit" });
-    return message.edited && !message.deleted
-        ? t().conversation.messagePresentation.edited({ time })
-        : time;
+    const words = t().conversation.messagePresentation;
+    const said = message.edited && !message.deleted ? words.edited({ time }) : time;
+    return message.viaAgent ? `${words.withAi} · ${said}` : said;
 }
 
 /** A rich-text link is not necessarily a mention. Both layout and paint resolve the same tags. */

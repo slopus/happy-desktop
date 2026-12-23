@@ -398,6 +398,7 @@ function forwardedFromOf(
             channel === undefined
                 ? words.forwardedFrom({ name })
                 : words.forwardedFromChannel({ name, channel }),
+        ...(from.viaAgent ? { viaAgent: true as const } : {}),
         ...(from.origin ? { origin: from.origin } : {}),
     };
 }
@@ -742,6 +743,7 @@ export function messagingConversationEntries(
                 attachments: deleted
                     ? []
                     : message.attachments.map((file, index) => attachmentOf(file, index, source)),
+                ...(message.viaAgent ? { viaAgent: true as const } : {}),
                 ...(deleted
                     ? { deleted: true }
                     : message.editedAt !== null

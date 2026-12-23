@@ -314,6 +314,13 @@ export default translation<"it", typeof en>()({
         emailDescription: "L’indirizzo dell’autore Git su ogni commit fatto qui",
         email: "Email Git",
         revert: "Ripristina",
+        status: "Stato",
+        statusDescription: "Un’emoji e qualche parola accanto al tuo nome",
+        statusPlaceholder: "Cosa stai facendo?",
+        statusEmojiChoose: "Scegli un’emoji",
+        statusEmojiRemove: "Rimuovi emoji",
+        statusClear: "Cancella stato",
+        statusNotChanged: "Stato non modificato",
     },
     profiler: {
         unavailable: "Profiler non disponibile",

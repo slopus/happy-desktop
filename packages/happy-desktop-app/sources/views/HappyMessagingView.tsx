@@ -454,6 +454,8 @@ export function HappyMessagingPane(props: {
     pins?: ReactNode;
     /** Who else is looking at it right now, before its people. */
     viewers?: ReactNode;
+    /** Who a one-to-one direct message is with and whether they are online, over the transcript. */
+    title?: ReactNode;
     onMenuSelect: (action: string, at: { readonly x: number; readonly y: number }) => void;
     /** Whether its menu offers a new icon for a channel, as `messagingMenuItems` says. */
     iconOffered?: boolean;
@@ -493,6 +495,7 @@ export function HappyMessagingPane(props: {
             barHidden
             barOverlay
             className="happy-messaging-pane"
+            {...(props.title ? { leading: props.title } : {})}
             onSelect={() => {}}
             onTabMenuSelect={(_tab, action, at) => {
                 const agentId = props.store?.get().ownAgentId;

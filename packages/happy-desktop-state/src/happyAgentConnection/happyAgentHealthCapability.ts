@@ -3,7 +3,7 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
 /**
  * Capabilities a surface gates on: artifact covers, the feed's highlights, Gen UI secret forms (in artifacts and in inline cards), Gen UI action results, plugins, payments, pipelines, feature
  * plugins, provider sign-in, the repositories of joined tasks, who else
- * views a target, whether the person is at a device, the tools this window offers agents, the team's handbook and its security pages, documents, todo
+ * views a target, whether the person is at a device, whether each member is online (`presence`) and what they say they are up to (`userStatus`), the tools this window offers agents, the team's handbook and its security pages, documents, todo
  * lists and calendars kept as artifacts, each person's activity in Settings › Usage, Gen UI forms,
  * GenUI Forms as one tray of everything a chat waits on (`genuiForms`),
  * the account's devices, agents' live activities, computer owners' decisions on
@@ -29,6 +29,8 @@ export type HappyAgentHealthCapabilityName =
     | "taskRepositories"
     | "viewers"
     | "viewersPresence"
+    | "presence"
+    | "userStatus"
     | "clientTools"
     | "spaces"
     | "handbook"
