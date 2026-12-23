@@ -1,7 +1,7 @@
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type HTMLAttributes } from "react";
 import { AvatarPlaceholder } from "./AvatarPlaceholder";
-import { entityAvatarSizedUrl } from "./entityAvatarSizedUrl";
+import { EntityIconImage, entityIconDarkUrl, type EntityIconTile } from "./EntityIconImage";
 import { Icon, type IconName } from "./Icon";
 export type AvatarSize = "xs" | "sm" | "md" | "lg";
 export type AvatarType = "human" | "agent";
@@ -29,13 +29,15 @@ export type AvatarProps = Omit<HTMLAttributes<HTMLSpanElement>, "style"> & {
     imageTheme?: "brand";
     imageUrl?: string;
     /**
-     * Says `imageUrl` is an entity's icon, built in or its own, in this colour
-     * (lower-case `#rrggbb`): the server's square PNG with its margin baked in,
-     * drawn over the whole box on a tile of its own colour, softly, as a glyph
-     * mark is. The tile stands in while the picture loads, and the picture is
-     * asked for at the box's device pixels (`entityAvatarSizedUrl`).
+     * Says `imageUrl` is an entity's icon: the server's square PNG with its
+     * margin baked in, drawn over the whole box on this tile — a tinted icon's
+     * own colour, softly, as a glyph mark is, in its dark tone and with its
+     * dark rendition in a dark appearance where the server has them; or the
+     * neutral chip for a full-colour icon or an emoji. The tile stands in while
+     * the picture loads, and the picture is asked for at the box's device
+     * pixels (`entityAvatarSizedUrl`).
      */
-    imageIconColor?: string;
+    imageTile?: EntityIconTile;
     initials: string;
     online?: boolean;
     /**
@@ -66,7 +68,7 @@ export function Avatar(props: AvatarProps) {
         "className",
         "grayscale",
         "icon",
-        "imageIconColor",
+        "imageTile",
         "imageTheme",
         "imageUrl",
         "initials",
@@ -91,7 +93,13 @@ export function Avatar(props: AvatarProps) {
             className={["happy-avatar", local.className].filter(Boolean).join(" ")}
             data-grayscale={local.grayscale ? "" : undefined}
             data-image={local.imageUrl ? "" : undefined}
-            data-image-icon={local.imageUrl && local.imageIconColor ? "" : undefined}
+            data-image-tile={
+                local.imageUrl && local.imageTile
+                    ? local.imageTile === "neutral"
+                        ? "neutral"
+                        : "icon"
+                    : undefined
+            }
             data-image-theme={local.imageTheme}
             data-placeholder={placeholder === undefined ? undefined : ""}
             data-happy-desktop-ui="avatar"
@@ -100,18 +108,28 @@ export function Avatar(props: AvatarProps) {
             data-tone={tone()}
             data-type={type()}
             style={
-                local.imageUrl && local.imageIconColor
+                local.imageUrl && local.imageTile && local.imageTile !== "neutral"
                     ? {
                           ...local.style,
-                          // The icon's colour is the server's data, not a colour of the design.
-                          ["--happy-avatar-icon-color" as string]: local.imageIconColor,
+                          // The icon's colours are the server's data, not colours of the design.
+                          ["--happy-avatar-icon-color" as string]: local.imageTile.color,
+                          ["--happy-avatar-icon-color-dark" as string]:
+                              local.imageTile.darkColor ?? local.imageTile.color,
                       }
                     : local.style
             }
             role={props["aria-label"] ? "img" : undefined}
             aria-hidden={props["aria-label"] ? undefined : "true"}
         >
-            {local.imageUrl ? (
+            {local.imageUrl && local.imageTile ? (
+                <EntityIconImage
+                    className="happy-avatar__image"
+                    cssPixels={boxSize[size()]}
+                    darkUrl={entityIconDarkUrl(local.imageUrl, local.imageTile)}
+                    data-happy-desktop-ui="avatar-image"
+                    url={local.imageUrl}
+                />
+            ) : local.imageUrl ? (
                 <img
                     className={[
                         "happy-avatar__image",
@@ -120,11 +138,7 @@ export function Avatar(props: AvatarProps) {
                         .filter(Boolean)
                         .join(" ")}
                     data-happy-desktop-ui="avatar-image"
-                    src={
-                        local.imageIconColor
-                            ? entityAvatarSizedUrl(local.imageUrl, boxSize[size()])
-                            : local.imageUrl
-                    }
+                    src={local.imageUrl}
                     alt=""
                     draggable={false}
                 />

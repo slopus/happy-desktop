@@ -72,6 +72,8 @@ import type {
     WorkspaceGroup,
 } from "./types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import { happyAgentEntityIconRead } from "../happyAgent/happyAgentEntityIcon.js";
+import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 import { clusterBotFields } from "./clusterBot.js";
 import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
 import { sortedPatch } from "../utils/sortedPatch.js";
@@ -1158,17 +1160,7 @@ export function projectBots(
                                   bot.avatar.thumbhash,
                               ),
                               thumbhash: bot.avatar.thumbhash,
-                              ...(bot.avatar.kind !== "icon"
-                                  ? {}
-                                  : bot.avatar.source === "catalog"
-                                    ? {
-                                          icon: {
-                                              source: "catalog",
-                                              name: bot.avatar.name,
-                                              color: bot.avatar.color,
-                                          },
-                                      }
-                                    : { icon: { source: "custom", color: bot.avatar.color } }),
+                              ...entityIconOf(bot.avatar),
                           },
                       }),
                 session: projectAgent(
@@ -1317,17 +1309,7 @@ export function projectTasks(
                                   task.avatar.thumbhash,
                               ),
                               thumbhash: task.avatar.thumbhash,
-                              ...(task.avatar.kind !== "icon"
-                                  ? {}
-                                  : task.avatar.source === "catalog"
-                                    ? {
-                                          icon: {
-                                              source: "catalog",
-                                              name: task.avatar.name,
-                                              color: task.avatar.color,
-                                          },
-                                      }
-                                    : { icon: { source: "custom", color: task.avatar.color } }),
+                              ...entityIconOf(task.avatar),
                           },
                       }),
                 session: taskSessionUnread(
@@ -2840,4 +2822,10 @@ function mediaLayoutProjectSafe(value: unknown, itemCount: number) {
     } catch {
         return undefined;
     }
+}
+
+/** An avatar's icon, as the avatar names it; nothing for a picture. */
+function entityIconOf(avatar: unknown): { readonly icon?: HappyAgentEntityIcon } {
+    const icon = happyAgentEntityIconRead(avatar);
+    return icon === undefined ? {} : { icon };
 }

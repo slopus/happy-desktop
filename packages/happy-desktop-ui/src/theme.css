@@ -118,6 +118,7 @@
     --happy-avatar-icon-tile: 14%;
     /* A built-in icon's own colour, which its avatar sets inline from the server's data. */
     --happy-avatar-icon-color: transparent;
+    --happy-avatar-icon-color-dark: transparent;
     --surface-pressed: #f0f0f2;
     --surface-selected: #eaeaea;
     --surface-pressed-overlay: transparent;

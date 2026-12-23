@@ -62,6 +62,8 @@ export type HappyAgentHealthCapabilityName =
     | "entityAvatars"
     | "entityIcons"
     | "entityPictures"
+    | "entityArt"
+    | "entityEmoji"
     | "channelMentions"
     | "channelReplies"
     | "channelForwards"

@@ -129,7 +129,7 @@ export interface HappyAgentActivityAgent {
         AvatarProps,
         | "grayscale"
         | "icon"
-        | "imageIconColor"
+        | "imageTile"
         | "imageUrl"
         | "initials"
         | "placeholderSeed"

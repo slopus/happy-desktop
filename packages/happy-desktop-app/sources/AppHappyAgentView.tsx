@@ -47,6 +47,7 @@ import {
     type HappyAgentSidebarLayoutStore,
     type HappyAgentPreviewId,
     type HappyAgentPreviewsAgentSnapshot,
+    happyAgentEntityTile,
 } from "happy-desktop-state";
 import {
     HappyMessagingDialogs,
@@ -4399,7 +4400,7 @@ function sidebarLayoutEntriesOf(
             shared.get(key)?.title ||
             t().app.spaces.space;
         const imageUrl = navigation.avatars.get(key.slice("space:".length));
-        const imageIconColor = navigation.icons.get(key.slice("space:".length))?.color;
+        const imageTile = happyAgentEntityTile(navigation.icons.get(key.slice("space:".length)));
         add(
             key,
             [
@@ -4408,7 +4409,7 @@ function sidebarLayoutEntriesOf(
                     label,
                     kind: "project",
                     ...(imageUrl
-                        ? { imageUrl, ...(imageIconColor ? { imageIconColor } : {}) }
+                        ? { imageUrl, ...(imageTile ? { imageTile } : {}) }
                         : { icon: "space", tint: "indigo" }),
                 },
             ],
@@ -6049,7 +6050,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               readonly key: string;
               readonly title: string;
               readonly url: string | undefined;
-              readonly iconColor: string | undefined;
+              readonly tile: import("happy-desktop-state").HappyAgentEntityTile | undefined;
               readonly rename: ((name: string) => void) | undefined;
           }
         | undefined => {
@@ -6062,7 +6063,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `task:${target.taskId}`,
                     title: task?.name ?? target.name,
                     url: task?.avatar?.url,
-                    iconColor: task?.avatar?.icon?.color,
+                    tile: happyAgentEntityTile(task?.avatar?.icon),
                     rename: workspace
                         ? (name) =>
                               void workspace.taskRename(target.taskId, name).catch(() => undefined)
@@ -6077,7 +6078,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `channel:${target.channelId}`,
                     title: entry?.channel.name ?? target.name,
                     url: entry?.channel.avatar?.url,
-                    iconColor: entry?.channel.avatar?.icon?.color,
+                    tile: happyAgentEntityTile(entry?.channel.avatar?.icon),
                     rename:
                         messaging.owner || entry?.membership.role === "admin"
                             ? (name) => messagingStore.channelRename(target.channelId, name)
@@ -6091,7 +6092,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `bot:${target.botId}`,
                     title: bot?.name ?? target.name,
                     url: bot?.avatar?.url,
-                    iconColor: bot?.avatar?.icon?.color,
+                    tile: happyAgentEntityTile(bot?.avatar?.icon),
                     rename: workspace
                         ? (name) =>
                               void workspace.botRename(target.botId, name).catch(() => undefined)
@@ -6104,7 +6105,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `space:${target.spaceId}`,
                     title: navigation.titles.get(target.spaceId) ?? target.name,
                     url: navigation.avatars.get(target.spaceId),
-                    iconColor: navigation.icons.get(target.spaceId)?.color,
+                    tile: happyAgentEntityTile(navigation.icons.get(target.spaceId)),
                     rename:
                         spaces && entityAvatars?.spaceRenameOffered()
                             ? (name) =>
@@ -6125,12 +6126,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 at={iconPicker.at}
                 catalog={iconPicker.catalog}
                 chosen={iconPicker.chosen}
-                currentIconColor={iconPickerFace.iconColor}
+                {...(iconPickerFace.tile ? { currentTile: iconPickerFace.tile } : {})}
                 currentUrl={iconPickerFace.url}
                 onClose={entityAvatars.pickerClose}
                 onColorChoose={entityAvatars.pickerColorChoose}
                 onIconChoose={entityAvatars.pickerIconChoose}
-                icons={iconPicker.icons}
+                onArtChoose={entityAvatars.pickerArtChoose}
+                onEmojiChoose={entityAvatars.pickerEmojiChoose}
+                onTabChoose={entityAvatars.pickerTabChoose}
+                tabs={iconPicker.tabs}
+                tab={iconPicker.tab}
+                art={iconPicker.art}
+                emoji={iconPicker.emoji}
+                darkColors={iconPicker.darkColors}
                 onRemove={() => {
                     const target = iconPicker.target;
                     if (target.kind === "bot")
@@ -10032,7 +10040,7 @@ function HappyAgentCommandPalette(
                       title: props.spaces?.titles.get(entry.spaceId) || t().app.spaces.space,
                       preview: entry.preview,
                       imageUrl: props.spaces?.avatars.get(entry.spaceId),
-                      imageIconColor: props.spaces?.icons.get(entry.spaceId)?.color,
+                      imageTile: happyAgentEntityTile(props.spaces?.icons.get(entry.spaceId)),
                   })),
               }
             : {}),
@@ -10193,9 +10201,9 @@ function paletteResultsRow(
                         ...(row.glyph.imageUrl === undefined
                             ? {}
                             : { imageUrl: row.glyph.imageUrl }),
-                        ...(row.glyph.imageIconColor === undefined
+                        ...(row.glyph.imageTile === undefined
                             ? {}
-                            : { imageIconColor: row.glyph.imageIconColor }),
+                            : { imageTile: row.glyph.imageTile }),
                         ...(row.glyph.icon === undefined ? {} : { icon: row.glyph.icon }),
                         ...(row.glyph.placeholderSeed === undefined
                             ? {}

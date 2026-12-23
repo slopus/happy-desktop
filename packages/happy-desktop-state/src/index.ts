@@ -461,6 +461,7 @@ export * from "./happyAgent/happyAgentSplitFocusStore.js";
 export * from "./happyAgent/happyAgentSharesStore.js";
 export { happyAgentDraftAppended } from "./happyAgent/happyAgentChatDraftAppend.js";
 export * from "./happyAgent/happyAgentEntityAvatarsStore.js";
+export * from "./happyAgent/happyAgentEntityIcon.js";
 export * from "./pins/messagePinsStore.js";
 export * from "./receipts/receiptsStore.js";
 export * from "./typing/typingStore.js";

@@ -1,4 +1,4 @@
-import type { Cuid2, MessageMode } from "./protocol/common.js";
+import type { Cuid2, EntityIconSet, MessageMode } from "./protocol/common.js";
 import { Value } from "@sinclair/typebox/value";
 import {
     connectionIdSchema,
@@ -2114,13 +2114,13 @@ export class HappyAgentClient {
      */
     async setBotAvatarIcon(
         botId: Cuid2,
-        icon: { name: string; color: string } | { color: string },
+        icon: EntityIconSet,
         options: VersionedRequestOptions,
     ): Promise<BotResponse> {
         return await this.#json({
             method: "PUT",
             path: `v0/bots/${encodeURIComponent(botId)}/avatar`,
-            json: { kind: "icon", ...icon },
+            json: icon,
             ifMatch: options.ifMatch,
             signal: options.signal,
         });
@@ -2219,13 +2219,13 @@ export class HappyAgentClient {
      */
     async setTaskAvatarIcon(
         taskId: Cuid2,
-        icon: { name: string; color: string } | { color: string },
+        icon: EntityIconSet,
         options: VersionedRequestOptions,
     ): Promise<TaskResponse> {
         return await this.#json({
             method: "PUT",
             path: `v0/tasks/${encodeURIComponent(taskId)}/avatar`,
-            json: { kind: "icon", ...icon },
+            json: icon,
             ifMatch: options.ifMatch,
             signal: options.signal,
         });

@@ -1,10 +1,11 @@
+import { happyAgentEntityTile } from "happy-desktop-state";
 import type { HappyAgentBot, HappyAgentTask, HappyAgentTaskOwner } from "happy-desktop-state";
 import type { AvatarProps } from "happy-desktop-ui";
 
 /** What an avatar of a bot, task, or person is drawn from. */
 export type AgentFace = Pick<
     AvatarProps,
-    "grayscale" | "imageIconColor" | "imageUrl" | "initials" | "placeholderSeed"
+    "grayscale" | "imageTile" | "imageUrl" | "initials" | "placeholderSeed"
 >;
 
 /**
@@ -13,11 +14,11 @@ export type AgentFace = Pick<
  */
 export function botFace(
     bot: HappyAgentBot,
-): Pick<AgentFace, "imageIconColor" | "imageUrl" | "placeholderSeed"> {
+): Pick<AgentFace, "imageTile" | "imageUrl" | "placeholderSeed"> {
     if (bot.avatar)
         return {
             imageUrl: bot.avatar.url,
-            ...(bot.avatar.icon ? { imageIconColor: bot.avatar.icon.color } : {}),
+            ...(bot.avatar.icon ? { imageTile: happyAgentEntityTile(bot.avatar.icon) } : {}),
         };
     return bot.systemKey === "chief_of_staff" ? {} : { placeholderSeed: bot.id };
 }
@@ -34,7 +35,7 @@ export function taskFace(task: HappyAgentTask): AgentFace {
         return {
             initials: "",
             imageUrl: task.avatar.url,
-            ...(task.avatar.icon ? { imageIconColor: task.avatar.icon.color } : {}),
+            ...(task.avatar.icon ? { imageTile: happyAgentEntityTile(task.avatar.icon) } : {}),
         };
     return {
         initials: "",

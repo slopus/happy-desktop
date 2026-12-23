@@ -515,22 +515,51 @@ export interface HappyAgentAvatarImage {
 }
 
 /**
- * The icon a task, a Happy Space or a channel wears (`capabilities.entityIcons`):
- * one of the server's built-in icons, or artwork of its own (`custom`), in one
- * colour (lower-case `#rrggbb`). The server renders and serves its picture;
+ * What a task, a Happy Space, a channel or a bot wears when it is not a
+ * picture: one of the server's tinted icons (`capabilities.entityIcons`),
+ * built in or its own artwork (`custom`), in one colour (lower-case
+ * `#rrggbb`) and that colour's tone for a dark theme where the server says it;
+ * a full-colour icon (`capabilities.entityArt`); or an emoji
+ * (`capabilities.entityEmoji`). The server renders and serves its picture;
  * this says what it is, so it is drawn on its tile and the picker can start there.
  */
 export type HappyAgentEntityIcon =
-    | { readonly source: "catalog"; readonly name: string; readonly color: string }
-    | { readonly source: "custom"; readonly color: string };
+    | {
+          readonly kind: "icon";
+          readonly source: "catalog";
+          readonly name: string;
+          readonly color: string;
+          readonly darkColor?: string;
+      }
+    | {
+          readonly kind: "icon";
+          readonly source: "custom";
+          readonly color: string;
+          readonly darkColor?: string;
+      }
+    | { readonly kind: "art"; readonly name: string }
+    | { readonly kind: "emoji"; readonly emoji: string };
 
 /**
- * An icon being put on something: a built-in one by name in a colour, or only
- * a colour, which re-tints the custom icon it wears.
+ * The tile an icon is drawn on: a tinted icon's colour, in its dark tone in a
+ * dark theme where there is one, or the neutral chip full-colour icons and
+ * emoji sit on.
+ */
+export type HappyAgentEntityTile =
+    | { readonly color: string; readonly darkColor?: string }
+    | "neutral";
+
+/**
+ * An icon being put on something, as its `PUT …/avatar` body says it: a
+ * built-in tinted icon by name in a colour, only a colour, which re-tints the
+ * custom icon it wears, a full-colour icon by name, or an emoji. The colour is
+ * always the light one; the server keeps its dark tone.
  */
 export type HappyAgentEntityIconSet =
-    | { readonly name: string; readonly color: string }
-    | { readonly color: string };
+    | { readonly kind: "icon"; readonly name: string; readonly color: string }
+    | { readonly kind: "icon"; readonly color: string }
+    | { readonly kind: "art"; readonly name: string }
+    | { readonly kind: "emoji"; readonly emoji: string };
 
 // ---------------------------------------------------------------------------
 // User-input requests (question prompts)

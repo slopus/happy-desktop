@@ -1,4 +1,9 @@
 import {
+    happyAgentEntityIconRead,
+    happyAgentEntityTile,
+} from "../happyAgent/happyAgentEntityIcon.js";
+import type { HappyAgentEntityTile } from "../happyAgent/happyAgentTypes.js";
+import {
     HappyAgentApiError,
     type Bot,
     type HappyAgentClient,
@@ -28,8 +33,8 @@ export interface HappyAgentFeedBot {
     readonly avatar: {
         readonly url: string;
         readonly thumbhash: string;
-        /** The icon's colour, when the bot wears an icon, for the tile it is drawn on. */
-        readonly iconColor?: string;
+        /** The tile it is drawn on, when the bot wears an icon. */
+        readonly tile?: HappyAgentEntityTile;
     } | null;
     readonly archived: boolean;
 }
@@ -142,10 +147,15 @@ function feedBotOf(endpoint: string, bot: Bot): HappyAgentFeedBot {
                           bot.avatar.thumbhash,
                       ),
                       thumbhash: bot.avatar.thumbhash,
-                      ...(bot.avatar.kind === "icon" ? { iconColor: bot.avatar.color } : {}),
+                      ...tileOf(bot.avatar),
                   },
         archived: bot.archivedAt !== null || bot.status !== "active",
     };
+}
+
+function tileOf(avatar: unknown): { readonly tile?: HappyAgentEntityTile } {
+    const tile = happyAgentEntityTile(happyAgentEntityIconRead(avatar));
+    return tile === undefined ? {} : { tile };
 }
 
 export function happyAgentFeedReferencesCreate(

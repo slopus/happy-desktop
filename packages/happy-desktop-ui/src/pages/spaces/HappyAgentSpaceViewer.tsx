@@ -1,3 +1,4 @@
+import type { EntityIconTile } from "../../EntityIconImage";
 import { type ReactNode, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { HappyAgentTeamRoster, SpaceDialog, SpaceViewerSnapshot } from "happy-desktop-state";
@@ -485,8 +486,8 @@ export interface HappyAgentSpaceViewerProps {
     readonly trailing?: ReactNode;
     /** The Space's own icon, which its header wears in place of the Spaces glyph. */
     readonly imageUrl?: string | undefined;
-    /** Says `imageUrl` is a built-in icon in this colour, drawn on its own tinted tile. */
-    readonly imageIconColor?: string | undefined;
+    /** Says `imageUrl` is an entity icon, drawn on its tinted (icon) or neutral (art, emoji) tile. */
+    readonly imageTile?: EntityIconTile | undefined;
 }
 
 /**
@@ -498,7 +499,7 @@ export function HappyAgentSpaceViewer({
     children,
     trailing,
     imageUrl,
-    imageIconColor,
+    imageTile,
 }: HappyAgentSpaceViewerProps) {
     const version = viewer.page?.number;
     const words = t().content.spaces;
@@ -512,7 +513,7 @@ export function HappyAgentSpaceViewer({
                 mark={
                     imageUrl ? (
                         <Avatar
-                            imageIconColor={imageIconColor}
+                            imageTile={imageTile}
                             imageUrl={imageUrl}
                             initials=""
                             size="xs"

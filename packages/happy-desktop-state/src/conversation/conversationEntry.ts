@@ -10,6 +10,7 @@ import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
 import type { HappyMessagingForwardedFrom } from "../messaging/messagingTypes.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
+import type { HappyAgentEntityTile } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentGenUiToolCall } from "../happyAgent/happyAgentGenUiActionResult.js";
 import type { HappyAgentGenUiSecretRequestTerms } from "../happyAgent/happyAgentGenUiActions.js";
 import type { HappyAgentGenUiForm } from "../happyAgent/happyAgentGenUiForm.js";
@@ -215,8 +216,8 @@ export interface ConversationMessageProjection {
  * once they have left it.
  */
 export type ConversationAgentFace = (
-/** `iconColor` says the picture is an icon, drawn on a tile of that colour. */
-| { readonly kind: "image"; readonly url: string; readonly iconColor?: string }
+/** `tile` says the picture is an icon, drawn on that tile. */
+| { readonly kind: "image"; readonly url: string; readonly tile?: HappyAgentEntityTile }
     | { readonly kind: "placeholder"; readonly seed: string }
 ) & { readonly grayscale?: true };
 

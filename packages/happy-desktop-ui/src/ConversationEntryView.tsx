@@ -1,3 +1,4 @@
+import type { EntityIconTile } from "./EntityIconImage";
 import { ReactionPicker } from "./ReactionPicker";
 import type { ConversationAgentMessages } from "./ConversationView";
 import { useContext, useState, type CSSProperties, type ReactNode } from "react";
@@ -1501,7 +1502,7 @@ function eventTime(value: number | undefined): string | undefined {
  */
 export function authorAvatar(author: ConversationAuthor): {
     readonly imageUrl?: string;
-    readonly imageIconColor?: string;
+    readonly imageTile?: EntityIconTile;
     readonly placeholderSeed?: string;
     readonly brandAvatar: boolean;
 } {
@@ -1509,9 +1510,9 @@ export function authorAvatar(author: ConversationAuthor): {
         author.imageUrl ?? (author.avatar ? thumbhashDataUrl(author.avatar.thumbhash) : undefined);
     return {
         ...(imageUrl === undefined ? {} : { imageUrl }),
-        ...(author.imageUrl === undefined || author.imageIconColor === undefined
+        ...(author.imageUrl === undefined || author.imageTile === undefined
             ? {}
-            : { imageIconColor: author.imageIconColor }),
+            : { imageTile: author.imageTile }),
         // An author without a photo wears its own placeholder: a team member
         // the one their user id picks, an agent named as a bot the one its row does.
         ...((author.placeholderSeed ?? author.userId) === undefined

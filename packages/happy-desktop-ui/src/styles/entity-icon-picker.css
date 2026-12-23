@@ -51,18 +51,68 @@
     min-width: 0;
 }
 
+/* The tabs' room is one height on every tab (EntityIconPicker's BODY), so
+   switching tabs or reading the catalog moves nothing under it. */
+.happy-entity-icon-picker__body {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.happy-entity-icon-picker__body[data-tab="emoji"] {
+    gap: 8px;
+}
+
+.happy-entity-icon-picker__body > .happy-entity-icon-picker__status {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+}
+
 /* Eight 32px tiles and seven 4px gaps fill the 284px exactly, so wrapping
-   lays them out in rows. */
+   lays them out in rows; more than the room holds scroll. */
 .happy-entity-icon-picker__grid {
     display: flex;
+    flex: 1 1 auto;
     flex-wrap: wrap;
     align-content: flex-start;
     gap: 4px;
+    min-height: 0;
+    overflow-y: auto;
 }
 
-.happy-entity-icon-picker__grid:not([data-state="ready"]) {
+/* The emoji list draws only the lines in view, between two spacers that
+   hold the rest of its height. */
+.happy-entity-icon-picker__emoji {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.happy-entity-icon-picker__emoji > .happy-entity-icon-picker__status {
+    padding-top: 24px;
+}
+
+.happy-entity-icon-picker__category {
+    display: flex;
+    flex: none;
     align-items: center;
-    justify-content: center;
+    height: 24px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-entity-icon-picker__emoji-row {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    height: 36px;
 }
 
 .happy-entity-icon-picker__status {
@@ -103,7 +153,8 @@
 }
 
 /* The server's PNG carries its own margin, so it covers the tile. */
-.happy-entity-icon-picker__tile img {
+.happy-entity-icon-picker__tile img,
+.happy-entity-icon-picker__tile picture {
     display: block;
     width: 32px;
     height: 32px;
@@ -131,6 +182,7 @@
 /* A colour is a circle, ringed in the surface and then the selection ink when chosen. */
 .happy-entity-icon-picker__swatch {
     flex: none;
+    background: var(--happy-avatar-icon-color);
     width: 20px;
     height: 20px;
     padding: 0;
@@ -150,4 +202,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+}
+
+/* A dark appearance draws each colour in its dark tone, as its icons are. */
+@media (prefers-color-scheme: dark) {
+    .happy-entity-icon-picker__swatch {
+        background: var(--happy-avatar-icon-color-dark);
+    }
+}
+
+.happy-theme-dark .happy-entity-icon-picker__swatch,
+.happy-theme-midnight .happy-entity-icon-picker__swatch {
+    background: var(--happy-avatar-icon-color-dark);
 }

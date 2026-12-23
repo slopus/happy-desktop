@@ -1,21 +1,37 @@
 import { t } from "happy-desktop-i18n";
-import { useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
-import { entityAvatarSizedUrl } from "./entityAvatarSizedUrl";
+import { EntityIconImage, type EntityIconTile } from "./EntityIconImage";
 import { escapeLayerRegister } from "./escapeLayers";
+import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
 import { WindowOverlay } from "./WindowOverlay";
 
-/** One icon of the grid, as the server draws it in the colour being picked. */
+/** One icon of a grid, as the server draws it: tinted in the colour being picked, or full-colour. */
 export interface EntityIconPickerTile {
     readonly name: string;
     readonly url: string;
+    /** The same icon in its colour's dark tone, drawn in a dark appearance where the server has one. */
+    readonly darkUrl?: string;
 }
 
+/** One emoji, as the server draws it. */
+export interface EntityIconPickerEmoji {
+    readonly emoji: string;
+    readonly name: string;
+    /** Its section: smileys, people, animals, food, travel, activities, objects, symbols or flags. */
+    readonly category: string;
+    readonly keywords: readonly string[];
+    readonly url: string;
+}
+
+/** Tinted icons with their colours, full-colour icons, and emoji. */
+export type EntityIconPickerTab = "icons" | "art" | "emoji";
+
 export interface EntityIconPickerProps {
-    /** What the task, Space or channel is called now. */
+    /** What the task, Space, channel or bot is called now. */
     readonly title: string;
     /**
      * Renames it, on Enter or as the picker closes, when the name was changed.
@@ -24,21 +40,32 @@ export interface EntityIconPickerProps {
     readonly onTitleCommit?: (title: string) => void;
     /** The picture it wears now, beside its name; its initial stands in without one. */
     readonly currentUrl?: string;
-    /** Says `currentUrl` is an icon in this colour, drawn on its own tinted tile. */
-    readonly currentIconColor?: string;
+    /** Says `currentUrl` is an icon, drawn on this tile. */
+    readonly currentTile?: EntityIconTile;
     /**
-     * Whether its server keeps built-in icons for it: the colours and the grid
-     * are offered only then, and otherwise just the name and a picture.
+     * The tabs its server offers for it, in order; none leaves just the name
+     * and a picture. A single tab is shown without the switch.
      */
-    readonly icons: boolean;
-    /** The server's icons, each drawn in `color`. */
+    readonly tabs: readonly EntityIconPickerTab[];
+    readonly tab: EntityIconPickerTab;
+    readonly onTabChoose: (tab: EntityIconPickerTab) => void;
+    /** The server's tinted icons, each drawn in `color`. */
     readonly tiles: readonly EntityIconPickerTile[];
-    /** The icon it wears, or the one last picked here, ringed in the grid. */
-    readonly chosen?: string;
-    /** Whether the grid and colours have been read; their room is kept either way. */
+    /** The server's full-colour icons. */
+    readonly art: readonly EntityIconPickerTile[];
+    /** The server's emoji, in its order and sections. */
+    readonly emoji: readonly EntityIconPickerEmoji[];
+    /** What it wears, or what was last picked here, ringed in its tab. */
+    readonly chosen?:
+        | { readonly kind: "icon"; readonly name: string }
+        | { readonly kind: "art"; readonly name: string }
+        | { readonly kind: "emoji"; readonly emoji: string };
+    /** Whether the catalog has been read; the tabs' room is kept either way. */
     readonly catalog: "loading" | "ready" | "failed";
     /** The server's colours, lower-case `#rrggbb`. */
     readonly colors: readonly string[];
+    /** Each colour's dark tone by index, which a dark appearance draws; empty from an older server. */
+    readonly darkColors: readonly string[];
     readonly color: string;
     /** Whether it wears a picture of any kind, so Remove is offered. */
     readonly removable: boolean;
@@ -48,8 +75,10 @@ export interface EntityIconPickerProps {
      */
     readonly at?: { readonly x: number; readonly y: number };
     readonly onIconChoose: (name: string) => void;
+    readonly onArtChoose: (name: string) => void;
+    readonly onEmojiChoose: (emoji: string) => void;
     readonly onColorChoose: (color: string) => void;
-    /** Picks a picture of its own instead: today's upload. */
+    /** Picks a picture of its own instead. */
     readonly onUpload: () => void;
     readonly onRemove: () => void;
     /** A press outside it or Escape: it should go. */
@@ -59,19 +88,27 @@ export interface EntityIconPickerProps {
 
 /** Tiles to a row: the grid's width is eight 32 px tiles with 4 px between. */
 const COLUMNS = 8;
-/** Rows kept while the icons are being read, so the colours under them never move. */
-const LOADING_ROWS = 7;
 const TILE = 32;
 const GAP = 4;
+/**
+ * The tabs' room, the same on every tab so nothing under it moves: the colour
+ * row (16 px label, 6 px, 20 px swatches) and 12 px to seven rows of tiles.
+ */
+const BODY = 16 + 6 + 20 + 12 + 7 * TILE + 6 * GAP;
+/** The emoji list's height: the room under the 28 px search field and its 8 px gap. */
+const EMOJI_VIEW = BODY - 28 - 8;
 /** Clear space kept between the picker and the window's edges. */
 const EDGE = 8;
 
 /**
- * C-422 EntityIconPicker — the picture of a task, a Happy Space or a channel,
- * picked in place: its name with its picture beside it, a row of colours,
- * the server's icons, and Upload and Remove buttons under them. The server draws each icon in two
- * tones of the one colour, and the grid in whichever is chosen. Picking an icon or a colour is reported at once and
- * nothing here pretends it has been applied: the owner's update redraws it.
+ * C-422 EntityIconPicker — the name and picture of a task, a Happy Space, a
+ * channel or a bot, picked in place: its name with its picture beside it, then
+ * a tab for each kind of icon its server keeps — tinted icons under a row of
+ * colours, full-colour icons, and emoji with a search — and Upload and Remove
+ * buttons under them. In a dark appearance the colours and tinted icons are
+ * drawn in their dark tones where the server has them. Picking is reported at
+ * once and nothing here pretends it has been applied: the owner's update
+ * redraws it.
  */
 export function EntityIconPicker(props: EntityIconPickerProps) {
     const [draft, setDraft] = useState(props.title);
@@ -113,9 +150,6 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
         };
     };
 
-    const rows = Math.ceil(
-        (props.catalog === "ready" ? props.tiles.length : LOADING_ROWS * COLUMNS) / COLUMNS,
-    );
     const words = t().app.iconPicker;
     const card = (
         <div
@@ -128,7 +162,7 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
             <div className="happy-entity-icon-picker__header">
                 <Avatar
                     className="happy-entity-icon-picker__current"
-                    imageIconColor={props.currentIconColor}
+                    imageTile={props.currentTile}
                     imageUrl={props.currentUrl}
                     initials={props.title.slice(0, 1).toUpperCase()}
                     size="sm"
@@ -146,56 +180,65 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
                     value={draft}
                 />
             </div>
-            {props.icons ? (
-                <>
-                    <EntityIconPickerSwatches
-                        chosen={props.color}
-                        colors={props.colors}
-                        label={words.color}
-                        onChoose={props.onColorChoose}
-                    />
-                    <div
-                        aria-label={words.icons}
-                        className="happy-entity-icon-picker__grid"
-                        data-happy-desktop-ui="entity-icon-picker-grid"
-                        data-state={props.catalog}
-                        role="listbox"
-                        style={{ height: rows * TILE + (rows - 1) * GAP }}
-                    >
-                        {props.catalog === "ready" ? (
-                            <>
-                                {props.tiles.map((tile) => (
-                                    <button
-                                        aria-label={tile.name}
-                                        aria-selected={tile.name === props.chosen}
-                                        className="happy-entity-icon-picker__tile"
-                                        data-happy-desktop-ui="entity-icon-picker-tile"
-                                        data-selected={tile.name === props.chosen ? "" : undefined}
-                                        key={tile.name}
-                                        onClick={() => props.onIconChoose(tile.name)}
-                                        role="option"
-                                        title={tile.name}
-                                        type="button"
-                                    >
-                                        <img
-                                            alt=""
-                                            draggable={false}
-                                            src={entityAvatarSizedUrl(tile.url, TILE)}
-                                        />
-                                    </button>
-                                ))}
-                            </>
-                        ) : props.catalog === "loading" ? (
-                            <span className="happy-entity-icon-picker__status">
-                                <Spinner />
-                            </span>
-                        ) : (
-                            <span className="happy-entity-icon-picker__status">
-                                {words.loadFailed}
-                            </span>
-                        )}
-                    </div>
-                </>
+            {props.tabs.length > 1 ? (
+                <SegmentedControl
+                    aria-label={words.title}
+                    fullWidth
+                    onChange={(value) => {
+                        const tab = props.tabs.find((candidate) => candidate === value);
+                        if (tab) props.onTabChoose(tab);
+                    }}
+                    segments={props.tabs.map((tab) => ({ value: tab, label: tabLabel(tab) }))}
+                    size="small"
+                    value={props.tab}
+                />
+            ) : null}
+            {props.tabs.length > 0 ? (
+                <div
+                    className="happy-entity-icon-picker__body"
+                    data-tab={props.tab}
+                    style={{ height: BODY }}
+                >
+                    {props.catalog !== "ready" ? (
+                        <span
+                            className="happy-entity-icon-picker__status"
+                            data-happy-desktop-ui="entity-icon-picker-grid"
+                        >
+                            {props.catalog === "loading" ? <Spinner /> : words.loadFailed}
+                        </span>
+                    ) : props.tab === "icons" ? (
+                        <>
+                            <EntityIconPickerSwatches
+                                chosen={props.color}
+                                colors={props.colors}
+                                darkColors={props.darkColors}
+                                label={words.color}
+                                onChoose={props.onColorChoose}
+                            />
+                            <EntityIconPickerGrid
+                                chosen={
+                                    props.chosen?.kind === "icon" ? props.chosen.name : undefined
+                                }
+                                label={words.icons}
+                                onChoose={props.onIconChoose}
+                                tiles={props.tiles}
+                            />
+                        </>
+                    ) : props.tab === "art" ? (
+                        <EntityIconPickerGrid
+                            chosen={props.chosen?.kind === "art" ? props.chosen.name : undefined}
+                            label={words.art}
+                            onChoose={props.onArtChoose}
+                            tiles={props.art}
+                        />
+                    ) : (
+                        <EntityIconPickerEmoji
+                            chosen={props.chosen?.kind === "emoji" ? props.chosen.emoji : undefined}
+                            emoji={props.emoji}
+                            onChoose={props.onEmojiChoose}
+                        />
+                    )}
+                </div>
             ) : null}
             <div className="happy-entity-icon-picker__footer">
                 <Button
@@ -239,9 +282,213 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
     );
 }
 
+function tabLabel(tab: EntityIconPickerTab): string {
+    const words = t().app.iconPicker;
+    return tab === "icons" ? words.icons : tab === "art" ? words.art : words.emoji;
+}
+
+/** A grid of the server's icons, scrolled when there are more than its room holds. */
+function EntityIconPickerGrid(props: {
+    readonly label: string;
+    readonly tiles: readonly EntityIconPickerTile[];
+    readonly chosen: string | undefined;
+    readonly onChoose: (name: string) => void;
+}) {
+    return (
+        <div
+            aria-label={props.label}
+            className="happy-entity-icon-picker__grid"
+            data-happy-desktop-ui="entity-icon-picker-grid"
+            role="listbox"
+        >
+            {props.tiles.map((tile) => (
+                <button
+                    aria-label={tile.name}
+                    aria-selected={tile.name === props.chosen}
+                    className="happy-entity-icon-picker__tile"
+                    data-happy-desktop-ui="entity-icon-picker-tile"
+                    data-selected={tile.name === props.chosen ? "" : undefined}
+                    key={tile.name}
+                    onClick={() => props.onChoose(tile.name)}
+                    role="option"
+                    title={tile.name}
+                    type="button"
+                >
+                    <EntityIconImage cssPixels={TILE} darkUrl={tile.darkUrl} url={tile.url} />
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** One line of the emoji list: a category's name, or up to a row of its emoji. */
+type EmojiLine =
+    | { readonly kind: "label"; readonly key: string; readonly label: string }
+    | {
+          readonly kind: "row";
+          readonly key: string;
+          readonly emoji: readonly EntityIconPickerEmoji[];
+      };
+
+const EMOJI_LABEL = 24;
+const EMOJI_ROW = TILE + GAP;
+/** Lines drawn beyond each edge of the view, so a fast scroll does not show blanks. */
+const EMOJI_OVERSCAN = 4;
+
+/**
+ * The server's emoji, searched by name and keyword and listed under their
+ * categories. Only the lines in view are drawn: the list is about two
+ * thousand long.
+ */
+function EntityIconPickerEmoji(props: {
+    readonly emoji: readonly EntityIconPickerEmoji[];
+    readonly chosen: string | undefined;
+    readonly onChoose: (emoji: string) => void;
+}) {
+    const words = t().app.iconPicker;
+    const [query, setQuery] = useState("");
+    const [scrollTop, setScrollTop] = useState(0);
+    const needle = query.trim().toLowerCase();
+    const shown =
+        needle === ""
+            ? props.emoji
+            : props.emoji.filter(
+                  (entry) =>
+                      entry.name.toLowerCase().includes(needle) ||
+                      entry.keywords.some((keyword) => keyword.toLowerCase().includes(needle)),
+              );
+    const lines: EmojiLine[] = [];
+    let category: string | undefined;
+    let row: EntityIconPickerEmoji[] = [];
+    const rowEnd = (): void => {
+        if (row.length > 0)
+            lines.push({ kind: "row", key: `${category}:${lines.length}`, emoji: row });
+        row = [];
+    };
+    for (const entry of shown) {
+        if (entry.category !== category) {
+            rowEnd();
+            category = entry.category;
+            lines.push({ kind: "label", key: `label:${category}`, label: categoryLabel(category) });
+        }
+        row.push(entry);
+        if (row.length === COLUMNS) rowEnd();
+    }
+    rowEnd();
+    const heightOf = (line: EmojiLine): number => (line.kind === "label" ? EMOJI_LABEL : EMOJI_ROW);
+    const total = lines.reduce((sum, line) => sum + heightOf(line), 0);
+    // The lines in view, with a few beyond each edge.
+    let top = 0;
+    let first = 0;
+    while (first < lines.length && top + heightOf(lines[first]!) < scrollTop) {
+        top += heightOf(lines[first]!);
+        first += 1;
+    }
+    const start = Math.max(0, first - EMOJI_OVERSCAN);
+    const before = lines.slice(0, start).reduce((sum, line) => sum + heightOf(line), 0);
+    let end = first;
+    for (let shownTo = top; end < lines.length && shownTo < scrollTop + EMOJI_VIEW; end += 1)
+        shownTo += heightOf(lines[end]!);
+    end = Math.min(lines.length, end + EMOJI_OVERSCAN);
+    const drawn = lines.slice(start, end);
+    const after = total - before - drawn.reduce((sum, line) => sum + heightOf(line), 0);
+    return (
+        <>
+            <TextField
+                aria-label={words.emojiSearch}
+                fullWidth
+                leadingIcon="search"
+                onValueChange={(value) => {
+                    setQuery(value);
+                    setScrollTop(0);
+                }}
+                placeholder={words.emojiSearch}
+                size="small"
+                value={query}
+            />
+            <div
+                aria-label={words.emoji}
+                className="happy-entity-icon-picker__emoji"
+                data-happy-desktop-ui="entity-icon-picker-emoji"
+                key={needle}
+                onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+                role="listbox"
+            >
+                {lines.length === 0 ? (
+                    <span className="happy-entity-icon-picker__status">{words.emojiNone}</span>
+                ) : (
+                    <>
+                        <span style={{ flex: "none", height: before }} />
+                        {drawn.map((line) =>
+                            line.kind === "label" ? (
+                                <span className="happy-entity-icon-picker__category" key={line.key}>
+                                    {line.label}
+                                </span>
+                            ) : (
+                                <span
+                                    className="happy-entity-icon-picker__emoji-row"
+                                    key={line.key}
+                                >
+                                    {line.emoji.map((entry) => (
+                                        <button
+                                            aria-label={entry.name}
+                                            aria-selected={entry.emoji === props.chosen}
+                                            className="happy-entity-icon-picker__tile"
+                                            data-happy-desktop-ui="entity-icon-picker-tile"
+                                            data-selected={
+                                                entry.emoji === props.chosen ? "" : undefined
+                                            }
+                                            key={entry.emoji}
+                                            onClick={() => props.onChoose(entry.emoji)}
+                                            role="option"
+                                            title={entry.name}
+                                            type="button"
+                                        >
+                                            <EntityIconImage cssPixels={TILE} url={entry.url} />
+                                        </button>
+                                    ))}
+                                </span>
+                            ),
+                        )}
+                        <span style={{ flex: "none", height: after }} />
+                    </>
+                )}
+            </div>
+        </>
+    );
+}
+
+function categoryLabel(category: string): string {
+    const words = t().app.iconPicker.categories;
+    switch (category) {
+        case "smileys":
+            return words.smileys;
+        case "people":
+            return words.people;
+        case "animals":
+            return words.animals;
+        case "food":
+            return words.food;
+        case "travel":
+            return words.travel;
+        case "activities":
+            return words.activities;
+        case "objects":
+            return words.objects;
+        case "symbols":
+            return words.symbols;
+        case "flags":
+            return words.flags;
+        default:
+            return category;
+    }
+}
+
 function EntityIconPickerSwatches(props: {
     readonly label: string;
     readonly colors: readonly string[];
+    /** Each colour's dark tone, by index, drawn in a dark appearance; empty from an older server. */
+    readonly darkColors: readonly string[];
     readonly chosen: string;
     readonly onChoose: (color: string) => void;
 }) {
@@ -253,7 +500,7 @@ function EntityIconPickerSwatches(props: {
         >
             <span className="happy-entity-icon-picker__colors-label">{props.label}</span>
             <span className="happy-entity-icon-picker__swatches">
-                {props.colors.map((color) => (
+                {props.colors.map((color, index) => (
                     <button
                         aria-checked={color === props.chosen}
                         aria-label={color}
@@ -263,8 +510,13 @@ function EntityIconPickerSwatches(props: {
                         key={color}
                         onClick={() => props.onChoose(color)}
                         role="radio"
-                        // The colour is the server's data, not a colour of the design.
-                        style={{ backgroundColor: color }}
+                        // The colours are the server's data, not colours of the design.
+                        style={
+                            {
+                                "--happy-avatar-icon-color": color,
+                                "--happy-avatar-icon-color-dark": props.darkColors[index] ?? color,
+                            } as CSSProperties
+                        }
                         title={color}
                         type="button"
                     />

@@ -660,7 +660,7 @@ function agentIdentityEqual(
         face.grayscale === other.grayscale &&
         face.kind === other.kind &&
         (face.kind === "image" && other.kind === "image"
-            ? face.url === other.url && face.iconColor === other.iconColor
+            ? face.url === other.url && JSON.stringify(face.tile) === JSON.stringify(other.tile)
             : face.kind === "placeholder" && other.kind === "placeholder"
               ? face.seed === other.seed
               : true)

@@ -2229,7 +2229,7 @@ function AgentMessageFace(props: { face: ConversationAgentFace }) {
             {...(face.kind === "image"
                 ? {
                       imageUrl: face.url,
-                      ...(face.iconColor === undefined ? {} : { imageIconColor: face.iconColor }),
+                      ...(face.tile === undefined ? {} : { imageTile: face.tile }),
                   }
                 : { placeholderSeed: face.seed })}
             grayscale={face.grayscale}

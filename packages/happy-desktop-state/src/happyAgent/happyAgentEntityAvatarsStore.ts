@@ -15,6 +15,7 @@ import {
     type HappyAgentProfilePhotoCropSource,
 } from "./happyAgentProfilePhoto.js";
 import type { HappyAgentProfilePhotoCropView } from "./happyAgentProfileStore.js";
+import { happyAgentEmojiCodepoints } from "./happyAgentEntityIcon.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 import type {
     HappyAgentAvatarImage,
@@ -42,11 +43,36 @@ export type HappyAgentEntityAvatarTarget =
           readonly name: string;
       };
 
-/** One icon of the picker's grid, drawn by the server in the colour the picker holds. */
+/**
+ * One icon of the picker's grid, as the server draws it: a tinted one in the
+ * colour the picker holds, with its dark tone where the server has one, or a
+ * full-colour one.
+ */
 export interface HappyAgentEntityIconTile {
     readonly name: string;
     readonly url: string;
+    /** The same icon in its colour's dark tone, for a dark theme; absent from older servers. */
+    readonly darkUrl?: string;
 }
+
+/** One emoji of the picker's grid (`capabilities.entityEmoji`), as the server draws it. */
+export interface HappyAgentEntityEmojiTile {
+    readonly emoji: string;
+    readonly name: string;
+    /** smileys, people, animals, food, travel, activities, objects, symbols or flags. */
+    readonly category: string;
+    readonly keywords: readonly string[];
+    readonly url: string;
+}
+
+/** The picker's tabs: tinted icons with their colours, full-colour icons, and emoji. */
+export type HappyAgentEntityIconPickerTab = "icons" | "art" | "emoji";
+
+/** What the target wears, or was given here last, as the picker rings it. */
+export type HappyAgentEntityIconChosen =
+    | { readonly kind: "icon"; readonly name: string }
+    | { readonly kind: "art"; readonly name: string }
+    | { readonly kind: "emoji"; readonly emoji: string };
 
 /**
  * What the picker edits: a task, a Happy Space, a channel, or a bot. A bot's
@@ -58,29 +84,37 @@ export type HappyAgentEntityIconPickerTarget =
 
 /**
  * The picker of a name and an icon, open on one target. Where the target's
- * server keeps built-in icons for it (`capabilities.entityIcons`), it offers
- * the server's grid and colours (`GET /v0/entity-icons`), read once a
- * connection and kept; anywhere else only the name and a picture.
+ * server keeps icons for it, it offers a tab for each kind it keeps
+ * (`capabilities.entityIcons`, `entityArt`, `entityEmoji`; a bot's also needs
+ * `entityPictures`), from the server's catalog (`GET /v0/entity-icons`), read
+ * once a connection and kept; anywhere else only the name and a picture.
  */
 export interface HappyAgentEntityIconPicker {
     readonly target: HappyAgentEntityIconPickerTarget;
-    /** Whether the target's server keeps built-in icons for it, so the grid and colours are offered. */
-    readonly icons: boolean;
+    /** The tabs offered, in order; none where only the name and a picture can be changed. */
+    readonly tabs: readonly HappyAgentEntityIconPickerTab[];
+    /** The tab shown: the one matching what the target wears, at first. */
+    readonly tab: HappyAgentEntityIconPickerTab;
     /** Where it was asked for, in window coordinates: the popover hangs from here. */
     readonly at: { readonly x: number; readonly y: number };
     /** Whether the target wears an icon of any kind, so it can be taken away. */
     readonly pictured: boolean;
-    /** The built-in icon the target wears, or the one last picked here. */
-    readonly chosen?: string;
+    readonly chosen?: HappyAgentEntityIconChosen;
     /**
-     * Whether the target wears a custom icon and no built-in one was picked
+     * Whether the target wears a custom tinted icon and nothing was picked
      * since: a colour then re-tints that icon.
      */
     readonly custom: boolean;
-    /** The server's icons in its order, each in `color`; empty until read. */
+    /** The server's tinted icons in its order, each in `color`; empty until read. */
     readonly tiles: readonly HappyAgentEntityIconTile[];
+    /** The server's full-colour icons; empty until read or where it keeps none. */
+    readonly art: readonly HappyAgentEntityIconTile[];
+    /** The server's emoji in its order; empty until read or where it keeps none. */
+    readonly emoji: readonly HappyAgentEntityEmojiTile[];
     /** The server's colours, lower-case `#rrggbb`; empty until read. */
     readonly colors: readonly string[];
+    /** Each colour's tone for a dark theme, by index; empty from an older server. */
+    readonly darkColors: readonly string[];
     readonly catalog: "loading" | "ready" | "failed";
     /** The colour being picked; empty until the colours are read. */
     readonly color: string;
@@ -141,10 +175,15 @@ export interface HappyAgentEntityAvatarsStore {
      */
     pickerColorChoose(color: string): void;
     /**
-     * Puts the named icon, in the picker's colour, on its target. The target's
-     * own update brings it back; nothing is drawn ahead of the server.
+     * Puts the named tinted icon, in the picker's colour, on its target. The
+     * target's own update brings it back; nothing is drawn ahead of the server.
      */
     pickerIconChoose(name: string): void;
+    /** Puts the named full-colour icon on the target, as `pickerIconChoose` does. */
+    pickerArtChoose(name: string): void;
+    /** Puts an emoji on the target, as `pickerIconChoose` does. */
+    pickerEmojiChoose(emoji: string): void;
+    pickerTabChoose(tab: HappyAgentEntityIconPickerTab): void;
     failureDismiss(): void;
     [Symbol.dispose](): void;
 }
@@ -162,6 +201,10 @@ export interface HappyAgentEntityAvatarsDeps {
     readonly iconsOffered: () => boolean;
     /** Whether bots wear icons and Spaces are renamed too (`capabilities.entityPictures`). */
     readonly picturesOffered: () => boolean;
+    /** Whether the server keeps full-colour icons (`capabilities.entityArt`). */
+    readonly artOffered: () => boolean;
+    /** Whether the server keeps emoji (`capabilities.entityEmoji`). */
+    readonly emojiOffered: () => boolean;
     readonly client: Pick<
         HappyAgentClient,
         "getArtifact" | "setArtifactImage" | "removeArtifactImage"
@@ -195,18 +238,56 @@ function targetKey(
 
 const COLOR = /^#[0-9a-f]{6}$/u;
 
-/** The server's icons and colours, or undefined for an answer that is not them. */
-function catalogRead(
-    value: unknown,
-): { names: readonly string[]; colors: readonly string[] } | undefined {
+interface Catalog {
+    readonly names: readonly string[];
+    readonly colors: readonly string[];
+    /** Parallel to `colors`, or empty where the server gives no dark tones. */
+    readonly darkColors: readonly string[];
+    readonly art: readonly string[];
+    readonly emoji: readonly Omit<HappyAgentEntityEmojiTile, "url">[];
+}
+
+function namesOf(value: unknown): string[] {
+    return Array.isArray(value)
+        ? value.filter((name): name is string => typeof name === "string" && name !== "")
+        : [];
+}
+
+/** The server's catalog, or undefined for an answer that is not one. */
+function catalogRead(value: unknown): Catalog | undefined {
     if (typeof value !== "object" || value === null) return undefined;
-    const { icons, colors } = value as { icons?: unknown; colors?: unknown };
-    if (!Array.isArray(icons) || !Array.isArray(colors)) return undefined;
-    const names = icons.filter((name): name is string => typeof name === "string" && name !== "");
-    const valid = colors.filter(
+    const answer = value as Readonly<Record<string, unknown>>;
+    if (!Array.isArray(answer.icons) || !Array.isArray(answer.colors)) return undefined;
+    const names = namesOf(answer.icons);
+    const colors = answer.colors.filter(
         (color): color is string => typeof color === "string" && COLOR.test(color),
     );
-    return names.length === 0 || valid.length === 0 ? undefined : { names, colors: valid };
+    if (names.length === 0 || colors.length === 0 || colors.length !== answer.colors.length)
+        return undefined;
+    const dark = Array.isArray(answer.darkColors) ? answer.darkColors : [];
+    const darkColors =
+        dark.length === colors.length &&
+        dark.every((color) => typeof color === "string" && COLOR.test(color))
+            ? (dark as string[])
+            : [];
+    const emoji = (Array.isArray(answer.emoji) ? answer.emoji : []).flatMap((entry: unknown) => {
+        if (typeof entry !== "object" || entry === null) return [];
+        const item = entry as Readonly<Record<string, unknown>>;
+        return typeof item.emoji === "string" &&
+            item.emoji !== "" &&
+            typeof item.name === "string" &&
+            typeof item.category === "string"
+            ? [
+                  {
+                      emoji: item.emoji,
+                      name: item.name,
+                      category: item.category,
+                      keywords: namesOf(item.keywords),
+                  },
+              ]
+            : [];
+    });
+    return { names, colors, darkColors, art: namesOf(answer.art), emoji };
 }
 
 /** The largest side a picked picture is put up at. */
@@ -301,12 +382,7 @@ export function happyAgentEntityAvatarsStoreCreate(
                         ? `${spacePath(target.spaceId)}/avatar`
                         : `v0/messaging/channels/${encodeURIComponent(target.channelId)}/avatar`;
                 if (image === null) await deps.request("DELETE", path);
-                else if ("icon" in image)
-                    await deps.request("PUT", path, {
-                        kind: "icon",
-                        ...("name" in image.icon ? { name: image.icon.name } : {}),
-                        color: image.icon.color,
-                    });
+                else if ("icon" in image) await deps.request("PUT", path, image.icon);
                 else
                     await deps.request(
                         "PUT",
@@ -356,16 +432,31 @@ export function happyAgentEntityAvatarsStoreCreate(
     };
 
     /** The server's icons and colours, once read; a failed read is tried again on the next open. */
-    let catalog: { names: readonly string[]; colors: readonly string[] } | undefined;
+    let catalog: Catalog | undefined;
     let catalogReading: Promise<void> | undefined;
+    const base = (): string => `${deps.endpoint.replace(/\/$/u, "")}/v0/entity-icons`;
 
     const tilesOf = (color: string): HappyAgentEntityIconTile[] =>
-        (catalog?.names ?? []).map((name) => ({
-            name,
-            url:
-                `${deps.endpoint.replace(/\/$/u, "")}/v0/entity-icons/${encodeURIComponent(name)}.png` +
-                `?color=${encodeURIComponent(color)}`,
-        }));
+        (catalog?.names ?? []).map((name) => {
+            const url = `${base()}/${encodeURIComponent(name)}.png?color=${encodeURIComponent(color)}`;
+            // Where the server has dark tones, a dark theme asks for one.
+            return catalog?.darkColors.length
+                ? { name, url, darkUrl: `${url}&theme=dark` }
+                : { name, url };
+        });
+    /** The full-colour icons and emoji, which do not change with the colour: made once per catalog. */
+    let artTiles: readonly HappyAgentEntityIconTile[] = [];
+    let emojiTiles: readonly HappyAgentEntityEmojiTile[] = [];
+
+    /** The tabs a target is offered: each kind its server keeps; a bot's only with `entityPictures`. */
+    const tabsOf = (target: HappyAgentEntityIconPickerTarget): HappyAgentEntityIconPickerTab[] => {
+        if (target.kind === "bot" && !deps.picturesOffered()) return [];
+        return [
+            ...(deps.iconsOffered() ? (["icons"] as const) : []),
+            ...(deps.artOffered() ? (["art"] as const) : []),
+            ...(deps.emojiOffered() ? (["emoji"] as const) : []),
+        ];
+    };
 
     const pickerUpdate = (next: Partial<HappyAgentEntityIconPicker>): void => {
         const picker = snapshot.picker;
@@ -389,6 +480,16 @@ export function happyAgentEntityAvatarsStoreCreate(
                 if (disposed) return;
                 catalog = catalogRead(answer);
                 const picker = snapshot.picker;
+                if (catalog !== undefined) {
+                    artTiles = catalog.art.map((name) => ({
+                        name,
+                        url: `${base()}/art/${encodeURIComponent(name)}.png`,
+                    }));
+                    emojiTiles = catalog.emoji.map((entry) => ({
+                        ...entry,
+                        url: `${base()}/emoji/${happyAgentEmojiCodepoints(entry.emoji)}.png`,
+                    }));
+                }
                 if (picker === undefined) return;
                 if (catalog === undefined) return pickerUpdate({ catalog: "failed" });
                 // A target with no icon yet starts on the server's first colour.
@@ -399,8 +500,11 @@ export function happyAgentEntityAvatarsStoreCreate(
                         ...picker,
                         catalog: "ready",
                         colors: catalog.colors,
+                        darkColors: catalog.darkColors,
                         color,
                         tiles: tilesOf(color),
+                        art: artTiles,
+                        emoji: emojiTiles,
                     },
                 });
             },
@@ -412,20 +516,33 @@ export function happyAgentEntityAvatarsStoreCreate(
     };
 
     /**
-     * Sends the picker's icon again in its new colour: the built-in one by
-     * name, or the colour alone to re-tint a custom icon.
+     * Sends the picker's tinted icon again in its new colour: the built-in one
+     * by name, or the colour alone to re-tint a custom icon. A full-colour icon
+     * or an emoji has no colour to change.
      */
     const recolor = (): void => {
         const picker = snapshot.picker;
-        if (picker === undefined || !picker.icons) return;
-        const target = picker.target;
+        if (picker === undefined || !picker.tabs.includes("icons")) return;
         const icon: HappyAgentEntityIconSet | undefined =
-            picker.chosen !== undefined
-                ? { name: picker.chosen, color: picker.color }
-                : picker.custom
-                  ? { color: picker.color }
+            picker.chosen?.kind === "icon"
+                ? { kind: "icon", name: picker.chosen.name, color: picker.color }
+                : picker.chosen === undefined && picker.custom
+                  ? { kind: "icon", color: picker.color }
                   : undefined;
-        if (icon !== undefined) change(target, () => Promise.resolve({ icon }));
+        if (icon !== undefined) change(picker.target, () => Promise.resolve({ icon }));
+    };
+
+    /** Puts what was picked on the picker's target, from the tab that offers it. */
+    const pickerChoose = (
+        tab: HappyAgentEntityIconPickerTab,
+        chosen: HappyAgentEntityIconChosen,
+        icon: HappyAgentEntityIconSet,
+    ): void => {
+        const picker = snapshot.picker;
+        if (picker === undefined || picker.catalog !== "ready" || !picker.tabs.includes(tab))
+            return;
+        pickerUpdate({ chosen, custom: false, pictured: true });
+        change(picker.target, () => Promise.resolve({ icon }));
     };
 
     return {
@@ -525,25 +642,41 @@ export function happyAgentEntityAvatarsStoreCreate(
         spaceRenameOffered: () => deps.picturesOffered(),
         pickerOpen(target, at, current) {
             if (disposed) return;
-            // A bot wears icons on a server that says `capabilities.entityPictures`.
-            const icons = deps.iconsOffered() && (target.kind !== "bot" || deps.picturesOffered());
+            const tabs = tabsOf(target);
             const icon = typeof current === "object" ? current : undefined;
-            const color = icon?.color ?? catalog?.colors[0] ?? "";
+            const color =
+                (icon?.kind === "icon" ? icon.color : undefined) ?? catalog?.colors[0] ?? "";
+            const worn: HappyAgentEntityIconPickerTab =
+                icon?.kind === "art" ? "art" : icon?.kind === "emoji" ? "emoji" : "icons";
+            const chosen: HappyAgentEntityIconChosen | undefined =
+                icon === undefined
+                    ? undefined
+                    : icon.kind === "icon"
+                      ? icon.source === "catalog"
+                          ? { kind: "icon", name: icon.name }
+                          : undefined
+                      : icon.kind === "art"
+                        ? { kind: "art", name: icon.name }
+                        : { kind: "emoji", emoji: icon.emoji };
             publish({
                 picker: {
                     target,
-                    icons,
+                    tabs,
+                    tab: tabs.includes(worn) ? worn : (tabs[0] ?? "icons"),
                     at,
                     pictured: current !== false,
-                    ...(icon?.source === "catalog" ? { chosen: icon.name } : {}),
-                    custom: icon?.source === "custom",
+                    ...(chosen ? { chosen } : {}),
+                    custom: icon?.kind === "icon" && icon.source === "custom",
                     tiles: tilesOf(color),
+                    art: artTiles,
+                    emoji: emojiTiles,
                     colors: catalog?.colors ?? [],
+                    darkColors: catalog?.darkColors ?? [],
                     catalog: catalog === undefined ? "loading" : "ready",
                     color,
                 },
             });
-            if (icons) catalogRead_();
+            if (tabs.length > 0) catalogRead_();
         },
         pickerClose() {
             if (snapshot.picker !== undefined) publish(snapshotWith(snapshot.failure, undefined));
@@ -555,13 +688,19 @@ export function happyAgentEntityAvatarsStoreCreate(
             recolor();
         },
         pickerIconChoose(name) {
+            const color = snapshot.picker?.color ?? "";
+            pickerChoose("icons", { kind: "icon", name }, { kind: "icon", name, color });
+        },
+        pickerArtChoose(name) {
+            pickerChoose("art", { kind: "art", name }, { kind: "art", name });
+        },
+        pickerEmojiChoose(emoji) {
+            pickerChoose("emoji", { kind: "emoji", emoji }, { kind: "emoji", emoji });
+        },
+        pickerTabChoose(tab) {
             const picker = snapshot.picker;
-            if (picker === undefined || picker.catalog !== "ready") return;
-            const target = picker.target;
-            if (!picker.icons) return;
-            pickerUpdate({ chosen: name, custom: false, pictured: true });
-            const icon = { name, color: picker.color };
-            change(target, () => Promise.resolve({ icon }));
+            if (picker === undefined || picker.tab === tab || !picker.tabs.includes(tab)) return;
+            pickerUpdate({ tab });
         },
         failureDismiss() {
             if (snapshot.failure !== undefined) publish(snapshotWith(undefined, snapshot.picker));

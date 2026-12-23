@@ -1,3 +1,5 @@
+import { happyAgentEntityTile } from "./happyAgentEntityIcon.js";
+import type { HappyAgentEntityIcon, HappyAgentEntityTile } from "./happyAgentTypes.js";
 import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 import type {
     ConversationAgentFace,
@@ -27,6 +29,11 @@ export interface HappyAgentAgentIdentitySource {
     subscribe(listener: () => void): () => void;
 }
 
+function tileOf(icon: HappyAgentEntityIcon | undefined): { readonly tile?: HappyAgentEntityTile } {
+    const tile = happyAgentEntityTile(icon);
+    return tile === undefined ? {} : { tile };
+}
+
 /**
  * A task's face, by the same rules as its row: its own icon; in a team its owner's photo,
  * else the owner's own placeholder; a task nobody owns, or every task on a
@@ -38,7 +45,7 @@ function taskFace(task: HappyAgentTask): ConversationAgentFace {
         return {
             kind: "image",
             url: task.avatar.url,
-            ...(task.avatar.icon ? { iconColor: task.avatar.icon.color } : {}),
+            ...tileOf(task.avatar.icon),
         };
     const owner = task.owner;
     const left = task.ownerLeftAt === null ? {} : { grayscale: true as const };
@@ -84,7 +91,7 @@ export function happyAgentAgentIdentitiesIndex(
                     : {
                           kind: "image",
                           url: bot.avatar.url,
-                          ...(bot.avatar.icon ? { iconColor: bot.avatar.icon.color } : {}),
+                          ...tileOf(bot.avatar.icon),
                       },
         });
     for (const automaton of automata?.automata ?? [])

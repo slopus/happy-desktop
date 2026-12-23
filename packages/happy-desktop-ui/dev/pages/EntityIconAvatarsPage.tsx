@@ -8,21 +8,33 @@ export const componentNumber = "C-423";
 
 const noop = () => undefined;
 
-/** As the server renders them: 160 px, one colour, the second layer at 30%, transparent. */
+/**
+ * As the server renders them: 128 px, one colour, the second layer at 30%,
+ * transparent, and each colour's dark tone for a dark appearance.
+ */
 const COLORS = {
-    rocket: "#1a73e8",
-    bug: "#d93025",
-    chat: "#188038",
-    database: "#9334e6",
-    sparkles: "#e8710a",
-    house: "#12858a",
-    heart: "#d01884",
-    gear: "#5f6368",
+    rocket: ["#1a73e8", "#8ab4f8"],
+    bug: ["#d93025", "#f28b82"],
+    chat: ["#188038", "#81c995"],
+    database: ["#9334e6", "#c58af9"],
+    sparkles: ["#e8710a", "#fcad70"],
+    house: ["#12858a", "#78d9ec"],
+    heart: ["#d01884", "#ff8bcb"],
+    gear: ["#5f6368", "#9aa0a6"],
 } as const;
-/** A built-in icon avatar, as a row or tab is given it: its picture and its colour. */
+/**
+ * A built-in icon avatar, as a row or tab is given it: its picture and its
+ * tile. The Blueprint's stand-in for the server's `…/avatar` route
+ * (`vite.config.ts`) answers `theme=dark` with the dark rendition.
+ */
 const icon = (name: keyof typeof COLORS) => ({
-    imageUrl: new URL(`../assets/entity-avatars/${name}.png`, import.meta.url).href,
-    imageIconColor: COLORS[name],
+    imageUrl: `/__entity-icons/entity-avatars/${name}.png`,
+    imageTile: { color: COLORS[name][0], darkColor: COLORS[name][1] },
+});
+/** A full-colour icon or an emoji: its own colours, on the neutral chip. */
+const neutral = (file: string) => ({
+    imageUrl: `/__entity-icons/entity-avatars/${file}.png`,
+    imageTile: "neutral" as const,
 });
 const photo = new URL("../assets/profile-photo.webp", import.meta.url).href;
 
@@ -34,6 +46,8 @@ const SECTIONS: readonly SidebarSection[] = [
             { id: "i-rocket", kind: "project", label: "Launch", ...icon("rocket") },
             { id: "i-bug", kind: "project", label: "Bugs", ...icon("bug") },
             { id: "i-hash", kind: "project", label: "random", icon: "hash" },
+            { id: "i-art", kind: "project", label: "Ideas", ...neutral("art-bulb") },
+            { id: "i-emoji", kind: "project", label: "Party", ...neutral("emoji-1f389") },
             { id: "i-photo", kind: "project", label: "design", imageUrl: photo },
         ],
     },
@@ -53,6 +67,8 @@ const SECTIONS: readonly SidebarSection[] = [
             { id: "t-rocket", kind: "project", label: "Launch checklist", ...icon("rocket") },
             { id: "t-bug", kind: "project", label: "Fix login redirect", ...icon("bug") },
             { id: "t-gear", kind: "project", label: "Build settings", ...icon("gear") },
+            { id: "t-art", kind: "project", label: "Ship it", ...neutral("art-rocket") },
+            { id: "t-emoji", kind: "project", label: "Launch party", ...neutral("emoji-1f680") },
             { id: "t-none", kind: "agent", label: "No icon yet", placeholderSeed: "none" },
         ],
     },
@@ -88,7 +104,7 @@ export function EntityIconAvatarsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Built-in icon avatars as the server renders them (one colour, its second layer at 30%, on a transparent 160px canvas), drawn like the default # mark: the same rounded tile, filled with the icon's own colour at 14% (light) or 22% (dark), the icon inset at two thirds of the tile. Sidebar rows, icon tiles, avatar tiles and channel tabs, beside the # and lock marks and an uploaded photo, light and dark."
+            summary="Icon avatars as the server renders them, their margin baked in, drawn over the whole tile like the default # mark. A tinted icon (one colour, its second layer at 30%) sits on its own colour at 14% (light) or 22% (dark); a dark appearance asks for its dark-tone rendition and tints the tile from that tone. A full-colour icon or an emoji sits on the neutral chip the # mark uses. Sidebar rows, icon tiles, avatar tiles and channel tabs, beside the # and lock marks and an uploaded photo, light and dark. The dark renditions follow the window's appearance (prefers-color-scheme), so the dark specimen shows them only in a dark window."
             title="Entity icon avatars"
         >
             {(["light", "dark"] as const).map((appearance, index) => (

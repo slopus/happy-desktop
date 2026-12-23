@@ -32,7 +32,8 @@ export const entityAvatarSchema = Type.Union([
     /**
      * One of the server's built-in icons (`GET /v0/entity-icons`) in one colour, on a server that
      * says `capabilities.entityIcons`. The server renders it and serves its square PNG from the
-     * same `/avatar` route (`?size=N`); the name and colour say what the picker had chosen.
+     * same `/avatar` route (`?size=N`, `&theme=dark` for `darkColor`); the name and colour say
+     * what the picker had chosen.
      */
     Type.Object({
         kind: Type.Literal("icon"),
@@ -40,6 +41,8 @@ export const entityAvatarSchema = Type.Union([
         name: Type.String(),
         /** Lower-case `#rrggbb`. */
         color: Type.String(),
+        /** The colour's tone for a dark theme; absent from older servers. */
+        darkColor: Type.Optional(Type.String()),
         thumbhash: Type.String(),
     }),
     /** An icon of its own artwork, which an agent drew, in one colour; it has no catalog name. */
@@ -48,10 +51,26 @@ export const entityAvatarSchema = Type.Union([
         source: Type.Literal("custom"),
         /** Lower-case `#rrggbb`. */
         color: Type.String(),
+        darkColor: Type.Optional(Type.String()),
         thumbhash: Type.String(),
     }),
+    /** A full-colour built-in icon (`capabilities.entityArt`). */
+    Type.Object({ kind: Type.Literal("art"), name: Type.String(), thumbhash: Type.String() }),
+    /** One emoji, drawn by Twemoji (`capabilities.entityEmoji`). */
+    Type.Object({ kind: Type.Literal("emoji"), emoji: Type.String(), thumbhash: Type.String() }),
 ]);
 export type EntityAvatar = Static<typeof entityAvatarSchema>;
+
+/**
+ * A `PUT …/avatar` JSON body: a built-in tinted icon in a colour, a colour that re-tints the
+ * custom icon worn, a full-colour icon (`capabilities.entityArt`), or an emoji
+ * (`capabilities.entityEmoji`).
+ */
+export type EntityIconSet =
+    | { readonly kind: "icon"; readonly name: string; readonly color: string }
+    | { readonly kind: "icon"; readonly color: string }
+    | { readonly kind: "art"; readonly name: string }
+    | { readonly kind: "emoji"; readonly emoji: string };
 
 /** A CUID2 identifier: opaque, URL-safe, and never ordered by the client. */
 export const cuid2Schema = Type.String();

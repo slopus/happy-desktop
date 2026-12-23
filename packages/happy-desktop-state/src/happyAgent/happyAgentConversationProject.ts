@@ -82,9 +82,7 @@ export function happyAgentConversationAgentAuthor(
         ...(identity.face.kind === "image"
             ? {
                   imageUrl: identity.face.url,
-                  ...(identity.face.iconColor === undefined
-                      ? {}
-                      : { imageIconColor: identity.face.iconColor }),
+                  ...(identity.face.tile === undefined ? {} : { imageTile: identity.face.tile }),
               }
             : { placeholderSeed: identity.face.seed }),
     };

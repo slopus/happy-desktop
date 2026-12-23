@@ -45,6 +45,7 @@ import {
     type HappyReceiptsStore,
     type HappyTypingSnapshot,
     type HappyTypingStore,
+    happyAgentEntityTile,
 } from "happy-desktop-state";
 import { conversationReceiptsOf, useReceipts } from "./receipts";
 import { typingSentence } from "./typingSentence";
@@ -131,7 +132,9 @@ export function messagingChannelRow(
             : channel.avatar
               ? {
                     imageUrl: channel.avatar.url,
-                    ...(channel.avatar.icon ? { imageIconColor: channel.avatar.icon.color } : {}),
+                    ...(channel.avatar.icon
+                        ? { imageTile: happyAgentEntityTile(channel.avatar.icon) }
+                        : {}),
                 }
               : { icon: channel.visibility === "private" ? "lock" : "hash" }),
         reorderable: false,
@@ -473,7 +476,7 @@ export function HappyMessagingPane(props: {
                   closable: false,
                   ...(face === undefined ? {} : { imageUrl: face }),
                   ...(channel?.kind === "channel" && channel.avatar?.icon
-                      ? { imageIconColor: channel.avatar.icon.color }
+                      ? { imageTile: happyAgentEntityTile(channel.avatar.icon) }
                       : {}),
               };
     const entry = props.entry;

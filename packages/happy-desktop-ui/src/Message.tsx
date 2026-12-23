@@ -1,3 +1,4 @@
+import type { EntityIconTile } from "./EntityIconImage";
 import { partitionComponentProps } from "./componentProps";
 import { mediaPictureArrived, mediaPictureHeld } from "./mediaPicture";
 import type { FileLinkOpenHandler, FileOpenHandler } from "./fileReference";
@@ -386,7 +387,7 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     gutterTime?: string;
     imageUrl?: string;
     /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile. */
-    imageIconColor?: string;
+    imageTile?: EntityIconTile;
     /** The ID whose live placeholder the author wears without a picture (`Avatar`). */
     placeholderSeed?: string;
     /** The conversation's own agent, which wears the Happy logo while it has no picture. */
@@ -609,7 +610,7 @@ export function Message(props: MessageProps) {
         "grouped",
         "gutterTime",
         "imageUrl",
-        "imageIconColor",
+        "imageTile",
         "placeholderSeed",
         "brandAvatar",
         "agentBubble",
@@ -706,7 +707,7 @@ export function Message(props: MessageProps) {
             />
         ) : (
             <Avatar
-                imageIconColor={happyAgent() ? undefined : local.imageIconColor}
+                imageTile={happyAgent() ? undefined : local.imageTile}
                 imageTheme={happyAgent() ? "brand" : undefined}
                 imageUrl={happyAgent() ? happyLogoBlackUrl : local.imageUrl}
                 initials={local.initials ?? deriveInitials(local.author)}

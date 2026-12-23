@@ -1,3 +1,4 @@
+import type { EntityIconTile } from "./EntityIconImage";
 import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
@@ -154,8 +155,8 @@ export type SidebarItem = {
     grayscale?: boolean;
     id: string;
     imageUrl?: string;
-    /** Says `imageUrl` is a built-in icon in this colour, drawn on its own tinted tile (`Avatar`). */
-    imageIconColor?: string;
+    /** Says `imageUrl` is an entity icon, drawn on its tinted (icon) or neutral (art, emoji) tile (`Avatar`). */
+    imageTile?: EntityIconTile;
     /** Unframed entity artwork in the existing 20px leading lane. */
     imageMark?: ImageMark;
     initials?: string;
@@ -2496,7 +2497,7 @@ function SidebarRow({
             <Avatar
                 grayscale={item().grayscale}
                 icon={item().icon}
-                imageIconColor={item().imageIconColor}
+                imageTile={item().imageTile}
                 imageUrl={item().imageUrl}
                 initials={item().initials ?? item().label.slice(0, 1).toUpperCase()}
                 online={item().kind === "person" ? item().online : undefined}

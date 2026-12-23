@@ -226,13 +226,44 @@
 
 /* An icon is a mark, not a photo: its own colour, softly, fills the tile
    (the placeholder while it loads), and the server's PNG, its margin baked
-   in, covers the box. */
-.happy-avatar[data-image-icon] {
+   in, covers the box. A dark appearance tints it from the colour's dark
+   tone, as the server draws the icon in it. */
+.happy-avatar[data-image-tile="icon"] {
     background: color-mix(
         in srgb,
         var(--happy-avatar-icon-color) var(--happy-avatar-icon-tile),
         transparent
     );
+}
+
+@media (prefers-color-scheme: dark) {
+    .happy-avatar[data-image-tile="icon"] {
+        background: color-mix(
+            in srgb,
+            var(--happy-avatar-icon-color-dark) var(--happy-avatar-icon-tile),
+            transparent
+        );
+    }
+}
+
+.happy-theme-dark .happy-avatar[data-image-tile="icon"],
+.happy-theme-midnight .happy-avatar[data-image-tile="icon"] {
+    background: color-mix(
+        in srgb,
+        var(--happy-avatar-icon-color-dark) var(--happy-avatar-icon-tile),
+        transparent
+    );
+}
+
+/* A full-colour icon or an emoji brings its own colours: it sits on the
+   neutral chip, as the # mark does. */
+.happy-avatar[data-image-tile="neutral"] {
+    background: var(--surface-ripple);
+}
+
+/* The dark-theme rendition's wrapper takes no box of its own. */
+.happy-entity-icon-image {
+    display: contents;
 }
 
 .happy-avatar__image {

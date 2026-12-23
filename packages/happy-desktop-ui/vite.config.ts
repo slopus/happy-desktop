@@ -1,4 +1,5 @@
 import { availableParallelism } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
@@ -43,6 +44,33 @@ export default defineConfig({
                 server.middlewares.use("/__tests__/pending.jpg", (_request, response) => {
                     response.setHeader("Content-Type", "image/jpeg");
                     response.flushHeaders();
+                });
+            },
+        },
+        {
+            // Standalone Blueprint has no Cluster API. Serve entity icons as
+            // its `…/avatar` and `/v0/entity-icons` routes do: `theme=dark`
+            // answers with the dark-tone rendition (`<dir>-dark/`) where one is
+            // on disk, and the light one otherwise, as the server does for a
+            // picture; `size` is ignored.
+            name: "blueprint-entity-icons",
+            apply: "serve",
+            configureServer(server) {
+                server.middlewares.use("/__entity-icons", (request, response, next) => {
+                    const url = new URL(request.url ?? "/", "http://blueprint");
+                    const path = decodeURIComponent(url.pathname).replace(/^\/+/u, "");
+                    if (path.includes("..") || !path.endsWith(".png")) return next();
+                    const slash = path.lastIndexOf("/");
+                    const dark = `${path.slice(0, slash)}-dark${path.slice(slash)}`;
+                    const assets = resolve(import.meta.dirname, "dev/assets");
+                    const file =
+                        url.searchParams.get("theme") === "dark" &&
+                        existsSync(resolve(assets, dark))
+                            ? resolve(assets, dark)
+                            : resolve(assets, path);
+                    if (!existsSync(file)) return next();
+                    response.setHeader("Content-Type", "image/png");
+                    response.end(readFileSync(file));
                 });
             },
         },

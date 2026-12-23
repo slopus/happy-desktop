@@ -379,7 +379,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                             <Avatar
                                 grayscale={item.grayscale}
                                 icon={item.icon}
-                                imageIconColor={item.imageIconColor}
+                                imageTile={item.imageTile}
                                 imageUrl={item.imageUrl}
                                 initials={item.initials ?? item.label.slice(0, 1).toUpperCase()}
                                 placeholderSeed={item.placeholderSeed}

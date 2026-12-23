@@ -1,12 +1,19 @@
 import { useState } from "react";
-import { EntityIconPicker, type EntityIconPickerTile } from "../../src/EntityIconPicker";
+import {
+    EntityIconPicker,
+    type EntityIconPickerEmoji,
+    type EntityIconPickerProps,
+    type EntityIconPickerTab,
+    type EntityIconPickerTile,
+} from "../../src/EntityIconPicker";
 import { Menu, type MenuItem } from "../../src/Menu";
+import { ENTITY_EMOJI_FIXTURE } from "../entityEmojiFixture";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-422";
 
-/** The server's colours, as `GET /v0/entity-icons` answers them. */
+/** The server's colours and their dark tones, as `GET /v0/entity-icons` answers them. */
 const COLORS: readonly string[] = [
     "#5f6368",
     "#d93025",
@@ -18,11 +25,32 @@ const COLORS: readonly string[] = [
     "#9334e6",
     "#d01884",
 ];
+const DARK_COLORS: readonly string[] = [
+    "#9aa0a6",
+    "#f28b82",
+    "#fcad70",
+    "#fdd663",
+    "#81c995",
+    "#78d9ec",
+    "#8ab4f8",
+    "#c58af9",
+    "#ff8bcb",
+];
 
 const NAMES =
     "rocket star heart bolt flame house briefcase folder book bulb chat mail bell megaphone phone code terminal bug gear wrench chart target trophy flag calendar people person robot brain eye lock key shield globe pin cloud database server laptop smartphone camera music palette coffee bag coin card box plant sparkles".split(
         " ",
     );
+const ART =
+    "rocket star heart bolt flame house briefcase folder book bulb chat mail bell megaphone phone code terminal bug gear wrench chart target trophy flag calendar".split(
+        " ",
+    );
+
+/**
+ * The Blueprint's stand-in for the server's icon routes (`vite.config.ts`):
+ * `theme=dark` answers with the dark tone where one is on disk.
+ */
+const served = (path: string): string => `/__entity-icons/${path}`;
 
 /**
  * The server draws each tile in the colour being picked; the blueprint has
@@ -31,11 +59,45 @@ const NAMES =
 function tilesOf(color: string): EntityIconPickerTile[] {
     const set =
         color === "#e8710a" || color === "#d93025" || color === "#f9ab00" ? "orange" : "blue";
-    return NAMES.map((name) => ({
-        name,
-        url: new URL(`../assets/entity-icons/${set}/${name}.png`, import.meta.url).href,
-    }));
+    return NAMES.map((name) => {
+        const url = served(`entity-icons/${set}/${name}.png`);
+        return { name, url, darkUrl: `${url}?theme=dark` };
+    });
 }
+
+const ART_TILES: readonly EntityIconPickerTile[] = ART.map((name) => ({
+    name,
+    url: served(`entity-icons/art/${name}.png`),
+}));
+
+const EMOJI: readonly EntityIconPickerEmoji[] = ENTITY_EMOJI_FIXTURE.map((entry) => ({
+    ...entry,
+    url: served(
+        `entity-icons/emoji/${Array.from(entry.emoji, (char) => char.codePointAt(0)!.toString(16)).join("-")}.png`,
+    ),
+}));
+
+const TABS: readonly EntityIconPickerTab[] = ["icons", "art", "emoji"];
+const noop = () => {};
+
+/** What every specimen shares; each says only what it is about. */
+const base = {
+    art: ART_TILES,
+    colors: COLORS,
+    darkColors: DARK_COLORS,
+    emoji: EMOJI,
+    onArtChoose: noop,
+    onClose: noop,
+    onColorChoose: noop,
+    onEmojiChoose: noop,
+    onIconChoose: noop,
+    onRemove: noop,
+    onTabChoose: noop,
+    onTitleCommit: noop,
+    onUpload: noop,
+    tabs: TABS,
+} satisfies Partial<EntityIconPickerProps>;
+const { onTitleCommit: _rename, ...readOnly } = base;
 
 /* A bot's row menu and a channel's: one item opens this picker for the name
    and the icon, in place of Rename, Change and Remove. */
@@ -59,25 +121,46 @@ const channelMenu: MenuItem[] = [
 ];
 
 function Live() {
+    const [tab, setTab] = useState<EntityIconPickerTab>("icons");
     const [color, setColor] = useState("#1a73e8");
-    const [chosen, setChosen] = useState<string | undefined>("rocket");
+    const [chosen, setChosen] = useState<EntityIconPickerProps["chosen"]>({
+        kind: "icon",
+        name: "rocket",
+    });
     const tiles = tilesOf(color);
+    const dark = DARK_COLORS[COLORS.indexOf(color)];
+    const current =
+        chosen?.kind === "icon"
+            ? {
+                  currentUrl: tiles.find((tile) => tile.name === chosen.name)?.url ?? "",
+                  currentTile: { color, ...(dark ? { darkColor: dark } : {}) },
+              }
+            : chosen?.kind === "art"
+              ? {
+                    currentUrl: ART_TILES.find((tile) => tile.name === chosen.name)?.url ?? "",
+                    currentTile: "neutral" as const,
+                }
+              : chosen?.kind === "emoji"
+                ? {
+                      currentUrl: EMOJI.find((entry) => entry.emoji === chosen.emoji)?.url ?? "",
+                      currentTile: "neutral" as const,
+                  }
+                : {};
     return (
         <EntityIconPicker
+            {...base}
+            {...current}
             catalog="ready"
-            chosen={chosen}
-            icons
-            currentUrl={chosen ? tiles.find((tile) => tile.name === chosen)?.url : undefined}
-            currentIconColor={chosen ? color : undefined}
-            onClose={() => {}}
-            onColorChoose={setColor}
-            onIconChoose={setChosen}
-            onRemove={() => setChosen(undefined)}
-            onTitleCommit={() => {}}
-            onUpload={() => {}}
+            {...(chosen ? { chosen } : {})}
             color={color}
-            colors={COLORS}
+            onArtChoose={(name) => setChosen({ kind: "art", name })}
+            onColorChoose={setColor}
+            onEmojiChoose={(emoji) => setChosen({ kind: "emoji", emoji })}
+            onIconChoose={(name) => setChosen({ kind: "icon", name })}
+            onRemove={() => setChosen(undefined)}
+            onTabChoose={setTab}
             removable={chosen !== undefined}
+            tab={tab}
             tiles={tiles}
             title="Launch checklist"
         />
@@ -88,13 +171,13 @@ export function EntityIconPickerPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The name and picture of a task, a Happy Space, a channel or a bot, edited in place from its row's or tab's one Edit item. Its name sits at the top with its picture beside it and is renamed on Enter or as the picker closes. Under it a row of colours chooses the one colour the server draws every icon in, its second tone the same colour lighter, and under that the server's icons are drawn in it. Upload image, for a picture of its own, leads the bottom line; Remove icon trails it while one is worn. The grid keeps its rows' room while it is read, so nothing under it moves. Where the server keeps no built-in icons for the kind, the colours and the grid are left out."
+            summary="The name and picture of a task, a Happy Space, a channel or a bot, edited in place from its row's or tab's one Edit item. Its name sits at the top with its picture beside it and is renamed on Enter or as the picker closes. Under it a tab for each kind of icon the server keeps: Icons, the tinted set under a row of colours, each icon in the one colour chosen with its second tone lighter; Color, full-colour icons; and Emoji, searched by name and listed by category, drawing only the lines in view. In a dark appearance the colours and the tinted icons are drawn in their dark tones. The tabs keep one height, so nothing under them moves. Upload image, for a picture of its own, leads the bottom line; Remove icon trails it while one is worn. Where the server keeps no icons for the kind, the tabs are left out."
             title="Entity icon picker"
         >
             <div className="specimen-grid">
                 <Specimen
-                    detail="310px card · 12px padding · 8 × 32px tiles, 4px gaps · 20px swatches · one colour row · interactive"
-                    label="Icon set"
+                    detail="310px card · 12px padding · tabs · 8 × 32px tiles, 4px gaps · 20px swatches · interactive"
+                    label="Live"
                     number="EIP-01"
                     stage="app"
                 >
@@ -104,45 +187,81 @@ export function EntityIconPickerPage() {
                     </div>
                 </Specimen>
                 <Specimen
-                    detail="nothing worn · first colour preselected · no Remove"
-                    label="No icon yet"
+                    detail="the tinted set under the colours · rocket in blue worn"
+                    label="Icons"
                     number="EIP-02"
                     stage="app"
                 >
-                    <EntityIconPicker
-                        icons
-                        catalog="ready"
-                        onClose={() => {}}
-                        onIconChoose={() => {}}
-                        onColorChoose={() => {}}
-                        onRemove={() => {}}
-                        onTitleCommit={() => {}}
-                        onUpload={() => {}}
-                        color="#e8710a"
-                        colors={COLORS}
-                        removable={false}
-                        tiles={tilesOf("#e8710a")}
-                        title="design-reviews"
-                    />
+                    <div data-shot="tab-icons">
+                        <EntityIconPicker
+                            {...base}
+                            catalog="ready"
+                            chosen={{ kind: "icon", name: "rocket" }}
+                            color="#1a73e8"
+                            currentTile={{ color: "#1a73e8", darkColor: "#8ab4f8" }}
+                            currentUrl={served("entity-icons/blue/rocket.png")}
+                            removable
+                            tab="icons"
+                            tiles={tilesOf("#1a73e8")}
+                            title="Launch checklist"
+                        />
+                    </div>
                 </Specimen>
                 <Specimen
-                    detail="icons being read · the grid keeps seven rows"
-                    label="Loading"
+                    detail="full-colour icons on the neutral chip · no colours"
+                    label="Color"
                     number="EIP-03"
                     stage="app"
                 >
+                    <div data-shot="tab-art">
+                        <EntityIconPicker
+                            {...base}
+                            catalog="ready"
+                            chosen={{ kind: "art", name: "bulb" }}
+                            color="#1a73e8"
+                            currentTile="neutral"
+                            currentUrl={served("entity-icons/art/bulb.png")}
+                            removable
+                            tab="art"
+                            tiles={tilesOf("#1a73e8")}
+                            title="Ideas"
+                        />
+                    </div>
+                </Specimen>
+                <Specimen
+                    detail="search · sections by category · only the lines in view are drawn"
+                    label="Emoji"
+                    number="EIP-04"
+                    stage="app"
+                >
+                    <div data-shot="tab-emoji">
+                        <EntityIconPicker
+                            {...base}
+                            catalog="ready"
+                            chosen={{ kind: "emoji", emoji: "😀" }}
+                            color="#1a73e8"
+                            currentTile="neutral"
+                            currentUrl={EMOJI[0]!.url}
+                            removable
+                            tab="emoji"
+                            tiles={tilesOf("#1a73e8")}
+                            title="random"
+                        />
+                    </div>
+                </Specimen>
+                <Specimen
+                    detail="the catalog being read · the tabs keep their room"
+                    label="Loading"
+                    number="EIP-05"
+                    stage="app"
+                >
                     <EntityIconPicker
-                        icons
+                        {...base}
                         catalog="loading"
-                        onClose={() => {}}
-                        onIconChoose={() => {}}
-                        onColorChoose={() => {}}
-                        onRemove={() => {}}
-                        onTitleCommit={() => {}}
-                        onUpload={() => {}}
                         color=""
                         colors={[]}
                         removable
+                        tab="icons"
                         tiles={[]}
                         title="Fix login redirect"
                     />
@@ -150,43 +269,34 @@ export function EntityIconPickerPage() {
                 <Specimen
                     detail="the read failed · a name that cannot be changed here"
                     label="Failed, read-only name"
-                    number="EIP-04"
+                    number="EIP-06"
                     stage="app"
                 >
                     <EntityIconPicker
-                        icons
+                        {...readOnly}
                         catalog="failed"
-                        onClose={() => {}}
-                        onIconChoose={() => {}}
-                        onColorChoose={() => {}}
-                        onRemove={() => {}}
-                        onUpload={() => {}}
                         color=""
                         colors={[]}
                         removable={false}
+                        tab="icons"
                         tiles={[]}
                         title="Team dashboard"
                     />
                 </Specimen>
                 <Specimen
-                    detail="a kind whose server keeps no built-in icons for it · name, Upload image and Remove only"
+                    detail="a server that keeps no icons for the kind · name, Upload image and Remove only"
                     label="Pictures only"
-                    number="EIP-05"
+                    number="EIP-07"
                     stage="app"
                 >
                     <EntityIconPicker
+                        {...base}
                         catalog="loading"
-                        currentUrl={new URL("../assets/repo-photo-fox.webp", import.meta.url).href}
-                        icons={false}
-                        onClose={() => {}}
-                        onIconChoose={() => {}}
-                        onColorChoose={() => {}}
-                        onRemove={() => {}}
-                        onTitleCommit={() => {}}
-                        onUpload={() => {}}
                         color=""
-                        colors={[]}
+                        currentUrl={new URL("../assets/repo-photo-fox.webp", import.meta.url).href}
                         removable
+                        tab="icons"
+                        tabs={[]}
                         tiles={[]}
                         title="Release Bot"
                     />
@@ -194,7 +304,7 @@ export function EntityIconPickerPage() {
                 <Specimen
                     detail="a bot's row menu · one item opens the picker"
                     label="Bot menu"
-                    number="EIP-06"
+                    number="EIP-08"
                     stage="app"
                 >
                     <div data-shot="bot-menu" style={{ display: "flex" }}>
@@ -204,40 +314,11 @@ export function EntityIconPickerPage() {
                 <Specimen
                     detail="a channel's row and tab menu · one item opens the picker"
                     label="Channel menu"
-                    number="EIP-07"
+                    number="EIP-09"
                     stage="app"
                 >
                     <div data-shot="channel-menu" style={{ display: "flex" }}>
                         <Menu items={channelMenu} width={232} />
-                    </div>
-                </Specimen>
-                <Specimen
-                    detail="a bot, as a task is: its name, the colours and the grid, Upload image and Remove icon"
-                    label="Bot"
-                    number="EIP-08"
-                    stage="app"
-                >
-                    <div data-shot="bot-picker">
-                        <EntityIconPicker
-                            catalog="ready"
-                            chosen="robot"
-                            currentIconColor="#1a73e8"
-                            currentUrl={
-                                tilesOf("#1a73e8").find((tile) => tile.name === "robot")?.url
-                            }
-                            icons
-                            onClose={() => {}}
-                            onIconChoose={() => {}}
-                            onColorChoose={() => {}}
-                            onRemove={() => {}}
-                            onTitleCommit={() => {}}
-                            onUpload={() => {}}
-                            color="#1a73e8"
-                            colors={COLORS}
-                            removable
-                            tiles={tilesOf("#1a73e8")}
-                            title="Release Bot"
-                        />
                     </div>
                 </Specimen>
             </div>

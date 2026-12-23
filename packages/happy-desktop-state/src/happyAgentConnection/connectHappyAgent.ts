@@ -7910,13 +7910,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 () => {
                     const bot = botOf(botId);
                     if (bot === undefined) throw new Error("The bot is not loaded.");
-                    return client.setBotAvatarIcon(
-                        botId,
-                        "name" in icon
-                            ? { name: icon.name, color: icon.color }
-                            : { color: icon.color },
-                        { ifMatch: bot.version, signal: rootController.signal },
-                    );
+                    return client.setBotAvatarIcon(botId, icon, {
+                        ifMatch: bot.version,
+                        signal: rootController.signal,
+                    });
                 },
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
@@ -8180,13 +8177,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 () => {
                     const task = taskOf(taskId);
                     if (task === undefined) throw new Error("The task is not loaded.");
-                    return client.setTaskAvatarIcon(
-                        taskId,
-                        "name" in icon
-                            ? { name: icon.name, color: icon.color }
-                            : { color: icon.color },
-                        { ifMatch: task.version, signal: deadlineSignal() },
-                    );
+                    return client.setTaskAvatarIcon(taskId, icon, {
+                        ifMatch: task.version,
+                        signal: deadlineSignal(),
+                    });
                 },
                 taskResponseAdopt,
                 undefined,

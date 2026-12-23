@@ -11,6 +11,10 @@ import { spaceFollowCreate } from "./spaceFollow.js";
 import { spacePath, spaceRead, type HappyAgentSpace } from "./spaceRead.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
+import {
+    happyAgentEntityIconEqual,
+    happyAgentEntityIconRead,
+} from "../happyAgent/happyAgentEntityIcon.js";
 import { spaceViewerStoreCreate, type HappyAgentSpaceViewerStore } from "./spaceViewerStore.js";
 
 export interface SpaceTransport {
@@ -23,7 +27,7 @@ export interface SpaceNavigation {
     readonly titles: ReadonlyMap<string, string>;
     /** The opened Spaces that wear an icon of their own, as the address of its picture. */
     readonly avatars: ReadonlyMap<string, string>;
-    /** Of those, the ones whose icon is a built-in one, as chosen (`capabilities.entityIcons`). */
+    /** Of those, the ones that wear an icon rather than a picture, as chosen. */
     readonly icons: ReadonlyMap<string, HappyAgentEntityIcon>;
     /** The opened Spaces the reader may share (`canShare`), as last read. */
     readonly shareable: ReadonlySet<string>;
@@ -70,17 +74,8 @@ export function happyAgentSpacesCreate(
             space.avatar == null
                 ? undefined
                 : happyAgentImageUrl(endpoint, `/${spacePath(id)}/avatar`, space.avatar.thumbhash);
-        const icon: HappyAgentEntityIcon | undefined =
-            space.avatar?.kind !== "icon"
-                ? undefined
-                : space.avatar.source === "catalog"
-                  ? { source: "catalog", name: space.avatar.name, color: space.avatar.color }
-                  : { source: "custom", color: space.avatar.color };
-        const iconHeld = icons.get(id);
-        const iconSame =
-            iconHeld?.color === icon?.color &&
-            (iconHeld?.source === "catalog" ? iconHeld.name : undefined) ===
-                (icon?.source === "catalog" ? icon.name : undefined);
+        const icon = happyAgentEntityIconRead(space.avatar);
+        const iconSame = happyAgentEntityIconEqual(icons.get(id), icon);
         if (
             titles.get(id) === space.title &&
             avatars.get(id) === avatar &&

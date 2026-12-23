@@ -1,3 +1,4 @@
+import type { EntityIconTile } from "./EntityIconImage";
 import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { Avatar } from "./Avatar";
@@ -91,8 +92,8 @@ export type TabItem = {
      * sidebar row draws it with, so a tab and its row wear one shape.
      */
     imageUrl?: string;
-    /** Says `imageUrl` is a built-in icon in this colour, drawn on its own tinted tile. */
-    imageIconColor?: string;
+    /** Says `imageUrl` is an entity icon, drawn on its tinted (icon) or neutral (art, emoji) tile. */
+    imageTile?: EntityIconTile;
     /**
      * The tab is what a voice call is pointing at. Its own ring and microphone,
      * never the active or unread treatment.
@@ -122,7 +123,7 @@ function tabLeadingMark(tab: TabItem, iconSize: 14 | 16 | 18) {
         />
     ) : tab.imageUrl !== undefined ? (
         <Avatar
-            imageIconColor={tab.imageIconColor}
+            imageTile={tab.imageTile}
             imageUrl={tab.imageUrl}
             initials=""
             size="xs"
@@ -297,7 +298,7 @@ export function TabCarried(props: {
     /** What is carried, as the tab it is or would become. */
     readonly tab: Pick<
         TabItem,
-        "label" | "icon" | "filePath" | "imageMark" | "imageUrl" | "imageIconColor"
+        "label" | "icon" | "filePath" | "imageMark" | "imageUrl" | "imageTile"
     >;
     /** The pointer is over somewhere a release would drop it. */
     readonly over?: boolean;

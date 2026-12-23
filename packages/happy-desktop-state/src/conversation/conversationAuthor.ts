@@ -1,3 +1,4 @@
+import type { HappyAgentEntityTile } from "../happyAgent/happyAgentTypes.js";
 /**
  * Render-ready stable identity shared by every denormalized surface occurrence,
  * promoted out of the identity module so a conversation entry can name its
@@ -16,8 +17,8 @@ export interface ConversationAuthor {
     readonly photoFileId?: string;
     /** Already-safe display URL for an inline profile photo. */
     readonly imageUrl?: string;
-    /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile. */
-    readonly imageIconColor?: string;
+    /** Says `imageUrl` is an icon, drawn on this tile. */
+    readonly imageTile?: HappyAgentEntityTile;
     /** The seed of the live placeholder an author with no photo wears, as its own row picks it. */
     readonly placeholderSeed?: string;
     /**

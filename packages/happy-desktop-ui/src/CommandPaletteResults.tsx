@@ -1,3 +1,4 @@
+import type { EntityIconTile } from "./EntityIconImage";
 import { t } from "happy-desktop-i18n";
 import { useCallback, type CSSProperties, type ReactNode } from "react";
 import { Avatar, type ToneName } from "./Avatar";
@@ -27,7 +28,7 @@ export type CommandPaletteResultsAvatar = {
     initials: string;
     imageUrl?: string;
     /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile (`Avatar`). */
-    imageIconColor?: string;
+    imageTile?: EntityIconTile;
     icon?: IconName;
     /** The ID whose live placeholder it wears without a picture or glyph (`Avatar`). */
     placeholderSeed?: string;
@@ -198,7 +199,7 @@ function twoLineRowContent(row: CommandPaletteCommandRow) {
                 ) : row.avatar ? (
                     <Avatar
                         icon={row.avatar.icon}
-                        imageIconColor={row.avatar.imageIconColor}
+                        imageTile={row.avatar.imageTile}
                         imageUrl={row.avatar.imageUrl}
                         initials={row.avatar.initials}
                         placeholderSeed={row.avatar.placeholderSeed}
@@ -267,7 +268,7 @@ function commandRowContent(row: CommandPaletteCommandRow, twoLines: boolean) {
                     <Avatar
                         grayscale={row.avatar.grayscale}
                         icon={row.avatar.icon}
-                        imageIconColor={row.avatar.imageIconColor}
+                        imageTile={row.avatar.imageTile}
                         imageUrl={row.avatar.imageUrl}
                         initials={row.avatar.initials}
                         placeholderSeed={row.avatar.placeholderSeed}

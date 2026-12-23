@@ -2862,6 +2862,10 @@ export function happyAgentWorkspaceClientCreate(
                     happyAgentHealthCapability(deps.connection.sync.health(), "entityIcons"),
                 picturesOffered: () =>
                     happyAgentHealthCapability(deps.connection.sync.health(), "entityPictures"),
+                artOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "entityArt"),
+                emojiOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "entityEmoji"),
                 client: deps.client,
                 connectActions: deps.connection,
             });

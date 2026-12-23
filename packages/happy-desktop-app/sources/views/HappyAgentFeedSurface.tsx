@@ -202,7 +202,7 @@ function feedBotFace(found: FeedBotFound): HappyAgentFeedFace {
             type: "agent",
             initials,
             imageUrl: bot.avatar.url,
-            ...(bot.avatar.iconColor === undefined ? {} : { imageIconColor: bot.avatar.iconColor }),
+            ...(bot.avatar.tile === undefined ? {} : { imageTile: bot.avatar.tile }),
         };
     return bot.systemKey === "chief_of_staff"
         ? { type: "agent", initials }

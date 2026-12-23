@@ -9,6 +9,7 @@ import {
     type HappyAgentChiefOfStaffRequest,
     type HappyAgentSpaceViewerStore,
     type SpaceNavigation,
+    happyAgentEntityTile,
 } from "happy-desktop-state";
 import {
     Button,
@@ -38,13 +39,13 @@ export function openedSpaceSections(navigation: SpaceNavigation): SidebarSection
             items: navigation.opened.map(({ spaceId }) => {
                 const label = navigation.titles.get(spaceId) || t().app.spaces.space;
                 const imageUrl = navigation.avatars.get(spaceId);
-                const imageIconColor = navigation.icons.get(spaceId)?.color;
+                const imageTile = happyAgentEntityTile(navigation.icons.get(spaceId));
                 return {
                     id: spaceRowId(spaceId),
                     label,
                     kind: "project",
                     ...(imageUrl
-                        ? { imageUrl, ...(imageIconColor ? { imageIconColor } : {}) }
+                        ? { imageUrl, ...(imageTile ? { imageTile } : {}) }
                         : { icon: "space", tint: "indigo" }),
                     reorderable: false,
                     action: {
@@ -207,7 +208,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
     return (
         <HappyAgentSpaceViewer
             imageUrl={space ? navigation.avatars.get(space.id) : undefined}
-            imageIconColor={space ? navigation.icons.get(space.id)?.color : undefined}
+            imageTile={space ? happyAgentEntityTile(navigation.icons.get(space.id)) : undefined}
             viewer={viewer}
             trailing={
                 <>

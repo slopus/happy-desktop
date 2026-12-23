@@ -1,3 +1,4 @@
+import type { EntityIconTile } from "happy-desktop-ui";
 import { formatDate, t } from "happy-desktop-i18n";
 import type {
     HappyAgentArtifact,
@@ -25,6 +26,7 @@ import {
     type HappyMessagingChannelId,
     type HappyMessagingMessageId,
     type HappyMessagingSnapshot,
+    happyAgentEntityTile,
 } from "happy-desktop-state";
 import {
     HAPPY_AGENT_UNTITLED_SESSION_TITLE,
@@ -80,7 +82,7 @@ export type CommandPaletteGlyph =
           readonly initials: string;
           readonly imageUrl?: string;
           /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile. */
-          readonly imageIconColor?: string;
+          readonly imageTile?: EntityIconTile;
           readonly icon?: IconName;
           readonly placeholderSeed?: string;
       }
@@ -414,7 +416,7 @@ export interface CommandPaletteInput extends CommandPaletteContext {
         /** Its own icon's picture, when it wears one. */
         readonly imageUrl?: string | undefined;
         /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile. */
-        readonly imageIconColor?: string | undefined;
+        readonly imageTile?: EntityIconTile | undefined;
     }[];
     readonly themeMode: ThemeMode;
     readonly themeModes?: readonly ThemeMode[];
@@ -756,7 +758,7 @@ function taskGlyph(task: HappyAgentTask): CommandPaletteGlyph {
             kind: "avatar",
             initials: "",
             imageUrl: task.avatar.url,
-            ...(task.avatar.icon ? { imageIconColor: task.avatar.icon.color } : {}),
+            ...(task.avatar.icon ? { imageTile: happyAgentEntityTile(task.avatar.icon) } : {}),
         };
     const owner = task.owner;
     return {
@@ -780,7 +782,7 @@ function botGlyph(bot: HappyAgentBot): CommandPaletteGlyph {
         ...(bot.avatar
             ? {
                   imageUrl: bot.avatar.url,
-                  ...(bot.avatar.icon ? { imageIconColor: bot.avatar.icon.color } : {}),
+                  ...(bot.avatar.icon ? { imageTile: happyAgentEntityTile(bot.avatar.icon) } : {}),
               }
             : bot.systemKey === "chief_of_staff"
               ? {}
@@ -1254,7 +1256,9 @@ function messagingGlyph(
             kind: "avatar",
             initials: "",
             imageUrl: channel.avatar.url,
-            ...(channel.avatar.icon ? { imageIconColor: channel.avatar.icon.color } : {}),
+            ...(channel.avatar.icon
+                ? { imageTile: happyAgentEntityTile(channel.avatar.icon) }
+                : {}),
         };
     return {
         kind: "icon",
@@ -1386,7 +1390,7 @@ function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
                           kind: "avatar",
                           initials: "",
                           imageUrl: space.imageUrl,
-                          ...(space.imageIconColor ? { imageIconColor: space.imageIconColor } : {}),
+                          ...(space.imageTile ? { imageTile: space.imageTile } : {}),
                       }
                     : { kind: "icon", name: "space" },
                 command: {
@@ -2059,7 +2063,7 @@ function remoteRow(
             // One this window opened wears the icon its sidebar row does.
             const opened = input.spaces?.find((space) => space.id === hit.spaceId);
             const imageUrl = opened?.imageUrl;
-            const imageIconColor = opened?.imageIconColor;
+            const imageTile = opened?.imageTile;
             return {
                 row: {
                     kind: "command",
@@ -2076,7 +2080,7 @@ function remoteRow(
                               kind: "avatar",
                               initials: "",
                               imageUrl,
-                              ...(imageIconColor ? { imageIconColor } : {}),
+                              ...(imageTile ? { imageTile } : {}),
                           }
                         : { kind: "icon", name: "space" },
                     command: {
