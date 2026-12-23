@@ -34,6 +34,15 @@ export default translation<"pl", typeof en>()({
         sendReceipts: "Wysyłaj potwierdzenia odczytu",
         sendReceiptsDescription:
             "Inni widzą, kiedy ich wiadomości zostały przeczytane. Po wyłączeniu nikt nie widzi, co jest czytane na tym koncie, a potwierdzenia odczytu własnych wiadomości nadal są widoczne. Zapisywane na koncie.",
+        chatPanel: "Panel czatu",
+        chatPanelOpen: "Czat z {name} z dowolnej aplikacji",
+        chatPanelOpenDescription: "Otwiera się nad tym, co robisz, skrótem lub z paska menu",
+        chatPanelHotkey: "Skrót klawiszowy",
+        chatPanelHotkeyDescription: "Otwiera czat u góry ekranu i ponownie go zamyka",
+        hotkeyUnavailable:
+            "Skrót {hotkey} jest niedostępny, zwykle dlatego, że używa go inna aplikacja. Wybierz inny skrót.",
+        hotkeyChange: "Zmień skrót, {hotkey}",
+        hotkeyRecording: "Naciśnij skrót",
         keepAwake: "Bez usypiania",
         keepComputerAwake: "Nie usypiaj komputera",
         keepComputerAwakeDescription:

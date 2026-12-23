@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { customThemeParse } from "happy-desktop-state/customTheme";
+import { hotkeyParse } from "happy-desktop-state/hotkey";
 import type {
     DesktopAppearanceMode,
     DesktopConfig,
@@ -21,6 +22,8 @@ const MAXIMUM_VALUE_LENGTH = 500;
 const SETTLE_MS = 80;
 const CONFIG_FIELDS = [
     "appearance",
+    "chatPanelEnabled",
+    "chatPanelHotkey",
     "customTheme",
     "defaultEffort",
     "defaultModel",
@@ -37,6 +40,9 @@ const CONFIG_FIELDS = [
 ] as const satisfies readonly (keyof DesktopConfig)[];
 const EXPECTED: Record<keyof DesktopConfig, string> = {
     appearance: '"system", "light", "dark", "midnight", or "custom"',
+    chatPanelEnabled: "a boolean",
+    chatPanelHotkey:
+        'an object with key, a physical key such as "Space" or "KeyJ", and modifiers, a list of "control", "option", "shift" and "command" with more than "shift" in it',
     customTheme: "an object with base and colors",
     defaultEffort: "a nonempty string of at most 500 characters",
     defaultModel:
@@ -305,6 +311,13 @@ export function desktopConfigParse(
     }
     const config: DesktopConfig = {
         appearance: field("appearance", appearanceModeParse, previous.appearance, "system"),
+        chatPanelEnabled: field(
+            "chatPanelEnabled",
+            booleanParse,
+            previous.chatPanelEnabled,
+            undefined,
+        ),
+        chatPanelHotkey: field("chatPanelHotkey", hotkeyParse, previous.chatPanelHotkey, undefined),
         ...(customTheme ? { customTheme } : {}),
         defaultEffort: field(
             "defaultEffort",

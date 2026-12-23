@@ -6,6 +6,7 @@ import type {
     DesktopReactDevtoolsMessage,
 } from "./desktopProfiler";
 import type {
+    ChatPanelHotkeyStatus,
     CustomTheme,
     HappyAgentPhonePairingHostUpdate,
     HappyCloudDeviceSignInHostUpdate,
@@ -13,6 +14,7 @@ import type {
     HappyCloudInvitePreviewResult,
     HappyCloudOnboardingChatCall,
     HappyCloudOnboardingChatReply,
+    Hotkey,
 } from "happy-desktop-state";
 import type { ServerSessionSnapshot } from "./serverRemoteAuthorization";
 
@@ -348,6 +350,10 @@ export interface DesktopModelPreference extends DesktopModelIdentity {
  */
 export interface DesktopConfig {
     readonly appearance: DesktopAppearanceMode;
+    /** Whether the Chief of Staff opens in a panel over other apps, on macOS; on when absent. */
+    readonly chatPanelEnabled?: boolean;
+    /** The system-wide hotkey that opens it; Control-Option-Space when absent. */
+    readonly chatPanelHotkey?: Hotkey;
     readonly customTheme?: CustomTheme;
     readonly defaultModel?: DesktopDefaultModel;
     readonly defaultEffort: string;
@@ -1471,6 +1477,8 @@ export interface HappyDesktopBridge {
     mainWindowOpenSubscribe?(listener: () => void): () => void;
     /** The oldest thing left for the main window to open, or nothing. */
     mainWindowOpenTake?(): Promise<DesktopMainWindowTarget | undefined>;
+    /** Present only on macOS, in shells with the floating chat panel. */
+    readonly chatPanel?: DesktopChatPanelBridge;
     directoryPick(): Promise<string | undefined>;
     desktopConfigGet(): Promise<DesktopConfig>;
     desktopConfigWrite(config: DesktopConfig): Promise<void>;
@@ -1586,6 +1594,33 @@ export interface HappyMediaPreviewBridge {
     mediaPreviewClose(): Promise<void>;
 }
 
+/** What the shell says of the floating chat panel. */
+export interface DesktopChatPanelState {
+    readonly hotkey: ChatPanelHotkeyStatus;
+}
+
+/**
+ * The floating chat panel on macOS: a chat window that opens over other apps
+ * by a system-wide hotkey or from the menu bar. Its settings are the desktop
+ * document's `chatPanelEnabled` and `chatPanelHotkey`.
+ */
+export interface DesktopChatPanelBridge {
+    /** The state now, then every change. */
+    stateSubscribe(listener: (state: DesktopChatPanelState) => void): () => void;
+    /**
+     * From the main window: the route path of the conversation the panel
+     * shows, the Chief of Staff's on the server on screen, or nothing while
+     * there is none.
+     */
+    targetSet(path: string | undefined): void;
+    /** From the main window: a new hotkey is being pressed, so the one in use must not answer. */
+    recordingSet(recording: boolean): void;
+    /** From the panel itself: puts it away, keeping it as it is. */
+    hide(): void;
+    /** In the panel itself: whether it is on screen, now and then on every change. */
+    shownSubscribe(listener: (shown: boolean) => void): () => void;
+}
+
 /** What a chat window leads to that belongs in the main window. */
 export type DesktopMainWindowTarget =
     /** A place in the app, by the connection it is on and its route path. */
@@ -1682,6 +1717,13 @@ export const desktopIpc = {
     mediaPreviewGet: "happy:media-preview:get",
     mediaPreviewOpen: "happy:media-preview:open",
     chatWindowOpen: "happy:chat-window:open",
+    chatPanelGet: "happy:chat-panel:get",
+    chatPanelChanged: "happy:chat-panel:changed",
+    chatPanelTargetSet: "happy:chat-panel:target-set",
+    chatPanelRecordingSet: "happy:chat-panel:recording-set",
+    chatPanelHide: "happy:chat-panel:hide",
+    chatPanelShownGet: "happy:chat-panel:shown-get",
+    chatPanelShownChanged: "happy:chat-panel:shown-changed",
     mainWindowOpen: "happy:main-window:open",
     mainWindowOpenReceived: "happy:main-window:open-received",
     mainWindowOpenTake: "happy:main-window:open-take",
@@ -1775,8 +1817,14 @@ export const mediaPreviewView = { key: "view", value: "media-preview" } as const
  * Query a chat window is loaded with: the view, and the route path of the one
  * conversation it shows. Unlike the preview window it is the application, with
  * the application's bridge, so only its address says which of the two it is.
+ * `panel` is there only in the floating chat panel, which is a chat window too.
  */
-export const chatWindowView = { key: "view", value: "chat", path: "chat" } as const;
+export const chatWindowView = {
+    key: "view",
+    value: "chat",
+    path: "chat",
+    panel: "panel",
+} as const;
 
 /**
  * Launch argument that tells the preload it is loading the preview window, so

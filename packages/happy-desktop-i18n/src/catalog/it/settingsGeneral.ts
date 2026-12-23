@@ -34,6 +34,16 @@ export default translation<"it", typeof en>()({
         sendReceipts: "Invia conferme di lettura",
         sendReceiptsDescription:
             "Consenti agli altri di vedere quando leggi i loro messaggi. Se disattivato, nessuno vede cosa leggi; tu continui a vedere chi legge i tuoi. Salvato nel tuo account.",
+        chatPanel: "Pannello chat",
+        chatPanelOpen: "Chatta con {name} da qualsiasi app",
+        chatPanelOpenDescription:
+            "Si apre sopra quello che stai facendo, con una scorciatoia o dalla barra dei menu",
+        chatPanelHotkey: "Scorciatoia da tastiera",
+        chatPanelHotkeyDescription: "Apre la chat nella parte alta dello schermo e la richiude",
+        hotkeyUnavailable:
+            "{hotkey} non è disponibile, di solito perché la usa un’altra app. Scegli un’altra scorciatoia.",
+        hotkeyChange: "Cambia la scorciatoia, {hotkey}",
+        hotkeyRecording: "Premi una scorciatoia",
         keepAwake: "Mantieni attivo",
         keepComputerAwake: "Mantieni attivo il computer",
         keepComputerAwakeDescription:

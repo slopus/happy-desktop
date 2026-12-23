@@ -57,6 +57,7 @@ import {
     type HappyAgentSurfaces,
     type HappyAgentViewers,
     type HappyAgentViewersActivity,
+    type HappyAgentWindowShown,
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceMemoryDocument,
     type HappyAgentStickersAvailablePersistence,
@@ -660,6 +661,7 @@ export function happyAgentConnectionOpen(input: {
     readonly terminalColorScheme: () => TerminalColorScheme;
     /** Whether the person is at this window, for what it tells the Happy Agent it views. */
     readonly viewersActivity?: HappyAgentViewersActivity;
+    readonly windowShown?: HappyAgentWindowShown;
     /**
      * Present in a window that shows one conversation: it keeps its own record
      * of where the reader was, and reads no other conversation ahead.
@@ -1117,6 +1119,7 @@ export function happyAgentConnectionOpen(input: {
         if (!workspace) {
             workspace = happyAgentWorkspaceStoreCreate(client, {
                 host: input.host,
+                ...(input.windowShown ? { windowShown: input.windowShown } : {}),
                 viewPreferences: desktopViewPreferencesPersistence(input.happyAgentId),
                 scrollMemory: desktopScrollMemoryPersistence(input.happyAgentId),
                 // How many conversations just left this window keeps mounted is a

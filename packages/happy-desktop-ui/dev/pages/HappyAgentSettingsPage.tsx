@@ -840,6 +840,15 @@ export function HappyAgentSettingsBlueprintPage() {
                                 onThemeShownChange: noop,
                                 onKeepAwakeShownChange: noop,
                             }}
+                            chatPanel={{
+                                enabled: true,
+                                hotkey: { key: "Space", modifiers: ["control", "option"] },
+                                hotkeyStatus: "registered",
+                                chiefName: "Happy",
+                                onEnabledChange: noop,
+                                onHotkeyChange: noop,
+                                onHotkeyRecordingChange: noop,
+                            }}
                             keepAwake="agent"
                             onKeepAwakeChange={noop}
                             completionSound="focused"

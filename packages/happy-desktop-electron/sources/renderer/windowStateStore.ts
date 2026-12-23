@@ -128,8 +128,12 @@ function fullScreenRemember(fullScreen: boolean): void {
  * first frame after reloading in full screen does not hold a lane for traffic
  * lights that are not there.
  */
-export function windowStateStoreCreate(bridge: HappyDesktopBridge): HappyAgentWindowStore {
-    const macOS = trafficLightsPlatform();
+export function windowStateStoreCreate(
+    bridge: HappyDesktopBridge,
+    /** A window without a title bar, such as the chat panel, has no traffic lights either. */
+    framed = true,
+): HappyAgentWindowStore {
+    const macOS = framed && trafficLightsPlatform();
     let snapshot: HappyAgentWindowSnapshot = windowSnapshot(fullScreenRemembered(), macOS);
     let bridgeUnsubscribe: (() => void) | undefined;
     let eventReceived = false;

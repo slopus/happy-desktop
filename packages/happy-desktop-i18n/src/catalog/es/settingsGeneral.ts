@@ -35,6 +35,17 @@ export default translation<"es", typeof en>()({
         sendReceipts: "Enviar confirmaciones de lectura",
         sendReceiptsDescription:
             "Permite que otras personas vean cuándo has leído sus mensajes. Si se desactiva, nadie ve lo que lees; tú sigues viendo quién lee los tuyos. Se guarda en tu cuenta.",
+        chatPanel: "Panel de chat",
+        chatPanelOpen: "Chatear con {name} desde cualquier app",
+        chatPanelOpenDescription:
+            "Se abre sobre lo que estés haciendo, con un atajo o desde la barra de menús",
+        chatPanelHotkey: "Atajo de teclado",
+        chatPanelHotkeyDescription:
+            "Abre el chat en la parte superior de la pantalla y lo vuelve a cerrar",
+        hotkeyUnavailable:
+            "{hotkey} no está disponible, normalmente porque lo usa otra app. Elige otro atajo.",
+        hotkeyChange: "Cambiar el atajo, {hotkey}",
+        hotkeyRecording: "Pulsa un atajo",
         keepAwake: "Mantener activo",
         keepComputerAwake: "Mantener el ordenador activo",
         keepComputerAwakeDescription:

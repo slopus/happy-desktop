@@ -34,6 +34,16 @@ export default translation<"ja", typeof en>()({
         sendReceipts: "既読を送信",
         sendReceiptsDescription:
             "メッセージを読んだことを相手に知らせます。オフにすると、あなたが何を読んだかは誰にも見えません。自分のメッセージを誰が読んだかは引き続き確認できます。アカウントに保存されます。",
+        chatPanel: "チャットパネル",
+        chatPanelOpen: "どのアプリからでも{name}とチャット",
+        chatPanelOpenDescription:
+            "ショートカットまたはメニューバーから、作業中の画面の上に開きます",
+        chatPanelHotkey: "キーボードショートカット",
+        chatPanelHotkeyDescription: "画面の上部にチャットを開き、もう一度押すと閉じます",
+        hotkeyUnavailable:
+            "{hotkey}は使用できません。ほかのアプリが使用している可能性があります。別のショートカットを選んでください。",
+        hotkeyChange: "ショートカットを変更、{hotkey}",
+        hotkeyRecording: "ショートカットを入力",
         keepAwake: "スリープ防止",
         keepComputerAwake: "コンピュータをスリープさせない",
         keepComputerAwakeDescription:

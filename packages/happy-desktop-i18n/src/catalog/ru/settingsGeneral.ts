@@ -35,6 +35,16 @@ export default translation<"ru", typeof en>()({
         sendReceipts: "Отправлять отчёты о прочтении",
         sendReceiptsDescription:
             "Показывать другим, когда их сообщения прочитаны вами. Если выключено, никто не видит, что вы читаете, а вы по-прежнему видите отметки о прочтении своих сообщений. Сохраняется в аккаунте.",
+        chatPanel: "Панель чата",
+        chatPanelOpen: "Чат с {name} из любого приложения",
+        chatPanelOpenDescription:
+            "Открывается поверх текущей работы: сочетанием клавиш или из строки меню",
+        chatPanelHotkey: "Сочетание клавиш",
+        chatPanelHotkeyDescription: "Открывает чат вверху экрана и снова его закрывает",
+        hotkeyUnavailable:
+            "{hotkey} недоступно: обычно его использует другое приложение. Выберите другое сочетание.",
+        hotkeyChange: "Изменить сочетание клавиш, {hotkey}",
+        hotkeyRecording: "Нажмите сочетание",
         keepAwake: "Без сна",
         keepComputerAwake: "Не давать компьютеру засыпать",
         keepComputerAwakeDescription:

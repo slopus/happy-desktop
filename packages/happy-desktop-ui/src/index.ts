@@ -63,6 +63,7 @@ export {
     HappyCallMicrophoneNotice,
     type HappyCallMicrophoneNoticeProps,
 } from "./HappyCallMicrophoneNotice";
+export { HotkeyField, type HotkeyFieldProps } from "./HotkeyField";
 export { HappyCallIncoming, type HappyCallIncomingProps } from "./HappyCallIncoming";
 export { HappyCallJoinBanner, type HappyCallJoinBannerProps } from "./HappyCallJoinBanner";
 export { happyCallRecordedNotice, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";

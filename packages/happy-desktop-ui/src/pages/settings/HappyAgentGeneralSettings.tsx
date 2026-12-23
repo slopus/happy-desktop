@@ -1,16 +1,20 @@
 import type {
+    ChatPanelSnapshot,
     HappyAgentCompletionSound,
     HappyAgentMessageSound,
     HappyAgentMenusSnapshot,
     HappyAgentNewSessionStart,
     HappyAgentPermissionMode,
+    Hotkey,
 } from "happy-desktop-state";
+import { hotkeyCaps } from "happy-desktop-state";
 import { LOCALE_NATIVE_NAMES, LOCALES, t, type Locale } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { ComposerModelControl, type ComposerModelControlProps } from "../../ComposerModelControl";
 import { FormRow } from "../../FormRow";
 import { HappyAgentSessionControls } from "../../HappyAgentSessionControls";
+import { HotkeyField } from "../../HotkeyField";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
@@ -119,6 +123,14 @@ export type HappyAgentGeneralSettingsProps = {
     /** When the computer is kept from sleeping; absent where the host cannot. */
     keepAwake?: SidebarKeepAwakeMode;
     onKeepAwakeChange?: (mode: SidebarKeepAwakeMode) => void;
+    /** The floating chat panel; absent where the host has none, which is all but macOS. */
+    chatPanel?: ChatPanelSnapshot & {
+        /** The name the server on screen gives the bot the panel opens. */
+        readonly chiefName: string;
+        readonly onEnabledChange: (enabled: boolean) => void;
+        readonly onHotkeyChange: (hotkey: Hotkey) => void;
+        readonly onHotkeyRecordingChange: (recording: boolean) => void;
+    };
     /**
      * When this connection chimes for a finished conversation. Absent where the
      * host plays no sound, which offers no control.
@@ -229,6 +241,48 @@ function linkOpenSegments() {
         { value: "panel", label: words.linkSidePanel },
         { value: "browser", label: words.linkBrowser },
     ];
+}
+
+/** The floating chat panel's rows: whether it opens, and the hotkey that opens it. */
+function chatPanelSection(panel: NonNullable<HappyAgentGeneralSettingsProps["chatPanel"]>) {
+    const words = t().settingsGeneral.general;
+    const refused = panel.enabled && panel.hotkeyStatus === "unavailable";
+    const hotkey = hotkeyCaps(panel.hotkey);
+    return (
+        <HappyAgentSettingsSection title={words.chatPanel}>
+            <FormRow
+                control={
+                    <Switch
+                        aria-label={words.chatPanelOpen({ name: panel.chiefName })}
+                        checked={panel.enabled}
+                        id="happy-agent-settings-chat-panel"
+                        onChange={panel.onEnabledChange}
+                        size="small"
+                    />
+                }
+                description={words.chatPanelOpenDescription}
+                htmlFor="happy-agent-settings-chat-panel"
+                label={words.chatPanelOpen({ name: panel.chiefName })}
+            />
+            <FormRow
+                control={
+                    <HotkeyField
+                        aria-label={words.hotkeyChange({ hotkey })}
+                        data-testid="happy-agent-settings-chat-panel-hotkey"
+                        disabled={!panel.enabled}
+                        invalid={refused}
+                        onChange={panel.onHotkeyChange}
+                        onRecordingChange={panel.onHotkeyRecordingChange}
+                        value={panel.hotkey}
+                    />
+                }
+                description={
+                    refused ? words.hotkeyUnavailable({ hotkey }) : words.chatPanelHotkeyDescription
+                }
+                label={words.chatPanelHotkey}
+            />
+        </HappyAgentSettingsSection>
+    );
 }
 
 /** The language picker: the platform's language first, then each language by its own name. */
@@ -457,6 +511,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                     />
                 </HappyAgentSettingsSection>
             ) : null}
+            {props.chatPanel ? chatPanelSection(props.chatPanel) : null}
             {props.keepAwake && props.onKeepAwakeChange ? (
                 <HappyAgentSettingsSection title={words.keepAwake}>
                     <FormRow

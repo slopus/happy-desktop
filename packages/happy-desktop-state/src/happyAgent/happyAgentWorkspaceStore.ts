@@ -1665,6 +1665,18 @@ export interface HappyAgentWorkspaceDeps {
      * `happyAgentConversationRetentionFor`. Omitted keeps none.
      */
     readonly conversationRetention?: HappyAgentConversationRetention;
+    /**
+     * Whether the window this workspace is in is on screen, for a window that
+     * is put away and kept. While it is not, its open conversation is not
+     * being read. Omitted, the window counts as on screen.
+     */
+    readonly windowShown?: HappyAgentWindowShown;
+}
+
+/** Whether a window that is put away and kept is on screen now. */
+export interface HappyAgentWindowShown {
+    get(): boolean;
+    subscribe(listener: () => void): () => void;
 }
 
 export interface HappyAgentWorkspaceNewChatInput {
@@ -2941,6 +2953,7 @@ export function happyAgentWorkspaceStoreCreate(
     let viewPlacing = false;
     let unsubscribeList: (() => void) | undefined;
     let unsubscribeConversationReads: (() => void) | undefined;
+    let unsubscribeWindowShown: (() => void) | undefined;
     let unsubscribeWorkspaceFiles: (() => void) | undefined;
     let unsubscribeComputeRunners: (() => void) | undefined;
     let unsubscribeModels: (() => void) | undefined;
@@ -3746,6 +3759,7 @@ export function happyAgentWorkspaceStoreCreate(
         knownUnread?: boolean,
         beat?: boolean,
     ): void => {
+        if (deps.windowShown?.get() === false) return;
         if (revealPending?.conversationId === conversationId) return;
         if (revealSighting?.conversationId === conversationId) return;
         const kept = conversationReadsKept();
@@ -8986,6 +9000,10 @@ export function happyAgentWorkspaceStoreCreate(
             readsAvailability = availability;
             if (openId) conversationRead(openId, conversationSummaryFind(openId)?.unread);
         });
+        // What came in while the window was away is read once it is back.
+        unsubscribeWindowShown = deps.windowShown?.subscribe(() => {
+            if (openId) conversationRead(openId, conversationSummaryFind(openId)?.unread, true);
+        });
         unsubscribeList = list.subscribe(() => {
             if (openId) conversationRead(openId);
             // A group addressed before its sessions arrived could not have its
@@ -9048,6 +9066,8 @@ export function happyAgentWorkspaceStoreCreate(
         unsubscribeList = undefined;
         unsubscribeConversationReads?.();
         unsubscribeConversationReads = undefined;
+        unsubscribeWindowShown?.();
+        unsubscribeWindowShown = undefined;
         unsubscribeWorkspaceFiles?.();
         unsubscribeWorkspaceFiles = undefined;
         unsubscribeComputeRunners?.();

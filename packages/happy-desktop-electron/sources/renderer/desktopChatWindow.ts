@@ -43,6 +43,7 @@ import {
 import { desktopAppearanceThemePersistence } from "./desktopAppearanceTheme";
 import { desktopAttentionPersistence } from "./desktopAttention";
 import { desktopAvatarsAnimated } from "./desktopAvatarsAnimated";
+import type { DesktopChatPanelWindow } from "./desktopChatPanel";
 import { desktopChatWindowMemoryPersistence } from "./desktopChatWindowMemory";
 import { desktopConnectionPreferencesCreate } from "./desktopConnectionPreferences";
 import { desktopConnectionUiCreate, type DesktopConnectionUi } from "./desktopConnectionUi";
@@ -65,6 +66,11 @@ export function desktopChatWindowPathRead(search: string): string | undefined {
     const params = new URLSearchParams(search);
     if (params.get(chatWindowView.key) !== chatWindowView.value) return undefined;
     return params.get(chatWindowView.path) ?? undefined;
+}
+
+/** Whether this document is the floating chat panel, which is a chat window too. */
+export function desktopChatWindowPanelRead(search: string): boolean {
+    return new URLSearchParams(search).has(chatWindowView.panel);
 }
 
 /** Everything a window showing one conversation is drawn from. */
@@ -111,8 +117,11 @@ export function desktopChatWindowCreate(
     bridge: HappyDesktopBridge,
     config: DesktopConfig,
     path: string,
+    /** Set in the floating chat panel, whose window is put away rather than closed. */
+    panel?: DesktopChatPanelWindow,
 ): DesktopChatWindow | undefined {
     const disposers: (() => void)[] = [];
+    if (panel) disposers.push(() => panel.dispose());
     const mainWindowOpen = (
         target: Parameters<NonNullable<HappyDesktopBridge["mainWindowOpen"]>>[0],
     ): void => {
@@ -124,7 +133,7 @@ export function desktopChatWindowCreate(
         path,
         elsewhereOpen: (target) =>
             mainWindowOpen({ ...target, connectionId: subject.happyAgentId }),
-        close: () => window.close(),
+        close: () => (panel ? panel.hide() : window.close()),
     });
     if (!created) return undefined;
     const subject = created;
@@ -258,6 +267,7 @@ export function desktopChatWindowCreate(
         modelPreferencePersistence: preferencesFor,
         terminalColorScheme: () => appearance.get().appearance,
         viewersActivity: viewersActivityCreate(),
+        ...(panel ? { windowShown: panel.shown } : {}),
     });
     const ui = desktopConnectionUiCreate({
         id: happyAgentId,
@@ -291,7 +301,7 @@ export function desktopChatWindowCreate(
         experiments,
         notifications,
         titleShimmer,
-        windowState: windowStateStoreCreate(bridge),
+        windowState: windowStateStoreCreate(bridge, panel === undefined),
         appLinkTake,
         configReceive(next) {
             preferences.configReceived(next, () => {

@@ -35,6 +35,7 @@ import type {
     HappyAgentSidebarVisibilityStore,
     HappyAgentWindowStore,
     HappyAgentPluginsSnapshot,
+    ChatPanelStore,
     KeepAwakeStore,
     StatusBarStore,
     TitleShimmerStore,
@@ -117,6 +118,7 @@ import {
     happyAgentAttentionConnection,
     happyAgentAttentionStoreNoop,
     happyAgentSurfaceSupportStoreNone,
+    chatPanelStoreNoop,
     keepAwakeStoreCreate,
     statusBarStoreNoop,
     desktopNotificationsStoreNoop,
@@ -734,6 +736,8 @@ export interface AppHappyAgentSettingsViewProps {
     gptLive?: GptLiveStore;
     /** Absent where the host cannot hold the machine awake. */
     keepAwake?: KeepAwakeStore;
+    /** Absent where the host has no floating chat panel. */
+    chatPanel?: ChatPanelStore;
     /** When each connection chimes. Absent where the host plays no sound. */
     attention?: HappyAgentAttentionStore;
     statusBar?: StatusBarStore;
@@ -851,6 +855,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         keepAwakeStore.subscribe,
         keepAwakeStore.get,
         keepAwakeStore.get,
+    );
+    const chatPanelStore = props.chatPanel ?? chatPanelStoreNoop;
+    const chatPanel = useSyncExternalStore(
+        chatPanelStore.subscribe,
+        chatPanelStore.get,
+        chatPanelStore.get,
     );
     const attentionStore = props.attention ?? happyAgentAttentionStoreNoop;
     const attention = useSyncExternalStore(
@@ -2593,6 +2603,17 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         ? {
                               keepAwake: keepAwake.mode,
                               onKeepAwakeChange: keepAwakeStore.modeSelect,
+                          }
+                        : {})}
+                    {...(props.chatPanel
+                        ? {
+                              chatPanel: {
+                                  ...chatPanel,
+                                  chiefName: host?.chiefOfStaffName ?? t().common.chiefOfStaff,
+                                  onEnabledChange: chatPanelStore.enabledUpdate,
+                                  onHotkeyChange: chatPanelStore.hotkeyUpdate,
+                                  onHotkeyRecordingChange: chatPanelStore.hotkeyRecordingUpdate,
+                              },
                           }
                         : {})}
                     {...(props.attention && host

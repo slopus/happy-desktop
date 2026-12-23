@@ -1,4 +1,4 @@
-import { app, BaseWindow, BrowserWindow, dialog, screen, shell } from "electron";
+import { app, BaseWindow, BrowserWindow, dialog, globalShortcut, screen, shell } from "electron";
 
 /**
  * Hidden-window mode: what every Gym and agent-driven launch runs in.
@@ -145,6 +145,12 @@ export function hiddenWindowsInstall(): boolean {
     shell.openExternal = refusedAsync("open a link in another application");
     shell.openPath = refusedAsync("open a file in another application");
     shell.showItemInFolder = refused("reveal a file in Finder");
+
+    // A system-wide hotkey would take the person's own key presses while they
+    // work in another app. A run is told it has the hotkey and never does.
+    globalShortcut.register = () => true;
+    globalShortcut.registerAll = () => undefined;
+    globalShortcut.unregister = () => undefined;
 
     app.on("web-contents-created", (_event, contents) => {
         // A window nobody looks at is a window Chromium would stop painting.

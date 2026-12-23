@@ -33,6 +33,15 @@ export default translation<"ko", typeof en>()({
         sendReceipts: "읽음 확인 보내기",
         sendReceiptsDescription:
             "내가 메시지를 읽었는지 다른 사람이 볼 수 있어요. 끄면 내가 무엇을 읽었는지 아무도 볼 수 없지만, 내 메시지를 누가 읽었는지는 계속 볼 수 있어요. 내 계정에 저장돼요.",
+        chatPanel: "채팅 패널",
+        chatPanelOpen: "어느 앱에서나 {name}와(과) 채팅",
+        chatPanelOpenDescription: "단축키나 메뉴 막대로 하던 작업 위에 열려요",
+        chatPanelHotkey: "키보드 단축키",
+        chatPanelHotkeyDescription: "화면 위쪽에 채팅을 열고, 다시 누르면 닫아요",
+        hotkeyUnavailable:
+            "{hotkey}을(를) 사용할 수 없어요. 보통 다른 앱이 쓰고 있을 때 그래요. 다른 단축키를 선택하세요.",
+        hotkeyChange: "단축키 변경, {hotkey}",
+        hotkeyRecording: "단축키를 누르세요",
         keepAwake: "잠자기 방지",
         keepComputerAwake: "컴퓨터 잠자기 방지",
         keepComputerAwakeDescription:

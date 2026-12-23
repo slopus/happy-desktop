@@ -32,6 +32,16 @@ export default source({
         sendReceipts: "Send read receipts",
         sendReceiptsDescription:
             "Let others see when you have read their messages. Turned off, nobody sees what you read; you still see who read yours. Saved to your account.",
+        chatPanel: "Chat panel",
+        chatPanelOpen: "Chat with {name} from any app",
+        chatPanelOpenDescription:
+            "Opens over what you are doing, by a shortcut or from the menu bar",
+        chatPanelHotkey: "Keyboard shortcut",
+        chatPanelHotkeyDescription: "Opens the chat at the top of the screen, and closes it again",
+        hotkeyUnavailable:
+            "{hotkey} isn't available, usually because another app uses it. Choose another shortcut.",
+        hotkeyChange: "Change the shortcut, {hotkey}",
+        hotkeyRecording: "Press a shortcut",
         keepAwake: "Keep awake",
         keepComputerAwake: "Keep computer awake",
         keepComputerAwakeDescription:

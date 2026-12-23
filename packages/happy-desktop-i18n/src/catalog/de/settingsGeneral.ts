@@ -33,6 +33,17 @@ export default translation<"de", typeof en>()({
         sendReceipts: "Lesebestätigungen senden",
         sendReceiptsDescription:
             "Andere sehen lassen, wann du ihre Nachrichten gelesen hast. Ist das aus, sieht niemand, was du liest; du siehst weiterhin, wer deine gelesen hat. In deinem Konto gespeichert.",
+        chatPanel: "Chat-Panel",
+        chatPanelOpen: "Aus jeder App mit {name} chatten",
+        chatPanelOpenDescription:
+            "Öffnet sich per Kurzbefehl oder aus der Menüleiste über dem, was du gerade tust",
+        chatPanelHotkey: "Tastenkurzbefehl",
+        chatPanelHotkeyDescription:
+            "Öffnet den Chat oben auf dem Bildschirm und schließt ihn wieder",
+        hotkeyUnavailable:
+            "{hotkey} ist nicht verfügbar, meist weil eine andere App es verwendet. Wähle einen anderen Kurzbefehl.",
+        hotkeyChange: "Kurzbefehl ändern, {hotkey}",
+        hotkeyRecording: "Kurzbefehl drücken",
         keepAwake: "Wach halten",
         keepComputerAwake: "Computer wach halten",
         keepComputerAwakeDescription:

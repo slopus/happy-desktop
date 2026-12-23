@@ -1,0 +1,46 @@
+/*
+ * C-422 HotkeyField — a 28px well, like a small Select, that shows a system-wide
+ * shortcut as key caps, or asks for a new one while it records.
+ */
+
+.happy-hotkey-field {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 160px;
+    height: 28px;
+    margin: 0;
+    padding: 0 8px;
+    background: var(--input-background);
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-sm);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-synthesis: none;
+    font-weight: 500;
+    line-height: 16px;
+    cursor: pointer;
+}
+
+.happy-hotkey-field[data-invalid] {
+    border-color: var(--box-error-border);
+}
+
+.happy-hotkey-field:focus-visible,
+.happy-hotkey-field[data-recording] {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.happy-hotkey-field:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+}
+
+.happy-hotkey-field__prompt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

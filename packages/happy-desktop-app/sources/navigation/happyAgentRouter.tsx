@@ -55,6 +55,7 @@ import type {
     GptLiveStore,
     HappyAgentGroupId,
     UsageAnalyticsStore,
+    ChatPanelStore,
     KeepAwakeStore,
     StatusBarStore,
     DesktopNotificationsStore,
@@ -239,6 +240,8 @@ export interface HappyAgentRouterContext {
      * footer without the control rather than with one wired to nothing.
      */
     readonly keepAwake?: KeepAwakeStore;
+    /** The floating chat panel's settings; absent in a host without one. */
+    readonly chatPanel?: ChatPanelStore;
     /** The shell's leave for a voice call to use the microphone; absent in the browser. */
     readonly callMicrophone?: CallMicrophoneAccess;
     /** Which optional controls the sidebar's status bar shows. */
@@ -1630,6 +1633,7 @@ function HappyAgentSettingsRoute() {
             {...(context.usageAnalytics ? { usageAnalytics: context.usageAnalytics } : {})}
             {...(context.gptLive ? { gptLive: context.gptLive } : {})}
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
+            {...(context.chatPanel ? { chatPanel: context.chatPanel } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
             {...(context.notifications ? { notifications: context.notifications } : {})}
             {...(context.attention ? { attention: context.attention } : {})}

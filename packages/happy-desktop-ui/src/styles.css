@@ -46,6 +46,7 @@
 @import "./styles/text-field.css";
 @import "./styles/select.css";
 @import "./styles/switch.css";
+@import "./styles/hotkey-field.css";
 @import "./styles/spinner.css";
 @import "./styles/spinner-braille.css";
 @import "./styles/shimmer-text.css";

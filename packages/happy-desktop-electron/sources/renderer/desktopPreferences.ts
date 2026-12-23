@@ -1,4 +1,5 @@
 import type {
+    ChatPanelPreferences,
     HappyAgentModelPreferenceDocument,
     HappyAgentModelPreferencePersistence,
     HappyAgentServiceTier,
@@ -24,6 +25,7 @@ import type {
 
 export interface DesktopPreferences {
     readonly initialAppearance: DesktopAppearanceMode;
+    readonly initialChatPanel: ChatPanelPreferences;
     /** Absent until the reader has chosen; the store then applies the product default. */
     readonly initialKeepAwake: DesktopKeepAwakeMode | undefined;
     readonly initialScrollbarVisibility: DesktopScrollbarVisibility;
@@ -34,6 +36,7 @@ export interface DesktopPreferences {
         mode: DesktopAppearanceMode,
         scrollbarVisibility: DesktopScrollbarVisibility,
     ): void;
+    chatPanelChanged(preferences: ChatPanelPreferences): void;
     keepAwakeChanged(mode: DesktopKeepAwakeMode): void;
     settingsChanged(snapshot: HappyAgentSettingsSnapshot): void;
     configReceived(
@@ -110,6 +113,7 @@ export function desktopPreferencesCreate(
             }
         },
         initialAppearance: config.appearance,
+        initialChatPanel: chatPanelPreferences(config),
         initialKeepAwake: config.keepAwake,
         initialScrollbarVisibility: config.scrollbarVisibility,
         initialSettings: settingsInitial(config),
@@ -119,6 +123,13 @@ export function desktopPreferencesCreate(
             if (config.appearance === mode && config.scrollbarVisibility === scrollbarVisibility)
                 return;
             commit({ ...config, appearance: mode, scrollbarVisibility });
+        },
+        chatPanelChanged({ enabled, hotkey }) {
+            commit({
+                ...config,
+                ...(enabled === undefined ? {} : { chatPanelEnabled: enabled }),
+                ...(hotkey === undefined ? {} : { chatPanelHotkey: hotkey }),
+            });
         },
         keepAwakeChanged(mode) {
             if (config.keepAwake === mode) return;
@@ -139,6 +150,11 @@ export function desktopPreferencesCreate(
             });
         },
     };
+}
+
+/** The floating chat panel's choices, as the desktop document keeps them. */
+export function chatPanelPreferences(config: DesktopConfig): ChatPanelPreferences {
+    return { enabled: config.chatPanelEnabled, hotkey: config.chatPanelHotkey };
 }
 
 function settingsDesktop(config: DesktopConfig): HappyAgentSettingsDesktop {
@@ -240,6 +256,10 @@ function configFromPreferenceDocument(
             : undefined;
     return {
         appearance: current.appearance,
+        ...(current.chatPanelEnabled === undefined
+            ? {}
+            : { chatPanelEnabled: current.chatPanelEnabled }),
+        ...(current.chatPanelHotkey ? { chatPanelHotkey: current.chatPanelHotkey } : {}),
         ...(current.customTheme ? { customTheme: current.customTheme } : {}),
         defaultEffort: document.defaultEffort ?? HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
         ...(defaultModel ? { defaultModel } : {}),

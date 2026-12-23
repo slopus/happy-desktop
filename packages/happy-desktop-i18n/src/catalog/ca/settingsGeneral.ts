@@ -34,6 +34,17 @@ export default translation<"ca", typeof en>()({
         sendReceipts: "Envia confirmacions de lectura",
         sendReceiptsDescription:
             "Permet que els altres vegin quan has llegit els seus missatges. Si està desactivat, ningú no veu què llegeixes; tu continues veient qui ha llegit els teus. Es desa al teu compte.",
+        chatPanel: "Tauler de xat",
+        chatPanelOpen: "Xateja amb {name} des de qualsevol app",
+        chatPanelOpenDescription:
+            "S'obre sobre el que estàs fent, amb una drecera o des de la barra de menús",
+        chatPanelHotkey: "Drecera de teclat",
+        chatPanelHotkeyDescription:
+            "Obre el xat a la part superior de la pantalla i el torna a tancar",
+        hotkeyUnavailable:
+            "{hotkey} no està disponible, normalment perquè l'utilitza una altra app. Tria una altra drecera.",
+        hotkeyChange: "Canvia la drecera, {hotkey}",
+        hotkeyRecording: "Prem una drecera",
         keepAwake: "Sense repòs",
         keepComputerAwake: "Evita que l'ordinador entri en repòs",
         keepComputerAwakeDescription:

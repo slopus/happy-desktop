@@ -73,7 +73,9 @@ import {
     appearanceThemeSyncCreate,
     hostModeOf,
     type ThemeMode,
+    chatPanelStoreOwnedCreate,
     keepAwakeStoreOwnedCreate,
+    type ChatPanelStore,
     type KeepAwakeStore,
     commandPaletteStoreCreate,
     experimentsStoreCreate,
@@ -203,6 +205,7 @@ import {
     desktopCustomThemeMigrationPersistence,
 } from "./desktopAppearanceTheme";
 import { desktopAttentionPersistence } from "./desktopAttention";
+import { chatPanelTargetPublish, desktopChatPanelWindowCreate } from "./desktopChatPanel";
 import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
 import {
@@ -254,7 +257,7 @@ import {
 } from "./windowStateStore";
 import { DesktopBrowserView, type DesktopAppLinkTake } from "./desktopBrowserView";
 import { DesktopHtmlPreviewView } from "./desktopHtmlPreviewView";
-import { desktopPreferencesCreate } from "./desktopPreferences";
+import { chatPanelPreferences, desktopPreferencesCreate } from "./desktopPreferences";
 import { desktopHistoryPersistence } from "./desktopHistory";
 import { desktopConnectionUiCreate, type DesktopConnectionUi } from "./desktopConnectionUi";
 import { desktopCloudJournalErase } from "./desktopCloudJournal";
@@ -314,7 +317,11 @@ import {
     desktopAgentOutageStoreCreate,
     type DesktopAgentBrokenStore,
 } from "./desktopAgentBroken";
-import { desktopChatWindowCreate, desktopChatWindowPathRead } from "./desktopChatWindow";
+import {
+    desktopChatWindowCreate,
+    desktopChatWindowPanelRead,
+    desktopChatWindowPathRead,
+} from "./desktopChatWindow";
 import { desktopMainWindowTargetsFollow } from "./desktopMainWindowTargets";
 import {
     DesktopMediaPreviewWindow,
@@ -728,6 +735,7 @@ function HappyAgentBoundary(props: {
     statusBar?: StatusBarStore;
     notifications: DesktopNotificationsStore;
     keepAwake?: KeepAwakeStore;
+    chatPanel?: ChatPanelStore;
     platform: "desktop" | "web";
     gptLive?: GptLiveStore;
     usageAnalytics?: UsageAnalyticsStore;
@@ -806,6 +814,7 @@ function HappyAgentBoundary(props: {
                 gptLive: props.gptLive,
                 usageAnalytics: props.usageAnalytics,
                 keepAwake: props.keepAwake,
+                ...(props.chatPanel ? { chatPanel: props.chatPanel } : {}),
                 ...(callMicrophone ? { callMicrophone } : {}),
                 navigationOrder: props.navigationOrder,
                 sidebarCollapse: props.sidebarCollapse,
@@ -1108,6 +1117,7 @@ interface DesktopRendererProps {
     ways: DesktopWaysStore;
     localHappy: DesktopLocalHappy;
     keepAwake: KeepAwakeStore;
+    chatPanel?: ChatPanelStore;
     navigationOrder: HappyAgentNavigationOrderStore;
     sidebarCollapse: HappyAgentSidebarCollapseStore;
     sidebarVisibility: HappyAgentSidebarVisibilityStore;
@@ -1589,6 +1599,9 @@ function DesktopScreens(props: DesktopRendererProps) {
                                             gptLive={props.gptLive}
                                             usageAnalytics={props.usageAnalytics}
                                             keepAwake={props.keepAwake}
+                                            {...(props.chatPanel
+                                                ? { chatPanel: props.chatPanel }
+                                                : {})}
                                             htmlPreview={props.htmlPreview}
                                             artifactPage={props.artifactPage}
                                             mediaWindow={props.mediaWindow}
@@ -1924,6 +1937,7 @@ function DesktopRuntimeContent(
             statusBar={props.statusBar}
             notifications={props.notifications}
             keepAwake={props.keepAwake}
+            {...(props.chatPanel ? { chatPanel: props.chatPanel } : {})}
             gptLive={props.gptLive}
             usageAnalytics={props.usageAnalytics}
             navigationOrder={props.navigationOrder}
@@ -2559,6 +2573,9 @@ if (cloudWebJoinOpened) {
                 desktopBridge,
                 latestConfig ?? initial,
                 chatWindowPath,
+                desktopBridge.chatPanel && desktopChatWindowPanelRead(location.search)
+                    ? desktopChatPanelWindowCreate(desktopBridge.chatPanel)
+                    : undefined,
             );
             if (!chat) {
                 window.close();
@@ -3726,8 +3743,27 @@ if (cloudWebJoinOpened) {
             keepAwake.subscribe(() => preferences.keepAwakeChanged(keepAwake.get().mode)),
         );
         appDisposers.push(keepAwakePublish(keepAwake, desktopBridge));
+        // The floating chat panel is the shell's: this window tells it which
+        // conversation is on the server on screen, and shows its settings.
+        const panelBridge = desktopBridge.chatPanel;
+        const chatPanel = panelBridge
+            ? chatPanelStoreOwnedCreate(preferences.initialChatPanel, (output) => {
+                  if (output.type === "enabledUpdated")
+                      preferences.chatPanelChanged({ enabled: output.enabled });
+                  else if (output.type === "hotkeyUpdated")
+                      preferences.chatPanelChanged({ hotkey: output.hotkey });
+                  else panelBridge.recordingSet(output.recording);
+              })
+            : undefined;
+        if (panelBridge && chatPanel) {
+            appDisposers.push(
+                chatPanelTargetPublish(happyAgents, panelBridge),
+                panelBridge.stateSubscribe((state) => chatPanel.hotkeyStatusReceived(state.hotkey)),
+            );
+        }
         configReceive = (next) => {
             preferences.configReceived(next, (settings) => {
+                chatPanel?.preferencesReceived(chatPanelPreferences(next));
                 appearanceReceive?.(next);
                 settingsReceived(settings);
                 titleShimmerReceived(next.titleShimmerEnabled);
@@ -3899,6 +3935,7 @@ if (cloudWebJoinOpened) {
                                             ? { cloudConnect: cloudConnectShown }
                                             : {})}
                                         keepAwake={keepAwake}
+                                        {...(chatPanel ? { chatPanel: chatPanel.store } : {})}
                                         navigationOrder={navigationOrder}
                                         sidebarCollapse={sidebarCollapse}
                                         sidebarVisibility={sidebarVisibility}

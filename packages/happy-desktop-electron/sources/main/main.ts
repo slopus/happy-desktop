@@ -121,6 +121,7 @@ import {
     mainWindowTargetRead,
     type ChatWindowSubject,
 } from "./chatWindow";
+import { ChatPanel, chatPanelWindowOptions } from "./chatPanel";
 import { localHappyAgentConnectorCreate, localRuntimeProbe } from "./localHappyAgent";
 import { LocalOnboarding } from "./localOnboarding";
 import { WindowsSandbox } from "./windowsSandbox";
@@ -788,14 +789,17 @@ let mediaPreviewWindow: BrowserWindow | undefined;
 let mediaPreviewSubject: DesktopMediaPreview | undefined;
 /** The windows each showing one conversation, by the conversation (chatWindow.ts). */
 const chatWindows = new Map<string, BrowserWindow>();
+/** The floating chat panel, on macOS (chatPanel.ts). */
+let chatPanel: ChatPanel | undefined;
 /** What chat windows left for the main window to open, oldest first. */
 const mainWindowTargets: DesktopMainWindowTarget[] = [];
 const MAIN_WINDOW_TARGETS_MAX = 16;
 
-/** Every live window that shows the app: the main one, then each chat window. */
+/** Every live window that shows the app: the main one, each chat window, then the chat panel. */
 function appWindows(): BrowserWindow[] {
     const main = windowLifecycle.get();
-    return [...(main ? [main] : []), ...chatWindows.values()].filter(
+    const panel = chatPanel?.windowGet();
+    return [...(main ? [main] : []), ...chatWindows.values(), ...(panel ? [panel] : [])].filter(
         (window) => !window.isDestroyed() && !window.webContents.isDestroyed(),
     );
 }
@@ -1639,27 +1643,29 @@ function windowPresentationFollow(window: BrowserWindow): void {
     });
 }
 
-/** The app's own address `base`, asked to show one conversation alone. */
-function chatWindowAddress(base: string, chat: ChatWindowSubject): string {
+/** The app's own address `base`, asked to show one conversation alone, in the chat panel or not. */
+function chatWindowAddress(base: string, chat: ChatWindowSubject, panel: boolean): string {
     const url = new URL(base);
     url.searchParams.set(chatWindowView.key, chatWindowView.value);
     url.searchParams.set(chatWindowView.path, chat.path);
+    if (panel) url.searchParams.set(chatWindowView.panel, "1");
     return url.toString();
 }
 
 /**
  * A window showing the app: the main one, or with `chat` one that shows a
  * single conversation. Both are the same document under the same rules; the
- * chat is only part of the address, which the renderer reads.
+ * chat is only part of the address, which the renderer reads. With `panel`
+ * the chat window is the floating chat panel's.
  */
-function localWindowCreate(bounds?: DesktopWindowBounds, chat?: ChatWindowSubject) {
+function localWindowCreate(bounds?: DesktopWindowBounds, chat?: ChatWindowSubject, panel = false) {
     const hostedOrigin =
         desktopFlavor.kind === "local-web" ? desktopFlavor.rendererOrigin : undefined;
     const developmentUrl = hostedOrigin ? undefined : process.env.VITE_DEV_SERVER_URL;
     const rendererPath = join(dirname, "renderer", "index.html");
     const hostedUrl = hostedOrigin ? `${hostedOrigin}/?desktop=1&mode=local` : undefined;
     const appUrl = hostedUrl ?? developmentUrl ?? pathToFileURL(rendererPath).toString();
-    const rendererUrl = chat ? chatWindowAddress(appUrl, chat) : appUrl;
+    const rendererUrl = chat ? chatWindowAddress(appUrl, chat, panel) : appUrl;
     const liveWindowId = randomUUID();
     const window = new BrowserWindow({
         ...windowOptions(bounds, {
@@ -1694,6 +1700,7 @@ function localWindowCreate(bounds?: DesktopWindowBounds, chat?: ChatWindowSubjec
             webSecurity: false,
             allowRunningInsecureContent: false,
         }),
+        ...(panel ? chatPanelWindowOptions : {}),
     });
     happyAgentRendererSession?.windowRegister(
         window.webContents,
@@ -1738,7 +1745,10 @@ function localWindowCreate(bounds?: DesktopWindowBounds, chat?: ChatWindowSubjec
     }
     // A chat window wears its page's title, which is the conversation's name.
     if (!chat) windowTitleHold(window);
-    windowGeometryRemember(window, chat ? chatWindowStateStore : desktopWindowStateStore);
+    if (!panel) {
+        windowGeometryRemember(window, chat ? chatWindowStateStore : desktopWindowStateStore);
+        window.on("closed", () => setImmediate(chatPanelAloneClose));
+    }
     // Where a plain click on a web link goes is the reader's choice, read here
     // because this is the one door every such click passes through — a message,
     // a sidebar link, an MCP app asking for one. A link's own menu bypasses it
@@ -1978,6 +1988,55 @@ function windowRaise(window: BrowserWindow): void {
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();
+}
+
+/**
+ * Closing Happy's last window quits it. The chat panel, kept while hidden, is
+ * not a window the person has open, so it goes with the last one that is.
+ */
+function chatPanelAloneClose(): void {
+    const panel = chatPanel?.windowGet();
+    if (panel && appWindows().every((window) => window === panel)) chatPanel?.windowClose();
+}
+
+/** Starts the floating chat panel and answers its windows. */
+function chatPanelInstall(): void {
+    const panel = new ChatPanel(
+        {
+            windowCreate: (bounds, chat) => localWindowCreate(bounds, chat, true),
+            mainWindowOpen: mainWindowForward,
+            stateChanged: (state) => {
+                const main = windowLifecycle.get();
+                if (main && !main.webContents.isDestroyed())
+                    main.webContents.send(desktopIpc.chatPanelChanged, state);
+            },
+            menuBar: !desktopWindowsHidden,
+        },
+        desktopConfigStore.get(),
+    );
+    chatPanel = panel;
+    desktopConfigStore.subscribe((config) => panel.configReceived(config));
+    ipcMain.handle(desktopIpc.chatPanelGet, () => panel.get());
+    ipcMain.handle(desktopIpc.chatPanelShownGet, () => panel.shownGet());
+    // Only the main window knows the server on screen; a superseded one is not heard.
+    const fromMain = (sender: WebContents) => windowLifecycle.get()?.webContents === sender;
+    ipcMain.on(desktopIpc.chatPanelTargetSet, (event, path: unknown) => {
+        if (fromMain(event.sender)) panel.targetSet(chatWindowResolve(path));
+    });
+    ipcMain.on(desktopIpc.chatPanelRecordingSet, (event, recording: unknown) => {
+        if (fromMain(event.sender)) panel.recordingSet(event.sender, recording === true);
+    });
+    ipcMain.on(desktopIpc.chatPanelHide, (event) => {
+        if (panel.windowGet()?.webContents === event.sender) panel.hide();
+    });
+}
+
+/** Brings the main window forward from whatever app the person is in, making it again if closed. */
+function mainWindowForward(): void {
+    app.focus({ steal: true });
+    const main = windowLifecycle.get();
+    if (main) windowRaise(main);
+    else windowSynchronize(runtime.get());
 }
 
 /** Raises the window a conversation already has, or opens one onto it. */
@@ -2317,6 +2376,7 @@ void app
                     );
         });
         app.once("will-quit", () => desktopConfigStore.close());
+        if (process.platform === "darwin") chatPanelInstall();
         const launchEnvironment = await localRuntimeProbe().then(
             (probe) => probe.environment,
             () => process.env,
@@ -2485,7 +2545,8 @@ void app
                 browserProxyConnectionId = connectionId;
             }
             mediaPreviewRevalidate();
-            for (const chat of chatWindows.values())
+            const panel = chatPanel?.windowGet();
+            for (const chat of [...chatWindows.values(), ...(panel ? [panel] : [])])
                 if (!chat.isDestroyed()) chat.webContents.send(desktopIpc.runtimeChanged, snapshot);
             const previous = windowLifecycle.get();
             // A main window closed beside open chats stays closed until it is asked for.
@@ -3205,13 +3266,17 @@ void app
             if (!target) throw new Error("Happy was asked to open an invalid place.");
             mainWindowTargets.push(target);
             if (mainWindowTargets.length > MAIN_WINDOW_TARGETS_MAX) mainWindowTargets.shift();
+            // The panel floats over the main window, and over an app Happy is behind.
+            const fromPanel = chatPanel?.windowGet()?.webContents === event.sender;
+            if (fromPanel) chatPanel?.hide();
             const main = windowLifecycle.get();
             if (!main) {
                 windowSynchronize(runtime.get());
                 return;
             }
             main.webContents.send(desktopIpc.mainWindowOpenReceived);
-            windowRaise(main);
+            if (fromPanel) mainWindowForward();
+            else windowRaise(main);
         });
         ipcMain.handle(desktopIpc.mainWindowOpenTake, (event) => {
             desktopDaemonSenderRequire(event.sender);

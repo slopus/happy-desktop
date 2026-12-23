@@ -19,6 +19,7 @@ import {
     type DesktopBuildIdentity,
     type DesktopDebugSnapshot,
     type DesktopDiagnosticsKind,
+    type DesktopChatPanelState,
     type DesktopConfig,
     type DesktopDaemonSnapshot,
     type DesktopGuestKeyEvent,
@@ -52,6 +53,30 @@ ipcRenderer.on(desktopIpc.transportLogs, (_event, entries: readonly DesktopTrans
         else console.log(prefix, text);
     }
 });
+
+/**
+ * The current value first, then every change; a change that lands while the
+ * first answer is on its way supersedes it.
+ */
+function currentSubscribe<T>(
+    get: string,
+    changedChannel: string,
+    listener: (value: T) => void,
+): () => void {
+    let settled = false;
+    const relay = (_event: unknown, value: T) => {
+        settled = true;
+        listener(value);
+    };
+    ipcRenderer.on(changedChannel, relay);
+    void ipcRenderer.invoke(get).then((value: T) => {
+        if (!settled) listener(value);
+    });
+    return () => {
+        settled = true;
+        ipcRenderer.off(changedChannel, relay);
+    };
+}
 
 /**
  * The development identity main launched this window with. A packaged build
@@ -366,6 +391,29 @@ const bridge: HappyDesktopBridge = {
         return () => ipcRenderer.removeListener(desktopIpc.mainWindowOpenReceived, receive);
     },
     mainWindowOpenTake: () => ipcRenderer.invoke(desktopIpc.mainWindowOpenTake),
+    ...(process.platform === "darwin"
+        ? {
+              chatPanel: {
+                  stateSubscribe: (listener: (state: DesktopChatPanelState) => void) =>
+                      currentSubscribe(
+                          desktopIpc.chatPanelGet,
+                          desktopIpc.chatPanelChanged,
+                          listener,
+                      ),
+                  targetSet: (path: string | undefined) =>
+                      ipcRenderer.send(desktopIpc.chatPanelTargetSet, path),
+                  recordingSet: (recording: boolean) =>
+                      ipcRenderer.send(desktopIpc.chatPanelRecordingSet, recording),
+                  hide: () => ipcRenderer.send(desktopIpc.chatPanelHide),
+                  shownSubscribe: (listener: (shown: boolean) => void) =>
+                      currentSubscribe(
+                          desktopIpc.chatPanelShownGet,
+                          desktopIpc.chatPanelShownChanged,
+                          listener,
+                      ),
+              },
+          }
+        : {}),
     directoryPick: () => ipcRenderer.invoke(desktopIpc.directoryPick),
     desktopConfigGet: () => ipcRenderer.invoke(desktopIpc.desktopConfigGet),
     desktopConfigWrite: (config) => ipcRenderer.invoke(desktopIpc.desktopConfigWrite, config),

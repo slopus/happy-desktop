@@ -34,6 +34,16 @@ export default translation<"fr", typeof en>()({
         sendReceipts: "Envoyer des confirmations de lecture",
         sendReceiptsDescription:
             "Permettre aux autres de voir quand vous avez lu leurs messages. Si l’option est désactivée, personne ne voit ce que vous lisez\u00a0; vous voyez toujours qui a lu les vôtres. Enregistré dans votre compte.",
+        chatPanel: "Panneau de chat",
+        chatPanelOpen: "Discuter avec {name} depuis n’importe quelle app",
+        chatPanelOpenDescription:
+            "S’ouvre par-dessus ce que vous faites, avec un raccourci ou depuis la barre des menus",
+        chatPanelHotkey: "Raccourci clavier",
+        chatPanelHotkeyDescription: "Ouvre le chat en haut de l’écran, puis le referme",
+        hotkeyUnavailable:
+            "{hotkey} n’est pas disponible, en général parce qu’une autre app l’utilise. Choisissez un autre raccourci.",
+        hotkeyChange: "Modifier le raccourci, {hotkey}",
+        hotkeyRecording: "Tapez un raccourci",
         keepAwake: "Empêcher la veille",
         keepComputerAwake: "Empêcher la mise en veille de l’ordinateur",
         keepComputerAwakeDescription:
