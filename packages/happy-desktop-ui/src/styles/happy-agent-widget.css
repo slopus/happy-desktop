@@ -4,7 +4,7 @@
  * card; and the line left where a deleted widget was presented.
  *
  *   card        1px rim, 10px radius, 16px from the frame to the ink on every side
- *   sidebar     the same card at 10px, its name 12/16 600
+ *   sidebar     the same card at 10px, with no name over it
  *   rows        header, body, footer 12px apart (8px in the sidebar)
  *   page        one column, at most 640px, 16px between cards
  */
@@ -104,11 +104,6 @@ button.happy-agent-widget-card__title:focus-visible {
     line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.happy-agent-widget-card[data-placement="sidebar"] .happy-agent-widget-card__name {
-    font-size: 12px;
-    line-height: 16px;
 }
 
 .happy-agent-widget-card__description {

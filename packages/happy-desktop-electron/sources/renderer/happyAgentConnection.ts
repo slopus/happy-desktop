@@ -231,6 +231,7 @@ export interface HappyAgentSession {
     readonly messaging: HappyAgentWorkspaceClient["messaging"];
     readonly messagingChannel: HappyAgentWorkspaceClient["messagingChannel"];
     readonly messagingSide: HappyAgentWorkspaceClient["messagingSide"];
+    readonly pageSide: HappyAgentWorkspaceClient["pageSide"];
     readonly messagingMedia?: (
         channelId: string,
         digest: string,
@@ -1262,6 +1263,7 @@ export function happyAgentConnectionOpen(input: {
                     messaging: () => client.messaging(),
                     messagingChannel: (channelId) => client.messagingChannel(channelId),
                     messagingSide: (channelId) => client.messagingSide(channelId),
+                    pageSide: (page) => client.pageSide(page),
                     ...(cloudRequest &&
                     (new URL(directClient.endpoint).hostname === "happy-agent" ||
                         new URL(directClient.endpoint).origin === window.location.origin)

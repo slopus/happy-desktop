@@ -1199,8 +1199,16 @@ function HappyAgentWorkspaceLayout() {
         <AppHappyAgentView
             onHappyLinkOpen={(url) => {
                 if (context.chatWindow?.linkTake(url)) return;
-                happyAgentRouterHappyLinkOpen(router, url);
+                // In the pane with focus: a link in the sidebar is beside both.
+                happyAgentRouterHappyLinkOpen(happyAgentRouterFocused(router), url);
             }}
+            onWebLinkBeside={(url) => {
+                const focused = happyAgentRouterFocused(router);
+                if (!happyAgentRouterWebLinkBeside(focused)) return false;
+                happyAgentRouterWebLinkOpen(focused, url);
+                return true;
+            }}
+            pageSideKey={pageSideKeyOf(matched)}
             {...(context.chatWindow ? { chatWindow: context.chatWindow } : {})}
             {...(context.chatWindowOpen
                 ? {
@@ -2026,8 +2034,29 @@ export function happyAgentRouterHappyLinkOpen(
     if (link.type === "file") {
         const file = happyAgentFileLinkParse(url);
         if (file === undefined) return linkRefused("unsupported");
-        session.workspace.fileLinkOpen(file, fileTabKind(file.path));
-        return LINK_OPENED;
+        const fileOpen = () => session.workspace.fileLinkOpen(file, fileTabKind(file.path));
+        // A file is read beside a conversation. With none on screen, the one
+        // whose file it is opens first, and the file beside it.
+        const owner =
+            file.target.type === "agent"
+                ? `happy://agents/${file.target.agentId}`
+                : `happy://workspaces/${file.target.workspaceId}`;
+        if (happyAgentRouterWorkspaceBeside(router)) {
+            fileOpen();
+            return LINK_OPENED;
+        }
+        const opening = happyAgentRouterHappyLinkOpen(router, owner, happyAgentId);
+        const opened = async (result: HappyAgentLinkOpened): Promise<HappyAgentLinkOpened> => {
+            if (result.kind !== "opened") return result;
+            await router.load();
+            fileOpen();
+            return result;
+        };
+        if (opening.kind === "refused") return opening;
+        return {
+            kind: "pending",
+            settled: opening.kind === "pending" ? opening.settled.then(opened) : opened(opening),
+        };
     }
     if (link.type === "settings") {
         const section = happyAgentSettingsSectionOf(link.page);
@@ -2062,19 +2091,19 @@ export function happyAgentRouterHappyLinkOpen(
     // A Space and a message were read above by their own parsers.
     if (link.type !== "reference") return linkRefused("unsupported");
     const reference = link.reference;
-    const messagingSide = happyAgentRouterMessagingSide(router);
+    const side = happyAgentRouterSide(router);
     switch (reference.kind) {
         case "artifact":
             if (session.artifacts === undefined) return linkRefused("unsupported");
-            // Beside the conversation on screen, a channel's among people too.
-            // With none on screen the panel would open out of sight, so the
-            // artifact opens in the viewer as a step of its own, and Back
-            // returns to the page it was followed from. The viewer's address
-            // names no version; it shows the latest.
-            if (messagingSide?.happyAgentId === happyAgentId) {
-                messagingSide.side.artifactOpen(reference.id as HappyAgentArtifactId);
-                messagingSide.side.itemSelect(`artifact:${reference.id}`);
-            } else if (happyAgentRouterWorkspaceVisible(router))
+            // In the side pane on screen: the conversation's, a channel's
+            // among people, or the page's own. Where there is none the panel
+            // would open out of sight, so the artifact opens in the viewer as
+            // a step of its own, and Back returns to the page it was followed
+            // from. The viewer's address names no version; it shows the latest.
+            if (side?.happyAgentId === happyAgentId) {
+                side.side.artifactOpen(reference.id as HappyAgentArtifactId, reference.version);
+                side.side.itemSelect(`artifact:${reference.id}`);
+            } else if (happyAgentRouterWorkspaceBeside(router))
                 artifactBesideOpen({
                     artifacts: session.artifacts,
                     panel: session.workspace.panel,
@@ -2244,16 +2273,80 @@ function happyAgentRouterMessagingSide(
 }
 
 /**
+ * The page on screen that has a side pane of its own and no conversation, by
+ * the name its pane is kept under; undefined on any other. A conversation, a
+ * channel, a Surface and an automaton show what is opened from them their own
+ * way, an artifact's own page shows an artifact, and Settings has no pane.
+ */
+function pageSideKeyOf(matched: Iterable<string>): string | undefined {
+    const keys = new Map<string, string>([
+        [chatsIndexRoute.id, "start"],
+        [botCreateRoute.id, "botCreate"],
+        [taskCreateRoute.id, "taskCreate"],
+        [bugReportCreateRoute.id, "bugReportCreate"],
+        [inboxRoute.id, "inbox"],
+        [feedRoute.id, "feed"],
+        [userProfileRoute.id, "people"],
+        [pipelinesRoute.id, "pipelines"],
+        [pipelineRoute.id, "pipelines"],
+        [pipelineRunRoute.id, "pipelines"],
+        [handbookRoute.id, "handbook"],
+        [handbookItemRoute.id, "handbook"],
+        [memoryRoute.id, "memory"],
+        [memoryEntityRoute.id, "memory"],
+        [filesRoute.id, "files"],
+        [filesVaultRoute.id, "files"],
+        [filesItemRoute.id, "files"],
+        [automationsRoute.id, "automations"],
+        [widgetsRoute.id, "widgets"],
+        [widgetRoute.id, "widgets"],
+    ]);
+    for (const routeId of matched) {
+        const key = keys.get(routeId);
+        if (key !== undefined) return key;
+    }
+    return undefined;
+}
+
+/** The side pane on screen that is a channel's or a page's own, and the Happy Agent it is on. */
+function happyAgentRouterSide(
+    router: HappyAgentRouter,
+): { readonly happyAgentId: string; readonly side: HappyMessagingSideStore } | undefined {
+    const messagingSide = happyAgentRouterMessagingSide(router);
+    if (messagingSide !== undefined) return messagingSide;
+    const page = pageSideKeyOf(router.state.matches.map((match) => match.routeId));
+    const directory = router.options.context?.happyAgents?.get();
+    if (page === undefined || directory === undefined) return undefined;
+    const happyAgentId = directory.activeHappyAgentId;
+    const side = directory.happyAgents
+        .find((entry) => entry.id === happyAgentId)
+        ?.session?.pageSide?.(page);
+    return happyAgentId === undefined || side === undefined ? undefined : { happyAgentId, side };
+}
+
+/**
+ * Whether the workspace's side panel is on screen to open something in: the
+ * window addresses a conversation or its folder, not the empty workspace.
+ */
+function happyAgentRouterWorkspaceBeside(router: HappyAgentRouter): boolean {
+    return (
+        happyAgentRouterWorkspaceVisible(router) &&
+        router.state.matches.some(
+            (match) => (match.params as { groupId?: string }).groupId !== undefined,
+        )
+    );
+}
+
+/**
  * Opens a web link Happy itself offered, such as one clicked in a message, in
- * a tab of the side pane beside the conversation on screen, in the person's
- * own profile: the open channel's among people, or else the workspace's,
- * which follows the chat or task it shows. The pane opens if it was folded
- * away.
+ * a tab of the side pane on screen, in the person's own profile: the open
+ * channel's among people, the page's own, or else the workspace's, which
+ * follows the chat or task it shows. The pane opens if it was folded away.
  */
 export function happyAgentRouterWebLinkOpen(router: HappyAgentRouter, url: string): void {
-    const messagingSide = happyAgentRouterMessagingSide(router);
-    if (messagingSide !== undefined) {
-        messagingSide.side.pageOpen(url);
+    const side = happyAgentRouterSide(router);
+    if (side !== undefined) {
+        side.side.pageOpen(url);
         return;
     }
     const directory = router.options.context?.happyAgents?.get();
@@ -2262,11 +2355,14 @@ export function happyAgentRouterWebLinkOpen(router: HappyAgentRouter, url: strin
         ?.session?.workspace.panel.browserLinkAdd(url);
 }
 
-/** Whether a web link has a conversation on screen to open beside; without one it would open out of sight. */
+/** Whether a web link has a side pane on screen to open in; without one it would open out of sight. */
 export function happyAgentRouterWebLinkBeside(router: HappyAgentRouter): boolean {
     return (
-        happyAgentRouterMessagingSide(router) !== undefined ||
-        happyAgentRouterWorkspaceVisible(router)
+        happyAgentRouterSide(router) !== undefined ||
+        (happyAgentRouterWorkspaceVisible(router) &&
+            router.state.matches.some(
+                (match) => (match.params as { chatId?: string }).chatId !== undefined,
+            ))
     );
 }
 

@@ -33,6 +33,8 @@ export type HappyMessagingSideTab =
           readonly kind: "artifact";
           readonly id: HappyMessagingSideTabId;
           readonly artifactId: HappyAgentArtifactId;
+          /** The version a link pinned; absent, the latest. */
+          readonly version?: number;
       }
     | {
           readonly kind: "media";
@@ -80,8 +82,9 @@ export interface HappyMessagingSideStore {
     /**
      * Shows an artifact in a tab of its own at the front of a shown pane,
      * selecting the tab already showing it rather than adding another.
+     * `version` is the one a link pinned; absent, it shows the latest.
      */
-    artifactOpen(artifactId: HappyAgentArtifactId): void;
+    artifactOpen(artifactId: HappyAgentArtifactId, version?: number): void;
     /** Shows a picture or recording of the channel's list the same way. */
     mediaOpen(item: Extract<HappyMessagingChannelItem, { kind: "file" }>): void;
     /**
@@ -197,8 +200,14 @@ function pageLabel(url: string): string {
  * A channel's side pane, in memory for as long as the window keeps the
  * channel. It opens nothing on its own: what the reader opens from the
  * channel lands in it, and it shows itself to show that.
+ *
+ * A page with no conversation, such as the one a task is made on, has one too
+ * with `activity` false: it has no Activity to rest on, so it goes with its
+ * last tab.
  */
-export function happyMessagingSideStoreCreate(): HappyMessagingSideStore {
+export function happyMessagingSideStoreCreate(
+    input: { readonly activity: boolean } = { activity: true },
+): HappyMessagingSideStore {
     const listeners = new Set<() => void>();
     let nextTabNumber = 1;
     let disposed = false;
@@ -280,11 +289,24 @@ export function happyMessagingSideStoreCreate(): HappyMessagingSideStore {
             tabs[index] = { ...tab, url, label };
             set({ ...snapshot, tabs });
         },
-        artifactOpen(artifactId) {
-            tabShow(
-                (tab) => tab.kind === "artifact" && tab.artifactId === artifactId,
-                (id) => ({ kind: "artifact", id, artifactId }),
+        artifactOpen(artifactId, version) {
+            const tab = (id: HappyMessagingSideTabId): HappyMessagingSideTab => ({
+                kind: "artifact",
+                id,
+                artifactId,
+                ...(version === undefined ? {} : { version }),
+            });
+            const index = snapshot.tabs.findIndex(
+                (candidate) => candidate.kind === "artifact" && candidate.artifactId === artifactId,
             );
+            const found = snapshot.tabs[index];
+            if (found?.kind === "artifact" && found.version !== version) {
+                const tabs = [...snapshot.tabs];
+                tabs[index] = tab(found.id);
+                set({ ...snapshot, open: true, tabs, activeId: found.id });
+                return;
+            }
+            tabShow((candidate) => candidate === found, tab);
         },
         mediaOpen(item) {
             const file = item.file;
@@ -316,7 +338,12 @@ export function happyMessagingSideStoreCreate(): HappyMessagingSideStore {
                 snapshot.activeId !== id
                     ? snapshot.activeId
                     : (tabs[Math.min(index, tabs.length - 1)]?.id ?? "activity");
-            set({ ...snapshot, tabs: tabs.length === 0 ? NO_TABS : tabs, activeId });
+            set({
+                ...snapshot,
+                open: snapshot.open && (input.activity || tabs.length > 0),
+                tabs: tabs.length === 0 ? NO_TABS : tabs,
+                activeId,
+            });
         },
         itemSelect(id) {
             if (snapshot.itemSelectedId === id) return;

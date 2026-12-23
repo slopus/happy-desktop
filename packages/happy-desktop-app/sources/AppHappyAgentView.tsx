@@ -1163,6 +1163,8 @@ export interface AppHappyAgentSession {
     readonly messagingSide?: (
         channelId: HappyMessagingChannelId,
     ) => import("happy-desktop-state").HappyMessagingSideStore | undefined;
+    /** The side pane of a page with no conversation of its own; absent, such a page has none. */
+    readonly pageSide?: (page: string) => import("happy-desktop-state").HappyMessagingSideStore;
     readonly messagingMedia?: (
         channelId: HappyMessagingChannelId,
         digest: import("happy-desktop-state").HappyMessagingFileDigest,
@@ -1654,6 +1656,16 @@ export interface AppHappyAgentViewProps {
      * link opens nowhere.
      */
     onHappyLinkOpen?(url: string): void;
+    /**
+     * Opens a web page in the side pane on screen, and says whether there was
+     * one to open it in.
+     */
+    onWebLinkBeside?(url: string): boolean;
+    /**
+     * The page on screen that has a side pane of its own and no conversation,
+     * by the name its pane is kept under; absent on any other.
+     */
+    pageSideKey?: string | undefined;
     /**
      * The addressed group — a project or one of its worktrees — and conversation,
      * read from the route by the caller. This surface never decides what is
@@ -5557,15 +5569,47 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         memory: active?.happyCloud === true && memoryAvailable,
         files: active?.session?.surfaces !== undefined && active.happyCloud === true,
     };
-    // A widget's card opens links and copies text, wherever it is drawn.
-    const widgetActions = happyAgentWidgetActions(
-        genUiInlineHostCreate({
-            linkOpen: (url) =>
-                isHappyUrl(url)
-                    ? props.onHappyLinkOpen?.(url)
-                    : (props.onExternalLinkOpen ?? openExternalLink)(url),
-        }),
-    );
+    // A message's settings link opens that page here, and only navigates;
+    // the import page is Providers with its import dialog showing.
+    const onSettingsSectionOpen = props.onSettingsSectionOpen;
+    const settingsLinks: MessageSettingsLinks | undefined = onSettingsSectionOpen
+        ? {
+              has: (page) => happyAgentSettingsSectionOf(page) !== undefined,
+              open: (page) => {
+                  const section = happyAgentSettingsSectionOf(page);
+                  if (section === undefined) return;
+                  // Settings are the main window's, the part of a page a link names included.
+                  if (props.chatWindow) {
+                      props.onHappyLinkOpen?.(`happy://settings/${page}`);
+                      return;
+                  }
+                  const computerId = happyAgentComputerMonitorLinkParse(page);
+                  if (computerId !== undefined && props.onComputerMonitorOpen) {
+                      props.onComputerMonitorOpen(computerId);
+                      return;
+                  }
+                  onSettingsSectionOpen(section);
+                  happyAgentSettingsPageOpen(active?.session, page);
+              },
+          }
+        : undefined;
+    const pluginOpen =
+        props.onPluginOpen && active?.session?.plugins?.()
+            ? (pluginId: string) => props.onPluginOpen?.(pluginId)
+            : undefined;
+    // What a card outside a conversation can do, wherever it is drawn: a
+    // widget's, an activity's in the feed. It opens links in the side pane on
+    // screen and pages of this window, and copies text; it sends no messages.
+    const cardActions = genUiInlineHostCreate({
+        ...(settingsLinks ? { settingsLinks } : {}),
+        ...(props.onHappyLinkOpen ? { happyLinkOpen: props.onHappyLinkOpen } : {}),
+        ...(pluginOpen ? { pluginOpen } : {}),
+        linkOpen: (url) => {
+            if (settings.linkOpenPlacement !== "browser" && props.onWebLinkBeside?.(url)) return;
+            (props.onExternalLinkOpen ?? openExternalLink)(url);
+        },
+    });
+    const widgetActions = happyAgentWidgetActions(cardActions);
     /** Whether the reader may delete a widget: its creator or a server owner. The server decides. */
     const widgetDeletable = (widget: import("happy-desktop-state").HappyAgentWidget): boolean =>
         messaging.owner ||
@@ -7805,6 +7849,51 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // early returns because the window's own dialogs are mounted beside it: a
     // surface that answers on one route and not another is not a window-level
     // surface at all.
+    /** What a channel's side pane and a page's have alike. */
+    const sidePaneProps = (session: AppHappyAgentSession) => {
+        const list = session.workspace.get().list;
+        return {
+            ...(session.artifacts ? { artifacts: session.artifacts } : {}),
+            ...(props.artifactPage ? { artifactPage: props.artifactPage } : {}),
+            ...(props.browserContent ? { browserContent: props.browserContent } : {}),
+            browserConnectionId: active?.remoteId ?? null,
+            clock: session.clock,
+            ...(props.onBrowserSettingsOpen
+                ? { onBrowserSettingsOpen: props.onBrowserSettingsOpen }
+                : {}),
+            onExternalOpen: props.onExternalLinkOpen ?? openExternalLink,
+            places: { bots: list.bots, projects: active?.projects ?? [], tasks: list.tasks },
+            people: messaging.people,
+            ...(messaging.viewerId === undefined ? {} : { viewerId: messaging.viewerId }),
+            ...(active?.happyCloud && session.userProfile
+                ? { userProfile: session.userProfile }
+                : {}),
+            onProfileTaskOpen: (task: HappyAgentUserProfileTask) => taskOpen(task.id),
+            onMessage: (userId: string) =>
+                void messagingStore.dmOpen([userId]).then(messagingChannelOpen, () => undefined),
+        };
+    };
+    /** Stands a page that has a side pane of its own beside it. */
+    const pageSided = (page: ReactNode): ReactNode => {
+        const session = active?.session;
+        const key = props.pageSideKey;
+        const store = key === undefined ? undefined : session?.pageSide?.(key);
+        if (!session || !store) return page;
+        return (
+            <PageSideLayout
+                key={key}
+                main={page}
+                pane={
+                    <HappyMessagingSidePane
+                        {...sidePaneProps(session)}
+                        scope={`page:${key}`}
+                        store={store}
+                    />
+                }
+                store={store}
+            />
+        );
+    };
     const routeContent = (): ReactNode => {
         if (props.messagingChannelId !== undefined) {
             const id = props.messagingChannelId as HappyMessagingChannelId;
@@ -8003,50 +8092,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   store: side,
                                   pane: (items: readonly HappyMessagingChannelItem[]) => (
                                       <HappyMessagingSidePane
-                                          {...(active?.session?.artifacts
-                                              ? { artifacts: active.session.artifacts }
-                                              : {})}
-                                          {...(props.artifactPage
-                                              ? { artifactPage: props.artifactPage }
-                                              : {})}
-                                          {...(props.browserContent
-                                              ? { browserContent: props.browserContent }
-                                              : {})}
-                                          browserConnectionId={active?.remoteId ?? null}
-                                          channelId={id}
+                                          {...sidePaneProps(active!.session!)}
                                           items={items}
                                           {...(mediaSource ? { mediaSource } : {})}
-                                          clock={active!.session!.clock}
-                                          {...(props.onBrowserSettingsOpen
-                                              ? {
-                                                    onBrowserSettingsOpen:
-                                                        props.onBrowserSettingsOpen,
-                                                }
-                                              : {})}
-                                          onExternalOpen={externalOpen}
                                           onFileDownload={(file) =>
                                               void store
                                                   .attachmentDownload(file)
                                                   .catch(() => undefined)
                                           }
-                                          places={{
-                                              bots: workspaceList?.bots ?? [],
-                                              projects: active?.projects ?? [],
-                                              tasks: workspaceList?.tasks ?? [],
-                                          }}
-                                          people={messaging.people}
-                                          {...(messaging.viewerId === undefined
-                                              ? {}
-                                              : { viewerId: messaging.viewerId })}
-                                          {...(active?.happyCloud && active.session?.userProfile
-                                              ? { userProfile: active.session.userProfile }
-                                              : {})}
-                                          onProfileTaskOpen={(task) => taskOpen(task.id)}
-                                          onMessage={(userId) =>
-                                              void messagingStore
-                                                  .dmOpen([userId])
-                                                  .then(messagingChannelOpen, () => undefined)
-                                          }
+                                          scope={`messaging:${id}`}
                                           store={side}
                                       />
                                   ),
@@ -8910,20 +8964,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const activities = session.activities?.();
         const activityInbox = session.activityInbox?.();
         const activityPeople = session.artifacts?.people();
-        // An activity card opens links and copies text; it sends no messages from here.
-        const activityActions = genUiInlineHostCreate({
-            linkOpen: (url) =>
-                isHappyUrl(url)
-                    ? props.onHappyLinkOpen?.(url)
-                    : (props.onExternalLinkOpen ?? openExternalLink)(url),
-        });
         return (
             <RetainedViews
                 activeId={id}
                 views={[
                     {
                         id,
-                        content: (
+                        content: pageSided(
                             <HappyAgentFeedSurface
                                 {...(activities ? { activities } : {})}
                                 {...(activityInbox
@@ -8975,7 +9022,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                           },
                                       }
                                     : {})}
-                                activityActions={activityActions}
+                                activityActions={cardActions}
                                 clock={session.clock}
                                 feed={session.feed}
                                 onAgentOpen={(agentId) => activityAgentOpen(active, agentId)}
@@ -9025,7 +9072,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 {...(activeAvailability?.refusal === undefined
                                     ? {}
                                     : { unavailable: activeAvailability.refusal })}
-                            />
+                            />,
                         ),
                     },
                 ]}
@@ -9064,30 +9111,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const linkHome: LinkHome = { instanceId: active?.instanceId, webOrigin: active?.webOrigin };
     const linkCopy = (href: string): string | undefined =>
         isHappyUrl(href) ? shareLink(linkHome, href) : href;
-    // A message's settings link opens that page here, and only navigates;
-    // the import page is Providers with its import dialog showing.
-    const onSettingsSectionOpen = props.onSettingsSectionOpen;
-    const settingsLinks: MessageSettingsLinks | undefined = onSettingsSectionOpen
-        ? {
-              has: (page) => happyAgentSettingsSectionOf(page) !== undefined,
-              open: (page) => {
-                  const section = happyAgentSettingsSectionOf(page);
-                  if (section === undefined) return;
-                  // Settings are the main window's, the part of a page a link names included.
-                  if (props.chatWindow) {
-                      props.onHappyLinkOpen?.(`happy://settings/${page}`);
-                      return;
-                  }
-                  const computerId = happyAgentComputerMonitorLinkParse(page);
-                  if (computerId !== undefined && props.onComputerMonitorOpen) {
-                      props.onComputerMonitorOpen(computerId);
-                      return;
-                  }
-                  onSettingsSectionOpen(section);
-                  happyAgentSettingsPageOpen(active?.session, page);
-              },
-          }
-        : undefined;
     const accountsManage =
         active?.happyCloud && onSettingsSectionOpen
             ? () => onSettingsSectionOpen("providers")
@@ -9129,11 +9152,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         },
                     }
                   : {}),
-              ...(props.onPluginOpen && active.session?.plugins?.()
-                  ? {
-                        pluginOpen: (pluginId: string) => props.onPluginOpen?.(pluginId),
-                    }
-                  : {}),
+              ...(pluginOpen ? { pluginOpen } : {}),
               ...(genUiActionResults ? { results: genUiActionResults } : {}),
               ...(genUiForms ? { forms: genUiForms } : {}),
               ...(automatonGenUiForms ? { automatonForms: automatonGenUiForms } : {}),
@@ -9214,7 +9233,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         >
             <ThisComputerContext value={thisComputer}>
                 {feedViews(feedRouted)}
-                {feedRouted ? null : routed}
+                {feedRouted ? null : pageSided(routed)}
             </ThisComputerContext>
         </RenderErrorBoundary>
     );
@@ -11903,6 +11922,32 @@ function HappyAgentArtifactPanelViewerSurface(props: {
     );
 }
 
+const NO_CHANNEL_ITEMS: readonly HappyMessagingChannelItem[] = [];
+const PAGE_SIDE_SIZE = { kind: "ratio", main: 2, side: 1 } as const;
+
+/**
+ * A page with no conversation, such as the one a task is made on, and its side
+ * pane once something was opened from it. The page keeps its place in the tree
+ * either way, so opening the pane remounts nothing; closing its last tab
+ * closes it.
+ */
+function PageSideLayout(props: {
+    store: HappyMessagingSideStore;
+    main: ReactNode;
+    pane: ReactNode;
+}) {
+    const { store } = props;
+    const side = useSyncExternalStore(store.subscribe, store.get, store.get);
+    return (
+        <TaskLayout
+            defaultSize={PAGE_SIDE_SIZE}
+            main={props.main}
+            mainReadableWidth={420}
+            {...(side.open && side.tabs.length > 0 ? { side: props.pane } : {})}
+        />
+    );
+}
+
 /**
  * A channel's side pane among people: Activity, pinned first, listing what the
  * channel sent, then whatever the reader opened from the channel beside it — a
@@ -11912,10 +11957,10 @@ function HappyAgentArtifactPanelViewerSurface(props: {
  */
 function HappyMessagingSidePane(props: {
     store: HappyMessagingSideStore;
-    /** Everything the channel sent, newest first. */
-    items: readonly HappyMessagingChannelItem[];
-    /** Names its tab viewers apart from every other channel's. */
-    channelId: HappyMessagingChannelId;
+    /** Everything the channel sent, newest first; absent, the pane has no Activity. */
+    items?: readonly HappyMessagingChannelItem[];
+    /** Names its tab viewers apart from every other pane's. */
+    scope: string;
     artifacts?: HappyAgentArtifacts;
     artifactPage?: HtmlPreviewRenderer;
     places: HappyAgentArtifactPlaces;
@@ -11930,7 +11975,7 @@ function HappyMessagingSidePane(props: {
         variant?: "preview" | "poster",
     ) => string | undefined;
     /** Saves a document someone sent, as clicking it in the channel does. */
-    onFileDownload: (file: HappyMessagingFile) => void;
+    onFileDownload?: (file: HappyMessagingFile) => void;
     /** What every row's time is told against. */
     clock: HappyAgentClockStore;
     /** Everyone on the server, by user ID, for a profile tab's name. */
@@ -11944,41 +11989,46 @@ function HappyMessagingSidePane(props: {
     onMessage: (userId: string) => void;
 }) {
     const { store } = props;
+    const items = props.items ?? NO_CHANNEL_ITEMS;
     const side = useSyncExternalStore(store.subscribe, store.get, store.get);
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
     const titlesStore = props.artifacts?.titles() ?? artifactTitlesStoreNoop;
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
     const activityShown = side.open && side.activeId === "activity";
-    const unread = props.items.flatMap((item) =>
+    const unread = items.flatMap((item) =>
         item.kind === "artifact" && !titles.has(item.artifactId) ? [item.artifactId] : [],
     );
     if (activityShown && unread.length > 0) titlesStore.request(unread);
     const active = side.tabs.find((tab) => tab.id === side.activeId);
     const artifactTab = active?.kind === "artifact" ? active : undefined;
-    const viewerId = (tabId: string) => `messaging:${props.channelId}:${tabId}`;
+    const viewerId = (tabId: string) => `${props.scope}:${tabId}`;
     const artifactReady = useArtifactViewerReady(
         artifactTab && props.artifacts
             ? props.artifacts.tabViewer(viewerId(artifactTab.id))
             : undefined,
         artifactTab?.artifactId,
-        undefined,
+        artifactTab?.version,
     );
     const itemOpen = (id: string) => {
-        const item = props.items.find((candidate) => candidate.id === id);
+        const item = items.find((candidate) => candidate.id === id);
         if (item === undefined) return;
         store.itemSelect(id);
         if (item.kind === "artifact") store.artifactOpen(item.artifactId);
         else if (item.file.kind === "photo" || item.file.kind === "video") store.mediaOpen(item);
-        else props.onFileDownload(item.file);
+        else props.onFileDownload?.(item.file);
     };
     const strip: TabItem[] = [
-        {
-            closable: false,
-            pinned: true,
-            icon: "feed",
-            id: "activity",
-            label: t().app.rows.activity,
-        },
+        ...(props.items === undefined
+            ? []
+            : [
+                  {
+                      closable: false,
+                      pinned: true,
+                      icon: "feed",
+                      id: "activity",
+                      label: t().app.rows.activity,
+                  } satisfies TabItem,
+              ]),
         ...side.tabs.map(
             (tab): TabItem =>
                 tab.kind === "page"
@@ -12056,33 +12106,35 @@ function HappyMessagingSidePane(props: {
                 ) : null,
             )}
             {side.activeId === "activity" ? (
-                <HappyAgentActivityPanel
-                    backgroundProcesses={[]}
-                    {...(props.items.length > 0
-                        ? {
-                              leading: (
-                                  <ChatAttachmentsList
-                                      now={now}
-                                      onRowOpen={itemOpen}
-                                      rows={messagingItemRows({
-                                          items: props.items,
-                                          titles,
-                                          ...(props.mediaSource
-                                              ? { mediaSource: props.mediaSource }
-                                              : {}),
-                                      })}
-                                      {...(side.itemSelectedId === undefined
-                                          ? {}
-                                          : { selectedId: side.itemSelectedId })}
-                                  />
-                              ),
-                          }
-                        : {})}
-                    now={now}
-                    placement="panel"
-                    subagents={[]}
-                    tasks={[]}
-                />
+                props.items === undefined ? null : (
+                    <HappyAgentActivityPanel
+                        backgroundProcesses={[]}
+                        {...(items.length > 0
+                            ? {
+                                  leading: (
+                                      <ChatAttachmentsList
+                                          now={now}
+                                          onRowOpen={itemOpen}
+                                          rows={messagingItemRows({
+                                              items,
+                                              titles,
+                                              ...(props.mediaSource
+                                                  ? { mediaSource: props.mediaSource }
+                                                  : {}),
+                                          })}
+                                          {...(side.itemSelectedId === undefined
+                                              ? {}
+                                              : { selectedId: side.itemSelectedId })}
+                                      />
+                                  ),
+                              }
+                            : {})}
+                        now={now}
+                        placement="panel"
+                        subagents={[]}
+                        tasks={[]}
+                    />
+                )
             ) : artifactTab && props.artifacts ? (
                 artifactReady ? (
                     <HappyAgentArtifactPanelViewerSurface
@@ -12097,7 +12149,12 @@ function HappyMessagingSidePane(props: {
                             : {})}
                         {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
                         places={props.places}
-                        view={{ artifactId: artifactTab.artifactId }}
+                        view={{
+                            artifactId: artifactTab.artifactId,
+                            ...(artifactTab.version === undefined
+                                ? {}
+                                : { version: artifactTab.version }),
+                        }}
                         viewerId={viewerId(artifactTab.id)}
                     />
                 ) : null
@@ -12979,6 +13036,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // Whether there is a checkout here to read at all: not while it is being
     // prepared. Every control that reads the checkout keys off this one fact.
     const checkoutClosed = openGroupPreparing;
+    // The empty workspace has no checkout to show a panel of: the side pane
+    // there is the page's own.
+    const panelOffered = !checkoutClosed && props.groupId !== undefined;
     const panelCloseTarget = checkoutClosed ? undefined : panelCloseTargetFind(panel);
     // The address the reader was sent to when a creation was accepted locally
     // and then refused. There is no row at it any more — happy-agent-connect withdrew
@@ -15704,7 +15764,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           },
                       }
                     : {})}
-                {...(checkoutClosed
+                {...(!panelOffered
                     ? {}
                     : {
                           onSideCollapsedChange: (collapsed: boolean) => {
@@ -15750,7 +15810,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     // checkout is there, so while it is being prepared the panel is
                     // not drawn at all rather than drawn empty. It comes back on its
                     // own — the reader's choice to have it open is untouched here.
-                    !checkoutClosed ? (
+                    panelOffered ? (
                         <HappyAgentPanelBody
                             workspace={props.workspace}
                             {...(props.onBrowserSettingsOpen

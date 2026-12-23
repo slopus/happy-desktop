@@ -628,6 +628,12 @@ export interface HappyAgentWorkspaceClient {
      */
     messagingSide(channelId: HappyMessagingChannelId): HappyMessagingSideStore | undefined;
     /**
+     * The side pane of a page with no conversation of its own, such as the
+     * one a task is made on: what the reader opened there, beside it.
+     * Materialized per page on first access and kept.
+     */
+    pageSide(page: string): HappyMessagingSideStore;
+    /**
      * One member's profile on Happy Cloud: who they are, what they used, and
      * their latest tasks. Materialized per member on first access and kept;
      * undefined anywhere but Happy Cloud.
@@ -1472,6 +1478,7 @@ export function happyAgentWorkspaceClientCreate(
         }));
     const messagingChannelStores = new Map<HappyMessagingChannelId, HappyMessagingChannelStore>();
     const messagingSideStores = new Map<HappyMessagingChannelId, HappyMessagingSideStore>();
+    const pageSideStores = new Map<string, HappyMessagingSideStore>();
     const userProfileStores = new Map<string, HappyAgentUserProfileStore>();
     const checkoutStores = new Map<string, HappyAgentCheckoutsStore>();
     const cloudChatAccountStores = new Map<string, HappyAgentCloudChatAccountStore>();
@@ -2613,6 +2620,15 @@ export function happyAgentWorkspaceClientCreate(
             }
             return store;
         },
+        pageSide(page) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            let store = pageSideStores.get(page);
+            if (!store) {
+                store = happyMessagingSideStoreCreate({ activity: false });
+                pageSideStores.set(page, store);
+            }
+            return store;
+        },
         userProfile(userId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -3188,6 +3204,8 @@ export function happyAgentWorkspaceClientCreate(
             messagingChannelStores.clear();
             for (const store of messagingSideStores.values()) store[Symbol.dispose]();
             messagingSideStores.clear();
+            for (const store of pageSideStores.values()) store[Symbol.dispose]();
+            pageSideStores.clear();
             for (const store of userProfileStores.values()) store[Symbol.dispose]();
             userProfileStores.clear();
             for (const store of checkoutStores.values()) store[Symbol.dispose]();

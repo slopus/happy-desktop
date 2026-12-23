@@ -9,8 +9,8 @@ import { GenUiRenderView, type GenUiActionHandler } from "./genUi/GenUiRenderVie
 
 /**
  * Where a widget card is drawn: `page` on the Widgets page, with its
- * description and controls; `sidebar` as a sidebar entry, its name over its
- * card, as narrow as the sidebar; `chat` where an agent presented it.
+ * description and controls; `sidebar` as a sidebar entry, its card alone, with
+ * no name over it, as narrow as the sidebar; `chat` where an agent presented it.
  */
 export type HappyAgentWidgetCardPlacement = "page" | "sidebar" | "chat";
 
@@ -70,14 +70,15 @@ const MISSING_FILE = "data:,";
 /**
  * HappyAgentWidgetCard — a widget: a named live Gen UI card an agent keeps
  * current. Its name leads, the description follows on the Widgets page, then
- * the agent's own card, drawn as an activity's body is.
+ * the agent's own card, drawn as an activity's body is. In the sidebar the card
+ * stands alone and its name is only its accessible label.
  */
 export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
     const document = genUiMessageDocumentParse(props.render);
     const files = new Map((props.images ?? []).map((image) => [image.file, image.url]));
     const description =
         props.placement === "page" && props.description ? props.description : undefined;
-    const title = (
+    const title = props.placement !== "sidebar" && (
         <>
             <Icon name="widget" size={14} />
             <span className="happy-agent-widget-card__name">{props.name}</span>
@@ -95,23 +96,25 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <header className="happy-agent-widget-card__header">
-                {props.onOpen ? (
-                    <button
-                        aria-label={t().shell.widgetCard.open({ name: props.name })}
-                        className="happy-agent-widget-card__title"
-                        onClick={props.onOpen}
-                        type="button"
-                    >
-                        {title}
-                    </button>
-                ) : (
-                    <span className="happy-agent-widget-card__title">{title}</span>
-                )}
-                {description ? (
-                    <p className="happy-agent-widget-card__description">{description}</p>
-                ) : null}
-            </header>
+            {title ? (
+                <header className="happy-agent-widget-card__header">
+                    {props.onOpen ? (
+                        <button
+                            aria-label={t().shell.widgetCard.open({ name: props.name })}
+                            className="happy-agent-widget-card__title"
+                            onClick={props.onOpen}
+                            type="button"
+                        >
+                            {title}
+                        </button>
+                    ) : (
+                        <span className="happy-agent-widget-card__title">{title}</span>
+                    )}
+                    {description ? (
+                        <p className="happy-agent-widget-card__description">{description}</p>
+                    ) : null}
+                </header>
+            ) : null}
             <div
                 className="happy-agent-widget-card__body"
                 data-happy-desktop-ui="happy-agent-widget-card-body"
