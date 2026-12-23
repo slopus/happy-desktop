@@ -59,8 +59,12 @@ export function chatPanelExchangeStoreCreate(input: {
     let sent = 0;
     /** The conversation was read, so what the panel opens on is known. */
     let settled = false;
-    /** The row before the exchange; absent, it starts at the person's last message. */
-    let before: string | undefined;
+    /**
+     * The row before the exchange, or null when nothing is; undefined until
+     * known. Held while the exchange is open, so none of its rows leave as
+     * more is said or a question further up is answered.
+     */
+    let before: string | null | undefined;
     const listeners = new Set<() => void>();
 
     const publish = (): void => {
@@ -85,7 +89,9 @@ export function chatPanelExchangeStoreCreate(input: {
             snapshot = CLOSED;
         } else {
             const from = exchangeStart(all, before);
-            const entries = all.slice(waitingAt < 0 ? from : Math.min(from, waitingAt));
+            const start = waitingAt < 0 ? from : Math.min(from, waitingAt);
+            if (conversation?.ready) before = keyBefore(all, start);
+            const entries = all.slice(start);
             const cards = entries.map(cardOf);
             const shownElsewhere: ChatPanelExchangeSnapshot["elsewhere"] =
                 input.formPending.get() || cards.includes("answer")
@@ -128,8 +134,8 @@ export function chatPanelExchangeStoreCreate(input: {
         messageSubmitted() {
             sent += 1;
             if (!open) {
-                const last = input.conversation.get()?.entries.at(-1);
-                before = last === undefined ? undefined : entryKey(last);
+                const all = input.conversation.get()?.entries ?? [];
+                before = keyBefore(all, all.length);
                 open = true;
             }
             publish();
@@ -146,13 +152,23 @@ export function chatPanelExchangeStoreCreate(input: {
 }
 
 /** Where the exchange starts: after the row named, else at the person's last message. */
-function exchangeStart(entries: readonly ConversationEntry[], before: string | undefined): number {
+function exchangeStart(
+    entries: readonly ConversationEntry[],
+    before: string | null | undefined,
+): number {
+    if (before === null) return 0;
     const at = before === undefined ? -1 : entries.findIndex((entry) => entryKey(entry) === before);
     if (at >= 0) return at + 1;
     const persons = entries.map(
         (entry) => entry.kind === "message" && entry.message.sender?.kind === "human",
     );
     return Math.max(0, persons.lastIndexOf(true));
+}
+
+/** The key of the row before the one at `index`; null when there is none. */
+function keyBefore(entries: readonly ConversationEntry[], index: number): string | null {
+    const entry = entries[index - 1];
+    return entry === undefined ? null : entryKey(entry);
 }
 
 function entryKey(entry: ConversationEntry): string {
