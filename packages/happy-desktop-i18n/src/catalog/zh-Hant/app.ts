@@ -1202,4 +1202,42 @@ export default translation<"zh-Hant", typeof en>()({
     channelAgent: {
         open: "開啟我與 Happy 的對話",
     },
+    clientTools: {
+        tools: {
+            getCurrentView: "查看已開啟的內容",
+            openLink: "在 Happy 中開啟連結",
+            switchTab: "切換區段",
+            createDraft: "加入草稿",
+            openWindow: "開啟視窗",
+            openWebPage: "開啟網頁",
+        },
+        prompt: {
+            viewTitle: "讓代理程式查看 Happy 中開啟的內容？",
+            viewNote: "代理程式只會知道畫面上內容的名稱，不會知道具體內容。",
+            linkTitle: "在 Happy 中開啟此連結？",
+            link: "連結",
+            tabTitle: "切換到「{tab}」？",
+            draftNewTitle: "用這份草稿開始任務？",
+            draftTitle: "將此內容加入草稿？",
+            draftNote: "文字會放入訊息框，不會傳送。",
+            text: "文字",
+            windowTitle: "在新視窗中開啟？",
+            pageTitle: "開啟此網頁？",
+            address: "地址",
+            conversation: "對話",
+            server: "伺服器",
+            unnamed: "未命名對話",
+            unattended: "此對話正在自行執行，並非由你傳送的訊息觸發。",
+            allowOnce: "允許一次",
+            allowAlways: "一律允許",
+            dontAllow: "不允許",
+        },
+        settings: {
+            title: "一律允許",
+            description:
+                "此伺服器上的代理程式在處理你傳送的訊息時，無需詢問即可在此應用程式中執行的操作。",
+            none: "沒有一律允許的操作",
+            remove: "移除",
+        },
+    },
 });

@@ -132,6 +132,11 @@ export interface HappyAgentSync {
         readonly documents?: boolean;
         /** Opts into live `viewers.updated` frames, which only the viewers store reads. */
         readonly viewers?: boolean;
+        /**
+         * Opts into live `client_tool.*` frames, which only the window's client tools read. A
+         * frame lost to a full queue is made up for by the `reconcile` that replaces it.
+         */
+        readonly clientTools?: boolean;
         /** Opts into narrow startup reads, without releasing protected surface reads. */
         readonly onOnboarding?: (input: HappyAgentOnboardingInput | undefined) => void;
     }): AsyncIterable<HappyAgentSyncInput>;
@@ -171,7 +176,7 @@ export function happyAgentSyncCreate() {
         for (const listener of listeners) listener(input);
     };
     const source: HappyAgentSync = {
-        async *follow({ signal, events, documents, viewers, onOnboarding }) {
+        async *follow({ signal, events, documents, viewers, clientTools, onOnboarding }) {
             if (closed || signal.aborted) return;
             // Every follower sees every event of the connection; most want few kinds.
             const wanted = new Set(events);
@@ -192,6 +197,8 @@ export function happyAgentSyncCreate() {
                 if (input.kind === "update" && input.update.kind === "document" && !documents)
                     return;
                 if (input.kind === "update" && input.update.kind === "viewers" && !viewers) return;
+                if (input.kind === "update" && input.update.kind === "client_tool" && !clientTools)
+                    return;
                 if (input.kind === "bootstrap") queue.length = 0;
                 // A slow endpoint cannot accumulate an unbounded journal. The
                 // authoritative narrow read repairs discarded delivery hints.
@@ -199,8 +206,12 @@ export function happyAgentSyncCreate() {
                     queue.length = 0;
                     // Before bootstrap there is no authorized reconciliation
                     // route for ordinary surfaces. Only replay narrow input.
-                    if (initialized) queue.push({ kind: "reconcile" });
-                    else if (onOnboarding) queue.push({ kind: "onboarding", input: onboarding });
+                    if (initialized) {
+                        queue.push({ kind: "reconcile" });
+                        // The connection that names the stream may be among what was dropped.
+                        if (clientTools && connected)
+                            queue.push({ kind: "update", update: connected });
+                    } else if (onOnboarding) queue.push({ kind: "onboarding", input: onboarding });
                 }
                 queue.push(input);
                 notify();
@@ -212,8 +223,13 @@ export function happyAgentSyncCreate() {
                 if (initialized) {
                     receive({ kind: "reconcile" });
                     // A draining connection is still the stream documents are
-                    // subscribed on, which only its connection named.
-                    if (documents && connectionUpdate?.kind === "draining" && connected)
+                    // subscribed on and tools registered on, which only its
+                    // connection named.
+                    if (
+                        (documents || clientTools) &&
+                        connectionUpdate?.kind === "draining" &&
+                        connected
+                    )
                         receive({ kind: "update", update: connected });
                     if (connectionUpdate) receive({ kind: "update", update: connectionUpdate });
                 }

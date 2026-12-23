@@ -246,6 +246,12 @@ export default source({
             denied: "Denied",
             risk: "Risk: {risk}",
         },
+        clientTool: {
+            used: "Used {tool} in the app",
+            using: "Using {tool} in the app",
+            listed: "Checked what your apps can do",
+            listing: "Checking what your apps can do",
+        },
         interrupted: "Interrupted.",
         emptyResult: "(empty result)",
         isRunning: "{name} is running",

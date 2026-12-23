@@ -245,6 +245,12 @@ export default translation<"zh-Hant", typeof en>()({
             denied: "已拒絕",
             risk: "風險：{risk}",
         },
+        clientTool: {
+            used: "已在應用程式中使用 {tool}",
+            using: "正在應用程式中使用 {tool}",
+            listed: "已查看你的應用程式能做什麼",
+            listing: "正在查看你的應用程式能做什麼",
+        },
         interrupted: "已中斷。",
         emptyResult: "（結果為空）",
         isRunning: "{name} 正在執行",

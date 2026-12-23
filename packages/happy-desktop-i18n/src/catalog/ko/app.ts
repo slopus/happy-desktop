@@ -1223,4 +1223,42 @@ export default translation<"ko", typeof en>()({
     channelAgent: {
         open: "내 Happy 대화 열기",
     },
+    clientTools: {
+        tools: {
+            getCurrentView: "열려 있는 화면 확인",
+            openLink: "Happy에서 링크 열기",
+            switchTab: "섹션 전환",
+            createDraft: "초안에 추가",
+            openWindow: "창 열기",
+            openWebPage: "웹페이지 열기",
+        },
+        prompt: {
+            viewTitle: "Happy에 열려 있는 화면을 알려줄까요?",
+            viewNote: "에이전트는 화면의 이름만 알 수 있고 내용은 알 수 없습니다.",
+            linkTitle: "이 링크를 Happy에서 열까요?",
+            link: "링크",
+            tabTitle: "‘{tab}’(으)로 전환할까요?",
+            draftNewTitle: "이 초안으로 작업을 시작할까요?",
+            draftTitle: "초안에 추가할까요?",
+            draftNote: "메시지 입력란에 들어갑니다. 전송되지는 않습니다.",
+            text: "텍스트",
+            windowTitle: "새 창에서 열까요?",
+            pageTitle: "이 웹페이지를 열까요?",
+            address: "주소",
+            conversation: "대화",
+            server: "서버",
+            unnamed: "제목 없는 대화",
+            unattended: "이 대화는 내가 보낸 메시지가 아니라 자동으로 실행 중입니다.",
+            allowOnce: "한 번 허용",
+            allowAlways: "항상 허용",
+            dontAllow: "허용 안 함",
+        },
+        settings: {
+            title: "항상 허용됨",
+            description:
+                "이 서버의 에이전트가 내가 보낸 메시지를 처리하는 동안 묻지 않고 이 앱에서 할 수 있는 일입니다.",
+            none: "항상 허용된 항목이 없습니다",
+            remove: "제거",
+        },
+    },
 });

@@ -302,6 +302,12 @@ export default translation<"ru", typeof en>()({
             denied: "Отклонено",
             risk: "Риск: {risk}",
         },
+        clientTool: {
+            used: "{tool}: использовано в приложении",
+            using: "{tool}: используется в приложении",
+            listed: "Проверено, что умеют ваши приложения",
+            listing: "Проверяется, что умеют ваши приложения",
+        },
         interrupted: "Прервано.",
         emptyResult: "(пустой результат)",
         isRunning: "«{name}» выполняется",

@@ -239,6 +239,9 @@ export {
 } from "./surfaces/surfaceFilesStore.js";
 export * from "./viewers/viewersList.js";
 export * from "./viewers/viewersStore.js";
+export * from "./clientTools/clientToolsAllowedStore.js";
+export * from "./clientTools/clientToolsCatalog.js";
+export * from "./clientTools/clientToolsStore.js";
 export type {
     HappyAgentArtifactTitle,
     HappyAgentArtifactTitlesSnapshot,

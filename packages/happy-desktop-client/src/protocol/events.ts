@@ -60,6 +60,7 @@ import {
     secretSchema,
 } from "./secrets.js";
 import { taskMembershipSchema, taskSchema } from "./tasks.js";
+import type { ClientToolFrame } from "./clientTools.js";
 import type { ViewersUpdatedFrame } from "./viewers.js";
 import {
     surfaceIdSchema,
@@ -1004,7 +1005,9 @@ export type EventStreamFrame =
     /** A live frame for a document this stream was subscribed to: no cursor, never replayed. */
     | { kind: "document"; frame: SurfaceDocumentLiveFrame }
     /** Someone started or stopped viewing a target this stream views: no cursor, never replayed. */
-    | { kind: "viewers"; frame: ViewersUpdatedFrame };
+    | { kind: "viewers"; frame: ViewersUpdatedFrame }
+    /** A call to a tool this stream's client registered, or the end of one: never replayed. */
+    | { kind: "client_tool"; frame: ClientToolFrame };
 
 /** `GET /v0/events/stream` options. */
 export interface EventStreamOptions {

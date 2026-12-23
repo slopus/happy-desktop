@@ -286,6 +286,12 @@ export default translation<"es", typeof en>()({
             denied: "Denegado",
             risk: "Riesgo: {risk}",
         },
+        clientTool: {
+            used: "{tool}: usado en la app",
+            using: "{tool}: en uso en la app",
+            listed: "Consulta de lo que pueden hacer tus apps",
+            listing: "Consultando lo que pueden hacer tus apps",
+        },
         interrupted: "Interrumpido.",
         emptyResult: "(resultado vacío)",
         isRunning: "{name} en ejecución",

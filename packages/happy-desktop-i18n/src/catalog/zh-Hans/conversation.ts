@@ -245,6 +245,12 @@ export default translation<"zh-Hans", typeof en>()({
             denied: "已拒绝",
             risk: "风险：{risk}",
         },
+        clientTool: {
+            used: "已在应用中使用 {tool}",
+            using: "正在应用中使用 {tool}",
+            listed: "已查看你的应用能做什么",
+            listing: "正在查看你的应用能做什么",
+        },
         interrupted: "已中断。",
         emptyResult: "（结果为空）",
         isRunning: "{name} 正在运行",

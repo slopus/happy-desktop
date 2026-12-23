@@ -75,6 +75,7 @@ export {
     happyAgentRouterGroupOpen,
     happyAgentRouterHappyLinkOpen,
     happyAgentRouterWebLinkOpen,
+    happyAgentRouterWebLinkBeside,
     happyAgentRouterWorkspaceVisible,
     happyAgentRouterConnectionForget,
     happyAgentRouterGroupForget,
@@ -117,6 +118,11 @@ export { gptLiveDropSoundConnect } from "./gptLive/gptLiveDropSound";
 export { gptLiveMediaOpen } from "./gptLive/gptLiveMedia";
 export { gptLiveBrowserTransport } from "./gptLive/gptLiveBrowserTransport";
 export { viewersActivityCreate } from "./viewersActivity";
+export { AppClientToolPrompt } from "./clientTools/AppClientToolPrompt";
+export {
+    appClientToolsWindowCreate,
+    type AppClientToolsHost,
+} from "./clientTools/clientToolsWindow";
 export { happyNetworkPortalSignInOpen, happyNetworkProbeBrowser } from "./happyNetworkBrowser";
 
 export { appCloudChatCards, AppCloudChatHandoff } from "./components/HappyAgentOnboardingBoundary";

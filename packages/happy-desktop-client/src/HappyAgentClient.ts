@@ -362,6 +362,12 @@ import type {
     ProviderUsageRefreshRequest,
     ProviderUsageRefreshResponse,
 } from "./protocol/usage.js";
+import type {
+    AnswerClientToolCallRequest,
+    PutClientToolsRequest,
+    PutClientToolsResponse,
+    ReportClientToolCallStatusRequest,
+} from "./protocol/clientTools.js";
 import type { PutViewersRequest, PutViewersResponse } from "./protocol/viewers.js";
 import type {
     StopWorkspaceServiceRequest,
@@ -2921,6 +2927,55 @@ export class HappyAgentClient {
         return await this.#json({
             method: "PUT",
             path: `v0/viewers/streams/${encodeURIComponent(streamId)}`,
+            json: request,
+            signal: options.signal,
+        });
+    }
+
+    /**
+     * Replaces the tools the client on the event stream named by its hello `streamId` offers to
+     * agents, and returns its calls still open. Send it only when health reports
+     * `capabilities.clientTools`; `404` when the stream is not the caller's.
+     */
+    async putClientTools(
+        streamId: string,
+        request: PutClientToolsRequest,
+        options: RequestOptions = {},
+    ): Promise<PutClientToolsResponse> {
+        return await this.#json({
+            method: "PUT",
+            path: `v0/client-tools/streams/${encodeURIComponent(streamId)}`,
+            json: request,
+            signal: options.signal,
+        });
+    }
+
+    /**
+     * Says how far a call has come. Act only after `running` resolved here, and once per call.
+     * `409 call_ended` means the call is over and nothing more may be done for it.
+     */
+    async reportClientToolCallStatus(
+        callId: string,
+        request: ReportClientToolCallStatusRequest,
+        options: RequestOptions = {},
+    ): Promise<void> {
+        await this.#send({
+            method: "POST",
+            path: `v0/client-tools/calls/${encodeURIComponent(callId)}/status`,
+            json: request,
+            signal: options.signal,
+        });
+    }
+
+    /** Answers a call. Sending the same answer again is harmless. */
+    async answerClientToolCall(
+        callId: string,
+        request: AnswerClientToolCallRequest,
+        options: RequestOptions = {},
+    ): Promise<void> {
+        await this.#send({
+            method: "POST",
+            path: `v0/client-tools/calls/${encodeURIComponent(callId)}/result`,
             json: request,
             signal: options.signal,
         });

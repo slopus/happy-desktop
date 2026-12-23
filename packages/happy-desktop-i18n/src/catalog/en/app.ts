@@ -1230,4 +1230,42 @@ export default source({
     channelAgent: {
         open: "Open my Happy conversation",
     },
+    clientTools: {
+        tools: {
+            getCurrentView: "See what’s open",
+            openLink: "Open links in Happy",
+            switchTab: "Switch sections",
+            createDraft: "Add to drafts",
+            openWindow: "Open windows",
+            openWebPage: "Open web pages",
+        },
+        prompt: {
+            viewTitle: "See what’s open in Happy?",
+            viewNote: "The agent learns the name of what’s on screen, not what’s in it.",
+            linkTitle: "Open this link in Happy?",
+            link: "Link",
+            tabTitle: "Switch to {tab}?",
+            draftNewTitle: "Start a task with this draft?",
+            draftTitle: "Add this to a draft?",
+            draftNote: "It goes in the message box. Nothing is sent.",
+            text: "Text",
+            windowTitle: "Open this in a new window?",
+            pageTitle: "Open this web page?",
+            address: "Address",
+            conversation: "Conversation",
+            server: "Server",
+            unnamed: "Untitled conversation",
+            unattended: "This conversation is running on its own, not from a message you sent.",
+            allowOnce: "Allow once",
+            allowAlways: "Always allow",
+            dontAllow: "Don’t allow",
+        },
+        settings: {
+            title: "Always allowed",
+            description:
+                "What agents on this server can do in this app without asking, while working on a message you sent.",
+            none: "Nothing is always allowed",
+            remove: "Remove",
+        },
+    },
 });

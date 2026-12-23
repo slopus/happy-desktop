@@ -43,6 +43,7 @@ import {
 import { desktopAppearanceThemePersistence } from "./desktopAppearanceTheme";
 import { desktopAttentionPersistence } from "./desktopAttention";
 import { desktopAvatarsAnimated } from "./desktopAvatarsAnimated";
+import { desktopClientToolsCreate, type DesktopClientTools } from "./desktopClientTools";
 import { desktopChatWindowMemoryPersistence } from "./desktopChatWindowMemory";
 import { desktopConnectionPreferencesCreate } from "./desktopConnectionPreferences";
 import { desktopConnectionUiCreate, type DesktopConnectionUi } from "./desktopConnectionUi";
@@ -76,6 +77,8 @@ export interface DesktopChatWindow {
     readonly appearance: AppearanceStore;
     readonly powerSaving: DesktopPowerSaving;
     readonly attention: HappyAgentAttentionStore;
+    /** This window's own client: agents reach it by its handle, never by way of the main window. */
+    readonly clientTools: DesktopClientTools;
     readonly experiments: ExperimentsStore;
     readonly notifications: DesktopNotificationsStore;
     readonly titleShimmer: TitleShimmerStore;
@@ -206,6 +209,10 @@ export function desktopChatWindowCreate(
     const subjectOnly = (id: string, act: () => void): void => {
         if (id === happyAgentId) act();
     };
+    const clientTools = desktopClientToolsCreate({
+        externalOpen: (url) => bridge.cloudAuthOpen(url),
+    });
+    disposers.push(clientTools.dispose);
     const directory = happyAgentDirectoryStoreCreate(bridge, desktopRuntimeStoreCreate(bridge), {
         only: {
             happyAgentId,
@@ -233,6 +240,16 @@ export function desktopChatWindowCreate(
                 for (const stop of stops) stop?.();
             };
         },
+        // Read when a call comes: the surface is made after the directory.
+        clientToolsFollow: (id, source) =>
+            id === happyAgentId
+                ? clientTools.follow(id, source, {
+                      happyAgents: () => directory,
+                      router: () => router,
+                      settings: { get: () => ui.settings.get() },
+                      chatWindow,
+                  })
+                : () => undefined,
         // Whoever asks waits for the answer, which a step this window refuses
         // never gives: another conversation goes to the main window outright.
         conversationOpen(id, location) {
@@ -288,6 +305,7 @@ export function desktopChatWindowCreate(
         appearance,
         powerSaving: desktopPowerSavingCreate(bridge),
         attention,
+        clientTools,
         experiments,
         notifications,
         titleShimmer,

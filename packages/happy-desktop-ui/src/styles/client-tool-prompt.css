@@ -1,0 +1,86 @@
+/*
+ * C-422 ClientToolPromptDialog — a note over one framed list. The frame is
+ * unfilled and hairline, as a note in a dialog is, and every fact keeps the
+ * same inset from its edges. Names take one line; an address or a text wraps
+ * in full and scrolls once it is taller than its box.
+ */
+.happy-client-tool-prompt {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.happy-client-tool-prompt__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-client-tool-prompt__facts {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-client-tool-prompt__fact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px;
+}
+
+.happy-client-tool-prompt__fact + .happy-client-tool-prompt__fact {
+    border-top: 1px solid var(--divider);
+}
+
+.happy-client-tool-prompt__fact > dt {
+    color: var(--text-secondary);
+}
+
+.happy-client-tool-prompt__fact > dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+}
+
+.happy-client-tool-prompt__fact[data-kind="name"] > dd {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-client-tool-prompt__fact[data-kind="address"] > dd,
+.happy-client-tool-prompt__fact[data-kind="text"] > dd {
+    /* Eight lines and a half: the cut line says there is more to scroll to. */
+    max-height: 170px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.happy-client-tool-prompt__fact[data-kind="address"] > dd {
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+}
+
+.happy-client-tool-prompt__fact[data-kind="text"] > dd {
+    white-space: pre-wrap;
+}
+
+/* Three answers take a second line in a language where they outgrow one. */
+.happy-client-tool-prompt__actions {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+}

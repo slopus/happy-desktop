@@ -1337,4 +1337,42 @@ export default translation<"ca", typeof en>()({
     channelAgent: {
         open: "Obre la meva conversa amb Happy",
     },
+    clientTools: {
+        tools: {
+            getCurrentView: "Veure què hi ha obert",
+            openLink: "Obrir enllaços a Happy",
+            switchTab: "Canviar de secció",
+            createDraft: "Afegir a esborranys",
+            openWindow: "Obrir finestres",
+            openWebPage: "Obrir pàgines web",
+        },
+        prompt: {
+            viewTitle: "Vols mostrar què hi ha obert a Happy?",
+            viewNote: "L’agent sap el nom del que hi ha en pantalla, no el contingut.",
+            linkTitle: "Vols obrir aquest enllaç a Happy?",
+            link: "Enllaç",
+            tabTitle: "Vols canviar a {tab}?",
+            draftNewTitle: "Vols començar una tasca amb aquest esborrany?",
+            draftTitle: "Vols afegir això a un esborrany?",
+            draftNote: "Va al quadre de missatge. No s’envia res.",
+            text: "Text",
+            windowTitle: "Vols obrir això en una finestra nova?",
+            pageTitle: "Vols obrir aquesta pàgina web?",
+            address: "Adreça",
+            conversation: "Conversa",
+            server: "Servidor",
+            unnamed: "Conversa sense títol",
+            unattended: "Aquesta conversa s’executa sola, no per un missatge teu.",
+            allowOnce: "Permet una vegada",
+            allowAlways: "Permet sempre",
+            dontAllow: "No ho permetis",
+        },
+        settings: {
+            title: "Sempre permès",
+            description:
+                "Què poden fer els agents d’aquest servidor en aquesta app sense preguntar mentre treballen en un missatge teu.",
+            none: "No hi ha res sempre permès",
+            remove: "Elimina",
+        },
+    },
 });
