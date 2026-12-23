@@ -940,6 +940,34 @@ export interface MessageCardLink {
     readonly written: string;
 }
 
+// A `happy://` link or a Happy Cloud web link as a message's text can hold it.
+const OWN_LINK_IN_TEXT =
+    /(?:happy:\/\/|https:\/\/[A-Za-z0-9-]+\.happybases\.com\/)[A-Za-z0-9\-._~!$&'*+,;=:@%/?#]+/giu;
+// What GFM leaves off the end of a bare URL as the sentence around it.
+const OWN_LINK_TRAILING = /[?!.,:*_~']+$/u;
+
+/**
+ * The link to `href` exactly as the text writes it, `happy://…` or a web link
+ * into the server, which is how the server keys its preview of it.
+ */
+function linkWritten(text: string, href: string): string | undefined {
+    for (const match of text.matchAll(OWN_LINK_IN_TEXT)) {
+        const written = match[0].replace(OWN_LINK_TRAILING, "");
+        const internal = written.startsWith("happy://")
+            ? written
+            : happyCloudWebLinkParse(written)?.url;
+        const link = internal === undefined ? undefined : parseHappyUrl(internal);
+        if (link === undefined) continue;
+        const { instanceId: _instance, ...bare } = link;
+        try {
+            if (formatHappyUrl(bare) === href) return written;
+        } catch {
+            continue;
+        }
+    }
+    return undefined;
+}
+
 /** The link a message closes with a card for, by its text and the server it was read for. */
 const cardLinks = new Map<string, MessageCardLink | null>();
 
@@ -977,12 +1005,7 @@ export function messageCardLink(
         ) {
             const { instanceId: _instance, ...internal } = link;
             const href = formatHappyUrl(internal);
-            // The server names its previews by the link as it was written: its web form, if that.
-            const web =
-                references.webOrigin === undefined
-                    ? undefined
-                    : `${references.webOrigin}/${href.slice("happy://".length)}`;
-            found = { link: internal, href, written: web && text.includes(web) ? web : href };
+            found = { link: internal, href, written: linkWritten(text, href) ?? href };
             break;
         }
     }
