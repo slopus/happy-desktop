@@ -131,20 +131,23 @@ function avatarRead(
     endpoint: string,
 ): HappyMessagingChannel["avatar"] {
     const avatar = messagingRecordOf(value);
-    if (
-        typeof avatar?.kind !== "string" ||
-        typeof avatar.thumbhash !== "string" ||
-        avatar.thumbhash === ""
-    )
-        return null;
+    if (typeof avatar?.kind !== "string") return null;
     const icon = happyAgentEntityIconRead(avatar);
+    // An emoji has no picture, so no thumbhash: its character versions the address instead.
+    const version =
+        icon?.kind === "emoji"
+            ? icon.emoji
+            : typeof avatar.thumbhash === "string" && avatar.thumbhash !== ""
+              ? avatar.thumbhash
+              : undefined;
+    if (version === undefined) return null;
     return {
         url: happyAgentImageUrl(
             endpoint,
             `/v0/messaging/channels/${encodeURIComponent(channelId)}/avatar`,
-            avatar.thumbhash,
+            version,
         ),
-        thumbhash: avatar.thumbhash,
+        thumbhash: version,
         ...(icon ? { icon } : {}),
     };
 }
