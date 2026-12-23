@@ -1,6 +1,8 @@
 import { createContext } from "react";
 import {
+    happyMessageLinkFormat,
     happyMessagingChannelTitle,
+    type HappyAgentShareTarget,
     type HappyAgentSharesStore,
     type HappyMessagingSnapshot,
 } from "happy-desktop-state";
@@ -29,6 +31,14 @@ export function messageShareTitle(text: string): string {
     return plain.length > MESSAGE_TITLE_LENGTH
         ? `${plain.slice(0, MESSAGE_TITLE_LENGTH - 1).trimEnd()}…`
         : plain;
+}
+
+/** A message as the sheet shares it: called by its first words, reached by its link. */
+export function messageShareTarget(
+    text: string,
+    link: Parameters<typeof happyMessageLinkFormat>[0],
+): HappyAgentShareTarget {
+    return { kind: "message", title: messageShareTitle(text), url: happyMessageLinkFormat(link) };
 }
 
 /**

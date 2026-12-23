@@ -553,6 +553,7 @@ export default translation<"ru", typeof en>()({
     },
     shares: {
         shareNamed: "Поделиться: {title}",
+        forwardMessage: "Переслать сообщение",
         shareKind: select("kind", { space: "Поделиться Space", automaton: "Поделиться автоматом" }),
         shared: "Доступно",
         nobodyNew: select("kind", {

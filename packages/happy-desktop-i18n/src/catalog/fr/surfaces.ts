@@ -246,7 +246,6 @@ export default translation<"fr", typeof en>()({
             join: "Rejoindre",
         },
         forward: {
-            title: "Transférer à…",
             pinned: "Épinglées",
             recent: "Récentes",
             people: "Personnes",

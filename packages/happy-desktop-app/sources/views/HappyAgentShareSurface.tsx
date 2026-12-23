@@ -1,29 +1,29 @@
 import { useSyncExternalStore } from "react";
 import {
-    happyAgentShareMarkdown,
     happyMessagingStoreNoop,
+    type HappyAgentShareGives,
     type HappyAgentSharesStore,
-    type HappyMessagingForwardDestination,
+    type HappyMessagingChatDestination,
     type HappyMessagingSnapshot,
 } from "happy-desktop-state";
 import { HappyAgentShareDialog } from "happy-desktop-ui";
 import { commandPaletteIndexMove } from "../commandPaletteResults";
-import { messagingChatPickerList, type HappyMessagingForwardAgent } from "./HappyMessagingForward";
+import { messagingChatPickerList, type HappyMessagingChatAgent } from "./HappyMessagingChatPicker";
 
 /**
  * The Share dialog of one connection, while one is open: Copy link, then
  * one chat to send it to. Choosing a chat closes the sheet and hands the owner
- * the chat and the link as it is written into a draft; choosing a person with
- * no direct message yet makes one first.
+ * the chat and what its draft is given, the link or the message being
+ * forwarded; choosing a person with no direct message yet makes one first.
  */
 export function HappyAgentShareSurface(props: {
     readonly shares: HappyAgentSharesStore;
     /** The people and channels messaging holds; absent where the server has none. */
     readonly messaging?: HappyMessagingSnapshot;
     /** Every agent conversation the reader may write in, as the sidebar draws it. */
-    readonly agents: readonly HappyMessagingForwardAgent[];
-    /** Opens the chat with `text` written at the end of its draft and the caret after it. */
-    readonly onSend: (chat: HappyMessagingForwardDestination, text: string) => void;
+    readonly agents: readonly HappyMessagingChatAgent[];
+    /** Gives the chat's draft the link or the message, and opens it with the caret there. */
+    readonly onSend: (chat: HappyMessagingChatDestination, gives: HappyAgentShareGives) => void;
 }) {
     const { shares } = props;
     const snapshot = useSyncExternalStore(shares.subscribe, shares.get, shares.get);
@@ -39,16 +39,16 @@ export function HappyAgentShareSurface(props: {
         },
         props.agents,
     );
-    const text = happyAgentShareMarkdown(dialog.target.title, dialog.link);
+    const { gives, target } = dialog;
     const choose = (index: number) => {
         const choice = choices[Math.min(index, choices.length - 1)];
         if (choice === undefined) return;
         if ("kind" in choice) {
             shares.shareClose();
-            props.onSend(choice, text);
+            props.onSend(choice, gives);
         } else
             void shares.personChoose(choice.userId).then((channelId) => {
-                if (channelId !== undefined) props.onSend({ kind: "channel", channelId }, text);
+                if (channelId !== undefined) props.onSend({ kind: "channel", channelId }, gives);
             });
     };
     return (
@@ -58,8 +58,13 @@ export function HappyAgentShareSurface(props: {
             onActiveIndexChange={shares.activeIndexUpdate}
             onChoose={choose}
             onClose={shares.shareClose}
-            // The clipboard write starts inside the press, which keeps its permission.
-            onCopy={() => void navigator.clipboard?.writeText(shares.linkCopy(dialog.target))}
+            {...(target
+                ? {
+                      // The clipboard write starts inside the press, which keeps its permission.
+                      onCopy: () => void navigator.clipboard?.writeText(shares.linkCopy(target)),
+                  }
+                : {})}
+            {...(gives.kind === "forward" ? { forward: true } : {})}
             onQueryChange={shares.queryUpdate}
             onSelectionMove={(direction) =>
                 shares.activeIndexUpdate(
@@ -68,7 +73,7 @@ export function HappyAgentShareSurface(props: {
             }
             query={dialog.query}
             sections={sections}
-            title={dialog.target.title}
+            title={target?.title ?? ""}
         />
     );
 }

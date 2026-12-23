@@ -10,6 +10,8 @@ import type {
     HappyMessagingChannel,
     HappyMessagingChannelId,
     HappyMessagingEmbed,
+    HappyMessagingFileDigest,
+    HappyMessagingForwardedAgent,
     HappyMessagingForwardedFrom,
     HappyMessagingGenUiMedia,
     HappyMessagingJoinedChannel,
@@ -337,12 +339,22 @@ export function messagingFileRead(
 function genUiMediaRead(value: unknown): HappyMessagingGenUiMedia | undefined {
     const media = messagingRecordOf(value);
     const shape = media && dimensions(media);
-    return media && shape && whole(media.index) && messagingDigestValid(media.digest)
-        ? { index: media.index, digest: media.digest, ...shape }
-        : undefined;
+    if (!media || !shape || !whole(media.index)) return undefined;
+    const { index, digest, url } = media;
+    // On its way, a picture is told apart by the call that drew it: its bytes have no digest here.
+    if (typeof url === "string")
+        return { index, digest: digest as HappyMessagingFileDigest, ...shape, url };
+    return messagingDigestValid(digest) ? { index, digest, ...shape } : undefined;
 }
 
-/** One of an agent's message's `embeds`; one this client does not know, or a malformed one, is left out. */
+/** What a message shows besides its words; what this client does not know, or is malformed, is left out. */
+export function embedsRead(value: unknown): readonly HappyMessagingEmbed[] {
+    return messagingListOf(value).flatMap((entry) => {
+        const embed = embedRead(entry);
+        return embed ? [embed] : [];
+    });
+}
+
 function embedRead(value: unknown): HappyMessagingEmbed | undefined {
     const embed = messagingRecordOf(value);
     switch (embed?.type) {
@@ -394,6 +406,18 @@ function serviceRead(value: unknown): HappyMessagingService {
     return { type: "unknown", serverType, userId };
 }
 
+/** The agent a forwarded message is from, whose ID and name the server may keep to itself. */
+function forwardedAgentRead(value: unknown): HappyMessagingForwardedAgent | null {
+    const agent = messagingRecordOf(value);
+    if (agent === undefined) return null;
+    const said = (field: unknown) => (typeof field === "string" && field !== "" ? field : null);
+    return {
+        agentId: said(agent.agentId),
+        ownerUserId: said(agent.ownerUserId) ?? "",
+        name: said(agent.name),
+    };
+}
+
 /** A forwarded message's first author; `null` for a message written where it stands. */
 export function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom | null {
     const from = messagingRecordOf(value);
@@ -401,7 +425,7 @@ export function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom |
     const { channelId, messageId } = from;
     return {
         authorUserId: from.authorUserId,
-        agent: agentRead(from.agent) ?? null,
+        agent: forwardedAgentRead(from.agent),
         createdAt: timeOf(from.createdAt) ?? 0,
         origin:
             typeof channelId === "string" && typeof messageId === "string"
@@ -442,12 +466,7 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
                 ? (message.replyToId as HappyMessagingMessageId)
                 : null,
         forwardedFrom: deleted ? null : forwardedFromRead(message.forwardedFrom),
-        embeds: deleted
-            ? []
-            : messagingListOf(message.embeds).flatMap((entry) => {
-                  const embed = embedRead(entry);
-                  return embed ? [embed] : [];
-              }),
+        embeds: deleted ? [] : embedsRead(message.embeds),
         summonsHappy: message.kind !== "agent" && message.summonsHappy === true,
         text: deleted || typeof message.text !== "string" ? "" : message.text,
         mentions: stringsOf(message.mentions),

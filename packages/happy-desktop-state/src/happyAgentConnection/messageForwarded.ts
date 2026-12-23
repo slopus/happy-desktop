@@ -1,9 +1,12 @@
-import { forwardedFromRead } from "../messaging/messagingRead.js";
+import { embedsRead, forwardedFromRead } from "../messaging/messagingRead.js";
 import type { ConversationSticker } from "../conversation/conversationEntry.js";
 import type {
+    HappyMessagingEmbed,
     HappyMessagingFile,
+    HappyMessagingFileDigest,
     HappyMessagingForwardedFrom,
     HappyMessagingForwarding,
+    HappyMessagingForwardingSource,
 } from "../messaging/messagingTypes.js";
 
 /**
@@ -16,16 +19,23 @@ export interface MessageForwarded {
     /** The forwarded message's own words. */
     readonly text: string;
     readonly blocks: number;
+    /** What it shows besides them: cards, artifacts, and Spaces. */
+    readonly embeds: readonly HappyMessagingEmbed[];
 }
 
 /** The server's own metadata, read once into its typed shape. */
 export function messageForwardedRead(value: unknown): MessageForwarded | undefined {
     if (typeof value !== "object" || value === null) return undefined;
-    const { from: origin, text, blocks } = value as Readonly<Record<string, unknown>>;
+    const { from: origin, text, blocks, embeds } = value as Readonly<Record<string, unknown>>;
     const from = forwardedFromRead(origin);
     if (from === null || typeof blocks !== "number" || !Number.isInteger(blocks) || blocks < 0)
         return undefined;
-    return { from, text: typeof text === "string" ? text : "", blocks };
+    return {
+        from,
+        text: typeof text === "string" ? text : "",
+        blocks,
+        embeds: embedsRead(embeds),
+    };
 }
 
 /** A forwarded file as the message on its way shows it: read from the chat it stands in. */
@@ -62,24 +72,29 @@ export interface MessageForwardedSend {
     readonly metadata: {
         readonly from: {
             readonly authorUserId: string;
-            readonly agent: { readonly agentId: string; readonly ownerUserId: string } | null;
+            readonly agent: {
+                readonly agentId: string | null;
+                readonly ownerUserId: string;
+                readonly name: string | null;
+            } | null;
             readonly createdAt: number;
             readonly channelId: string | null;
             readonly messageId: string | null;
         };
         readonly text: string;
         readonly blocks: number;
+        readonly embeds?: readonly Readonly<Record<string, unknown>>[];
     };
     readonly content: readonly MessageForwardedFile[];
 }
 
 export function messageForwardedSend(
-    { message, from }: HappyMessagingForwarding,
-    urlOf: (channelId: string, digest: string) => string,
+    { source, message, from }: HappyMessagingForwarding,
+    channelFileUrl: (channelId: string, digest: string) => string,
 ): MessageForwardedSend {
-    const content = message.attachments.map((file) =>
-        fileOf(file, urlOf(message.channelId, file.digest)),
-    );
+    const urlOf = (digest: HappyMessagingFileDigest) =>
+        sourceFileUrl(source, digest, channelFileUrl);
+    const content = message.attachments.map((file) => fileOf(file, urlOf(file.digest)));
     return {
         metadata: {
             from: {
@@ -87,16 +102,57 @@ export function messageForwardedSend(
                 agent:
                     from.agent === null
                         ? null
-                        : { agentId: from.agent.agentId, ownerUserId: from.agent.ownerUserId },
+                        : {
+                              agentId: from.agent.agentId,
+                              ownerUserId: from.agent.ownerUserId,
+                              name: from.agent.name,
+                          },
                 createdAt: from.createdAt,
                 channelId: from.origin?.channelId ?? null,
                 messageId: from.origin?.messageId ?? null,
             },
             text: message.text,
             blocks: content.length,
+            ...(message.embeds.length === 0
+                ? {}
+                : { embeds: message.embeds.map((embed) => embedOf(embed, urlOf)) }),
         },
         content,
     };
+}
+
+/** Where a file of the message being forwarded is read, while it is only where it was written. */
+function sourceFileUrl(
+    source: HappyMessagingForwardingSource,
+    digest: HappyMessagingFileDigest,
+    channelFileUrl: (channelId: string, digest: string) => string,
+): string {
+    return source.kind === "channel"
+        ? channelFileUrl(source.channelId, digest)
+        : (source.files.get(digest) ?? "");
+}
+
+/** What a message shows, as the server's copy will say it, with where its pictures are until then. */
+function embedOf(
+    embed: HappyMessagingEmbed,
+    urlOf: (digest: HappyMessagingFileDigest) => string,
+): Readonly<Record<string, unknown>> {
+    switch (embed.type) {
+        case "artifact": {
+            const { artifactType, ...rest } = embed;
+            return { ...rest, artifactKind: artifactType };
+        }
+        case "space":
+            return embed;
+        case "genui":
+            return {
+                ...embed,
+                media: embed.media.map((media) => ({
+                    ...media,
+                    url: media.url ?? urlOf(media.digest),
+                })),
+            };
+    }
 }
 
 function fileOf(file: HappyMessagingFile, url: string): MessageForwardedFile {

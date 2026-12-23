@@ -441,6 +441,8 @@ export interface HappyAgentConversationSnapshot {
     readonly revealEntryKey?: string;
     /** Its messages can be linked to, and a link to one opens the conversation there. */
     readonly messageLinks?: true;
+    /** Its messages can be forwarded; `conversationMessageForwarding` says which. */
+    readonly messageForwards?: true;
     /** Its messages take emoji reactions. */
     readonly reactions?: true;
     /** A link to one of its messages was followed, and the reader may not see that message. */
@@ -2259,14 +2261,22 @@ export interface HappyAgentWorkspaceStore {
      */
     composerQuoteAdd(quote: ComposerMessageQuote): void;
     /**
-     * Puts a channel's message on a conversation's draft, opened yet or not, to
-     * be forwarded to its agent with whatever is written there; a newer one
-     * takes its place. Needs `capabilities.agentForwards`.
+     * Puts a message on a conversation's draft, opened yet or not, to be
+     * forwarded to its agent with whatever is written there; a newer one takes
+     * its place. Needs `capabilities.agentForwards`.
      */
     conversationForwardStart(
         conversationId: HappyAgentSessionId,
         forwarding: HappyMessagingForwarding,
     ): void;
+    /**
+     * What forwarding one message of the open conversation sends, or undefined
+     * where it can't be: see `HappyAgentChatStore.messageForwarding`.
+     */
+    conversationMessageForwarding(
+        conversationId: HappyAgentSessionId,
+        messageId: string,
+    ): HappyMessagingForwarding | undefined;
     /** Rewrites the reply to one quote in the addressed draft. */
     composerQuoteCommentUpdate(quoteId: string, comment: string): void;
 
@@ -3707,6 +3717,7 @@ export function happyAgentWorkspaceStoreCreate(
                 ? { scrollPosition: scrollPositions.get(chat.sessionId)! }
                 : {}),
             ...(client.messageWindowSupported() ? { messageLinks: true as const } : {}),
+            ...(client.agentMessageForwardsSupported() ? { messageForwards: true as const } : {}),
             ...(client.reactionsSupported() ? { reactions: true as const } : {}),
             ...(revealMissing === chat.sessionId ? { messageUnavailable: true as const } : {}),
             ...(agentNoAccessIn === chat.sessionId ? { agentNoAccess: true as const } : {}),
@@ -6871,8 +6882,8 @@ export function happyAgentWorkspaceStoreCreate(
                                                 composerSubmissions.get(conversationId)?.composer ??
                                                 created;
                                             const returnedDraft = returnedComposer.getState();
-                                            // A deleted message is not forwarded
-                                            // again: only what was written with it
+                                            // A message that can't be forwarded is not
+                                            // tried again: only what was written with it
                                             // comes back, saying why.
                                             const attachments = event.attachments.filter(
                                                 (attachment) =>
@@ -6891,7 +6902,7 @@ export function happyAgentWorkspaceStoreCreate(
                                                 type: "submissionReturned",
                                                 text: event.text,
                                                 attachments: attachments.map(attachmentRenew),
-                                                ...(forwardGone ? { error } : {}),
+                                                ...(forwarding === undefined ? {} : { error }),
                                             });
                                             const restored = returnedComposer.getState().text;
                                             if (!restored.startsWith(event.text)) return;
@@ -10915,6 +10926,10 @@ export function happyAgentWorkspaceStoreCreate(
             const target = groupComposer ?? composer;
             if (target) attachmentRemoveFrom(target, attachmentId);
         },
+        conversationMessageForwarding: (conversationId, messageId) =>
+            chatStore?.get().sessionId === conversationId
+                ? chatStore.messageForwarding(messageId)
+                : undefined,
         conversationForwardStart(conversationId, forwarding) {
             if (disposed) return;
             conversationAttachmentsCarry(conversationId, [

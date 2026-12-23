@@ -107,10 +107,16 @@ const outgoingSchema = Type.Union([
                     id: identifier,
                     text: Type.Optional(Type.String()),
                     forward: Type.Optional(
-                        Type.Object(
-                            { channelId: identifier, messageId: identifier },
-                            { additionalProperties: false },
-                        ),
+                        Type.Union([
+                            Type.Object(
+                                { channelId: identifier, messageId: identifier },
+                                { additionalProperties: false },
+                            ),
+                            Type.Object(
+                                { agentId: identifier, messageId: identifier },
+                                { additionalProperties: false },
+                            ),
+                        ]),
                     ),
                     mode,
                     delivery: Type.Literal("steer"),

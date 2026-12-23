@@ -55,7 +55,6 @@ import {
 } from "../../src/pages/people/HappyAgentUserProfilePage";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import type { CommandPaletteResultsSection } from "../../src/CommandPaletteResults";
-import { HappyMessagingForwardPicker } from "../../src/pages/messaging/HappyMessagingForwardPicker";
 import { MentionPicker } from "../../src/Composer";
 import type { ConversationInlinePages } from "../../src/conversationInlinePages";
 
@@ -647,8 +646,8 @@ function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: 
 /* ---- @happy agents --------------------------------------------------- */
 /* Each member has their own Happy here: Ada's and Remy's answer them in the
    channel, under the name Happy and the member they act for. */
-const adaAgent = { agentId: "agent-ada-design", ownerUserId: "u-ada" } as const;
-const remyAgent = { agentId: "agent-remy-design", ownerUserId: "u-remy" } as const;
+const adaAgent = { agentId: "agent-ada-design", ownerUserId: "u-ada", name: null } as const;
+const remyAgent = { agentId: "agent-remy-design", ownerUserId: "u-remy", name: null } as const;
 const agentArtifactId = "art-design-review" as HappyAgentArtifactId;
 const agentGenUiDocument = {
     genuiRender: 1,
@@ -905,130 +904,28 @@ const forwardMessages = messagesOf([
 const forwardChannelNames = new Map([["engineering" as HappyMessagingChannelId, "engineering"]]);
 /** What is attached to be forwarded: a photo from another chat, with its caption. */
 const forwardingPhoto: HappyMessagingForwarding = {
+    source: {
+        kind: "channel",
+        channelId: replyMessages[1]!.channelId,
+        messageId: replyMessages[1]!.id,
+    },
     message: replyMessages[1]!,
     from: { authorUserId: "u-remy", agent: null, createdAt: time, origin: null },
 };
-const forwardSections: readonly CommandPaletteResultsSection[] = [
-    {
-        id: "pinned",
-        caption: "Pinned",
-        rows: [
-            {
-                kind: "command",
-                id: "engineering",
-                title: "engineering",
-                avatar: { icon: "hash", initials: "", type: "agent" },
-                preview: "Noor: The release notes are up. Please read them before Friday.",
-                time: "9:41 AM",
-            },
-            {
-                kind: "command",
-                id: "dm-jamie",
-                title: "Jamie Flores",
-                avatar: { initials: "JF", type: "agent" },
-                preview: "You: Photo",
-                time: "9:12 AM",
-            },
-            // An agent's conversation has no second line, ever.
-            {
-                kind: "command",
-                id: "bot-scout",
-                title: "Release scout",
-                avatar: { initials: "RS", placeholderSeed: "bot-scout", type: "agent" },
-                preview: null,
-                time: "8:30 AM",
-            },
-        ],
+const forwardingBot: HappyMessagingForwarding = {
+    source: { kind: "agent", agentId: "release", messageId: "release:answer", files: new Map() },
+    message: {
+        text: "Signed and notarized. The preview is **live** for everyone on the preview channel.",
+        attachments: [],
+        embeds: [],
     },
-    {
-        id: "recent",
-        caption: "Recent",
-        rows: [
-            {
-                kind: "command",
-                id: "founders",
-                title: "founders",
-                avatar: { icon: "lock", initials: "", type: "agent" },
-                preview: "Happy: Three things are still open on the sidebar review.",
-                time: "Tue",
-            },
-            {
-                kind: "command",
-                id: "task-notes",
-                title: "Draft the release notes",
-                avatar: { icon: "check-circle", initials: "", type: "agent" },
-                preview: null,
-                time: "Tue",
-            },
-            {
-                kind: "command",
-                id: "dm-group",
-                title: "Remy Chen, Noor Haddad",
-                faces: [
-                    { id: "u-remy", initials: "R", placeholderSeed: "u-remy" },
-                    { id: "u-noor", initials: "N", placeholderSeed: "u-noor" },
-                ],
-                preview: "Remy: See you there",
-                time: "Mon",
-            },
-            {
-                kind: "command",
-                id: "random",
-                title: "random",
-                avatar: { icon: "hash", initials: "", type: "agent" },
-                time: "11/2",
-            },
-        ],
+    from: {
+        authorUserId: "u-remy",
+        agent: { agentId: null, ownerUserId: "u-remy", name: "Release watcher" },
+        createdAt: time,
+        origin: null,
     },
-];
-const forwardFound: readonly CommandPaletteResultsSection[] = [
-    { id: "chats", rows: [forwardSections[1]!.rows[1]!] },
-    {
-        id: "people",
-        caption: "People",
-        rows: [
-            {
-                kind: "command",
-                id: "person:u-noor",
-                title: "Noor Haddad",
-                avatar: { initials: "NH", type: "agent" },
-                preview: "Direct message",
-            },
-            {
-                kind: "command",
-                id: "person:u-nora",
-                title: "Nora Kim",
-                avatar: { initials: "NK", type: "agent" },
-                preview: "You don't have permission to do that here.",
-                previewTone: "danger",
-            },
-        ],
-    },
-];
-
-/** The picker with a highlight that moves; its list is the specimen's. */
-function ForwardPicker(props: {
-    query: string;
-    sections: readonly CommandPaletteResultsSection[];
-}) {
-    const [activeIndex, setActiveIndex] = useState(0);
-    const count = props.sections.reduce((sum, section) => sum + section.rows.length, 0);
-    return (
-        <HappyMessagingForwardPicker
-            activeIndex={activeIndex}
-            onActiveIndexChange={setActiveIndex}
-            onChoose={noop}
-            onClose={noop}
-            onQueryChange={noop}
-            onSelectionMove={(direction) =>
-                setActiveIndex(count === 0 ? 0 : (activeIndex + direction + count) % count)
-            }
-            query={props.query}
-            sections={props.sections}
-        />
-    );
-}
-
+};
 /** A channel in its pane; it posts what is typed, so sending can be tried. */
 function Channel(props: {
     channel: HappyMessagingChannelSnapshot;
@@ -1905,36 +1802,6 @@ export function HappyMessagingBlueprintPage() {
                     inlinePages={agentInlinePages}
                 />
             </FullScreenSpecimen>
-            {(
-                [
-                    [
-                        "",
-                        forwardSections,
-                        "The sidebar's own conversations, each chat with its last message; a bot, a task or an automaton has none.",
-                    ],
-                    [
-                        "no",
-                        forwardFound,
-                        "Every chat found, then people with no direct message yet.",
-                    ],
-                    ["zzz", [], "Nothing found keeps one row's height."],
-                ] as const
-            ).map(([query, sections, detail], index) => (
-                <FullScreenSpecimen
-                    detail={detail}
-                    key={query}
-                    label={
-                        ["Forward to…", "Forward to…, searching", "Forward to…, not found"][index]!
-                    }
-                    number={`01${["g", "h", "i"][index]!}`}
-                    screen={["forward-picker", "forward-searching", "forward-none"][index]!}
-                    window={windowSize}
-                >
-                    <DialogWindow>
-                        <ForwardPicker query={query} sections={sections} />
-                    </DialogWindow>
-                </FullScreenSpecimen>
-            ))}
             <FullScreenSpecimen
                 detail="The chosen chat holds the message until it is sent, alone or after what is typed."
                 label="Forwarding a message"
@@ -1945,6 +1812,18 @@ export function HappyMessagingBlueprintPage() {
                 <Channel
                     channel={{ ...replyChannel, messages: replyMessages.slice(0, 1) }}
                     forwarding={forwardingPhoto}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Out of an agent's chat: a bot is named, a task only as Happy for its person."
+                label="Forwarding a bot's message"
+                number="01k"
+                screen="channel-forwarding-agent"
+                window={{ width: 760, height: 420 }}
+            >
+                <Channel
+                    channel={{ ...replyChannel, messages: replyMessages.slice(0, 1) }}
+                    forwarding={forwardingBot}
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen

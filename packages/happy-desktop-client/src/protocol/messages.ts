@@ -1168,10 +1168,13 @@ export interface SendMessageRequest {
      */
     text?: string;
     /**
-     * A Happy Messaging message to forward to the agent with this one. Send it only to a server
-     * whose health reports `capabilities.agentForwards`: others refuse the whole send.
+     * A message to forward to the agent with this one: a Happy Messaging one, only to a server
+     * whose health reports `capabilities.agentForwards`, or one of an agent's conversation, only
+     * where it reports `capabilities.agentMessageForwards`. Others refuse the whole send.
      */
-    forward?: { readonly channelId: string; readonly messageId: string };
+    forward?:
+        | { readonly channelId: string; readonly messageId: string }
+        | { readonly agentId: string; readonly messageId: string };
     /** Opaque JSON to persist and return with this user message. */
     clientMetadata?: ClientMetadata;
     /**

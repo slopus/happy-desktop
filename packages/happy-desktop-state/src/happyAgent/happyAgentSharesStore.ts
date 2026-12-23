@@ -4,10 +4,13 @@ import type { HappyAgentAutomaton } from "../automata/automatonTypes.js";
 import {
     happyMessagingChatsOrder,
     type HappyMessagingChatsOrdered,
-    type HappyMessagingForwardDestination,
+    type HappyMessagingChatDestination,
     type HappyMessagingSnapshot,
 } from "../messaging/messagingStore.js";
-import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
+import type {
+    HappyMessagingChannelId,
+    HappyMessagingForwarding,
+} from "../messaging/messagingTypes.js";
 import { happyAgentBotSubtasks } from "./happyAgentBotSubtasks.js";
 import type { HappyAgentSidebarItemKey } from "./happyAgentSidebarLayout.js";
 import type { HappyAgentSidebarLayoutSnapshot } from "./happyAgentSidebarLayoutStore.js";
@@ -73,7 +76,7 @@ export function happyAgentShareChats(
         ...automata.map((automaton) => ({ agentId: automaton.agentId, at: automaton.updatedAt })),
     ];
     const space = source.layout?.space;
-    const chatOf = (key: HappyAgentSidebarItemKey): readonly HappyMessagingForwardDestination[] => {
+    const chatOf = (key: HappyAgentSidebarItemKey): readonly HappyMessagingChatDestination[] => {
         const at = key.indexOf(":");
         const kind = key.slice(0, at);
         const id = key.slice(at + 1);
@@ -109,15 +112,23 @@ export function happyAgentShareChats(
     });
 }
 
+/** What choosing a chat gives that chat's draft. */
+export type HappyAgentShareGives =
+    /** The link to the thing, written after the draft's own words. */
+    | { readonly kind: "link"; readonly text: string }
+    /** The message itself, attached over the composer. */
+    | { readonly kind: "forward"; readonly forwarding: HappyMessagingForwarding };
+
 /**
  * Send to… while it is open: the one chat the thing is being sent to, found
- * by name. Choosing a chat writes the link at the end of that chat's draft;
- * nothing is posted.
+ * by name. Choosing a chat gives its draft the link, or the message being
+ * forwarded; nothing is posted.
  */
 export interface HappyAgentShareDialogSnapshot {
-    readonly target: HappyAgentShareTarget;
-    /** The link a chat's draft is given. */
-    readonly link: string;
+    /** What Copy link copies the link to; absent for a message that has none. */
+    readonly target?: HappyAgentShareTarget;
+    /** What choosing a chat does. */
+    readonly gives: HappyAgentShareGives;
     /** When it was opened, which the times in it are told against. */
     readonly openedAt: number;
     /** The chats to choose from as they stood when it opened, so none moves while it is open. */
@@ -139,7 +150,9 @@ export interface HappyAgentSharesSnapshot {
  * Sharing on a connection, as every Share menu offers it: copy the link to
  * anything a person can open, or send it to one chat (a person's direct
  * message, a channel, a task, a bot, or an automaton) by writing it into that
- * chat's draft. One Send to… at a time; nothing is read or posted from here.
+ * chat's draft. Forwarding a message is the same sheet, which attaches the
+ * message to the draft instead. One Send to… at a time; nothing is read or
+ * posted from here.
  */
 export interface HappyAgentSharesStore {
     get(): HappyAgentSharesSnapshot;
@@ -152,6 +165,12 @@ export interface HappyAgentSharesStore {
     link(url: string, as?: HappyShareLinkRole): string;
     /** Opens Share for one thing, over the reader's chats as they stand now. */
     shareOpen(target: HappyAgentShareTarget): void;
+    /**
+     * Opens the same sheet to forward a message, which has a link of its own
+     * where `target` is given. The agents are left out on a server whose
+     * agents take no forwarded message.
+     */
+    forwardOpen(forwarding: HappyMessagingForwarding, target?: HappyAgentShareTarget): void;
     shareClose(): void;
     /**
      * The link Copy link puts on the clipboard, which the window owns; the
@@ -181,12 +200,25 @@ export function happyAgentShareMarkdown(title: string, link: string): string {
     return `[${escapeMarkdownText(title.trim())}](${link})`;
 }
 
+/** Those of the chats that are people's: channels and direct messages. */
+function chatsOfPeople(chats: HappyMessagingChatsOrdered): HappyMessagingChatsOrdered {
+    const people = (listed: readonly HappyMessagingChatDestination[]) =>
+        listed.filter((chat) => chat.kind === "channel");
+    return {
+        pinned: people(chats.pinned),
+        recent: people(chats.recent),
+        every: people(chats.every),
+    };
+}
+
 /** The constructor opens nothing; only `personChoose` reaches the server, and `linkCopy` starts its one timer. */
 export function happyAgentSharesStoreCreate(deps: {
     /** The link that leaves the app for an internal one, or undefined where the server has none. */
     readonly linkFormat: (url: string, as?: HappyShareLinkRole) => string | undefined;
     /** The reader's chats, in the order Share lists them; the one place they are decided. */
     readonly chatsRead: () => HappyMessagingChatsOrdered;
+    /** Whether an agent's conversation takes a forwarded message. */
+    readonly agentsForward: () => boolean;
     /** Opens or makes a direct message; absent on a server with no people to write to. */
     readonly dmOpen?: (userIds: readonly string[]) => Promise<HappyMessagingChannelId>;
 }): HappyAgentSharesStore {
@@ -207,6 +239,22 @@ export function happyAgentSharesStoreCreate(deps: {
             ? target.url
             : (deps.linkFormat(target.url, target.as) ?? target.url);
 
+    const open = (
+        gives: HappyAgentShareGives,
+        chats: HappyMessagingChatsOrdered,
+        target: HappyAgentShareTarget | undefined,
+    ): void => {
+        if (disposed) return;
+        set({
+            ...(target === undefined ? {} : { target }),
+            gives,
+            openedAt: Date.now(),
+            chats,
+            query: "",
+            activeIndex: 0,
+        });
+    };
+
     return {
         get: () => snapshot,
         subscribe(listener) {
@@ -214,17 +262,21 @@ export function happyAgentSharesStoreCreate(deps: {
             return () => listeners.delete(listener);
         },
         link: (url, as) => deps.linkFormat(url, as) ?? url,
-        shareOpen(target) {
-            if (disposed) return;
-            set({
+        shareOpen: (target) =>
+            open(
+                {
+                    kind: "link",
+                    text: happyAgentShareMarkdown(target.title, linkOf(target)),
+                },
+                deps.chatsRead(),
                 target,
-                link: linkOf(target),
-                openedAt: Date.now(),
-                chats: deps.chatsRead(),
-                query: "",
-                activeIndex: 0,
-            });
-        },
+            ),
+        forwardOpen: (forwarding, target) =>
+            open(
+                { kind: "forward", forwarding },
+                deps.agentsForward() ? deps.chatsRead() : chatsOfPeople(deps.chatsRead()),
+                target,
+            ),
         shareClose() {
             if (disposed || !snapshot.dialog) return;
             set(null);
@@ -255,10 +307,9 @@ export function happyAgentSharesStoreCreate(deps: {
             if (disposed || !dialog || dmOpen === undefined) return undefined;
             // One at a time: the first asked for is the one it opens.
             if (dialog.person !== undefined && dialog.person.error === undefined) return undefined;
-            const { target } = dialog;
+            const { gives } = dialog;
             /** This sheet, while it is still the one open. */
-            const current = () =>
-                snapshot.dialog?.target === target ? snapshot.dialog : undefined;
+            const current = () => (snapshot.dialog?.gives === gives ? snapshot.dialog : undefined);
             set({ ...dialog, person: { userId } });
             try {
                 const channelId = await dmOpen([userId]);

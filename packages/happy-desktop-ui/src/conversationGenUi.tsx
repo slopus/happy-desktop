@@ -47,7 +47,8 @@ export function conversationGenUi(
                             {...(presentation.card ? { card: presentation.card } : {})}
                             {...(presentation.form ? { form: presentation.form } : {})}
                             fit={fit}
-                            {...(host ? { host } : {})}
+                            // A forwarded card shows, and nothing in it acts.
+                            {...(host && !presentation.displayOnly ? { host } : {})}
                         />
                     ),
             },

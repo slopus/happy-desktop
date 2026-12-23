@@ -200,7 +200,6 @@ export default source({
             join: "Join",
         },
         forward: {
-            title: "Forward to…",
             pinned: "Pinned",
             recent: "Recent",
             people: "People",

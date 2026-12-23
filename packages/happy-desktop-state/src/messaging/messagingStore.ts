@@ -28,7 +28,6 @@ import {
     type HappyMessagingChannel,
     type HappyMessagingChannelDraft,
     type HappyMessagingChannelId,
-    type HappyMessagingForwarding,
     type HappyMessagingJoinedChannel,
     type HappyMessagingMembership,
     type HappyMessagingMessage,
@@ -68,29 +67,10 @@ export type HappyMessagingDialog =
           /** Joins this window asked for that the server has not answered. */
           readonly joining: readonly HappyMessagingChannelId[];
           readonly error?: UserError;
-      }
-    | {
-          readonly kind: "forward";
-          readonly forwarding: HappyMessagingForwarding;
-          /** When it was opened, which the times in it are told against. */
-          readonly openedAt: number;
-          /**
-           * The chats to choose from as they stood when it opened, so none
-           * moves while it is open: those pinned in the sidebar, those in its
-           * recents, and every chat the reader is in, the latest first.
-           */
-          readonly pinned: readonly HappyMessagingForwardDestination[];
-          readonly recent: readonly HappyMessagingForwardDestination[];
-          readonly every: readonly HappyMessagingForwardDestination[];
-          readonly query: string;
-          /** Which row Enter would choose, as an index into the owner's flat list. */
-          readonly activeIndex: number;
-          /** The person whose new direct message is being made, or could not be. */
-          readonly person?: { readonly userId: string; readonly error?: UserError };
       };
 
-/** A chat a message can be forwarded to: people's, or an agent's conversation. */
-export type HappyMessagingForwardDestination =
+/** A chat something can be sent to: people's, or an agent's conversation. */
+export type HappyMessagingChatDestination =
     | { readonly kind: "channel"; readonly channelId: HappyMessagingChannelId }
     | { readonly kind: "agent"; readonly agentId: string };
 
@@ -98,8 +78,8 @@ export type HappyMessagingForwardDestination =
 export interface HappyMessagingSidebarChats {
     /** As the sidebar on screen draws them; absent where it draws no pins and recents. */
     readonly sidebar?: {
-        readonly pinned: readonly HappyMessagingForwardDestination[];
-        readonly recent: readonly HappyMessagingForwardDestination[];
+        readonly pinned: readonly HappyMessagingChatDestination[];
+        readonly recent: readonly HappyMessagingChatDestination[];
     };
     /** Every agent conversation the reader may write in, and when it last moved. */
     readonly agents: readonly { readonly agentId: string; readonly at: number }[];
@@ -108,11 +88,11 @@ export interface HappyMessagingSidebarChats {
 /** The reader's chats in the order a picker of one lists them. */
 export interface HappyMessagingChatsOrdered {
     /** Those pinned in the sidebar. */
-    readonly pinned: readonly HappyMessagingForwardDestination[];
+    readonly pinned: readonly HappyMessagingChatDestination[];
     /** Those in the sidebar's recents, or the latest chats where it draws none. */
-    readonly recent: readonly HappyMessagingForwardDestination[];
+    readonly recent: readonly HappyMessagingChatDestination[];
     /** Every chat the reader is in and every agent conversation given, the latest first. */
-    readonly every: readonly HappyMessagingForwardDestination[];
+    readonly every: readonly HappyMessagingChatDestination[];
 }
 
 /**
@@ -128,7 +108,7 @@ export function happyMessagingChatsOrder(
     const chats = [...snapshot.channels, ...snapshot.dms];
     const latest = (
         entries: readonly HappyMessagingJoinedChannel[],
-    ): readonly HappyMessagingForwardDestination[] =>
+    ): readonly HappyMessagingChatDestination[] =>
         [
             ...entries.map((entry) => ({
                 at: at(entry),
@@ -142,11 +122,11 @@ export function happyMessagingChatsOrder(
             .sort((left, right) => right.at - left.at)
             .map(({ chat }) => chat);
     const every = latest([...chats, ...snapshot.hidden]);
-    const keyOf = (chat: HappyMessagingForwardDestination) =>
+    const keyOf = (chat: HappyMessagingChatDestination) =>
         chat.kind === "channel" ? `channel:${chat.channelId}` : `agent:${chat.agentId}`;
     /** The chats still to be listed, each taken the first time it is. */
     const left = new Set(every.map(keyOf));
-    const taken = (listed: readonly HappyMessagingForwardDestination[]) =>
+    const taken = (listed: readonly HappyMessagingChatDestination[]) =>
         listed.filter((chat) => left.delete(keyOf(chat)));
     const pinned = taken(around.sidebar?.pinned ?? []);
     const recent = taken(around.sidebar?.recent ?? latest(chats));
@@ -217,22 +197,6 @@ export interface HappyMessagingStore {
      * once, and again when what was read is more than a minute old.
      */
     channelsPublicRead(): void;
-    /**
-     * Opens the chats this message can be forwarded to, in the order the
-     * sidebar draws them, or the latest first where it draws none; needs
-     * `capabilities.channelForwards`, and `agentForwards` for the agents.
-     */
-    messageForwardOpen(message: HappyMessagingMessage, chats: HappyMessagingSidebarChats): void;
-    /** Records what was typed to find a chat; a new query is a new list, highlighted at its top. */
-    messageForwardQueryUpdate(query: string): void;
-    /** Moves the highlight to a position the owner has already clamped into its list. */
-    messageForwardActiveIndexUpdate(index: number): void;
-    /**
-     * Makes, or finds, the direct message with someone chosen there, closing
-     * the dialog. Resolves with nothing when it could not be made, which the
-     * dialog says, or when the reader closed the dialog meanwhile.
-     */
-    messageForwardPersonChoose(userId: string): Promise<HappyMessagingChannelId | undefined>;
     dialogClose(): void;
     /** Makes a channel; resolves with it once made, or rejects with why not. */
     channelCreate(draft: HappyMessagingChannelDraft): Promise<HappyMessagingChannelId>;
@@ -886,82 +850,6 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             dialogUpdate({ kind: "browse", status: "loading", channels: [], joining: [] });
             browseRead();
         },
-        messageForwardOpen(message, around) {
-            if (
-                disposed ||
-                message.status === "deleted" ||
-                message.service !== null ||
-                !happyAgentHealthCapability(deps.sync.health(), "channelForwards")
-            )
-                return;
-            const { pinned, recent, every } = happyMessagingChatsOrder(
-                snapshot,
-                happyAgentHealthCapability(deps.sync.health(), "agentForwards")
-                    ? around
-                    : { ...around, agents: [] },
-            );
-            const source = joined.get(message.channelId)?.channel;
-            dialogUpdate({
-                kind: "forward",
-                forwarding: {
-                    message,
-                    from: message.forwardedFrom ?? {
-                        authorUserId: message.authorUserId,
-                        agent: message.agent,
-                        createdAt: message.createdAt,
-                        // The server names a public channel only.
-                        origin:
-                            source?.kind === "channel" && source.visibility === "public"
-                                ? { channelId: message.channelId, messageId: message.id }
-                                : null,
-                    },
-                },
-                openedAt: Date.now(),
-                pinned,
-                recent,
-                every,
-                query: "",
-                activeIndex: 0,
-            });
-        },
-        messageForwardQueryUpdate(query) {
-            const { dialog } = snapshot;
-            if (disposed || dialog?.kind !== "forward" || dialog.query === query) return;
-            dialogUpdate({ ...dialog, query, activeIndex: 0 });
-        },
-        messageForwardActiveIndexUpdate(activeIndex) {
-            const { dialog } = snapshot;
-            if (disposed || dialog?.kind !== "forward" || dialog.activeIndex === activeIndex)
-                return;
-            dialogUpdate({ ...dialog, activeIndex });
-        },
-        async messageForwardPersonChoose(userId) {
-            const { dialog } = snapshot;
-            if (disposed || dialog?.kind !== "forward") return undefined;
-            // One at a time: the first asked for is the one it opens.
-            if (dialog.person !== undefined && dialog.person.error === undefined) return undefined;
-            const { forwarding } = dialog;
-            /** This dialog, while it is still the one open. */
-            const current = () =>
-                snapshot.dialog?.kind === "forward" && snapshot.dialog.forwarding === forwarding
-                    ? snapshot.dialog
-                    : undefined;
-            dialogUpdate({ ...dialog, person: { userId } });
-            try {
-                const channelId = await store.dmOpen([userId]);
-                if (current() === undefined) return undefined;
-                dialogUpdate(undefined);
-                return channelId;
-            } catch (error) {
-                const open = current();
-                if (!disposed && open)
-                    dialogUpdate({
-                        ...open,
-                        person: { userId, error: happyMessagingRefusal(error) },
-                    });
-                return undefined;
-            }
-        },
         dialogClose() {
             if (disposed || snapshot.dialog === undefined) return;
             dialogUpdate(undefined);
@@ -1231,10 +1119,6 @@ export const happyMessagingStoreNoop: HappyMessagingStore = {
     dmCreateOpen: () => undefined,
     browseOpen: () => undefined,
     channelsPublicRead: () => undefined,
-    messageForwardOpen: () => undefined,
-    messageForwardQueryUpdate: () => undefined,
-    messageForwardActiveIndexUpdate: () => undefined,
-    messageForwardPersonChoose: () => Promise.resolve(undefined),
     dialogClose: () => undefined,
     channelCreate: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),
     dmOpen: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),

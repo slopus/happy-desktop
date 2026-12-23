@@ -9,7 +9,7 @@ import type { HappyMessagingMediaSource } from "./pages/messaging/HappyMessaging
 import { messagingForwardedName } from "./pages/messaging/messagingConversation";
 
 /**
- * What an agent's chat needs to say of a channel's message forwarded to it:
+ * What an agent's chat needs to say of a message forwarded to it:
  * the people and channels it names, and where its files are read until it is
  * sent. The app provides it once around its surfaces; absent, as in the
  * blueprint, a forwarded message is from someone and opens nothing.

@@ -26,6 +26,10 @@ import {
     type SessionUsage,
 } from "../happyAgentConnection/index.js";
 import type { HappyMessagingForwarding } from "../messaging/messagingTypes.js";
+import {
+    happyAgentMessageForwarding,
+    type HappyAgentForwardWho,
+} from "./happyAgentMessageForwarding.js";
 import { UserError } from "../types.js";
 import {
     happyAgentConversationCacheCreate,
@@ -843,9 +847,14 @@ export interface HappyAgentChatStore {
         /** Files already uploaded to this Happy Cloud conversation. */
         files?: readonly HappyCloudFileBlock[],
         uploads?: readonly HappyCloudAttachmentFile[],
-        /** A channel's message to forward, whose comment `text` is; `forwardGone` refuses it once deleted. */
+        /** A message to forward, whose comment `text` is; `forwardGone` says it never can be. */
         forwarding?: HappyMessagingForwarding,
     ): Promise<void>;
+    /**
+     * What forwarding one of its messages sends; undefined for one that is
+     * still being written, or that holds nothing to pass on.
+     */
+    messageForwarding(messageId: string): HappyMessagingForwarding | undefined;
     /**
      * Sends a sticker at once, as a message of its own; the draft and its
      * attachments stay as they are.
@@ -976,6 +985,8 @@ export interface HappyAgentChatDeps {
     readonly effortRemembered?: HappyAgentModelEffortRemembered;
     /** Names the agents that send messages into this conversation. */
     readonly agentIdentities?: HappyAgentAgentIdentitySource;
+    /** Who wrote its messages, for one forwarded from here; absent where none can be. */
+    readonly forwardWho?: () => HappyAgentForwardWho;
     /** The protocol the connection's daemon last reported in its health, once heard. */
     readonly daemonProtocol?: () => number | undefined;
     /** How much of the transcript is shown, followed live; in full when absent. */
@@ -1879,6 +1890,15 @@ export function happyAgentChatStoreCreate(
                 if (listeners.size === 0) stop();
             };
         },
+        messageForwarding: (messageId) =>
+            deps.forwardWho &&
+            happyAgentMessageForwarding({
+                agentId: sessionId,
+                messageId,
+                elements: transcriptElements ?? [],
+                display: transcriptDisplay,
+                who: deps.forwardWho(),
+            }),
         deliveryAction: (id, action) => deps.connectActions.deliveryAction?.(sessionId, id, action),
         sessionRetry() {
             if (!active || status !== "error") return;

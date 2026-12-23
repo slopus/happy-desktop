@@ -555,6 +555,7 @@ export default translation<"pl", typeof en>()({
     },
     shares: {
         shareNamed: "Udostępnij: {title}",
+        forwardMessage: "Przekaż wiadomość",
         shareKind: select("kind", {
             space: "Udostępnij Przestrzeń",
             automaton: "Udostępnij automat",

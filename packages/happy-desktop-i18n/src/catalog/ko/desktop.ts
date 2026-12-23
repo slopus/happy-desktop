@@ -961,6 +961,8 @@ export default translation<"ko", typeof en>()({
         replyDeleted: "답장하려는 메시지가 삭제되었어요.",
         forwardFailed: "메시지를 전달하지 못했어요: {reason}",
         forwardDeleted: "메시지가 삭제되었어요.",
+        forwardUnfinished: "메시지를 아직 작성하고 있어요. 작성이 끝나면 다시 시도해 주세요.",
+        forwardRefused: "이 메시지는 전달할 수 없어요.",
         messageUnavailable: "이 메시지를 볼 수 없어요. 삭제되었거나 접근 권한이 없을 수 있어요.",
         browser: "브라우저",
         someone: "누군가",

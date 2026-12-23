@@ -1,3 +1,5 @@
+import { happyMessagingEmbedEntries } from "../messaging/messagingForward.js";
+import { happyAgentToolForwardOf } from "./happyAgentToolForward.js";
 import type {
     ChatElement,
     ToolPresentation,
@@ -442,7 +444,8 @@ function automatonReplyOf(
         groupId: call.groupId,
         runId: call.runId,
         createdAt: call.createdAt,
-        messageId: call.toolCallId,
+        // The message people react to, pin, link to, and forward is the one holding the call.
+        messageId: call.messageId ?? call.toolCallId,
         text: paragraph,
         // Only the last paragraph can still be growing.
         complete: call.argumentsComplete || index < paragraphs.length - 1,
@@ -674,7 +677,7 @@ type ProjectableUserInput =
  * the receiving model: "Message from agent <id>:" names the sender by ID, and
  * the row already names it by its title.
  */
-function inboundAgentText(text: string, agentId: string): string {
+export function inboundAgentText(text: string, agentId: string): string {
     const lead = `Message from agent ${agentId}:`;
     return text.startsWith(lead) ? text.slice(lead.length).trimStart() : text;
 }
@@ -1024,6 +1027,7 @@ function happyAgentConnectGroupProject(
                             ...(collaborator.relation === "self" ? { self: true } : {}),
                             text: element.text,
                         },
+                        messageId: element.messageId,
                     });
                     break;
                 }
@@ -1063,19 +1067,29 @@ function happyAgentConnectGroupProject(
                                 id: element.messageId,
                                 sessionId: input.sessionId,
                                 sequence,
-                                // What it shows beside words, such as a card, has none of its own.
+                                // An older server keeps no word of what it showed beside words.
                                 text:
-                                    forwarded.text.trim() === "" && attachments.length === 0
+                                    forwarded.text.trim() === "" &&
+                                    attachments.length === 0 &&
+                                    forwarded.embeds.length === 0
                                         ? words.card
                                         : forwarded.text,
                                 createdAt: element.createdAt,
                                 author: profileAuthor(element.profile, element.identity),
                                 attachments,
                             }),
-                            // A channel's messages are Markdown, whoever sends them on.
+                            // Forwarded words are Markdown, whoever sends them on.
                             bodyFormat: "markdown",
                         },
                     });
+                    entries.push(
+                        ...happyMessagingEmbedEntries(forwarded.embeds, () => undefined, {
+                            messageId: element.messageId,
+                            occurredAt: element.createdAt,
+                            sequence,
+                            own: element.identity === null,
+                        }),
+                    );
                 }
                 const added = userAttachments(
                     element.id,
@@ -1131,6 +1145,7 @@ function happyAgentConnectGroupProject(
                             : { textShort: element.textShort }),
                         text,
                     },
+                    messageId: element.messageId,
                 });
                 break;
             }
@@ -1370,6 +1385,11 @@ function happyAgentConnectGroupProject(
                                 kind: "tool",
                                 tool: toolProject(element, groupSteered, input.agentIdentities),
                             },
+                            // A call that shows something is part of what its message says.
+                            ...(element.messageId !== undefined &&
+                            happyAgentToolForwardOf(element) !== undefined
+                                ? { messageId: element.messageId }
+                                : {}),
                             // A sticker is something the agent says, not a step it took.
                             ...(element.presentation?.kind === "media" &&
                             element.presentation.items.some((item) => item.sticker !== undefined)
@@ -1587,7 +1607,8 @@ function happyAgentConnectGroupProject(
     let lastActivityIndex = -1;
     if (finalAgentIndex < 0 && firstDelegationIndex < 0)
         for (let index = entries.length - 1; index >= 0; index -= 1) {
-            if (entries[index]?.kind === "agentActivity") {
+            const entry = entries[index];
+            if (entry?.kind === "agentActivity" && entry.forwardedIn !== true) {
                 lastActivityIndex = index;
                 break;
             }
@@ -1604,6 +1625,7 @@ function happyAgentConnectGroupProject(
     entries.forEach((entry, index) => {
         if (
             entry.kind === "agentActivity" &&
+            entry.forwardedIn !== true &&
             entry.activity.kind === "tool" &&
             entry.activity.tool.presentation?.type === "space"
         )
@@ -1627,7 +1649,8 @@ function happyAgentConnectGroupProject(
             // What set the turn going stays visible for the same reason the
             // reader's own message does: folding it away would leave the answer
             // standing over nothing.
-            (entry.kind === "agentActivity" && entry.activity.kind === "agentMessage") ||
+            (entry.kind === "agentActivity" &&
+                (entry.activity.kind === "agentMessage" || entry.forwardedIn === true)) ||
             // Presented media, Spaces and artifacts are results the reader
             // can open, even when execution traces are folded. A file edit is a
             // step like any other and folds with the run it belongs to.

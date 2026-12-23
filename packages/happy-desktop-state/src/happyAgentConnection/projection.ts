@@ -49,6 +49,7 @@ import type {
     HappyAgentSubtaskActivity,
 } from "../happyAgent/happyAgentTypes.js";
 import { messageForwardedRead } from "./messageForwarded.js";
+import type { HappyMessagingEmbed } from "../messaging/messagingTypes.js";
 import type { UserProfile } from "./userProfiles.js";
 import type {
     BotGroup,
@@ -2008,6 +2009,29 @@ function userMessageImages(
         });
 }
 
+/** What a forwarded message shows, its cards' pictures read in the conversation it is in now. */
+function embedsReadHere(
+    embeds: readonly HappyMessagingEmbed[],
+    reader: TranscriptReader,
+): readonly HappyMessagingEmbed[] {
+    return embeds.map((embed) =>
+        embed.type !== "genui"
+            ? embed
+            : {
+                  ...embed,
+                  media: embed.media.map((media) => ({
+                      ...media,
+                      url:
+                          media.url ??
+                          reader.attachmentUrl(
+                              reader.agentId,
+                              media.digest.replace(/^sha256:/u, ""),
+                          ),
+                  })),
+              },
+    );
+}
+
 /**
  * The sender stamped on a message, placed relative to the agent reading it. A
  * message with no stamp was typed by the owner and has no sending agent at all.
@@ -2092,6 +2116,7 @@ function messageElementsProject(
                               text: forwarded.text,
                               attachments: userMessageImages(content, message.id, reader),
                               files: userMessageFiles(content, reader, pendingSend),
+                              embeds: embedsReadHere(forwarded.embeds, reader),
                           },
                       }))(message.content.slice(0, forwarded.blocks))),
             },
@@ -2249,6 +2274,7 @@ function messageElementsProject(
                 ...base,
                 id,
                 kind: "tool_call",
+                messageId: message.id,
                 toolCallId: block.id,
                 name: block.name,
                 arguments: block.arguments ?? {},
@@ -2396,6 +2422,7 @@ function mediaItemProject(
             item.kind === "image" ? mediaScaleProject(item.scale) : undefined,
         ),
         ...(item.thumbhash === undefined ? {} : { thumbhash: item.thumbhash }),
+        ...(typeof item.id === "string" ? { id: item.id } : {}),
         url,
         ...(item.source === undefined
             ? {}
@@ -2529,6 +2556,10 @@ function projectToolPresentation(
                 ...((layout) => (layout === undefined ? {} : { layout }))(
                     mediaLayoutProjectSafe(presentation.layout, presentation.items.length),
                 ),
+                // Happy Cloud's own mark, which the daemon's protocol does not name.
+                ...((presentation as { readonly read?: unknown }).read === true
+                    ? { read: true as const }
+                    : {}),
             };
         case "gen_ui": {
             const images = genUiImagesProject(presentation.images, mediaUrl);

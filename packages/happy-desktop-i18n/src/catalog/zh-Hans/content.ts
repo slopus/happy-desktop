@@ -478,6 +478,7 @@ export default translation<"zh-Hans", typeof en>()({
     },
     shares: {
         shareNamed: "共享 {title}",
+        forwardMessage: "转发消息",
         shareKind: select("kind", { space: "共享空间", automaton: "共享自动化程序" }),
         shared: "已共享",
         nobodyNew: select("kind", {

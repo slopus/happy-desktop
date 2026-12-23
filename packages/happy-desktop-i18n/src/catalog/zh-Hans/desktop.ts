@@ -911,6 +911,8 @@ export default translation<"zh-Hans", typeof en>()({
         replyDeleted: "你要回复的消息已被删除。",
         forwardFailed: "无法转发该消息：{reason}",
         forwardDeleted: "该消息已被删除。",
+        forwardUnfinished: "该消息仍在编写中。请在完成后重试。",
+        forwardRefused: "该消息无法转发。",
         messageUnavailable: "此消息不可用。它可能已被删除，或你可能无权访问。",
         browser: "浏览器",
         someone: "某人",

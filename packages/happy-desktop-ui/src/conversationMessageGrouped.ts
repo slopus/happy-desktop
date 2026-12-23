@@ -225,7 +225,7 @@ export function conversationFailureFollowsStatus(
 /** Rows the agent itself produces, and which can therefore open its turn. */
 function agentOwnedRow(entry: ConversationEntry | undefined): boolean {
     return (
-        entry?.kind === "agentActivity" ||
+        (entry?.kind === "agentActivity" && entry.forwardedIn !== true) ||
         entry?.kind === "delegation" ||
         answeredQuestionRow(entry) ||
         (entry?.kind === "notice" && entry.variant === "notice")

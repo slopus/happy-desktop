@@ -257,7 +257,6 @@ export default translation<"ru", typeof en>()({
             join: "Присоединиться",
         },
         forward: {
-            title: "Переслать в…",
             pinned: "Закреплённые",
             recent: "Недавние",
             people: "Люди",

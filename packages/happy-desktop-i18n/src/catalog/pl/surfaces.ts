@@ -258,7 +258,6 @@ export default translation<"pl", typeof en>()({
             join: "Dołącz",
         },
         forward: {
-            title: "Przekaż do…",
             pinned: "Przypięte",
             recent: "Ostatnie",
             people: "Osoby",

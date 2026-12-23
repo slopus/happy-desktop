@@ -204,7 +204,6 @@ export default translation<"de", typeof en>()({
             join: "Beitreten",
         },
         forward: {
-            title: "Weiterleiten an…",
             pinned: "Angeheftet",
             recent: "Zuletzt",
             people: "Personen",

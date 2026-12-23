@@ -183,7 +183,6 @@ export default translation<"zh-Hant", typeof en>()({
             join: "加入",
         },
         forward: {
-            title: "轉寄到…",
             pinned: "已釘選",
             recent: "最近",
             people: "成員",

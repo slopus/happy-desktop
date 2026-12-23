@@ -1,4 +1,4 @@
-import type { HappyMessagingMessage } from "happy-desktop-state";
+import type { HappyMessagingForwardedMessage } from "happy-desktop-state";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { MessageQuoteContent } from "./Message";
@@ -13,7 +13,7 @@ export interface ComposerMessageBarProps {
     readonly kind: "reply" | "forward";
     /** "Replying to Ada", "Forwarding from Ada". */
     readonly label: string;
-    readonly message: HappyMessagingMessage;
+    readonly message: HappyMessagingForwardedMessage;
     readonly closeLabel: string;
     readonly onClose: (() => void) | undefined;
     /** What the links in its words read as. */

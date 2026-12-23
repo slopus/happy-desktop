@@ -5,7 +5,6 @@ import {
     happyReferencePlaceholder,
     type ConversationAttachment,
     type ConversationAuthor,
-    type ConversationGenUiImage,
     type ConversationMessageForwardedFrom,
     type ConversationMessageReplyTo,
     type ConversationCallEntry,
@@ -23,9 +22,11 @@ import {
     type HappyMessagingAgent,
     type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
-    type HappyMessagingEmbed,
+    happyMessagingEmbedEntries,
     type HappyMessagingFile,
     type HappyMessagingForwardedFrom,
+    type HappyMessagingForwardedMessage,
+    type HappyMessagingForwardingSource,
     type HappyMessagingMessage,
     type HappyReactionShown,
     type HappyMessagingService,
@@ -224,8 +225,20 @@ function agentAuthorOf(agent: HappyMessagingAgent): ConversationAuthor {
     };
 }
 
+/** Where the files of a message being forwarded are read: where it was written, until it is sent. */
+export function messageForwardingFiles(
+    source: HappyMessagingForwardingSource,
+    channelFiles: ((channelId: HappyMessagingChannelId) => HappyMessagingMediaSource) | undefined,
+): HappyMessagingMediaSource | undefined {
+    return source.kind === "channel"
+        ? channelFiles?.(source.channelId)
+        : (digest) => source.files.get(digest);
+}
+
 /** The sticker a message is, or undefined. */
-function messageStickerOf(message: HappyMessagingMessage): ConversationSticker | undefined {
+function messageStickerOf(
+    message: Pick<HappyMessagingMessage, "attachments">,
+): ConversationSticker | undefined {
     for (const file of message.attachments)
         if (file.kind === "photo" && file.sticker) return file.sticker;
     return undefined;
@@ -233,18 +246,23 @@ function messageStickerOf(message: HappyMessagingMessage): ConversationSticker |
 
 /** How long the words of a message that is answered may run on its line before it is cut. */
 const REPLY_EXCERPT_LIMIT = 160;
+/** How much of a message is read for that line: a forwarded one may be very long. */
+const REPLY_EXCERPT_READ = 4_000;
 
 /**
  * How a message begins, on one line, where another names it: its words, or
  * what it shows when it has none.
  */
 export function messagingMessageExcerpt(
-    message: HappyMessagingMessage,
+    message: HappyMessagingForwardedMessage & { readonly status?: HappyMessagingMessage["status"] },
     references?: MessageReferences,
 ): string {
     const words = t().surfaces.channelReplies;
     if (message.status === "deleted") return words.deletedMessage;
-    const text = messageReferencesPlainText(message.text, references)
+    const text = messageReferencesPlainText(message.text.slice(0, REPLY_EXCERPT_READ), references)
+        // Agents write Markdown; its marks say nothing on a line of plain words.
+        .replace(/^[ \t]*(?:#{1,6}[ \t]+|>[ \t]?|```[^\n]*$)/gmu, "")
+        .replace(/\*\*|`/gu, "")
         .replace(/\s+/gu, " ")
         .trim()
         .slice(0, REPLY_EXCERPT_LIMIT);
@@ -266,7 +284,7 @@ export function messagingMessageExcerpt(
 
 /** A message's first photo or recording, small, where another names it. */
 export function messagingMessageThumbnail(
-    message: HappyMessagingMessage,
+    message: Pick<HappyMessagingMessage, "attachments">,
     source?: HappyMessagingMediaSource,
 ): ConversationMessageReplyTo["thumbnail"] {
     for (const file of message.attachments) {
@@ -312,13 +330,17 @@ function replyToOf(
     };
 }
 
-/** Whose words a forwarded message holds: a person's name, or Happy and the member it acts for. */
+/**
+ * Whose words a forwarded message holds: a person's name, a bot's or
+ * automaton's, or Happy and the member it acts for.
+ */
 export function messagingForwardedName(
     from: HappyMessagingForwardedFrom,
     people: HappyMessagingChannelSnapshot["people"],
 ): string {
+    if (from.agent !== null && from.agent.name !== null) return from.agent.name;
     const person =
-        people.get(from.agent?.ownerUserId ?? from.authorUserId)?.name ??
+        people.get(from.agent?.ownerUserId || from.authorUserId)?.name ??
         t().surfaces.messaging.someone;
     return from.agent === null ? person : t().surfaces.channelReplies.agentFor({ name: person });
 }
@@ -369,86 +391,6 @@ function forwardedFromOf(
                 : words.forwardedFromChannel({ name, channel }),
         ...(from.origin ? { origin: from.origin } : {}),
     };
-}
-
-/**
- * What an agent's message shows after its words: each artifact, Space, and
- * card it posted as a row of its own, drawn as the agent's conversation draws
- * what a call made, alone and without the call's line. A card's pictures are
- * the channel's files; its actions and forms do nothing here.
- */
-function embedEntries(
-    message: HappyMessagingMessage,
-    source: HappyMessagingMediaSource | undefined,
-    own: boolean,
-): readonly ConversationEntry[] {
-    return message.embeds.map(
-        (embed, index): ConversationEntry => ({
-            kind: "agentActivity",
-            id: `${message.id}:embed:${String(index)}`,
-            sequence: String(message.seq),
-            occurredAt: message.createdAt,
-            shownAlone: true,
-            ...(own ? { own: true } : {}),
-            activity: {
-                kind: "tool",
-                tool: {
-                    toolCallId: `${message.id}:embed:${String(index)}`,
-                    toolName: "channel_reply",
-                    arguments: null,
-                    status: "success",
-                    failed: false,
-                    presentation: embedPresentation(embed, source),
-                },
-            },
-        }),
-    );
-}
-
-function embedPresentation(
-    embed: HappyMessagingEmbed,
-    source: HappyMessagingMediaSource | undefined,
-) {
-    switch (embed.type) {
-        case "artifact":
-            return {
-                type: "artifact" as const,
-                artifactId: embed.artifactId,
-                version: embed.version ?? 0,
-                artifactType: embed.artifactType,
-                title: embed.title,
-                shows: embed.version === null ? ("latest" as const) : ("version" as const),
-            };
-        case "space":
-            return {
-                type: "space" as const,
-                space: {
-                    spaceId: embed.spaceId,
-                    preview: false as const,
-                    title: embed.title,
-                    version: null,
-                },
-            };
-        case "genui":
-            return {
-                type: "gen_ui" as const,
-                document: embed.document,
-                images: embed.media.flatMap((media): ConversationGenUiImage[] => {
-                    const url = source?.(media.digest);
-                    return url === undefined
-                        ? []
-                        : [
-                              {
-                                  file: `media/${String(media.index)}`,
-                                  url,
-                                  width: media.width,
-                                  height: media.height,
-                                  thumbhash: "",
-                              },
-                          ];
-                }),
-            };
-    }
 }
 
 /** How a call's recording reads in its row, from what the server said of it. */
@@ -798,7 +740,13 @@ export function messagingConversationEntries(
                       : {}),
             },
         };
-        const embeds = embedEntries(message, source, own);
+        const embeds = happyMessagingEmbedEntries(message.embeds, (digest) => source?.(digest), {
+            messageId: message.id,
+            sequence: String(message.seq),
+            occurredAt: message.createdAt,
+            own,
+            ...(message.agent === null ? {} : { agent: true as const }),
+        });
         projected.set(message, {
             entry,
             reactions: shown,
@@ -820,7 +768,7 @@ export function messagingConversationEntries(
         dayDivide(message.createdAt, message.id);
         const { forwarding } = message;
         const files = forwarding
-            ? (snapshot.sourceOf?.(forwarding.message.channelId) ?? source)
+            ? (messageForwardingFiles(forwarding.source, snapshot.sourceOf) ?? source)
             : source;
         const originId = forwarding?.from.origin?.channelId;
         const replyTo = replyToOf(
@@ -862,7 +810,18 @@ export function messagingConversationEntries(
         });
         // What it shows is there from the start, under the IDs it keeps once sent.
         if (forwarding)
-            entries.push(...embedEntries({ ...forwarding.message, id: message.id }, files, true));
+            entries.push(
+                ...happyMessagingEmbedEntries(
+                    forwarding.message.embeds,
+                    (digest) => files?.(digest),
+                    {
+                        messageId: message.id,
+                        sequence: message.id,
+                        occurredAt: message.createdAt,
+                        own: true,
+                    },
+                ),
+            );
     }
     return entries;
 }

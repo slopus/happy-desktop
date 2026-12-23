@@ -245,7 +245,6 @@ export default translation<"it", typeof en>()({
             join: "Unisciti",
         },
         forward: {
-            title: "Inoltra a…",
             pinned: "Fissate",
             recent: "Recenti",
             people: "Persone",

@@ -542,6 +542,7 @@ export default translation<"pt", typeof en>()({
     },
     shares: {
         shareNamed: "Compartilhar {title}",
+        forwardMessage: "Encaminhar mensagem",
         shareKind: select("kind", {
             space: "Compartilhar Espaço",
             automaton: "Compartilhar automação",

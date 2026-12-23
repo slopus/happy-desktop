@@ -94,10 +94,13 @@ import { GenUiFormRecord } from "./GenUiFormTray";
 import { FileAttachment, type FileAttachmentKind } from "./FileAttachment";
 import {
     ConversationFileActionsContext,
+    ConversationMediaForwardContext,
     conversationAttachmentMenu,
+    forwardMenuItem,
     useFileMenu,
     type ConversationFileActions,
     type FileMenuActions,
+    type MessageForwardAction,
 } from "./FileMenu";
 import { systemNotificationLabel } from "./systemNotification";
 import { happyAgentCloudAccountNoticeText } from "./happyAgentCloudAccountNotice";
@@ -119,6 +122,13 @@ export type ConversationEntryFailureProps = ConversationFailureActions & {
     /** Seeds the switch list open, for a blueprint or test. */
     readonly previewMenu?: { readonly active?: string };
 };
+
+/** Forwarding the messages of an agent's conversation; see `ConversationEntryViewProps.messageForward`. */
+export interface ConversationMessageForward {
+    /** Whether this message can be forwarded right now, asked as its menu opens. */
+    readonly offered: (messageId: string) => boolean;
+    readonly onForward: (messageId: string) => void;
+}
 
 type ConversationLinkedAttachment = Extract<ConversationAttachment, { kind: "linked" }>;
 
@@ -208,6 +218,12 @@ export type ConversationEntryViewProps = {
     onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
     /** Opens the Share sheet for one message the server holds, and so its attachments. */
     onMessageShare?: (entry: ConversationMessageEntry) => void;
+    /**
+     * Forwards one message of an agent's conversation, by the ID the server
+     * knows it by, wherever a row shows a part of it. A channel's message says
+     * it can be forwarded in its own `actions` instead.
+     */
+    messageForward?: ConversationMessageForward;
     /**
      * Lets the reader react to a sent message: a chip puts their own reaction
      * with its emoji on or takes it off, and "Add reaction" puts on another.
@@ -371,12 +387,20 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const rowWidth = useMessageListRowWidth();
     const textCache = useContext(MarkdownLayoutCacheContext);
     const entry = props.entry;
-    const [menu, setMenu] = useState<{ x: number; y: number }>();
+    const [menu, setMenu] = useState<{ x: number; y: number; forward?: boolean }>();
     const [reactionPicker, setReactionPicker] = useState<{ x: number; y: number }>();
     // A file the message carries answers a right-click with its own menu
     // (Copy image, Save as…) rather than the message's.
     const fileActions = useContext(ConversationFileActionsContext);
     const fileMenu = useFileMenu();
+    const messageForward = props.messageForward;
+    const forwardOf = (messageId: string | undefined): MessageForwardAction | undefined =>
+        messageForward && messageId !== undefined
+            ? {
+                  offered: () => messageForward.offered(messageId),
+                  run: () => messageForward.onForward(messageId),
+              }
+            : undefined;
     if (entry.kind === "historyGap")
         return (
             <UnreadDivider
@@ -448,7 +472,11 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
            has, so the control rides there rather than opening a line of its
            own between the header and the work. */
         const leadTrace = traceControl(entry.agentTrace, props.traceOpen, props.onTraceToggle);
-        const activity = props.toolSection ? (
+        /* A row that shows a part of a message, such as a card or what another
+           agent wrote, forwards the message from its own menu. */
+        const forward = props.toolSection ? undefined : forwardOf(entry.messageId);
+        const run = props.mediaRun;
+        const row = props.toolSection ? (
             <AgentToolSection
                 data-testid={props["data-testid"]}
                 {...(props.onToolSelect ? { onToolSelect: props.onToolSelect } : {})}
@@ -496,30 +524,74 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 }
             />
         );
+        const activity =
+            messageForward === undefined ? (
+                row
+            ) : (
+                <ConversationMediaForwardContext
+                    value={(index) =>
+                        forwardOf(
+                            run?.type === "end" ? run.members[index]?.messageId : entry.messageId,
+                        )
+                    }
+                >
+                    {row}
+                </ConversationMediaForwardContext>
+            );
+        const contextMenu = forward
+            ? {
+                  onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
+                      if (event.defaultPrevented || !forward.offered()) return;
+                      event.preventDefault();
+                      setMenu({ x: event.clientX, y: event.clientY });
+                  },
+              }
+            : {};
+        const forwardMenu =
+            menu && forward ? (
+                <ContextMenu
+                    items={[forwardMenuItem()]}
+                    onClose={() => setMenu(undefined)}
+                    onSelect={() => {
+                        setMenu(undefined);
+                        forward.run();
+                    }}
+                    x={menu.x}
+                    y={menu.y}
+                />
+            ) : null;
         return props.activityAuthor ? (
-            <Message
-                agent
-                author={props.activityAuthor.displayName}
-                body=""
-                className={["happy-message--activity-lead", props.className]
-                    .filter(Boolean)
-                    .join(" ")}
-                initials={initialsOf(props.activityAuthor.displayName)}
-                {...authorAvatar(props.activityAuthor)}
-                metaAccessory={leadTrace}
-                style={props.style}
-                time={time}
-            >
-                {activity}
-            </Message>
+            <>
+                <Message
+                    agent
+                    author={props.activityAuthor.displayName}
+                    body=""
+                    className={["happy-message--activity-lead", props.className]
+                        .filter(Boolean)
+                        .join(" ")}
+                    initials={initialsOf(props.activityAuthor.displayName)}
+                    {...authorAvatar(props.activityAuthor)}
+                    {...contextMenu}
+                    metaAccessory={leadTrace}
+                    style={props.style}
+                    time={time}
+                >
+                    {activity}
+                </Message>
+                {forwardMenu}
+            </>
         ) : (
-            <div
-                className={props.className}
-                data-own-activity={entry.own ? "" : undefined}
-                style={props.style}
-            >
-                {activity}
-            </div>
+            <>
+                <div
+                    className={props.className}
+                    data-own-activity={entry.own ? "" : undefined}
+                    {...contextMenu}
+                    style={props.style}
+                >
+                    {activity}
+                </div>
+                {forwardMenu}
+            </>
         );
     }
     if (entry.kind === "turnStatus") {
@@ -870,6 +942,17 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const share = props.onMessageShare;
     const sent =
         entry.source === "server" && entry.pendingSend !== true && entry.delivery === "sent";
+    /* A channel's message says itself that it can be forwarded. */
+    const forward: MessageForwardAction | undefined = message.deleted
+        ? undefined
+        : actions?.includes("forward")
+          ? {
+                offered: () => true,
+                run: () => props.onMessageAction?.(message.id, "forward"),
+            }
+          : sent
+            ? forwardOf(entry.messageId ?? message.id)
+            : undefined;
     const reactionSet = sent && !message.deleted ? props.onReactionSet : undefined;
     /* Answering and passing on lead the menu; what changes the message follows. */
     const passes = (action: ConversationMessageAction) =>
@@ -882,7 +965,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
               )
               .find((packId) => packId !== undefined);
     const menuItems: readonly MenuItem[] = [
-        ...(actions ?? []).filter(passes).map((action) => messageActions()[action]),
+        ...(actions ?? [])
+            .filter((action) => action === "reply")
+            .map((action) => messageActions()[action]),
+        ...(menu?.forward ? [forwardMenuItem()] : []),
         ...(reactionSet ? [messageReactionAdd()] : []),
         ...(stickerPack !== undefined && props.onStickerPackOpen ? [stickerPackMenuItem()] : []),
         ...(sent && !message.deleted && props.onPinSet
@@ -895,15 +981,21 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         ...(linkCopy !== undefined && sent && share === undefined ? [messageLinkCopy()] : []),
         ...(share !== undefined && sent && !message.deleted ? [shareMenuItem("messageShare")] : []),
     ];
-    /** A file in a sent message is shared as that message, from its own menu too. */
-    const withShare = (menu: FileMenuActions | undefined): FileMenuActions | undefined =>
-        share !== undefined && sent && !message.deleted
+    const shared = share !== undefined && sent && !message.deleted;
+    /** A file in a sent message is forwarded and shared as that message, from its own menu too. */
+    const withMessage = (menu: FileMenuActions | undefined): FileMenuActions | undefined =>
+        shared || forward !== undefined
             ? {
                   ...menu,
-                  share: () => {
-                      share(entry);
-                      return Promise.resolve();
-                  },
+                  ...(forward === undefined ? {} : { forward }),
+                  ...(shared
+                      ? {
+                            share: () => {
+                                share(entry);
+                                return Promise.resolve();
+                            },
+                        }
+                      : {}),
               }
             : menu;
     const author = message.sender;
@@ -1067,6 +1159,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                           layoutRender: messageLayoutRender(
                               props.messageLayouts,
                               props.onToolMediaOpen,
+                              forward,
                           ),
                       }
                     : {})}
@@ -1175,7 +1268,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 }
                 imageContextMenu={(imageId: string) =>
                     fileMenu.onContextMenu(
-                        withShare(imageMenu(fileActions, message.attachments, imageId)),
+                        withMessage(imageMenu(fileActions, message.attachments, imageId)),
                     )
                 }
                 {...(props.onFileOpen ? { onFileOpen: props.onFileOpen } : {})}
@@ -1183,16 +1276,19 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
                 {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
                 {...(references ? { references } : {})}
-                {...(menuItems.length
+                {...(menuItems.length || forward !== undefined
                     ? {
                           tabIndex: 0,
                           onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
                               if (event.defaultPrevented) return;
+                              const forwards = forward?.offered() === true;
+                              if (menuItems.length === 0 && !forwards) return;
                               event.preventDefault();
                               const bounds = event.currentTarget.getBoundingClientRect();
                               setMenu({
                                   x: event.clientX || bounds.left,
                                   y: event.clientY || bounds.top,
+                                  forward: forwards,
                               });
                           },
                       }
@@ -1256,7 +1352,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                             key={attachment.id}
                             attachment={attachment}
                             onContextMenu={fileMenu.onContextMenu(
-                                withShare(conversationAttachmentMenu(fileActions, attachment)),
+                                withMessage(conversationAttachmentMenu(fileActions, attachment)),
                             )}
                         />
                     ) : (
@@ -1283,7 +1379,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                                     : undefined
                             }
                             onContextMenu={fileMenu.onContextMenu(
-                                withShare(conversationAttachmentMenu(fileActions, attachment)),
+                                withMessage(conversationAttachmentMenu(fileActions, attachment)),
                             )}
                             thumbnailUrl={attachment.thumbnailUrl}
                             variant="chat"
@@ -1332,6 +1428,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                             props.onPinSet?.(entry, id === "messagePin");
                             return;
                         }
+                        if (id === "forward") {
+                            forward?.run();
+                            return;
+                        }
                         const action = actions?.find((candidate) => candidate === id);
                         if (action) props.onMessageAction?.(message.id, action);
                     }}
@@ -1345,7 +1445,7 @@ function messageActions() {
     const words = t().conversation.entryView;
     return {
         reply: { kind: "item", id: "reply", icon: "reply", label: words.reply },
-        forward: { kind: "item", id: "forward", icon: "forward", label: words.forward },
+        forward: forwardMenuItem(),
         markUnread: { kind: "item", id: "markUnread", icon: "unread", label: words.markUnread },
         edit: { kind: "item", id: "edit", icon: "edit", label: words.editMessage },
         delete: {
@@ -1562,23 +1662,26 @@ function activityMediaRun(
 function messageLayoutRender(
     layouts: MessageInlineLayouts,
     open: ConversationEntryViewProps["onToolMediaOpen"],
+    forward: MessageForwardAction | undefined,
 ) {
     return function messageLayout(key: string): ReactNode {
         const layout = layouts.layouts.get(key);
         if (layout === undefined) return null;
         return (
-            <ConversationMedia
-                items={layout.members.map((member) => member.item)}
-                layout={{ type: "tree", root: layout.root }}
-                {...(open
-                    ? {
-                          onItemOpen: (position: number) => {
-                              const member = layout.members[position];
-                              if (member) open(member.entryId, member.tool, member.index);
-                          },
-                      }
-                    : {})}
-            />
+            <ConversationMediaForwardContext value={() => forward}>
+                <ConversationMedia
+                    items={layout.members.map((member) => member.item)}
+                    layout={{ type: "tree", root: layout.root }}
+                    {...(open
+                        ? {
+                              onItemOpen: (position: number) => {
+                                  const member = layout.members[position];
+                                  if (member) open(member.entryId, member.tool, member.index);
+                              },
+                          }
+                        : {})}
+                />
+            </ConversationMediaForwardContext>
         );
     };
 }

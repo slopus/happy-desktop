@@ -246,7 +246,6 @@ export default translation<"ca", typeof en>()({
             join: "Uneix-t'hi",
         },
         forward: {
-            title: "Reenvia a…",
             pinned: "Fixats",
             recent: "Recents",
             people: "Persones",

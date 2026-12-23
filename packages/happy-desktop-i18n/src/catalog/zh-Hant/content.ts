@@ -480,6 +480,7 @@ export default translation<"zh-Hant", typeof en>()({
     },
     shares: {
         shareNamed: "分享 {title}",
+        forwardMessage: "轉寄訊息",
         shareKind: select("kind", { space: "分享空間", automaton: "分享自動化程式" }),
         shared: "已分享",
         nobodyNew: select("kind", {

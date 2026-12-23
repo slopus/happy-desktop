@@ -13,7 +13,9 @@ import {
     type HappyMessagingChannelStore,
     type HappyMessagingFile,
     type HappyMessagingFileDigest,
-    type HappyMessagingForwardDestination,
+    type HappyMessagingChatDestination,
+    happyMessagingForwardingOf,
+    type HappyAgentShareGives,
     type HappyMessagingForwarding,
     type HappyMessagingMessage,
     type HappyMessagingMessageId,
@@ -59,12 +61,8 @@ import {
     messagingRowId,
     messagingSections,
 } from "./views/HappyMessagingView";
-import {
-    HappyMessagingForwardingProvider,
-    HappyMessagingForwardSurface,
-    messagingSidebarChats,
-    type HappyMessagingForwardAgent,
-} from "./views/HappyMessagingForward";
+import type { HappyMessagingChatAgent } from "./views/HappyMessagingChatPicker";
+import { HappyMessagingForwardingProvider } from "./views/HappyMessagingForwarding";
 import { AppHappyCallButton, AppHappyCallStatus, AppHappyCallVoice } from "./calls/AppHappyCalls";
 import { callMediaOpenCreate, type CallMicrophoneAccess } from "./calls/callMedia";
 import { callRecordingPlayerOpen } from "./calls/callRecordingPlayer";
@@ -679,7 +677,7 @@ import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
 import {
     AppChannelNamesContext,
     AppSharesContext,
-    messageShareTitle,
+    messageShareTarget,
     messagingChannelNamesOf,
 } from "./sharesContext";
 import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
@@ -4466,14 +4464,14 @@ function sidebarLayoutEntriesOf(
  * it: each bot, hidden ones included, each task they are in, and each
  * automaton. Subtasks are their parents' work and are left out.
  */
-function forwardAgentsOf(
+function chatAgentsOf(
     happyAgent: AppHappyAgentEntry,
     automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
-): readonly HappyMessagingForwardAgent[] {
+): readonly HappyMessagingChatAgent[] {
     const agentOf = (
         group: HappyAgentBot | HappyAgentTask,
         item: SidebarItem | undefined,
-    ): readonly HappyMessagingForwardAgent[] =>
+    ): readonly HappyMessagingChatAgent[] =>
         item === undefined
             ? []
             : [
@@ -4504,13 +4502,14 @@ function forwardAgentsOf(
 }
 
 /**
- * Every agent conversation a share can be sent to: those a message can be
- * forwarded to, and each subtask under them, which the reader may write in too.
+ * Every agent conversation a share or a forwarded message can be sent to:
+ * the reader's chats with agents, and each subtask under them, which the
+ * reader may write in too.
  */
 export function shareAgentsOf(
     happyAgent: AppHappyAgentEntry,
     automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
-): readonly HappyMessagingForwardAgent[] {
+): readonly HappyMessagingChatAgent[] {
     const roots = [...happyAgent.bots, ...tasksShown(happyAgent)];
     const subtaskOf = new Map(
         happyAgentBotSubtasks(roots).map((task) => [task.conversation.id, task] as const),
@@ -4519,7 +4518,7 @@ export function shareAgentsOf(
         .flatMap((root) =>
             botSubtaskSidebarItems(root.subtasks, happyAgent.projects, false, "shown"),
         )
-        .flatMap((item): readonly HappyMessagingForwardAgent[] => {
+        .flatMap((item): readonly HappyMessagingChatAgent[] => {
             const task = subtaskOf.get(item.id);
             return task === undefined
                 ? []
@@ -4531,7 +4530,7 @@ export function shareAgentsOf(
                       },
                   ];
         });
-    return [...forwardAgentsOf(happyAgent, automata), ...subtasks];
+    return [...chatAgentsOf(happyAgent, automata), ...subtasks];
 }
 
 /**
@@ -5609,13 +5608,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const automataStore = active?.session?.automata?.()?.list();
     const sharesStore = active?.session?.shares?.();
     /** Every agent conversation a share can be sent to, by its sidebar row. */
-    const shareAgents = (): readonly HappyMessagingForwardAgent[] =>
+    const shareAgents = (): readonly HappyMessagingChatAgent[] =>
         active ? shareAgentsOf(active, automata) : [];
     /**
-     * Writes a share into the chosen chat's draft, after what is already
-     * there, then opens that chat with the caret at the end. Nothing is sent.
+     * Gives the chosen chat's draft the link, after what is already there, or
+     * the message being forwarded, over its composer, then opens that chat
+     * with the caret at the end. Nothing is sent.
      */
-    const shareSend = (chat: HappyMessagingForwardDestination, text: string): void => {
+    const shareSend = (chat: HappyMessagingChatDestination, gives: HappyAgentShareGives): void => {
+        if (gives.kind === "forward") {
+            forwardAttach(chat, gives.forwarding);
+            return;
+        }
+        const { text } = gives;
         if (chat.kind === "channel") {
             const store = active?.session?.messagingChannel?.(chat.channelId);
             if (store) {
@@ -5634,6 +5639,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             () => composerTypingFocusAtEnd(text),
             () => undefined,
         );
+    };
+    /** Puts the message on the chosen chat's draft, then opens that chat. */
+    const forwardAttach = (
+        chat: HappyMessagingChatDestination,
+        forwarding: HappyMessagingForwarding,
+    ): void => {
+        if (chat.kind === "channel") {
+            active?.session?.messagingChannel?.(chat.channelId)?.messageForwardStart(forwarding);
+            messagingChannelOpen(chat.channelId);
+            return;
+        }
+        const row = shareAgents().find(({ agentId }) => agentId === chat.agentId)?.row;
+        const workspace = active?.session?.workspace;
+        if (row === undefined || !workspace) return;
+        workspace.conversationForwardStart(chat.agentId as HappyAgentSessionId, forwarding);
+        sidebarRowOpen(row.id);
     };
     const automata = useSyncExternalStore(
         automataStore?.subscribe ?? SUBSCRIBE_NONE,
@@ -7068,27 +7089,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             props.beside?.focus.focusUpdate("window");
         rowSelect(rowId);
     };
-    /** Every agent conversation a message can be forwarded to, by its sidebar row. */
-    const forwardAgents = (): readonly HappyMessagingForwardAgent[] =>
-        active ? forwardAgentsOf(active, automata) : [];
-    /** Puts the message on the chosen chat's draft, then opens that chat. */
-    const forwardChoose = (
-        chat: HappyMessagingForwardDestination,
-        forwarding: HappyMessagingForwarding,
-    ): void => {
-        if (chat.kind === "channel") {
-            active?.session?.messagingChannel?.(chat.channelId)?.messageForwardStart(forwarding);
-            messagingChannelOpen(chat.channelId);
-            return;
-        }
-        const row = forwardAgents().find(({ agentId }) => agentId === chat.agentId)?.row;
-        if (row === undefined) return;
-        active?.session?.workspace.conversationForwardStart(
-            chat.agentId as HappyAgentSessionId,
-            forwarding,
-        );
-        sidebarRowOpen(row.id);
-    };
     // The strip of spaces, and swiping between them, are put away for now
     // (Steve, 2026-12-19): the sidebar shows the current space alone.
     const SIDEBAR_SPACES_SHOWN = false as boolean;
@@ -7948,29 +7948,36 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(active?.session?.messageWindowSupported?.() && sharesStore
                         ? {
                               onMessageShare: (messageId: string, text: string) =>
-                                  sharesStore?.shareOpen({
-                                      kind: "message",
-                                      title: messageShareTitle(text),
-                                      url: happyMessageLinkFormat({
+                                  sharesStore?.shareOpen(
+                                      messageShareTarget(text, {
                                           kind: "channel",
                                           channelId: id,
                                           messageId,
                                       }),
-                                  }),
+                                  ),
                           }
                         : {})}
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
                     {...(active?.session?.channelRepliesSupported?.() ? { replies: true } : {})}
-                    {...(active?.session?.channelForwardsSupported?.()
+                    {...(active?.session?.channelForwardsSupported?.() && sharesStore
                         ? {
-                              onMessageForward: (message: HappyMessagingMessage) =>
-                                  messagingStore.messageForwardOpen(
+                              onMessageForward: (message: HappyMessagingMessage) => {
+                                  const forwarding = happyMessagingForwardingOf(
                                       message,
-                                      messagingSidebarChats(
-                                          sidebarLayoutShown?.sections,
-                                          forwardAgents(),
-                                      ),
-                                  ),
+                                      active?.session?.messagingChannel?.(id)?.get().channel,
+                                  );
+                                  if (forwarding === undefined) return;
+                                  sharesStore?.forwardOpen(
+                                      forwarding,
+                                      active?.session?.messageWindowSupported?.()
+                                          ? messageShareTarget(message.text, {
+                                                kind: "channel",
+                                                channelId: id,
+                                                messageId: message.id,
+                                            })
+                                          : undefined,
+                                  );
+                              },
                           }
                         : {})}
                     {...(active?.session?.messagingMedia
@@ -9527,26 +9534,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                                         }
                                                                                         onOpen={
                                                                                             messagingChannelOpen
-                                                                                        }
-                                                                                    />
-                                                                                ) : null}
-                                                                                {active &&
-                                                                                messaging.dialog
-                                                                                    ?.kind ===
-                                                                                    "forward" ? (
-                                                                                    <HappyMessagingForwardSurface
-                                                                                        agents={forwardAgents()}
-                                                                                        dialog={
-                                                                                            messaging.dialog
-                                                                                        }
-                                                                                        onChoose={
-                                                                                            forwardChoose
-                                                                                        }
-                                                                                        snapshot={
-                                                                                            messaging
-                                                                                        }
-                                                                                        store={
-                                                                                            messagingStore
                                                                                         }
                                                                                     />
                                                                                 ) : null}
@@ -18386,6 +18373,11 @@ function HappyAgentConversationSurface(props: {
     const receipts = useReceipts(receiptsStore);
     const automatonChat = conversation.transcriptDisplay === "automatonReplies";
     const automatonReplyPending = props.automatonReplyPending ?? null;
+    const forwardingOf = (messageId: string) =>
+        workspace.conversationMessageForwarding(
+            conversation.conversationId as HappyAgentSessionId,
+            messageId,
+        );
     // The Happy Cloud account the chat runs on, which its model pill shows and moves.
     const cloudChatAccountStore = props.cloudChatAccountOf?.(conversation.conversationId);
     const cloudChatAccount = useSyncExternalStore(
@@ -19010,15 +19002,34 @@ function HappyAgentConversationSurface(props: {
                 {...(conversation.messageLinks && shares
                     ? {
                           onMessageShare: (entry: ConversationMessageEntry) =>
-                              shares.shareOpen({
-                                  kind: "message",
-                                  title: messageShareTitle(entry.message.text),
-                                  url: happyMessageLinkFormat({
+                              shares.shareOpen(
+                                  messageShareTarget(entry.message.text, {
                                       kind: "agent",
                                       agentId: conversation.conversationId,
                                       messageId: entry.messageId ?? entry.message.id,
                                   }),
-                              }),
+                              ),
+                      }
+                    : {})}
+                {...(conversation.messageForwards && shares
+                    ? {
+                          messageForward: {
+                              offered: (messageId: string) => forwardingOf(messageId) !== undefined,
+                              onForward: (messageId: string) => {
+                                  const forwarding = forwardingOf(messageId);
+                                  if (forwarding === undefined) return;
+                                  shares.forwardOpen(
+                                      forwarding,
+                                      conversation.messageLinks
+                                          ? messageShareTarget(forwarding.message.text, {
+                                                kind: "agent",
+                                                agentId: conversation.conversationId,
+                                                messageId,
+                                            })
+                                          : undefined,
+                                  );
+                              },
+                          },
                       }
                     : {})}
                 onScrollPositionChange={(position) => {

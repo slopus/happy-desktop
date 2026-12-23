@@ -499,6 +499,7 @@ export default translation<"ko", typeof en>()({
     },
     shares: {
         shareNamed: "{title} 공유",
+        forwardMessage: "메시지 전달",
         shareKind: select("kind", { space: "스페이스 공유", automaton: "오토마톤 공유" }),
         shared: "공유됨",
         nobodyNew: select("kind", {

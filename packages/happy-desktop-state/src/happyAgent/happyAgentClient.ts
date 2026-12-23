@@ -32,6 +32,7 @@ import {
     happyAgentFileLinkWorkspaceResolve,
     type HappyAgentFileLinkTarget,
 } from "./happyAgentFileLink.js";
+import { happyAgentForwardedAgent } from "./happyAgentForwardedAgent.js";
 import {
     happyAgentAgentIdentitySourceCreate,
     type HappyAgentAgentIdentitySource,
@@ -528,6 +529,8 @@ export interface HappyAgentWorkspaceClient {
     channelRepliesSupported(): boolean;
     /** Whether a channel's message can be forwarded (`capabilities.channelForwards`). */
     channelForwardsSupported(): boolean;
+    /** Whether a message of an agent's conversation can be forwarded (`capabilities.agentMessageForwards`). */
+    agentMessageForwardsSupported(): boolean;
     /**
      * What this connection's server does for Gen UI actions it runs itself,
      * such as secret forms. Undefined while its health does not say it serves them.
@@ -2273,6 +2276,8 @@ export function happyAgentWorkspaceClientCreate(
             happyAgentHealthCapability(deps.connection.sync.health(), "channelReplies"),
         channelForwardsSupported: () =>
             happyAgentHealthCapability(deps.connection.sync.health(), "channelForwards"),
+        agentMessageForwardsSupported: () =>
+            happyAgentHealthCapability(deps.connection.sync.health(), "agentMessageForwards"),
         plugins() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "plugins"))
@@ -2840,6 +2845,8 @@ export function happyAgentWorkspaceClientCreate(
                         automata: automataOf()?.list().get().automata ?? [],
                     });
                 },
+                agentsForward: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "agentForwards"),
                 ...(request === undefined
                     ? {}
                     : { dmOpen: (userIds) => messagingOf(request).store.dmOpen(userIds) }),
@@ -3000,6 +3007,26 @@ export function happyAgentWorkspaceClientCreate(
                             list: workspace.sessionList(),
                             ...(automataOf() ? { automata: automataOf()!.list() } : {}),
                         })),
+                        forwardWho: () => {
+                            const request = deps.cloudRequest;
+                            const team =
+                                request === undefined
+                                    ? undefined
+                                    : messagingOf(request).store.get();
+                            return {
+                                ...(team?.viewerId === undefined
+                                    ? {}
+                                    : { viewerId: team.viewerId }),
+                                userName: (userId) => team?.people.get(userId)?.name,
+                                agent: (agentId) =>
+                                    happyAgentForwardedAgent(
+                                        agentId,
+                                        workspace.sessionList().get(),
+                                        automataOf()?.list().get(),
+                                        team?.viewerId,
+                                    ),
+                            };
+                        },
                         output: deps.chatOutput
                             ? (event) => deps.chatOutput?.(sessionId, event)
                             : undefined,
