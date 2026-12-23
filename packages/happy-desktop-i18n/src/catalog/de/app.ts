@@ -1279,4 +1279,42 @@ export default translation<"de", typeof en>()({
     channelAgent: {
         open: "Meine Happy-Unterhaltung öffnen",
     },
+    clientTools: {
+        tools: {
+            getCurrentView: "Sehen, was geöffnet ist",
+            openLink: "Links in Happy öffnen",
+            switchTab: "Bereiche wechseln",
+            createDraft: "Zu Entwürfen hinzufügen",
+            openWindow: "Fenster öffnen",
+            openWebPage: "Webseiten öffnen",
+        },
+        prompt: {
+            viewTitle: "Sehen, was in Happy geöffnet ist?",
+            viewNote: "Der Agent erfährt nur den Namen des Angezeigten, nicht den Inhalt.",
+            linkTitle: "Diesen Link in Happy öffnen?",
+            link: "Link",
+            tabTitle: "Zu „{tab}“ wechseln?",
+            draftNewTitle: "Aufgabe mit diesem Entwurf beginnen?",
+            draftTitle: "Das zu einem Entwurf hinzufügen?",
+            draftNote: "Der Text kommt ins Nachrichtenfeld. Nichts wird gesendet.",
+            text: "Text",
+            windowTitle: "Das in einem neuen Fenster öffnen?",
+            pageTitle: "Diese Webseite öffnen?",
+            address: "Adresse",
+            conversation: "Unterhaltung",
+            server: "Server",
+            unnamed: "Unterhaltung ohne Titel",
+            unattended: "Diese Unterhaltung läuft von selbst, nicht wegen einer Nachricht von dir.",
+            allowOnce: "Einmal erlauben",
+            allowAlways: "Immer erlauben",
+            dontAllow: "Nicht erlauben",
+        },
+        settings: {
+            title: "Immer erlaubt",
+            description:
+                "Was Agenten auf diesem Server in dieser App ohne Nachfrage tun können, während sie an einer Nachricht von dir arbeiten.",
+            none: "Nichts ist immer erlaubt",
+            remove: "Entfernen",
+        },
+    },
 });

@@ -9,6 +9,10 @@ export interface HappyAgentChatWindow {
      * away from the conversation and was opened elsewhere.
      */
     linkTake(url: string): boolean;
+    /** Whether a Happy link opens in this window, on its conversation or beside it. */
+    linkHere(url: string): boolean;
+    /** The conversation shown, when it is an agent's rather than one among people. */
+    readonly agentId?: string;
     /** Closes the window. */
     close(): void;
 }
@@ -67,6 +71,22 @@ export function happyAgentChatWindowCreate(input: {
             return true;
         },
     });
+    const linkHere = (url: string): boolean => {
+        // A file and an artifact open beside the conversation.
+        if (happyAgentFileLinkParse(url) !== undefined) return true;
+        const link = parseHappyUrl(url);
+        if (link?.type === "reference") {
+            if (link.reference.kind === "artifact") return true;
+            if (link.reference.kind === "agent" && sessionHere(link.reference.id)) return true;
+        }
+        const message = happyMessageLinkParse(url);
+        if (message?.kind === "agent") return sessionHere(message.agentId);
+        return (
+            message?.kind === "channel" &&
+            subject.kind === "messagingChannel" &&
+            subject.channelId === message.channelId
+        );
+    };
     // A step is only refused before it is taken; a conversation that stopped
     // being the reader's is taken out of the stack, which lands off it.
     let closed = false;
@@ -82,26 +102,12 @@ export function happyAgentChatWindowCreate(input: {
         sessionHere,
         chatWindow: {
             linkTake(url) {
-                // A file and an artifact open beside the conversation.
-                if (happyAgentFileLinkParse(url) !== undefined) return false;
-                const link = parseHappyUrl(url);
-                if (link?.type === "reference") {
-                    if (link.reference.kind === "artifact") return false;
-                    if (link.reference.kind === "agent" && sessionHere(link.reference.id))
-                        return false;
-                }
-                const message = happyMessageLinkParse(url);
-                if (
-                    message?.kind === "agent"
-                        ? sessionHere(message.agentId)
-                        : message?.kind === "channel" &&
-                          subject.kind === "messagingChannel" &&
-                          subject.channelId === message.channelId
-                )
-                    return false;
+                if (linkHere(url)) return false;
                 input.elsewhereOpen({ kind: "link", url });
                 return true;
             },
+            linkHere,
+            ...(subject.kind === "chat" ? { agentId: subject.chatId } : {}),
             close: input.close,
         },
     };

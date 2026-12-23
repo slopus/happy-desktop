@@ -1239,4 +1239,42 @@ export default translation<"ja", typeof en>()({
     channelAgent: {
         open: "Happy との自分の会話を開く",
     },
+    clientTools: {
+        tools: {
+            getCurrentView: "開いている画面の確認",
+            openLink: "Happyでリンクを開く",
+            switchTab: "セクションの切り替え",
+            createDraft: "下書きへの追加",
+            openWindow: "ウィンドウを開く",
+            openWebPage: "ウェブページを開く",
+        },
+        prompt: {
+            viewTitle: "Happyで開いている画面を伝えますか？",
+            viewNote: "エージェントに伝わるのは画面の名前だけで、内容は伝わりません。",
+            linkTitle: "このリンクをHappyで開きますか？",
+            link: "リンク",
+            tabTitle: "「{tab}」に切り替えますか？",
+            draftNewTitle: "この下書きでタスクを始めますか？",
+            draftTitle: "これを下書きに追加しますか？",
+            draftNote: "メッセージ欄に入ります。送信はされません。",
+            text: "テキスト",
+            windowTitle: "これを新しいウィンドウで開きますか？",
+            pageTitle: "このウェブページを開きますか？",
+            address: "アドレス",
+            conversation: "会話",
+            server: "サーバー",
+            unnamed: "無題の会話",
+            unattended: "この会話は、あなたのメッセージからではなく、自動で動いています。",
+            allowOnce: "一度だけ許可",
+            allowAlways: "常に許可",
+            dontAllow: "許可しない",
+        },
+        settings: {
+            title: "常に許可",
+            description:
+                "このサーバーのエージェントが、あなたのメッセージに取り組んでいる間、確認なしでこのアプリでできること。",
+            none: "常に許可しているものはありません",
+            remove: "削除",
+        },
+    },
 });

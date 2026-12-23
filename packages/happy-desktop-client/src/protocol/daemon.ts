@@ -242,6 +242,11 @@ export const healthResponseSchema = Type.Object({
              */
             viewersPresence: Type.Optional(Type.Boolean()),
             /**
+             * True when the server takes the tools an app offers to agents and routes their calls to
+             * it, under Client tools. Happy Agent does not report it.
+             */
+            clientTools: Type.Optional(Type.Boolean()),
+            /**
              * True when the daemon serves `POST /v0/artifacts/:artifactId/versions/:number/actions`
              * for `secret` actions and offers `request_secret`; enable `secret` actions only then.
              */

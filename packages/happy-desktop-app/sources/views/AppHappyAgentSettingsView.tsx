@@ -116,6 +116,8 @@ import {
     happyAgentWindowStoreNoop,
     happyAgentAttentionConnection,
     happyAgentAttentionStoreNoop,
+    HAPPY_AGENT_CLIENT_TOOLS,
+    type HappyAgentClientToolsAllowedStore,
     happyAgentSurfaceSupportStoreNone,
     keepAwakeStoreCreate,
     statusBarStoreNoop,
@@ -156,6 +158,7 @@ import {
     type HappyAgentProviderAddFormProps,
     type IconTileProps,
     HappyAgentBrowserSettings,
+    HappyAgentClientToolSettings,
     HappyAgentDangerSettings,
     HappyAgentMembersSettings,
     type HappyAgentTeamChoiceRow,
@@ -736,6 +739,8 @@ export interface AppHappyAgentSettingsViewProps {
     keepAwake?: KeepAwakeStore;
     /** When each connection chimes. Absent where the host plays no sound. */
     attention?: HappyAgentAttentionStore;
+    /** What agents may always do in this app. Absent where the host offers them no tools. */
+    clientToolsAllowed?: HappyAgentClientToolsAllowedStore;
     statusBar?: StatusBarStore;
     /** The Dock badge and subtask dot switches. Absent where the host keeps no such choice. */
     notifications?: DesktopNotificationsStore;
@@ -2456,216 +2461,233 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     {...(usage.forbidden ? { forbidden: true } : {})}
                 />
             ) : (
-                <HappyAgentGeneralSettings
-                    {...(localeStore && locale
-                        ? {
-                              language: {
-                                  preference: locale.preference,
-                                  systemLocale: locale.systemLocale,
-                                  onChange: (preference) => localeStore.languageSelect(preference),
-                              },
-                          }
-                        : {})}
-                    appearanceModes={props.appearance.supportedModes}
-                    appearanceThemes={appearance.themes}
-                    {...appearanceSourceProps(appearance)}
-                    {...(appearance.themeDeviceOnly === undefined
-                        ? {}
-                        : {
-                              appearanceDeviceOnly: appearance.themeDeviceOnly,
-                              onAppearanceDeviceOnlyChange: (deviceOnly: boolean) =>
-                                  props.appearance.themeDeviceOnlyUpdate(deviceOnly),
-                          })}
-                    {...(props.appVersions || props.daemon || happyCloud
-                        ? {
-                              versions: {
-                                  ...(props.appVersions?.renderer
-                                      ? { renderer: props.appVersions.renderer }
-                                      : {}),
-                                  ...(props.appVersions?.native
-                                      ? { native: props.appVersions.native }
-                                      : {}),
-                                  ...(props.appVersions?.onRendererReload
-                                      ? { onRendererReload: props.appVersions.onRendererReload }
-                                      : {}),
-                                  ...(props.appVersions?.onNativeRestart
-                                      ? { onNativeRestart: props.appVersions.onNativeRestart }
-                                      : {}),
-                                  ...(props.appVersions?.onUpdatesCheck || props.daemon
-                                      ? {
-                                            onUpdatesCheck: () => {
-                                                props.appVersions?.onUpdatesCheck?.();
-                                                if (props.daemon) daemonStore.daemonCheck();
-                                            },
-                                        }
-                                      : {}),
-                                  serverLabel: happyCloud
-                                      ? (host?.label ?? "Happy Cloud")
-                                      : props.daemonElsewhere
-                                        ? (host?.label ?? "Happy Agent")
-                                        : t().app.settings.thisComputer,
-                                  // The channel picks the native app's own updates and
-                                  // any Happy Agent it manages, whichever server is
-                                  // open, so it shows wherever the native app does.
-                                  ...(props.appVersions?.native || props.daemon
-                                      ? {
-                                            previewUpdatesEnabled: settings.previewUpdatesEnabled,
-                                            onPreviewUpdatesChange:
-                                                props.settings.previewUpdatesUpdate,
-                                        }
-                                      : {}),
-                                  // A Happy Cloud server runs and updates its own
-                                  // cluster; the agent on this computer is not it,
-                                  // and is listed under its own heading.
-                                  ...(happyCloud
-                                      ? {
-                                            cluster: host?.version ? { version: host.version } : {},
-                                        }
-                                      : {}),
-                                  ...(props.daemon
-                                      ? {
-                                            agent: daemonView,
-                                            ...(happyCloud || props.daemonElsewhere
-                                                ? { agentElsewhere: true }
-                                                : {}),
-                                            onAgentCheck: daemonStore.daemonCheck,
-                                            onAgentRestart: daemonStore.daemonRestart,
-                                            onAgentUpgrade: daemonStore.daemonUpgrade,
-                                            onAgentVersionSelect: daemonStore.daemonVersionSelect,
-                                        }
-                                      : {}),
-                              },
-                          }
-                        : {})}
-                    appearance={appearance.mode}
-                    {...(!happyCloud && defaultMenus
-                        ? {
-                              defaultModel: {
-                                  ...happyAgentComposerModelControlProps(defaultMenus, {
-                                      onModelChange: (next) => {
-                                          const selected = catalog?.providers
-                                              .flatMap((provider) => provider.models)
-                                              .find((candidate) => candidate.id === next.modelId);
-                                          if (!selected || !happyAgentOnline()) return;
-                                          props.settings.defaultModelUpdate(next.modelId);
-                                          props.settings.defaultEffortUpdate(
-                                              next.effort ?? selected.defaultThinkingLevel,
-                                          );
-                                      },
-                                      onEffortChange: (next) => {
-                                          if (next && happyAgentOnline())
-                                              props.settings.defaultEffortUpdate(next);
-                                      },
-                                  }),
-                                  accountsReadOnly: true,
-                              },
-                          }
-                        : {})}
-                    newSessionStart={settings.newSessionStart}
-                    {...(!happyCloud
-                        ? {
-                              onNewSessionStartChange: (start) => {
-                                  if (happyAgentOnline())
-                                      props.settings.newSessionStartUpdate(start);
-                              },
-                          }
-                        : {})}
-                    error={models.type === "error" ? models.error.message : undefined}
-                    {...(props.usageAnalytics
-                        ? {
-                              usageAnalyticsEnabled: usageAnalytics.usageAnalyticsEnabled,
-                              usageAnalyticsSaveFailed: usageAnalytics.usageAnalyticsSaveFailed,
-                              onUsageAnalyticsChange: usageAnalyticsStore.usageAnalyticsUpdate,
-                          }
-                        : {})}
-                    loading={models.type !== "ready" && models.type !== "error"}
-                    onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
-                    {...(props.statusBar
-                        ? {
-                              statusBar: {
-                                  ...statusBar,
-                                  onThemeShownChange: statusBarStore.themeShownUpdate,
-                                  onKeepAwakeShownChange: statusBarStore.keepAwakeShownUpdate,
-                              },
-                          }
-                        : {})}
-                    {...(props.keepAwake
-                        ? {
-                              keepAwake: keepAwake.mode,
-                              onKeepAwakeChange: keepAwakeStore.modeSelect,
-                          }
-                        : {})}
-                    {...(props.attention && host
-                        ? {
-                              completionSound: happyAgentAttentionConnection(attention, host.id)
-                                  .completionSound,
-                              onCompletionSoundChange: (sound: HappyAgentCompletionSound) =>
-                                  attentionStore.completionSoundUpdate(host.id, sound),
-                              messageSound: happyAgentAttentionConnection(attention, host.id)
-                                  .messageSound,
-                              onMessageSoundChange: (sound: HappyAgentMessageSound) =>
-                                  attentionStore.messageSoundUpdate(host.id, sound),
-                          }
-                        : {})}
-                    {...(props.notifications
-                        ? {
-                              subtaskUnreadShown: notifications.subtaskUnreadShown,
-                              onSubtaskUnreadShownChange:
-                                  notificationsStore.subtaskUnreadShownUpdate,
-                          }
-                        : {})}
-                    {...(props.notifications && props.platform === "desktop"
-                        ? {
-                              dockBadgeShown: notifications.dockBadgeShown,
-                              onDockBadgeShownChange: notificationsStore.dockBadgeShownUpdate,
-                          }
-                        : {})}
-                    onScrollbarVisibilityChange={(visibility) =>
-                        props.appearance.scrollbarVisibilitySelect(visibility)
-                    }
-                    linkOpenPlacement={settings.linkOpenPlacement}
-                    onLinkOpenPlacementChange={props.settings.linkOpenPlacementUpdate}
-                    onTitleShimmerChange={(enabled) =>
-                        titleShimmerStore.titleShimmerUpdate(enabled)
-                    }
-                    {...(!happyCloud && props.projectsVisibility && host
-                        ? {
-                              projectsHidden: projectsVisibilityConnection(
-                                  projectsVisibility,
-                                  host.id,
-                              ).projectsHidden,
-                              onProjectsHiddenChange: (hidden: boolean) =>
-                                  projectsVisibilityStore.projectsHiddenUpdate(host.id, hidden),
-                          }
-                        : {})}
-                    {...(sidebarSettingsStore && sidebarSettings.status === "ready"
-                        ? {
-                              subtasksHidden: sidebarSettings.subtasksHidden,
-                              onSubtasksHiddenChange: sidebarSettingsStore.subtasksHiddenUpdate,
-                          }
-                        : {})}
-                    {...(receiptsSettingsStore && receiptsSettings.status === "ready"
-                        ? {
-                              sendReceipts: receiptsSettings.sendReceipts,
-                              onSendReceiptsChange: receiptsSettingsStore.sendReceiptsUpdate,
-                          }
-                        : {})}
-                    {...(defaultMenus ? { defaultAccessMenus: defaultMenus } : {})}
-                    onPermissionModeChange={(mode) => {
-                        if (happyAgentOnline()) props.settings.defaultPermissionModeUpdate(mode);
-                    }}
-                    scrollbarVisibility={appearance.scrollbarVisibility}
-                    avatarsAnimated={appearance.avatarsAnimated}
-                    onAvatarsAnimatedChange={(animated) =>
-                        props.appearance.avatarsAnimatedUpdate(animated)
-                    }
-                    toolCallsGrouped={appearance.toolCallsGrouped}
-                    onToolCallsGroupedChange={(grouped) =>
-                        props.appearance.toolCallsGroupedUpdate(grouped)
-                    }
-                    titleShimmerEnabled={titleShimmer.titleShimmerEnabled}
-                    {...(unavailable === undefined ? {} : { unavailable })}
-                />
+                <>
+                    <HappyAgentGeneralSettings
+                        {...(localeStore && locale
+                            ? {
+                                  language: {
+                                      preference: locale.preference,
+                                      systemLocale: locale.systemLocale,
+                                      onChange: (preference) =>
+                                          localeStore.languageSelect(preference),
+                                  },
+                              }
+                            : {})}
+                        appearanceModes={props.appearance.supportedModes}
+                        appearanceThemes={appearance.themes}
+                        {...appearanceSourceProps(appearance)}
+                        {...(appearance.themeDeviceOnly === undefined
+                            ? {}
+                            : {
+                                  appearanceDeviceOnly: appearance.themeDeviceOnly,
+                                  onAppearanceDeviceOnlyChange: (deviceOnly: boolean) =>
+                                      props.appearance.themeDeviceOnlyUpdate(deviceOnly),
+                              })}
+                        {...(props.appVersions || props.daemon || happyCloud
+                            ? {
+                                  versions: {
+                                      ...(props.appVersions?.renderer
+                                          ? { renderer: props.appVersions.renderer }
+                                          : {}),
+                                      ...(props.appVersions?.native
+                                          ? { native: props.appVersions.native }
+                                          : {}),
+                                      ...(props.appVersions?.onRendererReload
+                                          ? { onRendererReload: props.appVersions.onRendererReload }
+                                          : {}),
+                                      ...(props.appVersions?.onNativeRestart
+                                          ? { onNativeRestart: props.appVersions.onNativeRestart }
+                                          : {}),
+                                      ...(props.appVersions?.onUpdatesCheck || props.daemon
+                                          ? {
+                                                onUpdatesCheck: () => {
+                                                    props.appVersions?.onUpdatesCheck?.();
+                                                    if (props.daemon) daemonStore.daemonCheck();
+                                                },
+                                            }
+                                          : {}),
+                                      serverLabel: happyCloud
+                                          ? (host?.label ?? "Happy Cloud")
+                                          : props.daemonElsewhere
+                                            ? (host?.label ?? "Happy Agent")
+                                            : t().app.settings.thisComputer,
+                                      // The channel picks the native app's own updates and
+                                      // any Happy Agent it manages, whichever server is
+                                      // open, so it shows wherever the native app does.
+                                      ...(props.appVersions?.native || props.daemon
+                                          ? {
+                                                previewUpdatesEnabled:
+                                                    settings.previewUpdatesEnabled,
+                                                onPreviewUpdatesChange:
+                                                    props.settings.previewUpdatesUpdate,
+                                            }
+                                          : {}),
+                                      // A Happy Cloud server runs and updates its own
+                                      // cluster; the agent on this computer is not it,
+                                      // and is listed under its own heading.
+                                      ...(happyCloud
+                                          ? {
+                                                cluster: host?.version
+                                                    ? { version: host.version }
+                                                    : {},
+                                            }
+                                          : {}),
+                                      ...(props.daemon
+                                          ? {
+                                                agent: daemonView,
+                                                ...(happyCloud || props.daemonElsewhere
+                                                    ? { agentElsewhere: true }
+                                                    : {}),
+                                                onAgentCheck: daemonStore.daemonCheck,
+                                                onAgentRestart: daemonStore.daemonRestart,
+                                                onAgentUpgrade: daemonStore.daemonUpgrade,
+                                                onAgentVersionSelect:
+                                                    daemonStore.daemonVersionSelect,
+                                            }
+                                          : {}),
+                                  },
+                              }
+                            : {})}
+                        appearance={appearance.mode}
+                        {...(!happyCloud && defaultMenus
+                            ? {
+                                  defaultModel: {
+                                      ...happyAgentComposerModelControlProps(defaultMenus, {
+                                          onModelChange: (next) => {
+                                              const selected = catalog?.providers
+                                                  .flatMap((provider) => provider.models)
+                                                  .find(
+                                                      (candidate) => candidate.id === next.modelId,
+                                                  );
+                                              if (!selected || !happyAgentOnline()) return;
+                                              props.settings.defaultModelUpdate(next.modelId);
+                                              props.settings.defaultEffortUpdate(
+                                                  next.effort ?? selected.defaultThinkingLevel,
+                                              );
+                                          },
+                                          onEffortChange: (next) => {
+                                              if (next && happyAgentOnline())
+                                                  props.settings.defaultEffortUpdate(next);
+                                          },
+                                      }),
+                                      accountsReadOnly: true,
+                                  },
+                              }
+                            : {})}
+                        newSessionStart={settings.newSessionStart}
+                        {...(!happyCloud
+                            ? {
+                                  onNewSessionStartChange: (start) => {
+                                      if (happyAgentOnline())
+                                          props.settings.newSessionStartUpdate(start);
+                                  },
+                              }
+                            : {})}
+                        error={models.type === "error" ? models.error.message : undefined}
+                        {...(props.usageAnalytics
+                            ? {
+                                  usageAnalyticsEnabled: usageAnalytics.usageAnalyticsEnabled,
+                                  usageAnalyticsSaveFailed: usageAnalytics.usageAnalyticsSaveFailed,
+                                  onUsageAnalyticsChange: usageAnalyticsStore.usageAnalyticsUpdate,
+                              }
+                            : {})}
+                        loading={models.type !== "ready" && models.type !== "error"}
+                        onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
+                        {...(props.statusBar
+                            ? {
+                                  statusBar: {
+                                      ...statusBar,
+                                      onThemeShownChange: statusBarStore.themeShownUpdate,
+                                      onKeepAwakeShownChange: statusBarStore.keepAwakeShownUpdate,
+                                  },
+                              }
+                            : {})}
+                        {...(props.keepAwake
+                            ? {
+                                  keepAwake: keepAwake.mode,
+                                  onKeepAwakeChange: keepAwakeStore.modeSelect,
+                              }
+                            : {})}
+                        {...(props.attention && host
+                            ? {
+                                  completionSound: happyAgentAttentionConnection(attention, host.id)
+                                      .completionSound,
+                                  onCompletionSoundChange: (sound: HappyAgentCompletionSound) =>
+                                      attentionStore.completionSoundUpdate(host.id, sound),
+                                  messageSound: happyAgentAttentionConnection(attention, host.id)
+                                      .messageSound,
+                                  onMessageSoundChange: (sound: HappyAgentMessageSound) =>
+                                      attentionStore.messageSoundUpdate(host.id, sound),
+                              }
+                            : {})}
+                        {...(props.notifications
+                            ? {
+                                  subtaskUnreadShown: notifications.subtaskUnreadShown,
+                                  onSubtaskUnreadShownChange:
+                                      notificationsStore.subtaskUnreadShownUpdate,
+                              }
+                            : {})}
+                        {...(props.notifications && props.platform === "desktop"
+                            ? {
+                                  dockBadgeShown: notifications.dockBadgeShown,
+                                  onDockBadgeShownChange: notificationsStore.dockBadgeShownUpdate,
+                              }
+                            : {})}
+                        onScrollbarVisibilityChange={(visibility) =>
+                            props.appearance.scrollbarVisibilitySelect(visibility)
+                        }
+                        linkOpenPlacement={settings.linkOpenPlacement}
+                        onLinkOpenPlacementChange={props.settings.linkOpenPlacementUpdate}
+                        onTitleShimmerChange={(enabled) =>
+                            titleShimmerStore.titleShimmerUpdate(enabled)
+                        }
+                        {...(!happyCloud && props.projectsVisibility && host
+                            ? {
+                                  projectsHidden: projectsVisibilityConnection(
+                                      projectsVisibility,
+                                      host.id,
+                                  ).projectsHidden,
+                                  onProjectsHiddenChange: (hidden: boolean) =>
+                                      projectsVisibilityStore.projectsHiddenUpdate(host.id, hidden),
+                              }
+                            : {})}
+                        {...(sidebarSettingsStore && sidebarSettings.status === "ready"
+                            ? {
+                                  subtasksHidden: sidebarSettings.subtasksHidden,
+                                  onSubtasksHiddenChange: sidebarSettingsStore.subtasksHiddenUpdate,
+                              }
+                            : {})}
+                        {...(receiptsSettingsStore && receiptsSettings.status === "ready"
+                            ? {
+                                  sendReceipts: receiptsSettings.sendReceipts,
+                                  onSendReceiptsChange: receiptsSettingsStore.sendReceiptsUpdate,
+                              }
+                            : {})}
+                        {...(defaultMenus ? { defaultAccessMenus: defaultMenus } : {})}
+                        onPermissionModeChange={(mode) => {
+                            if (happyAgentOnline())
+                                props.settings.defaultPermissionModeUpdate(mode);
+                        }}
+                        scrollbarVisibility={appearance.scrollbarVisibility}
+                        avatarsAnimated={appearance.avatarsAnimated}
+                        onAvatarsAnimatedChange={(animated) =>
+                            props.appearance.avatarsAnimatedUpdate(animated)
+                        }
+                        toolCallsGrouped={appearance.toolCallsGrouped}
+                        onToolCallsGroupedChange={(grouped) =>
+                            props.appearance.toolCallsGroupedUpdate(grouped)
+                        }
+                        titleShimmerEnabled={titleShimmer.titleShimmerEnabled}
+                        {...(unavailable === undefined ? {} : { unavailable })}
+                    />
+                    {props.clientToolsAllowed && host ? (
+                        <ClientToolSettings
+                            happyAgentId={host.id}
+                            offered={happyCloud}
+                            store={props.clientToolsAllowed}
+                        />
+                    ) : null}
+                </>
             )}
         </HappyAgentSettingsShell>
     );
@@ -2682,6 +2704,35 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 />
             ) : null}
         </HappyAgentVersionProvider>
+    );
+}
+
+/**
+ * What agents on this server may do in the app without asking. Shown on a
+ * server that can ask at all, and wherever something is allowed.
+ */
+function ClientToolSettings(props: {
+    readonly happyAgentId: string;
+    readonly offered: boolean;
+    readonly store: HappyAgentClientToolsAllowedStore;
+}) {
+    const { allowed } = useSyncExternalStore(
+        props.store.subscribe,
+        props.store.get,
+        props.store.get,
+    );
+    const names = allowed.get(props.happyAgentId) ?? [];
+    if (!props.offered && names.length === 0) return null;
+    return (
+        <HappyAgentClientToolSettings
+            onRemove={(id) => {
+                const name = names.find((candidate) => candidate === id);
+                if (name) props.store.toolRevoke(props.happyAgentId, name);
+            }}
+            tools={HAPPY_AGENT_CLIENT_TOOLS.flatMap((tool) =>
+                names.includes(tool.name) ? [{ id: tool.name, label: tool.label() }] : [],
+            )}
+        />
     );
 }
 

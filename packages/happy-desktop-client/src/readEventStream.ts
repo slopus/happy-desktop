@@ -3,6 +3,7 @@ import type {
     SurfaceDocumentPresenceFrame,
     SurfaceDocumentUpdateFrame,
 } from "./protocol/surfaces.js";
+import type { ClientToolCallFrame, ClientToolCancelFrame } from "./protocol/clientTools.js";
 import type { ViewersUpdatedFrame } from "./protocol/viewers.js";
 import { readSseFrames } from "./readSseFrames.js";
 
@@ -53,6 +54,21 @@ export async function* readEventStream(
         // Viewer frames reach only streams that said they view the target, and carry no cursor.
         if (frame.name === "viewers.updated") {
             yield { kind: "viewers", frame: data as ViewersUpdatedFrame };
+            continue;
+        }
+        // Client tool frames reach only the stream that registered the tool, and carry no cursor.
+        if (frame.name === "client_tool.call") {
+            yield {
+                kind: "client_tool",
+                frame: { type: "client_tool.call", data: data as ClientToolCallFrame },
+            };
+            continue;
+        }
+        if (frame.name === "client_tool.cancel") {
+            yield {
+                kind: "client_tool",
+                frame: { type: "client_tool.cancel", data: data as ClientToolCancelFrame },
+            };
             continue;
         }
         const event = data as HappyAgentEvent;

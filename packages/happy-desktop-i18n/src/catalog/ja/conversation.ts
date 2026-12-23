@@ -245,6 +245,12 @@ export default translation<"ja", typeof en>()({
             denied: "拒否",
             risk: "リスク：{risk}",
         },
+        clientTool: {
+            used: "アプリで{tool}を使用しました",
+            using: "アプリで{tool}を使用中",
+            listed: "アプリでできることを確認しました",
+            listing: "アプリでできることを確認中",
+        },
         interrupted: "中断されました。",
         emptyResult: "（結果なし）",
         isRunning: "{name}を実行中",

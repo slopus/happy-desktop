@@ -539,9 +539,73 @@ export function AgentActivityRowPage() {
                     />
                 </div>
             </Specimen>
+            <Specimen
+                detail="Reading which tools the person's apps offer, then using one: running, used, with the site of a web page, and failed"
+                label="Tools in the person's own app"
+                number="client-tools"
+                stage="surface"
+            >
+                <div
+                    data-screen="client-tools"
+                    style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "12px",
+                        width: "720px",
+                    }}
+                >
+                    {CLIENT_TOOL_ROWS.map((tool) => (
+                        <AgentActivityRow
+                            activity={{ kind: "tool", tool }}
+                            key={tool.toolCallId}
+                            motion="calm"
+                            treatment="focused"
+                        />
+                    ))}
+                </div>
+            </Specimen>
         </ComponentPage>
     );
 }
+
+const CLIENT_TOOL_ROWS: readonly ConversationToolCall[] = [
+    {
+        toolCallId: "client-tools-list",
+        toolName: "list_client_tools",
+        arguments: {},
+        status: "success",
+        failed: false,
+        display: "2 apps connected",
+    },
+    {
+        toolCallId: "client-tools-running",
+        toolName: "call_client_tool",
+        arguments: { client: "current", tool: "create_draft", arguments: { text: "Hi team" } },
+        status: "running",
+        failed: false,
+        display: "Waiting for the app",
+    },
+    {
+        toolCallId: "client-tools-page",
+        toolName: "call_client_tool",
+        arguments: {
+            client: "current",
+            tool: "open_web_page",
+            arguments: { url: "https://example.com/pricing?plan=team" },
+        },
+        status: "success",
+        failed: false,
+        display: "Opened",
+    },
+    {
+        toolCallId: "client-tools-failed",
+        toolName: "call_client_tool",
+        arguments: { client: "desktop-2", tool: "switch_tab", arguments: { tab: "files" } },
+        status: "failed",
+        failed: true,
+        display: "That client is not connected.",
+    },
+];
 
 const DELEGATION_PARENT = "gmx6sbwnm220hu0ph5bn947s";
 const DELEGATION_CHILD = "v2eibi1k9zgwde56wwuhrbku";

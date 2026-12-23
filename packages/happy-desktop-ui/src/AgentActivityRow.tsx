@@ -775,6 +775,20 @@ function toolAction(
                 : words.subject.anArtifact,
         );
     }
+    if (lower === "list_client_tools")
+        return {
+            verb: "",
+            subject: running ? words.clientTool.listing : words.clientTool.listed,
+        };
+    if (lower === "call_client_tool") {
+        const called = clientToolCalled(tool);
+        return {
+            verb: "",
+            subject: running
+                ? words.clientTool.using({ tool: called })
+                : words.clientTool.used({ tool: called }),
+        };
+    }
     if (lower === "list_teammates")
         return said("checked", "checking", words.subject.whoIsOnTheTeam);
     if (lower === "notify_teammate") {
@@ -791,6 +805,25 @@ function toolAction(
         );
     }
     return undefined;
+}
+
+/**
+ * What an agent called in one of the reader's apps, such as "Open web page",
+ * with the site for a web address. The app names its own tools, so this is the
+ * tool's name in plain words. It says the tool was used and not that the act
+ * was done, since the reader may have refused it.
+ */
+function clientToolCalled(tool: ConversationToolCall): string {
+    const name = humanizeToolName(argumentString(tool.arguments, "tool") ?? tool.toolName);
+    const given =
+        typeof tool.arguments === "object" &&
+        tool.arguments !== null &&
+        !Array.isArray(tool.arguments)
+            ? (tool.arguments as Record<string, ConversationJson>).arguments
+            : undefined;
+    const url = given === undefined ? undefined : argumentString(given, "url");
+    if (url === undefined || !/^https:\/\//i.test(url) || !URL.canParse(url)) return name;
+    return `${name} · ${new URL(url).host}`;
 }
 
 /** The tools that show files, by the argument their list of paths arrives under. */
@@ -1207,7 +1240,10 @@ function AgentToolActivity(props: {
     ) {
         /* A tool the row knows nothing about is named by what it is, in the
            row's own words: "Discover work", not "Tool" over its name in code. */
-        verb = humanizeToolName(tool.toolName);
+        verb =
+            tool.toolName === "call_client_tool"
+                ? clientToolCalled(tool)
+                : humanizeToolName(tool.toolName);
         named = true;
         primaryText = "";
     } else {

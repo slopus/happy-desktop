@@ -1372,4 +1372,42 @@ export default translation<"pl", typeof en>()({
     channelAgent: {
         open: "Otwórz moją rozmowę z Happy",
     },
+    clientTools: {
+        tools: {
+            getCurrentView: "Sprawdzanie, co jest otwarte",
+            openLink: "Otwieranie linków w Happy",
+            switchTab: "Przełączanie sekcji",
+            createDraft: "Dodawanie do szkiców",
+            openWindow: "Otwieranie okien",
+            openWebPage: "Otwieranie stron internetowych",
+        },
+        prompt: {
+            viewTitle: "Pokazać, co jest otwarte w Happy?",
+            viewNote: "Agent pozna nazwę tego, co jest na ekranie, ale nie treść.",
+            linkTitle: "Otworzyć ten link w Happy?",
+            link: "Link",
+            tabTitle: "Przełączyć na: {tab}?",
+            draftNewTitle: "Zacząć zadanie z tym szkicem?",
+            draftTitle: "Dodać to do szkicu?",
+            draftNote: "Tekst trafi do pola wiadomości. Nic nie zostanie wysłane.",
+            text: "Tekst",
+            windowTitle: "Otworzyć to w nowym oknie?",
+            pageTitle: "Otworzyć tę stronę internetową?",
+            address: "Adres",
+            conversation: "Rozmowa",
+            server: "Serwer",
+            unnamed: "Rozmowa bez tytułu",
+            unattended: "Ta rozmowa działa samodzielnie, a nie na podstawie Twojej wiadomości.",
+            allowOnce: "Zezwól raz",
+            allowAlways: "Zawsze zezwalaj",
+            dontAllow: "Nie zezwalaj",
+        },
+        settings: {
+            title: "Zawsze dozwolone",
+            description:
+                "Co agenci na tym serwerze mogą robić w tej aplikacji bez pytania, pracując nad Twoją wiadomością.",
+            none: "Nic nie jest zawsze dozwolone",
+            remove: "Usuń",
+        },
+    },
 });

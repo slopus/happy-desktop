@@ -302,6 +302,12 @@ export default translation<"pl", typeof en>()({
             denied: "Odrzucono",
             risk: "Ryzyko: {risk}",
         },
+        clientTool: {
+            used: "{tool}: użyto w aplikacji",
+            using: "{tool}: w użyciu w aplikacji",
+            listed: "Sprawdzono, co potrafią Twoje aplikacje",
+            listing: "Sprawdzanie, co potrafią Twoje aplikacje",
+        },
         interrupted: "Przerwano.",
         emptyResult: "(pusty wynik)",
         isRunning: "„{name}” działa",

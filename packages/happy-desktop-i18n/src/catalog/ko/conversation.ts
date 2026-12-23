@@ -241,6 +241,12 @@ export default translation<"ko", typeof en>()({
             denied: "거부됨",
             risk: "위험도: {risk}",
         },
+        clientTool: {
+            used: "앱에서 {tool} 사용함",
+            using: "앱에서 {tool} 사용 중",
+            listed: "앱에서 할 수 있는 일 확인함",
+            listing: "앱에서 할 수 있는 일 확인 중",
+        },
         interrupted: "중단됐어요.",
         emptyResult: "(빈 결과)",
         isRunning: "{name} 실행 중",

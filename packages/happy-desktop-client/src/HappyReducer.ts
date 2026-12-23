@@ -183,9 +183,18 @@ export class HappyReducer {
     }
 
     #apply(update: HappyAgentUpdate): void {
-        if (update.kind !== "document" && update.kind !== "viewers" && update.cursor !== undefined)
+        if (
+            update.kind !== "document" &&
+            update.kind !== "viewers" &&
+            update.kind !== "client_tool" &&
+            update.cursor !== undefined
+        )
             this.#cursor = update.cursor;
-        if (update.kind === "document" || update.kind === "viewers") {
+        if (
+            update.kind === "document" ||
+            update.kind === "viewers" ||
+            update.kind === "client_tool"
+        ) {
             // Live frames change no reducer state; listeners that opened documents or views use them.
         } else if (update.kind === "connected") {
             this.#agentSyncConnected = true;

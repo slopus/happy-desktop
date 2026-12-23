@@ -2,6 +2,7 @@ import type { Cuid2, EventCursor, Timestamp } from "./protocol/common.js";
 import type { DaemonDrain } from "./protocol/daemon.js";
 import type { EventStreamFrame, EventStreamOptions, HappyAgentEvent } from "./protocol/events.js";
 import type { SurfaceDocumentLiveFrame } from "./protocol/surfaces.js";
+import type { ClientToolFrame } from "./protocol/clientTools.js";
 import type { ViewersUpdatedFrame } from "./protocol/viewers.js";
 import { HappyAgentApiError } from "./HappyAgentApiError.js";
 import { EventStreamProtocolError } from "./readEventStream.js";
@@ -58,7 +59,9 @@ export type HappyAgentUpdate =
     /** A live frame for a document subscribed on the current connection; never replayed. */
     | { kind: "document"; frame: SurfaceDocumentLiveFrame }
     /** Someone started or stopped viewing a target the current connection views; never replayed. */
-    | { kind: "viewers"; frame: ViewersUpdatedFrame };
+    | { kind: "viewers"; frame: ViewersUpdatedFrame }
+    /** A call to a tool the current connection registered, or the end of one; never replayed. */
+    | { kind: "client_tool"; frame: ClientToolFrame };
 
 type OpenEventStream = (options: EventStreamOptions) => AsyncIterable<EventStreamFrame>;
 
@@ -162,6 +165,10 @@ export async function* reconnectingUpdates(
                 }
                 if (frame.kind === "viewers") {
                     yield { kind: "viewers", frame: frame.frame };
+                    continue;
+                }
+                if (frame.kind === "client_tool") {
+                    yield { kind: "client_tool", frame: frame.frame };
                     continue;
                 }
                 if (cursor !== undefined && frame.cursor <= cursor) continue;

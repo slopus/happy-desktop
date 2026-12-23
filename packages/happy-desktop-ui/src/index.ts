@@ -970,6 +970,11 @@ export {
 } from "./CloudWaitlist";
 export { CloudInviteScreen, type CloudInviteScreenProps } from "./CloudInviteScreen";
 export {
+    ClientToolPromptDialog,
+    type ClientToolPromptDialogProps,
+    type ClientToolPromptWords,
+} from "./ClientToolPromptDialog";
+export {
     HappyLinkNoticeDialog,
     type HappyLinkNoticeDialogProps,
     type HappyLinkNoticeView,
@@ -1664,6 +1669,10 @@ export {
     HappyAgentDangerSettings,
     type HappyAgentDangerSettingsProps,
 } from "./pages/settings/HappyAgentDangerSettings";
+export {
+    HappyAgentClientToolSettings,
+    type HappyAgentClientToolSettingsProps,
+} from "./pages/settings/HappyAgentClientToolSettings";
 export {
     HappyAgentBrowserSettings,
     type HappyAgentBrowserSettingsProps,

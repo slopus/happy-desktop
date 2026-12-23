@@ -34,6 +34,7 @@ import {
 import type {
     HappyAgentActivity,
     HappyAgentAttentionSource,
+    HappyAgentClientToolsConnection,
     HappyAgentBot,
     HappyAgentBotCreating,
     HappyAgentConnectionSnapshot,
@@ -583,6 +584,11 @@ export interface HappyAgentDirectoryDeps {
         happyAgentId: string,
         source: HappyAgentAttentionSource,
     ) => () => void;
+    /** Lets one Happy Agent's agents act in this window while its connection is open. */
+    readonly clientToolsFollow?: (
+        happyAgentId: string,
+        source: Pick<HappyAgentClientToolsConnection, "client" | "sync">,
+    ) => () => void;
 }
 
 interface LocalHappyAgent {
@@ -592,6 +598,7 @@ interface LocalHappyAgent {
     /** True while `GET /v0/authentication` decides what Happy's own 401 meant. */
     authenticationChecking?: boolean;
     attentionUnfollow?: () => void;
+    clientToolsUnfollow?: () => void;
     connectionUnsubscribe?: () => void;
     workspaceUnsubscribe?: () => void;
     taskRepositoriesUnsubscribe?: () => void;
@@ -1374,6 +1381,8 @@ export function happyAgentDirectoryStoreCreate(
         happyAgent.pictureUnfollow = undefined;
         happyAgent.attentionUnfollow?.();
         happyAgent.attentionUnfollow = undefined;
+        happyAgent.clientToolsUnfollow?.();
+        happyAgent.clientToolsUnfollow = undefined;
         happyAgent.node?.[Symbol.dispose]();
         happyAgent.node = undefined;
         happyAgent.connection?.dispose();
@@ -1890,6 +1899,10 @@ export function happyAgentDirectoryStoreCreate(
         // settings: a remote's are read and written through its own route, with
         // its own authority, and belong to whoever that daemon authenticates.
         happyAgent.attentionUnfollow = deps.attentionFollow?.(happyAgent.entry.id, {
+            client,
+            sync: happyAgent.connection.sync,
+        });
+        happyAgent.clientToolsUnfollow = deps.clientToolsFollow?.(happyAgent.entry.id, {
             client,
             sync: happyAgent.connection.sync,
         });

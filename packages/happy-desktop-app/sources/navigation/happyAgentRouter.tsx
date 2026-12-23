@@ -63,6 +63,7 @@ import type {
     HappyAgentSidebarCollapseStore,
     HappyAgentSidebarVisibilityStore,
     HappyAgentAttentionStore,
+    HappyAgentClientToolsAllowedStore,
     HappyAgentSessionId,
     HappyAgentSessionLocation,
     HappyAgentSettingsStore,
@@ -217,6 +218,8 @@ export interface HappyAgentRouterContext {
      * which offers none of those controls.
      */
     readonly attention?: HappyAgentAttentionStore;
+    /** What agents may always do in this app, for Settings. Absent in a host that offers them no tools. */
+    readonly clientToolsAllowed?: HappyAgentClientToolsAllowedStore;
     /** Whether this window's left side is folded away; shared by every connection. */
     readonly sidebarVisibility?: HappyAgentSidebarVisibilityStore;
     /**
@@ -1632,6 +1635,9 @@ function HappyAgentSettingsRoute() {
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
             {...(context.notifications ? { notifications: context.notifications } : {})}
+            {...(context.clientToolsAllowed
+                ? { clientToolsAllowed: context.clientToolsAllowed }
+                : {})}
             {...(context.attention ? { attention: context.attention } : {})}
             onCategorySelect={(section) => {
                 // Switching category takes the place of the one open, and of
@@ -1913,6 +1919,32 @@ export function happyAgentRouterSurfaceOpen(
             .catch(() => undefined);
 }
 
+/** What came of opening a Happy link. The reader is told nothing; an agent that asked is. */
+export type HappyAgentLinkOpened =
+    | { readonly kind: "opened" }
+    | {
+          readonly kind: "refused";
+          readonly reason:
+              | "unsupported"
+              | "otherServer"
+              | "notFound"
+              | "noAccess"
+              | "notReady"
+              | "superseded";
+      };
+export type HappyAgentLinkOpening =
+    | HappyAgentLinkOpened
+    /** Its agent is still being read; `settled` never rejects. */
+    | { readonly kind: "pending"; readonly settled: Promise<HappyAgentLinkOpened> };
+
+const LINK_OPENED: HappyAgentLinkOpened = { kind: "opened" };
+
+function linkRefused(
+    reason: Extract<HappyAgentLinkOpened, { kind: "refused" }>["reason"],
+): HappyAgentLinkOpened {
+    return { kind: "refused", reason };
+}
+
 /**
  * Opens a Happy link the reader followed in a page the window shows — an
  * artifact or an HTML preview — on the Happy Agent on screen, exactly as the
@@ -1931,27 +1963,33 @@ export function happyAgentRouterHappyLinkOpen(
     url: string,
     happyAgentId: string | undefined = router.options.context?.happyAgents?.get()
         .activeHappyAgentId,
-): void {
+): HappyAgentLinkOpening {
     agentReadToken += 1;
     const context = router.options.context;
     const directory = context?.happyAgents?.get();
     const target = directory?.happyAgents.find((entry) => entry.id === happyAgentId);
     const session = target?.session;
-    if (context === undefined || happyAgentId === undefined || session === undefined) return;
+    if (context === undefined || happyAgentId === undefined || session === undefined)
+        return linkRefused("notReady");
     const space = happyAgentSpaceLinkParse(url);
     if (space) {
+        if (session.spaces?.() === undefined) return linkRefused("unsupported");
         happyAgentRouterSpaceOpen(router, happyAgentId, space.spaceId, space.preview);
-        return;
+        return LINK_OPENED;
     }
     // A link to one message, a kind happy-agent-client doesn't read yet, opens
     // its conversation as a link to it does, at that message.
     const message = happyMessageLinkParse(url);
     if (message?.kind === "agent") {
-        happyAgentRouterHappyLinkOpen(router, `happy://agents/${message.agentId}`, happyAgentId);
+        const opening = happyAgentRouterHappyLinkOpen(
+            router,
+            `happy://agents/${message.agentId}`,
+            happyAgentId,
+        );
         void session.workspace
             .messageReveal(message.agentId as HappyAgentSessionId, message.messageId)
             .catch(() => undefined);
-        return;
+        return opening;
     }
     if (message?.kind === "channel") {
         void router.navigate({
@@ -1964,16 +2002,16 @@ export function happyAgentRouterHappyLinkOpen(
                 .messagingChannel?.(message.channelId as HappyMessagingChannelId)
                 ?.messageReveal(message.messageId as HappyMessagingMessageId)
                 .catch(() => undefined);
-        return;
+        return LINK_OPENED;
     }
     // A handbook page link is a kind happy-agent-client doesn't read yet. It
     // opens on the server it came from, where the page is the reader's to see
     // or a page that says it isn't here.
     const handbookItemId = happyAgentHandbookLinkParse(url);
     if (handbookItemId !== undefined) {
-        if (session.handbook?.() === undefined) return;
+        if (session.handbook?.() === undefined) return linkRefused("unsupported");
         void router.navigate(handbookTo(happyAgentId, handbookItemId));
-        return;
+        return LINK_OPENED;
     }
     // A provider add link and a computer's monitor are settings pages
     // happy-agent-client doesn't read yet.
@@ -1982,25 +2020,27 @@ export function happyAgentRouterHappyLinkOpen(
         unlistedPage === undefined
             ? parseHappyUrl(url)
             : { type: "settings" as const, page: unlistedPage, instanceId: undefined };
-    if (link === undefined) return;
-    if (link.instanceId !== undefined && link.instanceId !== target?.instanceId) return;
+    if (link === undefined) return linkRefused("unsupported");
+    if (link.instanceId !== undefined && link.instanceId !== target?.instanceId)
+        return linkRefused("otherServer");
     if (link.type === "file") {
         const file = happyAgentFileLinkParse(url);
-        if (file !== undefined) session.workspace.fileLinkOpen(file, fileTabKind(file.path));
-        return;
+        if (file === undefined) return linkRefused("unsupported");
+        session.workspace.fileLinkOpen(file, fileTabKind(file.path));
+        return LINK_OPENED;
     }
     if (link.type === "settings") {
         const section = happyAgentSettingsSectionOf(link.page);
-        if (section === undefined) return;
+        if (section === undefined) return linkRefused("unsupported");
         const computerId = happyAgentComputerMonitorLinkParse(link.page);
         if (computerId !== undefined) {
-            if (session.computerMonitor?.(computerId) === undefined) return;
+            if (session.computerMonitor?.(computerId) === undefined) return linkRefused("notFound");
             void router.navigate(settingsComputerMonitorTo(computerId));
-            return;
+            return LINK_OPENED;
         }
         void router.navigate({ params: { section }, to: "/settings/$section" });
         happyAgentSettingsPageOpen(session, link.page);
-        return;
+        return LINK_OPENED;
     }
     // A file in a vault opens on the Files page, in its vault, once its tree
     // has been read and its path names an item there.
@@ -2017,15 +2057,15 @@ export function happyAgentRouterHappyLinkOpen(
                     ?.vault(surfaceId as HappyAgentSurfaceId)
                     .pathOpen(path),
             );
-        return;
+        return LINK_OPENED;
     }
     // A Space and a message were read above by their own parsers.
-    if (link.type !== "reference") return;
+    if (link.type !== "reference") return linkRefused("unsupported");
     const reference = link.reference;
     const messagingSide = happyAgentRouterMessagingSide(router);
     switch (reference.kind) {
         case "artifact":
-            if (session.artifacts === undefined) return;
+            if (session.artifacts === undefined) return linkRefused("unsupported");
             // Beside the conversation on screen, a channel's among people too.
             // With none on screen the panel would open out of sight, so the
             // artifact opens in the viewer as a step of its own, and Back
@@ -2046,31 +2086,32 @@ export function happyAgentRouterHappyLinkOpen(
                     params: { artifactId: reference.id, happyAgentId },
                     to: "/artifacts/$happyAgentId/$artifactId",
                 });
-            return;
+            return LINK_OPENED;
         case "surface": {
             const catalog = session.surfaces?.catalog().get();
             if (catalog && messageReferenceSurfaceNames(catalog).has(reference.id)) {
                 happyAgentRouterSurfaceOpen(router, context, happyAgentId, reference.id);
-                return;
+                return LINK_OPENED;
             }
             // A channel or a direct message is shared as its surface; it opens
             // among people, where one the reader is not in says so.
             const messaging = session.messaging?.()?.get();
-            if (messaging !== undefined && messaging.status !== "unavailable")
-                void router.navigate({
-                    params: { channelId: reference.id, happyAgentId },
-                    to: "/messaging/$happyAgentId/$channelId",
-                });
-            return;
+            if (messaging === undefined || messaging.status === "unavailable")
+                return linkRefused("notFound");
+            void router.navigate({
+                params: { channelId: reference.id, happyAgentId },
+                to: "/messaging/$happyAgentId/$channelId",
+            });
+            return LINK_OPENED;
         }
         case "user":
             // A person opens on their profile, on a server whose members have one.
-            if (session.messaging?.() !== undefined)
-                void router.navigate({
-                    params: { happyAgentId, userId: reference.id },
-                    to: "/people/$happyAgentId/$userId",
-                });
-            return;
+            if (session.messaging?.() === undefined) return linkRefused("unsupported");
+            void router.navigate({
+                params: { happyAgentId, userId: reference.id },
+                to: "/people/$happyAgentId/$userId",
+            });
+            return LINK_OPENED;
         case "agent":
         case "workspace":
         case "project": {
@@ -2086,21 +2127,25 @@ export function happyAgentRouterHappyLinkOpen(
             if (entity === undefined) {
                 // An agent no listing holds, read by id, opens its conversation to
                 // read: a task the reader left, a subtask of one they are not in.
-                if (reference.kind !== "agent") return;
+                if (reference.kind !== "agent") return linkRefused("notFound");
                 const titles = session.workspace.agentTitles();
-                const open = (): boolean => {
+                const open = (): HappyAgentLinkOpened | undefined => {
                     const read = titles.get().get(reference.id);
-                    if (read === undefined) return false;
-                    if (read.type === "ready")
-                        void happyAgentRouterConversationOpen(router, happyAgentId, {
-                            groupId: read.workspaceId as HappyAgentGroupId,
-                            sessionId: reference.id as HappyAgentSessionId,
-                        });
-                    // There, and not the reader's: the conversation on screen says so.
-                    else if (read.type === "private") session.workspace.agentNoAccessShow();
-                    return true;
+                    if (read === undefined) return undefined;
+                    if (read.type === "missing") return linkRefused("notFound");
+                    if (read.type === "private") {
+                        // There, and not the reader's: the conversation on screen says so.
+                        session.workspace.agentNoAccessShow();
+                        return linkRefused("noAccess");
+                    }
+                    void happyAgentRouterConversationOpen(router, happyAgentId, {
+                        groupId: read.workspaceId as HappyAgentGroupId,
+                        sessionId: reference.id as HappyAgentSessionId,
+                    });
+                    return LINK_OPENED;
                 };
-                if (open()) return;
+                const known = open();
+                if (known) return known;
                 // Not read yet: it opens once it is, or not at all when the read
                 // fails, which the store does not say, so the wait is bounded.
                 // Anything opened meanwhile, by a link or any other way, wins.
@@ -2108,17 +2153,22 @@ export function happyAgentRouterHappyLinkOpen(
                 const from = router.state.location.href;
                 const superseded = (): boolean =>
                     token !== agentReadToken || router.state.location.href !== from;
-                const unsubscribe = titles.subscribe(() => {
-                    if (superseded()) stop();
-                    else if (open()) stop();
+                let settle: (opened: HappyAgentLinkOpened) => void = () => undefined;
+                const settled = new Promise<HappyAgentLinkOpened>((resolve) => {
+                    settle = resolve;
                 });
-                const timer = setTimeout(() => stop(), AGENT_READ_WAIT_MS);
-                const stop = (): void => {
+                const stop = (opened: HappyAgentLinkOpened): void => {
                     clearTimeout(timer);
                     unsubscribe();
+                    settle(opened);
                 };
+                const unsubscribe = titles.subscribe(() => {
+                    const opened = superseded() ? linkRefused("superseded") : open();
+                    if (opened) stop(opened);
+                });
+                const timer = setTimeout(() => stop(linkRefused("notFound")), AGENT_READ_WAIT_MS);
                 titles.request([reference.id]);
-                return;
+                return { kind: "pending", settled };
             }
             // A bot the reader hid is put back in the sidebar when it is opened.
             const bot = workspace.list.bots.find(
@@ -2141,11 +2191,11 @@ export function happyAgentRouterHappyLinkOpen(
                     groupId: entity.groupId,
                     sessionId: chatId as HappyAgentSessionId,
                 });
-            return;
+            return LINK_OPENED;
         }
         default:
             // Services open nowhere, in a message or here.
-            return;
+            return linkRefused("unsupported");
     }
 }
 
@@ -2210,6 +2260,14 @@ export function happyAgentRouterWebLinkOpen(router: HappyAgentRouter, url: strin
     directory?.happyAgents
         .find((entry) => entry.id === directory.activeHappyAgentId)
         ?.session?.workspace.panel.browserLinkAdd(url);
+}
+
+/** Whether a web link has a conversation on screen to open beside; without one it would open out of sight. */
+export function happyAgentRouterWebLinkBeside(router: HappyAgentRouter): boolean {
+    return (
+        happyAgentRouterMessagingSide(router) !== undefined ||
+        happyAgentRouterWorkspaceVisible(router)
+    );
 }
 
 /** Uses the router's explicit route identity, never a pathname convention. */

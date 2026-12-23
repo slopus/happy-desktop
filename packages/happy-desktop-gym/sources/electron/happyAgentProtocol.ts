@@ -250,9 +250,15 @@ export class GymHappyAgentClient {
                         continue;
                     }
                     // Live document and viewer frames come only to streams
-                    // subscribed to a document or watching who is present,
-                    // which an agent's stream never is.
-                    if (frame.kind === "document" || frame.kind === "viewers") continue;
+                    // subscribed to a document or watching who is present, and
+                    // client tool frames to one that registered tools, which an
+                    // agent's stream never is.
+                    if (
+                        frame.kind === "document" ||
+                        frame.kind === "viewers" ||
+                        frame.kind === "client_tool"
+                    )
+                        continue;
                     if (eventAgentId(frame.event) !== agentId) continue;
                     await onEvent({
                         cursor: frame.cursor,

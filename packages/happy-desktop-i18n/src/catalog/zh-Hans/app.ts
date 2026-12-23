@@ -1196,4 +1196,42 @@ export default translation<"zh-Hans", typeof en>()({
     channelAgent: {
         open: "打开我与 Happy 的对话",
     },
+    clientTools: {
+        tools: {
+            getCurrentView: "查看已打开的内容",
+            openLink: "在 Happy 中打开链接",
+            switchTab: "切换栏目",
+            createDraft: "添加到草稿",
+            openWindow: "打开窗口",
+            openWebPage: "打开网页",
+        },
+        prompt: {
+            viewTitle: "让智能体查看 Happy 中打开的内容？",
+            viewNote: "智能体只会知道屏幕上内容的名称，不会知道具体内容。",
+            linkTitle: "在 Happy 中打开此链接？",
+            link: "链接",
+            tabTitle: "切换到“{tab}”？",
+            draftNewTitle: "用这份草稿开始任务？",
+            draftTitle: "将此内容添加到草稿？",
+            draftNote: "文本会放入消息框，不会发送。",
+            text: "文本",
+            windowTitle: "在新窗口中打开？",
+            pageTitle: "打开此网页？",
+            address: "地址",
+            conversation: "对话",
+            server: "服务器",
+            unnamed: "未命名对话",
+            unattended: "此对话正在自行运行，并非由你发送的消息触发。",
+            allowOnce: "允许一次",
+            allowAlways: "始终允许",
+            dontAllow: "不允许",
+        },
+        settings: {
+            title: "始终允许",
+            description:
+                "此服务器上的智能体在处理你发送的消息时，无需询问即可在此应用中执行的操作。",
+            none: "没有始终允许的操作",
+            remove: "移除",
+        },
+    },
 });

@@ -5130,8 +5130,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // to a daemon that stopped. This attempt ends instead, and the
                         // connection's own backoff reopens it from the same cursor.
                         break;
-                    } else if (update.kind === "document" || update.kind === "viewers") {
-                        // A live document or viewers frame is for the stores
+                    } else if (
+                        update.kind === "document" ||
+                        update.kind === "viewers" ||
+                        update.kind === "client_tool"
+                    ) {
+                        // A live document, viewers or client tool frame is for the stores
                         // following it; it has no cursor and is never
                         // journaled, so nothing here moves.
                     } else {

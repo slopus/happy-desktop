@@ -63,6 +63,7 @@ import {
     appCloudOnboardingChatProps,
     appCloudServerCreateSteps,
     happyNetworkProbeBrowser,
+    AppClientToolPrompt,
 } from "happy-desktop-app";
 import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
@@ -132,6 +133,7 @@ import {
     happyCloudServerLinkParse,
     happyAgentOnboardingCovers,
     type HappyAgentOnboardingStore,
+    type HappyAgentClientToolsAllowedStore,
 } from "happy-desktop-state";
 import {
     CodeHighlightWorkers,
@@ -203,6 +205,7 @@ import {
     desktopCustomThemeMigrationPersistence,
 } from "./desktopAppearanceTheme";
 import { desktopAttentionPersistence } from "./desktopAttention";
+import { desktopClientToolsCreate } from "./desktopClientTools";
 import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
 import {
@@ -738,6 +741,8 @@ function HappyAgentBoundary(props: {
     sidebarCollapse: HappyAgentSidebarCollapseStore;
     sidebarVisibility: HappyAgentSidebarVisibilityStore;
     attention: HappyAgentAttentionStore;
+    /** What agents may always do in this window, for Settings. */
+    clientToolsAllowed: HappyAgentClientToolsAllowedStore;
     happyAgents: HappyAgentDirectoryStore;
     settings: HappyAgentSettingsStore;
     titleShimmer: TitleShimmerStore;
@@ -811,6 +816,7 @@ function HappyAgentBoundary(props: {
                 sidebarCollapse: props.sidebarCollapse,
                 sidebarVisibility: props.sidebarVisibility,
                 attention: props.attention,
+                clientToolsAllowed: props.clientToolsAllowed,
                 platform: props.platform,
                 happyAgents: props.happyAgents,
                 ...(props.chatWindow ? { chatWindow: props.chatWindow } : {}),
@@ -1112,6 +1118,8 @@ interface DesktopRendererProps {
     sidebarCollapse: HappyAgentSidebarCollapseStore;
     sidebarVisibility: HappyAgentSidebarVisibilityStore;
     attention: HappyAgentAttentionStore;
+    /** What agents may always do in this window, for Settings. */
+    clientToolsAllowed: HappyAgentClientToolsAllowedStore;
     platform: "desktop" | "web";
     happyAgentRouter: HappyAgentRouter;
     happyAgents: HappyAgentDirectoryStore;
@@ -1596,6 +1604,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                                             sidebarCollapse={ui.sidebarCollapse}
                                             sidebarVisibility={ui.sidebarVisibility}
                                             attention={props.attention}
+                                            clientToolsAllowed={props.clientToolsAllowed}
                                             platform={props.platform}
                                             router={ui.router}
                                             happyAgents={ui.directory}
@@ -1930,6 +1939,7 @@ function DesktopRuntimeContent(
             sidebarCollapse={props.sidebarCollapse}
             sidebarVisibility={props.sidebarVisibility}
             attention={props.attention}
+            clientToolsAllowed={props.clientToolsAllowed}
             platform={props.platform}
             router={props.happyAgentRouter}
             happyAgents={props.happyAgents}
@@ -2604,6 +2614,7 @@ if (cloudWebJoinOpened) {
                                     <HappyAgentBoundary
                                         appearance={chat.appearance}
                                         attention={chat.attention}
+                                        clientToolsAllowed={chat.clientTools.allowed}
                                         artifactPage={desktopArtifactPageRender}
                                         bridge={desktopBridge}
                                         browserContent={(props) => (
@@ -2635,6 +2646,10 @@ if (cloudWebJoinOpened) {
                                 </HappyAgentConnectionBoundary>
                             </DesktopWindowZoom>
                         </CodeHighlightWorkers>
+                        <AppClientToolPrompt
+                            happyAgents={chat.ui.directory}
+                            store={chat.clientTools.store}
+                        />
                     </DesktopAppearance>
                 </RenderErrorBoundary>,
             );
@@ -2853,6 +2868,12 @@ if (cloudWebJoinOpened) {
         // open palette is a question in progress, not a place to come back to.
         const commandPalette = commandPaletteStoreCreate();
         const connectionUis = new Map<string, DesktopConnectionUi>();
+        // Agents act in this window through it, one connection at a time.
+        const clientTools = desktopClientToolsCreate(
+            browserLocal ? {} : { externalOpen: (url) => desktopBridge.cloudAuthOpen(url) },
+        );
+        appDisposers.push(clientTools.dispose);
+        const clientToolsChatWindowOpen = desktopBridge.chatWindowOpen;
         // Every sign-in that comes back to the window becomes one centered
         // notice. A callback read before that notice's store exists, such as
         // the one that launched the app, waits here for it.
@@ -2972,6 +2993,18 @@ if (cloudWebJoinOpened) {
                     modelStop?.();
                 };
             },
+            // Read when a call comes: each connection's surface is made after it.
+            clientToolsFollow: (id, source) =>
+                clientTools.follow(id, source, {
+                    happyAgents: () => happyAgents,
+                    router: () => connectionUis.get(id)?.router,
+                    settings: {
+                        get: () => (connectionUis.get(id)?.settings ?? settings).get(),
+                    },
+                    ...(clientToolsChatWindowOpen
+                        ? { chatWindowOpen: (path) => clientToolsChatWindowOpen(path) }
+                        : {}),
+                }),
             conversationOpen: (happyAgentId, location) =>
                 happyAgentRouterConversationOpen(
                     connectionUis.get(happyAgentId)?.router ?? happyAgentRouter,
@@ -3025,6 +3058,7 @@ if (cloudWebJoinOpened) {
                             happyAgentRouterConnectionForget(happyAgentRouter, id);
                         },
                         attentionForget,
+                        (id) => clientTools.allowed.connectionForget(id),
                         (id) => appearanceTheme.connectionForget(id),
                         (id) => modelPreferences.get(id)?.erase(),
                     ],
@@ -3903,6 +3937,7 @@ if (cloudWebJoinOpened) {
                                         sidebarCollapse={sidebarCollapse}
                                         sidebarVisibility={sidebarVisibility}
                                         attention={attentionShown}
+                                        clientToolsAllowed={clientTools.allowed}
                                         messagingUnread={messagingUnread}
                                         // Only the Electron window hides its title bar; the browser
                                         // development server renders the same tree with web chrome.
@@ -3948,6 +3983,8 @@ if (cloudWebJoinOpened) {
                     {cloudInviteShown ? (
                         <DesktopCloudInvite appearance={appearance} store={cloudInviteShown} />
                     ) : null}
+                    {/* An agent waits on the answer, so nothing covers the question. */}
+                    <AppClientToolPrompt happyAgents={happyAgents} store={clientTools.store} />
                 </DesktopAppearance>
             </RenderErrorBoundary>,
         );
