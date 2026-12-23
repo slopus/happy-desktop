@@ -277,7 +277,7 @@
     overflow: hidden;
     border: 0;
     border-radius: 10px;
-    background: var(--happy-messaging-incoming-background);
+    background: var(--incoming-message-background);
     color: var(--text-secondary);
     font-family: var(--happy-font-ui);
     text-align: start;

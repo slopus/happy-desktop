@@ -32,7 +32,7 @@ export const SCREENS: readonly ScreenTarget[] = [
         scale: 2,
         root: ".desktop-window",
     },
-    ...["home", "chat", "appearance"].map((screen) => ({
+    ...["home", "chat", "channel", "appearance"].map((screen) => ({
         platform: "ios" as const,
         screen,
         width: 402,
@@ -40,7 +40,7 @@ export const SCREENS: readonly ScreenTarget[] = [
         scale: 3,
         root: ".ios",
     })),
-    ...["home", "conversation", "appearance"].map((screen) => ({
+    ...["home", "conversation", "channel", "appearance"].map((screen) => ({
         platform: "android" as const,
         screen,
         width: 411,

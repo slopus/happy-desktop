@@ -3,6 +3,8 @@ import type { CustomTheme, ThemeColorRole, ThemeMode } from "happy-desktop-state
 import { AvatarsAnimatedContext } from "./AvatarPlaceholder";
 import { ToolCallsGroupedContext } from "./AgentToolSection";
 import { useDevicePixelRatio } from "./devicePixelRatio";
+import { colorLegible, inkReadable } from "./colorLegible";
+import { themeTints } from "./themeTints";
 
 export type { ThemeMode };
 export type ScrollbarVisibility = "always" | "automatic";
@@ -60,7 +62,7 @@ export function ThemeScope(props: ThemeScopeProps) {
                         style={
                             {
                                 "--happy-device-pixel": `${devicePixel}px`,
-                                ...(colors ? themeColorsStyle(colors) : null),
+                                ...(colors ? themeColorsStyle(colors, palette === "light") : null),
                             } as CSSProperties
                         }
                     >
@@ -72,23 +74,72 @@ export function ThemeScope(props: ThemeScopeProps) {
     );
 }
 
-function themeColorsStyle(colors: CustomTheme["colors"]): CSSProperties {
+/** People's names and the read mark, as theme.css has them in light and dark. */
+const PERSON_NAMES = {
+    light: ["#b93a32", "#9c530f", "#7a4fc0", "#26763a", "#17748a", "#2768b3", "#b03c78"],
+    dark: ["#ff8a80", "#ffb067", "#b79cff", "#7bd88f", "#5fd4e3", "#7dbbff", "#ff8fcb"],
+} as const;
+const OWN_READ = "#8ff5c4";
+
+function themeColorsStyle(colors: CustomTheme["colors"], light: boolean): CSSProperties {
     const style: Record<string, string> = {};
-    for (const [role, value] of Object.entries(colors) as [ThemeColorRole, string][])
+    // Grounds and fills it leaves out are tinted from those it sets.
+    const tints = themeTints(colors, light);
+    for (const [role, value] of Object.entries({ ...tints, ...colors }) as [
+        ThemeColorRole,
+        string,
+    ][])
         style[`--${role}`] = value;
+    const ink = light ? "#000000" : "#ffffff";
     // The reader's own bubbles paint from the messaging colours, which are not
     // roles; a theme that recolours the person's bubbles recolours those too.
-    if (colors["user-message-background"])
-        style["--happy-messaging-own-background"] = colors["user-message-background"];
-    if (colors["user-message-text"])
-        style["--happy-messaging-own-text"] = colors["user-message-text"];
+    // Words it leaves out on such a bubble are black or white, whichever reads.
+    const own = colors["user-message-background"];
+    const ownText = colors["user-message-text"] ?? (own ? inkReadable(own) : undefined);
+    if (own) {
+        style["--happy-messaging-own-background"] = own;
+        style["--happy-messaging-own-read"] = colorLegible(OWN_READ, own, ownText ?? ink, 3);
+    }
+    if (ownText) style["--happy-messaging-own-text"] = ownText;
+    // The bubbles and wallpaper among people, where a theme leaves their roles
+    // out: the surfaces it does set, as iOS and Android fall back.
+    const incoming =
+        colors["incoming-message-background"] ??
+        (light ? undefined : colors["surface-highest"]) ??
+        colors.surface ??
+        tints.surface;
+    const agent = colors["agent-message-background"] ?? incoming;
+    const floor = colors["groupped-background"] ?? tints["groupped-background"];
+    const channel = colors["channel-background"] ?? floor;
+    if (agent) style["--agent-message-background"] = agent;
+    if (incoming) {
+        style["--incoming-message-background"] = incoming;
+        PERSON_NAMES[light ? "light" : "dark"].forEach((name, index) => {
+            style[`--happy-person-name-${index}`] = colorLegible(
+                name,
+                incoming,
+                colors.text ?? ink,
+                4.5,
+            );
+        });
+    }
+    if (channel) {
+        style["--channel-background"] = channel;
+        style["--happy-messaging-wallpaper-ink"] =
+            `color-mix(in srgb, var(--text) ${light ? 8 : 9}%, var(--channel-background))`;
+    }
+    // Cards are not a role: on a dark base they are a fixed grey a step above
+    // the panel, which a tinted panel needs in its own hue. In light they are
+    // the panel itself.
+    if (floor && !light)
+        style["--gen-ui-card"] = "color-mix(in srgb, var(--text) 4%, var(--surface))";
     // The window as cards (shell-cards.css) paints the sidebar's ground and the
     // side pane from shell colours, which are not roles either: the floor is
     // the ground, and the side pane a shade back from the panel towards it.
-    if (colors["groupped-background"])
-        style["--happy-shell-ground"] = colors["groupped-background"];
-    if (colors.surface || colors["groupped-background"])
+    if (floor) {
+        style["--happy-shell-ground"] = floor;
         style["--happy-shell-card-side"] =
             "color-mix(in srgb, var(--surface) 85%, var(--happy-shell-ground))";
+    }
     return style;
 }

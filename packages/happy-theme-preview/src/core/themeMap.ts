@@ -1,3 +1,5 @@
+import { colorLegible, inkReadable } from "happy-desktop-ui/src/colorLegible";
+import { themeTints } from "happy-desktop-ui/src/themeTints";
 import { roleDefault, THEME_ROLE_NAMES } from "./roles";
 import { THEME_COLOR } from "./themeValidate";
 import type { Theme } from "./themeValidate";
@@ -173,11 +175,15 @@ export const MOCKUP_ELEMENTS = {
         android: "HappyColors.button.primaryTint",
     },
     settingsGround: {
-        role: "groupped-background",
-        ios: "Palette.settingsGround",
-        android: "HappyColors.grouped.background",
+        role: "surface",
+        ios: "Palette.surface",
+        android: "HappyColors.surface",
     },
-    settingsCard: { role: "surface", ios: "Palette.settingsCard", android: "HappyColors.surface" },
+    settingsCard: {
+        role: "surface-high",
+        ios: "Palette.groupedCard",
+        android: "HappyColors.surfaceHigh",
+    },
     settingsText: { role: "text", ios: "Palette.settingsText", android: "HappyColors.text" },
     settingsSecondary: {
         role: "text-secondary",
@@ -186,7 +192,7 @@ export const MOCKUP_ELEMENTS = {
     },
     settingsSeparator: {
         role: "divider",
-        ios: "Palette.settingsSeparator",
+        ios: "Palette.groupedSeparator",
         android: "HappyColors.divider",
     },
     destructive: {
@@ -272,6 +278,81 @@ export const MOCKUP_ELEMENTS = {
     },
 } as const satisfies Record<string, { role: string; ios: string | null; android: string | null }>;
 
+/**
+ * The person's own bubble on a phone: the theme's `user-message-*` pair when it sets
+ * one, else the apps' blue; black or white words, whichever reads, on a bubble set
+ * without them. Its time and ticks are the words' ink at three quarters.
+ */
+export function ownBubbleColors(theme: Theme): { fill: string; text: string; meta: string } {
+    const own = theme.colors["user-message-background"];
+    const text = theme.colors["user-message-text"] ?? (own ? inkReadable(own) : "#ffffff");
+    return {
+        fill: own ?? "#006ee6",
+        text,
+        meta: `color-mix(in srgb, ${text} 75%, transparent)`,
+    };
+}
+
+/**
+ * The phones' compose button: `fab-*` when the theme sets them, else `button` and its
+ * icon, the app's own. An icon left out on a set button is black or white, whichever reads.
+ */
+export function composeColors(
+    theme: Theme,
+    button: { fill: string; icon: string },
+): { fill: string; icon: string } {
+    const fill = theme.colors["fab-background"];
+    return {
+        fill: fill ?? button.fill,
+        icon: theme.colors["fab-icon"] ?? (fill ? inkReadable(fill) : button.icon),
+    };
+}
+
+/** People's names in their bubbles, the same seven in every app, and the iPhone's for an agent. */
+const PERSON_NAMES = {
+    light: ["#b93a32", "#9c530f", "#7a4fc0", "#26763a", "#17748a", "#2768b3", "#b03c78"],
+    dark: ["#ff8a80", "#ffb067", "#b79cff", "#7bd88f", "#5fd4e3", "#7dbbff", "#ff8fcb"],
+} as const;
+const AGENT_NAME = { light: "#7c3aed", dark: "#b794f6" } as const;
+
+/**
+ * A channel among people, where every message is a bubble on a wallpaper, as each app
+ * paints it: its three roles, or the ones they follow when a theme leaves them out
+ * (happy-cluster's `docs/themes/README.md`), with the names' fixed hues moved towards
+ * the bubble's words only as far as they need to read on it.
+ */
+export function channelColors(theme: Theme) {
+    const { base, colors } = theme;
+    const dark = base === "dark";
+    const role = (name: string) => colors[name] ?? roleDefault(name, base) ?? "#ff00ff";
+    const ground =
+        colors["channel-background"] ??
+        themeRole(theme, "groupped-background") ??
+        role("channel-background");
+    const people =
+        colors["incoming-message-background"] ??
+        (dark ? colors["surface-highest"] : undefined) ??
+        themeRole(theme, "surface");
+    const bubble = people ?? role("incoming-message-background");
+    const agentBubble =
+        colors["agent-message-background"] ?? people ?? role("agent-message-background");
+    return {
+        ground,
+        doodle: `color-mix(in srgb, ${role("text")} ${dark ? 9 : 8}%, ${ground})`,
+        bubble,
+        agentBubble,
+        text: role("text"),
+        agentText: role("agent-message-text"),
+        meta: role("text-secondary"),
+        agentName: colorLegible(AGENT_NAME[base], agentBubble, role("agent-message-text"), 4.5),
+        personNames: PERSON_NAMES[base].map((name) =>
+            colorLegible(name, bubble, role("text"), 4.5),
+        ),
+        pill: `color-mix(in srgb, ${bubble} 80%, transparent)`,
+        depth: dark ? "0 1px 0 rgb(0 0 0 / 0.35)" : "0 1px 1px rgb(0 0 0 / 0.08)",
+    } as const;
+}
+
 export type MockupElement = keyof typeof MOCKUP_ELEMENTS;
 
 export type MockupColor = {
@@ -284,6 +365,15 @@ export type MockupColor = {
     readonly token?: string;
 };
 
+/** What a theme gives a role: its own colour, or the tint every app takes from its grounds. */
+export function themeRole({ base, colors }: Theme, role: string): string | undefined {
+    const tints: Readonly<Record<string, string | undefined>> = themeTints(
+        colors,
+        base === "light",
+    );
+    return colors[role] ?? tints[role];
+}
+
 /**
  * One element's colour as the app paints it: the theme's colour for the role
  * the app's token comes from, when the theme names it; else the token's own
@@ -295,7 +385,7 @@ export function mockupColor(element: MockupElement, theme: Theme, map: ThemeMap)
     const token = name === null ? undefined : map.tokens[name];
     const role = token?.role ?? spec.role;
     const tokenName = token ? (name ?? undefined) : undefined;
-    const themed = theme.colors[role];
+    const themed = themeRole(theme, role);
     if (themed) return { color: themed, role, via: "theme", token: tokenName };
     const own = token?.[theme.base];
     if (own) return { color: own, role, via: "token", token: tokenName };

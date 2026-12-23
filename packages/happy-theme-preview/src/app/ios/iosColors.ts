@@ -1,4 +1,4 @@
-import type { ThemeMap } from "../../core/themeMap";
+import { composeColors, ownBubbleColors, themeRole, type ThemeMap } from "../../core/themeMap";
 import type { Theme } from "../../core/themeValidate";
 
 /**
@@ -7,7 +7,7 @@ import type { Theme } from "../../core/themeValidate";
  * with a role is read from the role → token map (`theme-map.ios.json`), so it
  * follows the theme exactly as `UIColor(token)` does: the theme's colour for
  * that role when set, else the token's own light or dark value. The rest are
- * colours the app keeps fixed (its own blue bubble, iOS's system colours and
+ * colours the app keeps fixed (iOS's system colours and
  * controls), with the values their declaration or UIKit states.
  */
 const MAPPED = [
@@ -15,9 +15,6 @@ const MAPPED = [
     "Palette.groupedCard",
     "Palette.groupedSeparator",
     "Palette.settingsSecondary",
-    "Palette.settingsGround",
-    "Palette.settingsCard",
-    "Palette.settingsSeparator",
     "Palette.settingsText",
     "Palette.rowText",
     "Palette.rowTextActive",
@@ -33,22 +30,11 @@ const MAPPED = [
     "Palette.syntaxComment",
     "Palette.syntaxDefault",
     "Palette.syntaxBracket1",
-    // Home dock's compose: the round primary button and its glyph.
-    "Palette.roundButtonFill",
-    "Palette.roundButtonText",
 ] as const;
 
 const FIXED = {
-    // MessagingTokens.swift: the person's own bubble stays the app's blue.
-    "Palette.ownBubble": ["#006ee6", "#006ee6"],
-    "Palette.ownBubbleText": ["#ffffff", "#ffffff"],
-    "Palette.ownBubbleMeta": ["#ffffffbf", "#ffffffbf"],
     // MessagingTokens.swift `bubbleDepth`.
     "Palette.bubbleDepth": ["#00000014", "#00000059"],
-    // ComposerTokens.swift.
-    "Palette.composerFrostedOverlay": ["#f2f2f5f0", "#232428f0"],
-    "Palette.composerRim": ["#00000014", "#ffffff17"],
-    "UIKit.composerControl": ["#ffffff", "#36373c"],
     // SettingsTokens.swift: the tiles under a row's white glyph.
     "Palette.settingsTileOrange": ["#ff9500", "#ff9500"],
     "Palette.settingsTileIndigo": ["#5856d6", "#5856d6"],
@@ -66,22 +52,48 @@ const FIXED = {
     "UIKit.dockGlyph": ["#000000", "#ffffff"],
 } as const satisfies Record<string, readonly [light: string, dark: string]>;
 
-export type IosToken = (typeof MAPPED)[number] | keyof typeof FIXED;
+/** MessagingTokens.swift: the person's own bubble (`ownBubbleColors`). */
+const OWN_BUBBLE = {
+    "Palette.ownBubble": "fill",
+    "Palette.ownBubbleText": "text",
+    "Palette.ownBubbleMeta": "meta",
+} as const;
+
+/** DesignTokens.swift: home's compose (`composeColors`), the primary button's colours by default. */
+const COMPOSE = { "Palette.composeFill": "fill", "Palette.composeInk": "icon" } as const;
+
+export type IosToken =
+    | (typeof MAPPED)[number]
+    | keyof typeof FIXED
+    | keyof typeof OWN_BUBBLE
+    | keyof typeof COMPOSE;
 export const IOS_TOKENS: readonly IosToken[] = [
     ...MAPPED,
     ...(Object.keys(FIXED) as (keyof typeof FIXED)[]),
+    ...(Object.keys(OWN_BUBBLE) as (keyof typeof OWN_BUBBLE)[]),
+    ...(Object.keys(COMPOSE) as (keyof typeof COMPOSE)[]),
 ];
 
 /** A token's colour under `theme`, as the iOS app resolves it. */
 export function iosColors(theme: Theme, map: ThemeMap): (token: IosToken) => string {
+    const own = ownBubbleColors(theme);
+    const mappedColor = (token: string) => {
+        const mapped = map.tokens[token];
+        const color = mapped && (themeRole(theme, mapped.role) ?? mapped[theme.base]);
+        if (!color) throw new Error(`iOS replica: ${token} is not in ${map.source}`);
+        return color;
+    };
+    const compose = composeColors(theme, {
+        fill: mappedColor("Palette.primaryButton"),
+        icon: mappedColor("Palette.primaryButtonInk"),
+    });
     return (token) => {
+        if (token in COMPOSE) return compose[COMPOSE[token as keyof typeof COMPOSE]];
+        if (token in OWN_BUBBLE) return own[OWN_BUBBLE[token as keyof typeof OWN_BUBBLE]];
         if (token in FIXED) {
             const [light, dark] = FIXED[token as keyof typeof FIXED];
             return theme.base === "light" ? light : dark;
         }
-        const mapped = map.tokens[token];
-        const color = mapped && (theme.colors[mapped.role] ?? mapped[theme.base]);
-        if (!color) throw new Error(`iOS replica: ${token} is not in ${map.source}`);
-        return color;
+        return mappedColor(token);
     };
 }

@@ -3,6 +3,7 @@ import gruvbox from "../../../references/themes/gruvbox-dark.json";
 import { themeBuiltIn } from "../../core/palette";
 import type { ThemeMap } from "../../core/themeMap";
 import type { Theme } from "../../core/themeValidate";
+import { ChannelThread } from "../ChannelThread";
 import { androidFixed, androidPalette } from "./androidPalette";
 import avatar011 from "./avatars/avatar-placeholder-011.webp";
 import avatar048 from "./avatars/avatar-placeholder-048.webp";
@@ -24,8 +25,13 @@ import avatar200 from "./avatars/avatar-placeholder-200.webp";
  * `components/Switch.kt`), with the fixture `ThemePreviewShots.kt` renders.
  * One unit is one dp. Colours come from the theme through the app's map.
  */
-export type AndroidScreen = "home" | "conversation" | "appearance";
-export const ANDROID_SCREENS: readonly AndroidScreen[] = ["home", "conversation", "appearance"];
+export type AndroidScreen = "home" | "conversation" | "channel" | "appearance";
+export const ANDROID_SCREENS: readonly AndroidScreen[] = [
+    "home",
+    "conversation",
+    "channel",
+    "appearance",
+];
 
 export function AndroidScreenView(props: {
     screen: AndroidScreen;
@@ -34,7 +40,7 @@ export function AndroidScreenView(props: {
     map: ThemeMap;
 }) {
     const palette = androidPalette(props.theme, props.map);
-    const fixed = androidFixed(props.theme.base === "dark");
+    const fixed = androidFixed(props.theme, props.map);
     const style: Record<string, string> = { colorScheme: props.theme.base };
     for (const [name, color] of Object.entries({ ...palette, ...fixed }))
         style[`--a-${name}`] = color;
@@ -42,6 +48,7 @@ export function AndroidScreenView(props: {
         <div className="a-screen" data-android-screen={props.screen} style={style as CSSProperties}>
             {props.screen === "home" ? <Home /> : null}
             {props.screen === "conversation" ? <Conversation /> : null}
+            {props.screen === "channel" ? <Channel theme={props.theme} /> : null}
             {props.screen === "appearance" ? (
                 <Appearance theme={props.theme} choice={props.choice} map={props.map} />
             ) : null}
@@ -349,12 +356,12 @@ function Home() {
                     })}
                 </div>
             ))}
-            {/* Compose: Material's FAB, 56 and 16 round on the highest surface, 16 from the corner. */}
+            {/* Compose: Material's FAB, 56 and 16 round in the theme's `fab-*` or on the highest surface, 16 from the corner. */}
             <Box
                 audit={{ kind: "control", label: "compose button" }}
                 h={56}
                 style={{
-                    background: "var(--a-surfaceHighest)",
+                    background: "var(--a-composeFill)",
                     borderRadius: 16,
                     boxShadow: "0 3px 5px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.1)",
                 }}
@@ -362,7 +369,13 @@ function Home() {
                 x={339}
                 y={819}
             />
-            <Glyph code={ION.createOutline} color="var(--a-text)" size={24} x={355} y={835} />
+            <Glyph
+                code={ION.createOutline}
+                color="var(--a-composeIcon)"
+                size={24}
+                x={355}
+                y={835}
+            />
         </div>
     );
 }
@@ -402,10 +415,17 @@ function Conversation() {
                 x={131.33}
                 y={507.67}
             />
-            <Words color="#ffffff" line={24} size={16} width={250} x={142.33} y={513.33}>
+            <Words
+                color="var(--a-ownBubbleText)"
+                line={24}
+                size={16}
+                width={250}
+                x={142.33}
+                y={513.33}
+            >
                 Make me a theme and put it on my phone.
             </Words>
-            <Words color="rgb(255 255 255 / 0.75)" line={14} size={11} tabular x={330.67} y={544}>
+            <Words color="var(--a-ownBubbleMeta)" line={14} size={11} tabular x={330.67} y={544}>
                 3:04 AM
             </Words>
             <svg
@@ -418,7 +438,7 @@ function Conversation() {
             >
                 <g
                     fill="none"
-                    stroke="rgb(255 255 255 / 0.75)"
+                    stroke="var(--a-ownBubbleMeta)"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeWidth={0.99}
@@ -492,6 +512,34 @@ function Conversation() {
                 −1
             </Words>
 
+            <ChatComposer />
+        </div>
+    );
+}
+
+/** A channel among people, with no reference capture: `ChannelThread` under the app's bar. */
+function Channel(props: { theme: Theme }) {
+    return (
+        <div className="a-ground" data-audit="floor" style={{ background: "var(--a-surface)" }}>
+            <ChannelThread
+                style={{ fontFamily: '"android Roboto"', paddingBottom: 64 }}
+                theme={props.theme}
+            />
+            <MaterialSymbol color="var(--a-text)" path={SYMBOL.arrowBack} size={24} x={16} y={20} />
+            <Words color="var(--a-text)" line={28} size={22} x={56} y={10}>
+                Design
+            </Words>
+            <Words color="var(--a-textSecondary)" line={16} size={12} tracking={0.4} x={56} y={38}>
+                3 people and Happy
+            </Words>
+            <ChatComposer />
+        </div>
+    );
+}
+
+function ChatComposer() {
+    return (
+        <>
             {/* The composer: a 48 glass pill 12 in, "+", the placeholder, and Send waiting (text-secondary at 45%). */}
             <Box
                 audit={{ kind: "control", label: "message field" }}
@@ -529,7 +577,7 @@ function Conversation() {
                 x={365}
                 y={849}
             />
-        </div>
+        </>
     );
 }
 
@@ -562,16 +610,15 @@ function savedThemes(theme: Theme, choice: string, map: ThemeMap): Swatch[] {
     ];
 }
 
-/** `ItemGroup`: 16 in (4 + 12), 14 round, the surface with a hairline of the divider. */
+/** `ItemGroup`: 16 in (4 + 12), 26 round (`HomeCardSpec`), the raised surface home's cards use. */
 function Card(props: { y: number; h: number }) {
     return (
         <Box
             audit={{ kind: "panel", label: "settings card" }}
             h={props.h}
             style={{
-                background: "var(--a-surface)",
-                borderRadius: 14,
-                boxShadow: "inset 0 0 0 1px var(--a-divider)",
+                background: "var(--a-surfaceHigh)",
+                borderRadius: 26,
             }}
             w={379}
             x={16}
@@ -617,21 +664,16 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
     const saved = savedThemes(props.theme, props.choice, props.map);
     const custom = props.choice.startsWith("custom:");
     const checked = custom ? 3 : props.theme.base === "dark" ? 2 : 1;
-    const rowTop = (index: number) =>
-        104 + 1 / 3 + (index < 3 ? index * 56 : 168 + (index - 3) * 64);
+    const rowTop = (index: number) => 104 + (index < 3 ? index * 56 : 168 + (index - 3) * 64);
     const footer = "var(--a-groupedSectionTitle)";
     return (
-        <div
-            className="a-ground"
-            data-audit="floor"
-            style={{ background: "var(--a-groupedBackground)" }}
-        >
+        <div className="a-ground" data-audit="floor" style={{ background: "var(--a-surface)" }}>
             <Glyph code={ION.arrowBack} color="var(--a-text)" size={24} x={16} y={20} />
             <Words color="var(--a-text)" line={28} size={22} x={56} y={18}>
                 Appearance
             </Words>
 
-            <Card h={360.67} y={104} />
+            <Card h={360} y={104} />
             {["Adaptive", "Light", "Dark"].map((title, index) => (
                 <Words
                     color="var(--a-text)"
@@ -639,7 +681,7 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                     line={24}
                     size={16}
                     tracking={0.15}
-                    x={32.33}
+                    x={32}
                     y={rowTop(index) + 16}
                 >
                     {title}
@@ -658,7 +700,7 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                                 boxShadow: "inset 0 0 0 0.5px var(--a-divider)",
                             }}
                             w={28}
-                            x={34.33}
+                            x={34}
                             y={top + 18}
                         />
                         <Box
@@ -666,7 +708,7 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                             h={16}
                             style={{ background: swatch.surface, borderRadius: 8 }}
                             w={16}
-                            x={40.33}
+                            x={40}
                             y={top + 24}
                         />
                         <Box
@@ -674,7 +716,7 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                             h={8}
                             style={{ background: swatch.accent, borderRadius: 4 }}
                             w={8}
-                            x={44.33}
+                            x={44}
                             y={top + 28}
                         />
                         <Words
@@ -682,7 +724,7 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                             line={24}
                             size={16}
                             tracking={0.15}
-                            x={76.33}
+                            x={76}
                             y={top + 20}
                         >
                             {swatch.name}
@@ -698,43 +740,43 @@ function Appearance(props: { theme: Theme; choice: string; map: ThemeMap }) {
                 y={rowTop(checked) + (checked < 3 ? 17 : 21)}
             />
 
-            <Card h={80.67} y={480.67} />
-            <Words color="var(--a-text)" line={24} size={16} tracking={0.15} x={32.33} y={509}>
+            <Card h={80} y={480} />
+            <Words color="var(--a-text)" line={24} size={16} tracking={0.15} x={32} y={508}>
                 Only on this device
             </Words>
-            <Switch on={false} x={330.67} y={497} />
+            <Switch on={false} x={331} y={496} />
 
-            <Card h={80.67} y={577.33} />
+            <Card h={80} y={576} />
             <Box
                 h={30}
                 style={{ background: "var(--a-tileOrange)", borderRadius: 8 }}
                 w={30}
-                x={33.33}
-                y={602.67}
+                x={33}
+                y={601}
             />
-            <Glyph code={ION.folderOutline} color="#ffffff" size={20} x={38.33} y={607.67} />
-            <Words color="var(--a-text)" line={24} size={16} tracking={0.15} x={76.33} y={605.67}>
+            <Glyph code={ION.folderOutline} color="#ffffff" size={20} x={38} y={606} />
+            <Words color="var(--a-text)" line={24} size={16} tracking={0.15} x={76} y={604}>
                 Hide projects
             </Words>
-            <Switch on={false} x={330.67} y={593.67} />
-            <Words color={footer} line={20} size={14} width={355} x={28} y={666}>
+            <Switch on={false} x={331} y={592} />
+            <Words color={footer} line={20} size={14} width={355} x={28} y={664}>
                 Home leaves your projects out, here and in Happy Desktop.
             </Words>
 
-            <Card h={80.67} y={738} />
+            <Card h={80} y={736} />
             <Box
                 h={30}
                 style={{ background: "var(--a-tilePurple)", borderRadius: 8 }}
                 w={30}
-                x={33.33}
-                y={763.33}
+                x={33}
+                y={761}
             />
-            <Glyph code={ION.layersOutline} color="#ffffff" size={20} x={38.33} y={768.33} />
-            <Words color="var(--a-text)" line={24} size={16} tracking={0.15} x={76.33} y={766.33}>
+            <Glyph code={ION.layersOutline} color="#ffffff" size={20} x={38} y={766} />
+            <Words color="var(--a-text)" line={24} size={16} tracking={0.15} x={76} y={764}>
                 Group tool calls
             </Words>
-            <Switch on x={330.67} y={754.33} />
-            <Words color={footer} line={20} size={14} width={355} x={28} y={826.67}>
+            <Switch on x={331} y={752} />
+            <Words color={footer} line={20} size={14} width={355} x={28} y={824}>
                 A run of tool calls shows as one line: the call under way while it runs, then what
                 it did and how long it took.
             </Words>

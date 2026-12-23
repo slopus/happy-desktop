@@ -91,6 +91,22 @@ body {
     overflow: hidden;
 }
 
+/* The conversation, and a channel beside it. */
+.desktop-split {
+    display: flex;
+    height: 100%;
+    min-width: 0;
+}
+
+.desktop-split > .desktop-conversation {
+    flex: 1;
+}
+
+.desktop-split > .desktop-channel {
+    border-left: 1px solid var(--divider);
+    flex: 0 0 400px;
+}
+
 .desktop-conversation {
     background: var(--surface);
     display: flex;

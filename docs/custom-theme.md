@@ -92,12 +92,23 @@ as `theme-map.desktop.json` beside it lists. The ones that shape the overall loo
 | `divider`                                          | Hairlines between areas                              |
 | `input-background`                                 | The composer and inputs                              |
 | `user-message-background`                          | The person's own chat bubbles                        |
+| `incoming-message-background`                      | Other people's bubbles in channels and DMs           |
+| `agent-message-background`                         | An agent's bubbles in channels and DMs               |
+| `channel-background`                               | The wallpaper behind channels and DMs                |
 | `text`, `agent-message-text`, `user-message-text`  | Main text                                            |
 | `text-secondary`, `groupped-section-title`         | Quieter text and section headings                    |
 | `text-link`                                        | The accent: links, active states                     |
 | `button-primary-background`, `button-primary-tint` | The main action button and its label                 |
 | `composer-send-background`, `composer-send-icon`   | The round send button in the composer and its arrow  |
 | `terminal-background`, `diff-context-bg`           | Terminal and diff backgrounds                        |
+
+A theme that leaves out the bubbles' and wallpaper's roles still looks right:
+people's bubbles take `surface` (on a dark base `surface-highest`, then
+`surface`), an agent's take people's, and the wallpaper takes
+`groupped-background`. Surfaces, fields, dividers and rows left out are tinted from the `surface` and `groupped-background` the theme sets (`themeTints.ts`). A theme that sets `user-message-background` without
+`user-message-text` gets black or white words, whichever reads better on it. The
+wallpaper's doodles are its ground mixed with `text`, and names keep their hues,
+moved towards `text` only as far as they need to read (`ThemeScope.tsx`).
 
 Surfaces should keep a visible step between them. On a dark base, raised areas
 (`surface`, `input-background`) should be a little lighter than

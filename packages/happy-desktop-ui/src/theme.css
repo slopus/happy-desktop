@@ -288,12 +288,9 @@
     /* An own message's ticks once someone else read it: the one ink on the own
        bubble that is not its text, bright enough to tell from the quiet ticks. */
     --happy-messaging-own-read: #8ff5c4;
-    /* The wallpaper a transcript among people lies on, where every message is a
-       bubble: its ground, the ink of the doodles tiled over it, and the fill of
-   someone else's bubble on it. The same on the phones. */
-    --happy-messaging-background: #eef0f3;
+    /* The ink of the doodles tiled over `--channel-background`, the wallpaper a
+       transcript among people lies on. The same on the phones. */
     --happy-messaging-wallpaper-ink: #dce0e8;
-    --happy-messaging-incoming-background: #ffffff;
     --happy-messaging-bubble-shadow: 0 1px 1px rgb(0 0 0 / 0.08);
     --happy-messaging-separator-background: rgb(255 255 255 / 0.8);
     --happy-messaging-unread-text: #006ee6;
@@ -394,6 +391,9 @@
     --user-message-text: #000000;
     --agent-message-text: #000000;
     --agent-event-text: #666666;
+    --incoming-message-background: #ffffff;
+    --agent-message-background: #ffffff;
+    --channel-background: #eef0f3;
     --syntax-keyword: #1d4ed8;
     --syntax-string: #059669;
     --syntax-comment: #6b7280;
@@ -716,6 +716,9 @@
         --user-message-text: #ffffff;
         --agent-message-text: #ffffff;
         --agent-event-text: #8e8e93;
+        --incoming-message-background: #2c2c2e;
+        --agent-message-background: #2c2c2e;
+        --channel-background: #181818;
         --syntax-keyword: #569cd6;
         --syntax-string: #ce9178;
         --syntax-comment: #6a9955;
@@ -816,12 +819,9 @@
         /* An own message's ticks once someone else read it: the one ink on the own
        bubble that is not its text, bright enough to tell from the quiet ticks. */
         --happy-messaging-own-read: #8ff5c4;
-        /* The wallpaper a transcript among people lies on, where every message is a
-           bubble: its ground, the ink of the doodles tiled over it, and the fill of
-   someone else's bubble on it. The same on the phones. */
-        --happy-messaging-background: #181818;
+        /* The ink of the doodles tiled over `--channel-background`, the wallpaper a
+           transcript among people lies on. The same on the phones. */
         --happy-messaging-wallpaper-ink: #272727;
-        --happy-messaging-incoming-background: #2c2c2e;
         --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
         --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
         --happy-messaging-unread-text: #6cb4ff;
@@ -994,6 +994,9 @@
     --user-message-text: #ffffff;
     --agent-message-text: #ffffff;
     --agent-event-text: #8e8e93;
+    --incoming-message-background: #2c2c2e;
+    --agent-message-background: #2c2c2e;
+    --channel-background: #181818;
     --syntax-keyword: #569cd6;
     --syntax-string: #ce9178;
     --syntax-comment: #6a9955;
@@ -1086,12 +1089,9 @@
     /* An own message's ticks once someone else read it: the one ink on the own
        bubble that is not its text, bright enough to tell from the quiet ticks. */
     --happy-messaging-own-read: #8ff5c4;
-    /* The wallpaper a transcript among people lies on, where every message is a
-       bubble: its ground, the ink of the doodles tiled over it, and the fill of
-   someone else's bubble on it. The same on the phones. */
-    --happy-messaging-background: #181818;
+    /* The ink of the doodles tiled over `--channel-background`, the wallpaper a
+       transcript among people lies on. The same on the phones. */
     --happy-messaging-wallpaper-ink: #272727;
-    --happy-messaging-incoming-background: #2c2c2e;
     --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
     --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
     --happy-messaging-unread-text: #6cb4ff;
@@ -1149,9 +1149,7 @@
     --composer-send-background: #ececec;
     --composer-send-icon: #0b0b0b;
     --input-background: #1a1a1a;
-    --happy-messaging-background: #0a0a0a;
     --happy-messaging-wallpaper-ink: #161616;
-    --happy-messaging-incoming-background: #1c1c1c;
     --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
     --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
     --happy-messaging-unread-text: #6cb4ff;
@@ -1170,6 +1168,9 @@
     --user-message-text: #ececec;
     --agent-message-text: #ececec;
     --agent-event-text: #8f8f8f;
+    --incoming-message-background: #1c1c1c;
+    --agent-message-background: #1c1c1c;
+    --channel-background: #0a0a0a;
     --git-branch-text: #8f8f8f;
     --git-file-count-text: #8f8f8f;
     --file-path-text: #6e6e6e;

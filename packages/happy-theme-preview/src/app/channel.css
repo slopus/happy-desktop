@@ -1,0 +1,116 @@
+/* A channel on a phone (ChannelThread.tsx): bubbles 16 round, 11 in, 16/24. */
+.channel {
+    background: var(--c-ground);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    inset: 0;
+    isolation: isolate;
+    justify-content: flex-end;
+    padding: 0 8px;
+    position: absolute;
+}
+
+.channel::before {
+    background: var(--c-doodle);
+    content: "";
+    inset: 0;
+    -webkit-mask: url("../../../happy-desktop-ui/src/assets/messaging/wallpaper-tile.svg") 0 0 /
+        320px 320px repeat;
+    mask: url("../../../happy-desktop-ui/src/assets/messaging/wallpaper-tile.svg") 0 0 / 320px 320px
+        repeat;
+    position: absolute;
+    z-index: -1;
+}
+
+.channel__day {
+    align-self: center;
+    background: var(--c-pill);
+    border-radius: 12px;
+    color: var(--c-text);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    margin-bottom: 4px;
+    padding: 3px 10px;
+}
+
+.channel__row {
+    align-items: flex-end;
+    display: flex;
+    gap: 8px;
+}
+
+.channel__row[data-run] {
+    margin-bottom: -6px;
+}
+
+.channel__row[data-own] {
+    justify-content: flex-end;
+}
+
+.channel__face {
+    border-radius: 50%;
+    flex: none;
+    height: 32px;
+    width: 32px;
+}
+
+.channel__face[data-on] {
+    background: color-mix(in srgb, var(--c-text) 22%, var(--c-ground));
+}
+
+.channel__bubble {
+    background: var(--c-bubble);
+    border-radius: 16px;
+    box-shadow: var(--c-depth);
+    box-sizing: border-box;
+    color: var(--c-text);
+    font-size: 16px;
+    line-height: 24px;
+    max-width: 300px;
+    padding: 6px 11px 5px;
+}
+
+.channel__row[data-agent] .channel__bubble {
+    background: var(--c-agent-bubble);
+}
+
+.channel__row[data-run] .channel__bubble {
+    border-bottom-left-radius: 6px;
+}
+
+.channel__row[data-run] + .channel__row .channel__bubble {
+    border-top-left-radius: 6px;
+}
+
+.channel__bubble > b {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.channel__bubble small {
+    color: var(--c-meta);
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.channel__bubble time {
+    color: var(--c-meta);
+    float: right;
+    font-size: 11px;
+    line-height: 14px;
+    margin: 8px 0 0 10px;
+}
+
+.channel__row[data-own] .channel__bubble {
+    background: var(--c-own);
+    color: var(--c-own-text);
+}
+
+.channel__row[data-own] time {
+    color: var(--c-own-meta);
+}

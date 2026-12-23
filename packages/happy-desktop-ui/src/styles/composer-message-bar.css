@@ -9,7 +9,7 @@
     height: 44px;
     padding: 6px 8px 6px 12px;
     border-radius: 10px;
-    background: var(--happy-messaging-incoming-background);
+    background: var(--incoming-message-background);
     color: var(--text-secondary);
     font-family: var(--happy-font-ui);
 }

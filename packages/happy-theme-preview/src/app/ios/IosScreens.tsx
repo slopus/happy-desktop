@@ -1,3 +1,4 @@
+import { ChannelThread } from "../ChannelThread";
 import type { CSSProperties, ReactNode } from "react";
 import { Ionicon, type IoniconName } from "happy-desktop-ui/src/vectorIcons/VectorIcon";
 import type { ThemeMap } from "../../core/themeMap";
@@ -22,8 +23,8 @@ import research from "./assets/research.png";
  * (`--ios-<token>`), resolved through the role → token map as the app resolves
  * it (`iosColors`).
  */
-export type IosScreenName = "home" | "chat" | "appearance";
-export const IOS_SCREENS: readonly IosScreenName[] = ["home", "chat", "appearance"];
+export type IosScreenName = "home" | "chat" | "channel" | "appearance";
+export const IOS_SCREENS: readonly IosScreenName[] = ["home", "chat", "channel", "appearance"];
 
 export const tokenVar = (token: IosToken) => `--ios-${token.replace(/^[A-Za-z]+\./u, "")}`;
 const ink = (token: IosToken) => `var(${tokenVar(token)})`;
@@ -56,6 +57,7 @@ export function IosScreen(props: { screen: IosScreenName; theme: Theme; map: The
         >
             {props.screen === "home" ? <Home /> : null}
             {props.screen === "chat" ? <Chat /> : null}
+            {props.screen === "channel" ? <Channel theme={props.theme} /> : null}
             {props.screen === "appearance" ? <Appearance theme={props.theme} /> : null}
             <StatusBar />
         </div>
@@ -336,7 +338,7 @@ function Home() {
             <G color="UIKit.dockGlyph" cx={290} cy={822} name="mic" size={22} />
             <B
                 audit={{ kind: "control", label: "compose button" }}
-                fill="Palette.roundButtonFill"
+                fill="Palette.composeFill"
                 h={48}
                 radius={24}
                 w={48}
@@ -344,7 +346,7 @@ function Home() {
                 y={798}
                 className="ios-dock-compose"
             />
-            <G color="Palette.roundButtonText" cx={350} cy={822} name="create-outline" size={22} />
+            <G color="Palette.composeInk" cx={350} cy={822} name="create-outline" size={22} />
             <GlassButton label="menu button" size={44} x={16} y={62}>
                 <span className="ios-menu-glyph" data-audit="icon" data-audit-label="menu" />
             </GlassButton>
@@ -550,10 +552,43 @@ function Chat() {
             <T base={712.46} color="Palette.textSecondary" size={16} x={41.67}>
                 {IOS_CHAT.completed}
             </T>
+            <ChatChrome
+                agent
+                placeholder={IOS_CHAT.placeholder}
+                subtitle={IOS_CHAT.subtitle}
+                title={IOS_CHAT.title}
+            />
+        </>
+    );
+}
+
+/** A channel among people, with no reference capture: `ChannelThread` under the chat's own glass. */
+function Channel(props: { theme: Theme }) {
+    return (
+        <>
+            <ChannelThread
+                style={{ fontFamily: '"happy Figtree"', paddingBottom: 158 }}
+                theme={props.theme}
+            />
+            <ChatChrome placeholder="Message Design" subtitle="3 people and Happy" title="Design" />
+        </>
+    );
+}
+
+/** The composer and the bar over a transcript. */
+function ChatChrome(props: {
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    /** An agent's conversation, whose composer names the model. */
+    agent?: boolean;
+}) {
+    return (
+        <>
             {/* AgentInputCardView: the frosted card, 30 round, a hairline rim. */}
             <B
                 audit={{ kind: "control", label: "message field" }}
-                className="ios-composer"
+                className="ios-glass"
                 h={102.67}
                 radius={30}
                 w={386}
@@ -561,27 +596,23 @@ function Chat() {
                 y={729.33}
             />
             <T base={766.67} color="Palette.inputPlaceholder" face="plex" size={16} x={26.33}>
-                {IOS_CHAT.placeholder}
+                {props.placeholder}
             </T>
             <G color="Palette.text" cx={39.33} cy={802.67} name="add" size={26} />
-            <T base={808.25} color="Palette.text" face="plex" size={14} x={227.33}>
-                {IOS_CHAT.model}
-            </T>
-            <T base={808.41} color="Palette.textSecondary" face="plex" size={14} x={274}>
-                ·
-            </T>
-            <T base={808.25} color="Palette.text" face="plex" size={14} x={280.67}>
-                {IOS_CHAT.effort}
-            </T>
-            <B
-                audit={{ kind: "control", label: "voice button" }}
-                fill="UIKit.composerControl"
-                h={42}
-                radius={21}
-                w={42}
-                x={341.67}
-                y={781.67}
-            />
+            {props.agent ? (
+                <>
+                    <T base={808.25} color="Palette.text" face="plex" size={14} x={227.33}>
+                        {IOS_CHAT.model}
+                    </T>
+                    <T base={808.41} color="Palette.textSecondary" face="plex" size={14} x={274}>
+                        ·
+                    </T>
+                    <T base={808.25} color="Palette.text" face="plex" size={14} x={280.67}>
+                        {IOS_CHAT.effort}
+                    </T>
+                </>
+            ) : null}
+            {/* On glass the microphone is a bare glyph, with no disc behind it. */}
             <G color="Palette.text" cx={362.67} cy={802.67} name="mic-outline" size={16} />
             <GlassButton label="back button" size={44} x={16} y={62}>
                 <span className="ios-back-glyph" data-audit="icon" data-audit-label="back" />
@@ -606,7 +637,7 @@ function Chat() {
                 width={147}
                 x={128}
             >
-                {IOS_CHAT.title}
+                {props.title}
             </T>
             <T
                 vibrant
@@ -618,7 +649,7 @@ function Chat() {
                 width={142}
                 x={130}
             >
-                {IOS_CHAT.subtitle}
+                {props.subtitle}
             </T>
             <GlassButton label="new chat button" size={44} x={342} y={62} />
             <G color="UIKit.barGlyph" cx={364} cy={84} name="create-outline" size={22} />
@@ -653,7 +684,7 @@ function Appearance(props: { theme: Theme }) {
         <>
             <B
                 audit={{ kind: "panel", label: "appearance card" }}
-                fill="Palette.settingsCard"
+                fill="Palette.groupedCard"
                 h={choices.length * 52}
                 radius={26}
                 w={370}
@@ -685,7 +716,7 @@ function Appearance(props: { theme: Theme }) {
                         ) : null}
                         {index < choices.length - 1 ? (
                             <B
-                                fill="Palette.settingsSeparator"
+                                fill="Palette.groupedSeparator"
                                 h={1 / 3}
                                 w={354}
                                 x={32}
@@ -699,7 +730,7 @@ function Appearance(props: { theme: Theme }) {
                 <div key={toggle.title}>
                     <B
                         audit={{ kind: "panel", label: `${toggle.title} card` }}
-                        fill="Palette.settingsCard"
+                        fill="Palette.groupedCard"
                         h={52}
                         radius={26}
                         w={370}

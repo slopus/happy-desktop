@@ -1,5 +1,5 @@
 import { roleDefault } from "../../core/roles";
-import type { ThemeMap } from "../../core/themeMap";
+import { composeColors, ownBubbleColors, themeRole, type ThemeMap } from "../../core/themeMap";
 import type { Theme } from "../../core/themeValidate";
 
 /**
@@ -40,7 +40,7 @@ export function androidPalette(theme: Theme, map: ThemeMap): Record<AndroidToken
         const token = map.tokens[name];
         const role = token?.role;
         palette[key] =
-            (role && theme.colors[role]) ??
+            (role && themeRole(theme, role)) ??
             token?.[theme.base] ??
             (role && roleDefault(role, theme.base)) ??
             "#ff00ff";
@@ -49,21 +49,30 @@ export function androidPalette(theme: Theme, map: ThemeMap): Record<AndroidToken
 }
 
 /**
- * What the app draws in fixed colours, never from a role: the reader's own
- * bubble (`OwnPeerBubble`), the unread dot (`UnreadDotColor`), home's tile
+ * The compose button (`ComposeFabTokens`) and the reader's own bubble (`OwnPeerBubble`), which
+ * follow the theme by their own rules (`composeColors`, `ownBubbleColors`), and what the
+ * app draws in fixed colours, never from a role: the unread dot (`UnreadDotColor`), home's tile
  * tints (`RowTile`), settings' tiles (`SettingsTiles`) and the glass
- * (`GlassColors.of`, `GlassSpec`).
+ * (tinted with the theme's input; `GlassColors.of`, `GlassSpec`).
  */
-export function androidFixed(dark: boolean) {
+export function androidFixed(theme: Theme, map: ThemeMap) {
+    const dark = theme.base === "dark";
+    const own = ownBubbleColors(theme);
+    const palette = androidPalette(theme, map);
+    const compose = composeColors(theme, { fill: palette.surfaceHighest, icon: palette.text });
     return {
-        ownBubble: "#006ee6",
+        composeFill: compose.fill,
+        composeIcon: compose.icon,
+        ownBubble: own.fill,
+        ownBubbleText: own.text,
+        ownBubbleMeta: own.meta,
         ownBubbleDepth: dark ? "rgb(0 0 0 / 0.35)" : "rgb(0 0 0 / 0.08)",
         unreadDot: "#007aff",
         purpleInk: dark ? "#bf5af2" : "#a347d6",
         purpleFill: dark ? "#bf5af233" : "#af52de1f",
         tileOrange: "#ff9500",
         tilePurple: "#af52de",
-        glassTint: dark ? "rgb(44 44 46 / 0.85)" : "rgb(242 242 244 / 0.847)",
+        glassTint: `color-mix(in srgb, ${themeRole(theme, "input-background") ?? (dark ? "#2c2c2e" : "#f2f2f4")} ${dark ? 85 : 84.7}%, transparent)`,
         glassEdge: dark ? "rgb(255 255 255 / 0.125)" : "rgb(0 0 0 / 0.09)",
     };
 }

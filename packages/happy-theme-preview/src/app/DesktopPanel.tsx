@@ -130,34 +130,37 @@ export function DesktopPanel(props: { theme: Theme }) {
                             />
                         }
                     >
-                        <div className="desktop-conversation">
-                            <PanelHeader title="Theme preview harness" />
-                            <div className="desktop-conversation__messages">
-                                <Message
-                                    author="You"
-                                    body="Make me a theme and put it on Desktop."
-                                    bodyFormat="plain"
-                                    own
-                                    time="9:41"
-                                />
-                                <Message
-                                    agent
-                                    author="Happy"
-                                    body={agentReply(props.theme.name)}
-                                    initials="H"
-                                    time="9:42"
-                                    tone="mint"
-                                />
+                        <div className="desktop-split">
+                            <div className="desktop-conversation">
+                                <PanelHeader title="Theme preview harness" />
+                                <div className="desktop-conversation__messages">
+                                    <Message
+                                        author="You"
+                                        body="Make me a theme and put it on Desktop."
+                                        bodyFormat="plain"
+                                        own
+                                        time="9:41"
+                                    />
+                                    <Message
+                                        agent
+                                        author="Happy"
+                                        body={agentReply(props.theme.name)}
+                                        initials="H"
+                                        time="9:42"
+                                        tone="mint"
+                                    />
+                                </div>
+                                <div className="desktop-conversation__composer">
+                                    <Composer
+                                        mentions={[]}
+                                        onSend={noop}
+                                        onValueChange={noop}
+                                        placeholder="Message Happy…"
+                                        value="Make the sidebar a little warmer"
+                                    />
+                                </div>
                             </div>
-                            <div className="desktop-conversation__composer">
-                                <Composer
-                                    mentions={[]}
-                                    onSend={noop}
-                                    onValueChange={noop}
-                                    placeholder="Message Happy…"
-                                    value="Make the sidebar a little warmer"
-                                />
-                            </div>
+                            <DesktopChannel />
                         </div>
                     </AppShell>
                 </div>
@@ -198,5 +201,65 @@ export function DesktopPanel(props: { theme: Theme }) {
                 </div>
             </div>
         </ThemeScope>
+    );
+}
+
+/**
+ * A channel beside the conversation, in Desktop's own message rows: someone else's
+ * bubbles, an agent's and the reader's. `ThemeScope` gives them the theme's colours.
+ */
+function DesktopChannel() {
+    const peer = { opens: true, closes: true, face: true, lane: true } as const;
+    return (
+        <div className="happy-messaging-channel desktop-channel">
+            <PanelHeader title="Design" />
+            <div className="desktop-conversation__messages happy-conversation" data-people="group">
+                <Message
+                    author="Olga"
+                    body="Can we see them on a phone?"
+                    bodyFormat="plain"
+                    initials="O"
+                    peer={{ ...peer, name: 0 }}
+                    time="9:38"
+                    tone="violet"
+                />
+                <Message
+                    author="You"
+                    body="Yes, on both. @Happy show us"
+                    bodyFormat="plain"
+                    own
+                    peer={{ opens: true, closes: true }}
+                    time="9:40"
+                />
+                <Message
+                    agent
+                    agentBubble
+                    author="Happy"
+                    body="Saved the theme and opened it on iPhone and Android."
+                    bodyFormat="plain"
+                    initials="H"
+                    time="9:41"
+                    tone="mint"
+                />
+                <Message
+                    author="Marek"
+                    body="Looks good to me."
+                    bodyFormat="plain"
+                    initials="M"
+                    peer={{ ...peer, name: 1 }}
+                    time="9:42"
+                    tone="amber"
+                />
+            </div>
+            <div className="desktop-conversation__composer">
+                <Composer
+                    mentions={[]}
+                    onSend={noop}
+                    onValueChange={noop}
+                    placeholder="Message Design…"
+                    value=""
+                />
+            </div>
+        </div>
     );
 }

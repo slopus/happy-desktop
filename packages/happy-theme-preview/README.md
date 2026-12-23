@@ -76,17 +76,17 @@ panel's own file beats `--settings`, and `--settings` beats the positional theme
   `Composer`, `FormRow`, `Switch`, `Button`, `CodeEditor`, `DiffSnippet`) inside a
   `ThemeScope` of the theme's base with its colours as `--<role>`, exactly as the app's Custom
   appearance paints.
-- **Android**: a replica of the app's home, a conversation and Appearance at the reference
+- **Android**: a replica of the app's home, a conversation, a channel and Appearance at the reference
   device's size (411 × 891 dp, drawn at 70%), from the composables' own numbers and the
   app's fonts (`src/app/android/`). Its colours come from the theme through the app's map
-  (`androidPalette.ts`); what the app keeps fixed (its own bubble, tile tints, the glass) is
+  (`androidPalette.ts`); what the app keeps fixed (tile tints, the glass) is
   fixed there too. `compare android` holds it to the real app's pixels.
-- **iPhone**: a replica of the app's home, a conversation and Settings › Appearance at the
+- **iPhone**: a replica of the app's home, a conversation, a channel and Settings › Appearance at the
   reference device's size (iPhone 17 Pro, 402 × 874 pt, drawn at 70%), from the app's view
   dumps (frames, baselines, fonts) in `references/ios/views/` (`src/app/ios/`). Its colours
   come from the theme through the app's map (`iosColors.ts`): each `ColorToken` the screens
   paint is the theme's colour for its role when the theme sets it, else the token's own light
-  or dark value. What the app keeps fixed (its own bubble, UIKit switches, the settings tiles,
+  or dark value. What the app keeps fixed (UIKit switches, the settings tiles,
   bar glyphs) is fixed there too. `compare ios` holds it to the real app's pixels.
 
     Fonts: the app bundles Figtree and IBM Plex Sans / Mono (SIL OFL), and the replica uses the
@@ -94,6 +94,11 @@ panel's own file beats `--settings`, and `--settings` beats the positional theme
     so the faces and metrics are the app's own. SF Pro is not redistributable and is not
     shipped: the few SF texts (the status bar, the bubble's time, the search placeholder) fall
     back to `system-ui`, and the status bar is masked in the comparison.
+
+The channel, on all three, shows a person's incoming bubble, an agent's and the reader's own,
+from `incoming-message-background`, `agent-message-background`, `channel-background` and the
+`user-message-*` pair, or the roles they follow when a theme leaves them out (`channelColors`
+and `ownBubbleColors`, `src/core/themeMap.ts`). It has no reference capture.
 
 ## The maps
 

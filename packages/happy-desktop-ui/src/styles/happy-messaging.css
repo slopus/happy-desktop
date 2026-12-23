@@ -21,7 +21,7 @@
     min-width: 0;
     min-height: 0;
     width: 100%;
-    background: var(--happy-messaging-background);
+    background: var(--channel-background);
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
@@ -60,7 +60,12 @@
     .happy-message[data-peer]:not([data-agent]):not([data-own])
     .happy-message__body,
 .happy-messaging-channel .happy-message__peer-bar {
-    background: var(--happy-messaging-incoming-background);
+    background: var(--incoming-message-background);
+}
+
+.happy-messaging-channel .happy-message[data-agent][data-agent-bubble] .happy-message__body {
+    background: var(--agent-message-background);
+    color: var(--agent-message-text);
 }
 
 /* ---- The strip's trailing lane -------------------------------------------

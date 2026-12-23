@@ -199,7 +199,7 @@ function painter(
                 }),
             );
     }
-    const fixed = new Set(Object.keys(androidFixed(false)));
+    const fixed = new Set(Object.keys(androidFixed(themeBuiltIn("light"), maps.android)));
     return (names) =>
         unique(
             names.flatMap((name) => {
