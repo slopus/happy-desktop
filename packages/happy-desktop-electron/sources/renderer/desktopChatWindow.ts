@@ -240,6 +240,7 @@ export function desktopChatWindowCreate(
                 for (const stop of stops) stop?.();
             };
         },
+        clientId: clientTools.clientId,
         // Read when a call comes: the surface is made after the directory.
         clientToolsFollow: (id, source) =>
             id === happyAgentId

@@ -174,6 +174,23 @@ export function desktopCloudJournal(connection: string, identity: CloudIdentity)
     const key = JSON.stringify([name, scope]);
     const channel = new BroadcastChannel(key);
     let closed = false;
+    // Held while this window has the journal open, so the others can tell
+    // whether the window that wrote a message is still there to send it.
+    const writer = crypto.randomUUID();
+    const writerLock = (id: string) => JSON.stringify([key, "window", id]);
+    let writerRelease: () => void = () => undefined;
+    const writerHeld = new Promise<void>((held) => {
+        void navigator.locks
+            .request(writerLock(writer), () => {
+                held();
+                return new Promise<void>((release) => {
+                    writerRelease = release;
+                    if (closed) release();
+                });
+            })
+            // Unheld, every window counts this one as gone and sends for it.
+            .catch(() => held());
+    });
     const open = new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(name, 1);
         request.onupgradeneeded = () => {
@@ -222,7 +239,7 @@ export function desktopCloudJournal(connection: string, identity: CloudIdentity)
                 if (!cursor) return finish(undefined);
                 const existing = desktopCloudOutgoingRead(cursor.value.item);
                 if (!existing) return finish(undefined);
-                if (item) cursor.update({ scope, item });
+                if (item) cursor.update({ ...cursor.value, scope, item });
                 else cursor.delete();
                 finish(existing.agentId);
             };
@@ -283,9 +300,11 @@ export function desktopCloudJournal(connection: string, identity: CloudIdentity)
         async append(item, first) {
             if (!desktopCloudOutgoingRead(item) || (first && !desktopCloudOutgoingRead(first)))
                 throw new Error("This message cannot be queued.");
+            await writerHeld;
             await transaction<void>("readwrite", (store, finish) => {
-                store.add({ scope, item });
-                if (first) store.add({ scope, item: first });
+                // Beside the item, whose own fields an earlier renderer checks strictly.
+                store.add({ scope, item, writer });
+                if (first) store.add({ scope, item: first, writer });
                 finish();
             });
             announce(item.agentId);
@@ -294,12 +313,22 @@ export function desktopCloudJournal(connection: string, identity: CloudIdentity)
         remove: (id) => replace(id),
         exclusive: (agentId, signal, work) =>
             navigator.locks.request(JSON.stringify([key, agentId]), { signal }, work),
+        async writtenElsewhere(id) {
+            const by = await transaction<unknown>("readonly", (store, finish) => {
+                const request = store.index("id").get([scope, id]);
+                request.onsuccess = () => finish(request.result?.writer);
+            });
+            if (typeof by !== "string" || by === writer) return false;
+            const { held } = await navigator.locks.query();
+            return held?.some((lock) => lock.name === writerLock(by)) === true;
+        },
         subscribe(changed) {
             channel.onmessage = ({ data }) => {
                 if (typeof data === "string") changed(data);
             };
             return () => {
                 closed = true;
+                writerRelease();
                 channel.close();
                 void open.then(
                     (database) => database.close(),

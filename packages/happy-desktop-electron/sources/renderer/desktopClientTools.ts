@@ -66,6 +66,8 @@ export interface DesktopClientToolsHost extends Omit<
 }
 
 export interface DesktopClientTools {
+    /** This window's own name, as it registers and as its requests say. */
+    readonly clientId: string;
     readonly store: HappyAgentClientToolsStore;
     readonly allowed: HappyAgentClientToolsAllowedStore;
     follow(
@@ -89,10 +91,11 @@ export function desktopClientToolsCreate(input: {
         clientToolsAllowedPersistence(),
     );
     const web = window.happyDesktop === undefined;
+    const clientId = crypto.randomUUID();
     const store = happyAgentClientToolsStoreCreate({
         catalog: HAPPY_AGENT_CLIENT_TOOLS,
         allowed,
-        clientId: crypto.randomUUID(),
+        clientId,
         device: {
             deviceId: desktopDeviceId(),
             deviceKind: web ? "web" : "desktop",
@@ -102,6 +105,7 @@ export function desktopClientToolsCreate(input: {
         activity: viewersActivityCreate(),
     });
     return {
+        clientId,
         store,
         allowed,
         follow: (happyAgentId, source, host) =>

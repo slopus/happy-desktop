@@ -644,6 +644,8 @@ export function happyAgentConnectionOpen(input: {
      */
     readonly happyAgentHttpUrl: string;
     readonly client?: HappyAgentClient;
+    /** What `client` sends through, for the routes it does not name; the page's own by default. */
+    readonly apiFetch?: typeof globalThis.fetch;
     readonly hostServicesUrl?: string;
     /** Whether this computer's USB devices and ports can be bridged to this Happy Agent. */
     readonly deviceBridges?: boolean;
@@ -683,11 +685,14 @@ export function happyAgentConnectionOpen(input: {
         message: "Opening local Happy Agent connection",
         source: "connection",
     });
+    const apiFetch: typeof globalThis.fetch =
+        input.apiFetch ?? ((target, init) => fetch(target, init));
     const directClient =
         input.client ??
         new HappyAgentClient({
             endpoint: input.happyAgentHttpUrl,
             token: "happy-local-capability",
+            fetch: apiFetch,
         });
     const mutationListeners = new Set<(rejection: MutationRejectedDelta) => void>();
     // The Electron window has the desktop bridge; any other renderer is a browser tab.
@@ -696,6 +701,7 @@ export function happyAgentConnectionOpen(input: {
         client: directClient,
         endpoint: input.happyAgentHttpUrl,
         token: "happy-local-capability",
+        fetch: apiFetch,
         memberProfileRequired: input.memberProfileRequired,
         happyCloud: input.happyCloud === true,
         ...(input.happyCloud && deviceKind === "desktop" && typeof indexedDB !== "undefined"
@@ -743,9 +749,14 @@ export function happyAgentConnectionOpen(input: {
               )
             : undefined;
     const environmentUnwatch = desktopEnvironmentWatch(window, agentConnection.environmentCheck);
-    const profile = happyAgentProfileSourceCreate(directClient, agentConnection.sync, () => {
-        if (!session) agentConnection.retry();
-    });
+    const profile = happyAgentProfileSourceCreate(
+        directClient,
+        agentConnection.sync,
+        () => {
+            if (!session) agentConnection.retry();
+        },
+        apiFetch,
+    );
     const catalogSource = happyAgentCatalogSourceCreate(agentConnection, input.happyAgentHttpUrl);
     const hostServices = happyAgentHostServicesCreate(
         input.hostServicesUrl ?? input.happyAgentHttpUrl,
@@ -791,6 +802,7 @@ export function happyAgentConnectionOpen(input: {
         ? happyCloudRequestCreate({
               endpoint: directClient.endpoint,
               token: "happy-local-capability",
+              fetch: apiFetch,
           })
         : undefined;
     /** Setup was done in the server's onboarding chat here: the landing moves on by itself. */
@@ -900,12 +912,12 @@ export function happyAgentConnectionOpen(input: {
                 endpoint: directClient.endpoint,
                 token: "happy-local-capability",
                 fetch: (url, init) =>
-                    fetch(url, { ...init, redirect: "error", referrerPolicy: "no-referrer" }),
+                    apiFetch(url, { ...init, redirect: "error", referrerPolicy: "no-referrer" }),
             }),
             response: (path, init) => {
                 const headers = new Headers(init.headers);
                 headers.set("authorization", "Bearer happy-local-capability");
-                return fetch(`${directClient.endpoint.replace(/\/$/u, "")}/${path}`, {
+                return apiFetch(`${directClient.endpoint.replace(/\/$/u, "")}/${path}`, {
                     ...init,
                     headers,
                 });
@@ -914,11 +926,13 @@ export function happyAgentConnectionOpen(input: {
         providerCredentials: happyAgentProviderCredentialsApiCreate({
             endpoint: directClient.endpoint,
             token: "happy-local-capability",
+            fetch: apiFetch,
         }),
         providerSignIn: {
             api: happyAgentProviderSignInApiCreate({
                 endpoint: directClient.endpoint,
                 token: "happy-local-capability",
+                fetch: apiFetch,
             }),
             // Only the desktop window on the daemon's own computer can finish a
             // sign-in whose page the daemon serves there.
@@ -961,6 +975,7 @@ export function happyAgentConnectionOpen(input: {
                       request: happyCloudRequestCreate({
                           endpoint: directClient.endpoint,
                           token: "happy-local-capability",
+                          fetch: apiFetch,
                       }),
                       serverForget: input.cloudServer.forget,
                   },

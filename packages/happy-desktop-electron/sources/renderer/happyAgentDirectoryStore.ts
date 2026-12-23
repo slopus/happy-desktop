@@ -2,6 +2,7 @@ import { desktopCloudStreamWatch } from "./desktopCloudNetwork";
 import type { CloudNetworkEvent } from "happy-desktop-state";
 import {
     HappyAgentClient,
+    happyAgentHealthCapability,
     happyAgentConnectionsDirectStoreCreate,
     happyAgentConnectionsStoreCreate,
     happyShareLinkParse,
@@ -54,6 +55,7 @@ import type {
 } from "happy-desktop-state";
 import type { HappyDesktopBridge } from "../shared/desktopContract";
 import { happyCloudServerNameOf, happyCloudServerUrl } from "../shared/happyCloud";
+import { desktopApiFetchCreate } from "./desktopApiFetch";
 import type {
     HappyAgentCloudObserve,
     HappyAgentConfigObserve,
@@ -584,6 +586,8 @@ export interface HappyAgentDirectoryDeps {
         happyAgentId: string,
         source: HappyAgentAttentionSource,
     ) => () => void;
+    /** This window's own name, told with every request to a server that takes client tools. */
+    readonly clientId?: string;
     /** Lets one Happy Agent's agents act in this window while its connection is open. */
     readonly clientToolsFollow?: (
         happyAgentId: string,
@@ -613,6 +617,8 @@ interface LocalHappyAgent {
     picturePending?: HappyAgentAvatarImage;
     pictureUnfollow?: () => void;
     url?: string;
+    /** What every request to its API goes through. */
+    apiFetch?: typeof globalThis.fetch;
     /** Opens this remote's connection afresh, with nothing carried over. */
     reopen?: () => void;
     /** A Happy Cloud server's `GET /v0/server/access`, through its connection. */
@@ -1146,6 +1152,23 @@ export function happyAgentDirectoryStoreCreate(
             return response;
         };
 
+    /** One connection's transport, which names this window to a server that takes client tools. */
+    const apiFetchOf = (
+        happyAgent: LocalHappyAgent,
+        endpoint: string,
+        transport?: typeof globalThis.fetch,
+    ): typeof globalThis.fetch => {
+        happyAgent.apiFetch = desktopApiFetchCreate({
+            endpoint,
+            clientId: () =>
+                happyAgentHealthCapability(happyAgent.connection?.sync.health(), "clientTools")
+                    ? deps.clientId
+                    : undefined,
+            ...(transport ? { transport } : {}),
+        });
+        return happyAgent.apiFetch;
+    };
+
     /** The server lets its member in again: its screen goes and it connects afresh. */
     const accessAdmitted = (remote: LocalHappyAgent): void => {
         remote.accessFollowStop?.();
@@ -1540,7 +1563,8 @@ export function happyAgentDirectoryStoreCreate(
             cloudName === undefined
                 ? undefined
                 : async () => {
-                      const response = await fetch(`${happyAgentHttpUrl}/v0/server/access`, {
+                      const send = happyAgent.apiFetch ?? fetch;
+                      const response = await send(`${happyAgentHttpUrl}/v0/server/access`, {
                           headers: {
                               accept: "application/json",
                               authorization: `Bearer ${LOCAL_CAPABILITY}`,
@@ -1592,6 +1616,7 @@ export function happyAgentDirectoryStoreCreate(
                 : host,
             happyAgentId: happyAgent.entry.id,
             client,
+            ...(happyAgent.apiFetch ? { apiFetch: happyAgent.apiFetch } : {}),
             hostServicesUrl,
             // A Happy Agent on another machine is what this computer's devices
             // and ports can reach; the local one already has them. The shell
@@ -1972,6 +1997,7 @@ export function happyAgentDirectoryStoreCreate(
             const client = new HappyAgentClient({
                 endpoint: base,
                 token: LOCAL_CAPABILITY,
+                fetch: apiFetchOf(happyAgent, base),
             });
             connectionOpen(happyAgent, client, base);
             rosterOpen(
@@ -2068,15 +2094,19 @@ export function happyAgentDirectoryStoreCreate(
                     remotes.set(item.id, remote);
                     connectionOpen(
                         remote,
-                        // A Happy Cloud server's every request is watched for
-                        // its refusal of the member, through the same transport.
-                        happyCloudServerNameOf(item.remoteId) === undefined
-                            ? client.connection(item.remoteId)
-                            : new HappyAgentClient({
-                                  endpoint: client.endpoint,
-                                  token: LOCAL_CAPABILITY,
-                                  fetch: accessWatchedFetch(remote),
-                              }).connection(item.remoteId),
+                        new HappyAgentClient({
+                            endpoint: client.endpoint,
+                            token: LOCAL_CAPABILITY,
+                            // A Happy Cloud server's every request is watched for
+                            // its refusal of the member, through the same transport.
+                            fetch: apiFetchOf(
+                                remote,
+                                `${base}/v0/connections/${item.remoteId}/api`,
+                                happyCloudServerNameOf(item.remoteId) === undefined
+                                    ? undefined
+                                    : accessWatchedFetch(remote),
+                            ),
+                        }).connection(item.remoteId),
                         `${base}/connections/${item.remoteId}`,
                     );
                 } else {

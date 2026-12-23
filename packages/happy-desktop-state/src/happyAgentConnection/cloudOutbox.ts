@@ -16,6 +16,8 @@ interface CloudUpload extends HappyCloudAttachmentFile {
     readonly uploaded?: { readonly block: HappyCloudFileBlock; readonly at: number };
 }
 const UPLOAD_EXPIRY_MS = 24 * 60 * 60 * 1000;
+/** How long the window an item was written in has to send it before another one does. */
+const WRITER_WAIT_MS = 10_000;
 
 /** Only idempotent operations belong here. The request, including its mode, never changes. */
 export type CloudOutgoing = {
@@ -87,6 +89,12 @@ export interface CloudJournal {
     update(item: CloudOutgoing): Promise<boolean>;
     remove(id: string): Promise<boolean>;
     exclusive(agentId: string, signal: AbortSignal, work: () => Promise<void>): Promise<void>;
+    /**
+     * Whether another window that is still open wrote this item. The server
+     * takes the window that sends a message for the one the person wrote it
+     * in, so that window goes first.
+     */
+    writtenElsewhere?(id: string): Promise<boolean>;
     subscribe(changed: (agentId: string) => void): () => void;
 }
 
@@ -128,6 +136,8 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
     const failed = new Set<string>();
     const retry = new Set<string>();
     const discard = new Set<string>();
+    /** The head left to the window that wrote it, and since when it could have gone out. */
+    const left = new Map<string, { readonly id: string; readonly since: number }>();
     /** Why an item being put away can never be sent. */
     const unsendable = new Map<string, Error>();
     let online = false;
@@ -142,8 +152,10 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
             });
     };
     const set = (agentId: string, next: readonly CloudOutgoing[]) => {
-        if (next.length === 0) queues.delete(agentId);
-        else queues.set(agentId, next);
+        if (next.length === 0) {
+            queues.delete(agentId);
+            left.delete(agentId);
+        } else queues.set(agentId, next);
         options.changed(agentId);
     };
     const restore = (agentId: string, next: readonly CloudOutgoing[]) => {
@@ -223,6 +235,7 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
         const resumed = resume.delete(item.id);
         if (item.failed && !manual) return;
         if (!online || options.waitingForChat(agentId)) {
+            left.delete(agentId);
             if (!item.pending && (await change({ ...item, pending: true }))) event(item, "pending");
             return;
         }
@@ -231,6 +244,19 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
             later(agentId, remaining);
             return;
         }
+        if (!manual && (await journal?.writtenElsewhere?.(item.id))) {
+            if (signal.aborted) return;
+            const known = left.get(agentId);
+            const since = known?.id === item.id ? known.since : now();
+            left.set(agentId, { id: item.id, since });
+            // One that stalls never keeps a message: this window then sends it.
+            const wait = Math.max(since, item.retryAt ?? 0) + WRITER_WAIT_MS - now();
+            if (wait > 0) {
+                later(agentId, wait);
+                return;
+            }
+        }
+        left.delete(agentId);
         const attempt = new AbortController();
         sending.set(item.id, attempt);
         let answer: Answer | undefined;
