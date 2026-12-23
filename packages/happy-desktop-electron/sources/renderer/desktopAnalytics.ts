@@ -3513,6 +3513,12 @@ export function desktopAnalyticsCreate(options: {
             }),
             serversRetry: () => ({ control: "retry" }),
             createOpen: () => ({ control: "servers.create" }),
+            serverAdd: (view) => ({
+                control: "servers.create",
+                ...(view?.kind === "chat"
+                    ? { chatWide: true, ...chatLeave("account_switched") }
+                    : {}),
+            }),
             serverCreate: () => ({ control: "create_server.create" }),
             testSignIn: () => ({ control: "sign_in.test_account" }),
             emailOpen: () => ({ control: "sign_in.email" }),

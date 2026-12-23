@@ -65,6 +65,13 @@ export interface DesktopCloudConnectStore {
     readonly picture?: HappyAgentPicturePickStore;
     /** The sidebar's "+": the account's servers, or the welcome, over the app. */
     connectOpen(): void;
+    /**
+     * The sidebar's "+" once it has a Happy Cloud server: another one is made
+     * at once, with nothing asked first, and its onboarding chat opens. A chat
+     * on show is left as it is, unfinished in the sidebar. A double press
+     * makes one server. Signed out, it is made once the person has signed in.
+     */
+    serverAdd(): void;
     /** The start page's way to Happy Cloud, in its place. */
     welcomeConnectOpen(): void;
     /** A waitlisted server picked in the sidebar: its reservation, asked again every few seconds. */
@@ -191,6 +198,10 @@ export interface DesktopCloudConnectServers {
     open(connectionId: string, joined?: boolean): void;
     /** A kept server whose own sign-in ended: shown as itself, with its "Sign in again". */
     signInShow?(connectionId: string): void;
+    /** Whether the server, in this app, has its own onboarding chat to go on with. */
+    chatOpen?(connectionId: string): boolean;
+    /** The chat was left unfinished: what was typed goes on in the server's own chat. */
+    chatDraftKeep?(connectionId: string, text: string): void;
     /**
      * A server opened from its onboarding chat: answers once its own surface
      * has something to show in the chat's place, which is its workspace with
@@ -236,6 +247,9 @@ const LIMIT_MS: Record<Extract<HappyCloudFlowEffect, { ticket: number }>["type"]
 const HOME_ACCOUNT_MS = 3_000;
 /** How long a server signed in from a phone may take to show as signed in here. */
 const DEVICE_SESSION_MS = 10_000;
+
+/** How soon after "+" made a server another press is the same one, pressed twice. */
+const DOUBLE_PRESS_MS = 1_000;
 
 const SIGN_IN_REQUIRED = "sign_in_required";
 
@@ -380,6 +394,11 @@ export function desktopCloudConnectStoreCreate(input: {
     // A timeout ends a screen's wait, not necessarily the server's create.
     let namedAttempt: { name: string; key: string } | undefined;
     let chatAttempt: string | undefined;
+    // "+" asked for a new server: it is made as soon as the account's list is read.
+    let addWanted = false;
+    // When the last chat's server was made, and the creates left before they answered.
+    let chatMadeAt: number | undefined;
+    const chatsLeft = new Set<number>();
     let made: { readonly server: string; picture?: HappyAgentAvatarImage } | undefined;
     let drawnAs: "form" | "row" | "reservation" | "device" | "chat" = "row";
     // What the accounts service said of each server, by handle, and their pictures by ID.
@@ -597,6 +616,8 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (device && deviceStore) return deviceView(deviceStore.get());
                 return signInView ?? welcome();
             case "loading":
+                // On the way to a new server, the chat is already starting.
+                if (addWanted) return { kind: "chat" };
                 return { kind: "servers", servers: { status: "loading" } };
             case "loadFailed":
                 return {
@@ -725,11 +746,14 @@ export function desktopCloudConnectStoreCreate(input: {
                     waitlist: about?.serverWaitlist === true,
                     servers: listed.value.map((server) => server.name),
                     chat: chatHost !== undefined && read.value.onboardingChat,
-                    chats: chatHost
-                        ? listed.value.flatMap((server) =>
-                              server.onboardingChatOpen ? [server.name] : [],
-                          )
-                        : [],
+                    // "+" makes another server whatever the account has. Were every
+                    // one listed as unfinished, the flow would open the first instead.
+                    chats:
+                        chatHost && !addWanted
+                            ? listed.value.flatMap((server) =>
+                                  server.onboardingChatOpen ? [server.name] : [],
+                              )
+                            : [],
                     ...(about
                         ? {
                               account: {
@@ -800,7 +824,7 @@ export function desktopCloudConnectStoreCreate(input: {
      * for, under one idempotency key: an answer that did not come is asked
      * for once more with the same key, so it never makes a second server.
      */
-    const chatMake = async (): Promise<Answer> => {
+    const chatMake = async (ticket: number): Promise<Answer> => {
         const idempotencyKey = (chatAttempt ??= crypto.randomUUID());
         await signedOut;
         if (!chatHost) return { result: { type: "rejected", problem: "refused" } };
@@ -809,8 +833,13 @@ export function desktopCloudConnectStoreCreate(input: {
             answer = await happyCloudOnboardingChatCreate(chatHost, idempotencyKey);
         if (answer.ok) {
             chatServerKnow(answer.value, true);
+            chatMadeAt = now();
+            // Left while it was being made: it still takes its place in the sidebar.
+            if (chatsLeft.delete(ticket))
+                void cloud.serverConnect(answer.value.id).catch(() => undefined);
             return { result: { type: "created", server: answer.value.name } };
         }
+        chatsLeft.delete(ticket);
         const { problem } = answer;
         if (problem.kind === "expired") return { result: EXPIRED };
         if (problem.kind === "failed") return failed(problem.message);
@@ -1080,7 +1109,7 @@ export function desktopCloudConnectStoreCreate(input: {
             case "create":
                 return ticketed(effect.ticket, LIMIT_MS.create, () => serverMake(effect.name));
             case "createChat":
-                return ticketed(effect.ticket, LIMIT_MS.createChat, chatMake);
+                return ticketed(effect.ticket, LIMIT_MS.createChat, () => chatMake(effect.ticket));
             case "ask": {
                 const screen = flow.screen;
                 const kept = "home" in screen && screen.home === undefined;
@@ -1299,6 +1328,24 @@ export function desktopCloudConnectStoreCreate(input: {
         // A sign-in whose session the accounts service would not take at once.
         if (fromSignIn && result?.type === "expired")
             signInView = { kind: "failed", message: t().desktop.cloud.signInFailed };
+        if (addWanted && !["loading", "loadFailed", "signedOut"].includes(next.screen.kind)) {
+            addWanted = false;
+            if (next.screen.kind === "list") {
+                send({ type: "createTapped" });
+                return effects;
+            }
+        }
+        // An unfinished server already in the sidebar goes on there, in its own chat.
+        if (
+            next.screen.kind === "chatting" &&
+            (before.kind === "loading" || before.kind === "list") &&
+            input.servers.chatOpen?.(happyCloudConnectionId(next.screen.server))
+        ) {
+            const { server } = next.screen;
+            send({ type: "dismissed" });
+            input.servers.open(happyCloudConnectionId(server));
+            return effects;
+        }
         // A completed chat's server is opened under the chat, which stays until it lands.
         const lands =
             next.screen.kind === "entered" &&
@@ -1631,6 +1678,20 @@ export function desktopCloudConnectStoreCreate(input: {
     // say: the list is asked, and a session that ended answers so.
     const OPENED = { type: "opened", account: true } as const;
 
+    /** What is typed into the chat on show goes on in its server's own chat. */
+    const chatDraftKeep = (): void => {
+        if (flow.screen.kind !== "chatting" || !chat) return;
+        const { text } = chat.store.get();
+        if (text !== "") input.servers.chatDraftKeep?.(happyCloudConnectionId(chat.server), text);
+    };
+    /** Off screen by the person's choice: a new server they asked for stays theirs, unfinished. */
+    const flowLeave = (): void => {
+        const { screen } = flow;
+        if (screen.kind === "creatingChat") chatsLeft.add(screen.ticket);
+        chatDraftKeep();
+        send({ type: "dismissed" });
+    };
+
     return {
         ...(picture ? { picture } : {}),
         get: () => view,
@@ -1654,9 +1715,34 @@ export function desktopCloudConnectStoreCreate(input: {
             publish();
         },
         connectOpen: () => flowOpen(false, OPENED),
+        serverAdd() {
+            const { screen } = flow;
+            // It did not go through: the same create again, under the same key.
+            if (screen.kind === "loadFailed" && (addWanted || screen.retryChat))
+                return void send({ type: "retry" });
+            if (
+                addWanted ||
+                ["creating", "creatingChat", "connecting", "entering", "keeping"].includes(
+                    screen.kind,
+                )
+            )
+                return;
+            if (
+                screen.kind === "chatting" &&
+                chatMadeAt !== undefined &&
+                now() - chatMadeAt < DOUBLE_PRESS_MS
+            )
+                return;
+            // From one screen to the next: nobody sees the tab empty between them.
+            quiet = true;
+            flowLeave();
+            quiet = false;
+            addWanted = true;
+            flowOpen(false, OPENED);
+        },
         welcomeConnectOpen: () => flowOpen(true, OPENED, true),
         waitlistShow: (server) => flowOpen(false, { type: "openedKept", server }),
-        connectCancel: () => void send({ type: "dismissed" }),
+        connectCancel: flowLeave,
         async connectRestart() {
             if (!view) return undefined;
             const server = setupServer;
@@ -1695,7 +1781,9 @@ export function desktopCloudConnectStoreCreate(input: {
             void chatConnect(chat.server);
         },
         chatBack() {
-            if (flow.screen.kind === "chatting") send({ type: "back" });
+            if (flow.screen.kind !== "chatting") return;
+            chatDraftKeep();
+            send({ type: "back" });
         },
         serversRefresh: () => void send({ type: "tick" }),
         serversShow() {

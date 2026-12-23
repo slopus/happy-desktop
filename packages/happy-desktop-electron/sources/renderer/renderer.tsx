@@ -996,6 +996,13 @@ function desktopRemoteShownAsItself(entry: DesktopDirectoryEntry): boolean {
     return entry.access === undefined || entry.signIn !== undefined;
 }
 
+/** Whether a server is still in the onboarding chat of the person who made it, as it says itself. */
+function desktopServerUnfinished(entry: DesktopDirectoryEntry): boolean {
+    return (
+        entry.happyCloud === true && entry.setup?.onboarding.get().state?.chat?.status === "open"
+    );
+}
+
 const desktopNoSubscribe = (): (() => void) => () => undefined;
 
 /** Whether a server other than this computer is something to work in. */
@@ -1390,6 +1397,30 @@ function DesktopScreens(props: DesktopRendererProps) {
         () => props.ways.get().open,
         () => props.ways.get().open,
     );
+    // An unfinished server on show in that tab is already in the rail: its own
+    // place there is the one selected, not the "+" that made it.
+    const chatServerId = useSyncExternalStore(
+        cloudConnect?.subscribe ?? desktopNoSubscribe,
+        () => desktopCloudChatServerId(cloudConnect),
+        () => desktopCloudChatServerId(cloudConnect),
+    );
+    const chatSelectedId =
+        addSelected && directory.happyAgents.some((entry) => entry.id === chatServerId)
+            ? chatServerId
+            : undefined;
+    // Which servers are unfinished changes in their own setup, not the directory.
+    const unfinishedIds = useSyncExternalStore(
+        (listener) => {
+            const stops = directory.happyAgents.map((entry) =>
+                entry.setup?.onboarding.subscribe(listener),
+            );
+            return () => {
+                for (const stop of stops) stop?.();
+            };
+        },
+        () => desktopUnfinishedIds(directory),
+        () => desktopUnfinishedIds(directory),
+    ).split("\n");
     // An update of the local daemon does not take the window: the shell stays
     // usable, and the update is told on a card in the local sidebar's footer.
     // Only a local-only startup failure can take the whole window.
@@ -1414,7 +1445,10 @@ function DesktopScreens(props: DesktopRendererProps) {
                             : { cloud: true, placeholderSeed: cloudName }),
                         // The rail names a machine the way its own daemon does. The
                         // host's roster name stands in until that daemon has answered.
-                        label: entry.node?.name ?? entry.label,
+                        // A server still in its onboarding chat has no name of its own yet.
+                        label: unfinishedIds.includes(entry.id)
+                            ? t().onboarding.cloudConnect.serverOnboardingTitle
+                            : (entry.node?.name ?? entry.label),
                         local: entry.id === LOCAL_HAPPY_AGENT_ID,
                         status: entry.status,
                         working: listed.some((conversation) => conversation.activity === "running"),
@@ -1434,8 +1468,10 @@ function DesktopScreens(props: DesktopRendererProps) {
                             : {}),
                     };
                 })}
-                selectedId={activeId}
+                selectedId={chatSelectedId ?? activeId}
                 onSelect={(id) => {
+                    // The unfinished server on show is already here.
+                    if (id === chatSelectedId) return;
                     // Leaving the "+" tab for a connection leaves what it had open.
                     if (addSelected) {
                         props.ways.waysClose();
@@ -1507,11 +1543,15 @@ function DesktopScreens(props: DesktopRendererProps) {
                     ? {
                           add: {
                               label: t().desktop.window.addHappy,
-                              selected: addSelected,
+                              selected: addSelected && chatSelectedId === undefined,
                               onAdd: () => {
+                                  // Past the first Happy Cloud server, "+" makes the
+                                  // next one at once.
+                                  if (directory.happyAgents.some((entry) => entry.happyCloud))
+                                      cloudConnect.serverAdd();
                                   // With local Happy already here, the only way left
                                   // to add is Happy Cloud: no need to ask which.
-                                  if (desktopLocalSetUp(runtime)) cloudConnect.connectOpen();
+                                  else if (desktopLocalSetUp(runtime)) cloudConnect.connectOpen();
                                   props.ways.waysOpen();
                               },
                           },
@@ -2157,6 +2197,18 @@ function DesktopWays(props: {
             }}
         />
     );
+}
+/** The rail entry of the server whose onboarding chat Happy Cloud's screens show. */
+function desktopCloudChatServerId(store: DesktopCloudConnectStore | undefined): string | undefined {
+    const name = store?.get()?.kind === "chat" ? store.chat()?.get().server.name : undefined;
+    return name ? `connection:${happyCloudConnectionId(name)}` : undefined;
+}
+/** The unfinished servers' entry IDs, one per line: a value React can compare. */
+function desktopUnfinishedIds(directory: HappyAgentDirectorySnapshot): string {
+    return directory.happyAgents
+        .filter(desktopServerUnfinished)
+        .map((entry) => entry.id)
+        .join("\n");
 }
 /** Whether Happy Cloud's screens may stand in the rail's "+" tab: not those in a page's place. */
 function desktopCloudConnectInTab(view: CloudConnectView | undefined): boolean {
@@ -3259,6 +3311,20 @@ if (cloudWebJoinOpened) {
                           // Its reservation gave way: the server itself, with
                           // its "Sign in again", through the start page too.
                           signInShow: cloudServerOpen,
+                          chatOpen: (connectionId) =>
+                              happyAgents
+                                  .get()
+                                  .happyAgents.some(
+                                      (entry) =>
+                                          entry.remoteId === connectionId &&
+                                          desktopServerUnfinished(entry),
+                                  ),
+                          chatDraftKeep: (connectionId, text) =>
+                              happyAgents
+                                  .get()
+                                  .happyAgents.find((entry) => entry.remoteId === connectionId)
+                                  ?.setup?.onboarding.onboardingChat()
+                                  ?.textUpdate(text),
                           landed: cloudServerLanded,
                           gatesFollow: (connectionId, changed) =>
                               desktopCloudChatGatesFollow(happyAgents, connectionId, changed),
