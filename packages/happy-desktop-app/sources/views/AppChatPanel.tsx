@@ -13,7 +13,12 @@ import {
     type HappyAgentSessionId,
     type HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
-import { ChatPanel, genUiMessageActions, type GenUiActionType } from "happy-desktop-ui";
+import {
+    ChatPanel,
+    conversationPreviewText,
+    genUiMessageActions,
+    type GenUiActionType,
+} from "happy-desktop-ui";
 import { botFace, ownerInitials } from "../agentFaces";
 import type {
     AppHappyAgentDirectorySnapshot,
@@ -108,6 +113,7 @@ export function appChatPanelModelCreate(input: {
     const exchange = chatPanelExchangeStoreCreate({
         conversation: source(() => conversationOf(session?.workspace, route)),
         shown: input.shown,
+        unread: source(() => botOf(session?.workspace, route)?.conversation.unread === true),
         formPending: source(
             () => session?.formRequests?.(false)?.get().summaries.has(route.chatId) === true,
         ),
@@ -130,6 +136,10 @@ function entryOf(
     route: PanelRoute,
 ): AppHappyAgentEntry | undefined {
     return directory.happyAgents.find((entry) => entry.id === route.happyAgentId);
+}
+
+function botOf(workspace: HappyAgentWorkspaceStore | undefined, route: PanelRoute) {
+    return workspace?.get().list.bots.find((bot) => bot.conversation.id === route.chatId);
 }
 
 function conversationOf(
@@ -198,6 +208,10 @@ export type AppChatPanelProps = {
     /** Opens a web address where the person opens them. */
     readonly externalOpen: (url: string) => void;
     readonly onHeightChange: (height: number) => void;
+    /** Whether the panel's place is held for a preview of what the agent just said. */
+    readonly previewAsked: ChatPanelSource<boolean>;
+    readonly onPreviewHeightChange: (height: number | undefined) => void;
+    readonly onPreviewOpen: () => void;
 };
 
 /** The person's Chief of Staff in the floating chat panel, drawn from its server's live stores. */
@@ -249,7 +263,12 @@ export function AppChatPanel(props: AppChatPanelProps) {
         formsStore?.get ?? nothing,
         formsStore?.get ?? nothing,
     );
-    const bot = snapshot?.list.bots.find((candidate) => candidate.conversation.id === route.chatId);
+    const previewAsked = useSyncExternalStore(
+        props.previewAsked.subscribe,
+        props.previewAsked.get,
+        props.previewAsked.get,
+    );
+    const bot = botOf(workspace, route);
     const name = bot?.name ?? entry?.chiefOfStaffName ?? "Happy";
     const availability =
         entry && connection
@@ -278,6 +297,21 @@ export function AppChatPanel(props: AppChatPanelProps) {
         ...(heldBy === undefined ? [] : [heldBy]),
         ...(composer.submission.status === "failed" ? [composer.submission.error.message] : []),
     ];
+    // Shown unasked is only what the server calls unread, or a question that waits,
+    // which it may not mark; it goes once it is read or answered.
+    const asking = exchange.entries.some(
+        (row) =>
+            row.kind === "request" &&
+            row.request.kind === "userInput" &&
+            row.request.status === "pending",
+    );
+    const previewText =
+        previewAsked && (asking || bot?.conversation.unread === true)
+            ? (conversationPreviewText(exchange.entries) ??
+              (exchange.elsewhere === "answer"
+                  ? t().shell.activity.awaitingAnswer({ name })
+                  : undefined))
+            : undefined;
     const pathOpen = (path: string) => elsewhereOpen({ kind: "route", path });
     const fullOpen = () => pathOpen(happyAgentRoutePath(route));
     const linkOpen = (url: string) => elsewhereOpen({ kind: "link", url });
@@ -402,6 +436,15 @@ export function AppChatPanel(props: AppChatPanelProps) {
                 : {})}
             onValueChange={(value) => workspace?.composerTextUpdate(composer.scopeId, value)}
             placeholder={t().conversation.chatPanel.placeholder}
+            {...(previewText === undefined
+                ? {}
+                : {
+                      preview: {
+                          text: previewText,
+                          onOpen: props.onPreviewOpen,
+                          onHeightChange: props.onPreviewHeightChange,
+                      },
+                  })}
             running={conversation?.running === true}
             submitDisabled={submitDisabled}
         />

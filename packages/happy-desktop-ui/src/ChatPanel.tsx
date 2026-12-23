@@ -14,6 +14,14 @@ const EXCHANGE_MAX_HEIGHT = 440;
 /** The tallest window the panel is given. */
 const PANEL_MAX_HEIGHT = 720;
 
+export type ChatPanelPreview = {
+    readonly text: string;
+    /** Opens the chat it belongs to, where it stands. */
+    readonly onOpen: () => void;
+    /** Told the height it wants, and nothing once it is gone; read once, as it comes. */
+    readonly onHeightChange?: (height: number | undefined) => void;
+};
+
 export type ChatPanelProps = {
     /** The face the server gives the bot. */
     avatar: Pick<AvatarProps, "imageTheme" | "imageUrl" | "initials" | "placeholderSeed">;
@@ -46,6 +54,8 @@ export type ChatPanelProps = {
     onStop?: () => void;
     onValueChange: (value: string) => void;
     placeholder: string;
+    /** What the bot just said, alone in the panel's place until it is opened. */
+    preview?: ChatPanelPreview;
     running?: boolean;
     /** Keeps the draft editable while nothing can be sent. */
     submitDisabled?: boolean;
@@ -57,7 +67,8 @@ export type ChatPanelProps = {
  * the exchange between the two, so the input goes down with the panel's lower
  * edge and the top never moves; the panel asks its window for the height it
  * wants. It paints a tint rather than a surface, so the window's own material
- * shows through.
+ * shows through. With a preview it is that message's bubble alone, and keeps
+ * the rest laid out unseen, so it opens at its full height in one step.
  */
 export function ChatPanel(props: ChatPanelProps) {
     const { composer } = props;
@@ -107,6 +118,7 @@ export function ChatPanel(props: ChatPanelProps) {
             className={["happy-chat-panel", props.className].filter(Boolean).join(" ")}
             data-expanded={props.exchange ? "" : undefined}
             data-happy-desktop-ui="chat-panel"
+            data-preview={props.preview ? "" : undefined}
             data-testid={props["data-testid"]}
         >
             <div className="happy-chat-panel__header" ref={headerRef}>
@@ -235,8 +247,38 @@ export function ChatPanel(props: ChatPanelProps) {
                     />
                 </div>
             </div>
+            {props.preview ? <Preview {...props.preview} /> : null}
         </section>
     );
+}
+
+function Preview(props: ChatPanelPreview) {
+    const [ref] = useState(() => previewMeasure(props.onHeightChange));
+    return (
+        <button
+            className="happy-chat-panel__preview"
+            data-happy-desktop-ui="chat-panel-preview"
+            onClick={props.onOpen}
+            ref={ref}
+            type="button"
+        >
+            <span className="happy-chat-panel__preview-bubble">
+                <span className="happy-chat-panel__preview-text">{props.text}</span>
+            </span>
+        </button>
+    );
+}
+
+function previewMeasure(report: ChatPanelPreview["onHeightChange"]) {
+    return (node: HTMLElement | null) => {
+        if (!node || !report) return;
+        const observer = new ResizeObserver(() => report(node.offsetHeight));
+        observer.observe(node);
+        return () => {
+            observer.disconnect();
+            report(undefined);
+        };
+    };
 }
 
 /**

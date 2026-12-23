@@ -199,6 +199,50 @@
     );
 }
 
+/* The preview lies over the panel's own parts, which stay laid out under it and
+   keep the cursor. Its bubble is a one-line one of the exchange's: 35px. */
+.happy-chat-panel[data-preview] {
+    position: relative;
+}
+
+.happy-chat-panel[data-preview] > :not(.happy-chat-panel__preview) {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.happy-chat-panel__preview {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    box-sizing: border-box;
+    padding: var(--happy-chat-panel-inset);
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-chat-panel__preview-bubble {
+    min-width: 0;
+    padding: 6px 11px 5px;
+    background: var(--chat-panel-bubble-background);
+    border-radius: 16px;
+    box-shadow: var(--happy-messaging-bubble-shadow);
+}
+
+.happy-chat-panel__preview-text {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 16px;
+    line-height: 24px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
 /* A bubble is lighter than the material it lies on, whatever shows through that. */
 .happy-chat-panel .happy-message[data-peer]:not([data-agent]):not([data-own]) .happy-message__body,
 .happy-chat-panel .happy-typing-bubble {

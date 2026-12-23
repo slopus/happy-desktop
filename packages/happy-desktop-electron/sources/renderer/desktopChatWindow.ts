@@ -311,6 +311,9 @@ export function desktopChatWindowCreate(
                           mainWindowOpen({ ...target, connectionId: happyAgentId }),
                       externalOpen: (url: string) => void window.open(url, "_blank", "noopener"),
                       onHeightChange: panel.heightSet,
+                      previewAsked: panel.previewAsked,
+                      onPreviewHeightChange: panel.previewSet,
+                      onPreviewOpen: panel.previewOpen,
                   } satisfies AppChatPanelProps,
               }
             : {}),

@@ -2011,6 +2011,7 @@ function chatPanelInstall(): void {
                 if (main && !main.webContents.isDestroyed())
                     main.webContents.send(desktopIpc.chatPanelChanged, state);
             },
+            conversationFocused: (chat) => chatWindows.get(chat.key)?.isFocused() === true,
             menuBar: !desktopWindowsHidden,
         },
         desktopConfigStore.get(),
@@ -2018,21 +2019,32 @@ function chatPanelInstall(): void {
     chatPanel = panel;
     desktopConfigStore.subscribe((config) => panel.configReceived(config));
     ipcMain.handle(desktopIpc.chatPanelGet, () => panel.get());
-    ipcMain.handle(desktopIpc.chatPanelShownGet, () => panel.shownGet());
+    ipcMain.handle(desktopIpc.chatPanelViewGet, () => panel.viewGet());
     // Only the main window knows the server on screen; a superseded one is not heard.
     const fromMain = (sender: WebContents) => windowLifecycle.get()?.webContents === sender;
-    ipcMain.on(desktopIpc.chatPanelTargetSet, (event, path: unknown) => {
-        if (fromMain(event.sender)) panel.targetSet(chatWindowResolve(path));
+    ipcMain.on(desktopIpc.chatPanelTargetSet, (event, path: unknown, unread: unknown) => {
+        if (fromMain(event.sender))
+            panel.targetSet(event.sender, chatWindowResolve(path), unread === true);
+    });
+    ipcMain.on(desktopIpc.chatPanelPreviewAsk, (event) => {
+        if (fromMain(event.sender)) panel.previewAsk();
     });
     ipcMain.on(desktopIpc.chatPanelRecordingSet, (event, recording: unknown) => {
         if (fromMain(event.sender)) panel.recordingSet(event.sender, recording === true);
     });
+    const fromPanel = (sender: WebContents) => panel.windowGet()?.webContents === sender;
     ipcMain.on(desktopIpc.chatPanelHeightSet, (event, height: unknown) => {
-        if (panel.windowGet()?.webContents === event.sender && typeof height === "number")
-            panel.heightSet(height);
+        if (fromPanel(event.sender) && typeof height === "number") panel.heightSet(height);
+    });
+    ipcMain.on(desktopIpc.chatPanelPreviewSet, (event, height: unknown) => {
+        if (fromPanel(event.sender))
+            panel.previewSet(typeof height === "number" ? height : undefined);
+    });
+    ipcMain.on(desktopIpc.chatPanelPreviewOpen, (event) => {
+        if (fromPanel(event.sender)) panel.previewOpen();
     });
     ipcMain.on(desktopIpc.chatPanelHide, (event) => {
-        if (panel.windowGet()?.webContents === event.sender) panel.hide();
+        if (fromPanel(event.sender)) panel.hide();
     });
 }
 

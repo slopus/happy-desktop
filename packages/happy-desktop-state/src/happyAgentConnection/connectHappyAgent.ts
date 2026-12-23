@@ -3765,6 +3765,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             case "question.created":
                 updateQuestion(event.payload.question.agentId, event.payload.question);
+                if (event.payload.question.status === "pending")
+                    options.onQuestionAsked?.(event.payload.question.agentId);
                 return;
             case "question.updated":
                 for (const entry of sessions.values()) {

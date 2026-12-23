@@ -20,6 +20,7 @@ import {
     type DesktopDebugSnapshot,
     type DesktopDiagnosticsKind,
     type DesktopChatPanelState,
+    type DesktopChatPanelView,
     type DesktopConfig,
     type DesktopDaemonSnapshot,
     type DesktopGuestKeyEvent,
@@ -400,17 +401,21 @@ const bridge: HappyDesktopBridge = {
                           desktopIpc.chatPanelChanged,
                           listener,
                       ),
-                  targetSet: (path: string | undefined) =>
-                      ipcRenderer.send(desktopIpc.chatPanelTargetSet, path),
+                  targetSet: (path: string | undefined, unread: boolean) =>
+                      ipcRenderer.send(desktopIpc.chatPanelTargetSet, path, unread),
+                  previewAsk: () => ipcRenderer.send(desktopIpc.chatPanelPreviewAsk),
                   recordingSet: (recording: boolean) =>
                       ipcRenderer.send(desktopIpc.chatPanelRecordingSet, recording),
                   hide: () => ipcRenderer.send(desktopIpc.chatPanelHide),
                   heightSet: (height: number) =>
                       ipcRenderer.send(desktopIpc.chatPanelHeightSet, height),
-                  shownSubscribe: (listener: (shown: boolean) => void) =>
+                  previewSet: (height: number | undefined) =>
+                      ipcRenderer.send(desktopIpc.chatPanelPreviewSet, height),
+                  previewOpen: () => ipcRenderer.send(desktopIpc.chatPanelPreviewOpen),
+                  viewSubscribe: (listener: (view: DesktopChatPanelView) => void) =>
                       currentSubscribe(
-                          desktopIpc.chatPanelShownGet,
-                          desktopIpc.chatPanelShownChanged,
+                          desktopIpc.chatPanelViewGet,
+                          desktopIpc.chatPanelViewChanged,
                           listener,
                       ),
               },

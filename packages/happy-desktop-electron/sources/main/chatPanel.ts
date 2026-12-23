@@ -13,10 +13,12 @@ import {
     CHAT_PANEL_HOTKEY_DEFAULT,
     hotkeyAccelerator,
 } from "happy-desktop-state/host";
-import menuBarMark from "../../../happy-desktop-ui/src/assets/brand/logo-black.png?inline";
+import menuBarMark from "../../../happy-desktop-ui/src/assets/brand/menu-bar.png?inline";
+import menuBarUnreadMark from "../../../happy-desktop-ui/src/assets/brand/menu-bar-unread.png?inline";
 import {
     desktopIpc,
     type DesktopChatPanelState,
+    type DesktopChatPanelView,
     type DesktopConfig,
 } from "../shared/desktopContract";
 import type { ChatWindowSubject } from "./chatWindow";
@@ -26,10 +28,18 @@ import type { DesktopWindowBounds } from "./windowLifecycle";
 const PANEL_SIZE = { width: 360, height: 136 };
 /** What a page may ask for; anything taller scrolls inside it. */
 const PANEL_HEIGHT = { min: 80, max: 720 };
+/** What a page may ask for its preview: a line, or a few. */
+const PREVIEW_HEIGHT = { min: 48, max: 160 };
+/**
+ * How long a preview is waited for once asked; how long it is held back in case
+ * the message is read at once in a window that shows it; how long it stays; and
+ * how often it looks again while the pointer keeps it.
+ */
+const PREVIEW_MS = { asked: 10_000, settle: 400, stay: 6_000, pointer: 1_000 };
 /** How far the panel stands from the screen's top edge, or from the menu bar icon. */
 const PANEL_GAP = { screen: 12, menuBar: 4 };
-/** The mark's size in the menu bar, whose own icons are drawn in about 16 points. */
-const MENU_BAR_MARK_SIZE = 14;
+/** The menu bar icon's size in points; the mark takes 14 of it, about what others do. */
+const MENU_BAR_ICON_SIZE = { width: 20, height: 18 };
 
 /**
  * What makes the panel's window a panel: it takes the keyboard without
@@ -41,8 +51,10 @@ export const chatPanelWindowOptions: BrowserWindowConstructorOptions = {
     frame: false,
     titleBarStyle: "default",
     minWidth: PANEL_SIZE.width,
-    minHeight: PANEL_HEIGHT.min,
+    minHeight: PREVIEW_HEIGHT.min,
     resizable: false,
+    // A preview is pressed while another app is the one in use.
+    acceptFirstMouse: true,
     backgroundColor: "#00000000",
     vibrancy: "popover",
     // It is used while another app is the active one, where macOS would grey it.
@@ -91,6 +103,8 @@ export interface ChatPanelHost {
     /** Brings the main window forward, which is all there is to open without a conversation. */
     mainWindowOpen(): void;
     stateChanged(state: DesktopChatPanelState): void;
+    /** Whether a chat window of this conversation's own is the one in use. */
+    conversationFocused(chat: ChatWindowSubject): boolean;
     /** Whether the panel may have an icon in the menu bar; a hidden run may not. */
     readonly menuBar: boolean;
 }
@@ -99,7 +113,9 @@ export interface ChatPanelHost {
  * The floating panel on macOS that shows the person's Chief of Staff over
  * whatever app they are in: its system-wide hotkey, its menu bar icon, and its
  * one window, which is hidden rather than closed so it opens at once with its
- * draft. The conversation is the one the main window last named.
+ * draft. The conversation is the one the main window last named. What the agent
+ * says there while the panel is away puts a dot on the icon until it is read,
+ * and shows for a moment in the same window, small and without the keyboard.
  */
 export class ChatPanel {
     private config: DesktopConfig;
@@ -107,7 +123,12 @@ export class ChatPanel {
     private panel?: ChatPanelWindow;
     /** The height its page last asked for, in the page's own pixels. */
     private height = PANEL_SIZE.height;
-    private shown = false;
+    private view: DesktopChatPanelView = "away";
+    /** The preview is on screen, and not only asked for. */
+    private previewUp = false;
+    private previewTimer?: ReturnType<typeof setTimeout>;
+    private unread = false;
+    private targetSender?: WebContents;
     private tray?: Tray;
     private accelerator?: string;
     private recorder?: WebContents;
@@ -125,8 +146,8 @@ export class ChatPanel {
         return this.state;
     }
 
-    shownGet(): boolean {
-        return this.shown;
+    viewGet(): DesktopChatPanelView {
+        return this.view;
     }
 
     /** The panel's window, while there is one. */
@@ -140,9 +161,107 @@ export class ChatPanel {
         this.apply();
     }
 
-    /** The conversation the panel opens from now on; one already open stays until then. */
-    targetSet(target: ChatWindowSubject | undefined): void {
+    /**
+     * The conversation the panel opens from now on, one already open staying
+     * until then, and whether it is unread, as the main window's page `sender` knows.
+     */
+    targetSet(sender: WebContents, target: ChatWindowSubject | undefined, unread: boolean): void {
         this.target = target;
+        this.unreadSet(unread);
+        if (this.targetSender === sender) return;
+        this.targetSender = sender;
+        // Without that page nobody would say when it is read.
+        sender.once("destroyed", () => {
+            if (this.targetSender !== sender) return;
+            this.targetSender = undefined;
+            this.unreadSet(false);
+        });
+    }
+
+    private unreadSet(unread: boolean): void {
+        if (unread === this.unread) return;
+        this.unread = unread;
+        this.tray?.setImage(menuBarImage(unread));
+    }
+
+    /**
+     * Gets a preview of what the agent just said or asked, from a page that is
+     * made for it if there is none. The page has it shown once it has the words.
+     */
+    previewAsk(): void {
+        const { target } = this;
+        const enabled = this.config.chatPanelEnabled ?? CHAT_PANEL_ENABLED_DEFAULT;
+        if (!enabled || !target || this.view === "open") return;
+        if (this.host.conversationFocused(target)) return;
+        if (this.panel?.key !== target.key) this.windowClose();
+        const asked = this.view === "preview";
+        this.viewChange("preview");
+        // One already on its way shows what is newest when it comes.
+        if (this.previewUp) this.previewStay(PREVIEW_MS.stay);
+        else if (!asked) this.previewWait(PREVIEW_MS.asked, () => this.hide());
+        if (!this.panel) this.windowOpen(this.previewBounds(PREVIEW_HEIGHT.min), target);
+    }
+
+    /** The page has a preview this tall, or none any more: it was read elsewhere. */
+    previewSet(wanted: number | undefined): void {
+        const window = this.windowGet();
+        if (!window || this.view !== "preview") return;
+        if (wanted === undefined || !Number.isFinite(wanted)) {
+            this.hide();
+            return;
+        }
+        const height = Math.min(Math.max(wanted, PREVIEW_HEIGHT.min), PREVIEW_HEIGHT.max);
+        if (this.previewUp) {
+            const zoom = window.webContents.zoomFactor;
+            window.setBounds({ ...window.getBounds(), height: Math.round(height * zoom) });
+            return;
+        }
+        window.setBounds(this.previewBounds(height));
+        this.previewWait(PREVIEW_MS.settle, () => {
+            this.previewUp = true;
+            window.showInactive();
+            this.previewStay(PREVIEW_MS.stay);
+        });
+    }
+
+    /** The preview was pressed: it opens into the chat where it stands. */
+    previewOpen(): void {
+        if (this.view === "preview") this.show();
+    }
+
+    /** Below the menu bar icon, or where the hotkey opens the panel while there is none. */
+    private previewBounds(height: number): DesktopWindowBounds {
+        const anchor = this.tray?.getBounds();
+        const display = anchor
+            ? screen.getDisplayMatching(anchor)
+            : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+        const zoom = this.windowGet()?.webContents.zoomFactor ?? 1;
+        const size = {
+            width: Math.round(PANEL_SIZE.width * zoom),
+            height: Math.round(height * zoom),
+        };
+        return chatPanelBounds(size, display.workArea, anchor);
+    }
+
+    /** Puts the preview away after `ms`, or once the pointer has left it. */
+    private previewStay(ms: number): void {
+        this.previewWait(ms, () => {
+            const bounds = this.windowGet()?.getBounds();
+            const pointer = screen.getCursorScreenPoint();
+            const over =
+                bounds !== undefined &&
+                pointer.x >= bounds.x &&
+                pointer.x < bounds.x + bounds.width &&
+                pointer.y >= bounds.y &&
+                pointer.y < bounds.y + bounds.height;
+            if (over) this.previewStay(PREVIEW_MS.pointer);
+            else this.hide();
+        });
+    }
+
+    private previewWait(ms: number, then: () => void): void {
+        clearTimeout(this.previewTimer);
+        this.previewTimer = setTimeout(then, ms);
     }
 
     /**
@@ -167,14 +286,14 @@ export class ChatPanel {
 
     /** Hides the panel, or opens it: below the menu bar icon at `anchor`, else at the top. */
     toggle(anchor?: Rectangle): void {
-        if (this.shown) this.hide();
+        if (this.view === "open") this.hide();
         else this.show(anchor);
     }
 
     hide(): void {
         const window = this.windowGet();
         window?.hide();
-        this.shownChange(false);
+        this.viewChange("away");
     }
 
     /** The page of the panel wants this height. Its top edge stays where it is. */
@@ -182,6 +301,8 @@ export class ChatPanel {
         const window = this.windowGet();
         if (!window || !Number.isFinite(wanted)) return;
         this.height = Math.min(Math.max(wanted, PANEL_HEIGHT.min), PANEL_HEIGHT.max);
+        // Its preview stands there for now, and has a height of its own.
+        if (this.view === "preview") return;
         const bounds = window.getBounds();
         const { workArea } = screen.getDisplayMatching(bounds);
         const { width, height } = this.size();
@@ -212,7 +333,7 @@ export class ChatPanel {
         const window = this.windowGet();
         this.panel = undefined;
         this.height = PANEL_SIZE.height;
-        this.shownChange(false);
+        this.viewChange("away");
         window?.destroy();
     }
 
@@ -223,11 +344,19 @@ export class ChatPanel {
             return;
         }
         if (this.panel?.key !== target.key) this.windowClose();
-        const display = anchor
-            ? screen.getDisplayMatching(anchor)
-            : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+        // A preview opens where it stands, by whatever opens it.
+        const preview = this.previewUp ? this.windowGet()?.getBounds() : undefined;
+        const display = preview
+            ? screen.getDisplayMatching(preview)
+            : anchor
+              ? screen.getDisplayMatching(anchor)
+              : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
         const bounds = chatPanelBounds(this.size(), display.workArea, anchor);
-        this.shown = true;
+        if (preview) {
+            bounds.x = preview.x;
+            bounds.y = preview.y;
+        }
+        this.viewChange("open");
         if (!this.panel) {
             this.windowOpen(bounds, target);
             return;
@@ -249,19 +378,19 @@ export class ChatPanel {
         });
         window.once("ready-to-show", () => {
             panel.ready = true;
-            if (this.panel === panel && this.shown) this.present(window);
+            if (this.panel === panel && this.view === "open") this.present(window);
         });
         // macOS takes it off the screen and puts it back too, with the rest of Happy.
         window.on("hide", () => {
-            if (this.panel === panel) this.shownChange(false);
+            if (this.panel === panel) this.viewChange("away");
         });
         window.on("show", () => {
-            if (this.panel === panel) this.shownChange(true);
+            if (this.panel === panel && this.view === "away") this.viewChange("open");
         });
         window.on("closed", () => {
             if (this.panel !== panel) return;
             this.panel = undefined;
-            this.shownChange(false);
+            this.viewChange("away");
         });
         // One whose page never came, or died, is retired: asking again builds a new one.
         const failed = () => {
@@ -274,12 +403,21 @@ export class ChatPanel {
     private present(window: BrowserWindow): void {
         window.show();
         window.webContents.focus();
-        this.shownChange(true);
+        this.viewSend();
     }
 
-    private shownChange(shown: boolean): void {
-        this.shown = shown;
-        this.windowGet()?.webContents.send(desktopIpc.chatPanelShownChanged, shown);
+    private viewChange(view: DesktopChatPanelView): void {
+        if (view !== "preview") {
+            clearTimeout(this.previewTimer);
+            this.previewUp = false;
+        }
+        if (view === this.view) return;
+        this.view = view;
+        this.viewSend();
+    }
+
+    private viewSend(): void {
+        this.windowGet()?.webContents.send(desktopIpc.chatPanelViewChanged, this.view);
     }
 
     private apply(): void {
@@ -308,7 +446,7 @@ export class ChatPanel {
             this.tray?.destroy();
             this.tray = undefined;
         } else if (this.host.menuBar && !this.tray) {
-            this.tray = new Tray(menuBarImage());
+            this.tray = new Tray(menuBarImage(this.unread));
             this.tray.setToolTip("Happy");
             this.tray.on("click", (_event, bounds) => this.toggle(bounds));
         }
@@ -325,19 +463,25 @@ function hotkeyRegister(accelerator: string, pressed: () => void): boolean {
     }
 }
 
-/** Happy's mark as a template image, which macOS colours for the menu bar. */
-function menuBarImage(): Electron.NativeImage {
-    const mark = nativeImage.createFromDataURL(menuBarMark);
+/**
+ * Happy's mark for the menu bar. At rest it is a template image, which macOS
+ * colours. One with the unread dot has a colour of its own, so macOS would not,
+ * and it cannot say how dark the menu bar is, which follows the wallpaper: the
+ * mark then lies on a white tile, legible on any.
+ */
+function menuBarImage(unread: boolean): Electron.NativeImage {
+    const mark = nativeImage.createFromDataURL(unread ? menuBarUnreadMark : menuBarMark);
     const image = nativeImage.createEmpty();
     for (const scaleFactor of [1, 2]) {
-        const side = MENU_BAR_MARK_SIZE * scaleFactor;
+        const width = MENU_BAR_ICON_SIZE.width * scaleFactor;
+        const height = MENU_BAR_ICON_SIZE.height * scaleFactor;
         image.addRepresentation({
             scaleFactor,
-            width: side,
-            height: side,
-            buffer: mark.resize({ width: side, height: side, quality: "best" }).toPNG(),
+            width,
+            height,
+            buffer: mark.resize({ width, height, quality: "best" }).toPNG(),
         });
     }
-    image.setTemplateImage(true);
+    image.setTemplateImage(!unread);
     return image;
 }

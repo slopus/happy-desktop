@@ -75,6 +75,7 @@ import {
     hostModeOf,
     type ThemeMode,
     chatPanelStoreOwnedCreate,
+    happyAgentBotAttention,
     keepAwakeStoreOwnedCreate,
     type ChatPanelStore,
     type KeepAwakeStore,
@@ -206,7 +207,11 @@ import {
     desktopCustomThemeMigrationPersistence,
 } from "./desktopAppearanceTheme";
 import { desktopAttentionPersistence } from "./desktopAttention";
-import { chatPanelTargetPublish, desktopChatPanelWindowCreate } from "./desktopChatPanel";
+import {
+    chatPanelTargetPublish,
+    desktopChatPanelWindowCreate,
+    type ChatPanelTargetPublisher,
+} from "./desktopChatPanel";
 import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
 import {
@@ -2878,6 +2883,7 @@ if (cloudWebJoinOpened) {
         // open palette is a question in progress, not a place to come back to.
         const commandPalette = commandPaletteStoreCreate();
         const connectionUis = new Map<string, DesktopConnectionUi>();
+        let panelTarget: ChatPanelTargetPublisher | undefined;
         // Every sign-in that comes back to the window becomes one centered
         // notice. A callback read before that notice's store exists, such as
         // the one that launched the app, waits here for it.
@@ -3080,7 +3086,9 @@ if (cloudWebJoinOpened) {
                     }),
                 );
             },
+            questionAsked: (happyAgentId, sessionId) => panelTarget?.said(happyAgentId, sessionId),
             sessionFinished: (happyAgentId, sessionId, stillCurrent) => {
+                panelTarget?.said(happyAgentId, sessionId);
                 completionChimePlay(
                     () =>
                         stillCurrent() &&
@@ -3764,8 +3772,24 @@ if (cloudWebJoinOpened) {
               })
             : undefined;
         if (panelBridge && chatPanel) {
+            // Nothing pops up for a muted bot, or for the chat the person is looking at.
+            const target = chatPanelTargetPublish(happyAgents, panelBridge, (id, chatId) => {
+                const bot = happyAgents
+                    .get()
+                    .happyAgents.find((entry) => entry.id === id)
+                    ?.bots.find((candidate) => candidate.conversation.id === chatId);
+                if (!bot || happyAgentBotAttention(attention.get(), id, bot.id) !== "normal")
+                    return false;
+                const route = happyAgentRoutePathParse(
+                    (connectionUis.get(id)?.router ?? happyAgentRouter).state.location.pathname,
+                );
+                const active = happyAgents.get().activeHappyAgentId ?? LOCAL_HAPPY_AGENT_ID;
+                const onScreen = active === id && route?.kind === "chat" && route.chatId === chatId;
+                return !(onScreen && document.hasFocus());
+            });
+            panelTarget = target;
             appDisposers.push(
-                chatPanelTargetPublish(happyAgents, panelBridge),
+                () => target.dispose(),
                 panelBridge.stateSubscribe((state) => chatPanel.hotkeyStatusReceived(state.hotkey)),
             );
         }

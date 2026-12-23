@@ -541,6 +541,8 @@ export interface HappyAgentDirectoryDeps {
         result: { readonly ok: true } | { readonly ok: false; readonly code: string | undefined },
     ) => void;
     /** A top-level session on one Happy Agent finished a turn. */
+    /** An agent just asked the person something. */
+    readonly questionAsked?: (happyAgentId: string, sessionId: string) => void;
     readonly sessionFinished?: (
         happyAgentId: string,
         sessionId: string,
@@ -1635,6 +1637,7 @@ export function happyAgentDirectoryStoreCreate(
                     : {}),
                 sessionFinished: (sessionId, stillCurrent) =>
                     deps.sessionFinished?.(happyAgent.entry.id, sessionId, stillCurrent),
+                questionAsked: (sessionId) => deps.questionAsked?.(happyAgent.entry.id, sessionId),
                 sessionChanged: () => {
                     if (!happyAgent.entry.happyCloud || happyAgent.connection !== connection)
                         return;

@@ -64,7 +64,8 @@ export {
     type HappyCallMicrophoneNoticeProps,
 } from "./HappyCallMicrophoneNotice";
 export { genUiMessageActions } from "./genUi/genUiMessageDocument";
-export { ChatPanel, type ChatPanelProps } from "./ChatPanel";
+export { ChatPanel, type ChatPanelPreview, type ChatPanelProps } from "./ChatPanel";
+export { conversationPreviewText } from "./conversationPreviewText";
 export { HotkeyField, type HotkeyFieldProps } from "./HotkeyField";
 export { HappyCallIncoming, type HappyCallIncomingProps } from "./HappyCallIncoming";
 export { HappyCallJoinBanner, type HappyCallJoinBannerProps } from "./HappyCallJoinBanner";

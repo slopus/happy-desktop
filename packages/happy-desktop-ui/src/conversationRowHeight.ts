@@ -535,6 +535,11 @@ const BARE_OUTSET = 8 + 24;
 export function bareContentWidth(width: number): number {
     return contentWidth(width) + BARE_OUTSET;
 }
+/**
+ * How much wider than an agent's text column a bare transcript's cards are:
+ * 11px further out at the end, and a question or a failure 2px in at the start.
+ */
+const BARE_CARD_REACH = { framed: 9, shown: 11 } as const;
 /** Collapsed `.happy-agent-activity-row` heights, by activity kind. */
 const ACTIVITY_HEIGHT = { tool: 32, labeled: 32, reasoning: 40, agentMessage: 32 } as const;
 /** `.happy-agent-activity__line`, which a shown Gen UI card's row leaves out. */
@@ -1813,7 +1818,13 @@ export function conversationRowHeight(
 ): number | undefined {
     const entry = entries[index];
     if (!entry) return undefined;
-    const width = contentWidth(context.width);
+    const width =
+        contentWidth(context.width) +
+        (!context.bare || entry.kind === "message"
+            ? 0
+            : entry.kind === "request" || entry.kind === "notice"
+              ? BARE_CARD_REACH.framed
+              : BARE_CARD_REACH.shown);
     if (entry.kind === "agentActivity") {
         const startsGroup =
             !context.bare &&

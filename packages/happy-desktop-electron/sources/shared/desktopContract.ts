@@ -1600,6 +1600,13 @@ export interface DesktopChatPanelState {
 }
 
 /**
+ * How the chat panel stands on screen: not at all, as a preview of what the
+ * agent just said, or open. A preview may still be on its way: its page says
+ * when it has something to show.
+ */
+export type DesktopChatPanelView = "away" | "preview" | "open";
+
+/**
  * The floating chat panel on macOS: a chat window that opens over other apps
  * by a system-wide hotkey or from the menu bar. Its settings are the desktop
  * document's `chatPanelEnabled` and `chatPanelHotkey`.
@@ -1610,17 +1617,26 @@ export interface DesktopChatPanelBridge {
     /**
      * From the main window: the route path of the conversation the panel
      * shows, the Chief of Staff's on the server on screen, or nothing while
-     * there is none.
+     * there is none; and whether the server says it is unread.
      */
-    targetSet(path: string | undefined): void;
+    targetSet(path: string | undefined, unread: boolean): void;
+    /**
+     * From the main window: the agent just finished a message there, or asked
+     * something, which the person may be shown wherever they are.
+     */
+    previewAsk(): void;
     /** From the main window: a new hotkey is being pressed, so the one in use must not answer. */
     recordingSet(recording: boolean): void;
     /** From the panel itself: puts it away, keeping it as it is. */
     hide(): void;
     /** From the panel itself: the height its content wants, in the page's pixels. */
     heightSet(height: number): void;
-    /** In the panel itself: whether it is on screen, now and then on every change. */
-    shownSubscribe(listener: (shown: boolean) => void): () => void;
+    /** From the panel itself: the height its preview wants, or nothing once there is none. */
+    previewSet(height: number | undefined): void;
+    /** From the panel itself: its preview was pressed, and opens into the chat. */
+    previewOpen(): void;
+    /** In the panel itself: how it stands on screen, now and then on every change. */
+    viewSubscribe(listener: (view: DesktopChatPanelView) => void): () => void;
 }
 
 /** What a chat window leads to that belongs in the main window. */
@@ -1725,8 +1741,11 @@ export const desktopIpc = {
     chatPanelRecordingSet: "happy:chat-panel:recording-set",
     chatPanelHide: "happy:chat-panel:hide",
     chatPanelHeightSet: "happy:chat-panel:height-set",
-    chatPanelShownGet: "happy:chat-panel:shown-get",
-    chatPanelShownChanged: "happy:chat-panel:shown-changed",
+    chatPanelPreviewAsk: "happy:chat-panel:preview-ask",
+    chatPanelPreviewSet: "happy:chat-panel:preview-set",
+    chatPanelPreviewOpen: "happy:chat-panel:preview-open",
+    chatPanelViewGet: "happy:chat-panel:view-get",
+    chatPanelViewChanged: "happy:chat-panel:view-changed",
     mainWindowOpen: "happy:main-window:open",
     mainWindowOpenReceived: "happy:main-window:open-received",
     mainWindowOpenTake: "happy:main-window:open-take",

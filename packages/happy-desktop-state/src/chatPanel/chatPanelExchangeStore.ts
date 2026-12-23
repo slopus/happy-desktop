@@ -40,13 +40,16 @@ const CLOSED: ChatPanelExchangeSnapshot = { open: false, entries: [], sent: 0 };
  * Which part of the conversation the floating chat panel shows. It is a card
  * alone until a message is sent, then that exchange and whatever follows while
  * the panel stays up. Out of sight it goes back to the card, unless a reply is
- * still running or the agent waits on the person, so it opens as it will stay.
+ * still running, the agent waits on the person, or what it said was not read
+ * yet, so it opens as it will stay.
  */
 export function chatPanelExchangeStoreCreate(input: {
     /** The conversation once it is read; undefined until then. */
     readonly conversation: ChatPanelSource<HappyAgentConversationSnapshot | undefined>;
     /** Whether the panel is on screen. */
     readonly shown: ChatPanelSource<boolean>;
+    /** Whether the server says the conversation holds something the person has not read. */
+    readonly unread: ChatPanelSource<boolean>;
     /** Whether a form of the conversation's waits for the person's answer. */
     readonly formPending: ChatPanelSource<boolean>;
     /** Whether a card waits for the person in the main window, or only does more there. */
@@ -59,6 +62,8 @@ export function chatPanelExchangeStoreCreate(input: {
     let sent = 0;
     /** The conversation was read, so what the panel opens on is known. */
     let settled = false;
+    /** It was unread before it was read here, which opening the panel on it clears. */
+    let unreadBefore = false;
     /**
      * The row before the exchange, or null when nothing is; undefined until
      * known. Held while the exchange is open, so none of its rows leave as
@@ -78,8 +83,10 @@ export function chatPanelExchangeStoreCreate(input: {
             (entry) => requestPending(entry) || cardOf(entry) === "answer",
         );
         const waiting = waitingAt >= 0 || input.formPending.get();
+        const unread = input.unread.get() || (unreadBefore && !settled);
+        unreadBefore = unread;
         if (conversation?.ready) {
-            if (!input.shown.get() || !settled) open = conversation.running || waiting;
+            if (!input.shown.get() || !settled) open = conversation.running || waiting || unread;
             else open ||= waiting;
             settled = true;
         }
@@ -119,6 +126,7 @@ export function chatPanelExchangeStoreCreate(input: {
     const unsubscribes = [
         input.conversation.subscribe(publish),
         input.shown.subscribe(publish),
+        input.unread.subscribe(publish),
         input.formPending.subscribe(publish),
         input.cardElsewhere.subscribe(publish),
     ];

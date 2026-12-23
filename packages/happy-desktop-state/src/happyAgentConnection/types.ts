@@ -1340,6 +1340,8 @@ export interface ConnectHappyAgentOptions {
      * is told then instead, and `stillCurrent` expires once they read it.
      */
     onTopLevelSessionFinished?: (sessionId: string, stillCurrent: () => boolean) => void;
+    /** Live questions only: an agent just asked the person something, and waits. */
+    onQuestionAsked?: (sessionId: string) => void;
     /**
      * Whether bootstrap and the event stream wait for the member's profile.
      * A team Happy Agent refuses both to a member who has none yet; the

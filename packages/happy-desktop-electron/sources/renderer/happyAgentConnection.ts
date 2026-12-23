@@ -384,6 +384,8 @@ export interface HappyAgentSessionDeps {
      * it is the owner's to decide.
      */
     readonly sessionFinished?: (sessionId: string, stillCurrent: () => boolean) => void;
+    /** An agent just asked the person something. */
+    readonly questionAsked?: (sessionId: string) => void;
     /**
      * Another person's message arrived in a channel or direct message on this
      * connection that notifies the reader. Whether the window says anything
@@ -734,6 +736,9 @@ export function happyAgentConnectionOpen(input: {
         },
         onTopLevelSessionFinished: (sessionId, stillCurrent) => {
             if (!disposed) input.deps.sessionFinished?.(sessionId, stillCurrent);
+        },
+        onQuestionAsked: (sessionId) => {
+            if (!disposed) input.deps.questionAsked?.(sessionId);
         },
     });
     const cloudUnwatch =

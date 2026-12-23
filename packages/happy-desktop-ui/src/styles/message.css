@@ -875,8 +875,18 @@ button.happy-message__forwarded:focus-visible {
 }
 
 .happy-conversation[data-bare] .happy-message-list__virtual {
+    /* A card is as wide as the panel's own field, past where words end (`BARE_CARD_REACH`). */
+    --happy-chat-text-end: calc(48px - var(--happy-scrollbar-track));
     width: calc(100% + 32px);
     margin-left: -8px;
+}
+
+.happy-conversation[data-bare] .happy-agent-input[data-variant="card"] {
+    margin-left: calc(32px - var(--happy-chat-frame-outset));
+}
+
+.happy-conversation[data-bare] .happy-conversation-error-card.happy-conversation-failure-card {
+    padding-left: calc(32px - var(--happy-chat-frame-outset));
 }
 
 /* With no work and no times beside them, bubbles take more of a narrow column
