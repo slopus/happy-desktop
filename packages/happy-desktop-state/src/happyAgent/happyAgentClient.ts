@@ -2232,6 +2232,7 @@ export function happyAgentWorkspaceClientCreate(
             if (!request) return undefined;
             repositoriesStore ??= happyAgentRepositoriesStoreCreate({
                 request,
+                endpoint: deps.client.endpoint,
                 sync: deps.connection.sync,
             });
             return repositoriesStore;
@@ -2242,6 +2243,7 @@ export function happyAgentWorkspaceClientCreate(
             if (!request) return undefined;
             onboardingSettingsStore ??= happyAgentOnboardingSettingsStoreCreate({
                 request,
+                endpoint: deps.client.endpoint,
                 sync: deps.connection.sync,
             });
             return onboardingSettingsStore;
@@ -2896,6 +2898,11 @@ export function happyAgentWorkspaceClientCreate(
                     happyAgentHealthCapability(deps.connection.sync.health(), "entityArt"),
                 emojiOffered: () =>
                     happyAgentHealthCapability(deps.connection.sync.health(), "entityEmoji"),
+                everywhereOffered: () =>
+                    happyAgentHealthCapability(
+                        deps.connection.sync.health(),
+                        "entityAvatarsEverywhere",
+                    ),
                 client: deps.client,
                 connectActions: deps.connection,
             });

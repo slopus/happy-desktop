@@ -1,4 +1,5 @@
 import { GEN_UI_RENDER_PATH } from "happy-desktop-client";
+import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 /**
  * Closed product projections of a Happy Agent's artifacts: finished work an agent
  * or a person published to the installation's one global catalog, with every
@@ -189,6 +190,8 @@ export interface HappyAgentArtifactLinks {
 export interface HappyAgentArtifactImage {
     readonly url: string;
     readonly thumbhash: string;
+    /** Which icon it is, when it is one (`capabilities.entityAvatarsEverywhere`). */
+    readonly icon?: HappyAgentEntityIcon;
 }
 
 /** The two shapes a cover comes in: 16:9, or square. */

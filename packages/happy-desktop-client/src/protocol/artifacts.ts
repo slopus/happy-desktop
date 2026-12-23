@@ -10,6 +10,7 @@ import { attachmentKindSchema } from "./attachments.js";
 
 import {
     cuid2Schema,
+    entityAvatarSchema,
     eventCursorSchema,
     mutationIdSchema,
     Nullable,
@@ -343,6 +344,11 @@ export const artifactSchema = Type.Object({
      * Its bytes are served by `GET /v0/artifacts/:artifactId/image`.
      */
     image: Type.Optional(Nullable(artifactImageSchema)),
+    /**
+     * What it wears, of every kind (`capabilities.entityAvatarsEverywhere`): its
+     * picture or icon, as `image` names a picture, or an emoji, for which `image` is null.
+     */
+    avatar: Type.Optional(Nullable(entityAvatarSchema)),
     /** The latest version's major label, from 1; absent on older daemons. */
     latestMajor: Type.Optional(Type.Integer({ minimum: 1 })),
     /** The latest version's minor label, from 0; absent on older daemons. */

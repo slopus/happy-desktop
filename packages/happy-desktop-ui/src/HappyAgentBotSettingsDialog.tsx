@@ -1,5 +1,6 @@
 import { t, formatNumber } from "happy-desktop-i18n";
 import { useRef, type CSSProperties } from "react";
+import type { EntityIconTile } from "./EntityIconImage";
 import { Avatar } from "./Avatar";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
@@ -27,6 +28,8 @@ export type HappyAgentBotSettingsDialogProps = {
     instructionsMaximumBytes: number;
     /** The bot's picture, when it has one. */
     imageUrl?: string;
+    /** Says `imageUrl` is an icon, art or an emoji, drawn on its tile. */
+    imageTile?: EntityIconTile;
     /** The bot's id, whose live placeholder it wears without a picture (`Avatar`). */
     placeholderSeed?: string;
     /** True while the host is being told; the dialog stays up and inert. */
@@ -149,6 +152,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                     >
                         <Avatar
                             data-testid="happy-agent-bot-settings-avatar"
+                            imageTile={props.imageTile}
                             imageUrl={props.imageUrl}
                             initials={props.name.slice(0, 1).toUpperCase()}
                             placeholderSeed={props.placeholderSeed}

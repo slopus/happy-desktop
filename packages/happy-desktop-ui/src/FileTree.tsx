@@ -6,6 +6,7 @@ import { compactCount, changeCountLabel } from "./countText";
 import { ContextMenu } from "./ContextMenu";
 import { FILE_SAVE_MENU_ITEM } from "./FileMenu";
 import type { MenuItem } from "./Menu";
+import type { EntityIconTile } from "./EntityIconImage";
 import { Avatar } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
 import { Icon, type IconName } from "./Icon";
@@ -72,6 +73,8 @@ export type FileTreeCheckout = {
     readonly mark: {
         readonly initials: string;
         readonly imageUrl?: string;
+        /** Says `imageUrl` is an icon, art or an emoji, drawn on its tile. */
+        readonly imageTile?: EntityIconTile;
         readonly placeholderSeed?: string;
         /** A glyph in place of a picture, such as a folder for work outside any repository. */
         readonly icon?: IconName;
@@ -625,6 +628,7 @@ function FileTreeRowView(props: FileTreeRowViewProps) {
                     >
                         <Avatar
                             icon={checkout.mark.icon}
+                            imageTile={checkout.mark.imageTile}
                             imageUrl={checkout.mark.imageUrl}
                             initials={checkout.mark.initials}
                             placeholderSeed={checkout.mark.placeholderSeed}

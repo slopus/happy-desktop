@@ -686,6 +686,11 @@ import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
 import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
 import { botFace, ownerInitials, spaceFace, taskFace } from "./agentFaces";
 import {
+    appEntityIconSettingsOwned,
+    appEntityIconWornFace,
+    iconPickerChosenFace,
+} from "./views/AppEntityIconPicker";
+import {
     layoutOwnerChangeStats,
     subtaskChangeStats,
     subtaskRepositoryStack,
@@ -2342,8 +2347,15 @@ const ROW_MENU_LEAVE = "leave";
  */
 const ROW_MENU_EDIT = "edit";
 
-function editMenuItem(): MenuItem {
-    return { kind: "item", id: ROW_MENU_EDIT, label: t().app.menu.edit, icon: "edit" };
+/** Opens the picker; shown greyed out, never hidden, to someone who may not change it. */
+function editMenuItem(disabled = false): MenuItem {
+    return {
+        kind: "item",
+        id: ROW_MENU_EDIT,
+        label: t().app.menu.edit,
+        icon: "edit",
+        ...(disabled ? { disabled: true } : {}),
+    };
 }
 /** Mutes or unmutes a bot: its unread stops counting anywhere but its own row. */
 const ROW_MENU_MUTE = "mute";
@@ -2596,34 +2608,36 @@ export function rowMenuItems(
         const renamable = placed ? bot.canRename === true : true;
         const groups: MenuItem[][] = [
             [
-                ...(renamable
-                    ? iconsOffered
-                        ? [editMenuItem()]
-                        : ([
-                              {
-                                  kind: "item",
-                                  id: ROW_MENU_RENAME,
-                                  label: t().app.menu.renameBot,
-                                  icon: "edit",
-                              },
-                              {
-                                  kind: "item",
-                                  id: ROW_MENU_BOT_PICTURE_CHANGE,
-                                  label: t().app.menu.changePicture,
-                                  icon: "image",
-                              },
-                              ...(bot.avatar === undefined
-                                  ? []
-                                  : ([
-                                        {
-                                            kind: "item",
-                                            id: ROW_MENU_BOT_PICTURE_REMOVE,
-                                            label: t().app.menu.removePicture,
-                                            icon: "close",
-                                        },
-                                    ] as const)),
-                          ] as const)
-                    : []),
+                // Where icons are kept, Edit is there for every bot, the Chief
+                // of Staff too, and greyed out for whoever may not change it.
+                ...(iconsOffered
+                    ? [editMenuItem(!renamable)]
+                    : renamable
+                      ? ([
+                            {
+                                kind: "item",
+                                id: ROW_MENU_RENAME,
+                                label: t().app.menu.renameBot,
+                                icon: "edit",
+                            },
+                            {
+                                kind: "item",
+                                id: ROW_MENU_BOT_PICTURE_CHANGE,
+                                label: t().app.menu.changePicture,
+                                icon: "image",
+                            },
+                            ...(bot.avatar === undefined
+                                ? []
+                                : ([
+                                      {
+                                          kind: "item",
+                                          id: ROW_MENU_BOT_PICTURE_REMOVE,
+                                          label: t().app.menu.removePicture,
+                                          icon: "close",
+                                      },
+                                  ] as const)),
+                        ] as const)
+                      : []),
                 ...(bot.kind === "personal" && bot.editable === true
                     ? ([
                           {
@@ -6187,6 +6201,26 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : undefined,
                 };
             }
+            // Under `capabilities.entityAvatarsEverywhere`: their names stay
+            // where they are changed today, and the picker changes the icon.
+            // An automaton's name stays where it is changed today.
+            case "automaton":
+                return {
+                    key: `automaton:${target.automatonId}`,
+                    title: target.name,
+                    face: iconPickerChosenFace(iconPicker) ?? appEntityIconWornFace(target),
+                    rename: undefined,
+                };
+            case "artifact":
+                return {
+                    key: `artifact:${target.artifactId}`,
+                    title: target.name,
+                    face: iconPickerChosenFace(iconPicker) ?? {
+                        initials: ownerInitials(target.name),
+                        placeholderSeed: target.artifactId,
+                    },
+                    rename: undefined,
+                };
             default:
                 return undefined;
         }
@@ -6237,7 +6271,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             />
         ) : null;
     // A picked picture that is not square is cropped before it goes up.
-    const entityPictureCrop = entityAvatarsSnapshot.crop;
+    // Settings draws the crop of a repository's or the server's own picture.
+    const entityPictureCrop =
+        entityAvatarsSnapshot.crop && !appEntityIconSettingsOwned(entityAvatarsSnapshot.crop.target)
+            ? entityAvatarsSnapshot.crop
+            : undefined;
     const entityCropDialog =
         entityPictureCrop && entityAvatars ? (
             <ProfilePhotoCropDialog
@@ -6693,15 +6731,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ...messagingMenuItems(
                     entry,
                     false,
-                    entityAvatars !== undefined &&
-                        (messaging.owner || entry.membership.role === "admin"),
+                    entityAvatars !== undefined,
                     sharesStore !== undefined,
+                    messaging.owner || entry.membership.role === "admin",
                 ),
             ];
         // A Happy Space is offered an icon of its own; the server refuses
         // whoever may not change it, and says why.
         const spaceId = spaceIdOfRow(item.id);
         if (spaceId !== undefined) return entityAvatars ? [editMenuItem()] : [];
+        // An automaton's icon is its owner's or the server owner's to change.
+        const automatonId = automatonRowParse(item.id);
+        if (automatonId !== undefined) {
+            const automaton = automata.automata.find((entry) => entry.id === automatonId);
+            return automaton && entityAvatars?.everywhereOffered()
+                ? [
+                      editMenuItem(
+                          !messaging.owner &&
+                              (automaton.owner === null || automaton.owner !== messaging.viewerId),
+                      ),
+                  ]
+                : [];
+        }
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
         if (!happyAgent) return [];
@@ -6747,6 +6798,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 },
                 at,
                 navigation.icons.get(spaceId) ?? navigation.avatars.has(spaceId),
+            );
+        const automatonId = automatonRowParse(item.id);
+        const automaton = automata.automata.find((entry) => entry.id === automatonId);
+        if (automaton && entityAvatars && actionId === ROW_MENU_EDIT)
+            return entityIconChange(
+                entityAvatars,
+                {
+                    kind: "automaton",
+                    automatonId: automaton.id,
+                    name: automaton.name,
+                    avatar: automaton.avatar,
+                },
+                at,
+                automaton.avatar?.icon ?? automaton.avatar !== null,
             );
         const entry = messagingEntryOf(item.id);
         if (entry && active && actionId === MENU_CHAT_WINDOW_OPEN)
@@ -7960,10 +8025,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : {})}
                     entry={entry}
-                    iconOffered={
-                        entityAvatars !== undefined &&
-                        (messaging.owner || entry?.membership.role === "admin")
-                    }
+                    iconOffered={entityAvatars !== undefined}
+                    iconEditable={messaging.owner || entry?.membership.role === "admin"}
                     label={title}
                     onMenuSelect={(action, at) =>
                         messagingMenuSelect(
@@ -10042,6 +10105,14 @@ function HappyAgentCommandPalette(
                       name: automaton.name,
                       archived: automaton.archivedAt !== null,
                       updatedAt: automaton.updatedAt,
+                      ...(automaton.avatar
+                          ? {
+                                imageUrl: automaton.avatar.url,
+                                ...(automaton.avatar.icon
+                                    ? { imageTile: happyAgentEntityTile(automaton.avatar.icon) }
+                                    : {}),
+                            }
+                          : {}),
                   })),
               }
             : {}),
@@ -10793,7 +10864,12 @@ function artifactIconProps(
     artifacts: import("happy-desktop-state").HappyAgentArtifacts,
     viewer: import("happy-desktop-state").HappyAgentArtifactViewerSnapshot,
 ): {
-    readonly icon?: { readonly set: boolean; onChange(): void; onRemove(): void };
+    readonly icon?: {
+        readonly set: boolean;
+        onChange(): void;
+        onRemove(): void;
+        onEdit?(): void;
+    };
 } {
     const icons = artifacts.icons();
     if (!icons || viewer.artifact.type !== "ready") return {};
@@ -10812,6 +10888,18 @@ function artifactIconProps(
                     artifacts.pictureCrop()?.pictureChoose({ kind: "entity", target }, file),
                 ),
             onRemove: () => icons.avatarRemove(target),
+            // Where artifacts take every kind, one Edit opens the picker, hung
+            // from the viewer's top right since its menu names no point.
+            ...(icons.everywhereOffered()
+                ? {
+                      onEdit: () =>
+                          icons.pickerOpen(
+                              target,
+                              { x: window.innerWidth - 320, y: 48 },
+                              artifact.image?.icon ?? artifact.image !== null,
+                          ),
+                  }
+                : {}),
         },
     };
 }
@@ -18037,7 +18125,16 @@ function changesCheckoutsOf(input: {
                         initials: checkout.repository.name.slice(0, 1).toUpperCase(),
                         placeholderSeed: checkout.repository.id,
                         ...(checkout.repository.avatar
-                            ? { imageUrl: checkout.repository.avatar.url }
+                            ? {
+                                  imageUrl: checkout.repository.avatar.url,
+                                  ...(checkout.repository.avatar.icon
+                                      ? {
+                                            imageTile: happyAgentEntityTile(
+                                                checkout.repository.avatar.icon,
+                                            ),
+                                        }
+                                      : {}),
+                              }
                             : {}),
                     },
                     ...(checkoutDetail(checkout) === ""

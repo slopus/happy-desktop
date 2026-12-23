@@ -7,6 +7,7 @@ import {
     type CSSProperties,
     type ReactNode,
 } from "react";
+import type { EntityIconTile } from "./EntityIconImage";
 import { Avatar } from "./Avatar";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { WindowOverlay, WindowOverlayHostContext } from "./WindowOverlay";
@@ -25,6 +26,8 @@ export interface RepositoryStackEntry {
     readonly name: string;
     /** Its photo, drawn covering a square; absent wears the placeholder its id picks. */
     readonly imageUrl?: string;
+    /** Says `imageUrl` is an icon, art or an emoji, drawn on its tile. */
+    readonly imageTile?: EntityIconTile;
     /** Where it is checked out, in order; the list says them under its name. */
     readonly checkouts?: readonly RepositoryStackCheckout[];
 }
@@ -70,6 +73,7 @@ function face(entry: RepositoryStackEntry, className: string) {
     return (
         <Avatar
             className={className}
+            imageTile={entry.imageTile}
             imageUrl={entry.imageUrl}
             initials={entry.name.slice(0, 1).toUpperCase()}
             {...(entry.imageUrl ? {} : { placeholderSeed: entry.id })}

@@ -4,7 +4,10 @@ import type {
     HappyAgentActivityStatus,
 } from "../activities/activityTypes.js";
 import type { HappyAgentProviderTokenCounts } from "../happyAgent/happyAgentProviderUsageStore.js";
-import type { HappyAgentThinkingLevel } from "../happyAgent/happyAgentTypes.js";
+import type {
+    HappyAgentEntityIcon,
+    HappyAgentThinkingLevel,
+} from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
 import type { UserError } from "../types.js";
 import type { HappyAgentCanvasStore } from "./canvasTypes.js";
@@ -61,8 +64,15 @@ export interface HappyAgentAutomaton {
     readonly id: HappyAgentAutomatonId;
     readonly name: string;
     readonly username: string;
-    /** Its picture, served from its own avatar route; `null` while it has none. */
-    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    /**
+     * Its picture, served from its own avatar route, and which icon it is when
+     * it is one (`capabilities.entityAvatarsEverywhere`); `null` while it has none.
+     */
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
     /** Its root agent, whose conversation is its chat. */
     readonly agentId: string;
     /** The ids of the subtasks its root agent delegated to, archived ones included. */

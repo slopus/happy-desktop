@@ -1,9 +1,13 @@
 import { t } from "happy-desktop-i18n";
-import type {
-    HappyAgentOnboardingSettingsSnapshot,
-    HappyAgentOnboardingSettingsStore,
+import {
+    happyAgentEntityTile,
+    type HappyAgentEntityAvatarsStore,
+    type HappyAgentPictureCropStore,
+    type HappyAgentOnboardingSettingsSnapshot,
+    type HappyAgentOnboardingSettingsStore,
 } from "happy-desktop-state";
 import { HappyAgentOnboardingSettings, type HappyAgentOnboardingStepRow } from "happy-desktop-ui";
+import { AppEntityIconPicker } from "./AppEntityIconPicker";
 
 /** What each step the server names is called here; a step this build does not know shows its ID. */
 function steps(): Readonly<
@@ -28,27 +32,66 @@ function steps(): Readonly<
 export function AppOnboardingSettings(props: {
     readonly snapshot: HappyAgentOnboardingSettingsSnapshot;
     readonly store: HappyAgentOnboardingSettingsStore;
+    /** The picker of entities' icons, where the server gives itself every kind. */
+    readonly icons?: HappyAgentEntityAvatarsStore;
+    /** The crop every picked picture goes through. */
+    readonly pictureCrop?: HappyAgentPictureCropStore;
 }) {
-    const { snapshot, store } = props;
+    const { snapshot, store, icons } = props;
     const names = steps();
+    const server = snapshot.server;
     return (
-        <HappyAgentOnboardingSettings
-            {...(snapshot.error ? { error: snapshot.error.message } : {})}
-            {...(snapshot.saveError ? { saveError: snapshot.saveError.message } : {})}
-            loading={snapshot.loading}
-            onStepRequirementChange={store.gateRequirementUpdate}
-            onTaskAutoArchiveChange={store.taskAutoArchiveMinutesUpdate}
-            steps={snapshot.gates.map(
-                (gate): HappyAgentOnboardingStepRow => ({
-                    id: gate.id,
-                    label: names[gate.id]?.label ?? gate.id,
-                    description: names[gate.id]?.description ?? "",
-                    requirement: gate.requirement,
-                    editable: gate.editable,
-                    saving: gate.saving,
-                }),
-            )}
-            {...(snapshot.taskAutoArchive ? { taskAutoArchive: snapshot.taskAutoArchive } : {})}
-        />
+        <>
+            <HappyAgentOnboardingSettings
+                {...(server && icons?.everywhereOffered()
+                    ? {
+                          server: {
+                              name: server.name,
+                              face: server.avatar
+                                  ? {
+                                        imageUrl: server.avatar.url,
+                                        ...(server.avatar.icon
+                                            ? {
+                                                  imageTile: happyAgentEntityTile(
+                                                      server.avatar.icon,
+                                                  ),
+                                              }
+                                            : {}),
+                                    }
+                                  : { placeholderSeed: server.name },
+                              editable: server.editable,
+                              onEdit: (at) =>
+                                  icons.pickerOpen(
+                                      { kind: "node", name: server.name, avatar: server.avatar },
+                                      at,
+                                      server.avatar?.icon ?? server.avatar !== null,
+                                  ),
+                          },
+                      }
+                    : {})}
+                {...(snapshot.error ? { error: snapshot.error.message } : {})}
+                {...(snapshot.saveError ? { saveError: snapshot.saveError.message } : {})}
+                loading={snapshot.loading}
+                onStepRequirementChange={store.gateRequirementUpdate}
+                onTaskAutoArchiveChange={store.taskAutoArchiveMinutesUpdate}
+                steps={snapshot.gates.map(
+                    (gate): HappyAgentOnboardingStepRow => ({
+                        id: gate.id,
+                        label: names[gate.id]?.label ?? gate.id,
+                        description: names[gate.id]?.description ?? "",
+                        requirement: gate.requirement,
+                        editable: gate.editable,
+                        saving: gate.saving,
+                    }),
+                )}
+                {...(snapshot.taskAutoArchive ? { taskAutoArchive: snapshot.taskAutoArchive } : {})}
+            />
+            {icons ? (
+                <AppEntityIconPicker
+                    store={icons}
+                    {...(props.pictureCrop ? { pictureCrop: props.pictureCrop } : {})}
+                />
+            ) : null}
+        </>
     );
 }

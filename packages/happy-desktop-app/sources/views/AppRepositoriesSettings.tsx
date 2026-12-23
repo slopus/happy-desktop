@@ -1,6 +1,9 @@
 import { formatDate, t } from "happy-desktop-i18n";
 import {
     happyAgentRepositoryUrlTransport,
+    happyAgentEntityTile,
+    type HappyAgentEntityAvatarsStore,
+    type HappyAgentPictureCropStore,
     type HappyAgentPluginsSnapshot,
     type HappyAgentPoliciesSnapshot,
     type HappyAgentRepositoriesSnapshot,
@@ -18,6 +21,7 @@ import {
     type HappyAgentRepositoryCredentialOption,
     type HappyAgentRepositoryPlugin,
 } from "happy-desktop-ui";
+import { AppEntityIconPicker } from "./AppEntityIconPicker";
 import { appPolicyNoticeField } from "./appPolicyNotice";
 
 /** Settings › Repositories on Happy Cloud, composed from its store. */
@@ -31,6 +35,9 @@ export function AppRepositoriesSettings(props: {
     onPluginOpen?: (pluginId: string) => void;
     /** Opens Settings › Secrets, where the team's git credentials are added. */
     onSecretsOpen?: () => void;
+    /** The picker of entities' icons, where the server gives repositories every kind. */
+    readonly icons?: HappyAgentEntityAvatarsStore;
+    readonly pictureCrop?: HappyAgentPictureCropStore;
 }) {
     const { snapshot, store, onSecretsOpen } = props;
     const add = snapshot.add;
@@ -116,6 +123,8 @@ export function AppRepositoriesSettings(props: {
                 policies={props.policies}
                 snapshot={snapshot}
                 store={store}
+                {...(props.icons ? { icons: props.icons } : {})}
+                {...(props.pictureCrop ? { pictureCrop: props.pictureCrop } : {})}
             />
         </>
     );
@@ -135,58 +144,103 @@ export function AppRepositoryDialog(props: {
     onPluginOpen?: (pluginId: string) => void;
     /** Opens Settings › Secrets, where the team's git credentials are added. */
     onSecretsOpen?: () => void;
+    /** The picker of entities' icons, where the server gives repositories every kind. */
+    readonly icons?: HappyAgentEntityAvatarsStore;
+    readonly pictureCrop?: HappyAgentPictureCropStore;
 }) {
     const { snapshot, store, onSecretsOpen } = props;
+    const icons = props.icons;
     const open = snapshot.open;
     const opened = open
         ? snapshot.repositories.find((repository) => repository.id === open.repositoryId)
         : undefined;
     const managedBy = opened ? pluginOf(opened, props.plugins, props.onPluginOpen) : undefined;
-    return open && opened ? (
-        <HappyAgentRepositoryDialog
-            branches={branchesOf(snapshot, opened)}
-            check={
-                open.checking
-                    ? { state: "checking" }
-                    : opened.lastCheck
-                      ? checkView(opened.lastCheck, opened)
-                      : { state: "unchecked" }
-            }
-            checkAllowed={snapshot.checkAllowed}
-            credentialId={
-                opened.authentication.kind === "credential"
-                    ? opened.authentication.credentialId
-                    : HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE
-            }
-            credentials={open.credentials.map(credentialOption)}
-            {...(opened.defaultBranch ? { defaultBranch: opened.defaultBranch } : {})}
-            {...(open.error ? { error: open.error.message } : {})}
-            key={opened.id}
-            manage={snapshot.manage}
-            name={opened.name}
-            onCheck={() => store.repositoryCheck()}
-            onClose={() => store.repositoryClose()}
-            onCredentialChange={(credentialId) =>
-                store.repositoryCredentialUpdate(credentialIdOf(credentialId))
-            }
-            {...(onSecretsOpen
-                ? {
-                      onSecretsOpen: () => {
-                          store.repositoryClose();
-                          onSecretsOpen();
-                      },
-                  }
-                : {})}
-            onDefaultBranchChange={(branch) => store.repositoryDefaultBranchUpdate(branch)}
-            onDelete={() => store.repositoryDelete()}
-            onNameSave={(name) => store.repositoryNameSave(name)}
-            {...appPolicyNoticeField(props.policies, "repository", opened.id, opened.policy)}
-            {...(managedBy ? { plugin: managedBy } : {})}
-            saving={open.saving}
-            ssh={opened.transport === "ssh"}
-            url={opened.url}
-        />
-    ) : null;
+    const dialog =
+        open && opened ? (
+            <HappyAgentRepositoryDialog
+                branches={branchesOf(snapshot, opened)}
+                check={
+                    open.checking
+                        ? { state: "checking" }
+                        : opened.lastCheck
+                          ? checkView(opened.lastCheck, opened)
+                          : { state: "unchecked" }
+                }
+                checkAllowed={snapshot.checkAllowed}
+                credentialId={
+                    opened.authentication.kind === "credential"
+                        ? opened.authentication.credentialId
+                        : HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE
+                }
+                credentials={open.credentials.map(credentialOption)}
+                {...(opened.defaultBranch ? { defaultBranch: opened.defaultBranch } : {})}
+                {...(open.error ? { error: open.error.message } : {})}
+                key={opened.id}
+                manage={snapshot.manage}
+                name={opened.name}
+                onCheck={() => store.repositoryCheck()}
+                onClose={() => store.repositoryClose()}
+                onCredentialChange={(credentialId) =>
+                    store.repositoryCredentialUpdate(credentialIdOf(credentialId))
+                }
+                {...(onSecretsOpen
+                    ? {
+                          onSecretsOpen: () => {
+                              store.repositoryClose();
+                              onSecretsOpen();
+                          },
+                      }
+                    : {})}
+                onDefaultBranchChange={(branch) => store.repositoryDefaultBranchUpdate(branch)}
+                onDelete={() => store.repositoryDelete()}
+                onNameSave={(name) => store.repositoryNameSave(name)}
+                {...appPolicyNoticeField(props.policies, "repository", opened.id, opened.policy)}
+                {...(managedBy ? { plugin: managedBy } : {})}
+                saving={open.saving}
+                ssh={opened.transport === "ssh"}
+                url={opened.url}
+                {...(icons?.everywhereOffered()
+                    ? {
+                          icon: {
+                              face: opened.avatar
+                                  ? {
+                                        imageUrl: opened.avatar.url,
+                                        ...(opened.avatar.icon
+                                            ? {
+                                                  imageTile: happyAgentEntityTile(
+                                                      opened.avatar.icon,
+                                                  ),
+                                              }
+                                            : {}),
+                                    }
+                                  : { placeholderSeed: opened.id },
+                              onEdit: (at) =>
+                                  icons.pickerOpen(
+                                      {
+                                          kind: "repository",
+                                          repositoryId: opened.id,
+                                          name: opened.name,
+                                          avatar: opened.avatar,
+                                      },
+                                      at,
+                                      opened.avatar?.icon ?? opened.avatar !== null,
+                                  ),
+                          },
+                      }
+                    : {})}
+            />
+        ) : null;
+    return (
+        <>
+            {dialog}
+            {icons ? (
+                <AppEntityIconPicker
+                    store={icons}
+                    {...(props.pictureCrop ? { pictureCrop: props.pictureCrop } : {})}
+                />
+            ) : null}
+        </>
+    );
 }
 
 /** The branches read for a repository, or its default one until they are. */

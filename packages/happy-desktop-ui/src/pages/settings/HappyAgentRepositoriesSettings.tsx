@@ -1,6 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import type { HappyAgentPluginImage } from "happy-desktop-state";
+import { Avatar, type AvatarProps } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -427,6 +428,15 @@ export interface HappyAgentRepositoryDialogProps {
     /** Deletes it; rejects with the reason to show. */
     onDelete: () => Promise<void>;
     onClose: () => void;
+    /**
+     * What it wears, and Edit, which opens the picker of its icon where the
+     * server gives repositories every kind (`capabilities.entityAvatarsEverywhere`).
+     * Edit is greyed out for whoever may not manage it, never hidden.
+     */
+    readonly icon?: {
+        readonly face: Pick<AvatarProps, "imageTile" | "imageUrl" | "placeholderSeed">;
+        readonly onEdit: (at: { readonly x: number; readonly y: number }) => void;
+    };
 }
 
 /** One repository: where it is, how it is reached, checking access, and changing or deleting it. */
@@ -468,6 +478,28 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                         <Banner tone="danger" title={words.nothingChanged}>
                             {props.error}
                         </Banner>
+                    ) : null}
+                    {props.icon ? (
+                        <Box className="happy-agent-repositories__inline">
+                            <Avatar
+                                {...props.icon.face}
+                                initials={props.name.slice(0, 1).toUpperCase()}
+                                size="md"
+                                type="agent"
+                            />
+                            <Button
+                                disabled={!props.manage}
+                                icon="edit"
+                                onClick={(event) => {
+                                    const box = event.currentTarget.getBoundingClientRect();
+                                    props.icon?.onEdit({ x: box.left, y: box.bottom + 4 });
+                                }}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {t().app.menu.edit}
+                            </Button>
+                        </Box>
                     ) : null}
                     <Box className="happy-agent-repositories__url">
                         <code>{props.url}</code>

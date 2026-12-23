@@ -8,7 +8,7 @@ import {
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentThinkingLevelRead } from "../happyAgent/happyAgentSupport.js";
-import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import { happyAgentEntityAvatarProject } from "../happyAgent/happyAgentEntityIcon.js";
 import type {
     HappyAgentAutomaton,
     HappyAgentAutomatonAudience,
@@ -185,21 +185,15 @@ export function happyAgentAutomatonRead(
         !isNumber(automaton.updatedAt)
     )
         return undefined;
-    const thumbhash = recordOf(automaton.avatar)?.thumbhash;
     return {
         id,
         name: automaton.name,
         username: automaton.username,
-        avatar: isString(thumbhash)
-            ? {
-                  url: happyAgentImageUrl(
-                      endpoint,
-                      `/v0/automata/${encodeURIComponent(id)}/avatar`,
-                      thumbhash,
-                  ),
-                  thumbhash,
-              }
-            : null,
+        avatar: happyAgentEntityAvatarProject(
+            endpoint,
+            `/v0/automata/${encodeURIComponent(id)}/avatar`,
+            automaton.avatar,
+        ),
         agentId: automaton.agentId,
         subtaskIds: subtaskIdsRead(agent),
         createdByUserId: userIdRead(automaton.createdByUser),

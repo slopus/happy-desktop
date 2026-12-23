@@ -1,3 +1,5 @@
+import { happyAgentEntityIconRead } from "../happyAgent/happyAgentEntityIcon.js";
+import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 
 /** A picture the server keeps for a link preview, named by the digest of its bytes. */
@@ -63,6 +65,8 @@ export interface HappyLinkPreviewImage {
     readonly width?: number;
     readonly height?: number;
     readonly thumbhash?: string;
+    /** Which icon it is, from `happy.image.avatar`; an emoji's `url` is empty and nothing is fetched. */
+    readonly icon?: HappyAgentEntityIcon;
 }
 
 /**
@@ -199,7 +203,9 @@ function happyPreviewRead(
     const picture = object(happy.image);
     const path = picture?.url;
     let image: HappyLinkPreviewImage | undefined;
-    if (typeof path === "string" && path.startsWith("/") && !path.startsWith("//") && origin) {
+    const icon = happyAgentEntityIconRead(picture?.avatar);
+    if (icon?.kind === "emoji") image = { url: "", icon };
+    else if (typeof path === "string" && path.startsWith("/") && !path.startsWith("//") && origin) {
         const width = dimension(picture?.width);
         const height = dimension(picture?.height);
         const thumbhash = text(picture?.thumbhash);
@@ -208,6 +214,7 @@ function happyPreviewRead(
             ...(width === undefined ? {} : { width }),
             ...(height === undefined ? {} : { height }),
             ...(thumbhash === undefined ? {} : { thumbhash }),
+            ...(icon === undefined ? {} : { icon }),
         };
     }
     return {

@@ -76,6 +76,7 @@ import type {
 } from "./types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import {
+    happyAgentEntityAvatarProject,
     happyAgentEntityAvatarVersion,
     happyAgentEntityIconRead,
 } from "../happyAgent/happyAgentEntityIcon.js";
@@ -250,24 +251,15 @@ function scopeProject(agent: object, endpoint: string): HappyAgentAgentScope | u
     if (typeof wire !== "object" || wire === null) return undefined;
     const scope = wire as Record<string, unknown>;
     if (typeof scope.repositoryId !== "string" || scope.repositoryId === "") return undefined;
-    const avatar = scope.avatar as { readonly thumbhash?: unknown } | null | undefined;
-    const thumbhash =
-        typeof avatar?.thumbhash === "string" && avatar.thumbhash !== "" ? avatar.thumbhash : null;
     return {
         repositoryId: scope.repositoryId,
         folder: typeof scope.folder === "string" ? scope.folder : "",
         name: typeof scope.name === "string" && scope.name !== "" ? scope.name : scope.repositoryId,
-        avatar:
-            thumbhash === null
-                ? null
-                : {
-                      url: happyAgentImageUrl(
-                          endpoint,
-                          `/v0/repositories/${encodeURIComponent(scope.repositoryId)}/avatar`,
-                          thumbhash,
-                      ),
-                      thumbhash,
-                  },
+        avatar: happyAgentEntityAvatarProject(
+            endpoint,
+            `/v0/repositories/${encodeURIComponent(scope.repositoryId)}/avatar`,
+            scope.avatar,
+        ),
     };
 }
 

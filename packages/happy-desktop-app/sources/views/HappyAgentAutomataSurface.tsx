@@ -28,6 +28,7 @@ import {
     type HappyAgentSessionLocation,
     type HappyAgentTeamRoster,
     type HappyAgentWorkspaceStore,
+    happyAgentEntityTile,
 } from "happy-desktop-state";
 import {
     Button,
@@ -166,11 +167,16 @@ const USAGE_NONE_STORE = {
 const AUTOMATON_LOG_NONE: readonly HappyAgentAutomatonLogLine[] = [];
 
 /** An automaton's face: its picture, or the live placeholder its id picks, as a bot's. */
-function automatonFace(automaton: HappyAgentAutomaton) {
+export function automatonFace(automaton: HappyAgentAutomaton) {
     return {
         initials: ownerInitials(automaton.name),
         ...(automaton.avatar
-            ? { imageUrl: automaton.avatar.url }
+            ? {
+                  imageUrl: automaton.avatar.url,
+                  ...(automaton.avatar.icon
+                      ? { imageTile: happyAgentEntityTile(automaton.avatar.icon) }
+                      : {}),
+              }
             : { placeholderSeed: automaton.id }),
     };
 }
@@ -652,7 +658,12 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             subject="automaton"
             submitting={settings.submitting}
             {...(automaton.avatar
-                ? { imageUrl: automaton.avatar.url }
+                ? {
+                      imageUrl: automaton.avatar.url,
+                      ...(automaton.avatar.icon
+                          ? { imageTile: happyAgentEntityTile(automaton.avatar.icon) }
+                          : {}),
+                  }
                 : { placeholderSeed: automaton.id })}
             {...(settings.error ? { error: settings.error.message } : {})}
         />

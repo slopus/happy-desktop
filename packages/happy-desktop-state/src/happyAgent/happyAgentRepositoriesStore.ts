@@ -1,3 +1,5 @@
+import { happyAgentEntityAvatarProject } from "./happyAgentEntityIcon.js";
+import type { HappyAgentEntityIcon } from "./happyAgentTypes.js";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
@@ -66,6 +68,12 @@ export interface HappyAgentRepository {
     readonly policy?: HappyAgentPolicyStatus;
     /** What a change sends back as `If-Match`. */
     readonly version: string;
+    /** What it wears (`capabilities.entityAvatarsEverywhere`); null for nothing. */
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
 }
 
 /** A team `git_credential` secret from Settings › Secrets a repository may be pinned to. Never its value. */
@@ -250,7 +258,10 @@ function authenticationRead(value: unknown): HappyAgentRepositoryAuthentication 
     }
 }
 
-function repositoryRead(value: unknown): HappyAgentRepository | undefined {
+function repositoryRead(
+    endpoint: string | undefined,
+    value: unknown,
+): HappyAgentRepository | undefined {
     const entry = recordOf(value);
     if (!entry || typeof entry.id !== "string" || typeof entry.url !== "string") return undefined;
     const authentication = authenticationRead(entry.authentication);
@@ -267,6 +278,14 @@ function repositoryRead(value: unknown): HappyAgentRepository | undefined {
         lastCheck: checkRead(entry.lastCheck),
         ...happyAgentPolicyStatusField(entry.policy),
         version: typeof entry.version === "string" ? entry.version : "",
+        avatar:
+            endpoint === undefined
+                ? null
+                : happyAgentEntityAvatarProject(
+                      endpoint,
+                      `/v0/repositories/${encodeURIComponent(entry.id)}/avatar`,
+                      entry.avatar,
+                  ),
     };
 }
 
@@ -302,6 +321,8 @@ export function happyAgentRepositoryUrlTransport(url: string): "https" | "ssh" |
 
 export function happyAgentRepositoriesStoreCreate(deps: {
     readonly request: HappyCloudRequest;
+    /** Where repositories' pictures are served from; without it none are read. */
+    readonly endpoint?: string;
     /** Where `repository.updated` arrives, as a hint to read the list again sooner. */
     readonly sync?: HappyAgentSync;
 }): HappyAgentRepositoriesStore {
@@ -389,7 +410,7 @@ export function happyAgentRepositoriesStoreCreate(deps: {
                 listAccept(
                     Array.isArray(entries)
                         ? entries.flatMap((entry: unknown) => {
-                              const read = repositoryRead(entry);
+                              const read = repositoryRead(deps.endpoint, entry);
                               return read ? [read] : [];
                           })
                         : [],
@@ -472,7 +493,7 @@ export function happyAgentRepositoriesStoreCreate(deps: {
             .then(
                 (answer) => {
                     if (disposed) return;
-                    const read = repositoryRead(recordOf(answer)?.repository);
+                    const read = repositoryRead(deps.endpoint, recordOf(answer)?.repository);
                     if (read)
                         listAccept(
                             store

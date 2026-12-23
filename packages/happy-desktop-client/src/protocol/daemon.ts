@@ -4,6 +4,7 @@ import { type Static, Type } from "@sinclair/typebox";
 
 import {
     effortSchema,
+    entityAvatarSchema,
     instanceIdSchema,
     Nullable,
     permissionModeSchema,
@@ -341,7 +342,14 @@ export const nodeNameSchema = Type.String({
 export type NodeName = Static<typeof nodeNameSchema>;
 
 /** Base64 ThumbHash placeholder; image bytes are fetched separately. */
-export const nodeAvatarSchema = Type.Object({ thumbhash: Type.String({ minLength: 1 }) });
+/**
+ * The server's picture: a picture's ThumbHash, or, under
+ * `capabilities.entityAvatarsEverywhere`, any kind an entity wears, an emoji included.
+ */
+export const nodeAvatarSchema = Type.Union([
+    entityAvatarSchema,
+    Type.Object({ thumbhash: Type.String({ minLength: 1 }) }),
+]);
 export type NodeAvatar = Static<typeof nodeAvatarSchema>;
 
 /** Installation display information belongs to config, not a separate resource. */

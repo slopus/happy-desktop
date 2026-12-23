@@ -5,7 +5,10 @@ import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { spacePath } from "../spaces/spaceRead.js";
 import type { UserError } from "../types.js";
-import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "./happyAgentProviderCredentials.js";
 import {
     happyAgentProfilePhotoRead,
     happyAgentProfilePhotoSourceCheck,
@@ -40,6 +43,26 @@ export type HappyAgentEntityAvatarTarget =
           readonly kind: "artifact";
           readonly artifactId: HappyAgentArtifactId;
           readonly name: string;
+      }
+    // Under `capabilities.entityAvatarsEverywhere`, every other entity with a picture,
+    // with what it wore when the picker opened, which the picker's preview draws.
+    | {
+          readonly kind: "automaton";
+          readonly automatonId: string;
+          readonly name: string;
+          readonly avatar: HappyAgentEntityIconPickerWorn | null;
+      }
+    | {
+          readonly kind: "repository";
+          readonly repositoryId: string;
+          readonly name: string;
+          readonly avatar: HappyAgentEntityIconPickerWorn | null;
+      }
+    /** The server's own picture. */
+    | {
+          readonly kind: "node";
+          readonly name: string;
+          readonly avatar: HappyAgentEntityIconPickerWorn | null;
       };
 
 /**
@@ -86,8 +109,14 @@ export type HappyAgentEntityIconChosen =
  * picture is put up and taken away by its owner, through the bot's own route.
  */
 export type HappyAgentEntityIconPickerTarget =
-    | Exclude<HappyAgentEntityAvatarTarget, { readonly kind: "artifact" }>
+    | HappyAgentEntityAvatarTarget
     | { readonly kind: "bot"; readonly botId: HappyAgentBotId; readonly name: string };
+
+/** A picture or icon an entity wears: its address, and which icon it is when it is one. */
+export interface HappyAgentEntityIconPickerWorn {
+    readonly url: string;
+    readonly icon?: HappyAgentEntityIcon;
+}
 
 /**
  * The picker of a name and an icon, open on one target. Where the target's
@@ -169,6 +198,11 @@ export interface HappyAgentEntityAvatarsStore {
      */
     /** Whether a Space's name can be changed in the picker (`capabilities.entityPictures`). */
     spaceRenameOffered(): boolean;
+    /**
+     * Whether automata, artifacts, repositories and the server take a name and
+     * icon in the picker too (`capabilities.entityAvatarsEverywhere`).
+     */
+    everywhereOffered(): boolean;
     pickerOpen(
         target: HappyAgentEntityIconPickerTarget,
         at: { readonly x: number; readonly y: number },
@@ -212,6 +246,11 @@ export interface HappyAgentEntityAvatarsDeps {
     readonly artOffered: () => boolean;
     /** Whether the server keeps emoji (`capabilities.entityEmoji`). */
     readonly emojiOffered: () => boolean;
+    /**
+     * Whether automata, artifacts, repositories and the server itself take
+     * every kind too (`capabilities.entityAvatarsEverywhere`).
+     */
+    readonly everywhereOffered: () => boolean;
     readonly client: Pick<
         HappyAgentClient,
         "getArtifact" | "setArtifactImage" | "removeArtifactImage"
@@ -240,6 +279,12 @@ function targetKey(
             return `channel:${target.channelId}`;
         case "artifact":
             return `artifact:${target.artifactId}`;
+        case "automaton":
+            return `automaton:${target.automatonId}`;
+        case "repository":
+            return `repository:${target.repositoryId}`;
+        case "node":
+            return "node";
     }
 }
 
@@ -341,12 +386,19 @@ export function happyAgentEntityAvatarsStoreCreate(
     /** An artifact's picture is guarded by its version, read fresh, and read again once if it moved. */
     const artifactSend = async (
         artifactId: HappyAgentArtifactId,
-        image: HappyAgentAvatarImage | null,
+        image: HappyAgentAvatarImage | { readonly icon: HappyAgentEntityIconSet } | null,
     ): Promise<void> => {
         const attempt = async (): Promise<void> => {
             const { artifact } = await deps.client.getArtifact(artifactId);
             if (image === null)
                 await deps.client.removeArtifactImage(artifactId, { ifMatch: artifact.version });
+            else if ("icon" in image)
+                await deps.request(
+                    "PUT",
+                    `v0/artifacts/${encodeURIComponent(artifactId)}/image`,
+                    image.icon,
+                    { "if-match": artifact.version },
+                );
             else
                 await deps.client.setArtifactImage(
                     artifactId,
@@ -358,6 +410,41 @@ export function happyAgentEntityAvatarsStoreCreate(
             await attempt();
         } catch (error) {
             if (!(error instanceof HappyAgentApiError) || error.status !== 409) throw error;
+            await attempt();
+        }
+    };
+
+    /** A repository's picture changes at its version (`If-Match`), read first and once again if stale. */
+    const repositorySend = async (
+        repositoryId: string,
+        image: HappyAgentAvatarImage | { readonly icon: HappyAgentEntityIconSet } | null,
+    ): Promise<void> => {
+        const path = `v0/repositories/${encodeURIComponent(repositoryId)}`;
+        const attempt = async (): Promise<void> => {
+            const answer = (await deps.request("GET", path)) as {
+                readonly repository?: { readonly version?: unknown };
+            } | null;
+            const version = answer?.repository?.version;
+            const headers = typeof version === "string" ? { "if-match": version } : undefined;
+            if (image === null) await deps.request("DELETE", `${path}/avatar`, undefined, headers);
+            else
+                await deps.request(
+                    "PUT",
+                    `${path}/avatar`,
+                    "icon" in image
+                        ? image.icon
+                        : new Blob([image.data], { type: image.contentType }),
+                    headers,
+                );
+        };
+        try {
+            await attempt();
+        } catch (error) {
+            const stale =
+                (error instanceof HappyAgentApiError ||
+                    error instanceof HappyCloudRequestRefusal) &&
+                error.status === 409;
+            if (!stale) throw error;
             await attempt();
         }
     };
@@ -399,9 +486,25 @@ export function happyAgentEntityAvatarsStoreCreate(
                 return;
             }
             case "artifact":
-                if (image !== null && "icon" in image)
-                    throw new Error("An artifact wears no built-in icon.");
                 return await artifactSend(target.artifactId, image);
+            case "automaton":
+            case "node": {
+                const path =
+                    target.kind === "node"
+                        ? "v0/node/avatar"
+                        : `v0/automata/${encodeURIComponent(target.automatonId)}/avatar`;
+                if (image === null) await deps.request("DELETE", path);
+                else if ("icon" in image) await deps.request("PUT", path, image.icon);
+                else
+                    await deps.request(
+                        "PUT",
+                        path,
+                        new Blob([image.data], { type: image.contentType }),
+                    );
+                return;
+            }
+            case "repository":
+                return await repositorySend(target.repositoryId, image);
         }
     };
 
@@ -458,6 +561,14 @@ export function happyAgentEntityAvatarsStoreCreate(
     /** The tabs a target is offered: each kind its server keeps; a bot's only with `entityPictures`. */
     const tabsOf = (target: HappyAgentEntityIconPickerTarget): HappyAgentEntityIconPickerTab[] => {
         if (target.kind === "bot" && !deps.picturesOffered()) return [];
+        if (
+            (target.kind === "automaton" ||
+                target.kind === "repository" ||
+                target.kind === "node" ||
+                target.kind === "artifact") &&
+            !deps.everywhereOffered()
+        )
+            return [];
         return [
             ...(deps.artOffered() ? (["art"] as const) : []),
             ...(deps.iconsOffered() ? (["icons"] as const) : []),
@@ -644,6 +755,7 @@ export function happyAgentEntityAvatarsStoreCreate(
         },
         avatarRemove: (target) => change(target, () => Promise.resolve(null)),
         spaceRenameOffered: () => deps.picturesOffered(),
+        everywhereOffered: () => deps.everywhereOffered(),
         pickerOpen(target, at, current) {
             if (disposed) return;
             const tabs = tabsOf(target);

@@ -1,3 +1,5 @@
+import { happyAgentEntityAvatarProject } from "./happyAgentEntityIcon.js";
+import type { HappyAgentEntityIcon } from "./happyAgentTypes.js";
 import { createStore } from "zustand/vanilla";
 import type { UserError } from "../types.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
@@ -56,6 +58,19 @@ export interface HappyAgentOnboardingSettingsSnapshot {
     readonly gates: readonly HappyAgentOnboardingGateSetting[];
     /** Absent where the server reports no `tasks.autoArchiveMinutes`, as an older one. */
     readonly taskAutoArchive?: HappyAgentTaskAutoArchiveSetting;
+    /**
+     * The server's own name and what it wears (`config.node`), and whether this
+     * reader holds `config.manage`, which changing its icon takes.
+     */
+    readonly server?: {
+        readonly name: string;
+        readonly avatar: {
+            readonly url: string;
+            readonly thumbhash: string;
+            readonly icon?: HappyAgentEntityIcon;
+        } | null;
+        readonly editable: boolean;
+    };
     readonly error?: UserError;
     /** Why the last change was not saved; it was put back. */
     readonly saveError?: UserError;
@@ -97,6 +112,8 @@ function requirementOf(value: unknown): HappyAgentOnboardingRequirement | undefi
 
 export function happyAgentOnboardingSettingsStoreCreate(deps: {
     readonly request: HappyCloudRequest;
+    /** Where the server's picture is served from. */
+    readonly endpoint?: string;
     readonly sync?: HappyAgentSync;
 }): HappyAgentOnboardingSettingsStore {
     const store = createStore<HappyAgentOnboardingSettingsSnapshot>()(() => EMPTY);
@@ -153,8 +170,24 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
                 saving: pending.has(key),
             });
         }
+        const node = recordOf(config?.node);
+        const server =
+            node && typeof node.name === "string"
+                ? {
+                      name: node.name,
+                      avatar:
+                          deps.endpoint === undefined
+                              ? null
+                              : happyAgentEntityAvatarProject(
+                                    deps.endpoint,
+                                    "/v0/node/avatar",
+                                    node.avatar,
+                                ),
+                      editable: manage,
+                  }
+                : undefined;
         const current = store.getState();
-        const { error: _cleared, taskAutoArchive: _replaced, ...rest } = current;
+        const { error: _cleared, taskAutoArchive: _replaced, server: _server, ...rest } = current;
         store.setState(
             {
                 ...rest,
@@ -162,6 +195,7 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
                 available: gates.length > 0 || taskAutoArchive !== undefined,
                 gates: referencesPreserve(current.gates, gates),
                 ...(taskAutoArchive ? { taskAutoArchive } : {}),
+                ...(server ? { server } : {}),
             },
             true,
         );

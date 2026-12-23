@@ -278,8 +278,12 @@ export interface HappyAgentAgentScope {
     /** Where the checkout is, relative to the agent's workspace root. */
     readonly folder: string;
     readonly name: string;
-    /** Its photo, painted from the ThumbHash until it loads; null without one. */
-    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    /** Its photo, painted from the ThumbHash until it loads, or its icon; null without one. */
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
 }
 
 /** An active interactive task; its workspace may be shared with its parent. */

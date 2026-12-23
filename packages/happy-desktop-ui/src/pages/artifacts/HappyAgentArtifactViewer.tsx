@@ -193,6 +193,11 @@ export interface HappyAgentArtifactViewerProps {
         readonly set: boolean;
         readonly onChange: () => void;
         readonly onRemove: () => void;
+        /**
+         * Opens the picker of its name and icon instead, as one Edit item, where the
+         * server gives artifacts every kind (`capabilities.entityAvatarsEverywhere`).
+         */
+        readonly onEdit?: () => void;
     };
     memoryAccess?: {
         readonly onAllow: () => void;
@@ -692,6 +697,8 @@ const MORE_HISTORY = "artifact-history";
 const MORE_RENAME = "artifact-rename";
 const MORE_ICON_CHANGE = "artifact-icon-change";
 const MORE_ICON_REMOVE = "artifact-icon-remove";
+/** Opens the picker of the artifact's name and icon. */
+const MORE_ICON_EDIT = "artifact-icon-edit";
 const MORE_LIVE_OPEN = "artifact-live-open";
 const MORE_MEMORY = "artifact-memory";
 const MORE_DELETE = "artifact-delete";
@@ -726,6 +733,7 @@ function ArtifactLinkAndMore(props: {
         readonly set: boolean;
         readonly onChange: () => void;
         readonly onRemove: () => void;
+        readonly onEdit?: () => void;
     };
     readonly deleting: boolean;
     readonly onDelete: () => void;
@@ -788,26 +796,35 @@ function ArtifactLinkAndMore(props: {
                   },
               ]
             : []),
-        ...(icon
+        ...(icon?.onEdit
             ? [
                   {
                       kind: "item" as const,
-                      id: MORE_ICON_CHANGE,
-                      label: t().app.menu.changeIcon,
-                      icon: "image" as const,
+                      id: MORE_ICON_EDIT,
+                      label: t().app.menu.edit,
+                      icon: "edit" as const,
                   },
-                  ...(icon.set
-                      ? [
-                            {
-                                kind: "item" as const,
-                                id: MORE_ICON_REMOVE,
-                                label: t().app.menu.removeIcon,
-                                icon: "close" as const,
-                            },
-                        ]
-                      : []),
               ]
-            : []),
+            : icon
+              ? [
+                    {
+                        kind: "item" as const,
+                        id: MORE_ICON_CHANGE,
+                        label: t().app.menu.changeIcon,
+                        icon: "image" as const,
+                    },
+                    ...(icon.set
+                        ? [
+                              {
+                                  kind: "item" as const,
+                                  id: MORE_ICON_REMOVE,
+                                  label: t().app.menu.removeIcon,
+                                  icon: "close" as const,
+                              },
+                          ]
+                        : []),
+                ]
+              : []),
         ...(onLiveOpen
             ? [
                   {
@@ -855,6 +872,7 @@ function ArtifactLinkAndMore(props: {
         else if (id === MORE_RENAME) rename?.onOpen();
         else if (id === MORE_ICON_CHANGE) icon?.onChange();
         else if (id === MORE_ICON_REMOVE) icon?.onRemove();
+        else if (id === MORE_ICON_EDIT) icon?.onEdit?.();
         else if (id === MORE_LIVE_OPEN) onLiveOpen?.();
         else if (id === MORE_MEMORY) memory?.onToggle();
         else if (id === MORE_DELETE) props.onDelete();
