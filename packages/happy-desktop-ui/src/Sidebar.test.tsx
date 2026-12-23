@@ -178,6 +178,52 @@ it("opens a row action menu on right click and reports the row with the selected
     expect(view.container.querySelector('[data-happy-desktop-ui="sidebar-item-menu"]')).toBeNull();
 });
 
+it("keeps a menu taller than the window inside it, with its rows scrolling", async () => {
+    // Ten 28px rows more than the window holds, whatever the window's height.
+    const count = Math.ceil(window.innerHeight / 28) + 10;
+    const rows = Array.from({ length: count }, (_, index) => ({
+        id: `row-${String(index)}`,
+        kind: "item" as const,
+        label: `Action ${String(index + 1)}`,
+    }));
+    const view = createRenderer().render(
+        () => (
+            <Sidebar
+                activeItemId="launch-week"
+                itemMenuItems={(item) => (item.kind === "channel" ? rows : [])}
+                onItemMenuSelect={() => {}}
+                onItemSelect={() => {}}
+                sections={sections}
+            />
+        ),
+        { width: 400, height: 500 },
+    );
+    await view.ready();
+
+    view.container.querySelector<HTMLButtonElement>('[data-item-id="launch-week"]')!.dispatchEvent(
+        new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: 120,
+            clientY: 90,
+        }),
+    );
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const menu = view.$('[data-happy-desktop-ui="sidebar-item-menu"]').element;
+    // The rows are taller than the window, so the menu is moved up to the
+    // window's top margin and must end above its bottom margin.
+    const bounds = menu.getBoundingClientRect();
+    expect(bounds.top).toBeGreaterThanOrEqual(8);
+    expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight - 8);
+    const list = menu.querySelector<HTMLElement>('[data-happy-desktop-ui="menu-list"]')!;
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    // The last row is reached by scrolling the list, inside the window.
+    const last = menu.querySelector<HTMLElement>(`[data-item-id="row-${String(count - 1)}"]`)!;
+    last.scrollIntoView({ block: "nearest" });
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight - 8);
+});
+
 it("renders the Happy Engineering wordmark without a product title", async () => {
     const view = createRenderer().render(
         () => (
