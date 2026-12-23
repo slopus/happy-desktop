@@ -25,7 +25,7 @@ const DESIGN_IMAGE = new URL("../assets/team-design.webp", import.meta.url).href
 const STEVE_PHOTO = new URL("../assets/user-profile-photo.webp", import.meta.url).href;
 
 /** The server's own teams, as a person or an invite is put in them. */
-const teams: readonly HappyAgentTeamChoiceRow[] = [
+export const teams: readonly HappyAgentTeamChoiceRow[] = [
     { id: "admins", name: "Admins", color: "blue", detail: "1 person" },
     { id: "contractors", name: "Contractors", color: "teal", detail: "2 people" },
     { id: "design", name: "Design", color: "pink", imageUrl: DESIGN_IMAGE, detail: "4 people" },
@@ -33,7 +33,7 @@ const teams: readonly HappyAgentTeamChoiceRow[] = [
 ];
 
 /** The server's people, in the order the server lists them; the page sorts them by name. */
-const members: readonly HappyAgentMemberRow[] = [
+export const members: readonly HappyAgentMemberRow[] = [
     {
         id: "a-steve",
         userId: "u-steve",
@@ -141,7 +141,7 @@ const externalUsers: readonly HappyAgentExternalUserRow[] = [
     { id: "ext-dan", name: "Dan Okafor", system: "matrix", disabled: false, saving: false },
 ];
 
-const invites: readonly HappyAgentInviteRow[] = [
+export const invites: readonly HappyAgentInviteRow[] = [
     {
         id: "i-grace",
         email: "grace@example.com",

@@ -46,6 +46,7 @@ import {
 } from "../../FileMenu";
 import { LinkCopyContext } from "../../LinkContextMenu";
 import { ShareOpenContext } from "../../ShareOpenContext";
+import { shareMenuAction, shareMenuItem } from "../../shareMenu";
 import { Lightbox } from "../../Lightbox";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
@@ -751,26 +752,19 @@ function ArtifactLinkAndMore(props: {
     const memory = props.memory;
     const icon = props.icon;
     const items: MenuItem[] = [
-        ...(link
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: MORE_LINK,
-                      label: t().common.action.copyLink,
-                      icon: "link" as const,
-                  },
-              ]
-            : []),
+        // Share holds the link where it is offered; elsewhere the link is copied alone.
         ...(shareOpen
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: MORE_SHARE,
-                      label: t().app.sidebar.share,
-                      icon: "users" as const,
-                  },
-              ]
-            : []),
+            ? [shareMenuItem(MORE_SHARE)]
+            : link
+              ? [
+                    {
+                        kind: "item" as const,
+                        id: MORE_LINK,
+                        label: t().common.action.copyLink,
+                        icon: "link" as const,
+                    },
+                ]
+              : []),
         ...(history
             ? [
                   {
@@ -837,7 +831,7 @@ function ArtifactLinkAndMore(props: {
                   },
               ]
             : []),
-        ...(link || history || rename || icon || onLiveOpen || memory
+        ...(link || shareOpen || history || rename || icon || onLiveOpen || memory
             ? [{ kind: "separator" as const }]
             : []),
         {
@@ -850,13 +844,17 @@ function ArtifactLinkAndMore(props: {
         },
     ];
     const select = (id: string) => {
-        if (id === MORE_LINK) link?.copy();
-        else if (id === MORE_SHARE)
-            shareOpen?.({
-                kind: "artifact",
-                title: props.shareTitle,
-                url: `happy://artifacts/${props.artifactId}`,
-            });
+        const action = shareMenuAction(id);
+        if (action)
+            shareOpen?.(
+                {
+                    kind: "artifact",
+                    title: props.shareTitle,
+                    url: `happy://artifacts/${props.artifactId}`,
+                },
+                action,
+            );
+        else if (id === MORE_LINK) link?.copy();
         else if (id === MORE_HISTORY) history?.onToggle();
         else if (id === MORE_RENAME) rename?.onOpen();
         else if (id === MORE_ICON_CHANGE) icon?.onChange();

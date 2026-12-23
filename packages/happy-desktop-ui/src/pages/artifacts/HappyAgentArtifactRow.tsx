@@ -6,6 +6,7 @@ import { ContextMenu } from "../../ContextMenu";
 import { MediaImageTile } from "../../ConversationMedia";
 import { LinkCopyContext } from "../../LinkContextMenu";
 import { ShareOpenContext } from "../../ShareOpenContext";
+import { shareMenuAction, shareMenuItem } from "../../shareMenu";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 import { ArtifactTypeGlyph, type HappyAgentArtifactLabels } from "./artifactPresentation";
 
@@ -178,33 +179,31 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
             {menu && link !== undefined ? (
                 <ContextMenu
                     data-testid="happy-agent-artifact-row-menu"
-                    items={[
-                        {
-                            kind: "item",
-                            id: ARTIFACT_LINK_COPY,
-                            label: words.copyLinkToArtifact,
-                            icon: "link",
-                        },
-                        ...(shareOpen && !deleted
-                            ? [
+                    items={
+                        shareOpen && !deleted
+                            ? [shareMenuItem()]
+                            : [
                                   {
-                                      kind: "item" as const,
-                                      id: ARTIFACT_SHARE,
-                                      label: t().app.sidebar.share,
-                                      icon: "users" as const,
+                                      kind: "item",
+                                      id: ARTIFACT_LINK_COPY,
+                                      label: words.copyLinkToArtifact,
+                                      icon: "link",
                                   },
                               ]
-                            : []),
-                    ]}
+                    }
                     onClose={() => setMenu(undefined)}
                     onSelect={(id) => {
                         setMenu(undefined);
-                        if (id === ARTIFACT_SHARE) {
-                            shareOpen?.({
-                                kind: "artifact",
-                                title: artifact.title,
-                                url: `happy://artifacts/${artifact.id}`,
-                            });
+                        const action = shareMenuAction(id);
+                        if (action) {
+                            shareOpen?.(
+                                {
+                                    kind: "artifact",
+                                    title: artifact.title,
+                                    url: `happy://artifacts/${artifact.id}`,
+                                },
+                                action,
+                            );
                             return;
                         }
                         if (id !== ARTIFACT_LINK_COPY) return;
@@ -219,4 +218,3 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
 }
 
 const ARTIFACT_LINK_COPY = "artifact-link-copy";
-const ARTIFACT_SHARE = "artifact-share";

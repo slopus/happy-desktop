@@ -1,6 +1,6 @@
 import { t } from "happy-desktop-i18n";
 import { use, useSyncExternalStore } from "react";
-import { AppSharesContext } from "../sharesContext";
+import { AppSharesContext, appShareAct } from "../sharesContext";
 import type {
     HappyAgentClockStore,
     HappyAgentUserProfile,
@@ -12,6 +12,7 @@ import {
     localAgoTime,
     type HappyAgentUserProfileIdentity,
     type HappyAgentUserProfileView,
+    type ShareAction,
 } from "happy-desktop-ui";
 
 /**
@@ -98,12 +99,16 @@ export function HappyAgentUserProfileSurface(props: {
             {...(props.onMessage ? { onMessage: props.onMessage } : {})}
             {...(shares
                 ? {
-                      onShare: () =>
-                          shares.shareOpen({
-                              kind: "user",
-                              title: profile?.name ?? props.identity?.name ?? "",
-                              url: `happy://users/${props.userId}`,
-                          }),
+                      onShare: (action: ShareAction) =>
+                          appShareAct(
+                              shares,
+                              {
+                                  kind: "user",
+                                  title: profile?.name ?? props.identity?.name ?? "",
+                                  url: `happy://users/${props.userId}`,
+                              },
+                              action,
+                          ),
                   }
                 : {})}
             onTaskOpen={(taskId) => {

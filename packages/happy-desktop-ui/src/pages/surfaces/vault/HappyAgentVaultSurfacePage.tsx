@@ -26,6 +26,7 @@ import { fileMenuItems, fileMenuTextual } from "../../../FileMenu";
 import type { HtmlPreviewRenderer } from "../../../htmlPreview";
 import { Icon } from "../../../Icon";
 import { ShareOpenContext } from "../../../ShareOpenContext";
+import { shareMenuAction, shareMenuItem } from "../../../shareMenu";
 import type { LocalTimeZone } from "../../../localTime";
 import type { MenuItem } from "../../../Menu";
 import {
@@ -228,16 +229,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
               ]
             : [
                   { kind: "item", id: "open", label: t().common.action.open, icon: "eye" },
-                  ...(shareOpen
-                      ? [
-                            {
-                                kind: "item" as const,
-                                id: "share",
-                                label: t().app.sidebar.share,
-                                icon: "users" as const,
-                            },
-                        ]
-                      : []),
+                  ...(shareOpen ? [shareMenuItem()] : []),
                   { kind: "item", id: "rename", label: words.renameMenu, icon: "edit" },
                   { kind: "item", id: "move", label: words.moveMenu, icon: "arrow-right" },
                   // The same rows, words and order as every other file's menu.
@@ -288,12 +280,14 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
         const entry = menu?.entry;
         setMenu(undefined);
         if (!entry) return;
+        const action = shareMenuAction(id);
+        if (action) {
+            shareOpen?.(vaultItemShareTarget(vault, entry), action);
+            return;
+        }
         switch (id) {
             case "open":
                 props.onItemOpen(entry.id);
-                return;
-            case "share":
-                shareOpen?.(vaultItemShareTarget(vault, entry));
                 return;
             case "rename":
                 props.onDialogOpen({

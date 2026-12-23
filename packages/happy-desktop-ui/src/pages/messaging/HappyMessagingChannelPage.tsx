@@ -36,6 +36,7 @@ import { ComposerMessageBar, type ComposerMessageBarProps } from "../../Composer
 import type { MessageListScrollPosition } from "../../Message";
 import type { LinkOpenHandler, LinkOpenPlacement } from "../../MessageMarkdown";
 import type { MessageReferences } from "../../messageReferences";
+import type { ShareAction } from "../../shareMenu";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import {
@@ -108,8 +109,8 @@ export interface HappyMessagingChannelPageProps {
     initialScrollPosition?: MessageListScrollPosition;
     /** Offers "Copy link" on each message, putting a link to it on the clipboard. */
     onMessageLinkCopy?: (messageId: string) => void;
-    /** Offers "Share…" on each message, opening the Share sheet for its link. */
-    onMessageShare?: (messageId: string, text: string) => void;
+    /** Offers Share on each message: Copy link, or Send to… for its link. */
+    onMessageShare?: (messageId: string, text: string, action: ShareAction) => void;
     /** Lets the reader react to messages, putting their own reaction with an emoji on or off. */
     onReactionSet?: (messageId: HappyMessagingMessageId, emoji: string, on: boolean) => void;
     /** The stickers the composer offers, sent at a tap; see `Composer.stickers`. */
@@ -585,8 +586,15 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                               })}
                         {...(props.onMessageShare
                             ? {
-                                  onMessageShare: (entry: ConversationMessageEntry) =>
-                                      props.onMessageShare?.(entry.message.id, entry.message.text),
+                                  onMessageShare: (
+                                      entry: ConversationMessageEntry,
+                                      action: ShareAction,
+                                  ) =>
+                                      props.onMessageShare?.(
+                                          entry.message.id,
+                                          entry.message.text,
+                                          action,
+                                      ),
                               }
                             : {})}
                         {...(props.onMessageLinkCopy

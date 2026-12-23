@@ -33,8 +33,8 @@ export const componentNumber = "P-032";
  * Berlin, on Wednesday 14 October 2026 at 10:40. Pictures are inline SVG, so
  * nothing is fetched.
  */
-const ZONE = { locale: "en-GB", timeZone: "Europe/Berlin" };
-const NOW = Date.UTC(2026, 9, 14, 8, 40);
+export const ZONE = { locale: "en-GB", timeZone: "Europe/Berlin" };
+export const NOW = Date.UTC(2026, 9, 14, 8, 40);
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const SURFACE_ID = "surface-studio" as HappyAgentSurfaceId;
@@ -497,7 +497,7 @@ const LANDED_ITEMS: readonly HappyAgentVaultItem[] = [
 const LANDED_UPLOADS = UPLOADS.filter((entry) => entry.phase === "failed");
 
 const noop = () => undefined;
-const handlers: Omit<HappyAgentVaultSurfacePageProps, "surface" | "vault" | "now"> = {
+export const handlers: Omit<HappyAgentVaultSurfacePageProps, "surface" | "vault" | "now"> = {
     zone: ZONE,
     viewer: { userId: "u1" },
     thumbnailOf: (item) => THUMBNAILS.get(item.id),

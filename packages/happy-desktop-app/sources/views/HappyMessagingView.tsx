@@ -66,6 +66,9 @@ import {
     type SidebarSection,
     type TabItem,
     PersonOpenContext,
+    shareMenuAction,
+    shareMenuItem,
+    type ShareAction,
 } from "happy-desktop-ui";
 
 const MESSAGING_ROW_PREFIX = "messaging:";
@@ -244,15 +247,7 @@ export function messagingMenuItems(
     const words = t().app.messaging;
     return [
         ...(shareOffered
-            ? ([
-                  {
-                      kind: "item",
-                      id: MESSAGING_MENU_SHARE,
-                      label: t().app.sidebar.share,
-                      icon: "users",
-                  },
-                  { kind: "separator" },
-              ] satisfies MenuItem[])
+            ? ([shareMenuItem(MESSAGING_MENU_SHARE), { kind: "separator" }] satisfies MenuItem[])
             : []),
         ...(agent
             ? ([
@@ -327,13 +322,15 @@ export function messagingMenuSelect(
     onSettingsOpen: (channelId: HappyMessagingChannelId, view: HappyMessagingSettingsView) => void,
     /** Picks a new icon for the channel, or takes its icon away; absent where icons are not kept. */
     onIcon?: (channelId: HappyMessagingChannelId, change: "change" | "remove") => void,
-    /** Opens the Share sheet for the channel; absent where it cannot be shared. */
-    onShare?: (channelId: HappyMessagingChannelId) => void,
+    /** Copies the channel's link or opens Send to… for it; absent where it cannot be shared. */
+    onShare?: (channelId: HappyMessagingChannelId, action: ShareAction) => void,
 ): void {
+    const share = shareMenuAction(action);
+    if (share !== undefined) {
+        onShare?.(channelId, share);
+        return;
+    }
     switch (action) {
-        case MESSAGING_MENU_SHARE:
-            onShare?.(channelId);
-            break;
         case MESSAGING_MENU_ICON_CHANGE:
             onIcon?.(channelId, "change");
             break;
@@ -611,7 +608,7 @@ export function HappyMessagingView(props: {
     /** Puts a link to one of the channel's messages on the clipboard; absent, none is offered. */
     onMessageLinkCopy?: (messageId: string) => void;
     /** Opens the Share sheet for one message, given its id and its words. */
-    onMessageShare?: (messageId: string, text: string) => void;
+    onMessageShare?: (messageId: string, text: string, action: ShareAction) => void;
     /** The server takes reactions; a member of the channel may react. */
     reactions?: boolean;
     /** The server takes answers to messages; a member of the channel may answer. */

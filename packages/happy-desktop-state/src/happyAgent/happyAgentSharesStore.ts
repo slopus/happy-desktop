@@ -39,16 +39,14 @@ export interface HappyAgentShareTarget {
 const CHATS_NONE: HappyMessagingChatsOrdered = { pinned: [], recent: [], every: [] };
 
 /**
- * The Share sheet while it is open: its link to copy, and the one chat it is
- * being sent to, found by name. Choosing a chat writes the link at the end of
- * that chat's draft; nothing is posted.
+ * Send to… while it is open: the one chat the thing is being sent to, found
+ * by name. Choosing a chat writes the link at the end of that chat's draft;
+ * nothing is posted.
  */
 export interface HappyAgentShareDialogSnapshot {
     readonly target: HappyAgentShareTarget;
-    /** The link Copy link copies and a chat's draft is given. */
+    /** The link a chat's draft is given. */
     readonly link: string;
-    /** Whether the link was copied since the sheet opened. */
-    readonly copied: boolean;
     /** When it was opened, which the times in it are told against. */
     readonly openedAt: number;
     /** The chats to choose from as they stood when it opened, so none moves while it is open. */
@@ -62,13 +60,15 @@ export interface HappyAgentShareDialogSnapshot {
 
 export interface HappyAgentSharesSnapshot {
     readonly dialog: HappyAgentShareDialogSnapshot | null;
+    /** A link was just copied: true for a moment, while the window says so. */
+    readonly copied: boolean;
 }
 
 /**
- * The one Share sheet of a connection: copy the link to anything a person can
- * open, or send it to one chat (a person's direct message, a channel, a task,
- * a bot, or an automaton) by writing it into that chat's draft. One sheet at
- * a time; nothing is read or posted from here.
+ * Sharing on a connection, as every Share menu offers it: copy the link to
+ * anything a person can open, or send it to one chat (a person's direct
+ * message, a channel, a task, a bot, or an automaton) by writing it into that
+ * chat's draft. One Send to… at a time; nothing is read or posted from here.
  */
 export interface HappyAgentSharesStore {
     get(): HappyAgentSharesSnapshot;
@@ -79,11 +79,14 @@ export interface HappyAgentSharesStore {
      * where the server has an instance, else the internal link itself.
      */
     link(url: string, as?: HappyShareLinkRole): string;
-    /** Opens the sheet; `chats` are the reader's own, in the order the picker lists them. */
+    /** Opens Send to…; `chats` are the reader's own, in the order the picker lists them. */
     shareOpen(target: HappyAgentShareTarget, chats?: HappyMessagingChatsOrdered): void;
     shareClose(): void;
-    /** The link was put on the clipboard by the window, which owns it. */
-    linkCopied(): void;
+    /**
+     * The link Copy link puts on the clipboard, which the window owns; the
+     * snapshot says it was copied for a moment.
+     */
+    linkCopy(target: HappyAgentShareTarget): string;
     queryUpdate(value: string): void;
     activeIndexUpdate(index: number): void;
     /**
@@ -95,7 +98,9 @@ export interface HappyAgentSharesStore {
     [Symbol.dispose](): void;
 }
 
-const EMPTY: HappyAgentSharesSnapshot = { dialog: null };
+const EMPTY: HappyAgentSharesSnapshot = { dialog: null, copied: false };
+/** How long the window says a link was copied. */
+const COPIED_MS = 1600;
 
 /**
  * The link as it is written into a chat's draft: under the thing's title,
@@ -105,7 +110,7 @@ export function happyAgentShareMarkdown(title: string, link: string): string {
     return `[${escapeMarkdownText(title.trim())}](${link})`;
 }
 
-/** The constructor opens nothing; only `personChoose` reaches the server. */
+/** The constructor opens nothing; only `personChoose` reaches the server, and `linkCopy` starts its one timer. */
 export function happyAgentSharesStoreCreate(deps: {
     /** The link that leaves the app for an internal one, or undefined where the server has none. */
     readonly linkFormat: (url: string, as?: HappyShareLinkRole) => string | undefined;
@@ -115,11 +120,19 @@ export function happyAgentSharesStoreCreate(deps: {
     const listeners = new Set<() => void>();
     let disposed = false;
     let snapshot = EMPTY;
+    let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const set = (dialog: HappyAgentShareDialogSnapshot | null): void => {
-        snapshot = { dialog };
+    const publish = (next: HappyAgentSharesSnapshot): void => {
+        snapshot = next;
         for (const listener of listeners) listener();
     };
+    const set = (dialog: HappyAgentShareDialogSnapshot | null): void =>
+        publish({ ...snapshot, dialog });
+    const linkOf = (target: HappyAgentShareTarget): string =>
+        // A settings page is the reader's own, so its link names the page alone.
+        target.kind === "settings"
+            ? target.url
+            : (deps.linkFormat(target.url, target.as) ?? target.url);
 
     return {
         get: () => snapshot,
@@ -132,12 +145,7 @@ export function happyAgentSharesStoreCreate(deps: {
             if (disposed) return;
             set({
                 target,
-                // A settings page is the reader's own, so its link names the page alone.
-                link:
-                    target.kind === "settings"
-                        ? target.url
-                        : (deps.linkFormat(target.url, target.as) ?? target.url),
-                copied: false,
+                link: linkOf(target),
                 openedAt: Date.now(),
                 chats: chats ?? CHATS_NONE,
                 query: "",
@@ -148,10 +156,15 @@ export function happyAgentSharesStoreCreate(deps: {
             if (disposed || !snapshot.dialog) return;
             set(null);
         },
-        linkCopied() {
-            const dialog = snapshot.dialog;
-            if (!dialog || dialog.copied) return;
-            set({ ...dialog, copied: true });
+        linkCopy(target) {
+            const link = linkOf(target);
+            if (disposed) return link;
+            clearTimeout(copiedTimer);
+            copiedTimer = setTimeout(() => {
+                if (!disposed) publish({ ...snapshot, copied: false });
+            }, COPIED_MS);
+            if (!snapshot.copied) publish({ ...snapshot, copied: true });
+            return link;
         },
         queryUpdate(value) {
             const dialog = snapshot.dialog;
@@ -189,6 +202,7 @@ export function happyAgentSharesStoreCreate(deps: {
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            clearTimeout(copiedTimer);
             snapshot = EMPTY;
             listeners.clear();
         },
