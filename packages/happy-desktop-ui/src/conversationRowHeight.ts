@@ -1380,7 +1380,12 @@ export function conversationMessageLinkPreviewLayout(
 ): LinkPreviewCardLayout | undefined {
     const preview = context.linkPreview;
     const message = entry.message;
-    if (preview === undefined || message.sender?.kind !== "human" || message.deleted === true)
+    // An agent's words close with a card only for a link into this server the server previewed.
+    if (
+        preview === undefined ||
+        (message.sender?.kind !== "human" && preview.kind !== "artifact") ||
+        message.deleted === true
+    )
         return undefined;
     if (conversationMessageCompactLayout(entry, grouped, context, cache, people) !== undefined)
         return undefined;
@@ -1405,7 +1410,7 @@ export function conversationMessageLinkPreviewLayout(
         return linkPreviewCardLayout(preview, measure, input.textCache);
     /* Among people an artifact's card spans the bubble its words make, as
        wide as their widest line, and keeps the bubble's time in its corner. */
-    const words = peerWordsWidth(input, people, message.sender.displayName ?? "");
+    const words = peerWordsWidth(input, people, message.sender?.displayName ?? "");
     const column = Math.min(
         measure,
         Math.max(LINK_PREVIEW_ARTIFACT_MIN_MEASURE, Math.ceil(words?.width ?? measure) + 1),
@@ -1415,7 +1420,7 @@ export function conversationMessageLinkPreviewLayout(
         trailingWidth: peopleTrailingTimeWidth(
             conversationMessageTime(message) ?? "",
             input.textCache,
-            message.sender.id === context.viewerId,
+            message.sender?.id === context.viewerId,
         ),
     });
 }

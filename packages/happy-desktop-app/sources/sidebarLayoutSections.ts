@@ -11,7 +11,12 @@ import {
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutSnapshot,
 } from "happy-desktop-state";
-import type { MenuItem, SidebarItem, SidebarSection } from "happy-desktop-ui";
+import {
+    shareMenuItem,
+    type MenuItem,
+    type SidebarItem,
+    type SidebarSection,
+} from "happy-desktop-ui";
 
 /**
  * Every entry the new sidebar can draw, by its layout key: the entry's row and
@@ -368,15 +373,7 @@ export function sidebarLayoutMenuItems(
     const avatarPinnable = !avatars || happyAgentSidebarWidgetAccepts(avatars, key);
     return [
         ...(shareable
-            ? ([
-                  {
-                      kind: "item",
-                      id: SIDEBAR_LAYOUT_MENU_SHARE,
-                      label: t().app.sidebar.share,
-                      icon: "users",
-                  },
-                  { kind: "separator" },
-              ] as const)
+            ? ([shareMenuItem(SIDEBAR_LAYOUT_MENU_SHARE), { kind: "separator" }] as const)
             : []),
         ...(split
             ? ([

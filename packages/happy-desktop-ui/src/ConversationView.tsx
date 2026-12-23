@@ -929,17 +929,19 @@ export function ConversationView(props: ConversationViewProps) {
     };
     /* An artifact, or anything else on this server, a person's message links
        to closes its bubble with its own small card, ahead of any web link's. */
-    const artifactPreviewOf = (entry: ConversationEntry | undefined) =>
-        entry?.kind === "message" &&
-        entry.message.sender?.kind === "human" &&
-        entry.message.deleted !== true
+    const artifactPreviewOf = (entry: ConversationEntry | undefined) => {
+        if (entry?.kind !== "message" || entry.message.deleted === true) return undefined;
+        if (entry.message.sender?.kind === "human")
+            return messageLinkCard(entry.message.text, props.references, props.linkPreviews);
+        // An agent's links stay links, unless the server previewed one into it.
+        const own = messageCardLink(entry.message.text, props.references)?.written;
+        return own !== undefined && props.linkPreviews?.get(own)?.status === "happy"
             ? messageLinkCard(entry.message.text, props.references, props.linkPreviews)
             : undefined;
-    /** The link into this server a person's message closes with a card for, as written. */
+    };
+    /** The link into this server a message closes with a card for, as written. */
     const happyCardUrlOf = (entry: ConversationEntry | undefined) =>
-        entry?.kind === "message" &&
-        entry.message.sender?.kind === "human" &&
-        entry.message.deleted !== true
+        entry?.kind === "message" && entry.message.deleted !== true
             ? messageCardLink(entry.message.text, props.references)?.written
             : undefined;
     const cardContentOf = (entry: ConversationEntry | undefined) =>

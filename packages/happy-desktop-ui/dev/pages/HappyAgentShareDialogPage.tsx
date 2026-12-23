@@ -87,12 +87,9 @@ const found: CommandPaletteResultsSection[] = [
 
 const base: HappyAgentShareDialogProps = {
     title: "Launch tracker",
-    kind: "space",
-    link: "https://acme.happybases.com/spaces/t7bgxjt05aexj73frl6ul37e",
     query: "",
     sections: recent,
     activeIndex: 0,
-    onCopy: noop,
     onQueryChange: noop,
     onSelectionMove: noop,
     onActiveIndexChange: noop,
@@ -112,9 +109,9 @@ export function HappyAgentShareDialogPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            title="Share dialog"
+            title="Send to"
             width={1368}
-            summary="The one Share sheet: copy the link to anything, or pick one chat to send it to. The chat opens with the link at the end of its draft, for the reader to send."
+            summary="Share's Send to…: pick one chat. It opens with the link at the end of its draft, for the reader to send."
         >
             <FullScreenSpecimen
                 detail="Pinned and recent chats: channels, people, tasks and bots."
@@ -138,8 +135,6 @@ export function HappyAgentShareDialogPage() {
                     <HappyAgentShareDialog
                         {...base}
                         activeIndex={1}
-                        kind="message"
-                        link="https://acme.happybases.com/channels/c8q2/messages/m4k1"
                         query="n"
                         sections={found}
                         title="Ship notes are in the doc"

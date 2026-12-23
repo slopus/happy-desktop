@@ -11,6 +11,7 @@ import { Avatar } from "../../Avatar";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
+import { ShareMenuButton, type ShareAction } from "../../shareMenu";
 import { EmptyState } from "../../EmptyState";
 import { SegmentedControl } from "../../SegmentedControl";
 import { SearchField } from "../../TitleBar";
@@ -37,7 +38,7 @@ export interface HappyAgentSpacesPageProps {
      * Opens the Share sheet for a Space, saying whether the reader may also
      * share it into people's recents (`canShare`). Absent, no row offers it.
      */
-    readonly onShare?: (id: string, title: string, canShare: boolean) => void;
+    readonly onShare?: (id: string, title: string, action: ShareAction) => void;
 }
 
 const ROW_HEIGHT = 60;
@@ -254,20 +255,12 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                 </Button>
                                             )}
                                             {props.onShare && (
-                                                <Button
-                                                    size="small"
-                                                    variant="ghost"
-                                                    icon="users"
-                                                    iconOnly
-                                                    aria-label={words.shareNamed({
-                                                        title: space.title,
-                                                    })}
-                                                    title={words.shareEllipsis}
-                                                    onClick={() =>
+                                                <ShareMenuButton
+                                                    onSelect={(action) =>
                                                         props.onShare?.(
                                                             space.id,
                                                             space.title,
-                                                            space.canShare === true,
+                                                            action,
                                                         )
                                                     }
                                                 />

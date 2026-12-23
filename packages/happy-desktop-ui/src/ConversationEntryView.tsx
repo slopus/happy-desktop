@@ -76,6 +76,7 @@ import {
     type MessageReceiptState,
 } from "./Message";
 import { personNameTone } from "./personHue";
+import { shareMenuAction, shareMenuItem, type ShareAction } from "./shareMenu";
 import { ContextMenu } from "./ContextMenu";
 import type { MenuItem } from "./Menu";
 import {
@@ -206,7 +207,7 @@ export type ConversationEntryViewProps = {
     /** Copies the link to one message the server holds, offered on its menu. */
     onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
     /** Opens the Share sheet for one message the server holds, and so its attachments. */
-    onMessageShare?: (entry: ConversationMessageEntry) => void;
+    onMessageShare?: (entry: ConversationMessageEntry, action: ShareAction) => void;
     /**
      * Lets the reader react to a sent message: a chip puts their own reaction
      * with its emoji on or takes it off, and "Add reaction" puts on another.
@@ -890,9 +891,21 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         ...(actions ?? [])
             .filter((action) => !passes(action))
             .map((action) => messageActions()[action]),
-        ...(linkCopy !== undefined && sent ? [messageLinkCopy()] : []),
-        ...(share !== undefined && sent && !message.deleted ? [messageShare()] : []),
+        // Share holds the link where it is offered.
+        ...(linkCopy !== undefined && sent && share === undefined ? [messageLinkCopy()] : []),
+        ...(share !== undefined && sent && !message.deleted ? [shareMenuItem("messageShare")] : []),
     ];
+    /** A file in a sent message is shared as that message, from its own menu too. */
+    const withShare = (menu: FileMenuActions | undefined): FileMenuActions | undefined =>
+        share !== undefined && sent && !message.deleted
+            ? {
+                  ...menu,
+                  share: (action) => {
+                      share(entry, action);
+                      return Promise.resolve();
+                  },
+              }
+            : menu;
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
     const receiptMessageId = entry.messageId ?? message.id;
@@ -1161,7 +1174,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         : undefined
                 }
                 imageContextMenu={(imageId: string) =>
-                    fileMenu.onContextMenu(imageMenu(fileActions, message.attachments, imageId))
+                    fileMenu.onContextMenu(
+                        withShare(imageMenu(fileActions, message.attachments, imageId)),
+                    )
                 }
                 {...(props.onFileOpen ? { onFileOpen: props.onFileOpen } : {})}
                 {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
@@ -1241,7 +1256,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                             key={attachment.id}
                             attachment={attachment}
                             onContextMenu={fileMenu.onContextMenu(
-                                conversationAttachmentMenu(fileActions, attachment),
+                                withShare(conversationAttachmentMenu(fileActions, attachment)),
                             )}
                         />
                     ) : (
@@ -1268,7 +1283,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                                     : undefined
                             }
                             onContextMenu={fileMenu.onContextMenu(
-                                conversationAttachmentMenu(fileActions, attachment),
+                                withShare(conversationAttachmentMenu(fileActions, attachment)),
                             )}
                             thumbnailUrl={attachment.thumbnailUrl}
                             variant="chat"
@@ -1301,8 +1316,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                             linkCopy?.(entry);
                             return;
                         }
-                        if (id === "messageShare") {
-                            share?.(entry);
+                        const shareAction = shareMenuAction(id);
+                        if (shareAction) {
+                            share?.(entry, shareAction);
                             return;
                         }
                         if (id === "messageReactionAdd") {
@@ -1386,15 +1402,6 @@ function messageUnpin() {
         id: "messageUnpin",
         icon: "pushpin",
         label: t().conversation.entryView.unpin,
-    } as const satisfies MenuItem;
-}
-
-function messageShare() {
-    return {
-        kind: "item",
-        id: "messageShare",
-        icon: "users",
-        label: t().app.sidebar.share,
     } as const satisfies MenuItem;
 }
 

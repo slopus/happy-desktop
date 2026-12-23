@@ -2118,3 +2118,13 @@ export {
 export { conversationWidget, type ConversationWidgets } from "./conversationWidget";
 
 export { ShareOpenContext } from "./ShareOpenContext";
+export {
+    SHARE_MENU_LINK,
+    SHARE_MENU_SEND,
+    ShareCopiedNotice,
+    ShareMenuButton,
+    shareMenuAction,
+    shareMenuItem,
+    shareMenuItems,
+    type ShareAction,
+} from "./shareMenu";

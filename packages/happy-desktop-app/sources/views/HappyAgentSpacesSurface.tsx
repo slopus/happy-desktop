@@ -1,3 +1,4 @@
+import { appShareAct } from "../sharesContext";
 import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import {
@@ -19,6 +20,8 @@ import {
     HappyAgentSpacesPage,
     HappyAgentSpaceViewer,
     SpaceManagement,
+    ShareMenuButton,
+    type ShareAction,
 } from "happy-desktop-ui";
 import { HappyAgentViewersSlot } from "./HappyAgentViewersSlot";
 
@@ -104,8 +107,14 @@ function SpaceCatalog(props: SpacesProps) {
                     : { chiefOfStaffName: props.chiefOfStaffName })}
                 {...(props.shares
                     ? {
-                          onShare: (id: string, title: string) =>
-                              props.shares?.shareOpen(happyAgentShareSpaceTarget(id, title)),
+                          onShare: (id: string, title: string, action: ShareAction) => {
+                              if (props.shares)
+                                  appShareAct(
+                                      props.shares,
+                                      happyAgentShareSpaceTarget(id, title),
+                                      action,
+                                  );
+                          },
                       }
                     : {})}
                 onHelp={() =>
@@ -172,12 +181,15 @@ function Management(
             onErrorDismiss={store.errorDismiss}
             {...(props.shares && viewer.space
                 ? {
-                      onShare: () => {
+                      onShare: (action: ShareAction) => {
                           const space = viewer.space;
-                          if (!space) return;
-                          props.onClose();
-                          props.shares?.shareOpen(
+                          if (!space || !props.shares) return;
+                          // Send to… opens over the window, so the Space's dialog gives way.
+                          if (action === "send") props.onClose();
+                          appShareAct(
+                              props.shares,
                               happyAgentShareSpaceTarget(space.id, space.title),
+                              action,
                           );
                       },
                   }
@@ -213,24 +225,24 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                             viewers={props.viewers}
                         />
                     ) : null}
-                    {link ? (
+                    {link && !(shares && space) ? (
                         <CopyButton
                             glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
                             label={t().app.spaces.copyLink}
-                            text={shares?.link(link) ?? link}
+                            text={link}
                         />
                     ) : null}
                     {shares && space ? (
-                        <Button
-                            icon="users"
-                            onClick={() =>
-                                shares.shareOpen(happyAgentShareSpaceTarget(space.id, space.title))
+                        <ShareMenuButton
+                            onSelect={(action) =>
+                                appShareAct(
+                                    shares,
+                                    happyAgentShareSpaceTarget(space.id, space.title),
+                                    action,
+                                )
                             }
-                            size="small"
-                            variant="ghost"
-                        >
-                            {t().app.sidebar.share}
-                        </Button>
+                            text
+                        />
                     ) : null}
                 </>
             }

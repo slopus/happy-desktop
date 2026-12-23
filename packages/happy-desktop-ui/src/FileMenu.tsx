@@ -2,6 +2,7 @@ import { t } from "happy-desktop-i18n";
 import { createContext, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ConversationAttachment, ConversationMediaItem } from "happy-desktop-state";
 import { Button } from "./Button";
+import { shareMenuAction, shareMenuItem, type ShareAction } from "./shareMenu";
 import { ContextMenu } from "./ContextMenu";
 import type { KeyboardShortcut } from "./keyboardShortcut";
 import type { MenuItem } from "./Menu";
@@ -16,6 +17,8 @@ export interface FileMenuActions {
     readonly textCopy?: () => Promise<void>;
     /** Saves the whole file, original bytes, under its own name, asking where. */
     readonly save?: () => Promise<void>;
+    /** Shares the message the file is in, as its Share menu's row says. */
+    readonly share?: (action: ShareAction) => Promise<void>;
 }
 
 type LinkedAttachment = Extract<ConversationAttachment, { kind: "linked" }>;
@@ -155,6 +158,11 @@ export function fileMenuItems(
     }));
 }
 
+/** A file's menu rows, with Share last where the file's message can be shared. */
+function fileMenuRows(actions: FileMenuActions): MenuItem[] {
+    return [...fileMenuItems(actions), ...(actions.share ? [shareMenuItem()] : [])];
+}
+
 /** The action a menu row chosen from `fileMenuItems` names. */
 export function fileMenuItemAction(id: string): FileActionKind | undefined {
     return FILE_ACTION_ORDER.find((kind) => kind === id);
@@ -283,7 +291,7 @@ export function useFileMenu(): {
     }>();
     return {
         onContextMenu: (actions) =>
-            actions === undefined || fileMenuItems(actions).length === 0
+            actions === undefined || fileMenuRows(actions).length === 0
                 ? undefined
                 : (event) => {
                       event.preventDefault();
@@ -299,12 +307,17 @@ export function useFileMenu(): {
             open === undefined ? null : (
                 <ContextMenu
                     data-testid="file-menu"
-                    items={fileMenuItems(open.actions)}
+                    items={fileMenuRows(open.actions)}
                     onClose={() => setOpen(undefined)}
                     onSelect={(id) => {
                         setOpen(undefined);
                         // The clipboard write starts inside the choice that
                         // asked for it, so it keeps the press's permission.
+                        const share = shareMenuAction(id);
+                        if (share) {
+                            void open.actions.share?.(share).catch(() => undefined);
+                            return;
+                        }
                         const kind = fileMenuItemAction(id);
                         void (kind ? open.actions[kind] : undefined)?.().catch(() => undefined);
                     }}

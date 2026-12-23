@@ -201,3 +201,24 @@ export function happyCloudWebLinksRewrite(
             }),
     );
 }
+
+// A bare `happy://` link as Markdown text holds it.
+const HAPPY_URL_IN_TEXT = /happy:\/\/[A-Za-z0-9\-._~!$&'*+,;=:@%/?#]+/giu;
+
+/**
+ * Markdown with every bare `happy://` link outside code written as an
+ * empty-label link to itself, so it reads and opens as one and takes its
+ * target's title, as the server reads it. Links already in Markdown link or
+ * angle-bracket form stay as written.
+ */
+export function happyBareLinksRewrite(markdown: string): string {
+    if (!/happy:\/\//iu.test(markdown)) return markdown;
+    return markdownOutsideCodeMap(markdown, (text) =>
+        text.replace(HAPPY_URL_IN_TEXT, (match, offset: number, whole: string) => {
+            const before = whole.slice(0, offset);
+            if (before.endsWith("<") || before.endsWith("[") || before.endsWith("](")) return match;
+            const url = match.replace(TRAILING_PUNCTUATION, "");
+            return `[](${url})${match.slice(url.length)}`;
+        }),
+    );
+}

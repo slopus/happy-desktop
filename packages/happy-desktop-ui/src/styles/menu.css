@@ -21,6 +21,7 @@
 }
 
 .happy-menu {
+    position: relative;
     display: flex;
     flex-direction: column;
     width: 220px;
@@ -220,4 +221,47 @@
     z-index: var(--happy-z-overlay);
     -webkit-app-region: no-drag;
     app-region: no-drag;
+}
+
+/* The trailing mark of a row whose rows open beside it. */
+.happy-menu__item-chevron {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-left: auto;
+    color: var(--text-secondary);
+}
+
+/* Nested rows, beside the row that opened them, overlapping the card's edge by
+   its own 4px padding so the pointer crosses no gap on its way over. */
+.happy-menu__submenu {
+    position: absolute;
+    left: calc(100% - 4px);
+    z-index: 1;
+    display: flex;
+}
+
+.happy-menu__submenu .happy-menu {
+    width: auto;
+    min-width: 160px;
+}
+
+/* "Copied", for a moment, after a Share menu put a link on the clipboard. */
+.happy-share-copied {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    z-index: var(--happy-z-overlay);
+    display: flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 16px;
+    background: var(--text);
+    color: var(--surface);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    transform: translateX(-50%);
+    pointer-events: none;
 }

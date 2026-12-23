@@ -7,6 +7,7 @@ import { ArtifactMemoryPrompt } from "../artifacts/HappyAgentArtifactViewer";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
+import { ShareMenuButton, type ShareAction } from "../../shareMenu";
 import { Checkbox } from "../../Checkbox";
 import { CopyButton } from "../../CopyButton";
 import { EmptyState } from "../../EmptyState";
@@ -39,7 +40,7 @@ export interface SpaceManagementProps {
      * Opens the Share dialog, which sends the Space to people's sidebars.
      * Absent where the reader may not share it or the server cannot.
      */
-    readonly onShare?: () => void;
+    readonly onShare?: (action: ShareAction) => void;
 }
 
 function SharingPeople({
@@ -411,15 +412,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                 )}
                                 <div className="happy-space-dialog__tools">
                                     {props.onShare && (
-                                        <Button
-                                            size="small"
-                                            icon="users"
-                                            variant="secondary"
-                                            disabled={disabled}
-                                            onClick={props.onShare}
-                                        >
-                                            {words.shareEllipsis}
-                                        </Button>
+                                        <ShareMenuButton onSelect={props.onShare} text />
                                     )}
                                     {space.sharing && (
                                         <Button

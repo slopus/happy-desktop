@@ -70,7 +70,7 @@ export const labels: HappyAgentArtifactLabels = {
     time: (at) => MOMENTS.get(at) ?? "Oct 9, 2025",
 };
 
-const sources: readonly HappyAgentArtifactSourceChoice[] = [
+export const sources: readonly HappyAgentArtifactSourceChoice[] = [
     { kind: "bot", label: "Any bot" },
     { kind: "task", label: "Any task" },
     { kind: "project", label: "Any project" },
@@ -86,7 +86,7 @@ function svg(fill: string, label: string): string {
     )}`;
 }
 
-function file(path: string, mimeType: string, size: number): HappyAgentArtifactFile {
+export function file(path: string, mimeType: string, size: number): HappyAgentArtifactFile {
     return { path, mimeType, size, sha256: `sha-${path}` };
 }
 
@@ -149,7 +149,7 @@ const mediaSync: HappyAgentArtifactThumbnail = {
     thumbhash: "SdcFDIIJl2iGe4SDiZf3i3qvuA==",
 };
 
-function artifact(
+export function artifact(
     id: string,
     type: HappyAgentArtifactType,
     title: string,
@@ -333,7 +333,7 @@ const removed = artifact("removed", "image", "Old logo", {
     updatedAt: 1_760_100_000_000,
 });
 
-const catalogBase: HappyAgentArtifactCatalogSnapshot = {
+export const catalogBase: HappyAgentArtifactCatalogSnapshot = {
     availability: "available",
     filter: { includeDeleted: false },
     deletedShown: false,
@@ -345,7 +345,7 @@ const catalogBase: HappyAgentArtifactCatalogSnapshot = {
 };
 
 const noop = () => undefined;
-const pageHandlers = {
+export const pageHandlers = {
     onArtifactOpen: noop,
     onDeletedShownChange: noop,
     onLoadMore: noop,
@@ -365,7 +365,12 @@ export const viewerHandlers = {
 /** The side panel's viewer: a tab, which its close button ends, so it has no way back. */
 const { onBack: _onBack, ...panelViewerHandlers } = viewerHandlers;
 
-function link(artifactId: string, number: number, entry: HappyAgentArtifactFile, url?: string) {
+export function link(
+    artifactId: string,
+    number: number,
+    entry: HappyAgentArtifactFile,
+    url?: string,
+) {
     return {
         file: entry,
         url:
@@ -374,7 +379,7 @@ function link(artifactId: string, number: number, entry: HappyAgentArtifactFile,
     } satisfies HappyAgentArtifactFileLink;
 }
 
-function version(
+export function version(
     of: HappyAgentArtifact,
     number: number,
     files: readonly HappyAgentArtifactFile[],

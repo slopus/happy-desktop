@@ -1,4 +1,4 @@
-import { type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { KeyCap } from "./Badge";
 import { Icon, type IconName } from "./Icon";
 export type MenuItem =
@@ -28,6 +28,12 @@ export type MenuItem =
            * keeps its whole width; a long label gives way to it.
            */
           detail?: string;
+          /**
+           * Rows that open beside this one, on hover, a click, or the right
+           * arrow. Choosing one of them is reported by its own id, through the
+           * same `onSelect`, so the owner handles a nested row as any other.
+           */
+          submenu?: readonly MenuItem[];
       }
     | {
           kind: "separator";
@@ -57,6 +63,37 @@ export type MenuProps = {
  */
 export function Menu(props: MenuProps) {
     const { className, items, label, onSelect, style, width, ...rest } = props;
+    // Which row's nested rows are open, and how far down the card that row sits.
+    const [nested, setNested] = useState<{ readonly id: string; readonly top: number }>();
+    const nestedItems =
+        nested === undefined
+            ? undefined
+            : items.find(
+                  (item): item is Extract<MenuItem, { kind: "item" }> =>
+                      item.kind === "item" && item.id === nested.id,
+              )?.submenu;
+    const nestedOpen = (id: string, row: HTMLElement, focus: boolean) => {
+        const card = row.closest<HTMLElement>('[data-happy-desktop-ui="menu"]');
+        const top =
+            card === null ? 0 : row.getBoundingClientRect().top - card.getBoundingClientRect().top;
+        setNested({ id, top });
+        if (focus)
+            requestAnimationFrame(() =>
+                card
+                    ?.querySelector<HTMLElement>(
+                        '[data-happy-desktop-ui="menu-submenu"] [role^="menuitem"]:not(:disabled)',
+                    )
+                    ?.focus(),
+            );
+    };
+    // A nested card that would run past the window's right edge opens on the left.
+    const nestedPlace = (node: HTMLDivElement | null) => {
+        if (!node) return;
+        if (node.getBoundingClientRect().right > window.innerWidth - 8) {
+            node.style.left = "auto";
+            node.style.right = "calc(100% - 4px)";
+        }
+    };
     const hasIcons = items.some(
         (item) =>
             item.kind === "item" &&
@@ -116,8 +153,30 @@ export function Menu(props: MenuProps) {
                                 data-happy-desktop-ui="menu-item"
                                 disabled={item.disabled}
                                 key={item.id}
-                                onClick={() => {
-                                    if (!item.disabled) onSelect?.(item.id);
+                                aria-expanded={item.submenu ? nested?.id === item.id : undefined}
+                                aria-haspopup={item.submenu ? "menu" : undefined}
+                                onClick={(event) => {
+                                    if (item.disabled) return;
+                                    if (item.submenu)
+                                        nestedOpen(
+                                            item.id,
+                                            event.currentTarget,
+                                            event.detail === 0,
+                                        );
+                                    else onSelect?.(item.id);
+                                }}
+                                onKeyDown={(event) => {
+                                    if (item.submenu && event.key === "ArrowRight") {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        nestedOpen(item.id, event.currentTarget, true);
+                                    }
+                                }}
+                                onPointerEnter={(event) => {
+                                    if (item.disabled) return;
+                                    if (item.submenu)
+                                        nestedOpen(item.id, event.currentTarget, false);
+                                    else if (nested !== undefined) setNested(undefined);
                                 }}
                                 role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
                                 type="button"
@@ -174,11 +233,42 @@ export function Menu(props: MenuProps) {
                                         keys={item.shortcut}
                                     />
                                 ) : null}
+                                {item.submenu ? (
+                                    <span
+                                        aria-hidden="true"
+                                        className="happy-menu__item-chevron"
+                                        data-happy-desktop-ui="menu-item-chevron"
+                                    >
+                                        <Icon name="chevron-right" size={12} />
+                                    </span>
+                                ) : null}
                             </button>
                         );
                     })}
                 </div>
             </div>
+            {nested !== undefined && nestedItems ? (
+                <div
+                    className="happy-menu__submenu"
+                    data-happy-desktop-ui="menu-submenu"
+                    onKeyDown={(event) => {
+                        if (event.key !== "ArrowLeft") return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const card = event.currentTarget.closest<HTMLElement>(
+                            '[data-happy-desktop-ui="menu"]',
+                        );
+                        setNested(undefined);
+                        card?.querySelector<HTMLElement>(
+                            `[data-item-id="${CSS.escape(nested.id)}"]`,
+                        )?.focus();
+                    }}
+                    ref={nestedPlace}
+                    style={{ top: nested.top - 5 }}
+                >
+                    <Menu items={[...nestedItems]} {...(onSelect ? { onSelect } : {})} />
+                </div>
+            ) : null}
         </div>
     );
 }

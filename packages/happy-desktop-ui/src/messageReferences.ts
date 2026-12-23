@@ -24,6 +24,7 @@ import {
     happyCloudWebLinkFormat,
     happyCloudWebLinkParse,
     happyCloudWebLinksRewrite,
+    happyBareLinksRewrite,
     replaceHappyLinks,
     type HappyAgentArtifactType,
     type HappyAgentFileLink,
@@ -348,9 +349,10 @@ function linkWords(
  */
 function webLinksHere(text: string, references: MessageReferences | undefined): string {
     const webOrigin = references?.webOrigin;
+    const bare = happyBareLinksRewrite(text);
     return webOrigin === undefined
-        ? text
-        : happyCloudWebLinksRewrite(text, (origin) => origin === webOrigin);
+        ? bare
+        : happyCloudWebLinksRewrite(bare, (origin) => origin === webOrigin);
 }
 
 /**
@@ -997,7 +999,8 @@ export function messageCardLink(
                 link.reference.kind !== "project") ||
             link.type === "space" ||
             link.type === "message" ||
-            link.type === "vaultFile"
+            link.type === "vaultFile" ||
+            link.type === "settings"
         ) {
             const { instanceId: _instance, ...internal } = link;
             const href = formatHappyUrl(internal);
