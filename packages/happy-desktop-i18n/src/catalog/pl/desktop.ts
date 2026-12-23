@@ -993,6 +993,7 @@ export default translation<"pl", typeof en>()({
         replyDeleted: "Wiadomość, na którą odpowiadasz, została usunięta.",
         forwardFailed: "Nie udało się przekazać wiadomości: {reason}",
         forwardDeleted: "Wiadomość została usunięta.",
+        forwardUnavailable: "Wiadomość lub czat docelowy są niedostępne.",
         forwardUnfinished: "Wiadomość jest jeszcze pisana. Spróbuj ponownie, gdy będzie gotowa.",
         forwardRefused: "Tej wiadomości nie można przekazać.",
         messageUnavailable:

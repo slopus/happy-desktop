@@ -20,19 +20,20 @@ export interface HappyMessagingForwardRefusal {
 }
 
 /**
- * What a refused send that forwards a message says of that message. A message
- * in an agent's conversation is deleted outright, so one that is not found
- * reads as deleted. Undefined when the refusal is about something else.
+ * What a refused send that forwards a message says of that message. One that is
+ * not found may be the message, deleted outright from an agent's conversation,
+ * or the chat it was going to. Undefined when the refusal is about something else.
  */
 export function happyMessagingForwardRefusal(
     status: number | undefined,
     code: string | undefined,
 ): HappyMessagingForwardRefusal | undefined {
     const words = t().desktop.messaging;
-    if (status === 404 || (status === 409 && code === "deleted"))
-        return { message: words.forwardDeleted, final: true };
+    if (status === 404) return { message: words.forwardUnavailable, final: true };
     if (status !== 409) return undefined;
     switch (code) {
+        case "deleted":
+            return { message: words.forwardDeleted, final: true };
         case "unfinished":
             return { message: words.forwardUnfinished, final: false };
         case "empty":

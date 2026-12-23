@@ -1965,7 +1965,7 @@ function userMessageFiles(
                           // the server holds a sticker's bytes in the conversation
                           // only once it has taken the message.
                           url:
-                              typeof file.url === "string"
+                              pendingSend && typeof file.url === "string"
                                   ? file.url
                                   : sticker !== undefined && pendingSend
                                     ? endpointUrl(
@@ -2065,8 +2065,8 @@ function messageElementsProject(
     if (message.role === "user") {
         const senderAgent = senderAgentOf(message, reader);
         const metadata = message.metadata as Readonly<Record<string, unknown>>;
-        const forwarded = messageForwardedRead(metadata.forwarded);
         const pendingSend = entry.pendingSend === true;
+        const forwarded = messageForwardedRead(metadata.forwarded, pendingSend);
         // What its sender wrote and attached, after what they forwarded.
         const own =
             forwarded === undefined ? message.content : message.content.slice(forwarded.blocks);

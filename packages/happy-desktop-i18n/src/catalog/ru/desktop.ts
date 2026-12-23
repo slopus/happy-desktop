@@ -990,6 +990,7 @@ export default translation<"ru", typeof en>()({
         replyDeleted: "Сообщение, на которое вы отвечаете, удалено.",
         forwardFailed: "Не удалось переслать сообщение: {reason}",
         forwardDeleted: "Сообщение удалено.",
+        forwardUnavailable: "Сообщение или чат, в который вы его пересылаете, недоступны.",
         forwardUnfinished: "Сообщение ещё пишется. Повторите попытку, когда оно будет готово.",
         forwardRefused: "Это сообщение нельзя переслать.",
         messageUnavailable:

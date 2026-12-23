@@ -336,26 +336,37 @@ export function messagingFileRead(
     return undefined;
 }
 
-function genUiMediaRead(value: unknown): HappyMessagingGenUiMedia | undefined {
+/** How a message is read. Only this window's own copy, still on its way, says where its pictures are. */
+interface EmbedsReading {
+    readonly onItsWay?: boolean;
+}
+
+function genUiMediaRead(
+    value: unknown,
+    reading: EmbedsReading,
+): HappyMessagingGenUiMedia | undefined {
     const media = messagingRecordOf(value);
     const shape = media && dimensions(media);
     if (!media || !shape || !whole(media.index)) return undefined;
     const { index, digest, url } = media;
     // On its way, a picture is told apart by the call that drew it: its bytes have no digest here.
-    if (typeof url === "string")
+    if (reading.onItsWay && typeof url === "string")
         return { index, digest: digest as HappyMessagingFileDigest, ...shape, url };
     return messagingDigestValid(digest) ? { index, digest, ...shape } : undefined;
 }
 
 /** What a message shows besides its words; what this client does not know, or is malformed, is left out. */
-export function embedsRead(value: unknown): readonly HappyMessagingEmbed[] {
+export function embedsRead(
+    value: unknown,
+    reading: EmbedsReading = {},
+): readonly HappyMessagingEmbed[] {
     return messagingListOf(value).flatMap((entry) => {
-        const embed = embedRead(entry);
+        const embed = embedRead(entry, reading);
         return embed ? [embed] : [];
     });
 }
 
-function embedRead(value: unknown): HappyMessagingEmbed | undefined {
+function embedRead(value: unknown, reading: EmbedsReading): HappyMessagingEmbed | undefined {
     const embed = messagingRecordOf(value);
     switch (embed?.type) {
         case "artifact": {
@@ -387,7 +398,7 @@ function embedRead(value: unknown): HappyMessagingEmbed | undefined {
                 type: "genui",
                 document: document as unknown as ConversationGenUiDocument,
                 media: messagingListOf(embed.media).flatMap((entry) => {
-                    const media = genUiMediaRead(entry);
+                    const media = genUiMediaRead(entry, reading);
                     return media ? [media] : [];
                 }),
             };

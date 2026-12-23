@@ -988,6 +988,7 @@ export default translation<"ja", typeof en>()({
         replyDeleted: "返信先のメッセージは削除されました。",
         forwardFailed: "メッセージを転送できませんでした：{reason}",
         forwardDeleted: "メッセージは削除されました。",
+        forwardUnavailable: "メッセージまたは転送先のチャットを利用できません。",
         forwardUnfinished: "メッセージはまだ作成中です。完了してからもう一度お試しください。",
         forwardRefused: "このメッセージは転送できません。",
         messageUnavailable:
