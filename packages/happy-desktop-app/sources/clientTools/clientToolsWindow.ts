@@ -10,7 +10,9 @@ import {
     type HappyAgentClientToolTab,
     type HappyAgentClientToolView,
     type HappyAgentClientToolsWindow,
+    type HappyAgentGroupId,
     type HappyAgentSessionId,
+    type HappyAgentSessionLocation,
     type HappyAgentSettingsStore,
 } from "happy-desktop-state";
 import type {
@@ -72,6 +74,9 @@ const REFUSALS: Readonly<
 /** How long a page may take to come up before what is on screen is read anyway. */
 const SETTLE_MS = 3_000;
 
+/** How long a conversation no listing holds may take to be read by its id. */
+const LOCATION_READ_MS = 10_000;
+
 /**
  * Acts in one window for the agents of one connection, through the same
  * router and stores the person's own clicks go through.
@@ -112,6 +117,31 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
             throw new Error("The app went somewhere else instead.");
     };
 
+    /**
+     * Where a conversation is opened, found as a link to it finds it: among
+     * all the listings, tasks and their subtasks included, or else read by id.
+     */
+    const locationRead = async (agentId: string): Promise<HappyAgentSessionLocation> => {
+        const { workspace } = session();
+        const at = (groupId: string): HappyAgentSessionLocation => ({
+            groupId: groupId as HappyAgentGroupId,
+            sessionId: agentId as HappyAgentSessionId,
+        });
+        const listed = messageReferenceEntities(workspace.get().list).agents.get(agentId);
+        if (listed) return at(listed.groupId);
+        const titles = workspace.agentTitles();
+        titles.request([agentId]);
+        const until = Date.now() + LOCATION_READ_MS;
+        for (;;) {
+            const read = titles.get().get(agentId);
+            if (read?.type === "ready") return at(read.workspaceId);
+            if (read?.type === "private") throw new Error(REFUSALS.noAccess);
+            if (read?.type === "missing" || Date.now() >= until)
+                throw new Error("No such conversation was found on this server.");
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+    };
+
     /** The path of the conversation a link names, or words for the agent on why there is none. */
     const conversationPath = async (url: string): Promise<string> => {
         const current = session();
@@ -127,10 +157,7 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
                   ? reference.id
                   : undefined;
         if (agentId !== undefined) {
-            const location = await current.workspace.sessionLocationRead(
-                agentId as HappyAgentSessionId,
-            );
-            if (!location) throw new Error(REFUSALS.notFound);
+            const location = await locationRead(agentId);
             return happyAgentRoutePath({
                 kind: "chat",
                 happyAgentId,
@@ -243,10 +270,7 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
                 return shownIn(sessionId);
             };
             if (agentId !== undefined) {
-                const location = await workspace.sessionLocationRead(
-                    agentId as HappyAgentSessionId,
-                );
-                if (!location) throw new Error("No such conversation on this server.");
+                const location = await locationRead(agentId);
                 if (signal.aborted) return { shown: false };
                 await workspace.draftAppend(location.sessionId, text);
                 if (signal.aborted) return { shown: false };
