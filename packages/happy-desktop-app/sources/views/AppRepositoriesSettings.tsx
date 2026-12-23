@@ -214,6 +214,7 @@ export function AppRepositoryDialog(props: {
                                             : {}),
                                     }
                                   : { placeholderSeed: opened.id },
+                              ...(opened.canEdit === undefined ? {} : { editable: opened.canEdit }),
                               onEdit: (at) =>
                                   icons.pickerOpen(
                                       {

@@ -73,6 +73,10 @@ export interface HappyAgentAutomaton {
         readonly thumbhash: string;
         readonly icon?: HappyAgentEntityIcon;
     } | null;
+    /** Whether the reader may change its picture (`capabilities.entityCanEdit`); absent from older servers. */
+    readonly canEdit?: boolean;
+    /** Whether the reader may change its name; absent from older servers. */
+    readonly canRename?: boolean;
     /** Its root agent, whose conversation is its chat. */
     readonly agentId: string;
     /** The ids of the subtasks its root agent delegated to, archived ones included. */

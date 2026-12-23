@@ -186,6 +186,7 @@ export function happyAgentArtifactProject(
             links === undefined
                 ? null
                 : happyAgentArtifactImageProject(id, artifact.image, links, artifact.avatar),
+        ...(typeof artifact.canEdit === "boolean" ? { canEdit: artifact.canEdit } : {}),
         entry: happyAgentArtifactFileProject(artifact.entry),
         fileCount: artifact.fileCount,
         size: artifact.size,

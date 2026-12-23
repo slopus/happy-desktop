@@ -198,6 +198,8 @@ export interface HappyAgentArtifactViewerProps {
          * server gives artifacts every kind (`capabilities.entityAvatarsEverywhere`).
          */
         readonly onEdit?: () => void;
+        /** False where the server says the reader may not change it: Edit is greyed out. */
+        readonly editable?: boolean;
     };
     memoryAccess?: {
         readonly onAllow: () => void;
@@ -734,6 +736,7 @@ function ArtifactLinkAndMore(props: {
         readonly onChange: () => void;
         readonly onRemove: () => void;
         readonly onEdit?: () => void;
+        readonly editable?: boolean;
     };
     readonly deleting: boolean;
     readonly onDelete: () => void;
@@ -803,6 +806,7 @@ function ArtifactLinkAndMore(props: {
                       id: MORE_ICON_EDIT,
                       label: t().app.menu.edit,
                       icon: "edit" as const,
+                      ...(icon.editable === false ? { disabled: true } : {}),
                   },
               ]
             : icon

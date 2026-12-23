@@ -22,6 +22,8 @@ export interface ClusterBotFields {
      * while its naming is not settled.
      */
     readonly canRename?: boolean;
+    /** Whether the caller may change the bot's picture (`capabilities.entityCanEdit`). */
+    readonly canEdit?: boolean;
     /** The bot's instructions, present when the caller may edit them. */
     readonly instructions?: string;
     /** The definition number the bot runs with; starts at 1. */
@@ -57,6 +59,7 @@ export function clusterBotFields(
         ...(cluster.kind === "personal" || cluster.kind === "shared" ? { kind: cluster.kind } : {}),
         ...(typeof cluster.editable === "boolean" ? { editable: cluster.editable } : {}),
         ...(typeof cluster.canRename === "boolean" ? { canRename: cluster.canRename } : {}),
+        ...(typeof cluster.canEdit === "boolean" ? { canEdit: cluster.canEdit } : {}),
         ...(typeof cluster.instructions === "string" ? { instructions: cluster.instructions } : {}),
         ...(typeof cluster.revision === "number" ? { revision: cluster.revision } : {}),
         ...(typeof cluster.disabledAt === "number" ? { disabledAt: cluster.disabledAt } : {}),

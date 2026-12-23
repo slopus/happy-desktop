@@ -248,6 +248,8 @@ export interface HappyAgentArtifactLive {
 /** The artifact as its latest version and its lifecycle leave it. */
 export interface HappyAgentArtifact {
     readonly id: HappyAgentArtifactId;
+    /** Whether the reader may change its name and icon (`capabilities.entityCanEdit`); absent from older servers. */
+    readonly canEdit?: boolean;
     readonly type: HappyAgentArtifactType;
     readonly title: string;
     readonly status: "active" | "deleted";

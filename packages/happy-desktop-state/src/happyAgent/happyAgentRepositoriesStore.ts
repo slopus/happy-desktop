@@ -68,6 +68,8 @@ export interface HappyAgentRepository {
     readonly policy?: HappyAgentPolicyStatus;
     /** What a change sends back as `If-Match`. */
     readonly version: string;
+    /** Whether the reader may change its icon (`capabilities.entityCanEdit`); absent from older servers. */
+    readonly canEdit?: boolean;
     /** What it wears (`capabilities.entityAvatarsEverywhere`); null for nothing. */
     readonly avatar: {
         readonly url: string;
@@ -278,6 +280,7 @@ function repositoryRead(
         lastCheck: checkRead(entry.lastCheck),
         ...happyAgentPolicyStatusField(entry.policy),
         version: typeof entry.version === "string" ? entry.version : "",
+        ...(typeof entry.canEdit === "boolean" ? { canEdit: entry.canEdit } : {}),
         avatar:
             endpoint === undefined
                 ? null

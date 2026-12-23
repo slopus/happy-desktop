@@ -183,7 +183,7 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
                                     "/v0/node/avatar",
                                     node.avatar,
                                 ),
-                      editable: manage,
+                      editable: typeof node.canEdit === "boolean" ? node.canEdit : manage,
                   }
                 : undefined;
         const current = store.getState();

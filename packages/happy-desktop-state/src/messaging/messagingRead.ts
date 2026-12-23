@@ -115,6 +115,7 @@ export function messagingChannelRead(
         isDefault: channel.isDefault === true,
         avatar:
             kind === "channel" ? avatarRead(channel.id as string, channel.avatar, endpoint) : null,
+        ...(typeof channel.canEdit === "boolean" ? { canEdit: channel.canEdit } : {}),
         // A server without channel agents says nothing, and has none at work.
         agentsWorking: messagingListOf(channel.agentsWorking).flatMap((entry) => {
             const working = agentWorkingRead(entry);

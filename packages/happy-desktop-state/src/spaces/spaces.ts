@@ -32,6 +32,8 @@ export interface SpaceNavigation {
     readonly icons: ReadonlyMap<string, HappyAgentEntityIcon>;
     /** The opened Spaces the reader may share (`canShare`), as last read. */
     readonly shareable: ReadonlySet<string>;
+    /** The opened Spaces whose server says the reader may not change them (`canEdit: false`). */
+    readonly locked: ReadonlySet<string>;
 }
 export interface HappyAgentSpaces {
     get(): SpaceNavigation;
@@ -65,12 +67,14 @@ export function happyAgentSpacesCreate(
         avatars: new Map(),
         icons: new Map(),
         shareable: new Set(),
+        locked: new Set(),
     }));
     /** Keeps what a read said of an opened Space: its title, its icon, and whether it can be shared. */
     const detailKeep = (id: string, space: HappyAgentSpace): void => {
-        const { opened, titles, avatars, icons, shareable } = state.getState();
+        const { opened, titles, avatars, icons, shareable, locked } = state.getState();
         if (!opened.some((entry) => entry.spaceId === id)) return;
         const canShare = space.canShare === true;
+        const isLocked = space.canEdit === false;
         const avatar =
             space.avatar == null
                 ? undefined
@@ -85,9 +89,13 @@ export function happyAgentSpacesCreate(
             titles.get(id) === space.title &&
             avatars.get(id) === avatar &&
             iconSame &&
-            shareable.has(id) === canShare
+            shareable.has(id) === canShare &&
+            locked.has(id) === isLocked
         )
             return;
+        const nextLocked = new Set(locked);
+        if (isLocked) nextLocked.add(id);
+        else nextLocked.delete(id);
         const nextShareable = new Set(shareable);
         if (canShare) nextShareable.add(id);
         else nextShareable.delete(id);
@@ -106,6 +114,7 @@ export function happyAgentSpacesCreate(
             avatars: nextAvatars,
             icons: nextIcons,
             shareable: nextShareable,
+            locked: nextLocked,
         });
     };
     const shortcutRemove = (id: string) => {

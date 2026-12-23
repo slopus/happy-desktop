@@ -327,9 +327,18 @@ function avatarOf(endpoint: string, value: unknown): HappyAgentMemberAvatar | nu
     };
 }
 
-/** The shared bots in a `v0/members` answer; none from a server that doesn't list them. */
+/**
+ * The shared bots in a `v0/members` answer, then its automata, which are drawn
+ * as they are; none from a server that doesn't list them.
+ */
 export function happyAgentMemberBotsRead(endpoint: string, answer: unknown): HappyAgentMemberBot[] {
-    return listOf(answer, "bots").flatMap((bot): HappyAgentMemberBot[] =>
+    const automata = listOf(answer, "automata").map(
+        (automaton): Readonly<Record<string, unknown>> => ({
+            ...automaton,
+            botId: automaton.automatonId,
+        }),
+    );
+    return [...listOf(answer, "bots"), ...automata].flatMap((bot): HappyAgentMemberBot[] =>
         typeof bot.botId !== "string" || typeof bot.userId !== "string"
             ? []
             : [

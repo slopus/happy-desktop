@@ -349,6 +349,8 @@ export const artifactSchema = Type.Object({
      * picture or icon, as `image` names a picture, or an emoji, for which `image` is null.
      */
     avatar: Type.Optional(Nullable(entityAvatarSchema)),
+    /** Whether the caller may change its name and icon (`capabilities.entityCanEdit`). */
+    canEdit: Type.Optional(Type.Boolean()),
     /** The latest version's major label, from 1; absent on older daemons. */
     latestMajor: Type.Optional(Type.Integer({ minimum: 1 })),
     /** The latest version's minor label, from 0; absent on older daemons. */

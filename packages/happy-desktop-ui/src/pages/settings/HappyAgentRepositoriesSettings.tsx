@@ -436,6 +436,8 @@ export interface HappyAgentRepositoryDialogProps {
     readonly icon?: {
         readonly face: Pick<AvatarProps, "imageTile" | "imageUrl" | "placeholderSeed">;
         readonly onEdit: (at: { readonly x: number; readonly y: number }) => void;
+        /** The server's `canEdit`; absent, whoever may manage it may. */
+        readonly editable?: boolean;
     };
 }
 
@@ -488,7 +490,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                                 type="agent"
                             />
                             <Button
-                                disabled={!props.manage}
+                                disabled={!(props.icon.editable ?? props.manage)}
                                 icon="edit"
                                 onClick={(event) => {
                                     const box = event.currentTarget.getBoundingClientRect();

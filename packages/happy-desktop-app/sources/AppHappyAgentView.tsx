@@ -2565,7 +2565,7 @@ export function rowMenuItems(
     if (task)
         return [
             ...(iconsOffered
-                ? [editMenuItem()]
+                ? [editMenuItem(task.canEdit === false)]
                 : taskRenamable
                   ? ([
                         {
@@ -2611,7 +2611,7 @@ export function rowMenuItems(
                 // Where icons are kept, Edit is there for every bot, the Chief
                 // of Staff too, and greyed out for whoever may not change it.
                 ...(iconsOffered
-                    ? [editMenuItem(!renamable)]
+                    ? [editMenuItem(!renamable && bot.canEdit !== true)]
                     : renamable
                       ? ([
                             {
@@ -6143,10 +6143,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `task:${target.taskId}`,
                     title: task?.name ?? target.name,
                     face: task ? taskFace(task) : {},
-                    rename: workspace
-                        ? (name) =>
-                              void workspace.taskRename(target.taskId, name).catch(() => undefined)
-                        : undefined,
+                    rename:
+                        workspace && task?.canEdit !== false
+                            ? (name) =>
+                                  void workspace
+                                      .taskRename(target.taskId, name)
+                                      .catch(() => undefined)
+                            : undefined,
                 };
             }
             case "channel": {
@@ -6165,7 +6168,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : { icon: entry?.channel.visibility === "private" ? "lock" : "hash" },
                     rename:
-                        messaging.owner || entry?.membership.role === "admin"
+                        (entry?.channel.canEdit ??
+                        (messaging.owner || entry?.membership.role === "admin"))
                             ? (name) => messagingStore.channelRename(target.channelId, name)
                             : undefined,
                 };
@@ -6177,10 +6181,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `bot:${target.botId}`,
                     title: bot?.name ?? target.name,
                     face: bot ? { initials: ownerInitials(bot.name), ...botFace(bot) } : {},
-                    rename: workspace
-                        ? (name) =>
-                              void workspace.botRename(target.botId, name).catch(() => undefined)
-                        : undefined,
+                    // Only the picture may change where the server says so.
+                    rename:
+                        workspace && bot?.canRename !== false
+                            ? (name) =>
+                                  void workspace
+                                      .botRename(target.botId, name)
+                                      .catch(() => undefined)
+                            : undefined,
                 };
             }
             case "space": {
@@ -6193,7 +6201,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         navigation.icons.get(target.spaceId),
                     ),
                     rename:
-                        spaces && entityAvatars?.spaceRenameOffered()
+                        spaces &&
+                        entityAvatars?.spaceRenameOffered() &&
+                        !navigation.locked.has(target.spaceId)
                             ? (name) =>
                                   void spaces
                                       .titleUpdate(target.spaceId, name)
@@ -6733,13 +6743,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     false,
                     entityAvatars !== undefined,
                     sharesStore !== undefined,
-                    messaging.owner || entry.membership.role === "admin",
+                    entry.channel.canEdit ?? (messaging.owner || entry.membership.role === "admin"),
                 ),
             ];
         // A Happy Space is offered an icon of its own; the server refuses
         // whoever may not change it, and says why.
         const spaceId = spaceIdOfRow(item.id);
-        if (spaceId !== undefined) return entityAvatars ? [editMenuItem()] : [];
+        if (spaceId !== undefined)
+            return entityAvatars ? [editMenuItem(navigation.locked.has(spaceId))] : [];
         // An automaton's icon is its owner's or the server owner's to change.
         const automatonId = automatonRowParse(item.id);
         if (automatonId !== undefined) {
@@ -6747,8 +6758,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return automaton && entityAvatars?.everywhereOffered()
                 ? [
                       editMenuItem(
-                          !messaging.owner &&
-                              (automaton.owner === null || automaton.owner !== messaging.viewerId),
+                          typeof automaton.canEdit === "boolean" ||
+                              typeof automaton.canRename === "boolean"
+                              ? automaton.canEdit !== true && automaton.canRename !== true
+                              : !messaging.owner &&
+                                    (automaton.owner === null ||
+                                        automaton.owner !== messaging.viewerId),
                       ),
                   ]
                 : [];
@@ -8026,7 +8041,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         : {})}
                     entry={entry}
                     iconOffered={entityAvatars !== undefined}
-                    iconEditable={messaging.owner || entry?.membership.role === "admin"}
+                    iconEditable={
+                        entry?.channel.canEdit ??
+                        (messaging.owner || entry?.membership.role === "admin")
+                    }
                     label={title}
                     onMenuSelect={(action, at) =>
                         messagingMenuSelect(
@@ -10869,6 +10887,7 @@ function artifactIconProps(
         onChange(): void;
         onRemove(): void;
         onEdit?(): void;
+        readonly editable?: boolean;
     };
 } {
     const icons = artifacts.icons();
@@ -10890,6 +10909,7 @@ function artifactIconProps(
             onRemove: () => icons.avatarRemove(target),
             // Where artifacts take every kind, one Edit opens the picker, hung
             // from the viewer's top right since its menu names no point.
+            ...(artifact.canEdit === false ? { editable: false } : {}),
             ...(icons.everywhereOffered()
                 ? {
                       onEdit: () =>
@@ -11702,6 +11722,7 @@ const EMPTY_SPACE_NAVIGATION: import("happy-desktop-state").SpaceNavigation = {
     avatars: new Map(),
     icons: new Map(),
     shareable: new Set(),
+    locked: new Set(),
 };
 const spaceNavigationNone = () => EMPTY_SPACE_NAVIGATION;
 const spaceSubscribeNone = () => () => undefined;

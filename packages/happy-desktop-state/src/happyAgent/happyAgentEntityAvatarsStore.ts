@@ -296,6 +296,8 @@ interface Catalog {
     /** Parallel to `colors`, or empty where the server gives no dark tones. */
     readonly darkColors: readonly string[];
     readonly art: readonly string[];
+    /** Each art name's section title, from `artSections`; empty from a server without them. */
+    readonly artSections: ReadonlyMap<string, string>;
     readonly emoji: readonly HappyAgentEntityEmojiTile[];
 }
 
@@ -339,7 +341,22 @@ function catalogRead(value: unknown): Catalog | undefined {
               ]
             : [];
     });
-    return { names, colors, darkColors, art: namesOf(answer.art), emoji };
+    // `artSections` ([{id, title, names}], in order) groups the art the picker
+    // shows; flattened it is `art`. Without it the art is one unnamed section.
+    const artSections = new Map<string, string>();
+    const sectioned: string[] = [];
+    for (const entry of Array.isArray(answer.artSections) ? answer.artSections : []) {
+        if (typeof entry !== "object" || entry === null) continue;
+        const section = entry as Readonly<Record<string, unknown>>;
+        if (typeof section.title !== "string") continue;
+        for (const name of namesOf(section.names)) {
+            if (artSections.has(name)) continue;
+            artSections.set(name, section.title);
+            sectioned.push(name);
+        }
+    }
+    const art = sectioned.length > 0 ? sectioned : namesOf(answer.art);
+    return { names, colors, darkColors, art, artSections, emoji };
 }
 
 /** The largest side a picked picture is put up at. */
@@ -599,10 +616,15 @@ export function happyAgentEntityAvatarsStoreCreate(
                 catalog = catalogRead(answer);
                 const picker = snapshot.picker;
                 if (catalog !== undefined) {
-                    artTiles = catalog.art.map((name) => ({
-                        name,
-                        url: `${base()}/art/${encodeURIComponent(name)}.png`,
-                    }));
+                    const sectionOf = catalog.artSections;
+                    artTiles = catalog.art.map((name) => {
+                        const section = sectionOf.get(name);
+                        return {
+                            name,
+                            url: `${base()}/art/${encodeURIComponent(name)}.png`,
+                            ...(section === undefined ? {} : { section }),
+                        };
+                    });
                     emojiTiles = catalog.emoji;
                 }
                 if (picker === undefined) return;

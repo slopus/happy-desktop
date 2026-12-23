@@ -194,6 +194,8 @@ export function happyAgentAutomatonRead(
             `/v0/automata/${encodeURIComponent(id)}/avatar`,
             automaton.avatar,
         ),
+        ...(typeof automaton.canEdit === "boolean" ? { canEdit: automaton.canEdit } : {}),
+        ...(typeof automaton.canRename === "boolean" ? { canRename: automaton.canRename } : {}),
         agentId: automaton.agentId,
         subtaskIds: subtaskIdsRead(agent),
         createdByUserId: userIdRead(automaton.createdByUser),

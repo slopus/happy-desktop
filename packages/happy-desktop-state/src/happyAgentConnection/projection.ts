@@ -1283,6 +1283,7 @@ export function projectTasks(
                     task.archivedAt !== null,
                 ...(task.status === "archiving" ? { archiving: true as const } : {}),
                 canArchive: task.canArchive === true,
+                ...(typeof task.canEdit === "boolean" ? { canEdit: task.canEdit } : {}),
                 ...(task.draft === true ? { draft: true as const } : {}),
                 ...(task.private === true ? { private: true as const } : {}),
                 ...(task.selfDestructAt == null ? {} : { selfDestructAt: task.selfDestructAt }),
