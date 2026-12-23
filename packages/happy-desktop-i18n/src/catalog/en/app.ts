@@ -613,6 +613,7 @@ export default source({
         teamModels: "Team models · Server credits",
         checking: "Checking it works…",
         broken: "{name} isn’t working. Open it to fix it.",
+        accountBroken: "The saved account isn’t working. Connect it again.",
     },
     receipts: {
         readByAgent: "Read by agent",

@@ -683,6 +683,7 @@ export default translation<"ru", typeof en>()({
         teamModels: "Модели команды · Кредиты сервера",
         checking: "Проверка работы…",
         broken: "«{name}» не работает. Откройте, чтобы исправить.",
+        accountBroken: "Сохранённый аккаунт не работает. Подключите его снова.",
     },
     receipts: {
         readByAgent: "Прочитано агентом",

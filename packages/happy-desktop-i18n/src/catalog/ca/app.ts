@@ -662,6 +662,7 @@ export default translation<"ca", typeof en>()({
         teamModels: "Models de l'equip · Crèdits del servidor",
         checking: "S'està comprovant que funciona…",
         broken: "«{name}» no funciona. Obre-ho per arreglar-ho.",
+        accountBroken: "El compte desat no funciona. Torna'l a connectar.",
     },
     receipts: {
         readByAgent: "Llegit per l'agent",

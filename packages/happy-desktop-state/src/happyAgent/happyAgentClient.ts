@@ -1044,6 +1044,8 @@ export interface HappyAgentWorkspaceClientDeps {
      * back to this computer; absent on the web and older shells.
      */
     readonly cloudSignInListener?: HappyAgentCloudSignInListener;
+    /** Called as each read of the Happy Cloud connections is sent. */
+    readonly cloudProvidersRead?: () => void;
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
     /** Streaming app reads and authenticated management requests on the connection. */
@@ -2204,6 +2206,7 @@ export function happyAgentWorkspaceClientCreate(
                 api,
                 sync: deps.connection.sync,
                 ...(deps.cloudSignInListener ? { listener: deps.cloudSignInListener } : {}),
+                ...(deps.cloudProvidersRead ? { onListRead: deps.cloudProvidersRead } : {}),
             });
             return cloudProvidersStore;
         },

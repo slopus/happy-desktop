@@ -363,12 +363,17 @@ export function appCloudDiscovered(
             return { rows, discover: { kind: "searching", waiting: true } };
     }
     if (snapshot.status === "unavailable") return { rows };
+    // Only what the rows show: a finding whose account they leave out keeps its own line.
+    const shownAccounts = new Set(rows.flatMap((row) => row.accounts.map(({ id }) => id)));
     const listed = (providers?.connections ?? []).flatMap((connection) =>
-        (connection.credentials ?? []).filter(credentialListed).map((credential) => ({
-            // As `appCloudProviderRows` names an account.
-            accountId: `${connection.id}/${credential.id}`,
-            credential,
-        })),
+        (connection.credentials ?? [])
+            .filter(credentialListed)
+            .map((credential) => ({
+                // As `appCloudProviderRows` names an account.
+                accountId: `${connection.id}/${credential.id}`,
+                credential,
+            }))
+            .filter(({ accountId }) => shownAccounts.has(accountId)),
     );
     const items = discoveredItems(snapshot, store, listed);
     const filled = rows.map((row) => {
@@ -440,11 +445,15 @@ export function appCloudProviderRows(
     to: "team" | "private" = providers?.teamAllowed ? "team" : "private",
     /**
      * Onboarding's AI gate: the providers whose credential has passed a real
-     * request, and how to open one that has not. A team endpoint then counts
-     * only once it works, as it does for the gate's Continue.
+     * request, by the same IDs as a credential's vendor, and how to open one
+     * that has not. An account or a team endpoint then counts only once it
+     * works, as it does for the gate's Continue. Where the server does not
+     * say (`undefined`), a saved account counts as it is listed.
      */
     verified?: {
-        readonly signedIn: readonly string[];
+        readonly signedIn: readonly string[] | undefined;
+        /** The gate is being read again after a change, so `signedIn` may be behind the accounts. */
+        readonly rechecking?: boolean;
         readonly customEdit: ((providerId: string) => void) | undefined;
         /** The chat's card: opens a browser sign-in's page, as the card has no button for it. */
         readonly browserOpen?: (url: string) => void;
@@ -454,20 +463,26 @@ export function appCloudProviderRows(
     const row = (provider: CloudOnboardingProviderDialogProvider): CloudOnboardingProviderRow => {
         const vendors = ROW_VENDORS[provider];
         const accounts: CloudOnboardingProviderAccount[] = [];
+        // An account is saved that the gate does not count.
+        let unverified = false;
+        const works = (vendor: string) => verified?.signedIn?.includes(vendor) ?? true;
         for (const connection of connections) {
             const label = happyAgentCloudConnectionName(connection);
             const detail =
                 connection.scope === "private" ? t().app.providers.private : t().app.providers.team;
             if (!connection.credentials) {
-                if (
-                    connection.enabled &&
-                    connection.vendors.some((vendor) => vendors.includes(vendor))
-                )
-                    accounts.push({ id: connection.id, label, detail });
+                const own = connection.vendors.filter((vendor) => vendors.includes(vendor));
+                if (!connection.enabled || own.length === 0) continue;
+                if (own.some(works)) accounts.push({ id: connection.id, label, detail });
+                else unverified = true;
                 continue;
             }
             for (const credential of connection.credentials) {
                 if (!vendors.includes(credential.vendor) || !credentialListed(credential)) continue;
+                if (!works(credential.vendor)) {
+                    unverified = true;
+                    continue;
+                }
                 accounts.push({
                     id: `${connection.id}/${credential.id}`,
                     label: credential.label || label,
@@ -496,6 +511,11 @@ export function appCloudProviderRows(
         return {
             id: provider,
             accounts,
+            ...(unverified && accounts.length === 0
+                ? verified?.rechecking
+                    ? { offer: t().app.providers.checking, checking: true as const }
+                    : { offer: t().app.providers.accountBroken }
+                : {}),
             ...(store && providers && (provider !== "bedrock" || providers.teamAllowed)
                 ? {
                       onOpen: () =>
@@ -564,7 +584,7 @@ function customRowVerified(
     const checks = custom?.customProviderChecks;
     const working = own.filter(
         (provider) =>
-            verified.signedIn.includes(provider.id) || checks?.get(provider.id) === "passed",
+            verified.signedIn?.includes(provider.id) || checks?.get(provider.id) === "passed",
     );
     if (working.length > 0)
         return {

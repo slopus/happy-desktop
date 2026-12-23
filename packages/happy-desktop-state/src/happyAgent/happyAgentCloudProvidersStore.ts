@@ -330,6 +330,8 @@ export interface HappyAgentCloudProvidersStoreDeps {
     readonly sync?: HappyAgentSync;
     /** This computer's end of a browser sign-in; absent where it cannot listen. */
     readonly listener?: HappyAgentCloudSignInListener;
+    /** Called as each read of the list is sent, before anything it answers is shown. */
+    readonly onListRead?: () => void;
 }
 
 /** How often a sign-in waiting on the vendor is read again. */
@@ -588,6 +590,7 @@ export function happyAgentCloudProvidersStoreCreate(
         const ticket = ++generation;
         const members = membersWanted();
         membersAsked = members;
+        deps.onListRead?.();
         void deps.api.providersRead(members ? { members: true } : undefined).then(
             ({ connections, pluginProviders = [], capabilities: said, members: read }) => {
                 if (disposed || ticket !== generation) return;

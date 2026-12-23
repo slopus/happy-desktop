@@ -179,6 +179,19 @@ leaves the list. The findings are in the card alone, not in "Use
 something else". Importing one connects the step, and the chat moves on: Import
 all takes the rest with it.
 
+### A saved account that doesn't work
+
+A row says Connected only for an account whose provider the server's gate
+counts (`signedIn`, by the same IDs as a credential's `vendor`). One that is
+saved but not counted leaves the row with Connect and says it isn't working,
+and Find stays. Every read of the connections reads the gates with it
+(`connectionsRecheck`), without waiting for the server's event; until the gates
+answer (`rechecking` on the onboarding store) such a row says it is being
+checked, so a fresh sign-in never shows as broken. A server that sends no
+`signedIn` leaves every saved account Connected. The gate counts
+providers, not accounts: with two accounts of one provider, one working is
+enough for both to show.
+
 ### Signing in to ChatGPT
 
 Connect in ChatGPT's row starts its sign-in and opens its page in the browser

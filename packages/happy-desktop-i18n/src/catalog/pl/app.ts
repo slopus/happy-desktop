@@ -678,6 +678,7 @@ export default translation<"pl", typeof en>()({
         teamModels: "Modele zespołu · Środki serwera",
         checking: "Sprawdzanie działania…",
         broken: "„{name}” nie działa. Otwórz, aby naprawić.",
+        accountBroken: "Zapisane konto nie działa. Połącz je ponownie.",
     },
     receipts: {
         readByAgent: "Przeczytane przez agenta",

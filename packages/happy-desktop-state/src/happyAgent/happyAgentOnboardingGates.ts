@@ -51,8 +51,9 @@ export type HappyAgentOnboardingGate = HappyAgentOnboardingGateCommon &
               /**
                * The providers whose credential has passed a real request, built-ins
                * first, then the team's own endpoints. Only these count.
+               * Undefined from a server that does not say.
                */
-              readonly signedIn: readonly string[];
+              readonly signedIn: readonly string[] | undefined;
           }
         | {
               readonly kind: "plugins";
@@ -206,7 +207,7 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
                 blocking: requirement === "required" && status !== "done" ? true : common.blocking,
                 kind: "inference",
                 connected: textsOf(data.connected),
-                signedIn: textsOf(data.signedIn),
+                signedIn: Array.isArray(data.signedIn) ? textsOf(data.signedIn) : undefined,
             };
         case "plugins":
             return {

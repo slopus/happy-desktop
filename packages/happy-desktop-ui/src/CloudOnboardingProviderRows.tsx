@@ -41,6 +41,8 @@ export type CloudOnboardingProviderRow = (
     readonly onOpen?: () => void;
     /** What the row says while nothing is connected, in place of the provider's own offer. */
     readonly offer?: string;
+    /** Its saved account is being checked right now, as `offer` says: too early to offer Connect. */
+    readonly checking?: true;
     /** What a look at this computer found for this provider, each imported on its own. */
     readonly found?: readonly CloudOnboardingDiscoveredItem[];
 };

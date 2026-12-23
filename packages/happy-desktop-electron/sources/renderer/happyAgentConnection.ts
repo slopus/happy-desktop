@@ -949,6 +949,7 @@ export function happyAgentConnectionOpen(input: {
                       cloudRequest,
                       directClient.endpoint,
                   ),
+                  cloudProvidersRead: onboardingStore.connectionsRecheck,
                   ...((listener) => (listener ? { cloudSignInListener: listener } : {}))(
                       cloudSignInListenerOf(window.happyDesktop),
                   ),

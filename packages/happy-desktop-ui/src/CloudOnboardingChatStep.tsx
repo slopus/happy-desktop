@@ -746,6 +746,14 @@ function AiCard(props: {
                           : first.label,
                 end: { kind: "done", label: words.connected },
             };
+        if (row.checking)
+            return {
+                mark,
+                label,
+                detail: row.offer ?? offers[id],
+                passing: true,
+                end: { kind: "working", label: words.checking },
+            };
         return {
             mark,
             label,

@@ -637,6 +637,7 @@ export default translation<"de", typeof en>()({
         teamModels: "Team-Modelle · Server-Guthaben",
         checking: "Funktion wird geprüft…",
         broken: "{name} funktioniert nicht. Öffne es, um es zu reparieren.",
+        accountBroken: "Das gespeicherte Konto funktioniert nicht. Verbinde es erneut.",
     },
     receipts: {
         readByAgent: "Vom Agenten gelesen",

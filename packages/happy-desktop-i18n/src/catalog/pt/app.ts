@@ -658,6 +658,7 @@ export default translation<"pt", typeof en>()({
         teamModels: "Modelos da equipe · Créditos do servidor",
         checking: "Verificando se funciona…",
         broken: "{name} não está funcionando. Abra para corrigir.",
+        accountBroken: "A conta salva não está funcionando. Conecte-a de novo.",
     },
     receipts: {
         readByAgent: "Lida pelo agente",

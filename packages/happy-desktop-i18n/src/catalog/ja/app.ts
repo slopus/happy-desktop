@@ -622,6 +622,7 @@ export default translation<"ja", typeof en>()({
         teamModels: "チームのモデル · サーバーのクレジット",
         checking: "動作を確認しています…",
         broken: "「{name}」が動作していません。開いて修正してください。",
+        accountBroken: "保存済みのアカウントが動作していません。もう一度接続してください。",
     },
     receipts: {
         readByAgent: "エージェントが既読",

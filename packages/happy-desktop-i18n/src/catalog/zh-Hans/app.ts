@@ -605,6 +605,7 @@ export default translation<"zh-Hans", typeof en>()({
         teamModels: "团队模型 · 服务器额度",
         checking: "正在检查是否可用…",
         broken: "“{name}”无法正常工作。打开它进行修复。",
+        accountBroken: "已保存的账户无法正常工作。请重新连接。",
     },
     receipts: {
         readByAgent: "智能体已读",

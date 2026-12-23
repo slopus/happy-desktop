@@ -613,6 +613,7 @@ export default translation<"ko", typeof en>()({
         teamModels: "팀 모델 · 서버 크레딧",
         checking: "작동하는지 확인 중…",
         broken: "{name}이(가) 작동하지 않아요. 열어서 해결하세요.",
+        accountBroken: "저장된 계정이 작동하지 않아요. 다시 연결하세요.",
     },
     receipts: {
         readByAgent: "에이전트가 읽음",

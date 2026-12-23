@@ -3722,7 +3722,7 @@ export function desktopAnalyticsCreate(options: {
                 );
                 const inference = flow.gates.find((entry) => entry.kind === "inference");
                 walk.providersBefore = new Set(
-                    inference?.kind === "inference" ? inference.signedIn : [],
+                    inference?.kind === "inference" ? inference.signedIn : undefined,
                 );
             }
             if (walk.startedAt !== undefined && flow)
@@ -3737,7 +3737,7 @@ export function desktopAnalyticsCreate(options: {
                     // The inference gate's provider: one signed in during the walk.
                     const connected =
                         outcome === "done" && entry.kind === "inference"
-                            ? entry.signedIn.find((id) => !walk.providersBefore.has(id))
+                            ? entry.signedIn?.find((id) => !walk.providersBefore.has(id))
                             : undefined;
                     const providerKind = analyticsProviderKind(connected);
                     track(happyAgentId, "onboarding_gate_completed", {

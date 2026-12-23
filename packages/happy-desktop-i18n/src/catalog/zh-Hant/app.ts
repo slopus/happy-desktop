@@ -606,6 +606,7 @@ export default translation<"zh-Hant", typeof en>()({
         teamModels: "團隊模型 · 伺服器額度",
         checking: "正在檢查是否可用…",
         broken: "「{name}」無法正常運作。開啟它以進行修正。",
+        accountBroken: "已儲存的帳號無法正常運作。請重新連接。",
     },
     receipts: {
         readByAgent: "代理程式已讀",

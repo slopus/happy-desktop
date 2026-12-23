@@ -214,6 +214,11 @@ export interface HappyAgentOnboardingSnapshot {
      */
     readonly flow?: HappyAgentOnboardingFlow;
     /**
+     * The AI connections are being read again, and the gates with them: until
+     * the gates are, `flow` may be behind the connections.
+     */
+    readonly rechecking?: true;
+    /**
      * The onboarding chat was completed here, and stands over the server
      * until the Chief of Staff's conversation is ready under it: the window
      * then cross-fades from the chat straight into it. It ends sooner where
@@ -353,6 +358,13 @@ export interface HappyAgentOnboardingStore {
     pluginSignInOpen(pluginId: string, target: HappyAgentPluginConnectTarget): void;
     /** Reads the gates again, as when the window comes back to the front. */
     onboardingRead(): void;
+    /**
+     * The list of AI connections is being read: reads the gates with it, and
+     * says so (`rechecking`) until they answer, so an account just added is
+     * never judged by gates read before it. It waits for no event, which a
+     * stalled stream would not bring. Nothing where no AI gate stands.
+     */
+    connectionsRecheck(): void;
     /**
      * Sends the Chief of Staff its first prompt from the intro page, then
      * opens its conversation. Refused, the page stays and says why.
@@ -953,7 +965,13 @@ export function happyAgentOnboardingStoreCreate(
                 if (signal.aborted || active.signal.aborted) return;
                 const denied = refused(error);
                 if (replaced) return;
-                publish({ ...snapshot, available: false, error: onboardingErrorOf(error) });
+                publish({
+                    ...snapshot,
+                    available: false,
+                    error: onboardingErrorOf(error),
+                    // Read again on its own, unless refused: until then nothing new is known.
+                    ...(denied || signInRequired ? { rechecking: undefined } : {}),
+                });
                 if (denied || signInRequired) return;
                 // publish already rescheduled the handoff fallback. A failed
                 // read must not extend it past selection, its limit or setup.
@@ -997,11 +1015,11 @@ export function happyAgentOnboardingStoreCreate(
         if (changed || walk.answer?.cached || handoffRetry === "ready") {
             read(state);
             if (changed) options.onStateChange?.(state);
-        } else if (snapshot.available && !snapshot.error) {
+        } else if (snapshot.available && !snapshot.error && !snapshot.rechecking) {
             poll();
             return;
         }
-        publish({ ...snapshot, state, available: true, error: undefined });
+        publish({ ...snapshot, state, available: true, error: undefined, rechecking: undefined });
         setupSynchronize();
     }
     function setupSynchronize(): void {
@@ -1857,6 +1875,12 @@ export function happyAgentOnboardingStoreCreate(
         },
         pluginSignInOpen,
         onboardingRead() {
+            refresh();
+        },
+        connectionsRecheck() {
+            if (!controller || !snapshot.flow?.gates.some((gate) => gate.kind === "inference"))
+                return;
+            if (!snapshot.rechecking) publish({ ...snapshot, rechecking: true });
             refresh();
         },
         chiefStart,

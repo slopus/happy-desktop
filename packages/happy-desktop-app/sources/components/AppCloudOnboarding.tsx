@@ -458,6 +458,7 @@ function useAppCloudOnboardingStep(
                     undefined,
                     {
                         signedIn: gate.signedIn,
+                        rechecking: props.snapshot.rechecking === true,
                         customEdit: customStore
                             ? (providerId) => {
                                   providersStore?.addClose();
