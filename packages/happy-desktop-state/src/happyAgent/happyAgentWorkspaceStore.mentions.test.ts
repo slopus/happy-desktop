@@ -78,6 +78,17 @@ function store(
             ),
             surfaces: () => ({ catalog: () => ({ get: () => undefined }) }),
             teammates: () => TEAMMATES,
+            mentionSources: () => ({
+                get: () => ({
+                    teammates: TEAMMATES,
+                    list,
+                    automata: [],
+                    artifacts: [],
+                    spaces: [],
+                    catalog: undefined,
+                }),
+                hold: () => () => undefined,
+            }),
             filesSearch: vi.fn(filesSearch),
             chat: () => new Promise(() => undefined),
             openInTargetsRead: () => new Promise(() => undefined),
@@ -109,7 +120,7 @@ it("offers teammates and then the group's files in the draft that starts its fir
             id: "user:u_alice",
             label: "Alice Park",
             detail: "Design",
-            subject: { kind: "person" },
+            subject: { kind: "person", userId: "u_alice" },
             insertion: "[Alice Park](happy://users/u_alice)",
         },
     ]);
@@ -158,7 +169,11 @@ it("offers teammates in a new task's first message, with no files to search", ()
         {
             id: "user:u_bob",
             label: "Bob Martin",
-            subject: { kind: "person", imageUrl: "https://example.test/bob.png" },
+            subject: {
+                kind: "person",
+                userId: "u_bob",
+                imageUrl: "https://example.test/bob.png",
+            },
             insertion: "[Bob Martin](happy://users/u_bob)",
         },
     ]);
