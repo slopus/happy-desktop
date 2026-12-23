@@ -2993,6 +2993,7 @@ if (cloudWebJoinOpened) {
                     modelStop?.();
                 };
             },
+            clientId: clientTools.clientId,
             // Read when a call comes: each connection's surface is made after it.
             clientToolsFollow: (id, source) =>
                 clientTools.follow(id, source, {

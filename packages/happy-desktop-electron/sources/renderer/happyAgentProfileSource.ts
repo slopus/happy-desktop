@@ -24,9 +24,10 @@ const RETRY_MS = 1_000;
  */
 async function suggestedPhotoGet(
     client: HappyAgentClient,
+    transport: typeof globalThis.fetch,
     signal: AbortSignal,
 ): Promise<Blob | "missing" | "refused"> {
-    const response = await fetch(
+    const response = await transport(
         `${client.endpoint.replace(/\/$/u, "")}/v0/profile/suggested-photo`,
         {
             headers: { accept: "image/*", authorization: "Bearer happy-local-capability" },
@@ -78,6 +79,7 @@ export function happyAgentProfileSourceCreate(
     client: HappyAgentClient,
     sync: HappyAgentSync,
     onSaved: () => void = () => undefined,
+    transport: typeof globalThis.fetch = (target, init) => fetch(target, init),
 ): HappyAgentProfileAdapter {
     const subscribers = new Map<
         (profile: HappyAgentProfile | undefined) => void,
@@ -230,7 +232,7 @@ export function happyAgentProfileSourceCreate(
         suggestedRead = { thumbhash, controller };
         void happyAgentSyncRead(
             controller.signal,
-            () => suggestedPhotoGet(client, controller.signal),
+            () => suggestedPhotoGet(client, transport, controller.signal),
             () => undefined,
         )
             .then((content) => {

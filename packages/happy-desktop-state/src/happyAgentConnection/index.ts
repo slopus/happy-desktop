@@ -40,3 +40,4 @@ export {
     userEnvironmentReportRead,
     type UserEnvironmentReport,
 } from "./userEnvironment.js";
+export { happyAgentHealthCapability } from "./happyAgentHealthCapability.js";
