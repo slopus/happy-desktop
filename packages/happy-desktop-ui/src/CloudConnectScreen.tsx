@@ -20,7 +20,7 @@ import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
-import { SetupRestartContext } from "./SetupRestart";
+import { SetupRestartContext, type SetupRestart } from "./SetupRestart";
 import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
@@ -238,6 +238,8 @@ export type CloudConnectView = (
 export interface CloudConnectScreenProps {
     readonly appearance: ThemeMode;
     readonly view: CloudConnectView;
+    /** What starting over signs out of, in `SetupRestart`'s terms; absent while signed out. */
+    readonly signOut?: SetupRestart["signOut"];
     readonly onReplacementAnswer?: (replace: boolean) => void;
     /**
      * The rail's "+" tab: the screen stands in a connection's place beside the
@@ -608,12 +610,8 @@ const CLOUD_DRIFT = [
  */
 export function CloudConnectScreen(props: CloudConnectScreenProps) {
     const restart = use(SetupRestartContext);
-    const { kind } = props.view;
-    // Past the sign-in, starting over is signing out, and says so.
-    const signedIn =
-        kind === "servers" || kind === "create" || kind === "chat" || kind === "banned";
     return (
-        <SetupRestartContext value={restart && signedIn ? { ...restart, signOut: {} } : restart}>
+        <SetupRestartContext value={restart && { ...restart, signOut: props.signOut }}>
             <CloudConnectWindow {...props} />
         </SetupRestartContext>
     );

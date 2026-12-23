@@ -20,8 +20,8 @@ export interface DesktopCloudSignOutSnapshot {
 export interface DesktopCloudSignOutStore {
     get(): DesktopCloudSignOutSnapshot | undefined;
     subscribe(listener: () => void): () => void;
-    /** Asks first. */
-    signOutAsk(connectionId: string): void;
+    /** Asks first; `failed` when a sign-out already confirmed did not go through. */
+    signOutAsk(connectionId: string, failed?: boolean): void;
     signOutCancel(): void;
     signOutConfirm(): void;
     /** Signs out without asking, for a place that asked itself; asks again if that fails. */
@@ -56,7 +56,7 @@ export function desktopCloudSignOutStoreCreate(input: {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
-        signOutAsk: (connectionId) => ask(connectionId, false),
+        signOutAsk: (connectionId, failed = false) => ask(connectionId, failed),
         signOutCancel: () => set(undefined),
         signOutConfirm() {
             const asked = snapshot;

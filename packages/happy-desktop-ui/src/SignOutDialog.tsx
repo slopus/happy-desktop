@@ -5,7 +5,7 @@ import { ModalOverlay } from "./ModalOverlay";
 export interface SignOutDialogProps {
     /** The server signed out of, by its handle; absent, only the Happy Cloud account. */
     readonly serverName?: string;
-    /** Why the last try did not work, in the place of what signing out does. */
+    /** Why the last try did not work, said before what signing out does. */
     readonly error?: string;
     onCancel(): void;
     onConfirm(): void;
@@ -18,17 +18,16 @@ export interface SignOutDialogProps {
  */
 export function SignOutDialog(props: SignOutDialogProps) {
     const words = t().onboarding.setup;
+    const loses =
+        props.serverName === undefined
+            ? words.signOutAccount
+            : words.signOutServer({ server: props.serverName });
     return (
         <ModalOverlay onDismiss={props.onCancel}>
             <ConfirmPopover
                 confirmLabel={t().common.action.signOut}
                 data-testid="sign-out-dialog"
-                message={
-                    props.error ??
-                    (props.serverName === undefined
-                        ? words.signOutAccount
-                        : words.signOutServer({ server: props.serverName }))
-                }
+                message={props.error === undefined ? loses : `${props.error} ${loses}`}
                 onCancel={props.onCancel}
                 onConfirm={props.onConfirm}
                 title={

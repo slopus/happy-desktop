@@ -2236,6 +2236,11 @@ function DesktopCloudConnect(props: {
         () => props.ways.get().open,
         () => props.ways.get().open,
     );
+    const signOut = useSyncExternalStore(
+        props.store.subscribe,
+        props.store.signOutScope,
+        props.store.signOutScope,
+    );
     const chatStore = view?.kind === "chat" ? props.store.chat() : undefined;
     const chat = useSyncExternalStore(
         chatStore?.subscribe ?? pictureSubscribeNone,
@@ -2276,6 +2281,7 @@ function DesktopCloudConnect(props: {
     return (
         <>
             <CloudConnectScreen
+                signOut={signOut}
                 appearance={appearance.mode}
                 {...(props.tab ? { tab: true } : {})}
                 createSteps={appCloudServerCreateSteps}
@@ -3888,11 +3894,7 @@ if (cloudWebJoinOpened) {
                                       desktopBridge,
                                       happyAgents,
                                       cloudWaitlist,
-                                  ).catch(() => {
-                                      console.error(
-                                          "Happy could not sign out of the server being set up.",
-                                      );
-                                  });
+                                  ).catch(() => signOut?.signOutAsk(id, true));
                           });
                       }
                       setupStart();
