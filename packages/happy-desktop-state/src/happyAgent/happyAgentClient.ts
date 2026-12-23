@@ -1,4 +1,5 @@
 import {
+    happyAgentShareChats,
     happyAgentSharesStoreCreate,
     type HappyAgentSharesStore,
 } from "./happyAgentSharesStore.js";
@@ -2834,6 +2835,18 @@ export function happyAgentWorkspaceClientCreate(
                     return instanceId === undefined
                         ? undefined
                         : happyShareLinkFormat(happyExternalLinkFormat(instanceId, url), as);
+                },
+                chatsRead: () => {
+                    const list = sessionListStore?.get();
+                    return happyAgentShareChats({
+                        ...(request === undefined
+                            ? {}
+                            : { messaging: messagingOf(request).store.get() }),
+                        ...(sidebarLayoutStore ? { layout: sidebarLayoutStore.get() } : {}),
+                        bots: list?.bots ?? [],
+                        tasks: list?.tasks ?? [],
+                        automata: automataOf()?.list().get().automata ?? [],
+                    });
                 },
                 ...(request === undefined
                     ? {}

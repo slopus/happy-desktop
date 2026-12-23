@@ -182,14 +182,12 @@ import {
     type HappyAgentSettingsCategory,
     type HappyAgentStateDocument,
     HappyCloudWebSettings,
-    ShareMenuButton,
+    ShareButton,
 } from "happy-desktop-ui";
 import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
 import { HappyAgentShareSurface } from "./HappyAgentShareSurface";
-import type { HappyMessagingForwardAgent } from "./HappyMessagingForward";
 import {
     happyAgentDraftAppended,
-    happyMessagingChatsOrder,
     happyMessagingStoreNoop,
     type HappyAgentSessionId,
     type HappyAgentSharesStore,
@@ -230,7 +228,9 @@ import {
     appMobilePairingOptions,
 } from "../components/AppMobilePairing";
 import {
+    automataNone,
     hostHappyAgent,
+    shareAgentsOf,
     type AppHappyAgentDirectorySnapshot,
     type AppHappyAgentDirectoryStore,
     type AppHappyAgentAppVersions,
@@ -1423,27 +1423,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         ...(settingsShares !== undefined && settingsPage !== undefined && !subpageHeading
             ? {
                   trailing: (
-                      <ShareMenuButton
-                          onSelect={(action) => {
-                              const target = {
+                      <ShareButton
+                          onClick={() =>
+                              settingsShares.shareOpen({
                                   kind: "settings",
                                   title: settingsTitle,
                                   url: `happy://settings/${settingsPage}`,
-                              } as const;
-                              if (action === "link")
-                                  void navigator.clipboard?.writeText(
-                                      settingsShares.linkCopy(target),
-                                  );
-                              else
-                                  settingsShares.shareOpen(
-                                      target,
-                                      happyMessagingChatsOrder(
-                                          host?.session?.messaging?.()?.get() ??
-                                              happyMessagingStoreNoop.get(),
-                                          { agents: settingsShareAgents(host?.session) },
-                                      ),
-                                  );
-                          }}
+                              })
+                          }
                       />
                   ),
               }
@@ -2675,6 +2662,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             {/* Settings stand outside the workspace, so they draw Share's Copied and Send to… themselves. */}
             {settingsShares && host?.session ? (
                 <SettingsShareSurface
+                    host={host}
                     session={host.session}
                     shares={settingsShares}
                     {...(props.onAgentOpen ? { onAgentOpen: props.onAgentOpen } : {})}
@@ -2687,28 +2675,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
 
 type SettingsSession = NonNullable<NonNullable<AppHappyAgentEntry["session"]>>;
 
-/** The bots a share from a settings page can be sent to, each as a plain row. */
-function settingsShareAgents(session: SettingsSession | undefined): HappyMessagingForwardAgent[] {
-    const list = session?.workspace.get().list;
-    return (list?.bots ?? []).map((bot) => ({
-        agentId: bot.conversation.id,
-        at: bot.conversation.lastActivityAt ?? 0,
-        row: {
-            id: bot.conversation.id,
-            kind: "workspace" as const,
-            label: bot.name,
-            placeholderSeed: bot.id,
-            ...(bot.avatar ? { imageUrl: bot.avatar.url } : {}),
-        },
-    }));
-}
-
 /**
  * Settings stand outside the workspace, so they draw the Share sheet
  * themselves: a chosen chat is given the link at the end of its draft and
  * opened, with the caret after it.
  */
 function SettingsShareSurface(props: {
+    readonly host: AppHappyAgentEntry;
     readonly session: SettingsSession;
     readonly shares: HappyAgentSharesStore;
     readonly onAgentOpen?: (agentId: string) => void;
@@ -2717,6 +2690,12 @@ function SettingsShareSurface(props: {
     const { session } = props;
     const store = session.messaging?.() ?? happyMessagingStoreNoop;
     const messaging = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const automataStore = session.automata?.()?.list();
+    const automata = useSyncExternalStore(
+        automataStore?.subscribe ?? noThisComputerSubscribe,
+        automataStore?.get ?? automataNone,
+        automataStore?.get ?? automataNone,
+    );
     const send = (chat: HappyMessagingForwardDestination, text: string) => {
         if (chat.kind === "channel") {
             const channel = session.messagingChannel?.(chat.channelId);
@@ -2736,7 +2715,7 @@ function SettingsShareSurface(props: {
     };
     return (
         <HappyAgentShareSurface
-            agents={settingsShareAgents(session)}
+            agents={shareAgentsOf(props.host, automata)}
             messaging={messaging}
             onSend={send}
             shares={props.shares}

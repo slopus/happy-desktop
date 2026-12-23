@@ -6,13 +6,13 @@ import {
     type HappyMessagingForwardDestination,
     type HappyMessagingSnapshot,
 } from "happy-desktop-state";
-import { HappyAgentShareDialog, ShareCopiedNotice } from "happy-desktop-ui";
+import { HappyAgentShareDialog } from "happy-desktop-ui";
 import { commandPaletteIndexMove } from "../commandPaletteResults";
 import { messagingChatPickerList, type HappyMessagingForwardAgent } from "./HappyMessagingForward";
 
 /**
- * What Share shows of one connection: a moment's "Copied" after Copy link,
- * and Send to… while it is open, to pick one chat. Choosing a chat closes the sheet and hands the owner
+ * The Share dialog of one connection, while one is open: Copy link, then
+ * one chat to send it to. Choosing a chat closes the sheet and hands the owner
  * the chat and the link as it is written into a draft; choosing a person with
  * no direct message yet makes one first.
  */
@@ -28,8 +28,7 @@ export function HappyAgentShareSurface(props: {
     const { shares } = props;
     const snapshot = useSyncExternalStore(shares.subscribe, shares.get, shares.get);
     const dialog = snapshot.dialog;
-    const copied = snapshot.copied ? <ShareCopiedNotice /> : null;
-    if (!dialog) return copied;
+    if (!dialog) return null;
     const { sections, choices } = messagingChatPickerList(
         props.messaging ?? happyMessagingStoreNoop.get(),
         {
@@ -53,23 +52,23 @@ export function HappyAgentShareSurface(props: {
             });
     };
     return (
-        <>
-            {copied}
-            <HappyAgentShareDialog
-                activeIndex={dialog.activeIndex}
-                onActiveIndexChange={shares.activeIndexUpdate}
-                onChoose={choose}
-                onClose={shares.shareClose}
-                onQueryChange={shares.queryUpdate}
-                onSelectionMove={(direction) =>
-                    shares.activeIndexUpdate(
-                        commandPaletteIndexMove(dialog.activeIndex, direction, choices.length),
-                    )
-                }
-                query={dialog.query}
-                sections={sections}
-                title={dialog.target.title}
-            />
-        </>
+        <HappyAgentShareDialog
+            activeIndex={dialog.activeIndex}
+            copied={snapshot.copied}
+            onActiveIndexChange={shares.activeIndexUpdate}
+            onChoose={choose}
+            onClose={shares.shareClose}
+            // The clipboard write starts inside the press, which keeps its permission.
+            onCopy={() => void navigator.clipboard?.writeText(shares.linkCopy(dialog.target))}
+            onQueryChange={shares.queryUpdate}
+            onSelectionMove={(direction) =>
+                shares.activeIndexUpdate(
+                    commandPaletteIndexMove(dialog.activeIndex, direction, choices.length),
+                )
+            }
+            query={dialog.query}
+            sections={sections}
+            title={dialog.target.title}
+        />
     );
 }

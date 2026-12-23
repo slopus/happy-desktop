@@ -70,6 +70,8 @@ export type CommandPaletteProps = {
      * one thing rather than searching everything.
      */
     title?: string;
+    /** A control at the end of the title's line, such as a share's Copy link. */
+    titleAction?: ReactNode;
     /**
      * Focuses the input on mount, caret after the query. On by default so the palette is
      * ready to type; disable it only for deterministic screenshot fixtures.
@@ -107,6 +109,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         "children",
         "placeholder",
         "title",
+        "titleAction",
         "autoFocus",
         "className",
         "style",
@@ -215,13 +218,23 @@ export function CommandPalette(props: CommandPaletteProps) {
             role="dialog"
             style={local.style}
         >
-            {local.title === undefined ? null : (
+            {local.title === undefined ? null : local.titleAction === undefined ? (
                 <h2
                     className="happy-command-palette__title"
                     data-happy-desktop-ui="command-palette-title"
                 >
                     {local.title}
                 </h2>
+            ) : (
+                <div className="happy-command-palette__title-row">
+                    <h2
+                        className="happy-command-palette__title"
+                        data-happy-desktop-ui="command-palette-title"
+                    >
+                        {local.title}
+                    </h2>
+                    {local.titleAction}
+                </div>
             )}
             <div
                 className="happy-command-palette__header"

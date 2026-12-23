@@ -46,7 +46,7 @@ import {
 } from "../../FileMenu";
 import { LinkCopyContext } from "../../LinkContextMenu";
 import { ShareOpenContext } from "../../ShareOpenContext";
-import { shareMenuAction, shareMenuItem } from "../../shareMenu";
+import { shareMenuItem } from "../../shareMenu";
 import { Lightbox } from "../../Lightbox";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
@@ -844,16 +844,12 @@ function ArtifactLinkAndMore(props: {
         },
     ];
     const select = (id: string) => {
-        const action = shareMenuAction(id);
-        if (action)
-            shareOpen?.(
-                {
-                    kind: "artifact",
-                    title: props.shareTitle,
-                    url: `happy://artifacts/${props.artifactId}`,
-                },
-                action,
-            );
+        if (id === MORE_SHARE)
+            shareOpen?.({
+                kind: "artifact",
+                title: props.shareTitle,
+                url: `happy://artifacts/${props.artifactId}`,
+            });
         else if (id === MORE_LINK) link?.copy();
         else if (id === MORE_HISTORY) history?.onToggle();
         else if (id === MORE_RENAME) rename?.onOpen();

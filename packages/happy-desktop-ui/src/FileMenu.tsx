@@ -2,7 +2,7 @@ import { t } from "happy-desktop-i18n";
 import { createContext, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ConversationAttachment, ConversationMediaItem } from "happy-desktop-state";
 import { Button } from "./Button";
-import { shareMenuAction, shareMenuItem, type ShareAction } from "./shareMenu";
+import { SHARE_MENU_ID, shareMenuItem } from "./shareMenu";
 import { ContextMenu } from "./ContextMenu";
 import type { KeyboardShortcut } from "./keyboardShortcut";
 import type { MenuItem } from "./Menu";
@@ -18,7 +18,7 @@ export interface FileMenuActions {
     /** Saves the whole file, original bytes, under its own name, asking where. */
     readonly save?: () => Promise<void>;
     /** Shares the message the file is in, as its Share menu's row says. */
-    readonly share?: (action: ShareAction) => Promise<void>;
+    readonly share?: () => Promise<void>;
 }
 
 type LinkedAttachment = Extract<ConversationAttachment, { kind: "linked" }>;
@@ -313,9 +313,8 @@ export function useFileMenu(): {
                         setOpen(undefined);
                         // The clipboard write starts inside the choice that
                         // asked for it, so it keeps the press's permission.
-                        const share = shareMenuAction(id);
-                        if (share) {
-                            void open.actions.share?.(share).catch(() => undefined);
+                        if (id === SHARE_MENU_ID) {
+                            void open.actions.share?.().catch(() => undefined);
                             return;
                         }
                         const kind = fileMenuItemAction(id);

@@ -6,7 +6,7 @@ import { ContextMenu } from "../../ContextMenu";
 import { MediaImageTile } from "../../ConversationMedia";
 import { LinkCopyContext } from "../../LinkContextMenu";
 import { ShareOpenContext } from "../../ShareOpenContext";
-import { shareMenuAction, shareMenuItem } from "../../shareMenu";
+import { SHARE_MENU_ID, shareMenuItem } from "../../shareMenu";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 import { ArtifactTypeGlyph, type HappyAgentArtifactLabels } from "./artifactPresentation";
 
@@ -194,16 +194,12 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
                     onClose={() => setMenu(undefined)}
                     onSelect={(id) => {
                         setMenu(undefined);
-                        const action = shareMenuAction(id);
-                        if (action) {
-                            shareOpen?.(
-                                {
-                                    kind: "artifact",
-                                    title: artifact.title,
-                                    url: `happy://artifacts/${artifact.id}`,
-                                },
-                                action,
-                            );
+                        if (id === SHARE_MENU_ID) {
+                            shareOpen?.({
+                                kind: "artifact",
+                                title: artifact.title,
+                                url: `happy://artifacts/${artifact.id}`,
+                            });
                             return;
                         }
                         if (id !== ARTIFACT_LINK_COPY) return;

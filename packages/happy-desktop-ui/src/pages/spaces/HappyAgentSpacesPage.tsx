@@ -11,7 +11,7 @@ import { Avatar } from "../../Avatar";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
-import { ShareMenuButton, type ShareAction } from "../../shareMenu";
+import { ShareButton } from "../../shareMenu";
 import { EmptyState } from "../../EmptyState";
 import { SegmentedControl } from "../../SegmentedControl";
 import { SearchField } from "../../TitleBar";
@@ -38,7 +38,7 @@ export interface HappyAgentSpacesPageProps {
      * Opens the Share sheet for a Space, saying whether the reader may also
      * share it into people's recents (`canShare`). Absent, no row offers it.
      */
-    readonly onShare?: (id: string, title: string, action: ShareAction) => void;
+    readonly onShare?: (id: string, title: string) => void;
 }
 
 const ROW_HEIGHT = 60;
@@ -255,13 +255,9 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                 </Button>
                                             )}
                                             {props.onShare && (
-                                                <ShareMenuButton
-                                                    onSelect={(action) =>
-                                                        props.onShare?.(
-                                                            space.id,
-                                                            space.title,
-                                                            action,
-                                                        )
+                                                <ShareButton
+                                                    onClick={() =>
+                                                        props.onShare?.(space.id, space.title)
                                                     }
                                                 />
                                             )}

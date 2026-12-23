@@ -90,6 +90,8 @@ const base: HappyAgentShareDialogProps = {
     query: "",
     sections: recent,
     activeIndex: 0,
+    copied: false,
+    onCopy: noop,
     onQueryChange: noop,
     onSelectionMove: noop,
     onActiveIndexChange: noop,
@@ -109,9 +111,9 @@ export function HappyAgentShareDialogPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            title="Send to"
+            title="Share dialog"
             width={1368}
-            summary="Share's Send to…: pick one chat. It opens with the link at the end of its draft, for the reader to send."
+            summary="The one Share dialog: Copy link, then one chat to send it to. The chat opens with the link at the end of its draft, for the reader to send."
         >
             <FullScreenSpecimen
                 detail="Pinned and recent chats: channels, people, tasks and bots."

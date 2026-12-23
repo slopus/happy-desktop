@@ -32,7 +32,7 @@ import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
 import type { MenuItem } from "../../src/Menu";
 import type { MessageReferences, MessageReferenceView } from "../../src/messageReferences";
-import { ShareCopiedNotice, ShareMenuButton, shareMenuItem } from "../../src/shareMenu";
+import { ShareButton, shareMenuItem } from "../../src/shareMenu";
 import { ShareOpenContext } from "../../src/ShareOpenContext";
 import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
@@ -221,7 +221,7 @@ const item = (id: string, label: string, icon?: MenuItem extends never ? never :
     ({ kind: "item", id, label, ...(icon ? { icon } : {}) }) as MenuItem;
 const windowOpen = item("window", t().app.menu.openInNewWindow, "open-external");
 
-/** Each row's menu, as the app gives it: its window, Share (Copy link, Send to…), then its own items. */
+/** Each row's menu, as the app gives it: its window, Share…, then its own items. */
 function rowMenu(row: SidebarItem): MenuItem[] {
     const words = t().app.menu;
     const messaging = t().app.messaging;
@@ -655,7 +655,7 @@ function Agent(props: {
 }
 
 /** A header's Share control: a small menu of Copy link and Send to…. */
-const shareButton = <ShareMenuButton onSelect={noop} />;
+const shareButton = <ShareButton onClick={noop} />;
 
 /* ---- Artifacts ---------------------------------------------------------- */
 
@@ -863,10 +863,17 @@ const FOUND: CommandPaletteResultsSection[] = [
     },
 ];
 
-function Sheet(props: { query?: string; sections?: CommandPaletteResultsSection[] }) {
+function Sheet(props: {
+    title?: string;
+    copied?: boolean;
+    query?: string;
+    sections?: CommandPaletteResultsSection[];
+}) {
     return (
         <HappyAgentShareDialog
             activeIndex={0}
+            copied={props.copied ?? false}
+            onCopy={noop}
             onActiveIndexChange={noop}
             onChoose={noop}
             onClose={noop}
@@ -874,7 +881,7 @@ function Sheet(props: { query?: string; sections?: CommandPaletteResultsSection[
             onSelectionMove={noop}
             query={props.query ?? ""}
             sections={props.sections ?? RECENT}
-            title="Fix login crash"
+            title={props.title ?? "Fix login crash"}
         />
     );
 }
@@ -1278,32 +1285,49 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "20-sheet",
-        detail: "The Share menu, open from the task's header: Copy link, then Send to…",
-        render: () => taskWindow(ROW.task, { header: shareButton }),
-    },
-    {
-        name: "27-copied",
-        detail: "Copy link chosen: the link is on the clipboard, and the window says so for a moment",
+        detail: "The Share dialog: Copy link, then the chats to send it to",
         render: () => (
             <>
                 {taskWindow(ROW.task, { header: shareButton })}
-                <ShareCopiedNotice />
+                <Sheet />
             </>
         ),
     },
     {
-        name: "21-sendto-picker",
-        detail: "Send to…, nothing typed: pinned and recent chats",
+        name: "27-copied",
+        detail: "Copy link pressed: the button says Copied for a moment; the link is never shown",
         render: () => (
             <>
-                {taskWindow(ROW.task)}
+                {taskWindow(ROW.task, { header: shareButton })}
+                <Sheet copied />
+            </>
+        ),
+    },
+    {
+        name: "50-modal-bot",
+        detail: "Share… from a bot's row: the same dialog and the same chats",
+        render: () => (
+            <>
+                <Window active={ROW.bot}>
+                    <Agent entries={BOT_CHAT} title="Release Bot" />
+                </Window>
+                <Sheet title="Release Bot" />
+            </>
+        ),
+    },
+    {
+        name: "51-modal-task",
+        detail: "Share from the task's header",
+        render: () => (
+            <>
+                {taskWindow(ROW.task, { header: shareButton })}
                 <Sheet />
             </>
         ),
     },
     {
         name: "22-sendto-search",
-        detail: "Send to…, typing “ann”",
+        detail: "The Share dialog, typing “ann”",
         render: () => (
             <>
                 {taskWindow(ROW.task)}

@@ -1,4 +1,3 @@
-import { appShareAct } from "../sharesContext";
 import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import {
@@ -20,8 +19,7 @@ import {
     HappyAgentSpacesPage,
     HappyAgentSpaceViewer,
     SpaceManagement,
-    ShareMenuButton,
-    type ShareAction,
+    ShareButton,
 } from "happy-desktop-ui";
 import { HappyAgentViewersSlot } from "./HappyAgentViewersSlot";
 
@@ -110,13 +108,9 @@ function SpaceCatalog(props: SpacesProps) {
                     : { chiefOfStaffName: props.chiefOfStaffName })}
                 {...(props.shares
                     ? {
-                          onShare: (id: string, title: string, action: ShareAction) => {
+                          onShare: (id: string, title: string) => {
                               if (props.shares)
-                                  appShareAct(
-                                      props.shares,
-                                      happyAgentShareSpaceTarget(id, title),
-                                      action,
-                                  );
+                                  props.shares.shareOpen(happyAgentShareSpaceTarget(id, title));
                           },
                       }
                     : {})}
@@ -184,16 +178,12 @@ function Management(
             onErrorDismiss={store.errorDismiss}
             {...(props.shares && viewer.space
                 ? {
-                      onShare: (action: ShareAction) => {
+                      onShare: () => {
                           const space = viewer.space;
                           if (!space || !props.shares) return;
-                          // Send to… opens over the window, so the Space's dialog gives way.
-                          if (action === "send") props.onClose();
-                          appShareAct(
-                              props.shares,
-                              happyAgentShareSpaceTarget(space.id, space.title),
-                              action,
-                          );
+                          // Share opens over the window, so the Space's dialog gives way.
+                          props.onClose();
+                          props.shares.shareOpen(happyAgentShareSpaceTarget(space.id, space.title));
                       },
                   }
                 : {})}
@@ -237,13 +227,9 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                         />
                     ) : null}
                     {shares && space ? (
-                        <ShareMenuButton
-                            onSelect={(action) =>
-                                appShareAct(
-                                    shares,
-                                    happyAgentShareSpaceTarget(space.id, space.title),
-                                    action,
-                                )
+                        <ShareButton
+                            onClick={() =>
+                                shares.shareOpen(happyAgentShareSpaceTarget(space.id, space.title))
                             }
                             text
                         />

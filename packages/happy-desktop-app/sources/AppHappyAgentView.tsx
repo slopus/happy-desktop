@@ -39,12 +39,10 @@ import {
     type HappyAgentSidebarItemKey,
     happyAgentDraftAppended,
     happyAgentShareAutomatonTarget,
-    happyMessagingChatsOrder,
     happyAgentShareSpaceTarget,
     formatHappyFileUrl,
     formatHappyReferenceUrl,
     type HappyAgentSharesStore,
-    type HappyAgentShareTarget,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutStore,
     type HappyAgentPreviewId,
@@ -91,11 +89,10 @@ import {
     FileDownloadContext,
     FileRevealContext,
     LinkCopyContext,
-    ShareMenuButton,
+    ShareButton,
     ShareOpenContext,
-    shareMenuAction,
+    SHARE_MENU_ID,
     shareMenuItem,
-    type ShareAction,
     MessageSettingsLinksContext,
     messageFileLinkFromHref,
     messageReferenceFromHref,
@@ -682,7 +679,6 @@ import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
 import {
     AppChannelNamesContext,
     AppSharesContext,
-    appShareAct,
     messageShareTitle,
     messagingChannelNamesOf,
 } from "./sharesContext";
@@ -4543,7 +4539,7 @@ function forwardAgentsOf(
  * Every agent conversation a share can be sent to: those a message can be
  * forwarded to, and each subtask under them, which the reader may write in too.
  */
-function shareAgentsOf(
+export function shareAgentsOf(
     happyAgent: AppHappyAgentEntry,
     automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
 ): readonly HappyMessagingForwardAgent[] {
@@ -5104,7 +5100,7 @@ const SIDEBAR_WIDGET_MENU_DELETE = "widget:delete";
 const WIDGETS_NONE: ReadonlyMap<string, import("happy-desktop-state").HappyAgentWidget> = new Map();
 
 /** The automata of a connection without them. */
-const automataNone = () => AUTOMATA_NONE;
+export const automataNone = () => AUTOMATA_NONE;
 
 /** The unread count of a connection without a feed: nothing to count. */
 const feedUnreadStoreNone: HappyAgentFeedUnreadStore = {
@@ -5648,28 +5644,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const shareAgents = (): readonly HappyMessagingForwardAgent[] =>
         active ? shareAgentsOf(active, automata) : [];
     /**
-     * The connection's Share sheet, opened on the reader's chats as they stand
-     * then: the sidebar's pinned and recent ones first.
-     */
-    const sidebarShares: HappyAgentSharesStore | undefined = sharesStore && {
-        ...sharesStore,
-        shareOpen: (target) =>
-            sharesStore.shareOpen(
-                target,
-                happyMessagingChatsOrder(
-                    messaging,
-                    messagingSidebarChats(sidebarLayoutShown?.sections, shareAgents()),
-                ),
-            ),
-    };
-    /**
      * Writes a share into the chosen chat's draft, after what is already
      * there, then opens that chat with the caret at the end. Nothing is sent.
      */
-    /** Copies a target's link, or opens Send to… for it, as a Share menu's row asks. */
-    const shareAct = (target: HappyAgentShareTarget, action: ShareAction): void => {
-        if (sidebarShares) appShareAct(sidebarShares, target, action);
-    };
     const shareSend = (chat: HappyMessagingForwardDestination, text: string): void => {
         if (chat.kind === "channel") {
             const store = active?.session?.messagingChannel?.(chat.channelId);
@@ -5746,7 +5723,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       sidebarLayoutStore.itemSeen(`space:${id}`);
                       props.onSpaceOpen?.(active.id, id, preview);
                   },
-                  ...(sidebarShares ? { shares: sidebarShares } : {}),
+                  ...(sharesStore ? { shares: sharesStore } : {}),
                   ...(active.session.viewers ? { viewers: active.session.viewers } : {}),
                   onCatalogOpen: () => props.onSpacesOpen?.(active.id),
                   onLibraryOpen: () => props.onArtifactsOpen?.(),
@@ -6454,25 +6431,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
     /** Shares a channel or direct message, as its surface, under its title. */
-    const channelShareOpen = (channelId: HappyMessagingChannelId, action: ShareAction): void => {
+    const channelShareOpen = (channelId: HappyMessagingChannelId): void => {
         const entry = [...messaging.channels, ...messaging.dms, ...messaging.hidden].find(
             ({ channel }) => channel.id === channelId,
         );
-        shareAct(
-            {
-                kind: "channel",
-                title:
-                    entry === undefined
-                        ? ""
-                        : happyMessagingChannelTitle(
-                              entry.channel,
-                              messaging.people,
-                              messaging.viewerId,
-                          ),
-                url: `happy://surfaces/${channelId}`,
-            },
-            action,
-        );
+        sharesStore?.shareOpen({
+            kind: "channel",
+            title:
+                entry === undefined
+                    ? ""
+                    : happyMessagingChannelTitle(
+                          entry.channel,
+                          messaging.people,
+                          messaging.viewerId,
+                      ),
+            url: `happy://surfaces/${channelId}`,
+        });
     };
     /**
      * Opens the Share sheet for an entry: an automaton or a Happy Space, under
@@ -6480,25 +6454,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
      * among their own items, and a page of the sidebar has no link. Undefined
      * otherwise.
      */
-    const sidebarShareOf = (
-        key: HappyAgentSidebarItemKey,
-    ): ((action: ShareAction) => void) | undefined => {
-        if (!sidebarShares) return undefined;
+    const sidebarShareOf = (key: HappyAgentSidebarItemKey): (() => void) | undefined => {
+        if (!sharesStore) return undefined;
         if (key.startsWith("automaton:")) {
             const automaton = automata.automata.find((entry) => `automaton:${entry.id}` === key);
             return automaton
-                ? (action) => shareAct(happyAgentShareAutomatonTarget(automaton), action)
+                ? () => sharesStore?.shareOpen(happyAgentShareAutomatonTarget(automaton))
                 : undefined;
         }
         if (key.startsWith("space:")) {
             const spaceId = key.slice("space:".length);
-            return (action) =>
-                shareAct(
+            return () =>
+                sharesStore?.shareOpen(
                     happyAgentShareSpaceTarget(
                         spaceId,
                         navigation.titles.get(spaceId) || t().app.spaces.space,
                     ),
-                    action,
                 );
         }
         return undefined;
@@ -6667,7 +6638,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     false,
                     entityAvatars !== undefined &&
                         (messaging.owner || entry.membership.role === "admin"),
-                    sidebarShares !== undefined,
+                    sharesStore !== undefined,
                 ),
             ];
         // A Happy Space is offered an icon of its own; the server refuses
@@ -6774,22 +6745,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 });
             return;
         }
-        const shareAction = shareMenuAction(actionId);
-        if (shareAction) {
+        if (actionId === SHARE_MENU_ID) {
             const tasks = happyAgent.tasks ?? [];
             const agentId = rowAgentId(happyAgent.bots, tasks, row.id);
             const shares = happyAgent.session?.shares?.();
             if (agentId !== undefined && shares)
-                appShareAct(
-                    shares,
-                    {
-                        kind: "agent",
-                        title: item.label,
-                        url: `happy://agents/${agentId}`,
-                        as: agentNounOf(happyAgent.bots, tasks, agentId, false),
-                    },
-                    shareAction,
-                );
+                shares.shareOpen({
+                    kind: "agent",
+                    title: item.label,
+                    url: `happy://agents/${agentId}`,
+                    as: agentNounOf(happyAgent.bots, tasks, agentId, false),
+                });
             return;
         }
         if (actionId === MENU_AGENT_LINK_COPY) {
@@ -7482,10 +7448,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     );
                     return;
                 }
-                const shareAction = shareMenuAction(actionId);
                 const layoutShare = layoutKey && sidebarShareOf(layoutKey);
-                if (shareAction && layoutShare) {
-                    layoutShare(shareAction);
+                if (actionId === SIDEBAR_LAYOUT_MENU_SHARE && layoutShare) {
+                    layoutShare();
                     return;
                 }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_CLOSE_SIDE) {
@@ -7943,7 +7908,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             at,
                         )
                     }
-                    shareOffered={sidebarShares !== undefined}
+                    shareOffered={sharesStore !== undefined}
                     {...(props.onHappyLinkOpen
                         ? {
                               onAgentOpen: (agentId: string) =>
@@ -8010,30 +7975,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       messageId,
                                   });
                                   void navigator.clipboard?.writeText(
-                                      sidebarShares?.link(link) ?? link,
+                                      sharesStore?.link(link) ?? link,
                                   );
                               },
                           }
                         : {})}
-                    {...(active?.session?.messageWindowSupported?.() && sidebarShares
+                    {...(active?.session?.messageWindowSupported?.() && sharesStore
                         ? {
-                              onMessageShare: (
-                                  messageId: string,
-                                  text: string,
-                                  action: ShareAction,
-                              ) =>
-                                  shareAct(
-                                      {
-                                          kind: "message",
-                                          title: messageShareTitle(text),
-                                          url: happyMessageLinkFormat({
-                                              kind: "channel",
-                                              channelId: id,
-                                              messageId,
-                                          }),
-                                      },
-                                      action,
-                                  ),
+                              onMessageShare: (messageId: string, text: string) =>
+                                  sharesStore?.shareOpen({
+                                      kind: "message",
+                                      title: messageShareTitle(text),
+                                      url: happyMessageLinkFormat({
+                                          kind: "channel",
+                                          channelId: id,
+                                          messageId,
+                                      }),
+                                  }),
                           }
                         : {})}
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
@@ -8750,7 +8708,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWorkspaceSurface
                     place={workspacePlace}
-                    {...(sidebarShares ? { shares: sidebarShares } : {})}
+                    {...(sharesStore ? { shares: sharesStore } : {})}
                     // Every draft thread is a New Tab. A server without messaging
                     // offers its Channel and DM as unavailable, so the page keeps
                     // its shape.
@@ -9403,14 +9361,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     <ArtifactEditorContext value={artifactEditor}>
                                         <MessageSettingsLinksContext.Provider value={settingsLinks}>
                                             <AccountsManageContext value={accountsManage}>
-                                                <AppSharesContext.Provider value={sidebarShares}>
+                                                <AppSharesContext.Provider value={sharesStore}>
                                                     <AppChannelNamesContext.Provider
                                                         value={messagingChannelNamesOf(messaging)}
                                                     >
                                                         <ShareOpenContext.Provider
-                                                            value={
-                                                                sidebarShares ? shareAct : undefined
-                                                            }
+                                                            value={sharesStore?.shareOpen}
                                                         >
                                                             <LinkCopyContext.Provider
                                                                 value={linkCopy}
@@ -9682,7 +9638,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 above all — start and end with it. Like every ModalOverlay, its
                 dim covers the whole window, the connection rail included. */}
                                                                                 {/* One Share dialog for the window, whichever row, header or menu opened it. */}
-                                                                                {sidebarShares ? (
+                                                                                {sharesStore ? (
                                                                                     <HappyAgentShareSurface
                                                                                         agents={shareAgents()}
                                                                                         messaging={
@@ -9692,7 +9648,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                                             shareSend
                                                                                         }
                                                                                         shares={
-                                                                                            sidebarShares
+                                                                                            sharesStore
                                                                                         }
                                                                                     />
                                                                                 ) : null}
@@ -11089,17 +11045,13 @@ function HappyAgentSurfaceContent(props: {
     const viewers = (
         <>
             {shares ? (
-                <ShareMenuButton
-                    onSelect={(action) =>
-                        appShareAct(
-                            shares,
-                            {
-                                kind: "surface",
-                                title: view.name,
-                                url: `happy://surfaces/${surface.id}`,
-                            },
-                            action,
-                        )
+                <ShareButton
+                    onClick={() =>
+                        shares.shareOpen({
+                            kind: "surface",
+                            title: view.name,
+                            url: `happy://surfaces/${surface.id}`,
+                        })
                     }
                 />
             ) : null}
@@ -15702,19 +15654,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 />
             ) : null}
             {props.shares !== undefined && taskOwnAgentId !== undefined && !taskChatEmpty ? (
-                <ShareMenuButton
-                    onSelect={(action) => {
+                <ShareButton
+                    onClick={() => {
                         if (props.shares)
-                            appShareAct(
-                                props.shares,
-                                {
-                                    kind: "agent",
-                                    title: layoutTask?.conversation.title ?? "",
-                                    url: `happy://agents/${taskOwnAgentId}`,
-                                    ...(taskShareNoun === undefined ? {} : { as: taskShareNoun }),
-                                },
-                                action,
-                            );
+                            props.shares.shareOpen({
+                                kind: "agent",
+                                title: layoutTask?.conversation.title ?? "",
+                                url: `happy://agents/${taskOwnAgentId}`,
+                                ...(taskShareNoun === undefined ? {} : { as: taskShareNoun }),
+                            });
                     }}
                 />
             ) : null}
@@ -16322,11 +16270,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             props.onChatWindowOpen?.(openGroup.id, tab.id);
                                             return;
                                         }
-                                        const shareAction = shareMenuAction(actionId);
-                                        if (shareAction) {
+                                        if (actionId === SHARE_MENU_ID) {
                                             const target = tabShareTarget(tab);
                                             if (target !== undefined && props.shares)
-                                                appShareAct(props.shares, target, shareAction);
+                                                props.shares.shareOpen(target);
                                             return;
                                         }
                                         if (actionId === MENU_AGENT_LINK_COPY) {
@@ -19090,20 +19037,16 @@ function HappyAgentConversationSurface(props: {
                     : {})}
                 {...(conversation.messageLinks && shares
                     ? {
-                          onMessageShare: (entry: ConversationMessageEntry, action: ShareAction) =>
-                              appShareAct(
-                                  shares,
-                                  {
-                                      kind: "message",
-                                      title: messageShareTitle(entry.message.text),
-                                      url: happyMessageLinkFormat({
-                                          kind: "agent",
-                                          agentId: conversation.conversationId,
-                                          messageId: entry.messageId ?? entry.message.id,
-                                      }),
-                                  },
-                                  action,
-                              ),
+                          onMessageShare: (entry: ConversationMessageEntry) =>
+                              shares.shareOpen({
+                                  kind: "message",
+                                  title: messageShareTitle(entry.message.text),
+                                  url: happyMessageLinkFormat({
+                                      kind: "agent",
+                                      agentId: conversation.conversationId,
+                                      messageId: entry.messageId ?? entry.message.id,
+                                  }),
+                              }),
                       }
                     : {})}
                 onScrollPositionChange={(position) => {

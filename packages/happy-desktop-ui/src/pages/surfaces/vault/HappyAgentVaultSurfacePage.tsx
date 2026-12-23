@@ -26,7 +26,7 @@ import { fileMenuItems, fileMenuTextual } from "../../../FileMenu";
 import type { HtmlPreviewRenderer } from "../../../htmlPreview";
 import { Icon } from "../../../Icon";
 import { ShareOpenContext } from "../../../ShareOpenContext";
-import { shareMenuAction, shareMenuItem } from "../../../shareMenu";
+import { SHARE_MENU_ID, shareMenuItem } from "../../../shareMenu";
 import type { LocalTimeZone } from "../../../localTime";
 import type { MenuItem } from "../../../Menu";
 import {
@@ -280,9 +280,8 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
         const entry = menu?.entry;
         setMenu(undefined);
         if (!entry) return;
-        const action = shareMenuAction(id);
-        if (action) {
-            shareOpen?.(vaultItemShareTarget(vault, entry), action);
+        if (id === SHARE_MENU_ID) {
+            shareOpen?.(vaultItemShareTarget(vault, entry));
             return;
         }
         switch (id) {

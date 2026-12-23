@@ -66,9 +66,7 @@ import {
     type SidebarSection,
     type TabItem,
     PersonOpenContext,
-    shareMenuAction,
     shareMenuItem,
-    type ShareAction,
 } from "happy-desktop-ui";
 
 const MESSAGING_ROW_PREFIX = "messaging:";
@@ -329,17 +327,15 @@ export function messagingMenuSelect(
         change: "change" | "remove",
         at: { readonly x: number; readonly y: number },
     ) => void,
-    /** Copies the channel's link or opens Send to… for it; absent where it cannot be shared. */
-    onShare?: (channelId: HappyMessagingChannelId, action: ShareAction) => void,
+    /** Opens the Share dialog for the channel; absent where it cannot be shared. */
+    onShare?: (channelId: HappyMessagingChannelId) => void,
     /** Where the menu stood, in window coordinates, for the picker it opens. */
     at: { readonly x: number; readonly y: number } = { x: 0, y: 0 },
 ): void {
-    const share = shareMenuAction(action);
-    if (share !== undefined) {
-        onShare?.(channelId, share);
-        return;
-    }
     switch (action) {
+        case MESSAGING_MENU_SHARE:
+            onShare?.(channelId);
+            break;
         case MESSAGING_MENU_ICON_CHANGE:
             onIcon?.(channelId, "change", at);
             break;
@@ -620,7 +616,7 @@ export function HappyMessagingView(props: {
     /** Puts a link to one of the channel's messages on the clipboard; absent, none is offered. */
     onMessageLinkCopy?: (messageId: string) => void;
     /** Opens the Share sheet for one message, given its id and its words. */
-    onMessageShare?: (messageId: string, text: string, action: ShareAction) => void;
+    onMessageShare?: (messageId: string, text: string) => void;
     /** The server takes reactions; a member of the channel may react. */
     reactions?: boolean;
     /** The server takes answers to messages; a member of the channel may answer. */
