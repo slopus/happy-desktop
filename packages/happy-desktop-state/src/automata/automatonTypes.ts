@@ -215,6 +215,8 @@ export interface HappyAgentAutomataStore {
      * open with the server's words in `settings.error`.
      */
     settingsSubmit(): void;
+    /** Renames an automaton, as the icon picker's name field does; refusals show as the list's error. */
+    automatonRename(automatonId: HappyAgentAutomatonId, name: string): void;
     /**
      * Stops everything the automaton's tree is running: its root agent and
      * every subtask and helper under it. Shown at once in `stopping`; a

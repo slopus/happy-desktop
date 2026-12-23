@@ -43,6 +43,8 @@ export type HappyAgentEntityAvatarTarget =
           readonly kind: "artifact";
           readonly artifactId: HappyAgentArtifactId;
           readonly name: string;
+          /** Whether the reader may rename it, which the picker's name field does. */
+          readonly renameable?: boolean;
       }
     // Under `capabilities.entityAvatarsEverywhere`, every other entity with a picture,
     // with what it wore when the picker opened, which the picker's preview draws.
@@ -203,6 +205,8 @@ export interface HappyAgentEntityAvatarsStore {
      * icon in the picker too (`capabilities.entityAvatarsEverywhere`).
      */
     everywhereOffered(): boolean;
+    /** Renames an artifact at its current version, as the picker's name field does. */
+    artifactRename(artifactId: HappyAgentArtifactId, name: string): void;
     pickerOpen(
         target: HappyAgentEntityIconPickerTarget,
         at: { readonly x: number; readonly y: number },
@@ -253,7 +257,7 @@ export interface HappyAgentEntityAvatarsDeps {
     readonly everywhereOffered: () => boolean;
     readonly client: Pick<
         HappyAgentClient,
-        "getArtifact" | "setArtifactImage" | "removeArtifactImage"
+        "getArtifact" | "setArtifactImage" | "removeArtifactImage" | "updateArtifact"
     >;
     readonly connectActions: Pick<
         HappyAgentConnection,
@@ -778,6 +782,34 @@ export function happyAgentEntityAvatarsStoreCreate(
         avatarRemove: (target) => change(target, () => Promise.resolve(null)),
         spaceRenameOffered: () => deps.picturesOffered(),
         everywhereOffered: () => deps.everywhereOffered(),
+        artifactRename(artifactId, name) {
+            const title = name.trim();
+            if (disposed || title === "") return;
+            const mutationId = globalThis.crypto.randomUUID();
+            const attempt = async (): Promise<void> => {
+                const { artifact } = await deps.client.getArtifact(artifactId);
+                if (artifact.title === title) return;
+                await deps.client.updateArtifact(
+                    artifactId,
+                    { title, mutationId },
+                    { ifMatch: artifact.version },
+                );
+            };
+            void attempt()
+                .catch((error: unknown) => {
+                    if (!(error instanceof HappyAgentApiError) || error.status !== 409) throw error;
+                    return attempt();
+                })
+                .catch((error: unknown) => {
+                    if (disposed) return;
+                    publish(
+                        snapshotWith(
+                            { name: title, error: happyAgentUserError(error) },
+                            snapshot.picker,
+                        ),
+                    );
+                });
+        },
         pickerOpen(target, at, current) {
             if (disposed) return;
             const tabs = tabsOf(target);

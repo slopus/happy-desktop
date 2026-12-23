@@ -509,23 +509,26 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                     </Box>
                     {props.manage ? (
                         <>
-                            <Box className="happy-agent-repositories__inline">
-                                <TextField
-                                    disabled={props.saving}
-                                    fullWidth
-                                    label={t().common.word.name}
-                                    onSubmit={() => props.onNameSave(name)}
-                                    onValueChange={setName}
-                                    value={name}
-                                />
-                                <Button
-                                    disabled={props.saving || name.trim() === props.name}
-                                    onClick={() => props.onNameSave(name)}
-                                    variant="secondary"
-                                >
-                                    {t().common.action.rename}
-                                </Button>
-                            </Box>
+                            {/* Where the picker edits its icon, it renames it too. */}
+                            {props.icon ? null : (
+                                <Box className="happy-agent-repositories__inline">
+                                    <TextField
+                                        disabled={props.saving}
+                                        fullWidth
+                                        label={t().common.word.name}
+                                        onSubmit={() => props.onNameSave(name)}
+                                        onValueChange={setName}
+                                        value={name}
+                                    />
+                                    <Button
+                                        disabled={props.saving || name.trim() === props.name}
+                                        onClick={() => props.onNameSave(name)}
+                                        variant="secondary"
+                                    >
+                                        {t().common.action.rename}
+                                    </Button>
+                                </Box>
+                            )}
                             <Select
                                 disabled={props.saving || props.branches.length === 0}
                                 fullWidth

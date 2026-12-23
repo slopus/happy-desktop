@@ -79,13 +79,15 @@ export function iconPickerChosenFace(
 
 /**
  * The icon picker and its crop, as Settings draws them for a repository or the
- * server itself (`capabilities.entityAvatarsEverywhere`). Their names are
- * changed on their own pages, so the picker shows the name and changes the icon.
+ * server itself (`capabilities.entityAvatarsEverywhere`). Its name field is the
+ * one place their names change, where `onRename` is given; else it is read-only.
  */
 export function AppEntityIconPicker(props: {
     readonly store: HappyAgentEntityAvatarsStore;
     /** The crop every picked picture goes through, drawn over the window. */
     readonly pictureCrop?: HappyAgentPictureCropStore;
+    /** Renames the target the picker is open for; absent where the reader may not. */
+    readonly onRename?: (name: string) => void;
 }) {
     const store = props.store;
     const pictureCrop = props.pictureCrop;
@@ -117,6 +119,7 @@ export function AppEntityIconPicker(props: {
                         store.pickerClose();
                     }}
                     onTabChoose={store.pickerTabChoose}
+                    {...(props.onRename ? { onTitleCommit: props.onRename } : {})}
                     onUpload={() => {
                         store.pickerClose();
                         filePick(PICTURE_PICKER_ACCEPT, (file) =>

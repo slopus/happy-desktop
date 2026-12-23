@@ -88,6 +88,8 @@ export interface HappyAgentOnboardingSettingsStore {
     gateRequirementUpdate(gateId: string, requirement: HappyAgentOnboardingRequirement): void;
     /** Sets the task auto-archive delay, in whole minutes, where the reader may. */
     taskAutoArchiveMinutesUpdate(minutes: number): void;
+    /** Renames the server (`config.node.name`), as the icon picker's name field does. */
+    serverNameSave(name: string): void;
     [Symbol.dispose](): void;
 }
 
@@ -268,6 +270,12 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
     };
 
     return {
+        serverNameSave(name) {
+            const trimmed = name.trim();
+            const server = store.getState().server;
+            if (disposed || trimmed === "" || trimmed === server?.name) return;
+            send({ node: { name: trimmed } }, () => undefined);
+        },
         get: () => store.getState(),
         subscribe(listener) {
             listeners.add(listener);
@@ -332,5 +340,6 @@ export const happyAgentOnboardingSettingsStoreNoop: HappyAgentOnboardingSettings
     subscribe: () => () => undefined,
     gateRequirementUpdate: () => undefined,
     taskAutoArchiveMinutesUpdate: () => undefined,
+    serverNameSave: () => undefined,
     [Symbol.dispose]: () => undefined,
 };

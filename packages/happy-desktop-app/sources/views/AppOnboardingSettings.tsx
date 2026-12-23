@@ -90,6 +90,9 @@ export function AppOnboardingSettings(props: {
                 <AppEntityIconPicker
                     store={icons}
                     {...(props.pictureCrop ? { pictureCrop: props.pictureCrop } : {})}
+                    {...(server?.editable
+                        ? { onRename: (name: string) => store.serverNameSave(name) }
+                        : {})}
                 />
             ) : null}
         </>

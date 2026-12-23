@@ -2543,17 +2543,19 @@ export function rowMenuItems(
     // discarded rather than left, which archives it.
     if (task?.draft === true)
         return [
-            ...(taskRenamable
-                ? ([
-                      {
-                          kind: "item",
-                          id: ROW_MENU_RENAME,
-                          label: t().app.menu.renameTask,
-                          icon: "edit",
-                      },
-                      { kind: "separator" },
-                  ] as const)
-                : []),
+            ...(iconsOffered
+                ? ([editMenuItem(task.canEdit === false), { kind: "separator" }] as const)
+                : taskRenamable
+                  ? ([
+                        {
+                            kind: "item",
+                            id: ROW_MENU_RENAME,
+                            label: t().app.menu.renameTask,
+                            icon: "edit",
+                        },
+                        { kind: "separator" },
+                    ] as const)
+                  : []),
             {
                 kind: "item",
                 id: ROW_MENU_ARCHIVE,
@@ -6211,16 +6213,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : undefined,
                 };
             }
-            // Under `capabilities.entityAvatarsEverywhere`: their names stay
-            // where they are changed today, and the picker changes the icon.
-            // An automaton's name stays where it is changed today.
-            case "automaton":
+            // Under `capabilities.entityAvatarsEverywhere`, where the picker is
+            // the one place their names change too.
+            case "automaton": {
+                const automaton = automata.automata.find(
+                    (entry) => entry.id === target.automatonId,
+                );
                 return {
                     key: `automaton:${target.automatonId}`,
-                    title: target.name,
+                    title: automaton?.name ?? target.name,
                     face: iconPickerChosenFace(iconPicker) ?? appEntityIconWornFace(target),
-                    rename: undefined,
+                    rename:
+                        automataStore && automaton && automaton.canRename !== false
+                            ? (name) => automataStore.automatonRename(automaton.id, name)
+                            : undefined,
                 };
+            }
             case "artifact":
                 return {
                     key: `artifact:${target.artifactId}`,
@@ -6229,7 +6237,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         initials: ownerInitials(target.name),
                         placeholderSeed: target.artifactId,
                     },
-                    rename: undefined,
+                    rename:
+                        entityAvatars && target.renameable !== false
+                            ? (name) => entityAvatars.artifactRename(target.artifactId, name)
+                            : undefined,
                 };
             default:
                 return undefined;
@@ -8545,6 +8556,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <HappyAgentAutomatonSurface
                     key={props.automatonId}
                     automata={serverAutomata}
+                    nameInPicker={session.entityAvatars?.()?.everywhereOffered() === true}
                     team={session.team?.()}
                     viewers={session.viewers}
                     shares={session.shares?.()}
@@ -9353,6 +9365,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 props.onChatSelect(active.id, task.workspaceId, task.conversation.id);
             }}
             pictureCrop={active.session.pictureCrop?.()}
+            nameInPicker={active.session.entityAvatars?.() !== undefined}
             workspace={active.session.workspace}
             {...(activeAvailability?.refusal === undefined
                 ? {}
@@ -10898,6 +10911,7 @@ function artifactIconProps(
         kind: "artifact" as const,
         artifactId: artifact.id,
         name: artifact.title || t().content.untitled,
+        renameable: artifact.canEdit !== false,
     };
     return {
         icon: {
@@ -19447,6 +19461,8 @@ function HappyAgentWindowDialogs(props: {
     workspace: HappyAgentWorkspaceStore;
     /** Where a picture picked for a bot in its settings is cropped. */
     pictureCrop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined;
+    /** The icon picker renames bots, so their settings show no name field. */
+    nameInPicker?: boolean;
 }) {
     const workspace = useSyncExternalStore(
         reactFrameSubscribe(props.workspace),
@@ -19477,6 +19493,7 @@ function HappyAgentWindowDialogs(props: {
                 props.pictureCrop,
                 props.happyAgentOnline,
                 props.unavailable,
+                props.nameInPicker === true,
             )}
             {workspace.projectClone ? (
                 <HappyAgentProjectCloneDialog
@@ -19634,6 +19651,8 @@ function happyAgentBotSettingsDialog(
     crop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined,
     happyAgentOnline: () => boolean,
     unavailable?: string,
+    /** The icon picker renames bots here, so this dialog does not. */
+    nameInPicker = false,
 ): ReactNode {
     if (!settings) return null;
     const bot = bots.find((candidate) => candidate.id === settings.botId);
@@ -19653,7 +19672,9 @@ function happyAgentBotSettingsDialog(
             }}
             onClose={() => store.botSettingsCancel()}
             onInstructionsChange={(value) => store.botSettingsInstructionsUpdate(value)}
-            onNameChange={(value) => store.botSettingsNameUpdate(value)}
+            {...(nameInPicker
+                ? {}
+                : { onNameChange: (value: string) => store.botSettingsNameUpdate(value) })}
             onSubmit={() => {
                 if (happyAgentOnline()) void store.botSettingsSubmit();
             }}

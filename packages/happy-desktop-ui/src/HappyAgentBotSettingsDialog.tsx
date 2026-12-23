@@ -38,7 +38,8 @@ export type HappyAgentBotSettingsDialogProps = {
     error?: string;
     /** Why nothing can be saved right now, such as a server that is away. */
     submitDisabledReason?: string;
-    onNameChange: (name: string) => void;
+    /** Absent where the icon picker renames it instead: the name is then not edited here. */
+    onNameChange?: (name: string) => void;
     onInstructionsChange: (instructions: string) => void;
     /**
      * The reader picked a picture; it is sent at once rather than drafted.
@@ -207,14 +208,16 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                             </Button>
                         )}
                     </div>
-                    <TextField
-                        data-testid="happy-agent-bot-settings-name"
-                        disabled={submitting}
-                        fullWidth
-                        label={t().common.word.name}
-                        onValueChange={props.onNameChange}
-                        value={props.nameDraft}
-                    />
+                    {props.onNameChange ? (
+                        <TextField
+                            data-testid="happy-agent-bot-settings-name"
+                            disabled={submitting}
+                            fullWidth
+                            label={t().common.word.name}
+                            onValueChange={props.onNameChange}
+                            value={props.nameDraft}
+                        />
+                    ) : null}
                     <TextField
                         data-testid="happy-agent-bot-settings-instructions"
                         disabled={submitting}

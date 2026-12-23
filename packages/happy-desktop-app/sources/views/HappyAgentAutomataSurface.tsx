@@ -378,6 +378,8 @@ export interface HappyAgentAutomatonSurfaceProps {
     readonly activities?: HappyAgentActivities | undefined;
     /** Whether the server can take a change now. */
     readonly online: () => boolean;
+    /** The icon picker renames it, so its settings show no name field. */
+    readonly nameInPicker?: boolean;
     /** Who else views what this window views; the automaton on screen is one of those. */
     readonly viewers?: HappyAgentViewers | undefined;
     /** Sharing with people on the server, whose dialog the window draws; absent without `capabilities.shares`. */
@@ -651,7 +653,9 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             nameDraft={settings.nameDraft ?? automaton.name}
             onClose={() => list.settingsCancel()}
             onInstructionsChange={(value) => list.settingsInstructionsUpdate(value)}
-            onNameChange={(value) => list.settingsNameUpdate(value)}
+            {...(props.nameInPicker
+                ? {}
+                : { onNameChange: (value: string) => list.settingsNameUpdate(value) })}
             onSubmit={() => {
                 if (props.online()) list.settingsSubmit();
             }}

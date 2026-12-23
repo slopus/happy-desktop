@@ -238,6 +238,9 @@ export function AppRepositoryDialog(props: {
                 <AppEntityIconPicker
                     store={icons}
                     {...(props.pictureCrop ? { pictureCrop: props.pictureCrop } : {})}
+                    {...(opened && snapshot.manage
+                        ? { onRename: (name: string) => store.repositoryNameSave(name) }
+                        : {})}
                 />
             ) : null}
         </>

@@ -231,6 +231,8 @@ export interface HappyAgentArtifactViewerProps {
  * and a hint says so for a moment as it opens.
  */
 export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
+    // Where the picker edits its name and icon, the name is changed there alone.
+    const renameShown = props.icon?.onEdit ? undefined : props.rename;
     const words = t().content.artifactViewer;
     const untitled = t().content.untitled;
     const viewer = props.viewer;
@@ -449,11 +451,11 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                               onToggle: () => setHistoryShown(!historyShown),
                                           }
                                 }
-                                {...(collaborative && props.rename
+                                {...(collaborative && renameShown
                                     ? {
                                           rename: {
                                               busy: viewer.rename.phase !== "closed",
-                                              onOpen: props.rename.onOpen,
+                                              onOpen: renameShown.onOpen,
                                           },
                                       }
                                     : {})}
@@ -468,7 +470,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     mark: artifactMark,
                                     title: artifact.title || untitled,
                                     before: artifactTools,
-                                    ...(collaborative && props.rename
+                                    ...(collaborative && renameShown
                                         ? {
                                               rename: {
                                                   editing: viewer.rename.phase !== "closed",
@@ -477,9 +479,9 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                                       ? { error: viewer.rename.error.message }
                                                       : {}),
                                                   label: words.renameType({ type: artifact.type }),
-                                                  onOpen: props.rename.onOpen,
-                                                  onCancel: props.rename.onCancel,
-                                                  onSubmit: props.rename.onSubmit,
+                                                  onOpen: renameShown.onOpen,
+                                                  onCancel: renameShown.onCancel,
+                                                  onSubmit: renameShown.onSubmit,
                                               },
                                           }
                                         : {}),
@@ -522,11 +524,11 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                                               setHistoryShown(!historyShown),
                                                       }
                                             }
-                                            {...(collaborative && props.rename
+                                            {...(collaborative && renameShown
                                                 ? {
                                                       rename: {
                                                           busy: viewer.rename.phase !== "closed",
-                                                          onOpen: props.rename.onOpen,
+                                                          onOpen: renameShown.onOpen,
                                                       },
                                                   }
                                                 : {})}
@@ -637,13 +639,13 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         ) : null}
                     </div>
                     {/* A pane's header renames the artifact where its name stands. */}
-                    {viewer.rename.phase === "closed" || !props.rename || props.pane ? null : (
+                    {viewer.rename.phase === "closed" || !renameShown || props.pane ? null : (
                         <ArtifactRenameDialog
                             rename={viewer.rename}
                             title={artifact.title}
                             type={artifact.type}
-                            onCancel={props.rename.onCancel}
-                            onSubmit={props.rename.onSubmit}
+                            onCancel={renameShown.onCancel}
+                            onSubmit={renameShown.onSubmit}
                         />
                     )}
                     {viewer.deletion.phase === "idle" ? null : (
@@ -758,7 +760,7 @@ function ArtifactLinkAndMore(props: {
     const link = useArtifactLinkCopy(props.artifactId);
     const shareOpen = useContext(ShareOpenContext);
     const history = props.history;
-    const rename = props.rename;
+    const rename = props.icon?.onEdit ? undefined : props.rename;
     const onLiveOpen = props.onLiveOpen;
     const memory = props.memory;
     const icon = props.icon;
