@@ -542,6 +542,7 @@ export default translation<"ca", typeof en>()({
     },
     shares: {
         shareNamed: "Comparteix {title}",
+        forwardMessage: "Reenvia el missatge",
         shareKind: select("kind", {
             space: "Comparteix l'Espai",
             automaton: "Comparteix l'automatització",

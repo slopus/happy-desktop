@@ -16,6 +16,7 @@ import { ComposerMessageBar } from "./ComposerMessageBar";
 import { MessageForwardingContext, type MessageForwarding } from "./MessageForwarding";
 import {
     messagingConversationReferences,
+    messageForwardingFiles,
     messagingForwardedName,
 } from "./pages/messaging/messagingConversation";
 import {
@@ -584,7 +585,10 @@ export function ConversationDock(props: ConversationDockProps) {
                             forwarding?.people ?? PEOPLE_NONE,
                             forwarding?.viewerId,
                         )}
-                        source={forwarding?.sourceOf(forward.forwarding.message.channelId)}
+                        source={messageForwardingFiles(
+                            forward.forwarding.source,
+                            forwarding?.sourceOf,
+                        )}
                     />
                 ) : null}
                 <Composer

@@ -102,6 +102,8 @@ export interface HappyMessagingGenUiMedia {
     readonly digest: HappyMessagingFileDigest;
     readonly width: number;
     readonly height: number;
+    /** Where its bytes are while the message is on its way and its own chat has none. */
+    readonly url?: string;
 }
 
 /** Something an @happy agent's message shows beside its words. */
@@ -243,6 +245,16 @@ export type HappyMessagingService =
     | { readonly type: "member.left"; readonly userId: string }
     | { readonly type: "unknown"; readonly serverType: string; readonly userId: string | null };
 
+/** The agent whose words a forwarded message holds, as much as every reader of it may know. */
+export interface HappyMessagingForwardedAgent {
+    /** An @happy agent's own ID; `null` for any other, which nobody is told. */
+    readonly agentId: string | null;
+    /** The member it acts for. */
+    readonly ownerUserId: string;
+    /** A bot's or automaton's name, where everyone may know it; `null` reads as Happy. */
+    readonly name: string | null;
+}
+
 /**
  * Whose words a forwarded message holds, and when they were first written.
  * Forwarding a forwarded message keeps the first author.
@@ -250,8 +262,8 @@ export type HappyMessagingService =
 export interface HappyMessagingForwardedFrom {
     /** Who wrote it; for an agent's message, the member it acts for. */
     readonly authorUserId: string;
-    /** The @happy agent that wrote it; `null` for a person's. */
-    readonly agent: HappyMessagingAgent | null;
+    /** The agent that wrote it; `null` for a person's. */
+    readonly agent: HappyMessagingForwardedAgent | null;
     readonly createdAt: number;
     /**
      * Where it was written, only when that was a public channel: the server
@@ -265,10 +277,32 @@ export interface HappyMessagingForwardedFrom {
 
 /** A message on its way to another chat, and what its copy there will say it came from. */
 export interface HappyMessagingForwarding {
-    /** The message as it stands in `message.channelId`, whose files are read there. */
-    readonly message: HappyMessagingMessage;
+    readonly source: HappyMessagingForwardingSource;
+    /** What its copy will hold. */
+    readonly message: HappyMessagingForwardedMessage;
     readonly from: HappyMessagingForwardedFrom;
 }
+
+/** What a forward carries of a message. */
+export type HappyMessagingForwardedMessage = Pick<
+    HappyMessagingMessage,
+    "text" | "attachments" | "embeds"
+>;
+
+/** The message being forwarded, as it stands where it was written, and where its files are read. */
+export type HappyMessagingForwardingSource =
+    | {
+          readonly kind: "channel";
+          readonly channelId: HappyMessagingChannelId;
+          readonly messageId: HappyMessagingMessageId;
+      }
+    /** A message in an agent's conversation, each file's bytes at an address of its own. */
+    | {
+          readonly kind: "agent";
+          readonly agentId: string;
+          readonly messageId: string;
+          readonly files: ReadonlyMap<HappyMessagingFileDigest, string>;
+      };
 
 export interface HappyMessagingMessage {
     readonly id: HappyMessagingMessageId;

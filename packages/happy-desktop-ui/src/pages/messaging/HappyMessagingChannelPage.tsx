@@ -46,6 +46,7 @@ import {
     messagingCallEntries,
     messagingConversationEntries,
     messagingConversationReferences,
+    messageForwardingFiles,
     messagingForwardedName,
 } from "./messagingConversation";
 import { formatDate, t } from "happy-desktop-i18n";
@@ -427,7 +428,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                 closeLabel: barWords.cancelForward,
                 onClose: props.onMessageForwardCancel,
                 references,
-                source: sourceOf?.(forwarding.message.channelId),
+                source: messageForwardingFiles(forwarding.source, sourceOf),
             }
           : undefined;
     const aboveComposer =
@@ -721,9 +722,11 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     composerFocusKey={
                                         editing !== undefined
                                             ? `edit:${editing.messageId}`
-                                            : carried !== undefined
-                                              ? `${carried.kind}:${carried.message.id}`
-                                              : snapshot.channelId
+                                            : replyingTo !== undefined
+                                              ? `reply:${replyingTo.id}`
+                                              : forwarding !== undefined
+                                                ? `forward:${forwarding.source.messageId}`
+                                                : snapshot.channelId
                                     }
                                     composerFocusOnType={props.focusOnType}
                                     composerPlaceholder={

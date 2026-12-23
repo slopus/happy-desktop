@@ -992,6 +992,9 @@ export default translation<"pt", typeof en>()({
         replyDeleted: "A mensagem que você está respondendo foi excluída.",
         forwardFailed: "Não foi possível encaminhar a mensagem: {reason}",
         forwardDeleted: "A mensagem foi excluída.",
+        forwardUnfinished:
+            "A mensagem ainda está sendo escrita. Tente de novo quando ela estiver pronta.",
+        forwardRefused: "Esta mensagem não pode ser encaminhada.",
         messageUnavailable:
             "Esta mensagem não está disponível. Ela pode ter sido excluída, ou você pode não ter acesso a ela.",
         browser: "Navegador",

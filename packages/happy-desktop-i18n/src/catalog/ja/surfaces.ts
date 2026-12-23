@@ -187,7 +187,6 @@ export default translation<"ja", typeof en>()({
             join: "参加",
         },
         forward: {
-            title: "転送先…",
             pinned: "ピン留め",
             recent: "最近",
             people: "メンバー",

@@ -99,6 +99,8 @@ const base: HappyAgentShareDialogProps = {
     onClose: noop,
 };
 
+const { onCopy: _copy, ...withoutLink } = base;
+
 function DialogWindow(props: { children: ReactNode }) {
     // Fixed overlays belong to this specimen's window, not the workbench.
     return (
@@ -113,7 +115,7 @@ export function HappyAgentShareDialogPage() {
             number={componentNumber}
             title="Share dialog"
             width={1368}
-            summary="The one Share dialog: Copy link, then one chat to send it to. The chat opens with the link at the end of its draft, for the reader to send."
+            summary="The one Share dialog: Copy link, then one chat to send it to. The chat opens with the link at the end of its draft, for the reader to send. Forward opens the same dialog; the chat then holds the message itself."
         >
             <FullScreenSpecimen
                 detail="Pinned and recent chats: channels, people, tasks and bots."
@@ -141,6 +143,28 @@ export function HappyAgentShareDialogPage() {
                         sections={found}
                         title="Ship notes are in the doc"
                     />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The chosen chat opens with the message attached over its composer."
+                label="Forward message"
+                number="03"
+                screen="share-forward"
+                window={windowSize}
+            >
+                <DialogWindow>
+                    <HappyAgentShareDialog {...base} forward />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A message whose chat has no message links offers no Copy link."
+                label="Forward message, without a link"
+                number="04"
+                screen="share-forward-no-link"
+                window={windowSize}
+            >
+                <DialogWindow>
+                    <HappyAgentShareDialog {...withoutLink} forward />
                 </DialogWindow>
             </FullScreenSpecimen>
         </ComponentPage>

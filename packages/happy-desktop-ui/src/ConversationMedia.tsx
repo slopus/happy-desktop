@@ -27,7 +27,12 @@ import {
     mediaVideoFramesVersion,
 } from "./mediaVideoFrames";
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
-import { ConversationFileActionsContext, conversationMediaMenu, useFileMenu } from "./FileMenu";
+import {
+    ConversationFileActionsContext,
+    ConversationMediaForwardContext,
+    conversationMediaMenu,
+    useFileMenu,
+} from "./FileMenu";
 import { Icon } from "./Icon";
 import { modelFormatOf } from "./modelViewer/modelFormat";
 import { ResultCard } from "./ResultCard";
@@ -290,8 +295,12 @@ export function ConversationMedia(props: ConversationMediaProps) {
     // its own right-click, with the bytes the server keeps rather than a still.
     const fileActions = useContext(ConversationFileActionsContext);
     const fileMenu = useFileMenu();
-    const menuOf = (index: number) =>
-        fileMenu.onContextMenu(conversationMediaMenu(fileActions, items[index]!));
+    const forwardOf = useContext(ConversationMediaForwardContext);
+    const menuOf = (index: number) => {
+        const actions = conversationMediaMenu(fileActions, items[index]!);
+        const forward = forwardOf?.(index);
+        return fileMenu.onContextMenu(forward === undefined ? actions : { ...actions, forward });
+    };
     const className = ["happy-conversation-media", props.className].filter(Boolean).join(" ");
     const image = (tile: {
         index: number;

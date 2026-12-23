@@ -513,6 +513,7 @@ export default translation<"de", typeof en>()({
     },
     shares: {
         shareNamed: "{title} teilen",
+        forwardMessage: "Nachricht weiterleiten",
         shareKind: select("kind", { space: "Space teilen", automaton: "Automat teilen" }),
         shared: "Geteilt",
         nobodyNew: select("kind", {

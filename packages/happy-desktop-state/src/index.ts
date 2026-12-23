@@ -75,6 +75,7 @@ export * from "./happyAgent/happyAgentDeviceBridgesStore.js";
 export * from "./happyAgent/happyAgentDeviceBridgeSupportStore.js";
 export * from "./happyAgent/happyAgentConversationAuthors.js";
 export * from "./happyAgent/happyAgentConversationProject.js";
+export { happyAgentMessageForwarding } from "./happyAgent/happyAgentMessageForwarding.js";
 export * from "./happyAgent/happyAgentStreamingMarkdown.js";
 export * from "./happyAgent/happyAgentGroupAccess.js";
 export * from "./happyAgent/happyAgentHost.js";
@@ -402,13 +403,17 @@ export {
 } from "./calls/callsHistoryStore.js";
 export { HAPPY_CALLS_FEATURE_FLAG } from "./calls/callsRead.js";
 export * from "./messaging/messagingTypes.js";
+export {
+    happyMessagingEmbedEntries,
+    happyMessagingForwardingOf,
+} from "./messaging/messagingForward.js";
 export { HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT } from "./messaging/messagingText.js";
 export {
     happyMessagingChatsOrder,
     happyMessagingStoreNoop,
     type HappyMessagingChatsOrdered,
     type HappyMessagingDialog,
-    type HappyMessagingForwardDestination,
+    type HappyMessagingChatDestination,
     type HappyMessagingSidebarChats,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,

@@ -189,7 +189,6 @@ export default translation<"ko", typeof en>()({
             join: "참여",
         },
         forward: {
-            title: "전달할 채팅…",
             pinned: "고정됨",
             recent: "최근",
             people: "사람",

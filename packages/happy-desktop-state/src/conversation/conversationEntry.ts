@@ -543,6 +543,8 @@ export type ConversationActivityPresentation =
           readonly type: "gen_ui";
           readonly document: ConversationGenUiDocument;
           readonly images?: readonly ConversationGenUiImage[];
+          /** It came with a message forwarded here: it shows, and nothing in it acts. */
+          readonly displayOnly?: true;
           readonly card?: ConversationGenUiCard;
           /** Set when the card is a form, with the state its call carries. */
           readonly form?: ConversationGenUiForm;
@@ -890,6 +892,14 @@ export interface ConversationActivityEntry {
     readonly shownAlone?: true;
     /** It belongs to the reader's own message, and stands on their side under it. */
     readonly own?: true;
+    /** It is what the message forwarded above it shows: a person's, never the agent's work. */
+    readonly forwardedIn?: true;
+    /**
+     * The durable message this row shows a part of, such as a picture or a
+     * card, which its menu passes on whole. Absent on a row that is only a
+     * step of the work.
+     */
+    readonly messageId?: string;
 }
 
 /**
@@ -1456,7 +1466,8 @@ export function entryKey(entry: ConversationEntry): string {
 export function entryAgentOwned(entry: ConversationEntry): boolean {
     return (
         (entry.kind === "message" && entry.message.sender?.kind === "agent") ||
-        entry.kind === "agentActivity" ||
+        // What a forwarded message shows is its sender's.
+        (entry.kind === "agentActivity" && entry.forwardedIn !== true) ||
         entry.kind === "delegation" ||
         (entry.kind === "request" && entry.request.kind === "userInput") ||
         (entry.kind === "notice" && entry.variant === "notice")

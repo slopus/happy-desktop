@@ -503,6 +503,7 @@ export default translation<"ja", typeof en>()({
     },
     shares: {
         shareNamed: "{title}を共有",
+        forwardMessage: "メッセージを転送",
         shareKind: select("kind", { space: "スペースを共有", automaton: "オートマトンを共有" }),
         shared: "共有済み",
         nobodyNew: select("kind", {

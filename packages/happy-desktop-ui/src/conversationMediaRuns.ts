@@ -38,6 +38,8 @@ export type ConversationMediaRunMember = {
     /** The picture's position in its own call's items. */
     readonly index: number;
     readonly item: ConversationMediaItem;
+    /** The message the call is part of, where the transcript says. */
+    readonly messageId?: string;
 };
 
 export type ConversationMediaRun =
@@ -102,7 +104,14 @@ export function conversationMediaRuns(
                 if (tool.presentation?.type !== "media") continue;
                 const placed = hidden?.get(call.id);
                 tool.presentation.items.forEach((item, index) => {
-                    if (!placed?.has(index)) members.push({ entryId: call.id, tool, index, item });
+                    if (!placed?.has(index))
+                        members.push({
+                            entryId: call.id,
+                            tool,
+                            index,
+                            item,
+                            ...(call.messageId === undefined ? {} : { messageId: call.messageId }),
+                        });
                 });
             }
             for (const call of calls.slice(0, -1)) runs.set(entryKey(call), DEFERRED);

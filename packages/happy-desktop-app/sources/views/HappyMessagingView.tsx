@@ -374,8 +374,7 @@ export function HappyMessagingDialogs(props: {
 }) {
     const { dialog, people, viewerId } = props.snapshot;
     const { store } = props;
-    // Forwarding has its own surface, which needs the sidebar around it.
-    if (!dialog || dialog.kind === "forward") return null;
+    if (!dialog) return null;
     const error = dialog.error ? { error: dialog.error.message } : {};
     const candidates = [...people.values()].filter((person) => person.id !== viewerId);
     switch (dialog.kind) {

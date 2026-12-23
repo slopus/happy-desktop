@@ -183,7 +183,6 @@ export default translation<"zh-Hans", typeof en>()({
             join: "加入",
         },
         forward: {
-            title: "转发到…",
             pinned: "已置顶",
             recent: "最近",
             people: "成员",

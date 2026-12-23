@@ -504,6 +504,7 @@ export default source({
     },
     shares: {
         shareNamed: "Share {title}",
+        forwardMessage: "Forward message",
         shareKind: select("kind", { space: "Share Space", automaton: "Share automaton" }),
         shared: "Shared",
         nobodyNew: select("kind", {

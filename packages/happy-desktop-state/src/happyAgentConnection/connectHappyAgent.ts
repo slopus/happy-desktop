@@ -94,6 +94,10 @@ import {
 import { endpointUrl } from "happy-desktop-client";
 import { messageForwardedSend, type MessageForwardedSend } from "./messageForwarded.js";
 import {
+    happyMessagingForwardRefusal,
+    happyMessagingForwardRequest,
+} from "../messaging/messagingForward.js";
+import {
     happyCloudRequestCreate,
     HappyCloudRequestRefusal,
 } from "../happyAgent/happyAgentProviderCredentials.js";
@@ -6279,16 +6283,22 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 const code = stickerRefusalOf(error);
                 if (code !== undefined)
                     return new MessageRefusedError(t().desktop.cloudMessages.messageRefused, code);
-                // What it forwards was deleted meanwhile: no retry can send it, so
-                // its own words go back to the composer that waits for them. After a
+                // What it forwards was deleted meanwhile, or can't be forwarded: no
+                // retry can send it, so its own words go back to the composer that waits for them. After a
                 // restart none does, and it stays a failed message, words and all.
-                return item.request.forward !== undefined &&
-                    cloudAcceptances.has(item.id) &&
-                    error instanceof HappyAgentApiError &&
-                    error.status === 409 &&
-                    error.code === "deleted"
-                    ? new MessageForwardGoneError(t().desktop.messaging.forwardDeleted)
-                    : undefined;
+                if (
+                    item.request.forward === undefined ||
+                    !cloudAcceptances.has(item.id) ||
+                    !(error instanceof HappyAgentApiError)
+                )
+                    return undefined;
+                const refusal = happyMessagingForwardRefusal(error.status, error.code ?? undefined);
+                return (
+                    refusal &&
+                    new (refusal.final ? MessageForwardGoneError : MessageRefusedError)(
+                        refusal.message,
+                    )
+                );
             },
         });
         cloudDrafts = journal?.drafts;
@@ -7179,10 +7189,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                           ...(input.forwarding === undefined
                               ? {}
                               : {
-                                    forward: {
-                                        channelId: input.forwarding.message.channelId,
-                                        messageId: input.forwarding.message.id,
-                                    },
+                                    forward: happyMessagingForwardRequest(input.forwarding.source),
                                 }),
                           ...(richContent.length === 0 && files.length === 0
                               ? {}

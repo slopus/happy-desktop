@@ -993,6 +993,8 @@ export default translation<"pl", typeof en>()({
         replyDeleted: "Wiadomość, na którą odpowiadasz, została usunięta.",
         forwardFailed: "Nie udało się przekazać wiadomości: {reason}",
         forwardDeleted: "Wiadomość została usunięta.",
+        forwardUnfinished: "Wiadomość jest jeszcze pisana. Spróbuj ponownie, gdy będzie gotowa.",
+        forwardRefused: "Tej wiadomości nie można przekazać.",
         messageUnavailable:
             "Ta wiadomość jest niedostępna. Mogła zostać usunięta lub nie masz do niej dostępu.",
         browser: "Przeglądarka",

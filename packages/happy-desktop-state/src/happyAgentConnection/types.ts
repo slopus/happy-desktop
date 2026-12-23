@@ -6,6 +6,7 @@ import type {
     CloudDelivery,
 } from "./cloudOutbox.js";
 import type {
+    HappyMessagingEmbed,
     HappyMessagingForwardedFrom,
     HappyMessagingForwarding,
 } from "../messaging/messagingTypes.js";
@@ -147,10 +148,14 @@ export type ToolPresentation =
               thumbhash?: string;
               /** The item's bytes on this connection's authenticated origin. */
               url: string;
+              /** Its bytes' digest, where the server says it. */
+              id?: string;
               /** Set when the agent sent the picture as a sticker. */
               sticker?: ConversationSticker;
           }[];
           layout?: ConversationMediaLayout;
+          /** The agent only looked at them; they are no part of what it said. */
+          read?: true;
       }
     | {
           kind: "artifact";
@@ -231,7 +236,7 @@ export interface UserMessageElement extends BaseChatElement {
     kind: "user_message";
     messageId: string;
     /**
-     * The channel's message its sender forwarded with it. `text`, `attachments`
+     * The message its sender forwarded with it. `text`, `attachments`
      * and `files` are then only what the sender added, often nothing.
      */
     forwarded?: {
@@ -239,6 +244,8 @@ export interface UserMessageElement extends BaseChatElement {
         readonly text: string;
         readonly attachments: readonly UserMessageImage[];
         readonly files: readonly UserMessageFile[];
+        /** What it shows besides: cards, artifacts, and Spaces. */
+        readonly embeds: readonly HappyMessagingEmbed[];
     };
     /** Whether the daemon has acknowledged this exact message ID. */
     authority: "local" | "server";
@@ -443,6 +450,8 @@ export type ToolCallStatus = "pending" | "running" | "succeeded" | "failed" | "i
 
 export interface ToolCallElement extends BaseChatElement {
     kind: "tool_call";
+    /** The durable message the call is part of; absent for one no message holds yet. */
+    messageId?: string;
     toolCallId: string;
     name: string;
     arguments: unknown;
@@ -1184,8 +1193,9 @@ export interface HappyAgentGroupsConnection {
 export interface SendMessageInput {
     readonly uploads?: readonly HappyCloudAttachmentFile[];
     /**
-     * A channel's message to forward with it, whose comment `text` is, or empty.
-     * Only a server that says `capabilities.agentForwards` takes it.
+     * A message to forward with it, whose comment `text` is, or empty.
+     * Only a server that says `capabilities.agentForwards` takes a channel's,
+     * and one that says `capabilities.agentMessageForwards` an agent conversation's.
      */
     readonly forwarding?: HappyMessagingForwarding;
     /** A sticker, sent by its id alone; `text` and `content` are then left out. */

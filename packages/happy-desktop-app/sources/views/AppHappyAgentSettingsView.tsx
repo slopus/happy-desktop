@@ -195,7 +195,8 @@ import {
     type HappyAgentSessionId,
     type HappyAgentSharesStore,
     type HappyMessagingChannelId,
-    type HappyMessagingForwardDestination,
+    type HappyAgentShareGives,
+    type HappyMessagingChatDestination,
 } from "happy-desktop-state";
 import { composerTypingFocusAtEnd } from "happy-desktop-ui";
 import { AppOnboardingSettings } from "./AppOnboardingSettings";
@@ -2715,8 +2716,8 @@ type SettingsSession = NonNullable<NonNullable<AppHappyAgentEntry["session"]>>;
 
 /**
  * Settings stand outside the workspace, so they draw the Share sheet
- * themselves: a chosen chat is given the link at the end of its draft and
- * opened, with the caret after it.
+ * themselves: a chosen chat is given the link at the end of its draft, or the
+ * message being forwarded, and opened, with the caret there.
  */
 function SettingsShareSurface(props: {
     readonly host: AppHappyAgentEntry;
@@ -2734,7 +2735,21 @@ function SettingsShareSurface(props: {
         automataStore?.get ?? automataNone,
         automataStore?.get ?? automataNone,
     );
-    const send = (chat: HappyMessagingForwardDestination, text: string) => {
+    const send = (chat: HappyMessagingChatDestination, gives: HappyAgentShareGives) => {
+        if (gives.kind === "forward") {
+            if (chat.kind === "channel") {
+                session.messagingChannel?.(chat.channelId)?.messageForwardStart(gives.forwarding);
+                props.onChannelOpen?.(chat.channelId);
+            } else {
+                session.workspace.conversationForwardStart(
+                    chat.agentId as HappyAgentSessionId,
+                    gives.forwarding,
+                );
+                props.onAgentOpen?.(chat.agentId);
+            }
+            return;
+        }
+        const { text } = gives;
         if (chat.kind === "channel") {
             const channel = session.messagingChannel?.(chat.channelId);
             if (channel) {

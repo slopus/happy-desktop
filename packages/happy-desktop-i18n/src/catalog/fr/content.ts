@@ -548,6 +548,7 @@ export default translation<"fr", typeof en>()({
     },
     shares: {
         shareNamed: "Partager {title}",
+        forwardMessage: "Transférer le message",
         shareKind: select("kind", { space: "Partager l’Espace", automaton: "Partager l’automate" }),
         shared: "Partagé",
         nobodyNew: select("kind", {

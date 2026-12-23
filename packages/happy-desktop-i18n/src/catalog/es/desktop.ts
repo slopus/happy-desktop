@@ -1003,6 +1003,9 @@ export default translation<"es", typeof en>()({
         replyDeleted: "El mensaje al que respondes se eliminó.",
         forwardFailed: "No se pudo reenviar el mensaje: {reason}",
         forwardDeleted: "El mensaje se eliminó.",
+        forwardUnfinished:
+            "El mensaje aún se está escribiendo. Inténtalo de nuevo cuando esté terminado.",
+        forwardRefused: "Este mensaje no se puede reenviar.",
         messageUnavailable:
             "Este mensaje no está disponible. Puede que se haya eliminado o que no tengas acceso a él.",
         browser: "Navegador",

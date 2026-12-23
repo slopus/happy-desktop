@@ -19,6 +19,36 @@ export interface FileMenuActions {
     readonly save?: () => Promise<void>;
     /** Shares the message the file is in, as its Share menu's row says. */
     readonly share?: () => Promise<void>;
+    /** Forwards the message the file is in, as that message's own menu does. */
+    readonly forward?: MessageForwardAction;
+}
+
+/** Forwarding one message, from its own menu or a file's in it. */
+export interface MessageForwardAction {
+    /** Whether it can be forwarded right now, asked as a menu opens: one still being written can't. */
+    readonly offered: () => boolean;
+    readonly run: () => void;
+}
+
+/**
+ * Which message each file of a media block is in, by the file's place in the
+ * block: a grid may hold the pictures of several. Absent where none can be
+ * forwarded.
+ */
+export const ConversationMediaForwardContext = createContext<
+    ((index: number) => MessageForwardAction | undefined) | undefined
+>(undefined);
+
+const FORWARD_MENU_ID = "forward";
+
+/** Forward as one row of a message's or a file's menu. */
+export function forwardMenuItem() {
+    return {
+        kind: "item",
+        id: FORWARD_MENU_ID,
+        icon: "forward",
+        label: t().conversation.entryView.forward,
+    } as const satisfies MenuItem;
 }
 
 type LinkedAttachment = Extract<ConversationAttachment, { kind: "linked" }>;
@@ -158,9 +188,18 @@ export function fileMenuItems(
     }));
 }
 
-/** A file's menu rows, with Share last where the file's message can be shared. */
+/** A file's menu rows, with Forward and Share last where the file's message can be. */
 function fileMenuRows(actions: FileMenuActions): MenuItem[] {
-    return [...fileMenuItems(actions), ...(actions.share ? [shareMenuItem()] : [])];
+    return [
+        ...fileMenuItems(actions),
+        ...(actions.forward ? [forwardMenuItem()] : []),
+        ...(actions.share ? [shareMenuItem()] : []),
+    ];
+}
+
+/** A file's actions as its menu opens: Forward only where the message can be forwarded now. */
+function fileMenuNow({ forward, ...actions }: FileMenuActions): FileMenuActions {
+    return forward?.offered() ? { ...actions, forward } : actions;
 }
 
 /** The action a menu row chosen from `fileMenuItems` names. */
@@ -294,13 +333,15 @@ export function useFileMenu(): {
             actions === undefined || fileMenuRows(actions).length === 0
                 ? undefined
                 : (event) => {
+                      const now = fileMenuNow(actions);
+                      if (fileMenuRows(now).length === 0) return;
                       event.preventDefault();
                       event.stopPropagation();
                       const bounds = event.currentTarget.getBoundingClientRect();
                       setOpen({
                           x: event.clientX || bounds.left,
                           y: event.clientY || bounds.top,
-                          actions,
+                          actions: now,
                       });
                   },
         menu:
@@ -315,6 +356,10 @@ export function useFileMenu(): {
                         // asked for it, so it keeps the press's permission.
                         if (id === SHARE_MENU_ID) {
                             void open.actions.share?.().catch(() => undefined);
+                            return;
+                        }
+                        if (id === FORWARD_MENU_ID) {
+                            open.actions.forward?.run();
                             return;
                         }
                         const kind = fileMenuItemAction(id);

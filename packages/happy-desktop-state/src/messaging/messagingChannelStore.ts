@@ -85,6 +85,11 @@ import {
     type HappyMessagingVisibility,
 } from "./messagingTypes.js";
 import { t } from "happy-desktop-i18n";
+import {
+    happyMessagingForwardRefusal,
+    happyMessagingForwardRequest,
+    type HappyMessagingForwardRefusal,
+} from "./messagingForward.js";
 
 /** How many messages one page of history holds when the reader scrolls back. */
 const PAGE_LIMIT = 50;
@@ -926,10 +931,11 @@ export function happyMessagingChannelStoreCreate(
         )
             replyEnd();
         // Nor is a message deleted here since still there to forward.
-        const forwarded = snapshot.forwarding?.message;
+        const forwarded = snapshot.forwarding?.source;
         if (
-            forwarded?.channelId === channelId &&
-            messages.some(({ id, status }) => id === forwarded.id && status === "deleted")
+            forwarded?.kind === "channel" &&
+            forwarded.channelId === channelId &&
+            messages.some(({ id, status }) => id === forwarded.messageId && status === "deleted")
         )
             forwardingEnd();
         // Unchanged lists keep their identity, and so does every unchanged
@@ -1502,14 +1508,12 @@ export function happyMessagingChannelStoreCreate(
                       }),
                 mutationId: entry.mutationId,
             });
-        if (op.kind === "forward") {
-            const { message } = op.forwarding;
+        if (op.kind === "forward")
             return deps.request("POST", `${path}/messages`, {
                 id: op.messageId,
-                forward: { channelId: message.channelId, messageId: message.id },
+                forward: happyMessagingForwardRequest(op.forwarding.source),
                 mutationId: entry.mutationId,
             });
-        }
         const messagePath = `${path}/messages/${encodeURIComponent(op.messageId)}`;
         const ifMatch = { "if-match": authoritative.get(op.messageId)!.version };
         if (op.kind === "edit")
@@ -1526,18 +1530,21 @@ export function happyMessagingChannelStoreCreate(
     const replyRefused = (error: unknown): boolean =>
         error instanceof HappyCloudRequestRefusal && error.code === "reply_deleted";
 
-    /** Whether a forward was refused because its message was deleted. */
-    const forwardedGone = (op: MessageOp, error: unknown): boolean =>
-        op.kind === "forward" &&
-        error instanceof HappyCloudRequestRefusal &&
-        error.code === "deleted";
+    /** Why a forward was refused, when that is about the message it forwards. */
+    const forwardRefused = (
+        op: MessageOp,
+        error: unknown,
+    ): HappyMessagingForwardRefusal | undefined =>
+        op.kind === "forward" && error instanceof HappyCloudRequestRefusal
+            ? happyMessagingForwardRefusal(error.status, error.code)
+            : undefined;
 
     /** Why a change was refused, in words for the reader. */
     const refusal = (op: MessageOp, error: unknown): UserError => {
         if (op.kind === "create" && replyRefused(error))
             return new UserError(t().desktop.messaging.replyDeleted, undefined, error);
-        if (forwardedGone(op, error))
-            return new UserError(t().desktop.messaging.forwardDeleted, undefined, error);
+        const forwarded = forwardRefused(op, error);
+        if (forwarded) return new UserError(forwarded.message, undefined, error);
         if (op.kind === "create" && op.sticker !== undefined && stickerRefusalOf(error))
             return new UserError(stickerRefusalMessage(stickerRefusalOf(error)), undefined, error);
         const reason = happyMessagingRefusal(error).message;
@@ -1609,19 +1616,21 @@ export function happyMessagingChannelStoreCreate(
 
     /**
      * Attaches a refused forward to the draft again, unless something else was
-     * attached or answered since. One whose message was deleted is let go of,
-     * wherever it is attached.
+     * attached or answered since. One that can never be forwarded, as one
+     * deleted, is let go of, wherever it is attached.
      */
-    const forwardingRestore = (forwarding: HappyMessagingForwarding, gone: boolean): void => {
-        if (gone) {
-            if (snapshot.forwarding?.message.id === forwarding.message.id) forwardingEnd();
+    const forwardingRestore = (forwarding: HappyMessagingForwarding, final: boolean): void => {
+        if (final) {
+            if (snapshot.forwarding?.source.messageId === forwarding.source.messageId)
+                forwardingEnd();
         } else if (snapshot.forwarding === undefined && snapshot.replyingToId === undefined)
             snapshot = { ...snapshot, forwarding };
     };
 
     /** Puts what a refused change held back into the composer, with the forward it was a comment on. */
     const opRestore = (op: MessageOp, error: unknown): void => {
-        if (op.kind === "forward") forwardingRestore(op.forwarding, forwardedGone(op, error));
+        if (op.kind === "forward")
+            forwardingRestore(op.forwarding, forwardRefused(op, error)?.final === true);
         if (op.kind !== "create") return;
         const forward =
             op.commentOnId === undefined
@@ -1710,8 +1719,8 @@ export function happyMessagingChannelStoreCreate(
                     }
                     if (status === 409 && entry.op.kind === "create" && entry.postersSent) {
                         // Refused for a poster: the whole draft goes back.
-                    } else if (replyRefused(error) || forwardedGone(entry.op, error)) {
-                        // The message it answers or forwards is gone: sending it again changes nothing.
+                    } else if (replyRefused(error) || forwardRefused(entry.op, error)) {
+                        // It is about the message it answers or forwards: sending it again changes nothing.
                     } else if (status === 409 || status === 412) {
                         // The message moved on under the change: read it again
                         // and send the change once more if it still changes it.
