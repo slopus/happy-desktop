@@ -178,6 +178,14 @@ export const MessageSettingsLinksContext = createContext<MessageSettingsLinks | 
  * tab does, and nothing else changes — the words wrap where they would
  * without it.
  */
+/** What a reference link shows as a tag, like a mention, rather than as underlined words. */
+const CHIP_KINDS: ReadonlySet<MessageLinkReference["kind"]> = new Set([
+    "agent",
+    "artifact",
+    "space",
+    "surface",
+]);
+
 export const MessageReferenceLink = ({
     children,
     href,
@@ -233,9 +241,21 @@ export const MessageReferenceLink = ({
             </a>
         );
     const busy = view?.type === "link" && view.busy;
+    // A task, bot, chat, artifact, Space, or Surface named by its own
+    // `happy://` link wears the tag a person's mention does, in its live name;
+    // a share link, a web address someone pasted, stays an underlined link.
+    const chip =
+        CHIP_KINDS.has(reference.kind) &&
+        isHappyUrl(href) &&
+        (reference.kind === "space" || view?.type === "link");
     const link = (
         <a
-            className="happy-message__md-link happy-message__md-reference"
+            className={
+                chip
+                    ? "happy-message__person"
+                    : "happy-message__md-link happy-message__md-reference"
+            }
+            data-opens={chip ? "" : undefined}
             data-busy={busy ? "" : undefined}
             data-happy-desktop-ui="message-md-reference"
             data-reference-kind={reference.kind}

@@ -54,8 +54,21 @@ function channelsOf(query: string): Mentionable[] {
     );
 }
 
+/** The tasks, bots, chats, artifacts, and Surfaces a message can name, by their live names. */
+const PLACES = new Map<string, string>([
+    ["agent:a_task", "Launch plan"],
+    ["agent:a_bot", "Release bot"],
+    ["agent:a_auto", "Triage"],
+    ["agent:a_chat", "Fix the checkout bug"],
+    ["artifact:art1", "Q3 pricing deck"],
+    ["surface:s1", "Roadmap"],
+]);
+
 const references: MessageReferences = {
+    spaceOpen() {},
     view(reference) {
+        const place = PLACES.get(`${reference.kind}:${reference.id}`);
+        if (place !== undefined) return { type: "link", label: place, busy: false };
         if (reference.kind === "channel") {
             const channel = CHANNELS.find((candidate) => candidate.id === reference.id);
             return channel === undefined
@@ -82,6 +95,7 @@ export function MentionDemoPage() {
     const [sent, setSent] = useState<string[]>([
         "[Alice](happy://users/u_alice) can you sign off on the annual discount?",
         "Moved to [pricing](happy://channels/c_pricing); old notes are in [archive](happy://channels/c_gone).",
+        "Plan in [Launch](happy://agents/a_task) with [Release](happy://agents/a_bot) and [Triage](happy://agents/a_auto), from [checkout](happy://agents/a_chat); see [deck](happy://artifacts/art1), [Pricing calculator](happy://spaces/spcabcdefghijklmnopqrstu) and [Roadmap](happy://surfaces/s1). Gone: [old](happy://agents/a_gone). Web: [docs](https://example.com).",
     ]);
     const typed = value.trim();
     // A `#` token is answered by the owner, as every product composer's is.
