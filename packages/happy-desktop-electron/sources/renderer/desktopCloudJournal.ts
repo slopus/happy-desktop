@@ -101,6 +101,10 @@ const outgoingSchema = Type.Union([
                     content: Type.Array(Type.Object({ type: Type.Literal("file") })),
                 }),
             ),
+            // Only shown: the message the send answers.
+            replied: Type.Optional(
+                Type.Object({ messageId: identifier, text: Type.String(), blocks: Type.Integer() }),
+            ),
             sticker: Type.Optional(stickerBlock),
             request: Type.Object(
                 {
@@ -118,6 +122,7 @@ const outgoingSchema = Type.Union([
                             ),
                         ]),
                     ),
+                    replyToId: Type.Optional(identifier),
                     mode,
                     delivery: Type.Literal("steer"),
                     deviceId: Type.Optional(Type.String()),

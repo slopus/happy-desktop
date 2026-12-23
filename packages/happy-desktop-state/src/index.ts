@@ -4,6 +4,7 @@ export { HappyAgentApiError, HappyAgentClient } from "happy-desktop-client";
 export type { ApiErrorBody, DaemonDrain, HappyAgentClientOptions } from "happy-desktop-client";
 export * as happyAgentProtocol from "happy-desktop-client";
 export * from "./happyAgentConnection/index.js";
+export { messageReplyingQuoted } from "./happyAgentConnection/messageReplied.js";
 export { type DeepReadonly } from "./deepReadonly.js";
 export * from "./conversation/conversationAuthor.js";
 export * from "./conversation/conversationArrivals.js";
@@ -75,7 +76,10 @@ export * from "./happyAgent/happyAgentDeviceBridgesStore.js";
 export * from "./happyAgent/happyAgentDeviceBridgeSupportStore.js";
 export * from "./happyAgent/happyAgentConversationAuthors.js";
 export * from "./happyAgent/happyAgentConversationProject.js";
-export { happyAgentMessageForwarding } from "./happyAgent/happyAgentMessageForwarding.js";
+export {
+    happyAgentMessageForwarding,
+    happyAgentMessageReplying,
+} from "./happyAgent/happyAgentMessageForwarding.js";
 export * from "./happyAgent/happyAgentStreamingMarkdown.js";
 export * from "./happyAgent/happyAgentGroupAccess.js";
 export * from "./happyAgent/happyAgentHost.js";

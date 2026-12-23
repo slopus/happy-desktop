@@ -304,6 +304,26 @@ export type HappyMessagingForwardingSource =
           readonly files: ReadonlyMap<HappyMessagingFileDigest, string>;
       };
 
+/** The message a draft answers in an agent's conversation, and what its quote there will say. */
+export interface HappyMessagingReplying extends HappyMessagingForwarding {
+    readonly source: Extract<HappyMessagingForwardingSource, { readonly kind: "agent" }>;
+}
+
+/** What a quoted message showed besides its words; a card only as what it says. */
+export type HappyMessagingQuotedEmbed =
+    | Exclude<HappyMessagingEmbed, { readonly type: "genui" }>
+    | { readonly type: "genui"; readonly text: string };
+
+/** A message as the one that answers it holds it: whose it is, how it reads, and its files. */
+export interface HappyMessagingQuoted {
+    readonly from: HappyMessagingForwardedFrom;
+    readonly message: Pick<HappyMessagingMessage, "text" | "attachments"> & {
+        readonly embeds: readonly HappyMessagingQuotedEmbed[];
+    };
+    /** Where each of its files is read. */
+    readonly files: ReadonlyMap<HappyMessagingFileDigest, string>;
+}
+
 export interface HappyMessagingMessage {
     readonly id: HappyMessagingMessageId;
     readonly channelId: HappyMessagingChannelId;

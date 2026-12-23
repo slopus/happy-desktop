@@ -1,4 +1,7 @@
-import type { HappyMessagingForwarding } from "../messaging/messagingTypes.js";
+import type {
+    HappyMessagingForwarding,
+    HappyMessagingReplying,
+} from "../messaging/messagingTypes.js";
 import type { HappyMessagePinsStore } from "../pins/messagePinsStore.js";
 import type { HappyReceiptsStore } from "../receipts/receiptsStore.js";
 import type { HappyTypingStore } from "../typing/typingStore.js";
@@ -77,7 +80,9 @@ import type { Loadable } from "../conversation/loadable.js";
 import { UserError, type AgentTurnTraceSummary } from "../types.js";
 import {
     composerStoreCreate,
+    composerCarriedMessageIs,
     type ComposerAttachment,
+    type ComposerCarriedMessage,
     type ComposerCommand,
     type ComposerMention,
     type ComposerMentionTrigger,
@@ -443,6 +448,8 @@ export interface HappyAgentConversationSnapshot {
     readonly messageLinks?: true;
     /** Its messages can be forwarded; `conversationMessageForwarding` says which. */
     readonly messageForwards?: true;
+    /** Its messages can be answered; `conversationMessageReplying` says which. */
+    readonly messageReplies?: true;
     /** Its messages take emoji reactions. */
     readonly reactions?: true;
     /** A link to one of its messages was followed, and the reader may not see that message. */
@@ -2277,6 +2284,22 @@ export interface HappyAgentWorkspaceStore {
         conversationId: HappyAgentSessionId,
         messageId: string,
     ): HappyMessagingForwarding | undefined;
+    /**
+     * Answers one message with whatever is written in its conversation's
+     * draft; it takes the place of another answered or forwarded there.
+     */
+    conversationReplyStart(
+        conversationId: HappyAgentSessionId,
+        replying: HappyMessagingReplying,
+    ): void;
+    /**
+     * What answering one message of the open conversation quotes, or undefined
+     * where it can't be: see `HappyAgentChatStore.messageReplying`.
+     */
+    conversationMessageReplying(
+        conversationId: HappyAgentSessionId,
+        messageId: string,
+    ): HappyMessagingReplying | undefined;
     /** Rewrites the reply to one quote in the addressed draft. */
     composerQuoteCommentUpdate(quoteId: string, comment: string): void;
 
@@ -2618,6 +2641,8 @@ export interface HappyAgentWorkspaceStore {
     messageReveal(
         conversationId: HappyAgentSessionId,
         messageId: string,
+        /** Says nothing when the message is gone, as from a quote that already shows it. */
+        options?: { readonly quiet?: boolean },
     ): Promise<"shown" | "missing" | "superseded">;
     /** Puts away the notice that a message linked to is not available. */
     messageUnavailableDismiss(): void;
@@ -3718,6 +3743,7 @@ export function happyAgentWorkspaceStoreCreate(
                 : {}),
             ...(client.messageWindowSupported() ? { messageLinks: true as const } : {}),
             ...(client.agentMessageForwardsSupported() ? { messageForwards: true as const } : {}),
+            ...(client.agentRepliesSupported() ? { messageReplies: true as const } : {}),
             ...(client.reactionsSupported() ? { reactions: true as const } : {}),
             ...(revealMissing === chat.sessionId ? { messageUnavailable: true as const } : {}),
             ...(agentNoAccessIn === chat.sessionId ? { agentNoAccess: true as const } : {}),
@@ -3852,11 +3878,17 @@ export function happyAgentWorkspaceStoreCreate(
         entries: readonly ConversationEntry[],
         messageId: string,
     ): string | undefined => {
-        const entry = entries.find(
-            (candidate) =>
-                candidate.kind === "message" &&
-                (candidate.messageId ?? candidate.message.id) === messageId,
-        );
+        const entry =
+            entries.find(
+                (candidate) =>
+                    candidate.kind === "message" &&
+                    (candidate.messageId ?? candidate.message.id) === messageId,
+            ) ??
+            // One of no words is there as what it showed.
+            entries.find(
+                (candidate) =>
+                    candidate.kind === "agentActivity" && candidate.messageId === messageId,
+            );
         return entry === undefined ? undefined : entryKey(entry);
     };
 
@@ -6482,11 +6514,11 @@ export function happyAgentWorkspaceStoreCreate(
             for (const attachment of attachments) composer.getState().attachmentAdd(attachment);
             return;
         }
-        const forwards = attachments.some((attachment) => attachment.kind === "messageForward");
+        const carries = attachments.some(composerCarriedMessageIs);
         conversationAttachments.set(conversationId, [
-            // A draft forwards one message, the newest.
+            // A draft forwards or answers one message, the newest.
             ...(conversationAttachments.get(conversationId) ?? []).filter(
-                (attachment) => !forwards || attachment.kind !== "messageForward",
+                (attachment) => !carries || !composerCarriedMessageIs(attachment),
             ),
             ...attachments,
         ]);
@@ -6862,19 +6894,20 @@ export function happyAgentWorkspaceStoreCreate(
                                     );
                                     for (const id of quoteIds) quotesSending.add(id);
                                     let returned = false;
-                                    const forwarding = event.attachments.find(
-                                        (attachment) => attachment.kind === "messageForward",
-                                    )?.forwarding;
+                                    const carried =
+                                        event.attachments.find(composerCarriedMessageIs);
                                     const sent = store.messageSend(
                                         text,
                                         images,
-                                        (error, forwardGone) => {
+                                        (error, carriedGone) => {
                                             returned = true;
                                             quotesSendSettle(conversationId, quoteIds);
                                             // Refused after it left the composer,
                                             // as a send racing the start of a drain
                                             // is: the words come back, unless
-                                            // something newer has been written.
+                                            // something newer has been written. One
+                                            // refused for the message it carries
+                                            // comes back ahead of that.
                                             const returnedComposer =
                                                 (openId === conversationId
                                                     ? composer
@@ -6882,16 +6915,19 @@ export function happyAgentWorkspaceStoreCreate(
                                                 composerSubmissions.get(conversationId)?.composer ??
                                                 created;
                                             const returnedDraft = returnedComposer.getState();
-                                            // A message that can't be forwarded is not
-                                            // tried again: only what was written with it
+                                            // A message that can't be forwarded or
+                                            // answered is not tried again: only what was written with it
                                             // comes back, saying why.
                                             const attachments = event.attachments.filter(
                                                 (attachment) =>
-                                                    !forwardGone ||
-                                                    attachment.kind !== "messageForward",
+                                                    !composerCarriedMessageIs(attachment) ||
+                                                    (!carriedGone &&
+                                                        !returnedDraft.attachments.some(
+                                                            composerCarriedMessageIs,
+                                                        )),
                                             );
                                             if (
-                                                (!forwardGone &&
+                                                (carried === undefined &&
                                                     (returnedDraft.text.length > 0 ||
                                                         returnedDraft.attachments.length > 0)) ||
                                                 returnedDraft.submission.status === "pending" ||
@@ -6902,7 +6938,7 @@ export function happyAgentWorkspaceStoreCreate(
                                                 type: "submissionReturned",
                                                 text: event.text,
                                                 attachments: attachments.map(attachmentRenew),
-                                                ...(forwarding === undefined ? {} : { error }),
+                                                ...(carried === undefined ? {} : { error }),
                                             });
                                             const restored = returnedComposer.getState().text;
                                             if (!restored.startsWith(event.text)) return;
@@ -6923,7 +6959,7 @@ export function happyAgentWorkspaceStoreCreate(
                                         },
                                         files,
                                         uploads,
-                                        forwarding,
+                                        carried,
                                     );
                                     await sent.catch((error: unknown) => {
                                         for (const id of quoteIds) quotesSending.delete(id);
@@ -9819,9 +9855,18 @@ export function happyAgentWorkspaceStoreCreate(
             ),
         stickerSend(sessionId, sticker) {
             if (disposed) return;
-            void writeGuard(sessionConversationRefusal(sessionId), () =>
-                withAddressedChat(sessionId, (store) => store.stickerSend(sticker)),
-            ).catch(() => undefined);
+            // It answers what the draft does, and the draft then answers nothing.
+            const target = sessionId === openId ? composer : undefined;
+            const reply = target
+                ?.getState()
+                .attachments.find(
+                    (attachment): attachment is ComposerCarriedMessage =>
+                        attachment.kind === "messageReply",
+                );
+            void writeGuard(sessionConversationRefusal(sessionId), () => {
+                if (target && reply) attachmentRemoveFrom(target, reply.id);
+                return withAddressedChat(sessionId, (store) => store.stickerSend(sticker, reply));
+            }).catch(() => undefined);
         },
         conversationWatch: (sessionId) => happyAgentPanelChatOpen(() => client.chat(sessionId)),
         errorAssistanceRequest(entryId) {
@@ -9967,7 +10012,7 @@ export function happyAgentWorkspaceStoreCreate(
                         current.attachments.some(
                             (attachment) =>
                                 attachment.kind === "messageQuote" ||
-                                attachment.kind === "messageForward",
+                                composerCarriedMessageIs(attachment),
                         )
                     )
                         throw new Error("The draft holds quotes. Voice left it unchanged.");
@@ -10940,6 +10985,16 @@ export function happyAgentWorkspaceStoreCreate(
                 },
             ]);
         },
+        conversationMessageReplying: (conversationId, messageId) =>
+            chatStore?.get().sessionId === conversationId
+                ? chatStore.messageReplying(messageId)
+                : undefined,
+        conversationReplyStart(conversationId, replying) {
+            if (disposed) return;
+            conversationAttachmentsCarry(conversationId, [
+                { kind: "messageReply", id: `attachment:${++attachmentSequence}`, replying },
+            ]);
+        },
         composerQuoteAdd: (quote) => (groupComposer ?? composer)?.getState().quoteAdd(quote),
         composerQuoteCommentUpdate: (quoteId, comment) =>
             (groupComposer ?? composer)?.getState().quoteCommentUpdate(quoteId, comment),
@@ -11767,7 +11822,7 @@ export function happyAgentWorkspaceStoreCreate(
                 entryIds,
             });
         },
-        async messageReveal(conversationId, messageId) {
+        async messageReveal(conversationId, messageId, options) {
             const nonce = ++revealNonce;
             revealPending = { conversationId, nonce };
             if (revealMissing !== undefined) {
@@ -11783,7 +11838,7 @@ export function happyAgentWorkspaceStoreCreate(
             const settle = (outcome: "shown" | "missing" | "superseded") => {
                 const current = wanted();
                 if (revealPending?.nonce === nonce) revealPending = undefined;
-                if (outcome === "missing" && current) {
+                if (outcome === "missing" && current && !options?.quiet) {
                     revealMissing = conversationId;
                     recompute();
                 }

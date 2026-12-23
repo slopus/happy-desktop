@@ -45,7 +45,7 @@ export function messageForwardedRead(
 }
 
 /** A forwarded file as the message on its way shows it: read from the chat it stands in. */
-interface MessageForwardedFile {
+export interface MessageForwardedFile {
     readonly type: "file";
     readonly attachment: string;
     readonly name: string;
@@ -100,7 +100,9 @@ export function messageForwardedSend(
 ): MessageForwardedSend {
     const urlOf = (digest: HappyMessagingFileDigest) =>
         sourceFileUrl(source, digest, channelFileUrl);
-    const content = message.attachments.map((file) => fileOf(file, urlOf(file.digest)));
+    const content = message.attachments.map((file) =>
+        messageForwardedFileOf(file, urlOf(file.digest)),
+    );
     return {
         metadata: {
             from: {
@@ -161,7 +163,11 @@ function embedOf(
     }
 }
 
-function fileOf(file: HappyMessagingFile, url: string): MessageForwardedFile {
+/** A file in the shape of the conversation's own `file` blocks, read at `url` until it is there. */
+export function messageForwardedFileOf(
+    file: HappyMessagingFile,
+    url: string,
+): MessageForwardedFile {
     const common = {
         type: "file",
         // An agent's conversation names the same bytes by the bare digest.

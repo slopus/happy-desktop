@@ -1175,6 +1175,11 @@ export interface SendMessageRequest {
     forward?:
         | { readonly channelId: string; readonly messageId: string }
         | { readonly agentId: string; readonly messageId: string };
+    /**
+     * The message of the same conversation this one answers, never beside `forward`. Only to a
+     * server whose health reports `capabilities.agentReplies`; others refuse the whole send.
+     */
+    replyToId?: string;
     /** Opaque JSON to persist and return with this user message. */
     clientMetadata?: ClientMetadata;
     /**

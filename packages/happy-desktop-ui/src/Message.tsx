@@ -24,8 +24,12 @@ import {
     type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import type { HappyMessagingForwardedFrom } from "happy-desktop-state";
-import { MessageForwardingContext, messageForwardedText } from "./MessageForwarding";
+import type { HappyMessagingForwardedFrom, HappyMessagingQuoted } from "happy-desktop-state";
+import {
+    MessageForwardingContext,
+    messageForwardedText,
+    messageQuotedLine,
+} from "./MessageForwarding";
 import { Avatar, type AvatarSize, type ToneName } from "./Avatar";
 import { happyLogoBlackUrl } from "./assets";
 import { AutomatedTag } from "./AutomatedTag";
@@ -205,6 +209,8 @@ export type MessageReplyTo = {
     readonly excerpt: string;
     /** Its first picture or recording, drawn small beside its words. */
     readonly thumbnail?: { readonly url?: string; readonly thumbhash?: string };
+    /** The message itself, which is then said here in place of the above, by the people the surface knows. */
+    readonly original?: HappyMessagingQuoted;
     onOpen?(): void;
 };
 /** Whose words a forwarded message holds, as `Message` says over them. */
@@ -1295,7 +1301,11 @@ export function Message(props: MessageProps) {
  * message this client cannot name, says its author alone, at the same height.
  */
 function MessageReplyQuote(props: { readonly replyTo: MessageReplyTo }) {
-    const { replyTo } = props;
+    const naming = useContext(MessageForwardingContext);
+    const { original } = props.replyTo;
+    const replyTo = original
+        ? { ...props.replyTo, ...messageQuotedLine(original, naming) }
+        : props.replyTo;
     const content = <MessageQuoteContent {...replyTo} />;
     return replyTo.onOpen ? (
         <button

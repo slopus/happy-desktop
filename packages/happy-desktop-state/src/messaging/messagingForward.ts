@@ -12,10 +12,10 @@ import type {
     HappyMessagingMessage,
 } from "./messagingTypes.js";
 
-/** Why the server will not forward one message, for the reader who tried. */
+/** Why the server will not forward or answer one message, for the reader who tried. */
 export interface HappyMessagingForwardRefusal {
     readonly message: string;
-    /** No attempt can ever forward it, so the draft lets go of it and keeps its own words. */
+    /** No attempt can ever do it, so the draft lets go of it and keeps its own words. */
     readonly final: boolean;
 }
 
@@ -27,6 +27,8 @@ export interface HappyMessagingForwardRefusal {
 export function happyMessagingForwardRefusal(
     status: number | undefined,
     code: string | undefined,
+    /** The server's own words, which name the limit a send came up against. */
+    said = "",
 ): HappyMessagingForwardRefusal | undefined {
     const words = t().desktop.messaging;
     if (status === 404) return { message: words.forwardUnavailable, final: true };
@@ -35,10 +37,35 @@ export function happyMessagingForwardRefusal(
         case "deleted":
             return { message: words.forwardDeleted, final: true };
         case "unfinished":
-            return { message: words.forwardUnfinished, final: false };
+            return { message: words.messageUnfinished, final: false };
         case "empty":
         case "service_message":
             return { message: words.forwardRefused, final: true };
+        // Taking a file off the draft, or out of the agent's folder, makes room for it.
+        case "too_many_files":
+        case "local_full":
+        case "local_uploads_not_a_folder":
+            return { message: said === "" ? words.forwardRefused : said, final: false };
+        default:
+            return undefined;
+    }
+}
+
+/** What a refused send that answers a message says of that message; undefined as above. */
+export function happyMessagingReplyRefusal(
+    status: number | undefined,
+    code: string | undefined,
+): HappyMessagingForwardRefusal | undefined {
+    if (status !== 409) return undefined;
+    const words = t().desktop.messaging;
+    switch (code) {
+        case "reply_deleted":
+            return { message: words.replyDeleted, final: true };
+        case "unfinished":
+            return { message: words.messageUnfinished, final: false };
+        case "empty":
+        case "service_message":
+            return { message: words.replyRefused, final: true };
         default:
             return undefined;
     }

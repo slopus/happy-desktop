@@ -124,6 +124,12 @@ export type ConversationEntryFailureProps = ConversationFailureActions & {
     readonly previewMenu?: { readonly active?: string };
 };
 
+/** Answering the messages of an agent's conversation, offered as forwarding them is. */
+export interface ConversationMessageReply {
+    readonly offered: (messageId: string) => boolean;
+    readonly onReply: (messageId: string) => void;
+}
+
 /** Forwarding the messages of an agent's conversation; see `ConversationEntryViewProps.messageForward`. */
 export interface ConversationMessageForward {
     /** Whether this message can be forwarded right now, asked as its menu opens. */
@@ -225,6 +231,8 @@ export type ConversationEntryViewProps = {
      * it can be forwarded in its own `actions` instead.
      */
     messageForward?: ConversationMessageForward;
+    /** Answers one message of an agent's conversation, as `messageForward` forwards one. */
+    messageReply?: ConversationMessageReply;
     /**
      * Lets the reader react to a sent message: a chip puts their own reaction
      * with its emoji on or takes it off, and "Add reaction" puts on another.
@@ -388,7 +396,12 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const rowWidth = useMessageListRowWidth();
     const textCache = useContext(MarkdownLayoutCacheContext);
     const entry = props.entry;
-    const [menu, setMenu] = useState<{ x: number; y: number; forward?: boolean }>();
+    const [menu, setMenu] = useState<{
+        x: number;
+        y: number;
+        forward?: boolean;
+        reply?: boolean;
+    }>();
     const [reactionPicker, setReactionPicker] = useState<{ x: number; y: number }>();
     // A file the message carries answers a right-click with its own menu
     // (Copy image, Save as…) rather than the message's.
@@ -400,6 +413,14 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             ? {
                   offered: () => messageForward.offered(messageId),
                   run: () => messageForward.onForward(messageId),
+              }
+            : undefined;
+    const messageReply = props.messageReply;
+    const replyOf = (messageId: string | undefined): MessageForwardAction | undefined =>
+        messageReply && messageId !== undefined
+            ? {
+                  offered: () => messageReply.offered(messageId),
+                  run: () => messageReply.onReply(messageId),
               }
             : undefined;
     if (entry.kind === "historyGap")
@@ -474,8 +495,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
            own between the header and the work. */
         const leadTrace = traceControl(entry.agentTrace, props.traceOpen, props.onTraceToggle);
         /* A row that shows a part of a message, such as a card or what another
-           agent wrote, forwards the message from its own menu. */
+           agent wrote, answers and forwards the message from its own menu. */
         const forward = props.toolSection ? undefined : forwardOf(entry.messageId);
+        const reply = props.toolSection ? undefined : replyOf(entry.messageId);
         const run = props.mediaRun;
         const row = props.toolSection ? (
             <AgentToolSection
@@ -539,23 +561,35 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     {row}
                 </ConversationMediaForwardContext>
             );
-        const contextMenu = forward
-            ? {
-                  onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
-                      if (event.defaultPrevented || !forward.offered()) return;
-                      event.preventDefault();
-                      setMenu({ x: event.clientX, y: event.clientY });
-                  },
-              }
-            : {};
-        const forwardMenu =
-            menu && forward ? (
+        const contextMenu =
+            forward || reply
+                ? {
+                      onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
+                          if (event.defaultPrevented) return;
+                          const forwards = forward?.offered() === true;
+                          const replies = reply?.offered() === true;
+                          if (!forwards && !replies) return;
+                          event.preventDefault();
+                          setMenu({
+                              x: event.clientX,
+                              y: event.clientY,
+                              forward: forwards,
+                              reply: replies,
+                          });
+                      },
+                  }
+                : {};
+        const messageMenu =
+            menu && (menu.forward || menu.reply) ? (
                 <ContextMenu
-                    items={[forwardMenuItem()]}
+                    items={[
+                        ...(menu.reply ? [messageActions().reply] : []),
+                        ...(menu.forward ? [forwardMenuItem()] : []),
+                    ]}
                     onClose={() => setMenu(undefined)}
-                    onSelect={() => {
+                    onSelect={(id) => {
                         setMenu(undefined);
-                        forward.run();
+                        (id === "reply" ? reply : forward)?.run();
                     }}
                     x={menu.x}
                     y={menu.y}
@@ -579,7 +613,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 >
                     {activity}
                 </Message>
-                {forwardMenu}
+                {messageMenu}
             </>
         ) : (
             <>
@@ -591,7 +625,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 >
                     {activity}
                 </div>
-                {forwardMenu}
+                {messageMenu}
             </>
         );
     }
@@ -954,6 +988,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
           : sent
             ? forwardOf(entry.messageId ?? message.id)
             : undefined;
+    const reply = sent && !message.deleted ? replyOf(entry.messageId ?? message.id) : undefined;
     const reactionSet = sent && !message.deleted ? props.onReactionSet : undefined;
     /* Answering and passing on lead the menu; what changes the message follows. */
     const passes = (action: ConversationMessageAction) =>
@@ -969,6 +1004,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         ...(actions ?? [])
             .filter((action) => action === "reply")
             .map((action) => messageActions()[action]),
+        ...(menu?.reply ? [messageActions().reply] : []),
         ...(menu?.forward ? [forwardMenuItem()] : []),
         ...(reactionSet ? [messageReactionAdd()] : []),
         ...(stickerPack !== undefined && props.onStickerPackOpen ? [stickerPackMenuItem()] : []),
@@ -1174,6 +1210,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                                   author: replyTo.authorName,
                                   excerpt: replyTo.excerpt,
                                   ...(replyTo.thumbnail ? { thumbnail: replyTo.thumbnail } : {}),
+                                  ...(replyTo.original ? { original: replyTo.original } : {}),
                                   ...(props.onReplyToOpen && !replyTo.deleted
                                       ? {
                                             onOpen: () => props.onReplyToOpen?.(replyTo.messageId),
@@ -1277,19 +1314,21 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
                 {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
                 {...(references ? { references } : {})}
-                {...(menuItems.length || forward !== undefined
+                {...(menuItems.length || forward !== undefined || reply !== undefined
                     ? {
                           tabIndex: 0,
                           onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
                               if (event.defaultPrevented) return;
                               const forwards = forward?.offered() === true;
-                              if (menuItems.length === 0 && !forwards) return;
+                              const replies = reply?.offered() === true;
+                              if (menuItems.length === 0 && !forwards && !replies) return;
                               event.preventDefault();
                               const bounds = event.currentTarget.getBoundingClientRect();
                               setMenu({
                                   x: event.clientX || bounds.left,
                                   y: event.clientY || bounds.top,
                                   forward: forwards,
+                                  reply: replies,
                               });
                           },
                       }
@@ -1427,6 +1466,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         }
                         if (id === "messagePin" || id === "messageUnpin") {
                             props.onPinSet?.(entry, id === "messagePin");
+                            return;
+                        }
+                        if (id === "reply" && reply) {
+                            reply.run();
                             return;
                         }
                         if (id === "forward") {

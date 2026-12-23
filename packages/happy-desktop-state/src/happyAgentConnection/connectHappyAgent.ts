@@ -87,14 +87,16 @@ import { happyAgentSyncRead } from "./happyAgentSyncRead.js";
 import { gitSnapshotStateUpdate, type GitSnapshotState } from "./gitSnapshotState.js";
 import { CHECKING_SERVER_COMPATIBILITY, serverCompatibility } from "./compatibility.js";
 import {
-    MessageForwardGoneError,
+    MessageCarriedGoneError,
     MessageRefusedError,
     projectRegistrationError,
 } from "./errors.js";
 import { endpointUrl } from "happy-desktop-client";
 import { messageForwardedSend, type MessageForwardedSend } from "./messageForwarded.js";
+import { messageRepliedSend, type MessageRepliedSend } from "./messageReplied.js";
 import {
     happyMessagingForwardRefusal,
+    happyMessagingReplyRefusal,
     happyMessagingForwardRequest,
 } from "../messaging/messagingForward.js";
 import {
@@ -6033,8 +6035,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 reject(new UserError(t().desktop.cloudMessages.taskNotSaved));
             });
         });
-    const cloudEcho = (entry: SessionEntry, item: CloudOutgoing) => {
-        if (item.kind !== "message" || entry.messages.has(item.id)) return;
+    const cloudEcho = (entry: SessionEntry, item: CloudOutgoing, revised = false) => {
+        if (item.kind !== "message") return;
+        const held = entry.messages.get(item.id);
+        if (held !== undefined && !(revised && held.pendingSend)) return;
         rememberUserMessageId(item.id);
         const { request } = item;
         entry.messages.set(item.id, {
@@ -6049,7 +6053,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                           { type: "text", text: request.text ?? "" },
                           ...(request.content ?? []),
                       ],
-                metadata: forwardedMetadata(item.forwarded),
+                metadata: carriedMetadata(item),
                 status: "pending",
                 delivery: "steer",
                 mode: request.mode,
@@ -6059,9 +6063,25 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             pendingSend: true,
         });
     };
-    /** A message on its way says what it forwards as the server's copy of it will. */
-    const forwardedMetadata = (forwarded: MessageForwardedSend | undefined): MessageMetadata =>
-        (forwarded === undefined ? {} : { forwarded: forwarded.metadata }) as MessageMetadata;
+    /** A message on its way says what it forwards or answers as the server's copy of it will. */
+    const carriedMetadata = (carried: {
+        readonly forwarded?: MessageForwardedSend;
+        readonly replied?: MessageRepliedSend;
+    }): MessageMetadata =>
+        ({
+            ...(carried.forwarded === undefined ? {} : { forwarded: carried.forwarded.metadata }),
+            ...(carried.replied === undefined ? {} : { replyTo: carried.replied }),
+        }) as MessageMetadata;
+    /** Why no send can forward or answer the message this one does, or can't yet. */
+    const carriedRefusal = (item: CloudOutgoing, error: unknown) => {
+        if (item.kind !== "message" || !(error instanceof HappyAgentApiError)) return undefined;
+        const code = error.code ?? undefined;
+        return item.request.forward !== undefined
+            ? happyMessagingForwardRefusal(error.status, code, error.message)
+            : item.request.replyToId !== undefined
+              ? happyMessagingReplyRefusal(error.status, code)
+              : undefined;
+    };
     const cloudMessageRemove = (sessionId: string, id: string, error: Error) => {
         const entry = sessions.get(sessionId);
         if (entry?.messages.get(id)?.pendingSend) {
@@ -6283,22 +6303,34 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 const code = stickerRefusalOf(error);
                 if (code !== undefined)
                     return new MessageRefusedError(t().desktop.cloudMessages.messageRefused, code);
-                // What it forwards was deleted meanwhile, or can't be forwarded: no
+                // What it forwards or answers was deleted meanwhile, or can't be: no
                 // retry can send it, so its own words go back to the composer that waits for them. After a
                 // restart none does, and it stays a failed message, words and all.
-                if (
-                    item.request.forward === undefined ||
-                    !cloudAcceptances.has(item.id) ||
-                    !(error instanceof HappyAgentApiError)
-                )
-                    return undefined;
-                const refusal = happyMessagingForwardRefusal(error.status, error.code ?? undefined);
+                const refusal = cloudAcceptances.has(item.id)
+                    ? carriedRefusal(item, error)
+                    : undefined;
                 return (
                     refusal &&
-                    new (refusal.final ? MessageForwardGoneError : MessageRefusedError)(
+                    new (refusal.final ? MessageCarriedGoneError : MessageRefusedError)(
                         refusal.message,
                     )
                 );
+            },
+            revised(item, error) {
+                // With no composer left to take the words back, they wait without
+                // the message they can't answer: Retry then sends them alone.
+                if (
+                    item.kind !== "message" ||
+                    item.request.replyToId === undefined ||
+                    carriedRefusal(item, error)?.final !== true
+                )
+                    return undefined;
+                const { replied: _replied, request, ...rest } = item;
+                const { replyToId: _replyToId, ...alone } = request;
+                const next = { ...rest, request: alone };
+                const entry = sessions.get(item.agentId);
+                if (entry) cloudEcho(entry, next, true);
+                return next;
             },
         });
         cloudDrafts = journal?.drafts;
@@ -7144,6 +7176,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                               `v0/messaging/channels/${encodeURIComponent(channelId)}/files/${encodeURIComponent(digest)}`,
                           ),
                       );
+            const replied =
+                input.replying === undefined ? undefined : messageRepliedSend(input.replying);
             const content = input.content
                 ?.filter((block) => block.type !== "file")
                 .map((block) =>
@@ -7202,6 +7236,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                     ] as unknown as typeof richContent,
                                 }),
                       }),
+                ...(input.replying === undefined
+                    ? {}
+                    : { replyToId: input.replying.source.messageId }),
                 delivery,
                 mode,
                 ...(environmentDeviceId !== undefined &&
@@ -7233,7 +7270,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                       ? [{ type: "text", text: requestText }, ...richContent]
                                       : [...content, ...files]),
                               ] as unknown as typeof content),
-                        metadata: forwardedMetadata(forwarded),
+                        metadata: carriedMetadata({
+                            ...(forwarded === undefined ? {} : { forwarded }),
+                            ...(replied === undefined ? {} : { replied }),
+                        }),
                         status: "pending",
                         delivery,
                         mode,
@@ -7254,6 +7294,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         createdAt: now(),
                         ...(input.uploads?.length ? { uploads: input.uploads } : {}),
                         ...(forwarded === undefined ? {} : { forwarded }),
+                        ...(replied === undefined ? {} : { replied }),
                         ...(stickerEcho ? { sticker: stickerEcho } : {}),
                         request,
                     })

@@ -186,12 +186,20 @@ export function happyAgentAgentIdentitySourceCreate(deps: {
     };
 }
 
-/** The agents a transcript names: those that sent messages into it, other than the reader's own, and those its calls made. */
+/**
+ * The agents the transcript of `ownId` names: those that sent messages into
+ * it, other than the reader's own, those its calls made, and those answered.
+ */
 export function happyAgentTranscriptSenderIds(
     elements: readonly ChatElement[],
+    ownId: string,
 ): ReadonlySet<string> {
     const ids = new Set<string>();
     for (const element of elements) {
+        const answered =
+            element.kind === "user_message" ? element.replied?.quoted.from.agent : undefined;
+        if (answered?.agentId && answered.name === null && answered.agentId !== ownId)
+            ids.add(answered.agentId);
         if (element.kind === "inbound_agent_message") ids.add(element.agentId);
         else if (element.kind === "user_message" && element.senderAgent !== undefined)
             ids.add(element.senderAgent.agentId);

@@ -8,7 +8,10 @@ import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloud
 import type { HappyAgentSpaceResult } from "../spaces/spaceResult.js";
 import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
-import type { HappyMessagingForwardedFrom } from "../messaging/messagingTypes.js";
+import type {
+    HappyMessagingForwardedFrom,
+    HappyMessagingQuoted,
+} from "../messaging/messagingTypes.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
 import type { HappyAgentEntityTile } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentGenUiToolCall } from "../happyAgent/happyAgentGenUiActionResult.js";
@@ -821,6 +824,8 @@ export interface ConversationMessageReplyTo {
     readonly thumbnail?: { readonly url?: string; readonly thumbhash?: string };
     /** It was deleted: there is nothing to take the reader to. */
     readonly deleted?: true;
+    /** The message itself, for a surface that knows the people and links in it to say it itself. */
+    readonly original?: HappyMessagingQuoted;
 }
 
 /**

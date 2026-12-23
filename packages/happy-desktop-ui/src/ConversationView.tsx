@@ -385,6 +385,8 @@ export type ConversationViewProps = {
     onMessageLinkCopy?: ConversationEntryViewProps["onMessageLinkCopy"];
     onMessageShare?: ConversationEntryViewProps["onMessageShare"];
     messageForward?: ConversationEntryViewProps["messageForward"];
+    /** Answers a message of an agent's conversation; see `ConversationEntryViewProps.messageReply`. */
+    messageReply?: ConversationEntryViewProps["messageReply"];
     /** Lets the reader react to messages; see `ConversationEntryViewProps.onReactionSet`. */
     onReactionSet?: ConversationEntryViewProps["onReactionSet"];
     /** The conversation's pinned messages, by message ID; each wears a mark on its first row. */
@@ -1633,6 +1635,9 @@ export function ConversationView(props: ConversationViewProps) {
                                         : {})}
                                     {...(props.messageForward
                                         ? { messageForward: props.messageForward }
+                                        : {})}
+                                    {...(props.messageReply
+                                        ? { messageReply: props.messageReply }
                                         : {})}
                                     {...(props.onMessageLinkCopy
                                         ? { onMessageLinkCopy: props.onMessageLinkCopy }

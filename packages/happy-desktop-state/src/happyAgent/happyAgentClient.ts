@@ -32,7 +32,7 @@ import {
     happyAgentFileLinkWorkspaceResolve,
     type HappyAgentFileLinkTarget,
 } from "./happyAgentFileLink.js";
-import { happyAgentForwardedAgent } from "./happyAgentForwardedAgent.js";
+import { happyAgentForwardedAgent, happyAgentRepliedAgent } from "./happyAgentForwardedAgent.js";
 import {
     happyAgentAgentIdentitySourceCreate,
     type HappyAgentAgentIdentitySource,
@@ -531,6 +531,8 @@ export interface HappyAgentWorkspaceClient {
     channelForwardsSupported(): boolean;
     /** Whether a message of an agent's conversation can be forwarded (`capabilities.agentMessageForwards`). */
     agentMessageForwardsSupported(): boolean;
+    /** Whether a message of an agent's conversation can be answered (`capabilities.agentReplies`). */
+    agentRepliesSupported(): boolean;
     /**
      * What this connection's server does for Gen UI actions it runs itself,
      * such as secret forms. Undefined while its health does not say it serves them.
@@ -2288,6 +2290,8 @@ export function happyAgentWorkspaceClientCreate(
             happyAgentHealthCapability(deps.connection.sync.health(), "channelForwards"),
         agentMessageForwardsSupported: () =>
             happyAgentHealthCapability(deps.connection.sync.health(), "agentMessageForwards"),
+        agentRepliesSupported: () =>
+            happyAgentHealthCapability(deps.connection.sync.health(), "agentReplies"),
         plugins() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "plugins"))
@@ -3030,19 +3034,23 @@ export function happyAgentWorkspaceClientCreate(
                             list: workspace.sessionList(),
                             ...(automataOf() ? { automata: automataOf()!.list() } : {}),
                         })),
-                        forwardWho: () => {
+                        messageWho: (use) => {
                             const request = deps.cloudRequest;
                             const team =
                                 request === undefined
                                     ? undefined
                                     : messagingOf(request).store.get();
+                            const agentOf =
+                                use === "forward"
+                                    ? happyAgentForwardedAgent
+                                    : happyAgentRepliedAgent;
                             return {
                                 ...(team?.viewerId === undefined
                                     ? {}
                                     : { viewerId: team.viewerId }),
                                 userName: (userId) => team?.people.get(userId)?.name,
                                 agent: (agentId) =>
-                                    happyAgentForwardedAgent(
+                                    agentOf(
                                         agentId,
                                         workspace.sessionList().get(),
                                         automataOf()?.list().get(),

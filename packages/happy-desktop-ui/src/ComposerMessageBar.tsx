@@ -13,7 +13,7 @@ export interface ComposerMessageBarProps {
     readonly kind: "reply" | "forward";
     /** "Replying to Ada", "Forwarding from Ada". */
     readonly label: string;
-    readonly message: HappyMessagingForwardedMessage;
+    readonly message: Parameters<typeof messagingMessageExcerpt>[0];
     readonly closeLabel: string;
     readonly onClose: (() => void) | undefined;
     /** What the links in its words read as. */

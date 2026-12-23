@@ -1017,8 +1017,9 @@ export default translation<"ca", typeof en>()({
         forwardFailed: "No s'ha pogut reenviar el missatge: {reason}",
         forwardDeleted: "El missatge s'ha eliminat.",
         forwardUnavailable: "El missatge o el xat de destinació no està disponible.",
-        forwardUnfinished:
+        messageUnfinished:
             "Encara s'està escrivint el missatge. Torna-ho a provar quan estigui acabat.",
+        replyRefused: "No es pot respondre a aquest missatge.",
         forwardRefused: "Aquest missatge no es pot reenviar.",
         messageUnavailable:
             "Aquest missatge no està disponible. Pot ser que s'hagi eliminat o que no hi tinguis accés.",
