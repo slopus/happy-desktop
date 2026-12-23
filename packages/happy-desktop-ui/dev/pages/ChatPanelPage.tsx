@@ -55,7 +55,7 @@ export function ChatPanelPage() {
             summary="One bot's chat as a small card that floats over other apps: its face and name, and a one-line input. 360 wide; sending opens the exchange below the card, which never moves. It lays a tint over its window's own material."
             title="Chat panel"
         >
-            <div className="specimen-grid specimen-grid--sizes">
+            <div className="specimen-grid">
                 {STATES.map((state) => (
                     <Specimen
                         detail={`360×${String(state.height)}`}
