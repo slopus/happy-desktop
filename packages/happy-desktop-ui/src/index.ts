@@ -836,6 +836,11 @@ export {
     type ConfirmPopoverProps,
     type ConfirmPopoverTone,
 } from "./ConfirmPopover";
+export {
+    EntityIconPicker,
+    type EntityIconPickerProps,
+    type EntityIconPickerTile,
+} from "./EntityIconPicker";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { MenuButton, type MenuButtonProps } from "./MenuButton";
 export { Modal, type ModalFrame, type ModalProps, type ModalSize, type ModalTone } from "./Modal";

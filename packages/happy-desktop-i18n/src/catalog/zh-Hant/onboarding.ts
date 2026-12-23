@@ -116,6 +116,9 @@ export default translation<"zh-Hant", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "裁切圖片",
+        use: "使用",
+        notChangedPicture: "圖片未變更",
         title: "裁切照片",
         save: "儲存照片",
         notChanged: "照片未變更",

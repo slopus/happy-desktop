@@ -487,6 +487,8 @@ export interface HappyAgentSpaceViewerProps {
     readonly trailing?: ReactNode;
     /** The Space's own icon, which its header wears in place of the Spaces glyph. */
     readonly imageUrl?: string | undefined;
+    /** Says `imageUrl` is a built-in icon in this colour, drawn on its own tinted tile. */
+    readonly imageIconColor?: string | undefined;
 }
 
 /**
@@ -498,6 +500,7 @@ export function HappyAgentSpaceViewer({
     children,
     trailing,
     imageUrl,
+    imageIconColor,
 }: HappyAgentSpaceViewerProps) {
     const version = viewer.page?.number;
     const words = t().content.spaces;
@@ -510,7 +513,13 @@ export function HappyAgentSpaceViewer({
                 className="happy-space-window__header"
                 mark={
                     imageUrl ? (
-                        <Avatar imageUrl={imageUrl} initials="" size="xs" type="agent" />
+                        <Avatar
+                            imageIconColor={imageIconColor}
+                            imageUrl={imageUrl}
+                            initials=""
+                            size="xs"
+                            type="agent"
+                        />
                     ) : (
                         <Icon name="space" size={16} />
                     )

@@ -1,6 +1,7 @@
 import { happyAgentArtifactTypeProject } from "../artifacts/artifactProject.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 import { conversationStickerRead } from "../stickers/stickerRead.js";
 import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
 import type {
@@ -128,8 +129,20 @@ function avatarRead(
     endpoint: string,
 ): HappyMessagingChannel["avatar"] {
     const avatar = messagingRecordOf(value);
-    if (avatar?.kind !== "image" || typeof avatar.thumbhash !== "string" || avatar.thumbhash === "")
+    if (
+        (avatar?.kind !== "image" && avatar?.kind !== "icon") ||
+        typeof avatar.thumbhash !== "string" ||
+        avatar.thumbhash === ""
+    )
         return null;
+    const icon: HappyAgentEntityIcon | undefined =
+        avatar.kind !== "icon" || typeof avatar.color !== "string"
+            ? undefined
+            : avatar.source === "catalog" && typeof avatar.name === "string"
+              ? { source: "catalog", name: avatar.name, color: avatar.color }
+              : avatar.source === "custom"
+                ? { source: "custom", color: avatar.color }
+                : undefined;
     return {
         url: happyAgentImageUrl(
             endpoint,
@@ -137,6 +150,7 @@ function avatarRead(
             avatar.thumbhash,
         ),
         thumbhash: avatar.thumbhash,
+        ...(icon ? { icon } : {}),
     };
 }
 

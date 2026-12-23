@@ -49,6 +49,8 @@ import type {
     HappyAgentAnsweredUserInput,
     HappyAgentAvatarImage,
     HappyAgentChiefOfStaff,
+    HappyAgentEntityIcon,
+    HappyAgentEntityIconSet,
     HappyAgentPermissionMode,
     HappyAgentSubtaskActivity,
 } from "../happyAgent/happyAgentTypes.js";
@@ -1010,8 +1012,11 @@ export interface TaskGroup {
      * they are a member of it.
      */
     ownerLeftAt: number | null;
-    /** Present when the task has a picture of its own; the bytes are fetched separately. */
-    avatar?: { url: string; thumbhash: string };
+    /**
+     * Present when the task has a picture of its own; the bytes are fetched
+     * separately. `icon` says which built-in icon it is, when it is one.
+     */
+    avatar?: { url: string; thumbhash: string; icon?: HappyAgentEntityIcon };
     /** The task's one conversation. */
     session: GroupSession;
     /** Active, user-interactive child tasks in the daemon's explicit tree order. */
@@ -1640,6 +1645,8 @@ export interface HappyAgentConnection {
     renameTask(taskId: string, name: string): MutationId;
     /** Puts a picture on a task for everyone, guarded by its version. Wait on it with `avatarWait`. */
     setTaskAvatar(taskId: string, image: HappyAgentAvatarImage): MutationId;
+    /** Puts one of the server's built-in icons on a task, guarded as `setTaskAvatar` is. */
+    setTaskAvatarIcon(taskId: string, icon: HappyAgentEntityIconSet): MutationId;
     /** Takes a task's picture away, guarded by its version as `setTaskAvatar` is. */
     deleteTaskAvatar(taskId: string): MutationId;
     /**

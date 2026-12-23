@@ -288,6 +288,15 @@ export default translation<"ko", typeof en>()({
         revoked: "{day} 취소됨",
         expiredOn: "{day} 만료됨",
     },
+    iconPicker: {
+        title: "아이콘",
+        name: "이름",
+        icons: "아이콘",
+        upload: "사진 업로드",
+        color: "색상",
+        loadFailed: "아이콘을 불러오지 못했습니다.",
+        remove: "아이콘 제거",
+    },
     menu: {
         archiveSubtask: "하위 작업 보관",
         renameTask: "작업 이름 바꾸기",

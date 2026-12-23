@@ -287,6 +287,15 @@ export default source({
         revoked: "Revoked {day}",
         expiredOn: "Expired {day}",
     },
+    iconPicker: {
+        title: "Icon",
+        name: "Name",
+        icons: "Icons",
+        upload: "Upload image",
+        color: "Color",
+        loadFailed: "The icons could not be loaded.",
+        remove: "Remove icon",
+    },
     menu: {
         archiveSubtask: "Archive subtask",
         renameTask: "Rename task",

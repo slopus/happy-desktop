@@ -118,6 +118,9 @@ export default translation<"pl", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "Przytnij obraz",
+        use: "Użyj",
+        notChangedPicture: "Obraz nie został zmieniony",
         title: "Przytnij zdjęcie",
         save: "Zapisz zdjęcie",
         notChanged: "Zdjęcie bez zmian",

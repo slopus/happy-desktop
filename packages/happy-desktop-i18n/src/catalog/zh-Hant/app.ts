@@ -283,6 +283,15 @@ export default translation<"zh-Hant", typeof en>()({
         revoked: "{day}撤銷",
         expiredOn: "{day}到期",
     },
+    iconPicker: {
+        title: "圖示",
+        name: "名稱",
+        icons: "圖示",
+        upload: "上傳圖片",
+        color: "顏色",
+        loadFailed: "無法載入圖示。",
+        remove: "移除圖示",
+    },
     menu: {
         archiveSubtask: "封存子任務",
         renameTask: "重新命名任務",

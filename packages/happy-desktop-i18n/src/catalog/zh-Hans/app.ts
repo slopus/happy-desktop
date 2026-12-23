@@ -283,6 +283,15 @@ export default translation<"zh-Hans", typeof en>()({
         revoked: "{day}撤销",
         expiredOn: "{day}过期",
     },
+    iconPicker: {
+        title: "图标",
+        name: "名称",
+        icons: "图标",
+        upload: "上传图片",
+        color: "颜色",
+        loadFailed: "无法加载图标。",
+        remove: "移除图标",
+    },
     menu: {
         archiveSubtask: "归档子任务",
         renameTask: "重命名任务",

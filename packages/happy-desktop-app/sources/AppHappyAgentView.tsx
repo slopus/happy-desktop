@@ -454,6 +454,8 @@ import {
     markdownDiffCompute,
     MarkdownDocument,
     ConfirmPopover,
+    EntityIconPicker,
+    ProfilePhotoCropDialog,
     Modal,
     ModalOverlay,
     ModalOverlayPresence,
@@ -4433,6 +4435,7 @@ function sidebarLayoutEntriesOf(
             shared.get(key)?.title ||
             t().app.spaces.space;
         const imageUrl = navigation.avatars.get(key.slice("space:".length));
+        const imageIconColor = navigation.icons.get(key.slice("space:".length))?.color;
         add(
             key,
             [
@@ -4440,7 +4443,9 @@ function sidebarLayoutEntriesOf(
                     id: key,
                     label,
                     kind: "project",
-                    ...(imageUrl ? { imageUrl } : { icon: "space", tint: "indigo" }),
+                    ...(imageUrl
+                        ? { imageUrl, ...(imageIconColor ? { imageIconColor } : {}) }
+                        : { icon: "space", tint: "indigo" }),
                 },
             ],
             false,
@@ -5793,24 +5798,31 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         entityAvatars?.get ?? entityAvatarsNone,
     );
     /**
-     * Picks a picture for what the target names and opens it in the crop,
-     * which sends the square chosen, or takes its icon away.
+     * Opens the icon picker where the menu stood, on a server with built-in
+     * icons, or picks a picture for what the target names and opens it in the
+     * crop, which sends the square chosen; or takes its icon away.
      */
     const entityIconChange = (
         store: import("happy-desktop-state").HappyAgentEntityAvatarsStore,
         crop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined,
         target: import("happy-desktop-state").HappyAgentEntityAvatarTarget,
         change: "change" | "remove",
+        at: { readonly x: number; readonly y: number },
+        /** What it wears now: a built-in icon, a picture (`true`), or nothing. */
+        current: import("happy-desktop-state").HappyAgentEntityIcon | boolean,
     ): void => {
         if (change === "remove") store.avatarRemove(target);
+        else if (store.iconsOffered()) store.pickerOpen(target, at, current);
         else if (crop)
             filePick(PICTURE_PICKER_ACCEPT, (file) =>
                 crop.pictureChoose({ kind: "entity", target }, file),
             );
+        else filePick(PICTURE_PICKER_ACCEPT, (file) => store.avatarChoose(target, file));
     };
     const messagingIconChange = (
         channelId: HappyMessagingChannelId,
         change: "change" | "remove",
+        at: { readonly x: number; readonly y: number },
     ): void => {
         const entry = messagingEntries.find((candidate) => candidate.channel.id === channelId);
         if (!entityAvatars || entry?.channel.kind !== "channel") return;
@@ -5819,6 +5831,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             pictureCrop,
             { kind: "channel", channelId, name: `#${entry.channel.name ?? ""}` },
             change,
+            at,
+            entry.channel.avatar?.icon ?? entry.channel.avatar !== null,
         );
     };
     // Voice calls in the server's channels and direct messages, where it has
@@ -6099,6 +6113,107 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       messageId,
                       errors,
                   });
+    // The picker a row's "Change icon…" opens, hung where its menu stood. Its
+    // name and picture are read live, so the server's answer redraws them.
+    const iconPicker = entityAvatarsSnapshot.picker;
+    const iconPickerFace = (():
+        | {
+              readonly key: string;
+              readonly title: string;
+              readonly url: string | undefined;
+              readonly iconColor: string | undefined;
+              readonly rename: ((name: string) => void) | undefined;
+          }
+        | undefined => {
+        const target = iconPicker?.target;
+        switch (target?.kind) {
+            case "task": {
+                const task = active?.tasks?.find((entry) => entry.id === target.taskId);
+                const workspace = active?.session?.workspace;
+                return {
+                    key: `task:${target.taskId}`,
+                    title: task?.name ?? target.name,
+                    url: task?.avatar?.url,
+                    iconColor: task?.avatar?.icon?.color,
+                    rename: workspace
+                        ? (name) =>
+                              void workspace.taskRename(target.taskId, name).catch(() => undefined)
+                        : undefined,
+                };
+            }
+            case "channel": {
+                const entry = messagingEntries.find(
+                    (candidate) => candidate.channel.id === target.channelId,
+                );
+                return {
+                    key: `channel:${target.channelId}`,
+                    title: entry?.channel.name ?? target.name,
+                    url: entry?.channel.avatar?.url,
+                    iconColor: entry?.channel.avatar?.icon?.color,
+                    rename:
+                        messaging.owner || entry?.membership.role === "admin"
+                            ? (name) => messagingStore.channelRename(target.channelId, name)
+                            : undefined,
+                };
+            }
+            case "space":
+                // A Space's title is its app's, saved with its drafts: not renamed here.
+                return {
+                    key: `space:${target.spaceId}`,
+                    title: navigation.titles.get(target.spaceId) ?? target.name,
+                    url: navigation.avatars.get(target.spaceId),
+                    iconColor: navigation.icons.get(target.spaceId)?.color,
+                    rename: undefined,
+                };
+            default:
+                return undefined;
+        }
+    })();
+    const entityIconPicker =
+        iconPicker && iconPickerFace && entityAvatars ? (
+            <EntityIconPicker
+                key={iconPickerFace.key}
+                at={iconPicker.at}
+                catalog={iconPicker.catalog}
+                chosen={iconPicker.chosen}
+                currentIconColor={iconPickerFace.iconColor}
+                currentUrl={iconPickerFace.url}
+                onClose={entityAvatars.pickerClose}
+                onColorChoose={entityAvatars.pickerColorChoose}
+                onIconChoose={entityAvatars.pickerIconChoose}
+                onRemove={() => {
+                    entityAvatars.avatarRemove(iconPicker.target);
+                    entityAvatars.pickerClose();
+                }}
+                onTitleCommit={iconPickerFace.rename}
+                onUpload={() => {
+                    const target = iconPicker.target;
+                    entityAvatars.pickerClose();
+                    filePick(PICTURE_PICKER_ACCEPT, (file) =>
+                        pictureCrop
+                            ? pictureCrop.pictureChoose({ kind: "entity", target }, file)
+                            : entityAvatars.avatarChoose(target, file),
+                    );
+                }}
+                color={iconPicker.color}
+                colors={iconPicker.colors}
+                removable={iconPicker.pictured}
+                tiles={iconPicker.tiles}
+                title={iconPickerFace.title}
+            />
+        ) : null;
+    // A picked picture that is not square is cropped before it goes up.
+    const entityPictureCrop = entityAvatarsSnapshot.crop;
+    const entityCropDialog =
+        entityPictureCrop && entityAvatars ? (
+            <ProfilePhotoCropDialog
+                key={entityPictureCrop.view.imageUrl}
+                onCancel={entityAvatars.cropCancel}
+                onConfirm={entityAvatars.cropConfirm}
+                purpose="picture"
+                source={entityPictureCrop.view}
+            />
+        ) : null;
     const sidebarFooter = (
         <SidebarFooter
             bugReport={
@@ -6198,6 +6313,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     : sidebarLayoutStore.failureDismiss()
                         }
                     />
+                    {entityIconPicker}
+                    {entityCropDialog}
                     {announcement && !mutationFailure ? (
                         <SidebarAnnouncement
                             body={announcement.body}
@@ -6587,7 +6704,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             props.onChatWindowOpen !== undefined,
         );
     };
-    const rowMenuSelect = (item: SidebarItem, actionId: string): void => {
+    const rowMenuSelect = (
+        item: SidebarItem,
+        actionId: string,
+        at: { readonly x: number; readonly y: number },
+    ): void => {
         const spaceId = spaceIdOfRow(item.id);
         if (
             spaceId !== undefined &&
@@ -6603,6 +6724,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     name: navigation.titles.get(spaceId) || t().app.spaces.space,
                 },
                 actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
+                at,
+                navigation.icons.get(spaceId) ?? navigation.avatars.has(spaceId),
             );
         const entry = messagingEntryOf(item.id);
         if (entry && active && actionId === MENU_CHAT_WINDOW_OPEN)
@@ -6619,6 +6742,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 messagingSettingsOpen,
                 messagingIconChange,
                 channelShareOpen,
+                at,
             );
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
@@ -6711,6 +6835,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     happyAgent.session?.pictureCrop?.(),
                     { kind: "task", taskId: task.id, name: task.name },
                     actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
+                    at,
+                    task.avatar?.icon ?? task.avatar !== undefined,
                 );
             return;
         }
@@ -7348,7 +7474,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     ).catch(() => undefined);
                 },
             }}
-            onItemMenuSelect={(item, actionId) => {
+            onItemMenuSelect={(item, actionId, at) => {
                 const layoutKey = sidebarLayoutKeyOf(item.id);
                 if (layoutKey?.startsWith("widget:") && actionId === SIDEBAR_WIDGET_MENU_DELETE) {
                     widgetsStore?.widgetDeleteConfirmOpen(
@@ -7379,7 +7505,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     if (actionId === SIDEBAR_LAYOUT_MENU_REMOVE) sidebarRemovedClose(item.id);
                     return;
                 }
-                rowMenuSelect(item, actionId);
+                rowMenuSelect(item, actionId, at);
             }}
             // The Bots heading's menu of hidden bots puts one, or all, back.
             onSectionMenuSelect={(sectionId, _source, actionId) => {
@@ -7806,7 +7932,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         (messaging.owner || entry?.membership.role === "admin")
                     }
                     label={title}
-                    onMenuSelect={(action) =>
+                    onMenuSelect={(action, at) =>
                         messagingMenuSelect(
                             messagingStore,
                             id,
@@ -7814,6 +7940,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             messagingSettingsOpen,
                             messagingIconChange,
                             channelShareOpen,
+                            at,
                         )
                     }
                     shareOffered={sidebarShares !== undefined}
@@ -9984,6 +10111,7 @@ function HappyAgentCommandPalette(
                       title: props.spaces?.titles.get(entry.spaceId) || t().app.spaces.space,
                       preview: entry.preview,
                       imageUrl: props.spaces?.avatars.get(entry.spaceId),
+                      imageIconColor: props.spaces?.icons.get(entry.spaceId)?.color,
                   })),
               }
             : {}),
@@ -10144,6 +10272,9 @@ function paletteResultsRow(
                         ...(row.glyph.imageUrl === undefined
                             ? {}
                             : { imageUrl: row.glyph.imageUrl }),
+                        ...(row.glyph.imageIconColor === undefined
+                            ? {}
+                            : { imageIconColor: row.glyph.imageIconColor }),
                         ...(row.glyph.icon === undefined ? {} : { icon: row.glyph.icon }),
                         ...(row.glyph.placeholderSeed === undefined
                             ? {}
@@ -11544,6 +11675,7 @@ const EMPTY_SPACE_NAVIGATION: import("happy-desktop-state").SpaceNavigation = {
     opened: [],
     titles: new Map(),
     avatars: new Map(),
+    icons: new Map(),
     shareable: new Set(),
 };
 const spaceNavigationNone = () => EMPTY_SPACE_NAVIGATION;

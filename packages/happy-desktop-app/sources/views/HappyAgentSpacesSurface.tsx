@@ -40,11 +40,14 @@ export function openedSpaceSections(navigation: SpaceNavigation): SidebarSection
             items: navigation.opened.map(({ spaceId }) => {
                 const label = navigation.titles.get(spaceId) || t().app.spaces.space;
                 const imageUrl = navigation.avatars.get(spaceId);
+                const imageIconColor = navigation.icons.get(spaceId)?.color;
                 return {
                     id: spaceRowId(spaceId),
                     label,
                     kind: "project",
-                    ...(imageUrl ? { imageUrl } : { icon: "space", tint: "indigo" }),
+                    ...(imageUrl
+                        ? { imageUrl, ...(imageIconColor ? { imageIconColor } : {}) }
+                        : { icon: "space", tint: "indigo" }),
                     reorderable: false,
                     action: {
                         icon: "close",
@@ -214,6 +217,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
     return (
         <HappyAgentSpaceViewer
             imageUrl={space ? navigation.avatars.get(space.id) : undefined}
+            imageIconColor={space ? navigation.icons.get(space.id)?.color : undefined}
             viewer={viewer}
             trailing={
                 <>

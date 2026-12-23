@@ -31,6 +31,19 @@ const space = Type.Object({
     avatar: Type.Optional(
         Type.Union([
             Type.Object({ kind: Type.Literal("image"), thumbhash: Type.String({ minLength: 1 }) }),
+            Type.Object({
+                kind: Type.Literal("icon"),
+                source: Type.Literal("catalog"),
+                name: Type.String(),
+                color: Type.String(),
+                thumbhash: Type.String({ minLength: 1 }),
+            }),
+            Type.Object({
+                kind: Type.Literal("icon"),
+                source: Type.Literal("custom"),
+                color: Type.String(),
+                thumbhash: Type.String({ minLength: 1 }),
+            }),
             Type.Null(),
         ]),
     ),

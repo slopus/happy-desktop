@@ -2851,6 +2851,10 @@ export function happyAgentWorkspaceClientCreate(
                 return undefined;
             entityAvatarsStore ??= happyAgentEntityAvatarsStoreCreate({
                 request,
+                endpoint: deps.client.endpoint,
+                ...(deps.profilePhotoCodec ? { codec: deps.profilePhotoCodec } : {}),
+                iconsOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "entityIcons"),
                 client: deps.client,
                 connectActions: deps.connection,
             });

@@ -224,6 +224,17 @@
     }
 }
 
+/* An icon is a mark, not a photo: its own colour, softly, fills the tile
+   (the placeholder while it loads), and the server's PNG, its margin baked
+   in, covers the box. */
+.happy-avatar[data-image-icon] {
+    background: color-mix(
+        in srgb,
+        var(--happy-avatar-icon-color) var(--happy-avatar-icon-tile),
+        transparent
+    );
+}
+
 .happy-avatar__image {
     display: block;
     width: 100%;

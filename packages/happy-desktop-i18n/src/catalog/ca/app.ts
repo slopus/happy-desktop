@@ -330,6 +330,15 @@ export default translation<"ca", typeof en>()({
         revoked: "Revocada el {day}",
         expiredOn: "Va caducar el {day}",
     },
+    iconPicker: {
+        title: "Icona",
+        name: "Nom",
+        icons: "Icones",
+        upload: "Puja una imatge",
+        color: "Color",
+        loadFailed: "No s’han pogut carregar les icones.",
+        remove: "Treu la icona",
+    },
     menu: {
         archiveSubtask: "Arxiva la subtasca",
         renameTask: "Canvia el nom de la tasca",

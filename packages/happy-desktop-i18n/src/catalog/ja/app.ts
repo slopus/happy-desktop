@@ -295,6 +295,15 @@ export default translation<"ja", typeof en>()({
         revoked: "取り消し：{day}",
         expiredOn: "期限切れ：{day}",
     },
+    iconPicker: {
+        title: "アイコン",
+        name: "名前",
+        icons: "アイコン",
+        upload: "画像をアップロード",
+        color: "色",
+        loadFailed: "アイコンを読み込めませんでした。",
+        remove: "アイコンを削除",
+    },
     menu: {
         archiveSubtask: "サブタスクをアーカイブ",
         renameTask: "タスク名を変更",

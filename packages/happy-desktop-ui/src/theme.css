@@ -114,6 +114,10 @@
     --success: #34c759;
     --surface: #ffffff;
     --surface-ripple: rgb(0 0 0 / 0.08);
+    /* How much of a built-in icon's own colour fills the tile behind it. */
+    --happy-avatar-icon-tile: 14%;
+    /* A built-in icon's own colour, which its avatar sets inline from the server's data. */
+    --happy-avatar-icon-color: transparent;
     --surface-pressed: #f0f0f2;
     --surface-selected: #eaeaea;
     --surface-pressed-overlay: transparent;
@@ -577,6 +581,7 @@
         --success: #32d74b;
         --surface: #212121;
         --surface-ripple: rgb(255 255 255 / 0.08);
+        --happy-avatar-icon-tile: 22%;
         --surface-pressed: #2c2c2e;
         --surface-selected: #2c2c2e;
         --surface-pressed-overlay: transparent;
@@ -854,6 +859,7 @@
     --success: #32d74b;
     --surface: #212121;
     --surface-ripple: rgb(255 255 255 / 0.08);
+    --happy-avatar-icon-tile: 22%;
     --surface-pressed: #2c2c2e;
     --surface-selected: #2c2c2e;
     --surface-pressed-overlay: transparent;

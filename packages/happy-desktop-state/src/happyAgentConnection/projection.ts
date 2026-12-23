@@ -1306,6 +1306,17 @@ export function projectTasks(
                                   task.avatar.thumbhash,
                               ),
                               thumbhash: task.avatar.thumbhash,
+                              ...(task.avatar.kind !== "icon"
+                                  ? {}
+                                  : task.avatar.source === "catalog"
+                                    ? {
+                                          icon: {
+                                              source: "catalog",
+                                              name: task.avatar.name,
+                                              color: task.avatar.color,
+                                          },
+                                      }
+                                    : { icon: { source: "custom", color: task.avatar.color } }),
                           },
                       }),
                 session: taskSessionUnread(

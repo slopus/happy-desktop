@@ -119,6 +119,9 @@ export default translation<"ko", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "사진 자르기",
+        use: "사용",
+        notChangedPicture: "사진이 변경되지 않았습니다",
         title: "사진 자르기",
         save: "사진 저장",
         notChanged: "사진 변경 안 됨",

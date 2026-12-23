@@ -10,6 +10,7 @@ import { spaceCatalogStoreCreate, type HappyAgentSpaceCatalogStore } from "./spa
 import { spaceFollowCreate } from "./spaceFollow.js";
 import { spacePath, spaceRead, type HappyAgentSpace } from "./spaceRead.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 import { spaceViewerStoreCreate, type HappyAgentSpaceViewerStore } from "./spaceViewerStore.js";
 
 export interface SpaceTransport {
@@ -22,6 +23,8 @@ export interface SpaceNavigation {
     readonly titles: ReadonlyMap<string, string>;
     /** The opened Spaces that wear an icon of their own, as the address of its picture. */
     readonly avatars: ReadonlyMap<string, string>;
+    /** Of those, the ones whose icon is a built-in one, as chosen (`capabilities.entityIcons`). */
+    readonly icons: ReadonlyMap<string, HappyAgentEntityIcon>;
     /** The opened Spaces the reader may share (`canShare`), as last read. */
     readonly shareable: ReadonlySet<string>;
 }
@@ -49,20 +52,33 @@ export function happyAgentSpacesCreate(
         opened: [],
         titles: new Map(),
         avatars: new Map(),
+        icons: new Map(),
         shareable: new Set(),
     }));
     /** Keeps what a read said of an opened Space: its title, its icon, and whether it can be shared. */
     const detailKeep = (id: string, space: HappyAgentSpace): void => {
-        const { opened, titles, avatars, shareable } = state.getState();
+        const { opened, titles, avatars, icons, shareable } = state.getState();
         if (!opened.some((entry) => entry.spaceId === id)) return;
         const canShare = space.canShare === true;
         const avatar =
             space.avatar == null
                 ? undefined
                 : happyAgentImageUrl(endpoint, `/${spacePath(id)}/avatar`, space.avatar.thumbhash);
+        const icon: HappyAgentEntityIcon | undefined =
+            space.avatar?.kind !== "icon"
+                ? undefined
+                : space.avatar.source === "catalog"
+                  ? { source: "catalog", name: space.avatar.name, color: space.avatar.color }
+                  : { source: "custom", color: space.avatar.color };
+        const iconHeld = icons.get(id);
+        const iconSame =
+            iconHeld?.color === icon?.color &&
+            (iconHeld?.source === "catalog" ? iconHeld.name : undefined) ===
+                (icon?.source === "catalog" ? icon.name : undefined);
         if (
             titles.get(id) === space.title &&
             avatars.get(id) === avatar &&
+            iconSame &&
             shareable.has(id) === canShare
         )
             return;
@@ -72,24 +88,35 @@ export function happyAgentSpacesCreate(
         const nextAvatars = new Map(avatars);
         if (avatar === undefined) nextAvatars.delete(id);
         else nextAvatars.set(id, avatar);
+        let nextIcons = icons;
+        if (!iconSame) {
+            const changed = new Map(icons);
+            if (icon === undefined) changed.delete(id);
+            else changed.set(id, icon);
+            nextIcons = changed;
+        }
         state.setState({
             titles: new Map(titles).set(id, space.title),
             avatars: nextAvatars,
+            icons: nextIcons,
             shareable: nextShareable,
         });
     };
     const shortcutRemove = (id: string) => {
-        const { opened, titles, avatars, shareable } = state.getState();
+        const { opened, titles, avatars, icons, shareable } = state.getState();
         if (!opened.some((entry) => entry.spaceId === id)) return;
         const nextTitles = new Map(titles);
         nextTitles.delete(id);
         const nextAvatars = new Map(avatars);
         nextAvatars.delete(id);
+        const nextIcons = new Map(icons);
+        nextIcons.delete(id);
         const nextShareable = new Set(shareable);
         nextShareable.delete(id);
         state.setState({
             titles: nextTitles,
             avatars: nextAvatars,
+            icons: nextIcons,
             shareable: nextShareable,
             opened: opened.filter((entry) => entry.spaceId !== id),
         });
@@ -170,6 +197,7 @@ export function happyAgentSpacesCreate(
                 opened: [],
                 titles: new Map(),
                 avatars: new Map(),
+                icons: new Map(),
                 shareable: new Set(),
             });
         },

@@ -118,6 +118,9 @@ export default translation<"ca", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "Retalla la imatge",
+        use: "Utilitza",
+        notChangedPicture: "La imatge no s’ha canviat",
         title: "Retalla la foto",
         save: "Desa la foto",
         notChanged: "La foto no ha canviat",

@@ -131,7 +131,10 @@ export function messagingChannelRow(
                         initials: initialsOf(title),
                     }
             : channel.avatar
-              ? { imageUrl: channel.avatar.url }
+              ? {
+                    imageUrl: channel.avatar.url,
+                    ...(channel.avatar.icon ? { imageIconColor: channel.avatar.icon.color } : {}),
+                }
               : { icon: channel.visibility === "private" ? "lock" : "hash" }),
         reorderable: false,
         unread: happyMessagingUnread(read),
@@ -321,9 +324,15 @@ export function messagingMenuSelect(
     /** Shows the channel with one part of its settings open. */
     onSettingsOpen: (channelId: HappyMessagingChannelId, view: HappyMessagingSettingsView) => void,
     /** Picks a new icon for the channel, or takes its icon away; absent where icons are not kept. */
-    onIcon?: (channelId: HappyMessagingChannelId, change: "change" | "remove") => void,
+    onIcon?: (
+        channelId: HappyMessagingChannelId,
+        change: "change" | "remove",
+        at: { readonly x: number; readonly y: number },
+    ) => void,
     /** Copies the channel's link or opens Send to… for it; absent where it cannot be shared. */
     onShare?: (channelId: HappyMessagingChannelId, action: ShareAction) => void,
+    /** Where the menu stood, in window coordinates, for the picker it opens. */
+    at: { readonly x: number; readonly y: number } = { x: 0, y: 0 },
 ): void {
     const share = shareMenuAction(action);
     if (share !== undefined) {
@@ -332,10 +341,10 @@ export function messagingMenuSelect(
     }
     switch (action) {
         case MESSAGING_MENU_ICON_CHANGE:
-            onIcon?.(channelId, "change");
+            onIcon?.(channelId, "change", at);
             break;
         case MESSAGING_MENU_ICON_REMOVE:
-            onIcon?.(channelId, "remove");
+            onIcon?.(channelId, "remove", at);
             break;
         case "settings":
         case "members":
@@ -459,7 +468,7 @@ export function HappyMessagingPane(props: {
     pins?: ReactNode;
     /** Who else is looking at it right now, before its people. */
     viewers?: ReactNode;
-    onMenuSelect: (action: string) => void;
+    onMenuSelect: (action: string, at: { readonly x: number; readonly y: number }) => void;
     /** Whether its menu offers a new icon for a channel, as `messagingMenuItems` says. */
     iconOffered?: boolean;
     /** Whether its menu offers the Share sheet. */
@@ -482,6 +491,9 @@ export function HappyMessagingPane(props: {
                   label: props.label,
                   closable: false,
                   ...(face === undefined ? {} : { imageUrl: face }),
+                  ...(channel?.kind === "channel" && channel.avatar?.icon
+                      ? { imageIconColor: channel.avatar.icon.color }
+                      : {}),
               };
     const entry = props.entry;
     return (
@@ -494,11 +506,11 @@ export function HappyMessagingPane(props: {
             barOverlay
             className="happy-messaging-pane"
             onSelect={() => {}}
-            onTabMenuSelect={(_tab, action) => {
+            onTabMenuSelect={(_tab, action, at) => {
                 const agentId = props.store?.get().ownAgentId;
                 if (action === "agent-open") {
                     if (agentId) props.onAgentOpen?.(agentId);
-                } else props.onMenuSelect(action);
+                } else props.onMenuSelect(action, at);
             }}
             size="medium"
             tabMenuItems={() =>

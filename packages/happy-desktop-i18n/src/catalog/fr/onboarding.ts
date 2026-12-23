@@ -121,6 +121,9 @@ export default translation<"fr", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "Recadrer l’image",
+        use: "Utiliser",
+        notChangedPicture: "Image non modifiée",
         title: "Recadrer la photo",
         save: "Enregistrer la photo",
         notChanged: "Photo inchangée",

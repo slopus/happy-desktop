@@ -351,6 +351,15 @@ export default translation<"pl", typeof en>()({
         revoked: "Unieważnione {day}",
         expiredOn: "Wygasło {day}",
     },
+    iconPicker: {
+        title: "Ikona",
+        name: "Nazwa",
+        icons: "Ikony",
+        upload: "Prześlij obraz",
+        color: "Kolor",
+        loadFailed: "Nie udało się wczytać ikon.",
+        remove: "Usuń ikonę",
+    },
     menu: {
         archiveSubtask: "Archiwizuj podzadanie",
         renameTask: "Zmień nazwę zadania",

@@ -119,6 +119,9 @@ export default translation<"ru", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "Обрезать изображение",
+        use: "Использовать",
+        notChangedPicture: "Изображение не изменено",
         title: "Обрезать фото",
         save: "Сохранить фото",
         notChanged: "Фото не изменено",

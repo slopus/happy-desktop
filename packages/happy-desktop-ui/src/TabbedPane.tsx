@@ -56,7 +56,11 @@ export type TabbedPaneProps = {
     onReorder?: (ids: readonly string[], movedId: string) => void;
     /** Returns the context-menu actions available for one tab. Empty means no menu. */
     tabMenuItems?: (tab: TabItem) => MenuItem[];
-    onTabMenuSelect?: (tab: TabItem, actionId: string) => void;
+    onTabMenuSelect?: (
+        tab: TabItem,
+        actionId: string,
+        at: { readonly x: number; readonly y: number },
+    ) => void;
     /**
      * What a right click on the band of a pane with one tab and no strip
      * offers, as a strip's tab offers its own: the rows of the pane's own

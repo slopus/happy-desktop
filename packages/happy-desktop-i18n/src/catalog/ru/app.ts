@@ -351,6 +351,15 @@ export default translation<"ru", typeof en>()({
         revoked: "Отозвано {day}",
         expiredOn: "Истекло {day}",
     },
+    iconPicker: {
+        title: "Значок",
+        name: "Название",
+        icons: "Значки",
+        upload: "Загрузить изображение",
+        color: "Цвет",
+        loadFailed: "Не удалось загрузить значки.",
+        remove: "Удалить значок",
+    },
     menu: {
         archiveSubtask: "Архивировать подзадачу",
         renameTask: "Переименовать задачу",
