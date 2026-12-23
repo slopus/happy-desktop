@@ -160,7 +160,9 @@ function providerErrorProject(
         readonly status?: unknown;
         readonly code?: unknown;
         readonly request?: unknown;
+        readonly provider?: unknown;
     };
+    const provider = (fields.provider ?? {}) as { readonly type?: unknown };
     const request = (fields.request ?? {}) as { readonly url?: unknown; readonly model?: unknown };
     return {
         message: failure.message,
@@ -170,6 +172,7 @@ function providerErrorProject(
                 ? fields.status
                 : null,
         code: isString(fields.code) && fields.code !== "" ? fields.code : null,
+        ...(isString(provider.type) ? { providerType: provider.type } : {}),
         ...(isString(request.url) && isString(request.model)
             ? { request: { url: request.url, model: request.model } }
             : {}),
