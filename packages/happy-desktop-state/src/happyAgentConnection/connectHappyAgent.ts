@@ -7899,6 +7899,32 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 `bot:${botId}`,
             );
         },
+        setBotAvatarIcon(botId, icon) {
+            return mutation(
+                "set_bot_avatar",
+                nextId(),
+                () => {
+                    const bot = botOf(botId);
+                    if (bot === undefined) throw new Error("The bot is not loaded.");
+                    return client.setBotAvatarIcon(
+                        botId,
+                        "name" in icon
+                            ? { name: icon.name, color: icon.color }
+                            : { color: icon.color },
+                        { ifMatch: bot.version, signal: rootController.signal },
+                    );
+                },
+                ({ bot: updated }) => {
+                    groupsStore.setState((state) => ({
+                        bots: replaceResource(state.bots, botOwned(updated)),
+                    }));
+                    publishGroups();
+                },
+                undefined,
+                undefined,
+                `bot:${botId}`,
+            );
+        },
         deleteBotAvatar(botId) {
             const mutationId = nextId();
             return mutation(

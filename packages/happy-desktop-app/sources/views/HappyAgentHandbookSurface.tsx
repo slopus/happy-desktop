@@ -131,6 +131,7 @@ function agentOf(
             kind: "agent",
             name: task.name,
             ...(face.imageUrl === undefined ? {} : { imageUrl: face.imageUrl }),
+            ...(face.imageIconColor === undefined ? {} : { imageIconColor: face.imageIconColor }),
             ...(face.placeholderSeed === undefined
                 ? {}
                 : { placeholderSeed: face.placeholderSeed }),

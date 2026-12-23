@@ -2190,7 +2190,12 @@ function AgentMessageFace(props: { face: ConversationAgentFace }) {
     const face = props.face;
     return (
         <Avatar
-            {...(face.kind === "image" ? { imageUrl: face.url } : { placeholderSeed: face.seed })}
+            {...(face.kind === "image"
+                ? {
+                      imageUrl: face.url,
+                      ...(face.iconColor === undefined ? {} : { imageIconColor: face.iconColor }),
+                  }
+                : { placeholderSeed: face.seed })}
             grayscale={face.grayscale}
             initials=""
             size="xs"

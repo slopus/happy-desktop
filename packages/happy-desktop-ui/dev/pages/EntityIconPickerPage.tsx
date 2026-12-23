@@ -170,7 +170,7 @@ export function EntityIconPickerPage() {
                 </Specimen>
                 <Specimen
                     detail="a kind whose server keeps no built-in icons for it · name, Upload image and Remove only"
-                    label="Pictures only (a bot today)"
+                    label="Pictures only"
                     number="EIP-05"
                     stage="app"
                 >
@@ -209,6 +209,35 @@ export function EntityIconPickerPage() {
                 >
                     <div data-shot="channel-menu" style={{ display: "flex" }}>
                         <Menu items={channelMenu} width={232} />
+                    </div>
+                </Specimen>
+                <Specimen
+                    detail="a bot, as a task is: its name, the colours and the grid, Upload image and Remove icon"
+                    label="Bot"
+                    number="EIP-08"
+                    stage="app"
+                >
+                    <div data-shot="bot-picker">
+                        <EntityIconPicker
+                            catalog="ready"
+                            chosen="robot"
+                            currentIconColor="#1a73e8"
+                            currentUrl={
+                                tilesOf("#1a73e8").find((tile) => tile.name === "robot")?.url
+                            }
+                            icons
+                            onClose={() => {}}
+                            onIconChoose={() => {}}
+                            onColorChoose={() => {}}
+                            onRemove={() => {}}
+                            onTitleCommit={() => {}}
+                            onUpload={() => {}}
+                            color="#1a73e8"
+                            colors={COLORS}
+                            removable
+                            tiles={tilesOf("#1a73e8")}
+                            title="Release Bot"
+                        />
                     </div>
                 </Specimen>
             </div>

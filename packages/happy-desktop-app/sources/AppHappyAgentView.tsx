@@ -6093,22 +6093,29 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `bot:${target.botId}`,
                     title: bot?.name ?? target.name,
                     url: bot?.avatar?.url,
-                    iconColor: undefined,
+                    iconColor: bot?.avatar?.icon?.color,
                     rename: workspace
                         ? (name) =>
                               void workspace.botRename(target.botId, name).catch(() => undefined)
                         : undefined,
                 };
             }
-            case "space":
-                // A Space's title is its app's, saved with its drafts: not renamed here.
+            case "space": {
+                // Renamed where the server says `capabilities.entityPictures`.
                 return {
                     key: `space:${target.spaceId}`,
                     title: navigation.titles.get(target.spaceId) ?? target.name,
                     url: navigation.avatars.get(target.spaceId),
                     iconColor: navigation.icons.get(target.spaceId)?.color,
-                    rename: undefined,
+                    rename:
+                        spaces && entityAvatars?.spaceRenameOffered()
+                            ? (name) =>
+                                  void spaces
+                                      .titleUpdate(target.spaceId, name)
+                                      .catch(() => undefined)
+                            : undefined,
                 };
+            }
             default:
                 return undefined;
         }
@@ -6788,7 +6795,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     icons,
                     { kind: "bot", botId: bot.id, name: bot.name },
                     at,
-                    bot.avatar !== undefined,
+                    bot.avatar?.icon ?? bot.avatar !== undefined,
                 );
             return;
         }

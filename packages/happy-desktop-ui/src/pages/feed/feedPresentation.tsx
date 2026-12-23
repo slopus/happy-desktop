@@ -33,7 +33,7 @@ export type HappyAgentFeedSubjectKind =
  */
 export type HappyAgentFeedFace = Pick<
     AvatarProps,
-    "grayscale" | "icon" | "imageUrl" | "initials" | "placeholderSeed" | "type"
+    "grayscale" | "icon" | "imageIconColor" | "imageUrl" | "initials" | "placeholderSeed" | "type"
 >;
 
 /** Someone who made a change an entry folds in: a person, or an agent working. */

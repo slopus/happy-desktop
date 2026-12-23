@@ -34,6 +34,12 @@ export interface HappyAgentSpaces {
     /** Only an explicit navigation promotes the shortcut. History and data refreshes never do. */
     shortcutOpen(id: string, preview: boolean): void;
     shortcutRemove(id: string): void;
+    /**
+     * Renames a Space (`PATCH /v0/spaces/:id`, `capabilities.entityPictures`),
+     * guarded by the version read just before, and read once more if it moved
+     * meanwhile. Rejects with the server's refusal.
+     */
+    titleUpdate(id: string, title: string): Promise<void>;
     catalog(): HappyAgentSpaceCatalogStore;
     viewer(id: string, preview: boolean, management?: boolean): HappyAgentSpaceViewerStore;
     [Symbol.dispose](): void;
@@ -167,6 +173,27 @@ export function happyAgentSpacesCreate(
             });
         },
         shortcutRemove,
+        async titleUpdate(id, title) {
+            const attempt = async (): Promise<void> => {
+                const { version } = spaceRead(await transport.request("GET", spacePath(id)), id);
+                const answer = await transport.request(
+                    "PATCH",
+                    spacePath(id),
+                    { title },
+                    {
+                        "If-Match": version,
+                    },
+                );
+                detailKeep(id, spaceRead(answer, id));
+            };
+            try {
+                await attempt();
+            } catch (error) {
+                if (!(error instanceof HappyCloudRequestRefusal) || error.status !== 409)
+                    throw error;
+                await attempt();
+            }
+        },
         catalog: () => (catalog ??= spaceCatalogStoreCreate(transport.request, sync)),
         viewer(id, preview, management = false) {
             const key = `${management}:${id}:${preview}`;

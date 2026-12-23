@@ -13,6 +13,8 @@ export interface HappyAgentHandbookPerson {
     /** An agent wears the agent face the rest of the app gives it; a person by default. */
     readonly kind?: "person" | "agent";
     readonly imageUrl?: string;
+    /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile. */
+    readonly imageIconColor?: string;
     /** The placeholder face its ID picks, for one with no picture, as every other place draws it. */
     readonly placeholderSeed?: string;
     /** Draws the face in black and white, as a task wears its owner's once they left it. */
@@ -65,6 +67,9 @@ export function HandbookFaces(props: {
                         size="xs"
                         type={person.kind === "agent" ? "agent" : "human"}
                         {...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl })}
+                        {...(person.imageIconColor === undefined
+                            ? {}
+                            : { imageIconColor: person.imageIconColor })}
                         {...(person.placeholderSeed === undefined
                             ? {}
                             : { placeholderSeed: person.placeholderSeed })}

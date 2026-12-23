@@ -2868,6 +2868,8 @@ export function happyAgentWorkspaceClientCreate(
                 ...(deps.profilePhotoCodec ? { codec: deps.profilePhotoCodec } : {}),
                 iconsOffered: () =>
                     happyAgentHealthCapability(deps.connection.sync.health(), "entityIcons"),
+                picturesOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "entityPictures"),
                 client: deps.client,
                 connectActions: deps.connection,
             });

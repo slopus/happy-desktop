@@ -127,7 +127,14 @@ export interface HappyAgentActivityAgent {
     readonly name: string;
     readonly face: Pick<
         AvatarProps,
-        "grayscale" | "icon" | "imageUrl" | "initials" | "placeholderSeed" | "tint" | "type"
+        | "grayscale"
+        | "icon"
+        | "imageIconColor"
+        | "imageUrl"
+        | "initials"
+        | "placeholderSeed"
+        | "tint"
+        | "type"
     >;
     /** Where it lives, such as "Bot", "Task · Steve", or "Subtask of Sidebar polish". */
     readonly place: string;

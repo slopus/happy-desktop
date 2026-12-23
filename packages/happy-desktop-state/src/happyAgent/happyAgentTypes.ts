@@ -123,9 +123,14 @@ export interface HappyAgentBot {
      *
      * The thumbhash is absent while the picture is one this client painted and
      * is still sending up. Its bytes are already here as the URL, so nothing
-     * needs to stand in for them; the host's own record replaces it.
+     * needs to stand in for them; the host's own record replaces it. `icon`
+     * says which icon it is, when it is one, drawn on a tile of its colour.
      */
-    readonly avatar?: { readonly url: string; readonly thumbhash?: string };
+    readonly avatar?: {
+        readonly url: string;
+        readonly thumbhash?: string;
+        readonly icon?: HappyAgentEntityIcon;
+    };
 }
 
 /**

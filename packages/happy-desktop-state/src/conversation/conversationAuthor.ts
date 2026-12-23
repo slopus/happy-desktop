@@ -16,6 +16,8 @@ export interface ConversationAuthor {
     readonly photoFileId?: string;
     /** Already-safe display URL for an inline profile photo. */
     readonly imageUrl?: string;
+    /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile. */
+    readonly imageIconColor?: string;
     /** The seed of the live placeholder an author with no photo wears, as its own row picks it. */
     readonly placeholderSeed?: string;
     /**

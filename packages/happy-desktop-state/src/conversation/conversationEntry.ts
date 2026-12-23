@@ -215,7 +215,8 @@ export interface ConversationMessageProjection {
  * once they have left it.
  */
 export type ConversationAgentFace = (
-    | { readonly kind: "image"; readonly url: string }
+/** `iconColor` says the picture is an icon, drawn on a tile of that colour. */
+| { readonly kind: "image"; readonly url: string; readonly iconColor?: string }
     | { readonly kind: "placeholder"; readonly seed: string }
 ) & { readonly grayscale?: true };
 

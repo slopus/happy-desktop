@@ -8,11 +8,17 @@ export type AgentFace = Pick<
 >;
 
 /**
- * A bot's face: its picture, or the live placeholder its id picks, as the phone
- * draws it. The Chief of Staff keeps its own picture and never wears one.
+ * A bot's face: its picture or its icon, drawn on a tile of the icon's colour,
+ * or the live placeholder its id picks, as the phone draws it. The Chief of Staff keeps its own picture and never wears one.
  */
-export function botFace(bot: HappyAgentBot): Pick<AgentFace, "imageUrl" | "placeholderSeed"> {
-    if (bot.avatar) return { imageUrl: bot.avatar.url };
+export function botFace(
+    bot: HappyAgentBot,
+): Pick<AgentFace, "imageIconColor" | "imageUrl" | "placeholderSeed"> {
+    if (bot.avatar)
+        return {
+            imageUrl: bot.avatar.url,
+            ...(bot.avatar.icon ? { imageIconColor: bot.avatar.icon.color } : {}),
+        };
     return bot.systemKey === "chief_of_staff" ? {} : { placeholderSeed: bot.id };
 }
 

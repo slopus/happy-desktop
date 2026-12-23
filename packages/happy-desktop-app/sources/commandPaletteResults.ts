@@ -778,7 +778,10 @@ function botGlyph(bot: HappyAgentBot): CommandPaletteGlyph {
         kind: "avatar",
         initials: initialsOf(bot.name),
         ...(bot.avatar
-            ? { imageUrl: bot.avatar.url }
+            ? {
+                  imageUrl: bot.avatar.url,
+                  ...(bot.avatar.icon ? { imageIconColor: bot.avatar.icon.color } : {}),
+              }
             : bot.systemKey === "chief_of_staff"
               ? {}
               : { placeholderSeed: bot.id }),

@@ -1158,6 +1158,17 @@ export function projectBots(
                                   bot.avatar.thumbhash,
                               ),
                               thumbhash: bot.avatar.thumbhash,
+                              ...(bot.avatar.kind !== "icon"
+                                  ? {}
+                                  : bot.avatar.source === "catalog"
+                                    ? {
+                                          icon: {
+                                              source: "catalog",
+                                              name: bot.avatar.name,
+                                              color: bot.avatar.color,
+                                          },
+                                      }
+                                    : { icon: { source: "custom", color: bot.avatar.color } }),
                           },
                       }),
                 session: projectAgent(

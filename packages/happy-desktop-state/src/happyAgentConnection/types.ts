@@ -1595,6 +1595,8 @@ export interface HappyAgentConnection {
     createBot(name?: string): BotCreationRequest;
     /** Puts a picture on a bot, guarded by its version like every other bot mutation. */
     setBotAvatar(botId: string, image: HappyAgentAvatarImage): MutationId;
+    /** Puts a built-in icon on a bot, or re-tints its custom one, guarded as `setBotAvatar` is. */
+    setBotAvatarIcon(botId: string, icon: HappyAgentEntityIconSet): MutationId;
     /** Takes a bot's picture away, guarded by its version as `setBotAvatar` is. */
     deleteBotAvatar(botId: string): MutationId;
     /**

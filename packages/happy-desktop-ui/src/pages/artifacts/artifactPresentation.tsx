@@ -29,7 +29,7 @@ export interface HappyAgentArtifactLabels {
 /** What an author's avatar is drawn from. */
 export type HappyAgentArtifactFace = Pick<
     AvatarProps,
-    "grayscale" | "imageUrl" | "initials" | "placeholderSeed" | "type"
+    "grayscale" | "imageIconColor" | "imageUrl" | "initials" | "placeholderSeed" | "type"
 >;
 
 /** One place the catalog can be narrowed to: every place of a kind, or one of them. */

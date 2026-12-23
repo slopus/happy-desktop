@@ -6,18 +6,18 @@ import { agentSchema } from "./agents.js";
 import {
     computeSchema,
     cuid2Schema,
+    entityAvatarSchema,
     mutationIdSchema,
     Nullable,
     resourceVersionSchema,
     timestampSchema,
 } from "./common.js";
 
-/** A bot picture. Its bytes are served separately from the bot resource. */
-export const botAvatarSchema = Type.Object({
-    kind: Type.Literal("image"),
-    source: Type.Union([Type.Literal("user"), Type.Literal("generated")]),
-    thumbhash: Type.String(),
-});
+/**
+ * A bot's picture or icon, as a task's is (`capabilities.entityPictures` for
+ * icons). Its bytes are served separately from the bot resource.
+ */
+export const botAvatarSchema = entityAvatarSchema;
 export type BotAvatar = Static<typeof botAvatarSchema>;
 
 /** A human display name: nonblank, bounded, and free of ASCII control characters. */

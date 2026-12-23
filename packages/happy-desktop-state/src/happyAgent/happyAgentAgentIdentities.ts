@@ -34,7 +34,12 @@ export interface HappyAgentAgentIdentitySource {
  * has left the task it is drawn in black and white.
  */
 function taskFace(task: HappyAgentTask): ConversationAgentFace {
-    if (task.avatar !== undefined) return { kind: "image", url: task.avatar.url };
+    if (task.avatar !== undefined)
+        return {
+            kind: "image",
+            url: task.avatar.url,
+            ...(task.avatar.icon ? { iconColor: task.avatar.icon.color } : {}),
+        };
     const owner = task.owner;
     const left = task.ownerLeftAt === null ? {} : { grayscale: true as const };
     if (owner?.avatar !== undefined) return { kind: "image", url: owner.avatar.url, ...left };
@@ -76,7 +81,11 @@ export function happyAgentAgentIdentitiesIndex(
             face:
                 bot.avatar === undefined
                     ? { kind: "placeholder", seed: bot.id }
-                    : { kind: "image", url: bot.avatar.url },
+                    : {
+                          kind: "image",
+                          url: bot.avatar.url,
+                          ...(bot.avatar.icon ? { iconColor: bot.avatar.icon.color } : {}),
+                      },
         });
     for (const automaton of automata?.automata ?? [])
         index.set(automaton.agentId, {

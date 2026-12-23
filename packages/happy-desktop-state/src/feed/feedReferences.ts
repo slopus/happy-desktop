@@ -25,7 +25,12 @@ export interface HappyAgentFeedBot {
     readonly agentId: string;
     readonly name: string;
     readonly systemKey: string | null;
-    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        /** The icon's colour, when the bot wears an icon, for the tile it is drawn on. */
+        readonly iconColor?: string;
+    } | null;
     readonly archived: boolean;
 }
 
@@ -137,6 +142,7 @@ function feedBotOf(endpoint: string, bot: Bot): HappyAgentFeedBot {
                           bot.avatar.thumbhash,
                       ),
                       thumbhash: bot.avatar.thumbhash,
+                      ...(bot.avatar.kind === "icon" ? { iconColor: bot.avatar.color } : {}),
                   },
         archived: bot.archivedAt !== null || bot.status !== "active",
     };

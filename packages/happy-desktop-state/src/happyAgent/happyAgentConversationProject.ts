@@ -80,7 +80,12 @@ export function happyAgentConversationAgentAuthor(
         username: identity.name,
         kind: "agent",
         ...(identity.face.kind === "image"
-            ? { imageUrl: identity.face.url }
+            ? {
+                  imageUrl: identity.face.url,
+                  ...(identity.face.iconColor === undefined
+                      ? {}
+                      : { imageIconColor: identity.face.iconColor }),
+              }
             : { placeholderSeed: identity.face.seed }),
     };
     agentAuthors.set(identity, author);

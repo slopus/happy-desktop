@@ -197,7 +197,13 @@ function feedBotFace(found: FeedBotFound): HappyAgentFeedFace {
     const initials = ownerInitials(found.bot.name);
     if (found.kind === "listed") return { type: "agent", initials, ...botFace(found.bot) };
     const bot = found.bot;
-    if (bot.avatar) return { type: "agent", initials, imageUrl: bot.avatar.url };
+    if (bot.avatar)
+        return {
+            type: "agent",
+            initials,
+            imageUrl: bot.avatar.url,
+            ...(bot.avatar.iconColor === undefined ? {} : { imageIconColor: bot.avatar.iconColor }),
+        };
     return bot.systemKey === "chief_of_staff"
         ? { type: "agent", initials }
         : { type: "agent", initials, placeholderSeed: bot.id };
