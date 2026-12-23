@@ -975,11 +975,11 @@ const cardLinks = new Map<string, MessageCardLink | null>();
 
 /**
  * The first link a message names that a card can show here: a thing on this
- * server (an agent, a channel or other Surface, a person, an artifact), a
- * Space, one message, or a file in a vault, as a `happy://` link, a share
- * link, or a web link into this server, never one inside code, an image, or a
- * link naming another server. A workspace's file, a service, and a settings
- * page stay links.
+ * server (an agent, a Surface, an artifact), a Space, one message, or a file
+ * in a vault, as a `happy://` link, a share link, or a web link into this
+ * server, never one inside code, an image, or a link naming another server.
+ * A mention of a person or a channel, a workspace's file, a service, and a
+ * settings page stay links.
  */
 export function messageCardLink(
     text: string,
@@ -999,6 +999,8 @@ export function messageCardLink(
         if (
             (link.type === "reference" &&
                 link.reference.kind !== "service" &&
+                link.reference.kind !== "user" &&
+                link.reference.kind !== "channel" &&
                 link.reference.kind !== "workspace" &&
                 link.reference.kind !== "project") ||
             link.type === "space" ||
