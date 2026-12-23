@@ -25,13 +25,16 @@ const TAB_KEY = "happy.emojiStickerTab.v1";
 const tabListeners = new Set<() => void>();
 let tab: EmojiStickerTab | undefined;
 
-/** The tab the picker was last on, kept on this device for every composer. */
+/**
+ * The tab the reader last chose, kept on this device for every composer:
+ * stickers until they choose emoji.
+ */
 function tabGet(): EmojiStickerTab {
     if (tab === undefined)
         try {
-            tab = globalThis.localStorage?.getItem(TAB_KEY) === "stickers" ? "stickers" : "emoji";
+            tab = globalThis.localStorage?.getItem(TAB_KEY) === "emoji" ? "emoji" : "stickers";
         } catch {
-            tab = "emoji";
+            tab = "stickers";
         }
     return tab;
 }

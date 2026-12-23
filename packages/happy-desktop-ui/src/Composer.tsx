@@ -607,6 +607,25 @@ export type ComposerAttachment = {
     readonly onSent?: () => void;
 };
 
+/** How close to the window's edge a popover may sit before it is pushed back in. */
+const POPOVER_MARGIN = 8;
+
+/**
+ * Pushes a popover that opened past the window's top or side back inside it:
+ * over a long draft, in a short window, or from a narrow card at its edge.
+ */
+function popoverKeepInWindow(node: HTMLElement): void {
+    node.style.translate = "";
+    const bounds = node.getBoundingClientRect();
+    const right = window.innerWidth - POPOVER_MARGIN;
+    const x =
+        bounds.left < POPOVER_MARGIN
+            ? POPOVER_MARGIN - bounds.left
+            : Math.max(POPOVER_MARGIN - bounds.left, Math.min(0, right - bounds.right));
+    const y = Math.max(0, POPOVER_MARGIN - bounds.top);
+    if (x !== 0 || y !== 0) node.style.translate = `${String(x)}px ${String(y)}px`;
+}
+
 export const ComposerAttachmentContext = createContext<ComposerAttachment | undefined>(undefined);
 
 export function Composer(props: ComposerProps) {
@@ -1134,8 +1153,11 @@ export function Composer(props: ComposerProps) {
         const open = !emojiOpen;
         setEmojiOpen(open);
         setEmojiQuery("");
+        if (!open) {
+            textareaEl.current?.focus();
+            return;
+        }
         queueMicrotask(() => {
-            if (!open) return;
             composerEl.current
                 ?.querySelector<HTMLInputElement>('[data-happy-desktop-ui="emoji-picker"] input')
                 ?.focus();
@@ -1852,11 +1874,26 @@ export function Composer(props: ComposerProps) {
                         // focus included; its own button toggles it.
                         ref={(node) => {
                             if (!node) return;
+                            popoverKeepInWindow(node);
                             const pressed = (event: PointerEvent) => {
                                 const target = event.target;
                                 if (!(target instanceof Element) || node.contains(target)) return;
                                 if (target.closest("[data-emoji-trigger]")) return;
                                 closeEmoji();
+                                // Once the press is over: a control it focused or text
+                                // it selected keeps that, and otherwise, a plain region
+                                // of the page included, the draft is typed into.
+                                document.addEventListener(
+                                    "pointerup",
+                                    () => {
+                                        const focused = document.activeElement;
+                                        if (focused instanceof HTMLElement && focused.tabIndex >= 0)
+                                            return;
+                                        if (document.getSelection()?.isCollapsed === false) return;
+                                        textareaEl.current?.focus();
+                                    },
+                                    { capture: true, once: true },
+                                );
                             };
                             document.addEventListener("pointerdown", pressed, true);
                             return () => document.removeEventListener("pointerdown", pressed, true);

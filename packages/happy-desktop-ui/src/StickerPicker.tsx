@@ -1,6 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import type { HappyAgentSticker, HappyAgentStickerPack } from "happy-desktop-state";
 import { Suspense, use, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { EmojiPicker } from "./EmojiPicker";
 import { Icon } from "./Icon";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -52,6 +53,12 @@ interface StickerSection {
     readonly stickers: readonly HappyAgentSticker[];
 }
 
+/** What was sent last, as it was when the panel opened. */
+interface StickerRecents {
+    readonly recent: readonly HappyAgentSticker[];
+    readonly serverRecent: readonly HappyAgentSticker[];
+}
+
 const rowHeight = (row: StickerRow): number => (row.kind === "label" ? LABEL_HEIGHT : STICKER_CELL);
 
 function sectionsOf(stickers: ComposerStickers): readonly StickerSection[] {
@@ -99,6 +106,20 @@ function rowsOf(
             stickers: stickers.slice(index, index + STICKER_COLUMNS),
         });
     return rows;
+}
+
+/** Where each row starts, and how tall they are together. */
+function topsOf(rows: readonly StickerRow[]): {
+    readonly tops: readonly number[];
+    readonly height: number;
+} {
+    const tops: number[] = [];
+    let height = 0;
+    for (const row of rows) {
+        tops.push(height);
+        height += rowHeight(row);
+    }
+    return { tops, height };
 }
 
 export interface EmojiStickerPickerProps {
@@ -197,23 +218,36 @@ function StickersTab(props: {
     const [jumped, setJumped] = useState<{ readonly section: string; readonly top: number }>();
     const viewport = useRef<HTMLDivElement | null>(null);
     const strip = useRef<HTMLDivElement | null>(null);
-    const sections = sectionsOf(stickers);
-    const searching = sections.length > 0 && query.trim().length > 0;
+    /* What others send while it is open would push everything under the pointer
+       down: the last used stay as they were, less what can no longer be sent. */
+    const [opened, setOpened] = useState<StickerRecents>();
+    if (opened === undefined && !stickers.loading)
+        setOpened({ recent: stickers.recent, serverRecent: stickers.serverRecent });
+    const still = (
+        held: readonly HappyAgentSticker[] | undefined,
+        now: readonly HappyAgentSticker[],
+    ) => held?.filter((sticker) => now.some((other) => other.id === sticker.id)) ?? now;
+    const sections = sectionsOf({
+        ...stickers,
+        recent: still(opened?.recent, stickers.recent),
+        serverRecent: still(opened?.serverRecent, stickers.serverRecent),
+    });
+    const searching = query.trim().length > 0;
+    const sectionRows = sections.flatMap((section) =>
+        rowsOf(section.id, section.label, section.stickers),
+    );
     const rows = searching
         ? rowsOf("search", undefined, stickersFind(stickers.packs, query))
-        : sections.flatMap((section) => rowsOf(section.id, section.label, section.stickers));
-    const tops: number[] = [];
-    let height = 0;
-    for (const row of rows) {
-        tops.push(height);
-        height += rowHeight(row);
-    }
+        : sectionRows;
+    const { tops, height } = topsOf(rows);
     const first = Math.max(0, Math.min(visible.first, rows.length - 1) - OVERSCAN);
     const last = Math.min(rows.length, visible.last + OVERSCAN + 1);
-    const active =
-        jumped && sections.some((section) => section.id === jumped.section)
-            ? jumped.section
-            : rows[Math.min(visible.marked, rows.length - 1)]?.section;
+    /* What is found is of no one section. */
+    const active = searching
+        ? undefined
+        : jumped && sections.some((section) => section.id === jumped.section)
+          ? jumped.section
+          : rows[Math.min(visible.marked, rows.length - 1)]?.section;
     /* No packs of the reader's own: who makes them says so at the end. */
     const assistant =
         searching || stickers.loading || stickers.packs.some((pack) => pack.kind === "personal")
@@ -261,23 +295,23 @@ function StickersTab(props: {
             data-happy-desktop-ui="sticker-picker"
             ref={searchFocus}
         >
-            {sections.length === 0 ? null : (
-                <TextField
-                    fullWidth
-                    leadingIcon="search"
-                    onValueChange={(value) => {
-                        setQuery(value);
-                        if (viewport.current) viewport.current.scrollTop = 0;
-                        setVisible(VISIBLE_TOP);
-                        setJumped(undefined);
-                    }}
-                    placeholder={words.search}
-                    size="small"
-                    type="search"
-                    value={query}
-                />
-            )}
-            {searching || sections.length === 0 ? null : (
+            <TextField
+                fullWidth
+                leadingIcon="search"
+                onValueChange={(value) => {
+                    setQuery(value);
+                    if (viewport.current) viewport.current.scrollTop = 0;
+                    setVisible(VISIBLE_TOP);
+                    setJumped(undefined);
+                }}
+                placeholder={words.search}
+                size="small"
+                type="search"
+                value={query}
+            />
+            {/* There while the first read is on its way and while searching too,
+                so the stickers under it never move. */}
+            <div className="happy-sticker-picker__packs">
                 <div className="happy-sticker-picker__strip" ref={strip}>
                     {sections.map((section) => (
                         <button
@@ -287,10 +321,14 @@ function StickersTab(props: {
                             data-section={section.id}
                             key={section.id}
                             onClick={() => {
-                                const index = rows.findIndex((row) => row.section === section.id);
+                                const index = sectionRows.findIndex(
+                                    (row) => row.section === section.id,
+                                );
+                                // A pack is gone to in the whole list, so a search ends.
+                                if (searching) flushSync(() => setQuery(""));
                                 const node = viewport.current;
                                 if (!node) return;
-                                node.scrollTop = tops[index] ?? 0;
+                                node.scrollTop = topsOf(sectionRows).tops[index] ?? 0;
                                 // Read back: near the end it stops short.
                                 setJumped({ section: section.id, top: node.scrollTop });
                             }}
@@ -307,7 +345,7 @@ function StickersTab(props: {
                         </button>
                     ))}
                 </div>
-            )}
+            </div>
             <div
                 className="happy-sticker-picker__viewport"
                 data-happy-desktop-ui="sticker-picker-viewport"

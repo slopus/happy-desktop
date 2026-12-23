@@ -182,11 +182,19 @@ button.happy-sticker {
     width: 360px;
 }
 
+/* As tall as the icons. The strip's bar, which only many packs need, lies in
+   the gap under them: the list stands in one place with and without it. */
+.happy-sticker-picker__packs {
+    flex: none;
+    height: 32px;
+}
+
 .happy-sticker-picker__strip {
     display: flex;
     flex: none;
     gap: 4px;
     width: 360px;
+    height: calc(32px + var(--happy-scrollbar-track));
     overflow-x: auto;
     overflow-y: hidden;
 }
