@@ -19,6 +19,7 @@ export type IconName =
     | "clock"
     | "question"
     | "history"
+    | "sign-out"
     | "plus"
     | "send"
     | "check"
@@ -215,6 +216,7 @@ const glyphs: Record<IconName, IconGlyph> = {
     // answer, not working. The circled outline sits beside `clock` as its pair.
     question: { set: "ionicons", name: "help-circle-outline" },
     history: { set: "octicons", name: "history" },
+    "sign-out": { set: "ionicons", name: "log-out-outline" },
     // 10.5px of ink with a 1px stroke at 16: Lucide's 14-of-24 plus. Held at
     // that drawing in the 12px hover controls.
     plus: { set: "ionicons", name: "add-outline", minimumSize: 16 },

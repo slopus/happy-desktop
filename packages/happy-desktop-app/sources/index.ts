@@ -40,6 +40,7 @@ export {
     type AppSidebarAnnouncementStore,
 } from "./sidebarAnnouncement";
 export {
+    type AppCloudWebSession,
     type AppHappyAgentDaemonInstall,
     type AppHappyAgentDaemonRestartReason,
     type AppHappyAgentDaemonRestartStep,

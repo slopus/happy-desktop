@@ -160,8 +160,12 @@ export default translation<"es", typeof en>()({
         status: "Estado",
         restart: "Reiniciar",
         restartTitle: "¿Empezar la configuración de nuevo?",
-        restartServer:
-            "Esto desconecta este ordenador de @{server}. Tus otros servidores y chats locales se mantienen.",
+        signOutTitle: "¿Cerrar sesión en este servidor?",
+        signOutServer:
+            "Este ordenador olvida @{server} y tu inicio de sesión, borra los borradores sin enviar y detiene el trabajo de sus agentes en este ordenador. El servidor, tus otros servidores y los chats locales se mantienen. Podrás volver a iniciar sesión más adelante.",
+        signOutAccountTitle: "¿Cerrar sesión en Happy Cloud?",
+        signOutAccount:
+            "Volverás al inicio. Tus servidores y su configuración se mantienen en tu cuenta, así que puedes iniciar sesión de nuevo y continuar. Los demás servidores de esta aplicación y los chats locales se mantienen.",
         restartLocal:
             "Esto vuelve a empezar la configuración actual. Tus otras sesiones y chats se mantienen.",
     },

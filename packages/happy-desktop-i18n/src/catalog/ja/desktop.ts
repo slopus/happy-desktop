@@ -190,7 +190,6 @@ export default translation<"ja", typeof en>()({
         completionNever: "鳴らさない",
         completionSound: "完了時のサウンド",
         clearNotifications: "すべての通知を消去",
-        removeFromHappy: "Happy から削除",
     },
     window: {
         updateCheckFailed: "アップデートを確認できませんでした。",

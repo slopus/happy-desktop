@@ -196,7 +196,6 @@ export default translation<"ca", typeof en>()({
         completionNever: "Mai",
         completionSound: "So en acabar",
         clearNotifications: "Esborra totes les notificacions",
-        removeFromHappy: "Elimina de Happy",
     },
     window: {
         updateCheckFailed: "La comprovació d'actualitzacions ha fallat.",

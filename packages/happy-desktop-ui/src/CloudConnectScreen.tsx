@@ -1,5 +1,5 @@
 import { t } from "happy-desktop-i18n";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { CloudHandleField } from "./CloudHandleField";
@@ -20,6 +20,7 @@ import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
+import { SetupRestartContext } from "./SetupRestart";
 import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
@@ -606,6 +607,19 @@ const CLOUD_DRIFT = [
  * is called; that passing motion is its only state.
  */
 export function CloudConnectScreen(props: CloudConnectScreenProps) {
+    const restart = use(SetupRestartContext);
+    const { kind } = props.view;
+    // Past the sign-in, starting over is signing out, and says so.
+    const signedIn =
+        kind === "servers" || kind === "create" || kind === "chat" || kind === "banned";
+    return (
+        <SetupRestartContext value={restart && signedIn ? { ...restart, signOut: {} } : restart}>
+            <CloudConnectWindow {...props} />
+        </SetupRestartContext>
+    );
+}
+
+function CloudConnectWindow(props: CloudConnectScreenProps) {
     const { view, onClose } = props;
     // Leaving dissolves the screen first; the caller hears once it is gone.
     const [closing, closingSet] = useState(false);
@@ -1287,7 +1301,10 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     help, as on the phones, then the close button where the sheet
                     is over the app. */}
                 <div className="happy-cloud-connect__corner">
-                    <OnboardingMore onExternalOpen={props.onExternalOpen} />
+                    <OnboardingMore
+                        onExternalOpen={props.onExternalOpen}
+                        signOut={view.kind === "chat"}
+                    />
                     {closable ? (
                         <Button
                             aria-label={t().common.action.close}

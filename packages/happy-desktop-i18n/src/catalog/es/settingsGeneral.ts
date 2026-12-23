@@ -414,6 +414,7 @@ export default translation<"es", typeof en>()({
         switchServer: "Cambiar de servidor",
         switchServerDescription: "Elige otro de tus servidores.",
         signOutDescription: "Cerrar sesión en Happy Cloud en este navegador.",
+        signOutComputerDescription: "Cerrar sesión en este servidor en este ordenador.",
     },
     autoJoin: {
         surfaces: "Unirse a documentos, listas y calendarios de otras personas",

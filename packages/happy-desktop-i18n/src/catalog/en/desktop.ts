@@ -179,7 +179,6 @@ export default source({
         completionNever: "Never",
         completionSound: "Completion sound",
         clearNotifications: "Clear all notifications",
-        removeFromHappy: "Remove from Happy",
     },
     window: {
         updateCheckFailed: "The update check failed.",

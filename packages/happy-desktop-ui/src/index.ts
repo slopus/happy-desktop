@@ -1145,6 +1145,7 @@ export {
     type SetupProgressProps,
 } from "./SetupPage";
 export { SetupRestartContext, SetupRestartCorner, type SetupRestart } from "./SetupRestart";
+export { SignOutDialog, type SignOutDialogProps } from "./SignOutDialog";
 export {
     type SearchResultAvatar,
     type SearchResultGroup,

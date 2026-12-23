@@ -134,7 +134,7 @@ import type { AppSidebarAnnouncementStore } from "../sidebarAnnouncement";
  * can be constructed before any Happy Agent connects.
  */
 export interface HappyAgentRouterContext {
-    /** The cloud web app's session at the edge, present only in that build. */
+    /** The Happy Cloud session on the open server; see `AppCloudWebSession`. */
     readonly cloudWebSession?: AppCloudWebSession;
 
     /** This router fills the pane beside the window's own, so its view draws the content alone. */

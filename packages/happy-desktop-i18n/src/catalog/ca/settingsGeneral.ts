@@ -421,6 +421,7 @@ export default translation<"ca", typeof en>()({
         switchServer: "Canvia de servidor",
         switchServerDescription: "Tria un altre dels teus servidors.",
         signOutDescription: "Tanca la sessió de Happy Cloud en aquest navegador.",
+        signOutComputerDescription: "Tanca la sessió d'aquest servidor en aquest ordinador.",
     },
     autoJoin: {
         surfaces: "Uneix-te als documents, llistes i calendaris d'altres persones",

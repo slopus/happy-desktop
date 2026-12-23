@@ -200,7 +200,6 @@ export default translation<"de", typeof en>()({
         completionNever: "Nie",
         completionSound: "Ton bei Abschluss",
         clearNotifications: "Alle Benachrichtigungen löschen",
-        removeFromHappy: "Aus Happy entfernen",
     },
     window: {
         updateCheckFailed: "Die Suche nach Updates ist fehlgeschlagen.",

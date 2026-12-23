@@ -386,6 +386,7 @@ export default translation<"ko", typeof en>()({
         switchServer: "서버 전환",
         switchServerDescription: "내 다른 서버를 고르세요.",
         signOutDescription: "이 브라우저의 Happy Cloud에서 로그아웃해요.",
+        signOutComputerDescription: "이 컴퓨터에서 이 서버를 로그아웃해요.",
     },
     autoJoin: {
         surfaces: "다른 사람의 문서, 목록, 캘린더에 참여",

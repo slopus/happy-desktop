@@ -159,8 +159,12 @@ export default translation<"ca", typeof en>()({
         status: "Estat",
         restart: "Torna a començar",
         restartTitle: "Vols tornar a començar la configuració?",
-        restartServer:
-            "Això desconnecta aquest ordinador de @{server}. Els altres servidors i els xats locals es mantenen.",
+        signOutTitle: "Vols tancar la sessió d'aquest servidor?",
+        signOutServer:
+            "Aquest ordinador oblida @{server} i el teu inici de sessió, esborra els esborranys no enviats i atura la feina dels seus agents en aquest ordinador. El servidor, els altres servidors i els xats locals es mantenen. Més endavant podràs tornar a iniciar la sessió.",
+        signOutAccountTitle: "Vols tancar la sessió de Happy Cloud?",
+        signOutAccount:
+            "Tornaràs a l'inici. Els teus servidors i la seva configuració es mantenen al teu compte, així que pots tornar a iniciar la sessió i continuar. Els altres servidors d'aquesta aplicació i els xats locals es mantenen.",
         restartLocal:
             "Això torna a començar la configuració actual. Les altres sessions i els xats es mantenen.",
     },

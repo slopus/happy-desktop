@@ -194,7 +194,6 @@ export default translation<"es", typeof en>()({
         completionNever: "Nunca",
         completionSound: "Sonido al terminar",
         clearNotifications: "Borrar todas las notificaciones",
-        removeFromHappy: "Quitar de Happy",
     },
     window: {
         updateCheckFailed: "No se pudo buscar actualizaciones.",

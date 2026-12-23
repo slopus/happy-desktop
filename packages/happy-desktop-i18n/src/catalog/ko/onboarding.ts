@@ -160,8 +160,12 @@ export default translation<"ko", typeof en>()({
         status: "상태",
         restart: "다시 시작",
         restartTitle: "설정을 처음부터 다시 할까요?",
-        restartServer:
-            "이 컴퓨터와 @{server}의 연결이 해제돼요. 다른 서버와 로컬 채팅은 그대로 남아요.",
+        signOutTitle: "이 서버에서 로그아웃할까요?",
+        signOutServer:
+            "이 컴퓨터에서 @{server}과(와) 로그인 정보, 보내지 않은 초안이 지워지고, 이 컴퓨터에서 진행 중인 서버 에이전트의 작업이 중지돼요. 서버와 다른 서버, 로컬 채팅은 그대로 남아요. 나중에 다시 로그인할 수 있어요.",
+        signOutAccountTitle: "Happy Cloud에서 로그아웃할까요?",
+        signOutAccount:
+            "처음 화면으로 돌아가요. 서버와 설정은 계정에 그대로 남으니 다시 로그인해서 이어서 할 수 있어요. 이 앱의 다른 서버와 로컬 채팅도 그대로 남아요.",
         restartLocal: "현재 설정을 처음부터 다시 시작해요. 다른 세션과 채팅은 그대로 남아요.",
     },
     splash: {

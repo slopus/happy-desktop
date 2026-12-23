@@ -188,7 +188,6 @@ export default translation<"ru", typeof en>()({
         completionNever: "Никогда",
         completionSound: "Звук завершения",
         clearNotifications: "Очистить все уведомления",
-        removeFromHappy: "Удалить из Happy",
     },
     window: {
         updateCheckFailed: "Не удалось проверить обновления.",

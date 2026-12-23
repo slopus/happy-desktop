@@ -369,6 +369,7 @@ export default translation<"zh-Hant", typeof en>()({
         switchServer: "切換伺服器",
         switchServerDescription: "選擇你的另一個伺服器。",
         signOutDescription: "在此瀏覽器中登出 Happy Cloud。",
+        signOutComputerDescription: "在此電腦上登出此伺服器。",
     },
     autoJoin: {
         surfaces: "加入他人的文件、列表和行事曆",

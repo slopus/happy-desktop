@@ -177,7 +177,6 @@ export default translation<"zh-Hant", typeof en>()({
         completionNever: "永不",
         completionSound: "完成提示音",
         clearNotifications: "清除所有通知",
-        removeFromHappy: "從 Happy 移除",
     },
     window: {
         updateCheckFailed: "檢查更新失敗。",

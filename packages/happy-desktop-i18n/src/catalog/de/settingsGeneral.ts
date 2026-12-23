@@ -406,6 +406,7 @@ export default translation<"de", typeof en>()({
         switchServer: "Server wechseln",
         switchServerDescription: "Wähle einen anderen deiner Server.",
         signOutDescription: "In diesem Browser von Happy Cloud abmelden.",
+        signOutComputerDescription: "Auf diesem Computer von diesem Server abmelden.",
     },
     autoJoin: {
         surfaces: "Dokumenten, Listen und Kalendern anderer beitreten",

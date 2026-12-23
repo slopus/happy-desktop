@@ -45,6 +45,7 @@ import {
     happyAgentRouterConnectionChanged,
     happyAgentRouterSettingsClose,
     gptLiveDropSoundConnect,
+    type AppCloudWebSession,
     type AppHappyAgentDaemonStore,
     type AppHappyAgentUpdateStore,
     type AppHappyAgentOutageStore,
@@ -171,6 +172,7 @@ import {
     type HappyAgentVersionStatus,
     type MenuItem,
     SetupRestartContext,
+    SignOutDialog,
     type SetupRestart,
     windowCrossfade,
 } from "happy-desktop-ui";
@@ -305,6 +307,11 @@ import { desktopPowerSavingCreate, type DesktopPowerSaving } from "./desktopPowe
 import { desktopGptLivePersistence } from "./desktopGptLive";
 import { desktopGptLiveRuntimeCreate } from "./desktopGptLiveRuntime";
 import { desktopCloudSetupDisconnect, desktopLocalSetupRestart } from "./desktopOnboardingRestart";
+import {
+    desktopCloudSession,
+    desktopCloudSignOutStoreCreate,
+    type DesktopCloudSignOutStore,
+} from "./desktopCloudSignOutStore";
 import { desktopWelcomeCloudRestore, desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopNavigationOrderPersistence } from "./desktopNavigationOrder";
 import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
@@ -476,16 +483,16 @@ function notificationsClearMenuItems(connected: boolean): MenuItem[] {
     ];
 }
 
-// The Happy Cloud account's sign-in only gets the person onto a server, so a
-// server's menu has nothing to sign out of: removing it is the one way out.
-const CLOUD_REMOVE_ACTION = "happy-cloud-remove";
+// Signing out of a server takes it off this app, as on the phones: the one way
+// out of it.
+const CLOUD_SIGN_OUT_ACTION = "happy-cloud-sign-out";
 function cloudServerMenuItems(): readonly MenuItem[] {
     return [
         { kind: "separator" },
         {
             kind: "item",
-            id: CLOUD_REMOVE_ACTION,
-            label: t().desktop.connectionMenu.removeFromHappy,
+            id: CLOUD_SIGN_OUT_ACTION,
+            label: t().common.action.signOut,
             danger: true,
         },
     ];
@@ -721,6 +728,8 @@ function HappyAgentBoundary(props: {
     consoleWatch?: ConsoleWatchStore;
     profiler?: AppHappyAgentProfilerStore;
     connectionOnboarding?: boolean;
+    /** The Happy Cloud server this surface is signed in to, and signing out of it. */
+    cloudSession?: AppCloudWebSession;
     bridge: HappyDesktopBridge;
     browserContent?: BrowserContentRenderer;
     htmlPreview?: HtmlPreviewRenderer;
@@ -760,7 +769,9 @@ function HappyAgentBoundary(props: {
         <RouterProvider
             context={{
                 appearance: props.appearance,
-                ...(cloudWebSession ? { cloudWebSession } : {}),
+                ...((props.cloudSession ?? cloudWebSession)
+                    ? { cloudWebSession: props.cloudSession ?? cloudWebSession }
+                    : {}),
                 browserContent: props.browserContent,
                 // Only a host that keeps the person's own browser profile can
                 // forget it; an older one offers no such setting.
@@ -1082,6 +1093,8 @@ interface DesktopLocalHappy {
 interface DesktopRendererProps {
     /** Bound to the surface that owns setup, including when another server is selected. */
     setupRestartFor(entry: DesktopDirectoryEntry | undefined): SetupRestart | undefined;
+    /** Signing out of a Happy Cloud server; absent where the shell has no Happy Cloud. */
+    signOut?: DesktopCloudSignOutStore;
     /** Each connection's unread channels and direct messages, which light its rail button. */
     messagingUnread: MessagingUnreadStore;
     /** Told which way the person took on the welcome, and which account they opened on the rail. */
@@ -1486,16 +1499,9 @@ function DesktopScreens(props: DesktopRendererProps) {
                     }
                     const sound = completionSoundOf(actionId);
                     if (sound) props.attention.completionSoundUpdate(id, sound);
-                    const cloud = props.bridge.happyCloud;
                     const connectionId = cloudServerConnectionOf(id);
-                    if (!cloud || connectionId === undefined) return;
-                    if (actionId === CLOUD_REMOVE_ACTION) {
-                        const name = happyCloudServerNameOf(connectionId);
-                        if (name === undefined) return;
-                        void cloud.serverRemove(name).then(() => {
-                            props.happyAgents.happyAgentCloudForget?.(connectionId);
-                        });
-                    }
+                    if (connectionId !== undefined && actionId === CLOUD_SIGN_OUT_ACTION)
+                        props.signOut?.signOutAsk(connectionId);
                 }}
                 onReorder={props.happyAgents.happyAgentReorder}
                 reordering={directory.reordering}
@@ -1578,6 +1584,14 @@ function DesktopScreens(props: DesktopRendererProps) {
                                             browserContent={props.browserContent}
                                             commandPalette={ui.commandPalette}
                                             connectionOnboarding
+                                            {...(props.signOut && entry.remoteId !== undefined
+                                                ? {
+                                                      cloudSession: desktopCloudSession(
+                                                          props.signOut,
+                                                          entry.remoteId,
+                                                      ),
+                                                  }
+                                                : {})}
                                             // This computer's agent is offered for update from
                                             // every server; its progress card stays local.
                                             {...(props.daemon
@@ -2067,6 +2081,19 @@ const zoomSubscribe = (listener: () => void) => {
     });
 };
 
+/** Sign out's question, from a server's menu or Account settings. */
+function DesktopCloudSignOut(props: { store: DesktopCloudSignOutStore }): ReactNode {
+    const asked = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
+    if (!asked) return null;
+    return (
+        <SignOutDialog
+            {...(asked.failed ? { error: t().desktop.cloud.signOutFailed } : {})}
+            onCancel={props.store.signOutCancel}
+            onConfirm={props.store.signOutConfirm}
+            serverName={asked.serverName}
+        />
+    );
+}
 /** The window's one Happy account sign-in notice, centered over everything else. */
 function DesktopCloudSignInNotice(props: { store: DesktopCloudSignInNoticeStore }): ReactNode {
     const notice = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
@@ -3817,10 +3844,13 @@ if (cloudWebJoinOpened) {
         const setupStart = () => {
             if (welcome.get().welcomeAcknowledged && cloudConnect) ways.waysOpen();
         };
-        const disconnect = (id: string) =>
-            desktopCloudSetupDisconnect(id, desktopBridge, happyAgents, cloudWaitlist).catch(() => {
-                console.error("Happy could not disconnect the server being set up.");
-            });
+        const signOut = desktopBridge.happyCloud
+            ? desktopCloudSignOutStoreCreate({
+                  cloud: desktopBridge.happyCloud,
+                  serverLeave: (id) =>
+                      desktopCloudSetupDisconnect(id, desktopBridge, happyAgents, cloudWaitlist),
+              })
+            : undefined;
         const setupRestartFor = (
             entry: DesktopDirectoryEntry | undefined,
         ): SetupRestart | undefined => {
@@ -3828,7 +3858,7 @@ if (cloudWebJoinOpened) {
             const id = entry.remoteId;
             const serverName = id === undefined ? undefined : happyCloudServerNameOf(id);
             return {
-                ...(serverName === undefined ? {} : { serverName }),
+                ...(serverName === undefined ? {} : { signOut: { serverName } }),
                 onRestart() {
                     if (entry.id === LOCAL_HAPPY_AGENT_ID) {
                         void desktopLocalSetupRestart(desktopBridge).then(() => {
@@ -3839,7 +3869,7 @@ if (cloudWebJoinOpened) {
                         });
                         return;
                     }
-                    if (id !== undefined && serverName !== undefined) void disconnect(id);
+                    if (id !== undefined && serverName !== undefined) signOut?.signOut(id);
                     setupStart();
                 },
             };
@@ -3850,7 +3880,19 @@ if (cloudWebJoinOpened) {
                   onRestart() {
                       if (cloudConnect?.get()) {
                           void (cloudConnectShown ?? cloudConnect).connectRestart().then((id) => {
-                              if (id !== undefined) void disconnect(id);
+                              // The account is signed out already, and a new
+                              // sign-in may have begun: only the server is left.
+                              if (id !== undefined)
+                                  void desktopCloudSetupDisconnect(
+                                      id,
+                                      desktopBridge,
+                                      happyAgents,
+                                      cloudWaitlist,
+                                  ).catch(() => {
+                                      console.error(
+                                          "Happy could not sign out of the server being set up.",
+                                      );
+                                  });
                           });
                       }
                       setupStart();
@@ -3880,6 +3922,7 @@ if (cloudWebJoinOpened) {
                 <DesktopAppearance appearance={appearance} powerSaving={powerSaving}>
                     <DesktopZoomIndicator />
                     <DesktopCloudSignInNotice store={notices} />
+                    {signOut ? <DesktopCloudSignOut store={signOut} /> : null}
                     <DesktopHappyLinkNotice store={happyLinkInbox} />
                     {cloudWebLinkOpened && cloudWebOpenInApp ? (
                         <CloudWebOpenInApp
@@ -3894,6 +3937,7 @@ if (cloudWebJoinOpened) {
                                 <DesktopWindowZoom reported={!browserLocal}>
                                     <DesktopRenderer
                                         setupRestartFor={setupRestartFor}
+                                        {...(signOut ? { signOut } : {})}
                                         analytics={analytics}
                                         connectionUis={connectionUis}
                                         appearance={appearanceShown}
