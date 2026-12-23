@@ -1538,7 +1538,8 @@ export function happyAgentCloudProvidersStoreCreate(
             if (flow?.kind !== "claude" || !flow.setupToken) return;
             credentialSubmit(
                 { vendor: "claude-code", kind: "oauth_token" },
-                token,
+                // A terminal wraps the long token, so a copy has spaces and line breaks inside it.
+                token.replace(/[\s\p{White_Space}]/gu, ""),
                 "Claude (setup token)",
                 t().desktop.cloudProviders.claudeConnected,
                 t().desktop.cloudProviders.tokenAddFailed,
