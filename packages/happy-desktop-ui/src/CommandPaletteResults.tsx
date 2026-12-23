@@ -26,6 +26,8 @@ export type CommandPaletteResultsAvatar = {
     grayscale?: boolean;
     initials: string;
     imageUrl?: string;
+    /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile (`Avatar`). */
+    imageIconColor?: string;
     icon?: IconName;
     /** The ID whose live placeholder it wears without a picture or glyph (`Avatar`). */
     placeholderSeed?: string;
@@ -196,6 +198,7 @@ function twoLineRowContent(row: CommandPaletteCommandRow) {
                 ) : row.avatar ? (
                     <Avatar
                         icon={row.avatar.icon}
+                        imageIconColor={row.avatar.imageIconColor}
                         imageUrl={row.avatar.imageUrl}
                         initials={row.avatar.initials}
                         placeholderSeed={row.avatar.placeholderSeed}
@@ -264,6 +267,7 @@ function commandRowContent(row: CommandPaletteCommandRow, twoLines: boolean) {
                     <Avatar
                         grayscale={row.avatar.grayscale}
                         icon={row.avatar.icon}
+                        imageIconColor={row.avatar.imageIconColor}
                         imageUrl={row.avatar.imageUrl}
                         initials={row.avatar.initials}
                         placeholderSeed={row.avatar.placeholderSeed}

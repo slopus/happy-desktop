@@ -1,4 +1,3 @@
-import { appShareAct } from "../sharesContext";
 import { formatList, t } from "happy-desktop-i18n";
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
@@ -49,7 +48,7 @@ import {
     happyAgentComposerModelControlProps,
     type SidebarItem,
     type SidebarSection,
-    ShareMenuButton,
+    ShareButton,
 } from "happy-desktop-ui";
 import { activityCardOf } from "../activityPresentation";
 import { ownerInitials } from "../agentFaces";
@@ -669,10 +668,8 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                     viewers={props.viewers}
                 />
                 {shares ? (
-                    <ShareMenuButton
-                        onSelect={(action) =>
-                            appShareAct(shares, happyAgentShareAutomatonTarget(automaton), action)
-                        }
+                    <ShareButton
+                        onClick={() => shares.shareOpen(happyAgentShareAutomatonTarget(automaton))}
                         text
                     />
                 ) : null}

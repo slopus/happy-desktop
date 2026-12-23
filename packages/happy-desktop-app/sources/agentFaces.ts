@@ -4,7 +4,7 @@ import type { AvatarProps } from "happy-desktop-ui";
 /** What an avatar of a bot, task, or person is drawn from. */
 export type AgentFace = Pick<
     AvatarProps,
-    "grayscale" | "imageUrl" | "initials" | "placeholderSeed"
+    "grayscale" | "imageIconColor" | "imageUrl" | "initials" | "placeholderSeed"
 >;
 
 /**
@@ -24,7 +24,12 @@ export function botFace(bot: HappyAgentBot): Pick<AgentFace, "imageUrl" | "place
  * black and white, until they rejoin.
  */
 export function taskFace(task: HappyAgentTask): AgentFace {
-    if (task.avatar) return { initials: "", imageUrl: task.avatar.url };
+    if (task.avatar)
+        return {
+            initials: "",
+            imageUrl: task.avatar.url,
+            ...(task.avatar.icon ? { imageIconColor: task.avatar.icon.color } : {}),
+        };
     return {
         initials: "",
         placeholderSeed: task.id,

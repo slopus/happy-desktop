@@ -9,7 +9,8 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * the account's devices, agents' live activities, computer owners' decisions on
  * inline join cards, voice calls in Happy Messaging, private tasks, computer previews, and the
  * server's home cards, widgets: named live Gen UI cards the whole server sees, and icons of
- * their own on tasks, Happy Spaces, channels, and artifacts (`entityAvatars`), answering
+ * their own on tasks, Happy Spaces, channels, and artifacts (`entityAvatars`), the server's
+ * built-in icons for tasks, Spaces and channels (`entityIcons`), answering
  * and forwarding messages in Happy Messaging, forwarding them to an agent (`agentForwards`), and
  * stickers.
  */
@@ -58,6 +59,7 @@ export type HappyAgentHealthCapabilityName =
     | "homeCards"
     | "widgets"
     | "entityAvatars"
+    | "entityIcons"
     | "channelMentions"
     | "channelReplies"
     | "channelForwards"

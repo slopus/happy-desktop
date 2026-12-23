@@ -119,6 +119,9 @@ export default translation<"ja", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "画像を切り抜く",
+        use: "使用",
+        notChangedPicture: "画像は変更されていません",
         title: "写真を切り取る",
         save: "写真を保存",
         notChanged: "写真は変更されていません",

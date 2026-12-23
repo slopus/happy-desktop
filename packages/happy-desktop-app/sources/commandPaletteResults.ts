@@ -79,6 +79,8 @@ export type CommandPaletteGlyph =
           readonly grayscale?: boolean;
           readonly initials: string;
           readonly imageUrl?: string;
+          /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile. */
+          readonly imageIconColor?: string;
           readonly icon?: IconName;
           readonly placeholderSeed?: string;
       }
@@ -411,6 +413,8 @@ export interface CommandPaletteInput extends CommandPaletteContext {
         readonly preview: boolean;
         /** Its own icon's picture, when it wears one. */
         readonly imageUrl?: string | undefined;
+        /** Says `imageUrl` is an icon in this colour, drawn on its own tinted tile. */
+        readonly imageIconColor?: string | undefined;
     }[];
     readonly themeMode: ThemeMode;
     readonly themeModes?: readonly ThemeMode[];
@@ -747,7 +751,13 @@ function initialsOf(name: string): string {
  * the owner has left it.
  */
 function taskGlyph(task: HappyAgentTask): CommandPaletteGlyph {
-    if (task.avatar) return { kind: "avatar", initials: "", imageUrl: task.avatar.url };
+    if (task.avatar)
+        return {
+            kind: "avatar",
+            initials: "",
+            imageUrl: task.avatar.url,
+            ...(task.avatar.icon ? { imageIconColor: task.avatar.icon.color } : {}),
+        };
     const owner = task.owner;
     return {
         kind: "avatar",
@@ -1236,7 +1246,13 @@ function messagingGlyph(
             ...(person?.imageUrl ? { imageUrl: person.imageUrl } : { placeholderSeed: other }),
         };
     }
-    if (channel.avatar) return { kind: "avatar", initials: "", imageUrl: channel.avatar.url };
+    if (channel.avatar)
+        return {
+            kind: "avatar",
+            initials: "",
+            imageUrl: channel.avatar.url,
+            ...(channel.avatar.icon ? { imageIconColor: channel.avatar.icon.color } : {}),
+        };
     return {
         kind: "icon",
         name: channel.kind === "dm" ? "users" : channel.visibility === "private" ? "lock" : "hash",
@@ -1363,7 +1379,12 @@ function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
                 title: space.title,
                 meta: t().app.spaces.space,
                 glyph: space.imageUrl
-                    ? { kind: "avatar", initials: "", imageUrl: space.imageUrl }
+                    ? {
+                          kind: "avatar",
+                          initials: "",
+                          imageUrl: space.imageUrl,
+                          ...(space.imageIconColor ? { imageIconColor: space.imageIconColor } : {}),
+                      }
                     : { kind: "icon", name: "space" },
                 command: {
                     kind: "spaceOpen",
@@ -2033,7 +2054,9 @@ function remoteRow(
             return undefined;
         case "space": {
             // One this window opened wears the icon its sidebar row does.
-            const imageUrl = input.spaces?.find((space) => space.id === hit.spaceId)?.imageUrl;
+            const opened = input.spaces?.find((space) => space.id === hit.spaceId);
+            const imageUrl = opened?.imageUrl;
+            const imageIconColor = opened?.imageIconColor;
             return {
                 row: {
                     kind: "command",
@@ -2046,7 +2069,12 @@ function remoteRow(
                               ? words.spaceJoined
                               : t().app.spaces.space,
                     glyph: imageUrl
-                        ? { kind: "avatar", initials: "", imageUrl }
+                        ? {
+                              kind: "avatar",
+                              initials: "",
+                              imageUrl,
+                              ...(imageIconColor ? { imageIconColor } : {}),
+                          }
                         : { kind: "icon", name: "space" },
                     command: {
                         kind: "spaceOpen",

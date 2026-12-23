@@ -331,6 +331,15 @@ export default translation<"it", typeof en>()({
         revoked: "Revocato {day}",
         expiredOn: "Scaduto {day}",
     },
+    iconPicker: {
+        title: "Icona",
+        name: "Nome",
+        icons: "Icone",
+        upload: "Carica immagine",
+        color: "Colore",
+        loadFailed: "Impossibile caricare le icone.",
+        remove: "Rimuovi icona",
+    },
     menu: {
         archiveSubtask: "Archivia sottotask",
         renameTask: "Rinomina task",
@@ -340,8 +349,9 @@ export default translation<"it", typeof en>()({
         renameBot: "Rinomina bot",
         changePicture: "Cambia immagine…",
         removePicture: "Rimuovi immagine",
-        changeIcon: "Cambia icona…",
+        edit: "Modifica",
         removeIcon: "Rimuovi icona",
+        changeIcon: "Cambia icona…",
         botSettings: "Impostazioni del bot…",
         archiveBot: "Archivia bot",
         newSession: "Nuova sessione",
@@ -1318,10 +1328,6 @@ export default translation<"it", typeof en>()({
         noneDescription: "Questo server non conserva widget.",
         noneDescriptionUpdate:
             "Questo server non conserva widget. Aggiornalo per vedere i widget qui.",
-    },
-    botAsk: {
-        picture: "Chiedi a {name} una nuova immagine",
-        rename: "Chiedi a {name} di cambiare nome",
     },
     channelAgent: {
         open: "Apri la mia conversazione con Happy",

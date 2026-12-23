@@ -63,6 +63,24 @@
     line-height: 20px;
 }
 
+.happy-command-palette__title-row {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px 0 0;
+}
+
+.happy-command-palette__title-row > .happy-command-palette__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* ---- Search field ------------------------------------------------------ */
 
 .happy-command-palette__header {

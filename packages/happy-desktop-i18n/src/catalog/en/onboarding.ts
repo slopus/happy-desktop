@@ -117,6 +117,9 @@ export default source({
         }),
     },
     photoCrop: {
+        titlePicture: "Crop picture",
+        use: "Use",
+        notChangedPicture: "Picture not changed",
         title: "Crop photo",
         save: "Save photo",
         notChanged: "Photo not changed",

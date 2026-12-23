@@ -7,7 +7,7 @@ import { ArtifactMemoryPrompt } from "../artifacts/HappyAgentArtifactViewer";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
-import { ShareMenuButton, type ShareAction } from "../../shareMenu";
+import { ShareButton } from "../../shareMenu";
 import { Checkbox } from "../../Checkbox";
 import { CopyButton } from "../../CopyButton";
 import { EmptyState } from "../../EmptyState";
@@ -40,7 +40,7 @@ export interface SpaceManagementProps {
      * Opens the Share dialog, which sends the Space to people's sidebars.
      * Absent where the reader may not share it or the server cannot.
      */
-    readonly onShare?: (action: ShareAction) => void;
+    readonly onShare?: () => void;
 }
 
 function SharingPeople({
@@ -411,9 +411,7 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                     </div>
                                 )}
                                 <div className="happy-space-dialog__tools">
-                                    {props.onShare && (
-                                        <ShareMenuButton onSelect={props.onShare} text />
-                                    )}
+                                    {props.onShare && <ShareButton onClick={props.onShare} text />}
                                     {space.sharing && (
                                         <Button
                                             size="small"
@@ -487,6 +485,8 @@ export interface HappyAgentSpaceViewerProps {
     readonly trailing?: ReactNode;
     /** The Space's own icon, which its header wears in place of the Spaces glyph. */
     readonly imageUrl?: string | undefined;
+    /** Says `imageUrl` is a built-in icon in this colour, drawn on its own tinted tile. */
+    readonly imageIconColor?: string | undefined;
 }
 
 /**
@@ -498,6 +498,7 @@ export function HappyAgentSpaceViewer({
     children,
     trailing,
     imageUrl,
+    imageIconColor,
 }: HappyAgentSpaceViewerProps) {
     const version = viewer.page?.number;
     const words = t().content.spaces;
@@ -510,7 +511,13 @@ export function HappyAgentSpaceViewer({
                 className="happy-space-window__header"
                 mark={
                     imageUrl ? (
-                        <Avatar imageUrl={imageUrl} initials="" size="xs" type="agent" />
+                        <Avatar
+                            imageIconColor={imageIconColor}
+                            imageUrl={imageUrl}
+                            initials=""
+                            size="xs"
+                            type="agent"
+                        />
                     ) : (
                         <Icon name="space" size={16} />
                     )

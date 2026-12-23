@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentArtifactId, HappyAgentArtifactType } from "../artifacts/artifactTypes.js";
 import type {
     ConversationGenUiDocument,
@@ -70,7 +71,12 @@ export interface HappyMessagingChannel {
      * The channel's own icon, which a person or an agent put on it; `null` for
      * none, and always for a direct message, which wears its people's faces.
      */
-    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        /** Which built-in icon it is, when it is one. */
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
     readonly version: string;
 }
 

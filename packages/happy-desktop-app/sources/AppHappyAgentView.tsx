@@ -39,12 +39,10 @@ import {
     type HappyAgentSidebarItemKey,
     happyAgentDraftAppended,
     happyAgentShareAutomatonTarget,
-    happyMessagingChatsOrder,
     happyAgentShareSpaceTarget,
     formatHappyFileUrl,
     formatHappyReferenceUrl,
     type HappyAgentSharesStore,
-    type HappyAgentShareTarget,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutStore,
     type HappyAgentPreviewId,
@@ -91,11 +89,10 @@ import {
     FileDownloadContext,
     FileRevealContext,
     LinkCopyContext,
-    ShareMenuButton,
+    ShareButton,
     ShareOpenContext,
-    shareMenuAction,
+    SHARE_MENU_ID,
     shareMenuItem,
-    type ShareAction,
     MessageSettingsLinksContext,
     messageFileLinkFromHref,
     messageReferenceFromHref,
@@ -454,6 +451,8 @@ import {
     markdownDiffCompute,
     MarkdownDocument,
     ConfirmPopover,
+    EntityIconPicker,
+    ProfilePhotoCropDialog,
     Modal,
     ModalOverlay,
     ModalOverlayPresence,
@@ -680,7 +679,6 @@ import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
 import {
     AppChannelNamesContext,
     AppSharesContext,
-    appShareAct,
     messageShareTitle,
     messagingChannelNamesOf,
 } from "./sharesContext";
@@ -2315,11 +2313,9 @@ const ROW_MENU_RENAME = "rename";
 const ROW_MENU_SETTINGS = "settings";
 /** Opens a Happy Cloud bot's name, picture, and instructions. */
 const ROW_MENU_BOT_SETTINGS = "bot-settings";
+/** A bot's picture, on a server that keeps no icons, where the picker is not offered. */
 const ROW_MENU_BOT_PICTURE_CHANGE = "bot-picture-change";
 const ROW_MENU_BOT_PICTURE_REMOVE = "bot-picture-remove";
-/** Opens the Chief of Staff with an unsent draft asking it to change the bot. */
-const ROW_MENU_BOT_PICTURE_ASK = "bot-picture-ask";
-const ROW_MENU_BOT_RENAME_ASK = "bot-rename-ask";
 /**
  * Starts another session in the row's project or worktree. The tab strip's
  * "+" does the same, but a workspace of one chat leaves its strip out, and
@@ -2329,27 +2325,15 @@ const ROW_MENU_SESSION_CREATE = "session-create";
 /** Takes a task off the reader's own list; it carries on for everyone else. */
 const ROW_MENU_LEAVE = "leave";
 /**
- * Gives a task, a Happy Space, or a channel an icon of its own, or takes it
- * away, on a server that keeps them (`HappyAgentEntityAvatarsStore`).
+ * Opens the picker of a task's, a Happy Space's, a channel's or a bot's name
+ * and icon where its menu stood, on a server that keeps icons
+ * (`HappyAgentEntityAvatarsStore`): the one item for renaming it, giving it
+ * an icon or a picture, and taking that away.
  */
-const ROW_MENU_ICON_CHANGE = "icon-change";
-const ROW_MENU_ICON_REMOVE = "icon-remove";
+const ROW_MENU_EDIT = "edit";
 
-/** What a row offers about its own icon: a new one, and taking away the one it wears. */
-function iconMenuItems(set: boolean): MenuItem[] {
-    return [
-        { kind: "item", id: ROW_MENU_ICON_CHANGE, label: t().app.menu.changeIcon, icon: "image" },
-        ...(set
-            ? ([
-                  {
-                      kind: "item",
-                      id: ROW_MENU_ICON_REMOVE,
-                      label: t().app.menu.removeIcon,
-                      icon: "close",
-                  },
-              ] as const)
-            : []),
-    ];
+function editMenuItem(): MenuItem {
+    return { kind: "item", id: ROW_MENU_EDIT, label: t().app.menu.edit, icon: "edit" };
 }
 /** Mutes or unmutes a bot: its unread stops counting anywhere but its own row. */
 const ROW_MENU_MUTE = "mute";
@@ -2510,10 +2494,11 @@ export function rowMenuItems(
     /** Whether this server keeps its Chief of Staff for good, as Happy Cloud does. */
     chiefOfStaffKept: boolean,
     /**
-     * Whether a task may be given an icon of its own here. Offered to anyone in
-     * it; the server refuses whoever may not, and says why.
+     * Whether a task or a bot may be given an icon of its own here, so its
+     * name and icon are edited in the picker. Offered to anyone in a task;
+     * the server refuses whoever may not, and says why.
      */
-    taskIconOffered = false,
+    iconsOffered = false,
 ): MenuItem[] {
     // A subtask's title is the daemon's to write, so archiving is all its row
     // offers. The task stops and leaves its bot; its history and its worktree
@@ -2557,17 +2542,18 @@ export function rowMenuItems(
         ];
     if (task)
         return [
-            ...(taskRenamable
-                ? ([
-                      {
-                          kind: "item",
-                          id: ROW_MENU_RENAME,
-                          label: t().app.menu.renameTask,
-                          icon: "edit",
-                      },
-                  ] as const)
-                : []),
-            ...(taskIconOffered ? iconMenuItems(task.avatar !== undefined) : []),
+            ...(iconsOffered
+                ? [editMenuItem()]
+                : taskRenamable
+                  ? ([
+                        {
+                            kind: "item",
+                            id: ROW_MENU_RENAME,
+                            label: t().app.menu.renameTask,
+                            icon: "edit",
+                        },
+                    ] as const)
+                  : []),
             { kind: "item", id: ROW_MENU_LEAVE, label: t().app.menu.leaveTask, icon: "close" },
             ...(task.canArchive
                 ? ([
@@ -2594,58 +2580,40 @@ export function rowMenuItems(
         // before kinds too, but never archived.
         const placed = bot.kind !== undefined;
         const archivable = !placed && !(chiefOfStaffKept && bot.systemKey === "chief_of_staff");
-        // Whoever may rename a bot may change or take away its picture too;
-        // Happy Cloud says so with `canRename`.
+        // Whoever may rename a bot may change or take away its icon too;
+        // Happy Cloud says so with `canRename`. Where icons are kept, one
+        // item opens the picker for both; elsewhere they stay separate.
         const renamable = placed ? bot.canRename === true : true;
-        // Asking needs a Chief of Staff whose draft the reader can write.
-        const chief = bots.find((candidate) => candidate.systemKey === "chief_of_staff");
         const groups: MenuItem[][] = [
             [
                 ...(renamable
-                    ? ([
-                          {
-                              kind: "item",
-                              id: ROW_MENU_RENAME,
-                              label: t().app.menu.renameBot,
-                              icon: "edit",
-                          },
-                          {
-                              kind: "item",
-                              id: ROW_MENU_BOT_PICTURE_CHANGE,
-                              label: t().app.menu.changePicture,
-                              icon: "image",
-                          },
-                          ...(bot.avatar === undefined
-                              ? []
-                              : ([
-                                    {
-                                        kind: "item",
-                                        id: ROW_MENU_BOT_PICTURE_REMOVE,
-                                        label: t().app.menu.removePicture,
-                                        icon: "close",
-                                    },
-                                ] as const)),
-                      ] as const)
+                    ? iconsOffered
+                        ? [editMenuItem()]
+                        : ([
+                              {
+                                  kind: "item",
+                                  id: ROW_MENU_RENAME,
+                                  label: t().app.menu.renameBot,
+                                  icon: "edit",
+                              },
+                              {
+                                  kind: "item",
+                                  id: ROW_MENU_BOT_PICTURE_CHANGE,
+                                  label: t().app.menu.changePicture,
+                                  icon: "image",
+                              },
+                              ...(bot.avatar === undefined
+                                  ? []
+                                  : ([
+                                        {
+                                            kind: "item",
+                                            id: ROW_MENU_BOT_PICTURE_REMOVE,
+                                            label: t().app.menu.removePicture,
+                                            icon: "close",
+                                        },
+                                    ] as const)),
+                          ] as const)
                     : []),
-                // Offered on every bot, whoever may change it directly: the
-                // Chief of Staff can make a picture, and refuses where policy
-                // forbids the change.
-                ...(chief === undefined
-                    ? []
-                    : ([
-                          {
-                              kind: "item",
-                              id: ROW_MENU_BOT_PICTURE_ASK,
-                              label: t().app.botAsk.picture({ name: chief.name }),
-                              icon: "image",
-                          },
-                          {
-                              kind: "item",
-                              id: ROW_MENU_BOT_RENAME_ASK,
-                              label: t().app.botAsk.rename({ name: chief.name }),
-                              icon: "edit",
-                          },
-                      ] as const)),
                 ...(bot.kind === "personal" && bot.editable === true
                     ? ([
                           {
@@ -4433,6 +4401,7 @@ function sidebarLayoutEntriesOf(
             shared.get(key)?.title ||
             t().app.spaces.space;
         const imageUrl = navigation.avatars.get(key.slice("space:".length));
+        const imageIconColor = navigation.icons.get(key.slice("space:".length))?.color;
         add(
             key,
             [
@@ -4440,7 +4409,9 @@ function sidebarLayoutEntriesOf(
                     id: key,
                     label,
                     kind: "project",
-                    ...(imageUrl ? { imageUrl } : { icon: "space", tint: "indigo" }),
+                    ...(imageUrl
+                        ? { imageUrl, ...(imageIconColor ? { imageIconColor } : {}) }
+                        : { icon: "space", tint: "indigo" }),
                 },
             ],
             false,
@@ -4538,7 +4509,7 @@ function forwardAgentsOf(
  * Every agent conversation a share can be sent to: those a message can be
  * forwarded to, and each subtask under them, which the reader may write in too.
  */
-function shareAgentsOf(
+export function shareAgentsOf(
     happyAgent: AppHappyAgentEntry,
     automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
 ): readonly HappyMessagingForwardAgent[] {
@@ -5099,7 +5070,7 @@ const SIDEBAR_WIDGET_MENU_DELETE = "widget:delete";
 const WIDGETS_NONE: ReadonlyMap<string, import("happy-desktop-state").HappyAgentWidget> = new Map();
 
 /** The automata of a connection without them. */
-const automataNone = () => AUTOMATA_NONE;
+export const automataNone = () => AUTOMATA_NONE;
 
 /** The unread count of a connection without a feed: nothing to count. */
 const feedUnreadStoreNone: HappyAgentFeedUnreadStore = {
@@ -5643,28 +5614,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const shareAgents = (): readonly HappyMessagingForwardAgent[] =>
         active ? shareAgentsOf(active, automata) : [];
     /**
-     * The connection's Share sheet, opened on the reader's chats as they stand
-     * then: the sidebar's pinned and recent ones first.
-     */
-    const sidebarShares: HappyAgentSharesStore | undefined = sharesStore && {
-        ...sharesStore,
-        shareOpen: (target) =>
-            sharesStore.shareOpen(
-                target,
-                happyMessagingChatsOrder(
-                    messaging,
-                    messagingSidebarChats(sidebarLayoutShown?.sections, shareAgents()),
-                ),
-            ),
-    };
-    /**
      * Writes a share into the chosen chat's draft, after what is already
      * there, then opens that chat with the caret at the end. Nothing is sent.
      */
-    /** Copies a target's link, or opens Send to… for it, as a Share menu's row asks. */
-    const shareAct = (target: HappyAgentShareTarget, action: ShareAction): void => {
-        if (sidebarShares) appShareAct(sidebarShares, target, action);
-    };
     const shareSend = (chat: HappyMessagingForwardDestination, text: string): void => {
         if (chat.kind === "channel") {
             const store = active?.session?.messagingChannel?.(chat.channelId);
@@ -5741,7 +5693,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       sidebarLayoutStore.itemSeen(`space:${id}`);
                       props.onSpaceOpen?.(active.id, id, preview);
                   },
-                  ...(sidebarShares ? { shares: sidebarShares } : {}),
+                  ...(sharesStore ? { shares: sharesStore } : {}),
                   ...(active.session.viewers ? { viewers: active.session.viewers } : {}),
                   onCatalogOpen: () => props.onSpacesOpen?.(active.id),
                   onLibraryOpen: () => props.onArtifactsOpen?.(),
@@ -5792,33 +5744,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         entityAvatars?.get ?? entityAvatarsNone,
         entityAvatars?.get ?? entityAvatarsNone,
     );
-    /**
-     * Picks a picture for what the target names and opens it in the crop,
-     * which sends the square chosen, or takes its icon away.
-     */
+    /** Opens the picker of a target's name and icon where its menu stood. */
     const entityIconChange = (
         store: import("happy-desktop-state").HappyAgentEntityAvatarsStore,
-        crop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined,
-        target: import("happy-desktop-state").HappyAgentEntityAvatarTarget,
-        change: "change" | "remove",
-    ): void => {
-        if (change === "remove") store.avatarRemove(target);
-        else if (crop)
-            filePick(PICTURE_PICKER_ACCEPT, (file) =>
-                crop.pictureChoose({ kind: "entity", target }, file),
-            );
-    };
+        target: import("happy-desktop-state").HappyAgentEntityIconPickerTarget,
+        at: { readonly x: number; readonly y: number },
+        /** What it wears now: an icon, a picture (`true`), or nothing. */
+        current: import("happy-desktop-state").HappyAgentEntityIcon | boolean,
+    ): void => store.pickerOpen(target, at, current);
     const messagingIconChange = (
         channelId: HappyMessagingChannelId,
-        change: "change" | "remove",
+        at: { readonly x: number; readonly y: number },
     ): void => {
         const entry = messagingEntries.find((candidate) => candidate.channel.id === channelId);
         if (!entityAvatars || entry?.channel.kind !== "channel") return;
         entityIconChange(
             entityAvatars,
-            pictureCrop,
             { kind: "channel", channelId, name: `#${entry.channel.name ?? ""}` },
-            change,
+            at,
+            entry.channel.avatar?.icon ?? entry.channel.avatar !== null,
         );
     };
     // Voice calls in the server's channels and direct messages, where it has
@@ -6099,6 +6043,127 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       messageId,
                       errors,
                   });
+    // The picker a row's "Edit" opens, hung where its menu stood. Its
+    // name and picture are read live, so the server's answer redraws them.
+    const iconPicker = entityAvatarsSnapshot.picker;
+    const iconPickerFace = (():
+        | {
+              readonly key: string;
+              readonly title: string;
+              readonly url: string | undefined;
+              readonly iconColor: string | undefined;
+              readonly rename: ((name: string) => void) | undefined;
+          }
+        | undefined => {
+        const target = iconPicker?.target;
+        switch (target?.kind) {
+            case "task": {
+                const task = active?.tasks?.find((entry) => entry.id === target.taskId);
+                const workspace = active?.session?.workspace;
+                return {
+                    key: `task:${target.taskId}`,
+                    title: task?.name ?? target.name,
+                    url: task?.avatar?.url,
+                    iconColor: task?.avatar?.icon?.color,
+                    rename: workspace
+                        ? (name) =>
+                              void workspace.taskRename(target.taskId, name).catch(() => undefined)
+                        : undefined,
+                };
+            }
+            case "channel": {
+                const entry = messagingEntries.find(
+                    (candidate) => candidate.channel.id === target.channelId,
+                );
+                return {
+                    key: `channel:${target.channelId}`,
+                    title: entry?.channel.name ?? target.name,
+                    url: entry?.channel.avatar?.url,
+                    iconColor: entry?.channel.avatar?.icon?.color,
+                    rename:
+                        messaging.owner || entry?.membership.role === "admin"
+                            ? (name) => messagingStore.channelRename(target.channelId, name)
+                            : undefined,
+                };
+            }
+            case "bot": {
+                const bot = active?.bots.find((entry) => entry.id === target.botId);
+                const workspace = active?.session?.workspace;
+                return {
+                    key: `bot:${target.botId}`,
+                    title: bot?.name ?? target.name,
+                    url: bot?.avatar?.url,
+                    iconColor: undefined,
+                    rename: workspace
+                        ? (name) =>
+                              void workspace.botRename(target.botId, name).catch(() => undefined)
+                        : undefined,
+                };
+            }
+            case "space":
+                // A Space's title is its app's, saved with its drafts: not renamed here.
+                return {
+                    key: `space:${target.spaceId}`,
+                    title: navigation.titles.get(target.spaceId) ?? target.name,
+                    url: navigation.avatars.get(target.spaceId),
+                    iconColor: navigation.icons.get(target.spaceId)?.color,
+                    rename: undefined,
+                };
+            default:
+                return undefined;
+        }
+    })();
+    const entityIconPicker =
+        iconPicker && iconPickerFace && entityAvatars ? (
+            <EntityIconPicker
+                key={iconPickerFace.key}
+                at={iconPicker.at}
+                catalog={iconPicker.catalog}
+                chosen={iconPicker.chosen}
+                currentIconColor={iconPickerFace.iconColor}
+                currentUrl={iconPickerFace.url}
+                onClose={entityAvatars.pickerClose}
+                onColorChoose={entityAvatars.pickerColorChoose}
+                onIconChoose={entityAvatars.pickerIconChoose}
+                icons={iconPicker.icons}
+                onRemove={() => {
+                    const target = iconPicker.target;
+                    if (target.kind === "bot")
+                        active?.session?.workspace.botAvatarRemove(target.botId);
+                    else entityAvatars.avatarRemove(target);
+                    entityAvatars.pickerClose();
+                }}
+                onTitleCommit={iconPickerFace.rename}
+                onUpload={() => {
+                    const target = iconPicker.target;
+                    entityAvatars.pickerClose();
+                    filePick(PICTURE_PICKER_ACCEPT, (file) => {
+                        if (target.kind === "bot")
+                            pictureCrop?.pictureChoose({ kind: "bot", botId: target.botId }, file);
+                        else if (pictureCrop)
+                            pictureCrop.pictureChoose({ kind: "entity", target }, file);
+                        else entityAvatars.avatarChoose(target, file);
+                    });
+                }}
+                color={iconPicker.color}
+                colors={iconPicker.colors}
+                removable={iconPicker.pictured}
+                tiles={iconPicker.tiles}
+                title={iconPickerFace.title}
+            />
+        ) : null;
+    // A picked picture that is not square is cropped before it goes up.
+    const entityPictureCrop = entityAvatarsSnapshot.crop;
+    const entityCropDialog =
+        entityPictureCrop && entityAvatars ? (
+            <ProfilePhotoCropDialog
+                key={entityPictureCrop.view.imageUrl}
+                onCancel={entityAvatars.cropCancel}
+                onConfirm={entityAvatars.cropConfirm}
+                purpose="picture"
+                source={entityPictureCrop.view}
+            />
+        ) : null;
     const sidebarFooter = (
         <SidebarFooter
             bugReport={
@@ -6198,6 +6263,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     : sidebarLayoutStore.failureDismiss()
                         }
                     />
+                    {entityIconPicker}
+                    {entityCropDialog}
                     {announcement && !mutationFailure ? (
                         <SidebarAnnouncement
                             body={announcement.body}
@@ -6337,25 +6404,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
     /** Shares a channel or direct message, as its surface, under its title. */
-    const channelShareOpen = (channelId: HappyMessagingChannelId, action: ShareAction): void => {
+    const channelShareOpen = (channelId: HappyMessagingChannelId): void => {
         const entry = [...messaging.channels, ...messaging.dms, ...messaging.hidden].find(
             ({ channel }) => channel.id === channelId,
         );
-        shareAct(
-            {
-                kind: "channel",
-                title:
-                    entry === undefined
-                        ? ""
-                        : happyMessagingChannelTitle(
-                              entry.channel,
-                              messaging.people,
-                              messaging.viewerId,
-                          ),
-                url: `happy://surfaces/${channelId}`,
-            },
-            action,
-        );
+        sharesStore?.shareOpen({
+            kind: "channel",
+            title:
+                entry === undefined
+                    ? ""
+                    : happyMessagingChannelTitle(
+                          entry.channel,
+                          messaging.people,
+                          messaging.viewerId,
+                      ),
+            url: `happy://surfaces/${channelId}`,
+        });
     };
     /**
      * Opens the Share sheet for an entry: an automaton or a Happy Space, under
@@ -6363,25 +6427,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
      * among their own items, and a page of the sidebar has no link. Undefined
      * otherwise.
      */
-    const sidebarShareOf = (
-        key: HappyAgentSidebarItemKey,
-    ): ((action: ShareAction) => void) | undefined => {
-        if (!sidebarShares) return undefined;
+    const sidebarShareOf = (key: HappyAgentSidebarItemKey): (() => void) | undefined => {
+        if (!sharesStore) return undefined;
         if (key.startsWith("automaton:")) {
             const automaton = automata.automata.find((entry) => `automaton:${entry.id}` === key);
             return automaton
-                ? (action) => shareAct(happyAgentShareAutomatonTarget(automaton), action)
+                ? () => sharesStore?.shareOpen(happyAgentShareAutomatonTarget(automaton))
                 : undefined;
         }
         if (key.startsWith("space:")) {
             const spaceId = key.slice("space:".length);
-            return (action) =>
-                shareAct(
+            return () =>
+                sharesStore?.shareOpen(
                     happyAgentShareSpaceTarget(
                         spaceId,
                         navigation.titles.get(spaceId) || t().app.spaces.space,
                     ),
-                    action,
                 );
         }
         return undefined;
@@ -6550,14 +6611,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     false,
                     entityAvatars !== undefined &&
                         (messaging.owner || entry.membership.role === "admin"),
-                    sidebarShares !== undefined,
+                    sharesStore !== undefined,
                 ),
             ];
         // A Happy Space is offered an icon of its own; the server refuses
         // whoever may not change it, and says why.
         const spaceId = spaceIdOfRow(item.id);
-        if (spaceId !== undefined)
-            return entityAvatars ? iconMenuItems(navigation.avatars.has(spaceId)) : [];
+        if (spaceId !== undefined) return entityAvatars ? [editMenuItem()] : [];
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
         if (!happyAgent) return [];
@@ -6587,22 +6647,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             props.onChatWindowOpen !== undefined,
         );
     };
-    const rowMenuSelect = (item: SidebarItem, actionId: string): void => {
+    const rowMenuSelect = (
+        item: SidebarItem,
+        actionId: string,
+        at: { readonly x: number; readonly y: number },
+    ): void => {
         const spaceId = spaceIdOfRow(item.id);
-        if (
-            spaceId !== undefined &&
-            entityAvatars &&
-            (actionId === ROW_MENU_ICON_CHANGE || actionId === ROW_MENU_ICON_REMOVE)
-        )
+        if (spaceId !== undefined && entityAvatars && actionId === ROW_MENU_EDIT)
             return entityIconChange(
                 entityAvatars,
-                pictureCrop,
                 {
                     kind: "space",
                     spaceId,
                     name: navigation.titles.get(spaceId) || t().app.spaces.space,
                 },
-                actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
+                at,
+                navigation.icons.get(spaceId) ?? navigation.avatars.has(spaceId),
             );
         const entry = messagingEntryOf(item.id);
         if (entry && active && actionId === MENU_CHAT_WINDOW_OPEN)
@@ -6619,6 +6679,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 messagingSettingsOpen,
                 messagingIconChange,
                 channelShareOpen,
+                at,
             );
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
@@ -6650,22 +6711,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 });
             return;
         }
-        const shareAction = shareMenuAction(actionId);
-        if (shareAction) {
+        if (actionId === SHARE_MENU_ID) {
             const tasks = happyAgent.tasks ?? [];
             const agentId = rowAgentId(happyAgent.bots, tasks, row.id);
             const shares = happyAgent.session?.shares?.();
             if (agentId !== undefined && shares)
-                appShareAct(
-                    shares,
-                    {
-                        kind: "agent",
-                        title: item.label,
-                        url: `happy://agents/${agentId}`,
-                        as: agentNounOf(happyAgent.bots, tasks, agentId, false),
-                    },
-                    shareAction,
-                );
+                shares.shareOpen({
+                    kind: "agent",
+                    title: item.label,
+                    url: `happy://agents/${agentId}`,
+                    as: agentNounOf(happyAgent.bots, tasks, agentId, false),
+                });
             return;
         }
         if (actionId === MENU_AGENT_LINK_COPY) {
@@ -6705,12 +6761,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (actionId === ROW_MENU_ARCHIVE && task.canArchive)
                 void workspace.taskArchive(task.id).catch(() => undefined);
             const icons = happyAgent.session?.entityAvatars?.();
-            if (icons && (actionId === ROW_MENU_ICON_CHANGE || actionId === ROW_MENU_ICON_REMOVE))
+            if (icons && actionId === ROW_MENU_EDIT)
                 entityIconChange(
                     icons,
-                    happyAgent.session?.pictureCrop?.(),
                     { kind: "task", taskId: task.id, name: task.name },
-                    actionId === ROW_MENU_ICON_CHANGE ? "change" : "remove",
+                    at,
+                    task.avatar?.icon ?? task.avatar !== undefined,
                 );
             return;
         }
@@ -6726,20 +6782,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ?.pictureChoose({ kind: "bot", botId: bot.id }, file),
                 );
             if (actionId === ROW_MENU_BOT_PICTURE_REMOVE) workspace.botAvatarRemove(bot.id);
-            if (actionId === ROW_MENU_BOT_PICTURE_ASK || actionId === ROW_MENU_BOT_RENAME_ASK) {
-                const rename = actionId === ROW_MENU_BOT_RENAME_ASK;
-                void workspace
-                    .chiefOfStaffDraftAppend(
-                        bot.systemKey === "chief_of_staff"
-                            ? { kind: rename ? "chiefOfStaffRename" : "chiefOfStaffPictureChange" }
-                            : {
-                                  kind: rename ? "botRename" : "botPictureChange",
-                                  agentId: bot.conversation.id,
-                                  name: bot.name,
-                              },
-                    )
-                    .catch(() => undefined);
-            }
+            const icons = happyAgent.session?.entityAvatars?.();
+            if (icons && actionId === ROW_MENU_EDIT)
+                entityIconChange(
+                    icons,
+                    { kind: "bot", botId: bot.id, name: bot.name },
+                    at,
+                    bot.avatar !== undefined,
+                );
             return;
         }
         const owner = rowOwnerFind(happyAgent.projects, row.id);
@@ -7348,7 +7398,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     ).catch(() => undefined);
                 },
             }}
-            onItemMenuSelect={(item, actionId) => {
+            onItemMenuSelect={(item, actionId, at) => {
                 const layoutKey = sidebarLayoutKeyOf(item.id);
                 if (layoutKey?.startsWith("widget:") && actionId === SIDEBAR_WIDGET_MENU_DELETE) {
                     widgetsStore?.widgetDeleteConfirmOpen(
@@ -7356,10 +7406,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     );
                     return;
                 }
-                const shareAction = shareMenuAction(actionId);
                 const layoutShare = layoutKey && sidebarShareOf(layoutKey);
-                if (shareAction && layoutShare) {
-                    layoutShare(shareAction);
+                if (actionId === SIDEBAR_LAYOUT_MENU_SHARE && layoutShare) {
+                    layoutShare();
                     return;
                 }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_CLOSE_SIDE) {
@@ -7379,7 +7428,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     if (actionId === SIDEBAR_LAYOUT_MENU_REMOVE) sidebarRemovedClose(item.id);
                     return;
                 }
-                rowMenuSelect(item, actionId);
+                rowMenuSelect(item, actionId, at);
             }}
             // The Bots heading's menu of hidden bots puts one, or all, back.
             onSectionMenuSelect={(sectionId, _source, actionId) => {
@@ -7806,7 +7855,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         (messaging.owner || entry?.membership.role === "admin")
                     }
                     label={title}
-                    onMenuSelect={(action) =>
+                    onMenuSelect={(action, at) =>
                         messagingMenuSelect(
                             messagingStore,
                             id,
@@ -7814,9 +7863,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             messagingSettingsOpen,
                             messagingIconChange,
                             channelShareOpen,
+                            at,
                         )
                     }
-                    shareOffered={sidebarShares !== undefined}
+                    shareOffered={sharesStore !== undefined}
                     {...(props.onHappyLinkOpen
                         ? {
                               onAgentOpen: (agentId: string) =>
@@ -7883,30 +7933,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       messageId,
                                   });
                                   void navigator.clipboard?.writeText(
-                                      sidebarShares?.link(link) ?? link,
+                                      sharesStore?.link(link) ?? link,
                                   );
                               },
                           }
                         : {})}
-                    {...(active?.session?.messageWindowSupported?.() && sidebarShares
+                    {...(active?.session?.messageWindowSupported?.() && sharesStore
                         ? {
-                              onMessageShare: (
-                                  messageId: string,
-                                  text: string,
-                                  action: ShareAction,
-                              ) =>
-                                  shareAct(
-                                      {
-                                          kind: "message",
-                                          title: messageShareTitle(text),
-                                          url: happyMessageLinkFormat({
-                                              kind: "channel",
-                                              channelId: id,
-                                              messageId,
-                                          }),
-                                      },
-                                      action,
-                                  ),
+                              onMessageShare: (messageId: string, text: string) =>
+                                  sharesStore?.shareOpen({
+                                      kind: "message",
+                                      title: messageShareTitle(text),
+                                      url: happyMessageLinkFormat({
+                                          kind: "channel",
+                                          channelId: id,
+                                          messageId,
+                                      }),
+                                  }),
                           }
                         : {})}
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
@@ -8623,7 +8666,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWorkspaceSurface
                     place={workspacePlace}
-                    {...(sidebarShares ? { shares: sidebarShares } : {})}
+                    {...(sharesStore ? { shares: sharesStore } : {})}
                     // Every draft thread is a New Tab. A server without messaging
                     // offers its Channel and DM as unavailable, so the page keeps
                     // its shape.
@@ -9276,14 +9319,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     <ArtifactEditorContext value={artifactEditor}>
                                         <MessageSettingsLinksContext.Provider value={settingsLinks}>
                                             <AccountsManageContext value={accountsManage}>
-                                                <AppSharesContext.Provider value={sidebarShares}>
+                                                <AppSharesContext.Provider value={sharesStore}>
                                                     <AppChannelNamesContext.Provider
                                                         value={messagingChannelNamesOf(messaging)}
                                                     >
                                                         <ShareOpenContext.Provider
-                                                            value={
-                                                                sidebarShares ? shareAct : undefined
-                                                            }
+                                                            value={sharesStore?.shareOpen}
                                                         >
                                                             <LinkCopyContext.Provider
                                                                 value={linkCopy}
@@ -9555,7 +9596,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 above all — start and end with it. Like every ModalOverlay, its
                 dim covers the whole window, the connection rail included. */}
                                                                                 {/* One Share dialog for the window, whichever row, header or menu opened it. */}
-                                                                                {sidebarShares ? (
+                                                                                {sharesStore ? (
                                                                                     <HappyAgentShareSurface
                                                                                         agents={shareAgents()}
                                                                                         messaging={
@@ -9565,7 +9606,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                                             shareSend
                                                                                         }
                                                                                         shares={
-                                                                                            sidebarShares
+                                                                                            sharesStore
                                                                                         }
                                                                                     />
                                                                                 ) : null}
@@ -9984,6 +10025,7 @@ function HappyAgentCommandPalette(
                       title: props.spaces?.titles.get(entry.spaceId) || t().app.spaces.space,
                       preview: entry.preview,
                       imageUrl: props.spaces?.avatars.get(entry.spaceId),
+                      imageIconColor: props.spaces?.icons.get(entry.spaceId)?.color,
                   })),
               }
             : {}),
@@ -10144,6 +10186,9 @@ function paletteResultsRow(
                         ...(row.glyph.imageUrl === undefined
                             ? {}
                             : { imageUrl: row.glyph.imageUrl }),
+                        ...(row.glyph.imageIconColor === undefined
+                            ? {}
+                            : { imageIconColor: row.glyph.imageIconColor }),
                         ...(row.glyph.icon === undefined ? {} : { icon: row.glyph.icon }),
                         ...(row.glyph.placeholderSeed === undefined
                             ? {}
@@ -10958,17 +11003,13 @@ function HappyAgentSurfaceContent(props: {
     const viewers = (
         <>
             {shares ? (
-                <ShareMenuButton
-                    onSelect={(action) =>
-                        appShareAct(
-                            shares,
-                            {
-                                kind: "surface",
-                                title: view.name,
-                                url: `happy://surfaces/${surface.id}`,
-                            },
-                            action,
-                        )
+                <ShareButton
+                    onClick={() =>
+                        shares.shareOpen({
+                            kind: "surface",
+                            title: view.name,
+                            url: `happy://surfaces/${surface.id}`,
+                        })
                     }
                 />
             ) : null}
@@ -11544,6 +11585,7 @@ const EMPTY_SPACE_NAVIGATION: import("happy-desktop-state").SpaceNavigation = {
     opened: [],
     titles: new Map(),
     avatars: new Map(),
+    icons: new Map(),
     shareable: new Set(),
 };
 const spaceNavigationNone = () => EMPTY_SPACE_NAVIGATION;
@@ -15570,19 +15612,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 />
             ) : null}
             {props.shares !== undefined && taskOwnAgentId !== undefined && !taskChatEmpty ? (
-                <ShareMenuButton
-                    onSelect={(action) => {
+                <ShareButton
+                    onClick={() => {
                         if (props.shares)
-                            appShareAct(
-                                props.shares,
-                                {
-                                    kind: "agent",
-                                    title: layoutTask?.conversation.title ?? "",
-                                    url: `happy://agents/${taskOwnAgentId}`,
-                                    ...(taskShareNoun === undefined ? {} : { as: taskShareNoun }),
-                                },
-                                action,
-                            );
+                            props.shares.shareOpen({
+                                kind: "agent",
+                                title: layoutTask?.conversation.title ?? "",
+                                url: `happy://agents/${taskOwnAgentId}`,
+                                ...(taskShareNoun === undefined ? {} : { as: taskShareNoun }),
+                            });
                     }}
                 />
             ) : null}
@@ -16190,11 +16228,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             props.onChatWindowOpen?.(openGroup.id, tab.id);
                                             return;
                                         }
-                                        const shareAction = shareMenuAction(actionId);
-                                        if (shareAction) {
+                                        if (actionId === SHARE_MENU_ID) {
                                             const target = tabShareTarget(tab);
                                             if (target !== undefined && props.shares)
-                                                appShareAct(props.shares, target, shareAction);
+                                                props.shares.shareOpen(target);
                                             return;
                                         }
                                         if (actionId === MENU_AGENT_LINK_COPY) {
@@ -18958,20 +18995,16 @@ function HappyAgentConversationSurface(props: {
                     : {})}
                 {...(conversation.messageLinks && shares
                     ? {
-                          onMessageShare: (entry: ConversationMessageEntry, action: ShareAction) =>
-                              appShareAct(
-                                  shares,
-                                  {
-                                      kind: "message",
-                                      title: messageShareTitle(entry.message.text),
-                                      url: happyMessageLinkFormat({
-                                          kind: "agent",
-                                          agentId: conversation.conversationId,
-                                          messageId: entry.messageId ?? entry.message.id,
-                                      }),
-                                  },
-                                  action,
-                              ),
+                          onMessageShare: (entry: ConversationMessageEntry) =>
+                              shares.shareOpen({
+                                  kind: "message",
+                                  title: messageShareTitle(entry.message.text),
+                                  url: happyMessageLinkFormat({
+                                      kind: "agent",
+                                      agentId: conversation.conversationId,
+                                      messageId: entry.messageId ?? entry.message.id,
+                                  }),
+                              }),
                       }
                     : {})}
                 onScrollPositionChange={(position) => {

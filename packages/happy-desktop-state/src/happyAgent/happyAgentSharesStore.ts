@@ -1,7 +1,17 @@
 import { escapeMarkdownText } from "happy-desktop-client";
 import type { HappyShareLinkRole } from "../happyLinks/happyShareLink.js";
-import type { HappyMessagingChatsOrdered } from "../messaging/messagingStore.js";
+import type { HappyAgentAutomaton } from "../automata/automatonTypes.js";
+import {
+    happyMessagingChatsOrder,
+    type HappyMessagingChatsOrdered,
+    type HappyMessagingForwardDestination,
+    type HappyMessagingSnapshot,
+} from "../messaging/messagingStore.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
+import { happyAgentBotSubtasks } from "./happyAgentBotSubtasks.js";
+import type { HappyAgentSidebarItemKey } from "./happyAgentSidebarLayout.js";
+import type { HappyAgentSidebarLayoutSnapshot } from "./happyAgentSidebarLayoutStore.js";
+import type { HappyAgentBot, HappyAgentTask } from "./happyAgentTypes.js";
 import { UserError } from "../types.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 
@@ -36,7 +46,68 @@ export interface HappyAgentShareTarget {
     readonly as?: HappyShareLinkRole;
 }
 
-const CHATS_NONE: HappyMessagingChatsOrdered = { pinned: [], recent: [], every: [] };
+/** What the reader's chats are read from when Share opens, each part absent until it is held. */
+export interface HappyAgentShareChatsSource {
+    readonly messaging?: Pick<HappyMessagingSnapshot, "channels" | "dms" | "hidden">;
+    readonly layout?: Pick<HappyAgentSidebarLayoutSnapshot, "space">;
+    readonly bots: readonly HappyAgentBot[];
+    readonly tasks: readonly HappyAgentTask[];
+    readonly automata: readonly HappyAgentAutomaton[];
+}
+
+/**
+ * The reader's chats as Share lists them, the same wherever it is opened:
+ * the sidebar's pinned entries, then its recents, then every channel, direct
+ * message, bot, task, subtask, and automaton, the latest first.
+ */
+export function happyAgentShareChats(
+    source: HappyAgentShareChatsSource,
+): HappyMessagingChatsOrdered {
+    const roots = [...source.bots, ...source.tasks.filter((task) => task.draft !== true)];
+    const automata = source.automata.filter((automaton) => automaton.archivedAt === null);
+    const agents = [
+        ...[...roots, ...happyAgentBotSubtasks(roots)].map((group) => ({
+            agentId: group.conversation.id as string,
+            at: group.conversation.lastActivityAt ?? 0,
+        })),
+        ...automata.map((automaton) => ({ agentId: automaton.agentId, at: automaton.updatedAt })),
+    ];
+    const space = source.layout?.space;
+    const chatOf = (key: HappyAgentSidebarItemKey): readonly HappyMessagingForwardDestination[] => {
+        const at = key.indexOf(":");
+        const kind = key.slice(0, at);
+        const id = key.slice(at + 1);
+        const agent = (agentId: string | undefined) =>
+            agentId === undefined ? [] : [{ kind: "agent", agentId } as const];
+        switch (kind) {
+            case "channel":
+                return [{ kind: "channel", channelId: id as HappyMessagingChannelId }];
+            case "bot":
+                return agent(source.bots.find((bot) => bot.id === id)?.conversation.id);
+            case "task":
+                return agent(source.tasks.find((task) => task.id === id)?.conversation.id);
+            case "automaton":
+                return agent(automata.find((automaton) => automaton.id === id)?.agentId);
+            case "split":
+                return (space?.splits.find((split) => split.id === id)?.items ?? []).flatMap(
+                    chatOf,
+                );
+            default:
+                return [];
+        }
+    };
+    return happyMessagingChatsOrder(source.messaging ?? { channels: [], dms: [], hidden: [] }, {
+        ...(space
+            ? {
+                  sidebar: {
+                      pinned: space.widgets.flatMap((widget) => widget.items).flatMap(chatOf),
+                      recent: space.recents.flatMap(chatOf),
+                  },
+              }
+            : {}),
+        agents,
+    });
+}
 
 /**
  * Send to… while it is open: the one chat the thing is being sent to, found
@@ -79,8 +150,8 @@ export interface HappyAgentSharesStore {
      * where the server has an instance, else the internal link itself.
      */
     link(url: string, as?: HappyShareLinkRole): string;
-    /** Opens Send to…; `chats` are the reader's own, in the order the picker lists them. */
-    shareOpen(target: HappyAgentShareTarget, chats?: HappyMessagingChatsOrdered): void;
+    /** Opens Share for one thing, over the reader's chats as they stand now. */
+    shareOpen(target: HappyAgentShareTarget): void;
     shareClose(): void;
     /**
      * The link Copy link puts on the clipboard, which the window owns; the
@@ -114,6 +185,8 @@ export function happyAgentShareMarkdown(title: string, link: string): string {
 export function happyAgentSharesStoreCreate(deps: {
     /** The link that leaves the app for an internal one, or undefined where the server has none. */
     readonly linkFormat: (url: string, as?: HappyShareLinkRole) => string | undefined;
+    /** The reader's chats, in the order Share lists them; the one place they are decided. */
+    readonly chatsRead: () => HappyMessagingChatsOrdered;
     /** Opens or makes a direct message; absent on a server with no people to write to. */
     readonly dmOpen?: (userIds: readonly string[]) => Promise<HappyMessagingChannelId>;
 }): HappyAgentSharesStore {
@@ -141,13 +214,13 @@ export function happyAgentSharesStoreCreate(deps: {
             return () => listeners.delete(listener);
         },
         link: (url, as) => deps.linkFormat(url, as) ?? url,
-        shareOpen(target, chats) {
+        shareOpen(target) {
             if (disposed) return;
             set({
                 target,
                 link: linkOf(target),
                 openedAt: Date.now(),
-                chats: chats ?? CHATS_NONE,
+                chats: deps.chatsRead(),
                 query: "",
                 activeIndex: 0,
             });

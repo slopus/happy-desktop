@@ -288,6 +288,15 @@ export default translation<"ko", typeof en>()({
         revoked: "{day} 취소됨",
         expiredOn: "{day} 만료됨",
     },
+    iconPicker: {
+        title: "아이콘",
+        name: "이름",
+        icons: "아이콘",
+        upload: "사진 업로드",
+        color: "색상",
+        loadFailed: "아이콘을 불러오지 못했습니다.",
+        remove: "아이콘 제거",
+    },
     menu: {
         archiveSubtask: "하위 작업 보관",
         renameTask: "작업 이름 바꾸기",
@@ -297,8 +306,9 @@ export default translation<"ko", typeof en>()({
         renameBot: "봇 이름 바꾸기",
         changePicture: "사진 변경…",
         removePicture: "사진 삭제",
-        changeIcon: "아이콘 변경…",
+        edit: "편집",
         removeIcon: "아이콘 삭제",
+        changeIcon: "아이콘 변경…",
         botSettings: "봇 설정…",
         archiveBot: "봇 보관",
         newSession: "새 세션",
@@ -1212,10 +1222,6 @@ export default translation<"ko", typeof en>()({
         noneDescription: "이 서버는 위젯을 보관하지 않아요.",
         noneDescriptionUpdate:
             "이 서버는 위젯을 보관하지 않아요. 서버를 업데이트하면 여기에서 위젯을 볼 수 있어요.",
-    },
-    botAsk: {
-        picture: "{name}에게 새 사진 요청",
-        rename: "{name}에게 이름 변경 요청",
     },
     channelAgent: {
         open: "내 Happy 대화 열기",

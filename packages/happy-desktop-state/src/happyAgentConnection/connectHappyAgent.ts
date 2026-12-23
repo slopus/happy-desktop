@@ -8143,6 +8143,27 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 `task:${taskId}`,
             );
         },
+        setTaskAvatarIcon(taskId, icon) {
+            return mutation(
+                "set_task_avatar",
+                nextId(),
+                () => {
+                    const task = taskOf(taskId);
+                    if (task === undefined) throw new Error("The task is not loaded.");
+                    return client.setTaskAvatarIcon(
+                        taskId,
+                        "name" in icon
+                            ? { name: icon.name, color: icon.color }
+                            : { color: icon.color },
+                        { ifMatch: task.version, signal: deadlineSignal() },
+                    );
+                },
+                taskResponseAdopt,
+                undefined,
+                undefined,
+                `task:${taskId}`,
+            );
+        },
         deleteTaskAvatar(taskId) {
             return mutation(
                 "delete_task_avatar",

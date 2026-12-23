@@ -1,4 +1,5 @@
 import {
+    happyAgentShareChats,
     happyAgentSharesStoreCreate,
     type HappyAgentSharesStore,
 } from "./happyAgentSharesStore.js";
@@ -2835,6 +2836,18 @@ export function happyAgentWorkspaceClientCreate(
                         ? undefined
                         : happyShareLinkFormat(happyExternalLinkFormat(instanceId, url), as);
                 },
+                chatsRead: () => {
+                    const list = sessionListStore?.get();
+                    return happyAgentShareChats({
+                        ...(request === undefined
+                            ? {}
+                            : { messaging: messagingOf(request).store.get() }),
+                        ...(sidebarLayoutStore ? { layout: sidebarLayoutStore.get() } : {}),
+                        bots: list?.bots ?? [],
+                        tasks: list?.tasks ?? [],
+                        automata: automataOf()?.list().get().automata ?? [],
+                    });
+                },
                 ...(request === undefined
                     ? {}
                     : { dmOpen: (userIds) => messagingOf(request).store.dmOpen(userIds) }),
@@ -2851,6 +2864,10 @@ export function happyAgentWorkspaceClientCreate(
                 return undefined;
             entityAvatarsStore ??= happyAgentEntityAvatarsStoreCreate({
                 request,
+                endpoint: deps.client.endpoint,
+                ...(deps.profilePhotoCodec ? { codec: deps.profilePhotoCodec } : {}),
+                iconsOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "entityIcons"),
                 client: deps.client,
                 connectActions: deps.connection,
             });

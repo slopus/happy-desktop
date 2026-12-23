@@ -123,8 +123,15 @@ export function imageCropZoom(
 export interface ImageCropSource extends ImageCropSize {
     /** An address the picture can be drawn from while the source is open. */
     readonly imageUrl: string;
-    /** Draws `region` into a `size`-pixel square and encodes it, WebP where the engine can. */
-    crop(region: ImageCropRegion, size: number): Promise<Blob>;
+    /**
+     * Draws `region` into a `size`-pixel square and encodes it: in `encoding`
+     * when one is asked for, else WebP where the engine can.
+     */
+    crop(
+        region: ImageCropRegion,
+        size: number,
+        encoding?: "image/png" | "image/jpeg",
+    ): Promise<Blob>;
     /** Lets the decoded picture and its address go. */
     close(): void;
 }
@@ -143,7 +150,7 @@ export async function imageCropOpen(file: Blob): Promise<ImageCropSource> {
         imageUrl,
         width: bitmap.width,
         height: bitmap.height,
-        async crop(region, size) {
+        async crop(region, size, encoding) {
             if (closed) throw new Error("The picture was already closed.");
             const canvas = document.createElement("canvas");
             canvas.width = size;
@@ -166,7 +173,7 @@ export async function imageCropOpen(file: Blob): Promise<ImageCropSource> {
             // An engine that cannot write WebP writes PNG instead, which is just
             // as acceptable; the caller reads the format from the bytes.
             const blob = await new Promise<Blob | null>((resolve) =>
-                canvas.toBlob(resolve, "image/webp", 0.9),
+                canvas.toBlob(resolve, encoding ?? "image/webp", 0.9),
             );
             if (!blob) throw new Error("The picture could not be encoded.");
             return blob;

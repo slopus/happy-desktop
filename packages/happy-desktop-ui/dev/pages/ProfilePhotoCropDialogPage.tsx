@@ -57,7 +57,7 @@ export function ProfilePhotoCropDialogPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Choosing the square of a picked picture that becomes the profile photo, seen through the avatar's circle. Drag or arrow keys move it, the slider, wheel, pinch, or +/− zoom it, and it can never leave the square uncovered."
+            summary="Choosing the square of a picked picture that becomes the profile photo, seen through the avatar's circle, or a task's, Space's or channel's picture, seen through its rounded tile. Drag or arrow keys move it, the slider, wheel, pinch, or +/− zoom it, and it can never leave the square uncovered."
             title="ProfilePhotoCropDialog"
         >
             <Specimen
@@ -107,6 +107,34 @@ export function ProfilePhotoCropDialogPage() {
                         {...handlers}
                         error="Happy Agent could not read this image. Try a different PNG, JPEG, or WebP file."
                         source={landscape}
+                    />,
+                    700,
+                )}
+            </Specimen>
+
+            <Specimen
+                detail="a task's, Space's or channel's picture · seen through its rounded tile · Use puts up the cropped square, at most 1024px, as PNG"
+                label="Picture"
+                number="06"
+                stage="app"
+            >
+                {frame(
+                    <ProfilePhotoCropDialog {...handlers} purpose="picture" source={landscape} />,
+                )}
+            </Specimen>
+
+            <Specimen
+                detail="the server refused it · said beside the crop"
+                label="Picture refused"
+                number="07"
+                stage="app"
+            >
+                {frame(
+                    <ProfilePhotoCropDialog
+                        {...handlers}
+                        error="The picture must be square: crop it first."
+                        purpose="picture"
+                        source={portrait}
                     />,
                     700,
                 )}

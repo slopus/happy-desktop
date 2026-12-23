@@ -283,6 +283,15 @@ export default translation<"zh-Hant", typeof en>()({
         revoked: "{day}撤銷",
         expiredOn: "{day}到期",
     },
+    iconPicker: {
+        title: "圖示",
+        name: "名稱",
+        icons: "圖示",
+        upload: "上傳圖片",
+        color: "顏色",
+        loadFailed: "無法載入圖示。",
+        remove: "移除圖示",
+    },
     menu: {
         archiveSubtask: "封存子任務",
         renameTask: "重新命名任務",
@@ -292,8 +301,9 @@ export default translation<"zh-Hant", typeof en>()({
         renameBot: "重新命名機器人",
         changePicture: "更換圖片…",
         removePicture: "移除圖片",
-        changeIcon: "更換圖示…",
+        edit: "編輯",
         removeIcon: "移除圖示",
+        changeIcon: "更換圖示…",
         botSettings: "機器人設定…",
         archiveBot: "封存機器人",
         newSession: "新增工作階段",
@@ -1191,10 +1201,6 @@ export default translation<"zh-Hant", typeof en>()({
         noneTitle: "這裡沒有小工具",
         noneDescription: "此伺服器不保存小工具。",
         noneDescriptionUpdate: "此伺服器不保存小工具。更新伺服器後即可在此查看小工具。",
-    },
-    botAsk: {
-        picture: "請 {name} 更換圖片",
-        rename: "請 {name} 重新命名",
     },
     channelAgent: {
         open: "開啟我與 Happy 的對話",

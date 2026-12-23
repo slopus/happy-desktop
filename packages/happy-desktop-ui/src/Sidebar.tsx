@@ -154,6 +154,8 @@ export type SidebarItem = {
     grayscale?: boolean;
     id: string;
     imageUrl?: string;
+    /** Says `imageUrl` is a built-in icon in this colour, drawn on its own tinted tile (`Avatar`). */
+    imageIconColor?: string;
     /** Unframed entity artwork in the existing 20px leading lane. */
     imageMark?: ImageMark;
     initials?: string;
@@ -675,7 +677,15 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     onCompose?: () => void;
     /** Returns the context-menu actions available for one row. Empty means no menu. */
     itemMenuItems?: (item: SidebarItem) => MenuItem[];
-    onItemMenuSelect?: (item: SidebarItem, actionId: string) => void;
+    /**
+     * A row's menu action was chosen; `at` is where its menu stood, in window
+     * coordinates, for a popover the action opens in its place.
+     */
+    onItemMenuSelect?: (
+        item: SidebarItem,
+        actionId: string,
+        at: { readonly x: number; readonly y: number },
+    ) => void;
     /** The menu action that edits the row's existing label in place. */
     itemRename?: {
         actionId: string;
@@ -2486,6 +2496,7 @@ function SidebarRow({
             <Avatar
                 grayscale={item().grayscale}
                 icon={item().icon}
+                imageIconColor={item().imageIconColor}
                 imageUrl={item().imageUrl}
                 initials={item().initials ?? item().label.slice(0, 1).toUpperCase()}
                 online={item().kind === "person" ? item().online : undefined}
@@ -6906,7 +6917,10 @@ export function Sidebar(props: SidebarProps) {
                                 }
                                 if (target.kind === "create") local.createRow?.onSelect(actionId);
                                 else if (target.kind === "item")
-                                    local.onItemMenuSelect?.(target.item, actionId);
+                                    local.onItemMenuSelect?.(target.item, actionId, {
+                                        x: itemMenu.x,
+                                        y: itemMenu.y,
+                                    });
                                 else
                                     local.onSectionMenuSelect?.(
                                         target.sectionId,

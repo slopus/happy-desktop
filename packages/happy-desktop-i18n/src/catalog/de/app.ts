@@ -300,6 +300,15 @@ export default translation<"de", typeof en>()({
         revoked: "Widerrufen {day}",
         expiredOn: "Abgelaufen {day}",
     },
+    iconPicker: {
+        title: "Symbol",
+        name: "Name",
+        icons: "Symbole",
+        upload: "Bild hochladen",
+        color: "Farbe",
+        loadFailed: "Die Symbole konnten nicht geladen werden.",
+        remove: "Symbol entfernen",
+    },
     menu: {
         archiveSubtask: "Unteraufgabe archivieren",
         renameTask: "Aufgabe umbenennen",
@@ -309,8 +318,9 @@ export default translation<"de", typeof en>()({
         renameBot: "Bot umbenennen",
         changePicture: "Bild ändern…",
         removePicture: "Bild entfernen",
-        changeIcon: "Symbol ändern…",
+        edit: "Bearbeiten",
         removeIcon: "Symbol entfernen",
+        changeIcon: "Symbol ändern…",
         botSettings: "Bot-Einstellungen…",
         archiveBot: "Bot archivieren",
         newSession: "Neue Sitzung",
@@ -1271,10 +1281,6 @@ export default translation<"de", typeof en>()({
         noneDescription: "Dieser Server speichert keine Widgets.",
         noneDescriptionUpdate:
             "Dieser Server speichert keine Widgets. Aktualisiere ihn, um hier Widgets zu sehen.",
-    },
-    botAsk: {
-        picture: "{name} um ein neues Bild bitten",
-        rename: "{name} um Umbenennung bitten",
     },
     channelAgent: {
         open: "Meine Happy-Unterhaltung öffnen",

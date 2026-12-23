@@ -76,7 +76,7 @@ import {
     type MessageReceiptState,
 } from "./Message";
 import { personNameTone } from "./personHue";
-import { shareMenuAction, shareMenuItem, type ShareAction } from "./shareMenu";
+import { shareMenuItem } from "./shareMenu";
 import { ContextMenu } from "./ContextMenu";
 import type { MenuItem } from "./Menu";
 import {
@@ -207,7 +207,7 @@ export type ConversationEntryViewProps = {
     /** Copies the link to one message the server holds, offered on its menu. */
     onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
     /** Opens the Share sheet for one message the server holds, and so its attachments. */
-    onMessageShare?: (entry: ConversationMessageEntry, action: ShareAction) => void;
+    onMessageShare?: (entry: ConversationMessageEntry) => void;
     /**
      * Lets the reader react to a sent message: a chip puts their own reaction
      * with its emoji on or takes it off, and "Add reaction" puts on another.
@@ -900,8 +900,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         share !== undefined && sent && !message.deleted
             ? {
                   ...menu,
-                  share: (action) => {
-                      share(entry, action);
+                  share: () => {
+                      share(entry);
                       return Promise.resolve();
                   },
               }
@@ -1316,9 +1316,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                             linkCopy?.(entry);
                             return;
                         }
-                        const shareAction = shareMenuAction(id);
-                        if (shareAction) {
-                            share?.(entry, shareAction);
+                        if (id === "messageShare") {
+                            share?.(entry);
                             return;
                         }
                         if (id === "messageReactionAdd") {

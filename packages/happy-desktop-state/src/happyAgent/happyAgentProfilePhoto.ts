@@ -28,8 +28,12 @@ export interface HappyAgentProfilePhotoCropSource {
     readonly imageUrl: string;
     readonly width: number;
     readonly height: number;
-    /** Draws `region` into a `size`-pixel square and encodes it. */
-    crop(region: HappyAgentProfilePhotoCropRegion, size: number): Promise<Blob>;
+    /** Draws `region` into a `size`-pixel square and encodes it, in `encoding` when asked. */
+    crop(
+        region: HappyAgentProfilePhotoCropRegion,
+        size: number,
+        encoding?: "image/png" | "image/jpeg",
+    ): Promise<Blob>;
     close(): void;
 }
 

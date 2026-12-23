@@ -2187,6 +2187,25 @@ export class HappyAgentClient {
         });
     }
 
+    /**
+     * `PUT /v0/tasks/:taskId/avatar` with a JSON body: one of the server's built-in icons in one
+     * colour (`capabilities.entityIcons`), which the server renders as the task's picture, or the
+     * colour alone, which re-tints the custom icon the task wears.
+     */
+    async setTaskAvatarIcon(
+        taskId: Cuid2,
+        icon: { name: string; color: string } | { color: string },
+        options: VersionedRequestOptions,
+    ): Promise<TaskResponse> {
+        return await this.#json({
+            method: "PUT",
+            path: `v0/tasks/${encodeURIComponent(taskId)}/avatar`,
+            json: { kind: "icon", ...icon },
+            ifMatch: options.ifMatch,
+            signal: options.signal,
+        });
+    }
+
     /** `DELETE /v0/tasks/:taskId/avatar` */
     async deleteTaskAvatar(taskId: Cuid2, options: VersionedRequestOptions): Promise<TaskResponse> {
         return await this.#json({

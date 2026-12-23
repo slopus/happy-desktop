@@ -118,6 +118,9 @@ export default translation<"it", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "Ritaglia immagine",
+        use: "Usa",
+        notChangedPicture: "Immagine non modificata",
         title: "Ritaglia foto",
         save: "Salva foto",
         notChanged: "Foto non modificata",

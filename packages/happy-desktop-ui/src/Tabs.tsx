@@ -91,6 +91,8 @@ export type TabItem = {
      * sidebar row draws it with, so a tab and its row wear one shape.
      */
     imageUrl?: string;
+    /** Says `imageUrl` is a built-in icon in this colour, drawn on its own tinted tile. */
+    imageIconColor?: string;
     /**
      * The tab is what a voice call is pointing at. Its own ring and microphone,
      * never the active or unread treatment.
@@ -119,7 +121,13 @@ function tabLeadingMark(tab: TabItem, iconSize: 14 | 16 | 18) {
             srcSet={tab.imageMark.srcSet}
         />
     ) : tab.imageUrl !== undefined ? (
-        <Avatar imageUrl={tab.imageUrl} initials="" size="xs" type="agent" />
+        <Avatar
+            imageIconColor={tab.imageIconColor}
+            imageUrl={tab.imageUrl}
+            initials=""
+            size="xs"
+            type="agent"
+        />
     ) : tab.filePath !== undefined ? (
         <FileKindIcon path={tab.filePath} size={iconSize === 14 ? 14 : 16} />
     ) : tab.icon ? (
@@ -245,7 +253,12 @@ export type TabsProps = {
     onReorder?: (ids: readonly string[], movedId: string) => void;
     /** Returns the context-menu actions available for one tab. Empty means no menu. */
     tabMenuItems?: (tab: TabItem) => MenuItem[];
-    onTabMenuSelect?: (tab: TabItem, actionId: string) => void;
+    /** A tab's menu action was chosen; `at` is where its menu stood, in window coordinates. */
+    onTabMenuSelect?: (
+        tab: TabItem,
+        actionId: string,
+        at: { readonly x: number; readonly y: number },
+    ) => void;
     /**
      * The other places in the window a tab from this strip may be moved to.
      * Supplying them is what makes a tab leave the strip at all: it can be
@@ -282,7 +295,10 @@ const iconSizes: Record<TabsSize, 14 | 16 | 18> = {
  */
 export function TabCarried(props: {
     /** What is carried, as the tab it is or would become. */
-    readonly tab: Pick<TabItem, "label" | "icon" | "filePath" | "imageMark" | "imageUrl">;
+    readonly tab: Pick<
+        TabItem,
+        "label" | "icon" | "filePath" | "imageMark" | "imageUrl" | "imageIconColor"
+    >;
     /** The pointer is over somewhere a release would drop it. */
     readonly over?: boolean;
     readonly size?: TabsSize;
@@ -1007,6 +1023,7 @@ export function Tabs(props: TabsProps) {
                             items={tabMenu.items}
                             onSelect={(actionId) => {
                                 const tab = tabMenu.tab;
+                                const at = { x: tabMenu.x, y: tabMenu.y };
                                 setTabMenu(undefined);
                                 if (actionId.startsWith(TRANSFER_MENU_PREFIX)) {
                                     const zone = actionId.slice(TRANSFER_MENU_PREFIX.length);
@@ -1016,7 +1033,7 @@ export function Tabs(props: TabsProps) {
                                     if (target) transferRun(tab, target, true);
                                     return;
                                 }
-                                local.onTabMenuSelect?.(tab, actionId);
+                                local.onTabMenuSelect?.(tab, actionId, at);
                             }}
                             width={216}
                         />

@@ -839,6 +839,11 @@ export {
     type ConfirmPopoverProps,
     type ConfirmPopoverTone,
 } from "./ConfirmPopover";
+export {
+    EntityIconPicker,
+    type EntityIconPickerProps,
+    type EntityIconPickerTile,
+} from "./EntityIconPicker";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { MenuButton, type MenuButtonProps } from "./MenuButton";
 export { Modal, type ModalFrame, type ModalProps, type ModalSize, type ModalTone } from "./Modal";
@@ -2125,13 +2130,4 @@ export {
 export { conversationWidget, type ConversationWidgets } from "./conversationWidget";
 
 export { ShareOpenContext } from "./ShareOpenContext";
-export {
-    SHARE_MENU_LINK,
-    SHARE_MENU_SEND,
-    ShareCopiedNotice,
-    ShareMenuButton,
-    shareMenuAction,
-    shareMenuItem,
-    shareMenuItems,
-    type ShareAction,
-} from "./shareMenu";
+export { SHARE_MENU_ID, ShareButton, shareMenuItem } from "./shareMenu";

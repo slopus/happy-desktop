@@ -20,14 +20,37 @@ export function Nullable<T extends TSchema>(schema: T) {
 }
 
 /**
- * A picture a person or agent put on a task, a Happy Space, or a channel. Its bytes are served by
+ * A picture a person or agent put on a task, a Happy Space, or a channel, uploaded or built in. Its bytes are served by
  * the entity's own `/avatar` route; the ThumbHash stands in until they arrive.
  */
-export const entityAvatarSchema = Type.Object({
-    kind: Type.Literal("image"),
-    source: Type.Union([Type.Literal("user"), Type.Literal("generated")]),
-    thumbhash: Type.String(),
-});
+export const entityAvatarSchema = Type.Union([
+    Type.Object({
+        kind: Type.Literal("image"),
+        source: Type.Union([Type.Literal("user"), Type.Literal("generated")]),
+        thumbhash: Type.String(),
+    }),
+    /**
+     * One of the server's built-in icons (`GET /v0/entity-icons`) in one colour, on a server that
+     * says `capabilities.entityIcons`. The server renders it and serves its square PNG from the
+     * same `/avatar` route (`?size=N`); the name and colour say what the picker had chosen.
+     */
+    Type.Object({
+        kind: Type.Literal("icon"),
+        source: Type.Literal("catalog"),
+        name: Type.String(),
+        /** Lower-case `#rrggbb`. */
+        color: Type.String(),
+        thumbhash: Type.String(),
+    }),
+    /** An icon of its own artwork, which an agent drew, in one colour; it has no catalog name. */
+    Type.Object({
+        kind: Type.Literal("icon"),
+        source: Type.Literal("custom"),
+        /** Lower-case `#rrggbb`. */
+        color: Type.String(),
+        thumbhash: Type.String(),
+    }),
+]);
 export type EntityAvatar = Static<typeof entityAvatarSchema>;
 
 /** A CUID2 identifier: opaque, URL-safe, and never ordered by the client. */

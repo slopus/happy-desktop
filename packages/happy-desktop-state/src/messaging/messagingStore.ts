@@ -241,6 +241,12 @@ export interface HappyMessagingStore {
     /** Joins a public channel from the browse list. */
     channelJoin(channelId: HappyMessagingChannelId): Promise<HappyMessagingChannelId>;
     channelLeave(channelId: HappyMessagingChannelId): void;
+    /**
+     * Renames a channel the reader may change, from its row, guarded by the
+     * version the list holds; a refusal is the list's `failure`. The channel's
+     * update brings the new name back.
+     */
+    channelRename(channelId: HappyMessagingChannelId, name: string): void;
     /** Marks everything in the channel read. */
     channelReadMark(channelId: HappyMessagingChannelId): void;
     /** Marks the channel to come back to, without changing what was read. */
@@ -1056,6 +1062,28 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 },
             );
         },
+        channelRename(channelId, name) {
+            const entry = joinedOf(channelId);
+            const finished = happyMessagingChannelNameFinish(name);
+            if (entry === undefined || entry.channel.kind !== "channel") return;
+            if (finished === "" || finished === entry.channel.name) return;
+            failureClear();
+            void deps
+                .request(
+                    "PATCH",
+                    happyMessagingChannelPath(channelId),
+                    { name: finished, mutationId: crypto.randomUUID() },
+                    { "if-match": entry.channel.version },
+                )
+                .then((answer) => {
+                    if (disposed) return;
+                    const channel = messagingChannelRead(
+                        messagingRecordOf(answer)?.channel,
+                        deps.endpoint,
+                    );
+                    if (channel !== undefined) writer.channelReceived(channel);
+                }, failed);
+        },
         channelReadMark(channelId) {
             const entry = joinedOf(channelId);
             if (entry === undefined) return;
@@ -1212,6 +1240,7 @@ export const happyMessagingStoreNoop: HappyMessagingStore = {
     dmOpen: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),
     channelJoin: () => Promise.reject(new UserError(t().desktop.messaging.unavailable)),
     channelLeave: () => undefined,
+    channelRename: () => undefined,
     channelReadMark: () => undefined,
     channelUnreadMark: () => undefined,
     channelNotifyUpdate: () => undefined,

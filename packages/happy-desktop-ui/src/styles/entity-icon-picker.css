@@ -1,0 +1,153 @@
+/*
+ * C-422 EntityIconPicker — the menus' raised surface (hairline, 10px corners,
+ * soft shadow) at a fixed 310px: 12px padding inside the hairline leaves
+ * 284px, eight 32px tiles with 4px between. Under the name, 12px to the
+ * colours, 12px to the grid, 12px to the buttons; the grid keeps its rows'
+ * room while it is read.
+ */
+
+.happy-entity-icon-picker,
+.happy-entity-icon-picker * {
+    box-sizing: border-box;
+}
+
+.happy-entity-icon-picker-layer {
+    position: fixed;
+    z-index: 40;
+    left: 0;
+    top: 0;
+    /* Shown once it has been placed inside the window, before the first paint. */
+    visibility: hidden;
+}
+
+.happy-entity-icon-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 310px;
+    padding: 12px;
+    border: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+    box-shadow: 0 2px 8px var(--shadow-color);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    cursor: default;
+}
+
+.happy-entity-icon-picker__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-entity-icon-picker__current {
+    flex: none;
+}
+
+.happy-entity-icon-picker__title {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Eight 32px tiles and seven 4px gaps fill the 284px exactly, so wrapping
+   lays them out in rows. */
+.happy-entity-icon-picker__grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4px;
+}
+
+.happy-entity-icon-picker__grid:not([data-state="ready"]) {
+    align-items: center;
+    justify-content: center;
+}
+
+.happy-entity-icon-picker__status {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+}
+
+.happy-entity-icon-picker__tile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-entity-icon-picker__tile:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-entity-icon-picker__tile[data-selected] {
+    background: var(--surface-selected);
+    box-shadow: inset 0 0 0 2px var(--radio-active);
+}
+
+.happy-entity-icon-picker__tile:focus-visible,
+.happy-entity-icon-picker__swatch:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+/* The server's PNG carries its own margin, so it covers the tile. */
+.happy-entity-icon-picker__tile img {
+    display: block;
+    width: 32px;
+    height: 32px;
+}
+
+.happy-entity-icon-picker__colors {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.happy-entity-icon-picker__colors-label {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-entity-icon-picker__swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 20px;
+}
+
+/* A colour is a circle, ringed in the surface and then the selection ink when chosen. */
+.happy-entity-icon-picker__swatch {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--modal-border);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.happy-entity-icon-picker__swatch[data-selected] {
+    box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 4px var(--radio-active);
+}
+
+/* Upload leads, Remove trails, on one line under the grid. */
+.happy-entity-icon-picker__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}

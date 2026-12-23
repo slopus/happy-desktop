@@ -287,6 +287,15 @@ export default source({
         revoked: "Revoked {day}",
         expiredOn: "Expired {day}",
     },
+    iconPicker: {
+        title: "Icon",
+        name: "Name",
+        icons: "Icons",
+        upload: "Upload image",
+        color: "Color",
+        loadFailed: "The icons could not be loaded.",
+        remove: "Remove icon",
+    },
     menu: {
         archiveSubtask: "Archive subtask",
         renameTask: "Rename task",
@@ -296,8 +305,9 @@ export default source({
         renameBot: "Rename bot",
         changePicture: "Change picture…",
         removePicture: "Remove picture",
-        changeIcon: "Change icon…",
+        edit: "Edit",
         removeIcon: "Remove icon",
+        changeIcon: "Change icon…",
         botSettings: "Bot settings…",
         archiveBot: "Archive bot",
         newSession: "New session",
@@ -1219,10 +1229,6 @@ export default source({
         noneTitle: "No widgets here",
         noneDescription: "This server does not keep widgets.",
         noneDescriptionUpdate: "This server does not keep widgets. Update it to see widgets here.",
-    },
-    botAsk: {
-        picture: "Ask {name} for a new picture",
-        rename: "Ask {name} to rename",
     },
     channelAgent: {
         open: "Open my Happy conversation",

@@ -3,7 +3,7 @@ import { formatCompactNumber, formatNumber, t } from "happy-desktop-i18n";
 import { AvatarPlaceholder } from "../../AvatarPlaceholder";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
-import { ShareMenuButton, type ShareAction } from "../../shareMenu";
+import { ShareButton } from "../../shareMenu";
 import { Icon } from "../../Icon";
 import { SURFACE_HEADER_HEIGHT } from "../../InfoPanel";
 import { ScrollArea } from "../../Scrollbar";
@@ -76,7 +76,7 @@ export interface HappyAgentUserProfilePageProps {
     readonly placement?: "page" | "panel";
     /** Opens or starts a direct message with them; absent, there is no Message button. */
     /** Opens the Share sheet for their profile; absent, the profile offers none. */
-    readonly onShare?: (action: ShareAction) => void;
+    readonly onShare?: () => void;
     readonly onMessage?: () => void;
     readonly className?: string;
     readonly "data-testid"?: string;
@@ -252,7 +252,7 @@ function HappyAgentUserProfileIdentityBlock(props: {
     readonly placeholderSeed: string;
     readonly role?: string;
     readonly onMessage?: () => void;
-    readonly onShare?: (action: ShareAction) => void;
+    readonly onShare?: () => void;
 }) {
     const placeholder = props.thumbhash ? thumbhashDataUrl(props.thumbhash) : undefined;
     return (
@@ -300,7 +300,7 @@ function HappyAgentUserProfileIdentityBlock(props: {
                             {t().content.profile.message}
                         </Button>
                     ) : null}
-                    {props.onShare ? <ShareMenuButton onSelect={props.onShare} text /> : null}
+                    {props.onShare ? <ShareButton onClick={props.onShare} text /> : null}
                 </div>
             ) : null}
         </div>

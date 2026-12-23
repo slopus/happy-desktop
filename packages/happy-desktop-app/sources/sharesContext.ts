@@ -2,30 +2,14 @@ import { createContext } from "react";
 import {
     happyMessagingChannelTitle,
     type HappyAgentSharesStore,
-    type HappyAgentShareTarget,
     type HappyMessagingSnapshot,
 } from "happy-desktop-state";
-import type { ShareAction } from "happy-desktop-ui";
 
 /**
  * The addressed server's Share sheet, for anything drawn under it to open:
  * a message, an attachment, a person, a vault file, a settings page.
  */
 export const AppSharesContext = createContext<HappyAgentSharesStore | undefined>(undefined);
-
-/**
- * Does what a Share menu's row asks: Copy link puts the target's link on the
- * clipboard, and the window says "Copied" for a moment; Send to… opens the
- * picker of one chat.
- */
-export function appShareAct(
-    shares: HappyAgentSharesStore,
-    target: HappyAgentShareTarget,
-    action: ShareAction,
-): void {
-    if (action === "link") void navigator.clipboard?.writeText(shares.linkCopy(target));
-    else shares.shareOpen(target);
-}
 
 /** The longest title a shared message is sent under: its first words. */
 const MESSAGE_TITLE_LENGTH = 60;

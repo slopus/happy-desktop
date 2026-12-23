@@ -120,6 +120,9 @@ export default translation<"de", typeof en>()({
         }),
     },
     photoCrop: {
+        titlePicture: "Bild zuschneiden",
+        use: "Verwenden",
+        notChangedPicture: "Bild nicht geändert",
         title: "Foto zuschneiden",
         save: "Foto speichern",
         notChanged: "Foto nicht geändert",

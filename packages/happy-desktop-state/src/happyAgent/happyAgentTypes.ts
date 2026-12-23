@@ -200,9 +200,14 @@ export interface HappyAgentTask {
     readonly ownerLeftAt: number | null;
     /**
      * The task's own picture, which a person or an agent put on it. It is the
-     * task's face in place of its owner's wherever the task is drawn.
+     * task's face in place of its owner's wherever the task is drawn. `icon`
+     * says which built-in icon it is, when it is one.
      */
-    readonly avatar?: { readonly url: string; readonly thumbhash: string };
+    readonly avatar?: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    };
     readonly path: string;
     readonly displayPath: string;
     readonly createdAt: number;
@@ -503,6 +508,24 @@ export interface HappyAgentAvatarImage {
     readonly contentType: "image/png" | "image/jpeg" | "image/webp";
     readonly data: ArrayBuffer;
 }
+
+/**
+ * The icon a task, a Happy Space or a channel wears (`capabilities.entityIcons`):
+ * one of the server's built-in icons, or artwork of its own (`custom`), in one
+ * colour (lower-case `#rrggbb`). The server renders and serves its picture;
+ * this says what it is, so it is drawn on its tile and the picker can start there.
+ */
+export type HappyAgentEntityIcon =
+    | { readonly source: "catalog"; readonly name: string; readonly color: string }
+    | { readonly source: "custom"; readonly color: string };
+
+/**
+ * An icon being put on something: a built-in one by name in a colour, or only
+ * a colour, which re-tints the custom icon it wears.
+ */
+export type HappyAgentEntityIconSet =
+    | { readonly name: string; readonly color: string }
+    | { readonly color: string };
 
 // ---------------------------------------------------------------------------
 // User-input requests (question prompts)

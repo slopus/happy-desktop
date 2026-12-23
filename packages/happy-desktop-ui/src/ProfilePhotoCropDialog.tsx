@@ -28,6 +28,12 @@ export interface ProfilePhotoCropDialogProps {
     readonly saving?: boolean;
     /** Why the last confirmed crop was not stored. */
     readonly error?: string;
+    /**
+     * What the square becomes. `photo` (the default) is a person's, seen
+     * through the avatar's circle and saved; `picture` is a task's, a Space's
+     * or a channel's, seen through the rounded tile it is drawn in and used.
+     */
+    readonly purpose?: "photo" | "picture";
     onCancel(): void;
     /** The square chosen, in the picture's own pixels. */
     onConfirm(region: ImageCropRegion): void;
@@ -65,6 +71,8 @@ export function ProfilePhotoCropDialog(props: ProfilePhotoCropDialogProps) {
     const stage = useRef<HTMLDivElement>(null);
     const drag = useRef<{ readonly id: number; x: number; y: number } | undefined>(undefined);
     const saving = props.saving === true;
+    const picture = props.purpose === "picture";
+    const words = t().onboarding.photoCrop;
 
     const confirm = () => {
         if (saving) return;
@@ -176,6 +184,7 @@ export function ProfilePhotoCropDialog(props: ProfilePhotoCropDialogProps) {
             <div
                 className="happy-photo-crop-dialog"
                 data-happy-desktop-ui="photo-crop-dialog"
+                data-purpose={picture ? "picture" : "photo"}
                 onKeyDown={keyDown}
             >
                 <Modal
@@ -196,19 +205,19 @@ export function ProfilePhotoCropDialog(props: ProfilePhotoCropDialogProps) {
                                 onClick={confirm}
                                 variant="primary"
                             >
-                                {t().onboarding.photoCrop.save}
+                                {picture ? words.use : words.save}
                             </Button>
                         </>
                     }
                     size="small"
-                    title={t().onboarding.photoCrop.title}
+                    title={picture ? words.titlePicture : words.title}
                 >
                     <Box className="happy-photo-crop">
                         {props.error ? (
                             <Banner
                                 data-testid="photo-crop-error"
                                 tone="danger"
-                                title={t().onboarding.photoCrop.notChanged}
+                                title={picture ? words.notChangedPicture : words.notChanged}
                             >
                                 {props.error}
                             </Banner>

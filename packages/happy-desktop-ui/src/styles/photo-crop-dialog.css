@@ -67,6 +67,12 @@
     pointer-events: none;
 }
 
+/* A task's, Space's or channel's picture is drawn in a rounded tile, 10px in
+   44 at its largest: the same share of the 248px square. */
+.happy-photo-crop-dialog[data-purpose="picture"] .happy-photo-crop__mask {
+    border-radius: 56px;
+}
+
 /* The square that is actually uploaded; the avatar crops its corners. */
 .happy-photo-crop__frame {
     position: absolute;
