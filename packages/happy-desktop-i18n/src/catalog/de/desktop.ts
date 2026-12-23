@@ -1033,6 +1033,7 @@ export default translation<"de", typeof en>()({
         replyDeleted: "Die Nachricht, auf die du antwortest, wurde gelöscht.",
         forwardFailed: "Die Nachricht konnte nicht weitergeleitet werden: {reason}",
         forwardDeleted: "Die Nachricht wurde gelöscht.",
+        forwardUnavailable: "Die Nachricht oder der Zielchat ist nicht verfügbar.",
         forwardUnfinished:
             "Die Nachricht wird noch geschrieben. Versuche es erneut, sobald sie fertig ist.",
         forwardRefused: "Diese Nachricht kann nicht weitergeleitet werden.",

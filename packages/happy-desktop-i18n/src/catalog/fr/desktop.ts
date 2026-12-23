@@ -1038,6 +1038,7 @@ export default translation<"fr", typeof en>()({
         replyDeleted: "Le message auquel vous répondez a été supprimé.",
         forwardFailed: "Impossible de transférer le message\u00a0: {reason}",
         forwardDeleted: "Le message a été supprimé.",
+        forwardUnavailable: "Le message ou la discussion de destination n’est pas disponible.",
         forwardUnfinished:
             "Le message est encore en cours de rédaction. Réessayez une fois qu’il est terminé.",
         forwardRefused: "Ce message ne peut pas être transféré.",

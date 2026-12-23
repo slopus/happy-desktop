@@ -914,6 +914,7 @@ export default translation<"zh-Hant", typeof en>()({
         replyDeleted: "你要回覆的訊息已被刪除。",
         forwardFailed: "無法轉寄該訊息：{reason}",
         forwardDeleted: "該訊息已被刪除。",
+        forwardUnavailable: "該訊息或目標聊天無法使用。",
         forwardUnfinished: "該訊息仍在撰寫中。請在完成後再試一次。",
         forwardRefused: "該訊息無法轉寄。",
         messageUnavailable: "此訊息無法使用。它可能已被刪除，或你可能沒有存取權限。",

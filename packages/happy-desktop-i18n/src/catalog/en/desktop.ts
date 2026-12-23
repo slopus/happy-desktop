@@ -953,6 +953,7 @@ export default source({
         replyDeleted: "The message you're replying to was deleted.",
         forwardFailed: "The message couldn’t be forwarded: {reason}",
         forwardDeleted: "The message was deleted.",
+        forwardUnavailable: "The message or destination chat is unavailable.",
         forwardUnfinished: "The message is still being written. Try again once it’s finished.",
         forwardRefused: "This message can’t be forwarded.",
         messageUnavailable:

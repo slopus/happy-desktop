@@ -23,8 +23,14 @@ export interface MessageForwarded {
     readonly embeds: readonly HappyMessagingEmbed[];
 }
 
-/** The server's own metadata, read once into its typed shape. */
-export function messageForwardedRead(value: unknown): MessageForwarded | undefined {
+/**
+ * The server's own metadata, read once into its typed shape. `onItsWay` is this
+ * window's own copy of a message it is sending, which `messageForwardedSend` wrote.
+ */
+export function messageForwardedRead(
+    value: unknown,
+    onItsWay: boolean,
+): MessageForwarded | undefined {
     if (typeof value !== "object" || value === null) return undefined;
     const { from: origin, text, blocks, embeds } = value as Readonly<Record<string, unknown>>;
     const from = forwardedFromRead(origin);
@@ -34,7 +40,7 @@ export function messageForwardedRead(value: unknown): MessageForwarded | undefin
         from,
         text: typeof text === "string" ? text : "",
         blocks,
-        embeds: embedsRead(embeds),
+        embeds: embedsRead(embeds, { onItsWay }),
     };
 }
 
