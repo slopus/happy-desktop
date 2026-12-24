@@ -387,8 +387,14 @@ const customProviderValues = {
     protocol: "openai_responses",
     promptCacheKey: true,
     models: [
-        { id: "qwen-3", name: "Qwen 3", contextWindow: 128000, images: true },
-        { id: "qwen-3-coder", name: "Qwen 3 Coder", contextWindow: 256000, images: false },
+        { id: "qwen-3", name: "Qwen 3", contextWindow: 128000, images: true, efforts: [] },
+        {
+            id: "qwen-3-coder",
+            name: "Qwen 3 Coder",
+            contextWindow: 256000,
+            images: false,
+            efforts: ["off", "low", "medium", "high"],
+        },
     ],
 } as const;
 

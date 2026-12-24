@@ -38,12 +38,18 @@ export function happyAgentCustomProviderProtocolOffered(
     return OFFERED.has(protocol);
 }
 
+/** The efforts a model may be marked as taking, lowest first. */
+const EFFORTS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export type HappyAgentCustomProviderEffortId = (typeof EFFORTS)[number];
+
 export interface HappyAgentCustomProviderModelValues {
     readonly id: string;
     readonly name: string;
     /** Tokens; the server chooses one when absent. */
     readonly contextWindow: number | null;
     readonly images: boolean;
+    /** What it can be asked for besides Auto; empty leaves only Auto. */
+    readonly efforts: readonly HappyAgentCustomProviderEffortId[];
 }
 
 /** A team's own provider, as the dialog shows and sends it. */
@@ -157,6 +163,7 @@ interface ModelDraft {
     readonly name: string;
     readonly contextWindow: string;
     readonly images: boolean;
+    readonly efforts: readonly HappyAgentCustomProviderEffortId[];
 }
 
 interface Draft {
@@ -215,7 +222,7 @@ function draftOf(
     prefill: HappyAgentCustomProviderDialogProps["prefill"],
 ): Draft {
     const models = (
-        values?.models ?? [{ id: "", name: "", contextWindow: null, images: false }]
+        values?.models ?? [{ id: "", name: "", contextWindow: null, images: false, efforts: [] }]
     ).map(
         (model, key): ModelDraft => ({
             key,
@@ -223,6 +230,7 @@ function draftOf(
             name: model.name,
             contextWindow: model.contextWindow === null ? "" : String(model.contextWindow),
             images: model.images,
+            efforts: model.efforts,
         }),
     );
     return {
@@ -268,7 +276,13 @@ function valuesOf(draft: Draft): HappyAgentCustomProviderValues | string {
         const contextWindow = window === "" ? null : Number(window);
         if (contextWindow !== null && (!Number.isInteger(contextWindow) || contextWindow <= 0))
             return words.contextInvalid({ id });
-        models.push({ id, name: model.name.trim() || id, contextWindow, images: model.images });
+        models.push({
+            id,
+            name: model.name.trim() || id,
+            contextWindow,
+            images: model.images,
+            efforts: model.efforts,
+        });
     }
     return {
         providerId: draft.providerId,
@@ -340,6 +354,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     contextWindow:
                         model.contextWindow === undefined ? "" : String(model.contextWindow),
                     images: false,
+                    efforts: [],
                 }),
             );
         update({ models: [...kept, ...added], nextKey: draft.nextKey + added.length });
@@ -680,9 +695,43 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                     size="small"
                                     variant="ghost"
                                 />
+                                <Box
+                                    aria-label={words.effortsOf({
+                                        name: model.id.trim() || words.thisModel,
+                                    })}
+                                    className="happy-agent-custom-provider__efforts"
+                                    data-happy-desktop-ui="happy-agent-custom-provider-efforts"
+                                    role="group"
+                                >
+                                    <span className="happy-agent-custom-provider__efforts-label">
+                                        {words.efforts}
+                                    </span>
+                                    {EFFORTS.map((effort) => (
+                                        <Checkbox
+                                            checked={model.efforts.includes(effort)}
+                                            disabled={busy}
+                                            key={effort}
+                                            label={t().desktop.thinking[effort]}
+                                            onChange={(checked) =>
+                                                modelUpdate(model.key, {
+                                                    efforts: EFFORTS.filter((entry) =>
+                                                        entry === effort
+                                                            ? checked
+                                                            : model.efforts.includes(entry),
+                                                    ),
+                                                })
+                                            }
+                                        />
+                                    ))}
+                                </Box>
                             </Box>
                         ))}
                     </Box>
+                    {draft.models.length > 0 ? (
+                        <span className="happy-agent-custom-provider__models-note">
+                            {words.effortsNote}
+                        </span>
+                    ) : null}
                     <Box className="happy-agent-custom-provider__models-add">
                         <Button
                             disabled={busy || draft.models.length >= LIMIT}
@@ -697,6 +746,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                             name: "",
                                             contextWindow: "",
                                             images: false,
+                                            efforts: [],
                                         },
                                     ],
                                     nextKey: draft.nextKey + 1,

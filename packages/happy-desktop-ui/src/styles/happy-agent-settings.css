@@ -1954,6 +1954,24 @@ button.happy-agent-members__row:focus-visible {
     min-width: 0;
 }
 
+.happy-agent-custom-provider__model > .happy-agent-custom-provider__efforts {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 8px 14px;
+    margin-block-end: 8px;
+}
+
+/* On its own line, so every level fits beside the others. */
+.happy-agent-custom-provider__efforts-label {
+    flex: 0 0 100%;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
 .happy-agent-custom-provider__model--head > span {
     color: var(--text-secondary);
     font-size: 12px;

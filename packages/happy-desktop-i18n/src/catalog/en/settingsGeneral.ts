@@ -576,6 +576,10 @@ export default source({
         contextWindow: "Context window in tokens",
         tokens: "Tokens",
         images: "Images",
+        efforts: "Effort",
+        effortsOf: "Effort levels {name} accepts",
+        effortsNote:
+            "Tick the effort levels a model accepts, and people can pick them wherever they pick the model. Auto is always offered: it sends no effort, so the endpoint decides.",
         removeModel: "Remove {name}",
         thisModel: "this model",
         addModel: "Add model",

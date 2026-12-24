@@ -542,6 +542,10 @@ export default translation<"zh-Hans", typeof en>()({
         contextWindow: "上下文窗口（token 数）",
         tokens: "Token 数",
         images: "图像",
+        efforts: "推理强度",
+        effortsOf: "{name} 支持的推理强度",
+        effortsNote:
+            "勾选模型支持的推理强度后，选择模型时即可一并选择。Auto 始终可用：不发送推理强度，由端点决定。",
         removeModel: "移除 {name}",
         thisModel: "此模型",
         addModel: "添加模型",

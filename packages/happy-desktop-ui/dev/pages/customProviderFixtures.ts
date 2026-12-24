@@ -125,8 +125,9 @@ export const riverProviderValues: HappyAgentCustomProviderValues = {
             name: "Kimi K3.1 Pro",
             contextWindow: 128000,
             images: false,
+            efforts: ["low", "high", "max"],
         },
-        { id: "GLM-5.3", name: "GLM-5.3", contextWindow: null, images: false },
+        { id: "GLM-5.3", name: "GLM-5.3", contextWindow: null, images: false, efforts: [] },
     ],
 };
 

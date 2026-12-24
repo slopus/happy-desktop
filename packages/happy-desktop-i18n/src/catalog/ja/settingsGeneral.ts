@@ -581,6 +581,10 @@ export default translation<"ja", typeof en>()({
         contextWindow: "コンテキストウインドウ（トークン数）",
         tokens: "トークン数",
         images: "画像",
+        efforts: "推論レベル",
+        effortsOf: "{name}が対応する推論レベル",
+        effortsNote:
+            "モデルが対応する推論レベルにチェックを入れると、モデルを選ぶ場所でそのレベルも選べます。Auto はいつでも選べます。推論レベルを送信せず、エンドポイントに任せます。",
         removeModel: "{name}を削除",
         thisModel: "このモデル",
         addModel: "モデルを追加",

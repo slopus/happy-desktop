@@ -611,6 +611,10 @@ export default translation<"ca", typeof en>()({
         contextWindow: "Finestra de context en tokens",
         tokens: "Tokens",
         images: "Imatges",
+        efforts: "Esforç",
+        effortsOf: "Nivells d'esforç que accepta {name}",
+        effortsNote:
+            "Marca els nivells d'esforç que accepta cada model i es podran triar allà on es triï el model. Auto sempre hi és: no envia cap esforç i decideix el punt d'accés.",
         removeModel: "Elimina {name}",
         thisModel: "aquest model",
         addModel: "Afegeix un model",

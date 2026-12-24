@@ -571,6 +571,10 @@ export default translation<"ko", typeof en>()({
         contextWindow: "컨텍스트 윈도우(토큰)",
         tokens: "토큰",
         images: "이미지",
+        efforts: "추론 강도",
+        effortsOf: "{name}의 추론 강도",
+        effortsNote:
+            "모델이 지원하는 추론 강도를 선택하면 모델을 고르는 곳에서 함께 고를 수 있어요. Auto는 항상 있어요. 추론 강도를 보내지 않고 엔드포인트에 맡겨요.",
         removeModel: "{name} 제거",
         thisModel: "이 모델",
         addModel: "모델 추가",

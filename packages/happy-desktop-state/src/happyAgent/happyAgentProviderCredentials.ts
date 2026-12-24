@@ -52,6 +52,18 @@ export type HappyAgentCustomProviderProtocol =
 /** What a model reads besides text. Every model reads text. */
 export type HappyAgentModelInputType = "text" | "image";
 
+/** The reasoning efforts a model of a team's own provider may take, lowest first. */
+export const HAPPY_AGENT_CUSTOM_PROVIDER_EFFORTS = [
+    "off",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+] as const;
+export type HappyAgentCustomProviderEffort = (typeof HAPPY_AGENT_CUSTOM_PROVIDER_EFFORTS)[number];
+
 /** One model of a team's own provider, as stored. */
 export interface HappyAgentCustomProviderModel {
     /** The provider's own model ID, without the provider prefix. */
@@ -60,6 +72,8 @@ export interface HappyAgentCustomProviderModel {
     /** The context window in tokens; the server chooses one when absent. */
     readonly contextWindow: number | null;
     readonly inputTypes: readonly HappyAgentModelInputType[];
+    /** What it can be asked for besides Auto, which leaves the effort to the endpoint. */
+    readonly efforts: readonly HappyAgentCustomProviderEffort[];
 }
 
 /** A team's own provider as the server stores it, which an edit sends back whole. */
@@ -271,6 +285,7 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
             const model = (entry ?? {}) as Record<string, unknown>;
             if (typeof model.id !== "string") return [];
             const inputTypes = Array.isArray(model.inputTypes) ? model.inputTypes : [];
+            const efforts: readonly unknown[] = Array.isArray(model.efforts) ? model.efforts : [];
             return [
                 {
                     id: model.id,
@@ -278,6 +293,9 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
                     contextWindow:
                         typeof model.contextWindow === "number" ? model.contextWindow : null,
                     inputTypes: inputTypes.includes("image") ? ["text", "image"] : ["text"],
+                    efforts: HAPPY_AGENT_CUSTOM_PROVIDER_EFFORTS.filter((effort) =>
+                        efforts.includes(effort),
+                    ),
                 },
             ];
         }),
@@ -510,6 +528,7 @@ export function happyAgentProviderCredentialsApiCreate(options: {
                             ? {}
                             : { contextWindow: model.contextWindow }),
                         inputTypes: model.inputTypes,
+                        efforts: model.efforts,
                     })),
                     ...(input.apiKey ? { apiKey: input.apiKey } : {}),
                 }),

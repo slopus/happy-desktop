@@ -543,6 +543,10 @@ export default translation<"zh-Hant", typeof en>()({
         contextWindow: "上下文視窗（token 數）",
         tokens: "Token 數",
         images: "影像",
+        efforts: "推理強度",
+        effortsOf: "{name} 支援的推理強度",
+        effortsNote:
+            "勾選模型支援的推理強度後，選擇模型時即可一併選擇。Auto 一律可用：不傳送推理強度，由端點決定。",
         removeModel: "移除 {name}",
         thisModel: "此模型",
         addModel: "新增模型",

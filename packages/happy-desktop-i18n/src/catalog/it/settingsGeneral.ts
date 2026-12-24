@@ -603,6 +603,10 @@ export default translation<"it", typeof en>()({
         contextWindow: "Finestra di contesto in token",
         tokens: "Token",
         images: "Immagini",
+        efforts: "Impegno",
+        effortsOf: "Livelli di impegno accettati da {name}",
+        effortsNote:
+            "Seleziona i livelli di impegno che un modello accetta e si potranno scegliere ovunque si scelga il modello. Auto c’è sempre: non invia alcun impegno e decide l’endpoint.",
         removeModel: "Rimuovi {name}",
         thisModel: "questo modello",
         addModel: "Aggiungi modello",

@@ -608,6 +608,10 @@ export default translation<"fr", typeof en>()({
         contextWindow: "Fenêtre de contexte en jetons",
         tokens: "Jetons",
         images: "Images",
+        efforts: "Effort",
+        effortsOf: "Niveaux d’effort acceptés par {name}",
+        effortsNote:
+            "Cochez les niveaux d’effort qu’un modèle accepte : ils pourront être choisis partout où l’on choisit le modèle. Auto est toujours proposé : aucun effort n’est envoyé, le point de terminaison décide.",
         removeModel: "Retirer {name}",
         thisModel: "ce modèle",
         addModel: "Ajouter un modèle",

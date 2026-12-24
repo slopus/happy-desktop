@@ -602,6 +602,10 @@ export default translation<"es", typeof en>()({
         contextWindow: "Ventana de contexto en tokens",
         tokens: "Tokens",
         images: "Imágenes",
+        efforts: "Esfuerzo",
+        effortsOf: "Niveles de esfuerzo que acepta {name}",
+        effortsNote:
+            "Marca los niveles de esfuerzo que acepta cada modelo y se podrán elegir allí donde se elija el modelo. Auto siempre está: no envía ningún esfuerzo y decide el endpoint.",
         removeModel: "Quitar {name}",
         thisModel: "este modelo",
         addModel: "Añadir modelo",

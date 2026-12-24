@@ -595,6 +595,10 @@ export default translation<"de", typeof en>()({
         contextWindow: "Kontextfenster in Tokens",
         tokens: "Tokens",
         images: "Bilder",
+        efforts: "Aufwand",
+        effortsOf: "Aufwandsstufen, die {name} annimmt",
+        effortsNote:
+            "Hake die Aufwandsstufen an, die ein Modell annimmt, dann sind sie überall wählbar, wo das Modell gewählt wird. Auto gibt es immer: Es sendet keinen Aufwand, der Endpunkt entscheidet.",
         removeModel: "{name} entfernen",
         thisModel: "dieses Modell",
         addModel: "Modell hinzufügen",

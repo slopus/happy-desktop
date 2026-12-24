@@ -609,6 +609,10 @@ export default translation<"pl", typeof en>()({
         contextWindow: "Okno kontekstu w tokenach",
         tokens: "Tokeny",
         images: "Obrazy",
+        efforts: "Wysiłek",
+        effortsOf: "Poziomy wysiłku obsługiwane przez {name}",
+        effortsNote:
+            "Zaznacz poziomy wysiłku obsługiwane przez model, a będzie można je wybrać wszędzie tam, gdzie wybiera się model. Auto jest zawsze dostępne: nie wysyła poziomu, decyduje punkt końcowy.",
         removeModel: "Usuń {name}",
         thisModel: "ten model",
         addModel: "Dodaj model",

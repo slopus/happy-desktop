@@ -4127,6 +4127,7 @@ export function AppCustomProviderDialog(props: {
                         name: model.name,
                         contextWindow: model.contextWindow,
                         inputTypes: model.images ? ["text", "image"] : ["text"],
+                        efforts: model.efforts,
                     })),
                     ...(values.apiKey ? { apiKey: values.apiKey } : {}),
                 })
@@ -4170,6 +4171,7 @@ function customProviderDialogValues(
                           name: model.name,
                           contextWindow: model.contextWindow,
                           images: model.inputTypes.includes("image"),
+                          efforts: model.efforts,
                       })),
                   },
               }
