@@ -1,8 +1,8 @@
 import { t } from "happy-desktop-i18n";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
+import chiefOfStaffPicture from "./assets/animations/chief-of-staff.webp?url";
 import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
-import { happyLogoBlackUrl } from "./assets";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import {
@@ -85,7 +85,7 @@ export interface CloudOnboardingChatComposer {
 
 /**
  * Who the agent's messages are from, as the server assigned them: `founder`,
- * Kirill's portrait; `happy`, Happy's mark.
+ * Kirill's portrait; `happy`, Happy's otter, as on the phones.
  */
 export type CloudOnboardingChatAvatar = "founder" | "happy";
 
@@ -626,7 +626,7 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
             {props.avatar === "founder" ? (
                 <Avatar imageUrl={kirillFounder} initials="K" size="sm" />
             ) : (
-                <Avatar imageTheme="brand" imageUrl={happyLogoBlackUrl} initials="H" size="sm" />
+                <Avatar imageUrl={chiefOfStaffPicture} initials="H" size="sm" />
             )}
         </span>
     );
