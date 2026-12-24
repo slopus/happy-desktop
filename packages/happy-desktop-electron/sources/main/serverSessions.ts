@@ -29,8 +29,6 @@ const REFRESH_MIN_MS = 10_000;
 /** A refresh that could not reach the server is tried again after this long, doubling. */
 const REFRESH_RETRY_MIN_MS = 5_000;
 const REFRESH_RETRY_MAX_MS = 5 * 60_000;
-/** One refresh keeps the computer awake for at most this long, however slow its answer. */
-const AWAKE_MAX_MS = 60_000;
 /** While anything is signed in or signing in, the roster is read again this often. */
 const ROSTER_WATCH_MS = 5_000;
 const SERVER_MOVED = "This server's address changed. Sign in again.";
@@ -90,15 +88,6 @@ export interface ServerSessionsDeps {
         readonly refreshUrl: string;
         /** The native device header is for Happy Cloud refreshes alone. */
         readonly refreshFetch?: typeof globalThis.fetch;
-    };
-    /**
-     * Keeps the system from suspending the app while a refresh is under way:
-     * the server replaces a refresh token as it answers, so an answer lost to
-     * sleep loses the sign-in. Started once however many refreshes overlap.
-     */
-    readonly awake?: {
-        start(): number;
-        stop(id: number): void;
     };
     now?(): number;
 }
@@ -164,17 +153,10 @@ export interface ServerSessions extends HappyAgentRemoteAuthorization {
     /** Whether Happy Cloud sign-ins outlive a restart on this computer. */
     directKept(): boolean;
     /**
-     * The computer is going to sleep, or its screen locked. Until `wake`,
-     * nothing is refreshed on this app's own initiative: macOS wakes a closed
-     * computer for moments at a time, long enough to send a refresh and too
-     * short to hear its answer. A refresh a caller asks for still runs.
-     */
-    pause(): void;
-    /**
-     * The computer is in use again, which ends a `pause`. Timers do not run
-     * while it sleeps, but tokens expire by the server's clock: every sign-in
-     * whose refresh came due meanwhile is refreshed now, and one waiting out
-     * an unreachable server is asked again at once.
+     * The computer woke. Timers do not run while it sleeps, but tokens expire
+     * by the server's clock: every sign-in whose refresh came due meanwhile is
+     * refreshed now, and one waiting out an unreachable server is asked again
+     * at once.
      */
     wake(): void;
     /** Every current access token and its bound address, by connection, for the isolated transport. */
@@ -229,8 +211,6 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     let snapshot: readonly ServerSessionSnapshot[] = [];
     let tokens: Readonly<Record<string, ServerRemoteCredential>> = {};
     let closed = false;
-    /** Between `pause` and `wake`: no refresh is sent that nobody asked for. */
-    let paused = false;
     let rosterTimer: ReturnType<typeof setTimeout> | undefined;
     const direct = deps.direct;
     /**
@@ -248,39 +228,10 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 throw new TypeError(`The sign-in server answered ${String(response.status)}.`);
             return response;
         };
-    /**
-     * Kept sign-ins being refreshed, by connection, until they are held or
-     * dropped. A `waiting` one has no refresh under way: its timer sends the
-     * next, or `wake` does.
-     */
-    const restoring = new Map<
-        string,
-        { waiting: boolean; timer?: ReturnType<typeof setTimeout> }
-    >();
+    /** Kept sign-ins being refreshed, by connection, until they are held or dropped. */
+    const restoring = new Map<string, { timer?: ReturnType<typeof setTimeout> }>();
     /** Whether the kept sign-ins were read: until then nothing may overwrite them. */
     let restored = false;
-
-    /** One entry per refresh under way, by the timer that gives up on keeping awake for it. */
-    const awakeHolds = new Set<ReturnType<typeof setTimeout>>();
-    let awakeId: number | undefined;
-    /** Keeps the computer awake until the returned function is called. */
-    const awakeHold = (): (() => void) => {
-        const release = (): void => {
-            clearTimeout(timer);
-            if (awakeHolds.delete(timer) && awakeHolds.size === 0) awakeStop();
-        };
-        const timer = setTimeout(release, AWAKE_MAX_MS);
-        timer.unref?.();
-        awakeHolds.add(timer);
-        awakeId ??= deps.awake?.start();
-        return release;
-    };
-    const awakeStop = (): void => {
-        for (const timer of awakeHolds) clearTimeout(timer);
-        awakeHolds.clear();
-        if (awakeId !== undefined) deps.awake?.stop(awakeId);
-        awakeId = undefined;
-    };
 
     /** Happy Cloud's own addresses: every added server, and the account. */
     const directServers = (): Map<string, string> => {
@@ -363,8 +314,6 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
      * is asked again later, and the sign-in stays kept meanwhile.
      */
     const restoreRun = (stored: HappyCloudStoredSession, delay: number): void => {
-        restoring.set(stored.connectionId, { waiting: false });
-        const awakeRelease = awakeHold();
         const credential: OAuthCredential = {
             accessToken: "",
             expiresAt: 0,
@@ -374,44 +323,42 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             resource: stored.resource,
             serverUrl: stored.serverUrl,
         };
-        void refreshOAuthCredential(credential, { fetch: refreshFetch(stored.connectionId) })
-            .then(
-                (fresh) => {
-                    if (closed || !restoring.has(stored.connectionId)) return;
-                    restoring.delete(stored.connectionId);
-                    restoreKept.delete(stored.connectionId);
-                    if (
-                        directServers().get(stored.connectionId) !== stored.serverUrl ||
-                        serverUrlNormalize(fresh.serverUrl) !== stored.serverUrl
-                    ) {
-                        publish();
-                        return;
-                    }
-                    sessionStore(stored.connectionId, stored.serverUrl, fresh);
-                },
-                (error: unknown) => {
-                    const entry = restoring.get(stored.connectionId);
-                    if (closed || !entry) return;
-                    if (error instanceof HappyAgentOAuthError && error.code === "network_error") {
-                        entry.waiting = true;
-                        if (paused) return;
-                        entry.timer = setTimeout(
-                            () => restoreRun(stored, Math.min(delay * 2, REFRESH_RETRY_MAX_MS)),
-                            delay,
-                        );
-                        entry.timer.unref?.();
-                        return;
-                    }
-                    restoring.delete(stored.connectionId);
-                    restoreKept.delete(stored.connectionId);
-                    endings.set(
-                        stored.connectionId,
-                        "Your sign-in to this server ended. Sign in again.",
-                    );
+        void refreshOAuthCredential(credential, { fetch: refreshFetch(stored.connectionId) }).then(
+            (fresh) => {
+                if (closed || !restoring.has(stored.connectionId)) return;
+                restoring.delete(stored.connectionId);
+                restoreKept.delete(stored.connectionId);
+                if (
+                    directServers().get(stored.connectionId) !== stored.serverUrl ||
+                    serverUrlNormalize(fresh.serverUrl) !== stored.serverUrl
+                ) {
                     publish();
-                },
-            )
-            .finally(awakeRelease);
+                    return;
+                }
+                sessionStore(stored.connectionId, stored.serverUrl, fresh);
+            },
+            (error: unknown) => {
+                if (closed || !restoring.has(stored.connectionId)) return;
+                if (error instanceof HappyAgentOAuthError && error.code === "network_error") {
+                    const entry = restoring.get(stored.connectionId)!;
+                    entry.timer = setTimeout(() => {
+                        // Only a waiting entry has a timer, so a wake never sends
+                        // the refresh token twice at once.
+                        delete entry.timer;
+                        restoreRun(stored, Math.min(delay * 2, REFRESH_RETRY_MAX_MS));
+                    }, delay);
+                    entry.timer.unref?.();
+                    return;
+                }
+                restoring.delete(stored.connectionId);
+                restoreKept.delete(stored.connectionId);
+                endings.set(
+                    stored.connectionId,
+                    "Your sign-in to this server ended. Sign in again.",
+                );
+                publish();
+            },
+        );
     };
 
     const restoreDrop = (connectionId: string): void => {
@@ -493,8 +440,6 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             session.timer.unref?.();
             return;
         }
-        // `wake` schedules it again.
-        if (paused) return;
         const wait =
             delay ??
             (expiresAt === null
@@ -550,7 +495,6 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         if (rejected !== undefined && session.credential.accessToken !== rejected)
             return Promise.resolve(credentialOf(session));
         const refreshing = (async () => {
-            const awakeRelease = awakeHold();
             try {
                 // A refresh is for the server the sign-in was made for, and
                 // only while the roster still names it there.
@@ -594,7 +538,6 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 return undefined;
             } finally {
                 delete session.refreshing;
-                awakeRelease();
             }
         })();
         session.refreshing = refreshing;
@@ -925,30 +868,15 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                     sessions.has(stored.connectionId)
                 )
                     continue;
+                restoring.set(stored.connectionId, {});
                 restoreKept.set(stored.connectionId, stored);
-                if (paused) restoring.set(stored.connectionId, { waiting: true });
-                else restoreRun(stored, REFRESH_RETRY_MIN_MS);
+                restoreRun(stored, REFRESH_RETRY_MIN_MS);
             }
             publish();
         },
         directKept: () => direct?.vault?.available() === true,
-        pause() {
-            if (closed) return;
-            paused = true;
-            for (const [connectionId, session] of sessions) {
-                // The account's timer only ends its pass; it sends nothing.
-                if (connectionId === direct?.account.connectionId) continue;
-                if (session.timer) clearTimeout(session.timer);
-                delete session.timer;
-            }
-            for (const entry of restoring.values()) {
-                if (entry.timer) clearTimeout(entry.timer);
-                delete entry.timer;
-            }
-        },
         wake() {
             if (closed) return;
-            paused = false;
             for (const [connectionId, session] of sessions) {
                 const expiresAt = session.credential.expiresAt;
                 // The account's pass is never refreshed; its own timer ends it.
@@ -957,26 +885,18 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                         sessionEnd(connectionId, undefined);
                     continue;
                 }
-                // A refresh under way schedules the next one itself.
-                if (session.refreshing) continue;
-                // Longer than the first delay only while a failed refresh waits to be retried.
-                const retrying = session.retryDelay > REFRESH_RETRY_MIN_MS;
                 session.retryDelay = REFRESH_RETRY_MIN_MS;
                 if (
-                    retrying ||
-                    (expiresAt !== null &&
-                        session.issuedAt + (expiresAt - session.issuedAt) * REFRESH_AT_LIFETIME <=
-                            now())
+                    expiresAt !== null &&
+                    session.issuedAt + (expiresAt - session.issuedAt) * REFRESH_AT_LIFETIME <= now()
                 )
                     void refreshRun(connectionId, undefined);
-                else refreshSchedule(connectionId, session);
             }
-            // Only a waiting one is sent, so a wake never sends a refresh token
-            // twice at once.
             for (const [connectionId, entry] of restoring) {
                 const stored = restoreKept.get(connectionId);
-                if (!entry.waiting || !stored) continue;
-                if (entry.timer) clearTimeout(entry.timer);
+                if (!entry.timer || !stored) continue;
+                clearTimeout(entry.timer);
+                delete entry.timer;
                 restoreRun(stored, REFRESH_RETRY_MIN_MS);
             }
         },
@@ -994,7 +914,6 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             for (const session of sessions.values()) if (session.timer) clearTimeout(session.timer);
             for (const connectionId of [...restoring.keys()]) restoreDrop(connectionId);
             for (const id of settled.keys()) settledTake(id);
-            awakeStop();
             sessions.clear();
             endings.clear();
             listeners.clear();
