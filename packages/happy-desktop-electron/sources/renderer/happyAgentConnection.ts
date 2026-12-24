@@ -22,8 +22,6 @@ import {
     happyAgentOnboardingStoreCreate,
     happyAgentMobileConnectorStoreCreate,
     welcomeStoreCreate,
-    happyAgentModelUsesStoreCreate,
-    type HappyAgentModelUsesStore,
     type WelcomeStore,
     type HappyAgentOnboardingStore,
     HappyAgentApiError,
@@ -78,7 +76,6 @@ import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
 import { desktopScrollMemoryPersistence } from "./desktopScrollMemory";
 import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
 import { desktopWelcomePersistence } from "./desktopWelcome";
-import { desktopModelUsesPersistence } from "./desktopModelUses";
 import { desktopOnboardingState, desktopOnboardingStateUpdate } from "./desktopOnboardingState";
 import {
     desktopCloudOnboardingChatCompleted,
@@ -190,8 +187,6 @@ export interface HappyAgentSession {
     readonly mobileConnector: () => HappyAgentMobileConnectorStore;
     readonly profile: () => HappyAgentProfileStore | undefined;
     readonly providerUsage: HappyAgentProviderUsageStore | undefined;
-    /** Which model configurations this window sends with, for the picker's quick picks. */
-    readonly modelUses: HappyAgentModelUsesStore;
     readonly providers: HappyAgentProvidersStore;
     readonly providerSignIn: () =>
         | import("happy-desktop-state").HappyAgentProviderSignInStore
@@ -768,9 +763,6 @@ export function happyAgentConnectionOpen(input: {
         { deviceBridges: input.deviceBridges ?? false, happyCloud: input.happyCloud === true },
     );
     const welcome = welcomeStoreCreate(desktopWelcomePersistence(input.happyAgentId));
-    const modelUses = happyAgentModelUsesStoreCreate(
-        desktopModelUsesPersistence(input.happyAgentId),
-    );
     // A Happy Cloud server is reached through Happy Cloud's own welcome, so it
     // opens on the server rather than introducing Happy from scratch again.
     if (input.cloudServer && !welcome.get().welcomeAcknowledged) welcome.welcomeAcknowledge();
@@ -1233,7 +1225,6 @@ export function happyAgentConnectionOpen(input: {
                     models: client.models,
                     profile: () => profileStore,
                     providerUsage: client.providerUsage(),
-                    modelUses,
                     providers: configObserved("providers", client.providers()),
                     providerSignIn: () => configObserved("providerSignIn", client.providerSignIn()),
                     thisComputer: () => client.thisComputer(),

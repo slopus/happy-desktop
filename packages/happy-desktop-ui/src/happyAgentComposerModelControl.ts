@@ -2,7 +2,8 @@ import {
     HAPPY_AGENT_PROVIDER_GROUP_KINDS,
     happyAgentChiefOfStaffRequestText,
     happyAgentCloudOperatorProvider,
-    happyAgentModelUsesTop,
+    happyAgentModelSectionId,
+    happyAgentModelSectionsGrouped,
     happyAgentServiceName,
     type HappyAgentChiefOfStaffRequest,
     type HappyAgentCloudCredential,
@@ -14,7 +15,7 @@ import {
     type HappyAgentMenusSnapshot,
     type HappyAgentModelOption,
     type HappyAgentModelSelection,
-    type HappyAgentModelUsesDocument,
+    type HappyAgentModelPin,
     type HappyAgentProviderUsageReading,
     type HappyAgentProviderUsageSnapshot,
     type HappyAgentProviderUsageStore,
@@ -29,6 +30,7 @@ import type {
     ComposerModelAccountUsage,
     ComposerModelChoice,
     ComposerModelControlProps,
+    ComposerModelPin,
     ComposerModelPoolMember,
     ComposerModelService,
     ComposerModelServicePool,
@@ -43,17 +45,6 @@ import {
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
 import { formatPercent, t } from "happy-desktop-i18n";
-
-/**
- * The picker section a provider's model is listed in. A server that groups its
- * providers, as Happy Cloud does, decides every section, and a provider it puts
- * in no group is a section of its own. Happy Agent groups none, so its accounts
- * are listed by service: every `claude` account under Claude.
- */
-function sectionOf(option: HappyAgentModelOption, grouped: boolean): string {
-    if (option.group) return option.group.id;
-    return grouped ? option.providerId : option.providerType;
-}
 
 /** What a section is titled: its server group's name, its provider's, or its service's. */
 function sectionLabelOf(option: HappyAgentModelOption, grouped: boolean): string {
@@ -129,6 +120,31 @@ function accountsManageOf(
     return {};
 }
 
+/** The pinned models, as the model picker lists and changes them. */
+export interface HappyAgentComposerModelPins {
+    readonly pins: readonly HappyAgentModelPin[];
+    readonly onChange: (pin: HappyAgentModelPin, pinned: boolean) => void;
+    /** Changes a pin's effort in place, joining it with that effort's pin if there is one. */
+    readonly onEffortChange: (pin: HappyAgentModelPin, effort: HappyAgentThinkingLevel) => void;
+    readonly onMove: (pin: HappyAgentModelPin, before?: HappyAgentModelPin) => void;
+}
+
+/** A pin as the picker names it, and back: its effort is one the catalog listed. */
+function pinShown(pin: HappyAgentModelPin): ComposerModelPin {
+    return {
+        service: pin.sectionId,
+        model: pin.modelId,
+        ...(pin.effort === undefined ? {} : { effort: pin.effort }),
+    };
+}
+function pinOf(pin: ComposerModelPin): HappyAgentModelPin {
+    return {
+        sectionId: pin.service,
+        modelId: pin.model,
+        ...(pin.effort === undefined ? {} : { effort: pin.effort as HappyAgentThinkingLevel }),
+    };
+}
+
 /** A cloud chat's account, as the model picker shows and moves it. */
 export interface HappyAgentComposerModelCloudAccount {
     /** The credential the chat is on, or asked to move to; absent until it has one. */
@@ -173,8 +189,8 @@ export function happyAgentComposerModelControlProps(
         readonly cloudAccount?: HappyAgentComposerModelCloudAccount | undefined;
         /** The Chief of Staff bot's live name, while this Happy Agent lists one. */
         readonly chiefOfStaffName?: string;
-        /** What this client has sent with, for the menu's quick picks. */
-        readonly uses?: HappyAgentModelUsesDocument;
+        /** The person's pinned models and how they change; absent offers no pins. */
+        readonly pins?: HappyAgentComposerModelPins | undefined;
     },
 ): ComposerModelControlProps {
     // One section per server group: a vendor's subscriptions, pooled; a
@@ -183,17 +199,14 @@ export function happyAgentComposerModelControlProps(
     // server puts in no group is a section of its own, after them. Happy
     // Cloud groups every provider but its retired operator ones; Happy Agent
     // groups none, so there each service is a section, in catalog order.
-    const grouped = menus.modelOptions.some(
-        (option) =>
-            option.group !== undefined || happyAgentCloudOperatorProvider(option.providerId),
-    );
+    const grouped = happyAgentModelSectionsGrouped(menus.modelOptions);
     const sections = new Map<
         string,
         ComposerModelService & { accounts: ComposerModelAccount[]; rank: number }
     >();
     const byProvider = new Map<string, ComposerModelAccount>();
     for (const option of menus.modelOptions) {
-        const sectionId = sectionOf(option, grouped);
+        const sectionId = happyAgentModelSectionId(option, grouped);
         let section = sections.get(sectionId);
         if (section === undefined) {
             const group = option.group;
@@ -233,14 +246,6 @@ export function happyAgentComposerModelControlProps(
     const services: ComposerModelService[] = [...sections.values()]
         .sort((left, right) => left.rank - right.rank)
         .map(({ rank: _rank, ...service }) => service);
-    /* A section's models in the server's order; one model served by several
-     * of its accounts takes a single place. */
-    const sectionModels = new Map<string, string[]>();
-    for (const option of menus.modelOptions) {
-        const models = sectionModels.get(sectionOf(option, grouped)) ?? [];
-        if (!models.includes(option.modelId)) models.push(option.modelId);
-        sectionModels.set(sectionOf(option, grouped), models);
-    }
     const listed = menus.modelOptions.some(
         (option) =>
             option.providerId === menus.currentProviderId &&
@@ -256,46 +261,19 @@ export function happyAgentComposerModelControlProps(
             : menus.modelOptions.find((option) => option.providerId === menus.currentProviderId));
     const accountNotice = accountNoticeOf(menus, handlers.sessionId, handlers.onChiefOfStaffAsk);
     const ask = handlers.onChiefOfStaffAsk;
-    const optionOf = (providerId: string, modelId: string) =>
-        menus.modelOptions.find(
-            (option) =>
-                option.providerId === providerId && option.modelId === modelId && !option.disabled,
-        );
-    const quickPicks =
-        handlers.uses === undefined
-            ? []
-            : happyAgentModelUsesTop(handlers.uses, (use) => {
-                  const option = optionOf(use.providerId, use.modelId);
-                  if (option === undefined) return undefined;
-                  const effort = option.efforts.findIndex(
-                      (candidate) => candidate.level === use.effort,
-                  );
-                  if (option.efforts.length === 0 ? use.effort !== undefined : effort < 0)
-                      return undefined;
-                  const family = sectionOf(option, grouped);
-                  return {
-                      family,
-                      model: sectionModels.get(family)?.indexOf(option.modelId) ?? 0,
-                      effort,
-                      account: menus.modelOptions.indexOf(option),
-                  };
-              }).flatMap((use) => {
-                  const option = optionOf(use.providerId, use.modelId);
-                  return option === undefined
-                      ? []
-                      : [
-                            {
-                                service: sectionOf(option, grouped),
-                                account: use.providerId,
-                                model: use.modelId,
-                                ...(use.effort === undefined ? {} : { effort: use.effort }),
-                            },
-                        ];
-              });
+    const pins = handlers.pins;
     return {
         disabled: handlers.disabled,
         services,
-        ...(quickPicks.length === 0 ? {} : { quickPicks }),
+        ...(pins === undefined
+            ? {}
+            : {
+                  pins: pins.pins.map(pinShown),
+                  onPinChange: (pin, pinned) => pins.onChange(pinOf(pin), pinned),
+                  onPinEffortChange: (pin, effort) =>
+                      pins.onEffortChange(pinOf(pin), effort as HappyAgentThinkingLevel),
+                  onPinMove: (pin, before) => pins.onMove(pinOf(pin), before && pinOf(before)),
+              }),
         ...(current === undefined || listed ? {} : { selectionModel: choiceOf(current) }),
         ...(accountNotice === undefined ? {} : { accountNotice }),
         ...(handlers.chiefOfStaffName === undefined
@@ -303,7 +281,9 @@ export function happyAgentComposerModelControlProps(
             : { chiefOfStaffName: handlers.chiefOfStaffName }),
         ...accountsManageOf(handlers.onAccountsManage, ask),
         selection: {
-            service: currentListing ? sectionOf(currentListing, grouped) : menus.currentProviderId,
+            service: currentListing
+                ? happyAgentModelSectionId(currentListing, grouped)
+                : menus.currentProviderId,
             account: menus.currentProviderId,
             model: menus.currentModelId,
             effort: menus.currentEffort ?? current?.defaultEffort,

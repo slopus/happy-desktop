@@ -1186,6 +1186,10 @@ export default translation<"ca", typeof en>()({
         openFailed: "No s'ha pogut obrir «{name}».",
         manageAccounts: "Gestiona els comptes",
         effortExtra: "Extra",
+        pinModel: "Fixa {model}",
+        unpinModel: "Deixa de fixar",
+        pinnedModels: "Models fixats",
+        reorderPin: "Arrossega per reordenar",
         retiredExplanation:
             "El proveïdor d'IA que Happy Cloud oferia per a aquest xat ja no està disponible. Tria un model d'un proveïdor connectat per continuar.",
         disabledExplanation: "El compte {name} està desactivat, així que no s'hi envia res.",

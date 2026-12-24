@@ -1097,6 +1097,10 @@ export default source({
         openFailed: "Could not open {name}.",
         manageAccounts: "Manage accounts",
         effortExtra: "Extra",
+        pinModel: "Pin {model}",
+        unpinModel: "Unpin",
+        pinnedModels: "Pinned models",
+        reorderPin: "Drag to reorder",
         retiredExplanation:
             "The AI provider Happy Cloud supplied for this chat is no longer available. Choose a model from a connected provider to continue.",
         disabledExplanation: "The {name} account is switched off, so nothing is sent to it.",

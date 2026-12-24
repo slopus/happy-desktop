@@ -8,6 +8,7 @@ import {
     type ComposerModelChoice,
     type ComposerModelControlPreview,
     type ComposerModelEffort,
+    type ComposerModelPin,
     type ComposerModelSelection,
     type ComposerModelService,
     type ComposerModelUsageWatch,
@@ -477,6 +478,9 @@ const UNAVAILABLE_NOTICE: ComposerModelAccountNotice = {
     onAsk: chiefOfStaffAsk,
 };
 
+const pinSame = (left: ComposerModelPin, right: ComposerModelPin) =>
+    left.service === right.service && left.model === right.model && left.effort === right.effort;
+
 /** A live picker over fixture data; the preview only seeds its transient state. */
 function Picker(props: {
     preview?: ComposerModelControlPreview;
@@ -485,16 +489,39 @@ function Picker(props: {
     accountNotice?: ComposerModelAccountNotice;
     services?: readonly ComposerModelService[];
     usageWatch?: ComposerModelUsageWatch;
-    quickPicks?: readonly ComposerModelSelection[];
+    pins?: readonly ComposerModelPin[];
 }) {
     const [selection, selectionSet] = useState(props.selection ?? ASTRA);
+    const [pins, pinsSet] = useState(props.pins ?? []);
     return (
         <ComposerModelControl
             accountNotice={props.accountNotice}
             onAccountsManage={chiefOfStaffAsk}
             onSelect={selectionSet}
+            onPinChange={(pin, pinned) =>
+                pinsSet((now) =>
+                    pinned ? [...now, pin] : now.filter((entry) => !pinSame(entry, pin)),
+                )
+            }
+            onPinEffortChange={(pin, effort) =>
+                pinsSet((now) =>
+                    now
+                        .map((entry) => (pinSame(entry, pin) ? { ...pin, effort } : entry))
+                        .filter(
+                            (entry, index, all) =>
+                                all.findIndex((other) => pinSame(other, entry)) === index,
+                        ),
+                )
+            }
+            onPinMove={(pin, before) =>
+                pinsSet((now) => {
+                    const rest = now.filter((entry) => !pinSame(entry, pin));
+                    const at = before ? rest.findIndex((entry) => pinSame(entry, before)) : -1;
+                    return at < 0 ? [...rest, pin] : [...rest.slice(0, at), pin, ...rest.slice(at)];
+                })
+            }
+            pins={pins}
             preview={props.preview}
-            quickPicks={props.quickPicks}
             selection={selection}
             selectionModel={props.selectionModel}
             services={props.services ?? SERVICES}
@@ -527,7 +554,7 @@ function Open(props: {
     accountNotice?: ComposerModelAccountNotice;
     services?: readonly ComposerModelService[];
     usageWatch?: ComposerModelUsageWatch;
-    quickPicks?: readonly ComposerModelSelection[];
+    pins?: readonly ComposerModelPin[];
     height?: number;
     width?: number | string;
 }) {
@@ -536,7 +563,7 @@ function Open(props: {
             <Picker
                 accountNotice={props.accountNotice}
                 preview={{ panel: "model", ...props.preview }}
-                quickPicks={props.quickPicks}
+                pins={props.pins}
                 selection={props.selection}
                 selectionModel={props.selectionModel}
                 services={props.services}
@@ -555,11 +582,11 @@ const OPUS_MEDIUM: ComposerModelSelection = {
 
 const OPUS_EXTRA: ComposerModelSelection = { ...OPUS_MEDIUM, account: "claude_extra" };
 
-/* Claude is used most, so its picks lead, the higher effort first; then Astra. */
-const QUICK_PICKS: readonly ComposerModelSelection[] = [
-    { ...OPUS_MEDIUM, effort: "high" },
-    OPUS_MEDIUM,
-    ASTRA,
+/* One model at two efforts, and one of another service, in the person's own order. */
+const PINS: readonly ComposerModelPin[] = [
+    { service: "claude", model: "opus-5-5", effort: "high" },
+    { service: ASTRA.service, model: ASTRA.model, effort: ASTRA.effort },
+    { service: "claude", model: "opus-5-5", effort: "medium" },
 ];
 
 /** Claude on an account whose id is longer than the model list is wide. */
@@ -1216,16 +1243,38 @@ export function ComposerModelControlPage() {
                     services={CLOUD_SERVICES}
                     selection={CLOUD_OPUS}
                     preview={{ accounts: "claude" }}
-                    quickPicks={[CLOUD_OPUS, { ...ASTRA, service: "openai" }]}
+                    pins={[
+                        { service: "claude", model: CLOUD_OPUS.model, effort: CLOUD_OPUS.effort },
+                    ]}
                 />
             </Specimen>
             <Specimen
                 number="38"
-                label="Quick picks"
-                detail="The three configurations used most sit above Model and Effort, past a separator: each model with its effort, a model's efforts kept together under its most used one. They stay put when one is selected; the one matching the selection carries the check."
+                label="Pins"
+                detail="The models the person pinned sit above Model and Effort in their own order, each with its effort; the first is what a new conversation starts on. The one matching the selection carries the check."
                 stage="surface"
             >
-                <Open preview={{ panel: "main" }} height={320} quickPicks={QUICK_PICKS} />
+                <Open preview={{ panel: "main" }} height={320} pins={PINS} />
+            </Specimen>
+            <Specimen
+                number="39"
+                label="Pin pointed at"
+                detail="Pointing at a pin puts a handle where its check goes, which drags it to another place. Nothing else on the row moves. Option with the arrow keys moves a focused pin too. A right click offers its other efforts and unpinning."
+                stage="surface"
+            >
+                <Open preview={{ panel: "main", pinHover: 1 }} height={320} pins={PINS} />
+            </Specimen>
+            <Specimen
+                number="40"
+                label="Pinning a model"
+                detail="A pin shows at the end of a model's row while pointed at, and stays, filled, on a pinned model. It opens the model's efforts beside the list, each pinned on its own, so one model can be pinned at several."
+                stage="surface"
+            >
+                <Open
+                    preview={{ pinning: { service: "claude", model: "opus-5-5" } }}
+                    pins={PINS}
+                    width={1140}
+                />
             </Specimen>
         </ComponentPage>
     );

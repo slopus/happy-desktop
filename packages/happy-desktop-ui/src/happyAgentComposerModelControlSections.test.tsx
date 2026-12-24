@@ -172,37 +172,35 @@ it("keeps a local selection in its service's section when its account is hidden,
     expect(gone.selectionModel).toMatchObject({ id: OPUS.id, disabled: true });
 });
 
-it("places a local Happy Agent's quick picks in their service's section", () => {
-    const at = Date.now();
+it("lists a local Happy Agent's pins under their service, and names it back when one changes", () => {
+    const onChange = vi.fn();
+    const onMove = vi.fn();
+    const onEffortChange = vi.fn();
+    const pins = [
+        { sectionId: "codex", modelId: SOL.id, effort: "high" as const },
+        { sectionId: "claude", modelId: OPUS.id, effort: "medium" as const },
+    ];
     const props = happyAgentComposerModelControlProps(
         happyAgentMenusDerive(LOCAL, on("claude_extra", OPUS.id)),
         {
             onModelChange: vi.fn(),
             onEffortChange: vi.fn(),
-            uses: {
-                version: 2,
-                uses: [
-                    { providerId: "codex_second", modelId: SOL.id, effort: "high", score: 9, at },
-                    {
-                        providerId: "claude_extra",
-                        modelId: OPUS.id,
-                        effort: "medium",
-                        score: 7,
-                        at,
-                    },
-                    { providerId: "grok_api", modelId: GROK.id, effort: "high", score: 5, at },
-                    // A hidden account is no quick pick.
-                    { providerId: "codex_kirill", modelId: SOL.id, effort: "high", score: 99, at },
-                ],
-            },
+            pins: { pins, onChange, onEffortChange, onMove },
         },
     );
-    // Most used first.
-    expect(props.quickPicks).toEqual([
-        { service: "codex", account: "codex_second", model: SOL.id, effort: "high" },
-        { service: "claude", account: "claude_extra", model: OPUS.id, effort: "medium" },
-        { service: "grok", account: "grok_api", model: GROK.id, effort: "high" },
+    expect(props.pins).toEqual([
+        { service: "codex", model: SOL.id, effort: "high" },
+        { service: "claude", model: OPUS.id, effort: "medium" },
     ]);
+    props.onPinMove?.(props.pins![1]!, props.pins![0]);
+    expect(onMove).toHaveBeenCalledExactlyOnceWith(pins[1], pins[0]);
+    props.onPinEffortChange?.(props.pins![0]!, "medium");
+    expect(onEffortChange).toHaveBeenCalledExactlyOnceWith(pins[0], "medium");
+    props.onPinChange?.({ service: "grok", model: GROK.id, effort: "high" }, true);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        { sectionId: "grok", modelId: GROK.id, effort: "high" },
+        true,
+    );
 });
 
 const SUBSCRIPTION: HappyAgentProviderGroup = {

@@ -1090,6 +1090,10 @@ export default translation<"ko", typeof en>()({
         openFailed: "{name}을(를) 열지 못했어요.",
         manageAccounts: "계정 관리",
         effortExtra: "매우 높음",
+        pinModel: "{model} 고정",
+        unpinModel: "고정 해제",
+        pinnedModels: "고정된 모델",
+        reorderPin: "드래그하여 순서 변경",
         retiredExplanation:
             "Happy Cloud가 이 채팅에 제공하던 AI 제공업체를 더 이상 사용할 수 없어요. 계속하려면 연결된 제공업체의 모델을 선택하세요.",
         disabledExplanation: "{name} 계정이 꺼져 있어서 아무것도 전송되지 않아요.",

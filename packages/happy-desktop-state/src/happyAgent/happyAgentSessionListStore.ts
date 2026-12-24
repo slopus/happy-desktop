@@ -488,6 +488,8 @@ export interface HappyAgentSessionListStore {
      * message wait for the host on their own. A refusal withdraws the row.
      */
     taskCreate(input: HappyAgentTaskCreateInput): HappyAgentTaskCreating;
+    /** Puts a draft task nothing was written into on what a new one would start on. */
+    taskDraftSelectionUpdate(sessionId: HappyAgentSessionId, selection: HappyAgentSelection): void;
     /**
      * Renames a task for everyone. The row wears the new name at once and
      * keeps it through any read that predates the rename; resolves `true` once
@@ -4136,6 +4138,9 @@ export function happyAgentSessionListStoreCreate(
                 created,
                 ready,
             };
+        },
+        taskDraftSelectionUpdate: (sessionId, selection) => {
+            if (!disposed) botSelectionApply(sessionId, selection);
         },
         taskFailureDismiss: taskFailureWithdraw,
         subtaskFailureDismiss: subtaskFailureWithdraw,

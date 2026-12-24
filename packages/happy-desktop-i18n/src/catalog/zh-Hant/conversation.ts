@@ -1084,6 +1084,10 @@ export default translation<"zh-Hant", typeof en>()({
         openFailed: "無法打開 {name}。",
         manageAccounts: "管理帳號",
         effortExtra: "超高",
+        pinModel: "釘選 {model}",
+        unpinModel: "取消釘選",
+        pinnedModels: "已釘選的模型",
+        reorderPin: "拖曳以重新排序",
         retiredExplanation:
             "Happy Cloud 為此聊天提供的 AI 供應商已無法使用。請從已連接的供應商中選擇一個模型以繼續。",
         disabledExplanation: "{name} 帳號已關閉，因此不會傳送任何內容給它。",

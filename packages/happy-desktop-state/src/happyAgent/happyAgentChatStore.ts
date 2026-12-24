@@ -987,6 +987,8 @@ export interface HappyAgentChatDeps {
     readonly selectionUsed?: (selection: HappyAgentSelection) => void;
     /** Reports the provider of a model picked here, which new sessions then start on. */
     readonly providerPicked?: (providerId: string) => void;
+    /** Reports a model or effort picked here by hand. */
+    readonly selectionPicked?: (selection: HappyAgentSelection) => void;
     readonly modelSelect?: (
         current: HappyAgentSelection,
         input: HappyAgentModelSelection,
@@ -1777,6 +1779,7 @@ export function happyAgentChatStoreCreate(
             happyAgentSelectionModelUpdate(catalog, current, input);
         deps.selectionUsed?.(next);
         deps.providerPicked?.(next.providerId);
+        deps.selectionPicked?.(next);
         const mutations = [
             deps.connectActions.switchModel(sessionId, {
                 providerId: next.providerId,
@@ -2096,13 +2099,14 @@ export function happyAgentChatStoreCreate(
             }
         },
         effortUpdate(effort) {
-            if (transcriptSession !== undefined)
-                deps.selectionUsed?.(
-                    happyAgentSelectionEffortUpdate(
-                        transcriptSelectionOf(transcriptSession),
-                        effort,
-                    ),
+            if (transcriptSession !== undefined) {
+                const next = happyAgentSelectionEffortUpdate(
+                    transcriptSelectionOf(transcriptSession),
+                    effort,
                 );
+                deps.selectionUsed?.(next);
+                deps.selectionPicked?.(next);
+            }
             connectMutationTrack(deps.connectActions.setEffort(sessionId, effort));
         },
         permissionModeUpdate(permissionMode) {

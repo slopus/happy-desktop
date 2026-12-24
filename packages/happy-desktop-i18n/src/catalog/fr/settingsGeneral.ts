@@ -62,17 +62,21 @@ export default translation<"fr", typeof en>()({
         newSessionsDescription:
             "Enregistré dans votre compte, donc identique sur tous vos appareils.",
         newSessionsStartOn: "Les nouvelles sessions démarrent avec",
-        startLastSession: "Dernière session",
+        startLastSession: "Dernier choix",
         startDefaultModel: "Modèle par défaut",
-        startLastSessionDescription:
-            "Le modèle et l’effort de la dernière session que vous avez lancée",
+        startLastSessionDescription: "Le dernier modèle et le dernier effort que vous avez choisis",
         startDefaultModelDescription: "Le modèle et l’effort choisis ci-dessous",
         readingCatalog: "Lecture du catalogue de modèles…",
         defaultModel: "Modèle par défaut",
         defaultModelFollowsDescription:
-            "Suit la dernière session que vous avez lancée, sur le dernier compte choisi",
+            "Suit le dernier modèle, effort et compte que vous avez choisis",
         defaultModelDescription:
             "S’exécute sur le dernier compte que vous avez choisi dans une discussion",
+        startPinnedDescription: "Votre premier modèle épinglé est prioritaire",
+        serverDefault: "Modèle par défaut du serveur",
+        serverDefaultDescription:
+            "Utilisé au début des nouvelles conversations des personnes qui n'ont pas épinglé de modèle",
+        serverDefaultFailed: "Impossible d'enregistrer le modèle par défaut.",
         defaultAccess: "Mode d’accès par défaut",
         defaultAccessDescription: "Ce qu’une nouvelle session peut faire sans demander",
     },

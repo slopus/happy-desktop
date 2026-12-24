@@ -7699,6 +7699,12 @@ export function happyAgentWorkspaceStoreCreate(
                     selection.modelId !== picked.modelId
                 )
                     client.models.providerPicked(selection.providerId);
+                if (
+                    selection.providerId !== picked.providerId ||
+                    selection.modelId !== picked.modelId ||
+                    selection.effort !== picked.effort
+                )
+                    client.models.selectionPicked(selection);
             }
             picked = selection;
             recompute();
@@ -7820,16 +7826,20 @@ export function happyAgentWorkspaceStoreCreate(
     const taskDraftOpen = (text: string | undefined): void => {
         if (disposed || !client.taskDraftsSupported()) return;
         const existing = taskDraftEmptyFind();
+        const models = client.models.get();
+        const selection = models.type === "ready" ? models.defaultSelection : undefined;
         let location: HappyAgentSessionLocation;
         if (existing !== undefined) {
             location = {
                 groupId: existing.workspaceId,
                 sessionId: existing.conversation.id as HappyAgentSessionId,
             };
+            // Pins may have changed since the draft was made. One on screen keeps
+            // the model the reader sees.
+            if (selection !== undefined && location.sessionId !== openId)
+                list.taskDraftSelectionUpdate(location.sessionId, selection);
             output({ type: "taskDraftReopened", taskId: existing.id });
         } else {
-            const models = client.models.get();
-            const selection = models.type === "ready" ? models.defaultSelection : undefined;
             const creating = list.taskCreate({
                 draft: true,
                 ...(selection === undefined ? {} : { selection }),

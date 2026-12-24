@@ -38,6 +38,8 @@ import type {
     HappyAgentPluginsSnapshot,
     KeepAwakeStore,
     StatusBarStore,
+    HappyAgentMenusSnapshot,
+    HappyAgentThinkingLevel,
     TitleShimmerStore,
     UsageAnalyticsStore,
 } from "happy-desktop-state";
@@ -129,6 +131,7 @@ import {
 import {
     Button,
     happyAgentComposerModelControlProps,
+    HappyAgentServerDefaultModelSettings,
     GptLiveVoiceSettings,
     HappyAgentAccountSettings,
     HappyAgentGeneralSettings,
@@ -1387,6 +1390,26 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                   permissionMode: settings.defaultPermissionMode,
               })
             : undefined;
+    // What the server itself starts a conversation on, over the accounts the
+    // whole team has: a private one would serve nobody but its owner.
+    const serverDefaultMenus = ((): HappyAgentMenusSnapshot | undefined => {
+        if (!happyCloud || !catalog) return undefined;
+        const menus = happyAgentMenusDerive(catalog, {
+            providerId: catalog.defaultProviderId,
+            modelId: catalog.defaultModelId,
+            ...(catalog.defaultEffort === undefined ? {} : { effort: catalog.defaultEffort }),
+            permissionMode: "auto",
+        });
+        const personal = new Set(
+            cloudProviders.connections
+                .filter((connection) => connection.scope === "private")
+                .map((connection) => connection.id),
+        );
+        const modelOptions = menus.modelOptions.filter(
+            (option) => !personal.has(option.providerId),
+        );
+        return modelOptions.length === 0 ? undefined : { ...menus, modelOptions };
+    })();
     const sessionClock = host?.session?.clock;
     const mobileSetup = happyIntegrationStore.mobileSetup;
     // Linking a phone opens a dialog over Mobile Access: one code that gets
@@ -1953,6 +1976,25 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 />
             ) : section === "providers" ? (
                 <>
+                    {serverDefaultMenus && modelStore ? (
+                        <HappyAgentServerDefaultModelSettings
+                            model={happyAgentComposerModelControlProps(serverDefaultMenus, {
+                                onModelChange: () => undefined,
+                                onEffortChange: () => undefined,
+                            })}
+                            onSave={(next) =>
+                                modelStore.serverDefaultUpdate({
+                                    providerId: next.account,
+                                    modelId: next.model,
+                                    ...(next.effort === undefined
+                                        ? {}
+                                        : { effort: next.effort as HappyAgentThinkingLevel }),
+                                })
+                            }
+                            readOnly={!cloudProviders.teamAllowed}
+                            unavailable={!happyAgentOnline()}
+                        />
+                    ) : null}
                     {cloudProvidersStore ? (
                         <HappyAgentAiProviders
                             groups={cloudGroups(
@@ -2606,6 +2648,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                               }
                             : {})}
                         newSessionStart={settings.newSessionStart}
+                        modelPinned={models.type === "ready" && models.pins.length > 0}
                         {...(!happyCloud
                             ? {
                                   onNewSessionStartChange: (start) => {

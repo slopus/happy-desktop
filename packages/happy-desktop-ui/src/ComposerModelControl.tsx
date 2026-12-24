@@ -6,10 +6,15 @@ import {
     useSyncExternalStore,
     type CSSProperties,
     type KeyboardEvent as ReactKeyboardEvent,
+    type MouseEvent as ReactMouseEvent,
+    type PointerEvent as ReactPointerEvent,
     type WheelEvent as ReactWheelEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "./Button";
+import { ContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
+import type { MenuItem } from "./Menu";
 import { ScrollArea } from "./Scrollbar";
 import { Tooltip } from "./Tooltip";
 import { UsageRing, usageRingTone } from "./UsageRing";
@@ -165,6 +170,17 @@ export type ComposerModelSelection = {
     member?: string;
 };
 /**
+ * A model kept at the top of the menu, at one effort. It names a service, a
+ * group of accounts, and never an account: it runs on whichever account the
+ * service is showing, or its first that offers the model.
+ */
+export type ComposerModelPin = {
+    service: string;
+    model: string;
+    /** Absent for a model that takes no effort. */
+    effort?: string;
+};
+/**
  * Why the selected account is shown beside the pill although it is not one of
  * the choices. A `hidden` account still works and stays selected; it is only
  * kept out of the lists. An `unavailable` one no longer serves the
@@ -243,6 +259,10 @@ export type ComposerModelControlPreview = {
     accountHover?: string;
     /** A pool's account whose usage the account list shows, in place of `accountHover`. */
     poolMemberHover?: { pool: string; member: string };
+    /** The model row whose pin panel is open; it opens the model list too. */
+    pinning?: { service: string; model: string };
+    /** Place among the menu's pins of the one drawn as the pointer is over it. */
+    pinHover?: number;
     /** Service whose header carries the keyboard focus ring. */
     accountFocus?: string;
     /** The account notice's tooltip or popover, shown open. */
@@ -265,10 +285,22 @@ export type ComposerModelControlProps = {
     /** Shown beside the pill when the selected account is not an ordinary choice. */
     accountNotice?: ComposerModelAccountNotice;
     /**
-     * The configurations the person uses most, in the order the menu lists
-     * them above Model and Effort. One the catalog no longer offers is left out.
+     * The models the person pinned, in their own order, listed above Model and
+     * Effort. One no account of its service offers any more is left out.
      */
-    quickPicks?: readonly ComposerModelSelection[];
+    pins?: readonly ComposerModelPin[];
+    /**
+     * Pins a model at an effort, or takes that pin out. With it every model
+     * row offers a pin, which opens the model's efforts to pin.
+     */
+    onPinChange?(pin: ComposerModelPin, pinned: boolean): void;
+    /** Changes a pin's effort where it stands. One pinned at that effort already joins it. */
+    onPinEffortChange?(pin: ComposerModelPin, effort: string): void;
+    /**
+     * Moves a pin in front of another, or to the end without one. The new
+     * order must be in `pins` by the time it returns, as a store's is.
+     */
+    onPinMove?(pin: ComposerModelPin, before?: ComposerModelPin): void;
     /** The Chief of Staff bot's live name, which help is asked of. Defaults to "Chief of Staff". */
     chiefOfStaffName?: string;
     /**
@@ -296,6 +328,8 @@ export type ComposerModelControlProps = {
     /** Must keep one identity while its source is unchanged: a new one restarts the watch. */
     usageWatch?: ComposerModelUsageWatch;
     preview?: ComposerModelControlPreview;
+    /** Opens the menus under the pill, for one at the top of a page. Above it by default. */
+    opensBelow?: boolean;
     style?: CSSProperties;
 };
 
@@ -311,6 +345,10 @@ const STEP_SCROLL = 48;
 const STEP_COOLDOWN = 140;
 /** A pause this long between scroll events starts a new gesture. */
 const GESTURE_IDLE = 200;
+/** How long a pin glides to a new place, matching `composer-model-control.css`. */
+const PIN_GLIDE = 160;
+/** The pins the menu shows before they scroll, matching `composer-model-control.css`. */
+const PINS_SHOWN = 10;
 /** Firefox reports a wheel notch in lines. */
 const WHEEL_LINE_HEIGHT = 16;
 
@@ -322,9 +360,67 @@ type Row = {
     selected: boolean;
 };
 type Side = "left" | "right";
+/** A pin held by its handle: where it was, where it would land, and how far it has moved. */
+type PinDrag = {
+    key: string;
+    from: number;
+    to: number;
+    offset: number;
+    /** From one pin to the next. */
+    pitch: number;
+    /** Where the pointer took hold, and where it is. */
+    grabbed: number;
+    pointer: number;
+    /** How far the pins were scrolled when it did. */
+    scrolled: number;
+};
+/** The right-click menu of a pin, or of a model row, and where it was asked for. */
+type PinMenu = { x: number; y: number; origin: HTMLElement } & (
+    | { kind: "pin"; key: string }
+    | { kind: "model"; key: string }
+);
 
 function rowKey(service: string, account: string, model: string) {
     return `${service}\n${account}\n${model}`;
+}
+
+function pinKey(pin: ComposerModelPin) {
+    return `${pin.service}\n${pin.model}\n${pin.effort ?? ""}`;
+}
+
+/**
+ * Applies a change to the pins and glides every pin that moved from where it
+ * was drawn to its new place, once. The menu stands on its bottom edge, so its
+ * top glides with them.
+ */
+function pinsGlide(from: Element, change: () => void) {
+    const menuSelector = '[data-happy-desktop-ui="composer-model-control-menu"]';
+    const menu =
+        from.closest<HTMLElement>(menuSelector) ?? from.querySelector<HTMLElement>(menuSelector);
+    const boxes = () =>
+        new Map(
+            [...(menu?.querySelectorAll<HTMLElement>("[data-pin]") ?? [])].map((row) => [
+                row.dataset.pin ?? "",
+                { row, top: row.getBoundingClientRect().top },
+            ]),
+        );
+    const before = boxes();
+    const height = menu?.offsetHeight ?? 0;
+    // One commit holds the new order and the end of the drag, so no frame shows either alone.
+    flushSync(change);
+    if (!menu || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timing = { duration: PIN_GLIDE, easing: "ease-out" };
+    for (const [key, { row, top }] of boxes()) {
+        const was = before.get(key);
+        if (was === undefined) row.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+        else if (Math.abs(was.top - top) >= 0.5)
+            row.animate(
+                [{ transform: `translateY(${was.top - top}px)` }, { transform: "none" }],
+                timing,
+            );
+    }
+    if (menu.offsetHeight !== height)
+        menu.animate([{ height: `${height}px` }, { height: `${menu.offsetHeight}px` }], timing);
 }
 
 function memberKey(pool: string, member: string) {
@@ -394,11 +490,14 @@ function placeBeside(node: HTMLElement, prefer: Side) {
  * Opens a list beside the menu, bottom edges level, towards the conversation:
  * the pills sit at the composer's trailing edge. A long list may use every
  * pixel of the pane above that edge except one gap, scrolling only past that.
+ * Under a pill that opens below, top edges are level and it grows downwards.
  */
 function placeList(node: HTMLDivElement | null) {
     if (node === null) return;
     const { box, pane } = placeBeside(node, "left");
-    const room = box.bottom - pane.top - VIEWPORT_GAP;
+    const room = node.closest("[data-opens-below]")
+        ? pane.bottom - box.top - VIEWPORT_GAP
+        : box.bottom - pane.top - VIEWPORT_GAP;
     node.style.maxHeight = `${Math.max(96, Math.min(MENU_MAX_HEIGHT, room))}px`;
     const viewport = node.querySelector<HTMLElement>("[data-scrollbar-viewport]");
     const service = viewport?.querySelector<HTMLElement>("[data-selected-service]");
@@ -437,7 +536,7 @@ function placeOpeningScroll(viewport: HTMLElement, service: HTMLElement, row?: H
  */
 function placeAccounts(node: HTMLDivElement | null) {
     const anchor = node?.parentElement?.querySelector<HTMLElement>("[data-popup-anchor]");
-    const header = anchor?.closest("[data-service-header]");
+    const header = anchor?.closest("[data-service-header], [data-pin-anchor]");
     if (!node || !anchor || !header) return;
     // It keeps going the way the model list went from the menu.
     const { box, pane, parent } = placeBeside(
@@ -445,7 +544,9 @@ function placeAccounts(node: HTMLDivElement | null) {
         node.parentElement!.dataset.side === "right" ? "right" : "left",
     );
     const row = header.getBoundingClientRect();
-    const item = node.querySelector<HTMLElement>(".happy-composer-model-control__account");
+    const item = node.querySelector<HTMLElement>(
+        ".happy-composer-model-control__account, .happy-composer-model-control__pin-effort",
+    );
     const itemMiddle = item ? node.clientTop + item.offsetTop + item.offsetHeight / 2 : 0;
     const top = Math.max(
         pane.top + SIDE_GAP,
@@ -467,6 +568,18 @@ function Check() {
     return (
         <span className="happy-composer-model-control__check">
             <Icon name="check" size={14} />
+        </span>
+    );
+}
+
+/** The mark of a pin: in full ink while pinned, faint while it is only offered. */
+function Pin(props: { pinned: boolean }) {
+    return (
+        <span
+            className="happy-composer-model-control__pin-mark"
+            data-pinned={props.pinned ? "" : undefined}
+        >
+            <Icon name="pushpin" size={14} />
         </span>
     );
 }
@@ -1211,7 +1324,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const preview = props.preview;
     const selection = props.selection;
     const [panel, setPanel] = useState<ComposerModelPanel | null>(
-        preview?.accounts ? "model" : (preview?.panel ?? null),
+        preview?.accounts || preview?.pinning ? "model" : (preview?.panel ?? null),
     );
     /** Accounts picked for services that do not hold the selection; they only change the list. */
     const [accountShown, setAccountShown] = useState<ReadonlyMap<string, string>>(() => new Map());
@@ -1234,6 +1347,19 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
             ? memberKey(preview.poolMemberHover.pool, preview.poolMemberHover.member)
             : (preview?.accountHover ?? null),
     );
+    /** The model row whose efforts are open to pin; never open beside an account panel. */
+    const [pinning, setPinning] = useState<string | null>(() => {
+        const target = preview?.pinning;
+        const service = props.services.find((candidate) => candidate.id === target?.service);
+        return target && service ? rowKey(service.id, accountOf(service), target.model) : null;
+    });
+    const [pinDrag, setPinDrag] = useState<PinDrag | null>(null);
+    const [pinMenu, setPinMenu] = useState<PinMenu | null>(null);
+    const pinMenuOpen = pinMenu !== null;
+    const popupsClose = () => {
+        setAccounts(null);
+        setPinning(null);
+    };
     const liveUsage = useComposerModelUsage(props.usageWatch);
     const [remembered, setRemembered] = useState<ReadonlyMap<string, string>>(() => new Map());
     const gesture = useRef({ target: "", scrolled: 0, last: 0, cooldownUntil: 0 });
@@ -1250,16 +1376,19 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const trigger = useRef<HTMLButtonElement>(null);
     // eslint-disable-next-line happy-react/no-layout-effect -- an open model menu owns a document-level outside-pointer listener that is attached after commit and completely removed when it closes
     useLayoutEffect(() => {
-        if (!open) return;
+        // A right-click menu hangs outside this one and takes the presses while it is up.
+        if (!open || pinMenuOpen) return;
         const outsidePointerDown = (event: PointerEvent) => {
             if (event.target instanceof Node && !root.current?.contains(event.target)) {
                 setPanel(null);
                 setAccounts(null);
+                setPinning(null);
+                setPinDrag(null);
             }
         };
         document.addEventListener("pointerdown", outsidePointerDown, true);
         return () => document.removeEventListener("pointerdown", outsidePointerDown, true);
-    }, [open]);
+    }, [open, pinMenuOpen]);
 
     const selectedService = props.services.find((service) => service.id === selection?.service);
     const selectedAccount = selectedService?.accounts.find(
@@ -1321,34 +1450,51 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
           usageWarning(liveUsage?.accounts.get(selection.member ?? selection.account))
         : undefined;
     const effortCurrentId = selectedRow?.model.efforts[effortCurrent]?.id;
-    /** Each quick pick the catalog still offers, checked when it is what is selected. */
-    const quickPicks = (props.quickPicks ?? []).flatMap((pick) => {
-        const model = props.services
-            .find((service) => service.id === pick.service)
-            ?.accounts.find((account) => account.id === pick.account)
-            ?.models.find((candidate) => candidate.id === pick.model);
-        if (model === undefined || model.disabled) return [];
-        const effort = model.efforts.find((candidate) => candidate.id === pick.effort);
-        if (model.efforts.length > 0 && effort === undefined) return [];
-        const key = rowKey(pick.service, pick.account, pick.model);
+    /**
+     * Each pin its service still offers, on the account the service is showing
+     * or its first that serves the model; checked when it is what is selected,
+     * on whichever account that is.
+     */
+    const pins = (props.pins ?? []).flatMap((pin) => {
+        const service = props.services.find((candidate) => candidate.id === pin.service);
+        if (service === undefined) return [];
+        const shown = accountOf(service);
+        const served = [
+            ...service.accounts.filter((account) => account.id === shown),
+            ...service.accounts.filter((account) => account.id !== shown),
+        ].flatMap((account) => {
+            const model = account.models.find((candidate) => candidate.id === pin.model);
+            if (model === undefined || model.disabled) return [];
+            const effort = model.efforts.find((candidate) => candidate.id === pin.effort);
+            return (model.efforts.length === 0) === (pin.effort === undefined) &&
+                (effort !== undefined || pin.effort === undefined)
+                ? [{ account: account.id, model, effort }]
+                : [];
+        })[0];
+        if (served === undefined) return [];
         return [
             {
-                key: `${key}\n${effort?.id ?? ""}`,
-                row: { key, service: pick.service, account: pick.account, model, selected: false },
-                effort,
+                pin,
+                key: pinKey(pin),
+                service,
+                ...served,
                 selected:
                     selectedRow !== undefined &&
-                    selectedRow.service === pick.service &&
-                    selectedRow.account === pick.account &&
-                    selectedRow.model.id === pick.model &&
-                    effortCurrentId === effort?.id,
+                    selectedRow.service === pin.service &&
+                    selectedRow.model.id === pin.model &&
+                    effortCurrentId === served.effort?.id,
             },
         ];
     });
+    // A pin taken out elsewhere mid-drag ends the drag; there is nothing left to hold.
+    const drag = pinDrag && pins[pinDrag.from]?.key === pinDrag.key ? pinDrag : null;
+    const pinsSortable = props.onPinMove !== undefined && pins.length > 1;
 
     const close = () => {
         setPanel(null);
-        setAccounts(null);
+        popupsClose();
+        setPinDrag(null);
+        setPinMenu(null);
     };
     /** Opening the menu is the moment to ask for current usage of every account it lists. */
     const menuOpen = () => {
@@ -1362,7 +1508,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     };
     /** A row of the menu toggles its own list; the menu itself stays open. */
     const panelToggle = (next: "model" | "effort") => {
-        setAccounts(null);
+        popupsClose();
         setPanel((current) => (current === next ? "main" : next));
     };
     /** Moves a row to an effort, which also makes its model the selected one. */
@@ -1382,20 +1528,108 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         const next = effortIndex(row) + direction;
         if (next >= 0 && next < row.model.efforts.length) effortPick(row, next);
     };
-    /** A quick pick moves to its model and effort at once, and closes the menu. */
-    const quickPick = (pick: (typeof quickPicks)[number]) => {
-        if (!pick.selected) {
-            const effort = pick.effort;
+    /** A pin moves to its model and effort at once, and closes the menu. */
+    const pinPick = (entry: (typeof pins)[number]) => {
+        if (!entry.selected) {
+            const effort = entry.effort;
+            const key = rowKey(entry.service.id, entry.account, entry.model.id);
             if (effort !== undefined)
-                setRemembered((current) => new Map(current).set(pick.row.key, effort.id));
+                setRemembered((current) => new Map(current).set(key, effort.id));
             select({
-                service: pick.row.service,
-                account: pick.row.account,
-                model: pick.row.model.id,
-                effort: pick.effort?.id,
+                service: entry.service.id,
+                account: entry.account,
+                model: entry.model.id,
+                effort: effort?.id,
             });
         }
         close();
+    };
+    const pinsOf = (row: Row) =>
+        (props.pins ?? []).filter(
+            (pin) => pin.service === row.service && pin.model === row.model.id,
+        );
+    const pinToggle = (at: Element, row: Row, effort: string | undefined) => {
+        const pinned = pinsOf(row).some((pin) => pin.effort === effort);
+        pinsGlide(at, () =>
+            props.onPinChange?.(
+                {
+                    service: row.service,
+                    model: row.model.id,
+                    ...(effort === undefined ? {} : { effort }),
+                },
+                !pinned,
+            ),
+        );
+    };
+    /** Puts the pin at `from` in place `to`, naming the pin it then stands before. */
+    const pinPlace = (at: Element, from: number, to: number) => {
+        const moved = pins[from];
+        const target = Math.max(0, Math.min(pins.length - 1, to));
+        pinsGlide(at, () => {
+            setPinDrag(null);
+            if (moved && target !== from)
+                props.onPinMove?.(moved.pin, pins.filter((entry) => entry !== moved)[target]?.pin);
+        });
+    };
+    const pinHold = (event: ReactPointerEvent<HTMLElement>, key: string, from: number) => {
+        if (event.button !== 0) return;
+        const rows = event.currentTarget
+            .closest('[role="group"]')
+            ?.querySelectorAll<HTMLElement>("[data-pin]");
+        const [first, second] = [rows?.[0], rows?.[1]];
+        const list = first?.parentElement;
+        if (!first || !second || !list) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setPinDrag({
+            key,
+            from,
+            to: from,
+            offset: 0,
+            grabbed: event.clientY,
+            pointer: event.clientY,
+            scrolled: list.scrollTop,
+            pitch: second.offsetTop - first.offsetTop,
+        });
+    };
+    /** Keeps the held pin under the pointer, however far the list has scrolled since. */
+    const pinCarry = (list: Element | null, pointer: number) => {
+        if (!drag || !list) return;
+        const offset = Math.max(
+            -drag.from * drag.pitch,
+            Math.min(
+                (pins.length - 1 - drag.from) * drag.pitch,
+                pointer - drag.grabbed + list.scrollTop - drag.scrolled,
+            ),
+        );
+        setPinDrag({ ...drag, pointer, offset, to: drag.from + Math.round(offset / drag.pitch) });
+    };
+    const pinCarried = (event: ReactPointerEvent<HTMLElement>) => {
+        const list = event.currentTarget.closest('[role="group"]');
+        if (!drag || !list) return;
+        // Carried to either end of a long list, it brings the next pins into view.
+        const box = list.getBoundingClientRect();
+        const edge = drag.pitch / 2;
+        if (event.clientY < box.top + edge) list.scrollTop -= edge;
+        else if (event.clientY > box.bottom - edge) list.scrollTop += edge;
+        pinCarry(list, event.clientY);
+    };
+    const pinMenuAsk = (
+        event: ReactMouseEvent<HTMLElement>,
+        kind: PinMenu["kind"],
+        key: string,
+    ) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const origin = event.currentTarget.querySelector<HTMLElement>("[data-menu-item]");
+        if (origin && !drag) setPinMenu({ kind, key, x: event.clientX, y: event.clientY, origin });
+    };
+    /** How far a pin stands from its own place while one is held: that one by hand, others aside. */
+    const pinShift = (index: number) => {
+        if (!drag) return 0;
+        if (index === drag.from) return drag.offset;
+        if (index > drag.from && index <= drag.to) return -drag.pitch;
+        return index < drag.from && index >= drag.to ? drag.pitch : 0;
     };
     const modelPick = (row: Row) => {
         if (row.model.disabled) return;
@@ -1548,24 +1782,113 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         return warning ? words.headerLabelWarning({ account, warning: warning.label }) : account;
     };
 
-    const renderRow = (row: Row) => (
-        <button
-            aria-pressed={row.selected}
-            className="happy-composer-model-control__row"
-            data-active={activeRow === row.key ? "" : undefined}
-            data-happy-desktop-ui="composer-model-control-row"
-            data-menu-item="model"
-            data-selected={row.selected ? "" : undefined}
-            disabled={row.model.disabled}
-            key={row.key}
-            onClick={() => modelPick(row)}
-            type="button"
-        >
-            <span className="happy-composer-model-control__name">{row.model.label}</span>
-            {row.model.ultrafast ? <Ultrafast /> : null}
-            {row.selected ? <Check /> : null}
-        </button>
-    );
+    const renderRow = (row: Row) => {
+        const pinned = pinsOf(row).length > 0;
+        const open = pinning === row.key;
+        // One effort, or none, leaves nothing to choose: the pin itself toggles.
+        const choice = row.model.efforts.length > 1;
+        return (
+            <div
+                className="happy-composer-model-control__model"
+                data-active={activeRow === row.key || open ? "" : undefined}
+                data-pin-anchor=""
+                key={row.key}
+                onContextMenu={
+                    props.onPinChange && !row.model.disabled
+                        ? (event) => pinMenuAsk(event, "model", row.key)
+                        : undefined
+                }
+            >
+                <button
+                    aria-pressed={row.selected}
+                    className="happy-composer-model-control__row"
+                    data-active={activeRow === row.key || open ? "" : undefined}
+                    data-happy-desktop-ui="composer-model-control-row"
+                    data-menu-item="model"
+                    data-pinnable={props.onPinChange ? "" : undefined}
+                    data-selected={row.selected ? "" : undefined}
+                    disabled={row.model.disabled}
+                    onClick={() => modelPick(row)}
+                    type="button"
+                >
+                    <span className="happy-composer-model-control__name">{row.model.label}</span>
+                    {row.model.ultrafast ? <Ultrafast /> : null}
+                    {row.selected ? <Check /> : null}
+                </button>
+                {props.onPinChange && (!row.model.disabled || pinned) ? (
+                    <button
+                        {...(choice
+                            ? { "aria-expanded": open, "aria-haspopup": "menu" as const }
+                            : { "aria-pressed": pinned })}
+                        aria-label={words.pinModel({ model: row.model.label })}
+                        className="happy-composer-model-control__pin-toggle"
+                        data-happy-desktop-ui="composer-model-control-pin-toggle"
+                        data-pinned={pinned ? "" : undefined}
+                        data-popup-anchor={open ? "" : undefined}
+                        onClick={(event) => {
+                            setAccounts(null);
+                            if (choice) setPinning(open ? null : row.key);
+                            else {
+                                setPinning(null);
+                                pinToggle(event.currentTarget, row, row.model.efforts[0]?.id);
+                            }
+                        }}
+                        title={words.pinModel({ model: row.model.label })}
+                        type="button"
+                    >
+                        <Pin pinned={pinned} />
+                    </button>
+                ) : null}
+            </div>
+        );
+    };
+
+    /**
+     * The model's efforts beside its row, each pinned on its own. It stays open
+     * as they are, so one model can be pinned at several.
+     */
+    const renderPinning = (row: Row) => {
+        const pinned = pinsOf(row);
+        return (
+            <div
+                aria-label={words.pinModel({ model: row.model.label })}
+                className="happy-composer-model-control__popup happy-composer-model-control__pinning"
+                data-happy-desktop-ui="composer-model-control-pinning"
+                data-popup=""
+                key={row.key}
+                ref={placeAccounts}
+                role="menu"
+            >
+                <span className="happy-composer-model-control__pinning-title">
+                    {words.pinModel({ model: row.model.label })}
+                </span>
+                <div className="happy-composer-model-control__account-list">
+                    {row.model.efforts.map((effort) => {
+                        const on = pinned.some((pin) => pin.effort === effort.id);
+                        return (
+                            <button
+                                aria-checked={on}
+                                className="happy-composer-model-control__option happy-composer-model-control__pin-effort"
+                                data-happy-desktop-ui="composer-model-control-pin-effort"
+                                data-menu-item="pinning"
+                                key={effort.id}
+                                onClick={(event) => pinToggle(event.currentTarget, row, effort.id)}
+                                role="menuitemcheckbox"
+                                type="button"
+                            >
+                                <span className="happy-composer-model-control__option-main">
+                                    <span className="happy-composer-model-control__name">
+                                        {effort.label}
+                                    </span>
+                                </span>
+                                <Pin pinned={on} />
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    };
 
     /**
      * A pool's account, under the pool on a branch from it, as a child sits in
@@ -1801,6 +2124,97 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         );
     };
 
+    const pinningRow = sections
+        .flatMap((section) => section.rows)
+        .find((row) => row.key === pinning);
+    const pinMenuClose = () => {
+        setPinMenu(null);
+        if (pinMenu?.origin.isConnected) pinMenu.origin.focus({ preventScroll: true });
+    };
+    /**
+     * What a right click offers: on a pin, the efforts to move it to and taking
+     * it out; on a model row, the efforts to pin it at. A pin or row that has
+     * gone meanwhile offers nothing, which takes the menu down.
+     */
+    const pinMenuContent = (): { items: MenuItem[]; onSelect: (id: string) => void } | null => {
+        if (!pinMenu || !open) return null;
+        const effortItem = (effort: ComposerModelEffort, checked: boolean): MenuItem => ({
+            kind: "item",
+            id: `effort:${effort.id}`,
+            label: effort.label,
+            checked,
+        });
+        const at = pinMenu.origin;
+        if (pinMenu.kind === "pin") {
+            const entry = pins.find((candidate) => candidate.key === pinMenu.key);
+            if (!entry) return null;
+            const efforts = props.onPinEffortChange ? entry.model.efforts : [];
+            return {
+                items: [
+                    ...(efforts.length > 1
+                        ? [
+                              { kind: "label" as const, label: words.effort },
+                              ...efforts.map((effort) =>
+                                  effortItem(effort, effort.id === entry.effort?.id),
+                              ),
+                              { kind: "separator" as const },
+                          ]
+                        : []),
+                    { kind: "item", id: "unpin", icon: "pushpin", label: words.unpinModel },
+                ],
+                onSelect: (id) => {
+                    const menu = at.closest<HTMLElement>('[role="dialog"]');
+                    const effort = id === "unpin" ? undefined : id.slice("effort:".length);
+                    pinsGlide(at, () => {
+                        setPinMenu(null);
+                        if (effort === undefined) props.onPinChange?.(entry.pin, false);
+                        else props.onPinEffortChange?.(entry.pin, effort);
+                    });
+                    // The row asked about may be gone; the keyboard stays in the menu.
+                    const key = effort && pinKey({ ...entry.pin, effort });
+                    const row = [...(menu?.querySelectorAll<HTMLElement>("[data-pin]") ?? [])].find(
+                        (candidate) => candidate.dataset.pin === key,
+                    );
+                    (row ?? menu)
+                        ?.querySelector<HTMLElement>("[data-menu-item]")
+                        ?.focus({ preventScroll: true });
+                },
+            };
+        }
+        const row = sections
+            .flatMap((section) => section.rows)
+            .find((candidate) => candidate.key === pinMenu.key);
+        if (!row) return null;
+        const pinned = pinsOf(row);
+        const title = words.pinModel({ model: row.model.label });
+        const choice = row.model.efforts.length > 1;
+        return {
+            items: choice
+                ? [
+                      { kind: "label", label: title },
+                      ...row.model.efforts.map((effort) =>
+                          effortItem(
+                              effort,
+                              pinned.some((pin) => pin.effort === effort.id),
+                          ),
+                      ),
+                  ]
+                : [
+                      {
+                          kind: "item",
+                          id: "pin",
+                          icon: "pushpin",
+                          label: pinned.length > 0 ? words.unpinModel : title,
+                      },
+                  ],
+            onSelect: (id) => {
+                setPinMenu(null);
+                pinToggle(at, row, choice ? id.slice("effort:".length) : row.model.efforts[0]?.id);
+            },
+        };
+    };
+    const pinMenuShown = pinMenuContent();
+    if (pinMenu && !pinMenuShown) setPinMenu(null);
     const accountsService = props.services.find((service) => service.id === accounts);
     const renderEfforts = (row: Row) => (
         <div
@@ -1833,335 +2247,448 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     );
 
     return (
-        <div
-            className={["happy-composer-model-control", props.className].filter(Boolean).join(" ")}
-            // Its Escape steps back one panel at a time, so it keeps the key
-            // while it is open.
-            data-escape-own={open ? "" : undefined}
-            data-happy-desktop-ui="composer-model-control"
-            data-open={open ? "" : undefined}
-            data-testid={props["data-testid"]}
-            onKeyDown={(event) => {
-                if (!open) return;
-                itemMove(event);
-                if (event.key !== "Escape") return;
-                if (accounts !== null) {
-                    root.current?.querySelector<HTMLElement>("[data-popup-anchor]")?.focus();
-                    setAccounts(null);
-                } else if (panel === "model" || panel === "effort") {
-                    root.current?.querySelector<HTMLElement>("[data-panel-anchor]")?.focus();
-                    setPanel("main");
-                } else {
-                    close();
-                    trigger.current?.focus();
-                }
-            }}
-            ref={root}
-            style={props.style}
-        >
-            {props.accountNotice ? (
-                <AccountNotice
-                    chiefOfStaffName={props.chiefOfStaffName ?? words.chiefOfStaff}
-                    notice={props.accountNotice}
-                    open={preview?.accountNoticeOpen}
-                />
-            ) : null}
-            <button
-                aria-expanded={hasModels ? open : undefined}
-                aria-haspopup={hasModels ? "dialog" : undefined}
-                aria-label={
-                    hasModels
-                        ? `${words.triggerModel({ model: modelLabel })}${effortLabel ? words.triggerEffort({ effort: effortLabel }) : ""}${warning ? words.triggerWarning({ warning: warning.label }) : ""}`
-                        : modelLabel
-                }
-                className="happy-composer-model-control__trigger"
-                data-happy-desktop-ui="composer-model-control-trigger"
-                data-empty={hasModels ? undefined : ""}
-                disabled={props.disabled || !hasModels}
-                onClick={() => (open ? close() : menuOpen())}
-                ref={trigger}
-                type="button"
+        <>
+            <div
+                className={["happy-composer-model-control", props.className]
+                    .filter(Boolean)
+                    .join(" ")}
+                // Its Escape steps back one panel at a time, so it keeps the key
+                // while it is open.
+                data-escape-own={open ? "" : undefined}
+                data-happy-desktop-ui="composer-model-control"
+                data-open={open ? "" : undefined}
+                data-opens-below={props.opensBelow ? "" : undefined}
+                data-testid={props["data-testid"]}
+                onKeyDown={(event) => {
+                    if (!open) return;
+                    itemMove(event);
+                    if (event.key !== "Escape") return;
+                    if (drag) pinPlace(event.currentTarget, drag.from, drag.from);
+                    else if (accounts !== null || pinningRow) {
+                        root.current?.querySelector<HTMLElement>("[data-popup-anchor]")?.focus();
+                        popupsClose();
+                    } else if (panel === "model" || panel === "effort") {
+                        root.current?.querySelector<HTMLElement>("[data-panel-anchor]")?.focus();
+                        setPanel("main");
+                    } else {
+                        close();
+                        trigger.current?.focus();
+                    }
+                }}
+                ref={root}
+                style={props.style}
             >
-                {warning ? (
-                    <Tooltip
-                        className="happy-composer-model-control__warning"
-                        label={warning.label}
-                        open={preview?.usageWarningOpen}
-                    >
-                        <UsageRing
-                            className="happy-composer-model-control__warning-ring"
-                            left={warning.left}
-                            tone={warning.tone}
-                        />
-                    </Tooltip>
-                ) : null}
-                <span className="happy-composer-model-control__summary">
-                    <span>{modelLabel}</span>
-                    {hasModels && effortLabel ? (
-                        <span className="happy-composer-model-control__effort">{effortLabel}</span>
-                    ) : null}
-                </span>
-                {hasModels ? (
-                    <span className="happy-composer-model-control__trigger-chevron">
-                        <Icon name="chevron-down" size={16} />
-                    </span>
-                ) : null}
-            </button>
-            {hasModels && open ? (
-                <div
-                    aria-label={words.configuration}
-                    className="happy-composer-model-control__menu"
-                    data-happy-desktop-ui="composer-model-control-menu"
-                    role="dialog"
-                >
-                    {quickPicks.length > 0 ? (
-                        <>
-                            {quickPicks.map((pick) => (
-                                <button
-                                    aria-checked={pick.selected}
-                                    className="happy-composer-model-control__option happy-composer-model-control__quick-pick"
-                                    data-happy-desktop-ui="composer-model-control-quick-pick"
-                                    data-menu-item="main"
-                                    key={pick.key}
-                                    onClick={() => quickPick(pick)}
-                                    role="menuitemradio"
-                                    type="button"
-                                >
-                                    <span className="happy-composer-model-control__name">
-                                        {pick.row.model.label}
-                                    </span>
-                                    {pick.effort ? (
-                                        <span className="happy-composer-model-control__quick-pick-effort">
-                                            {pick.effort.shortLabel ?? pick.effort.label}
-                                        </span>
-                                    ) : null}
-                                    {/* Always laid out, so every effort ends on the same edge. */}
-                                    <Check />
-                                </button>
-                            ))}
-                            <div
-                                className="happy-composer-model-control__separator"
-                                role="separator"
-                            />
-                        </>
-                    ) : null}
-                    <Setting
-                        kind="model"
-                        label={words.model}
-                        onClick={() => panelToggle("model")}
-                        open={panel === "model"}
-                        value={modelLabel}
+                {props.accountNotice ? (
+                    <AccountNotice
+                        chiefOfStaffName={props.chiefOfStaffName ?? words.chiefOfStaff}
+                        notice={props.accountNotice}
+                        open={preview?.accountNoticeOpen}
                     />
-                    {selectedRow && effortLabel ? (
-                        <Setting
-                            kind="effort"
-                            label={words.effort}
-                            onClick={() => panelToggle("effort")}
-                            onKeyDown={(event) => {
-                                const direction = arrowStep(event);
-                                if (direction !== 0) effortStep(selectedRow, direction);
-                            }}
-                            onWheel={(event) => {
-                                const direction = scrollStep(event, "effort");
-                                if (direction !== 0) effortStep(selectedRow, direction);
-                            }}
-                            open={panel === "effort"}
-                            value={effortLabel}
-                        />
-                    ) : null}
-                    {panel === "model" ? (
-                        <div
-                            aria-label={words.selectModel}
-                            className="happy-composer-model-control__list-panel happy-composer-model-control__models"
-                            data-happy-desktop-ui="composer-model-control-models"
-                            onPointerDown={(event) => {
-                                // Pressing anywhere outside the account panel and the header it hangs from closes it.
-                                if (
-                                    accounts !== null &&
-                                    event.target instanceof Element &&
-                                    !event.target.closest("[data-popup], [data-popup-anchor]")
-                                )
-                                    setAccounts(null);
-                            }}
-                            ref={placeList}
-                            role="dialog"
+                ) : null}
+                <button
+                    aria-expanded={hasModels ? open : undefined}
+                    aria-haspopup={hasModels ? "dialog" : undefined}
+                    aria-label={
+                        hasModels
+                            ? `${words.triggerModel({ model: modelLabel })}${effortLabel ? words.triggerEffort({ effort: effortLabel }) : ""}${warning ? words.triggerWarning({ warning: warning.label }) : ""}`
+                            : modelLabel
+                    }
+                    className="happy-composer-model-control__trigger"
+                    data-happy-desktop-ui="composer-model-control-trigger"
+                    data-empty={hasModels ? undefined : ""}
+                    disabled={props.disabled || !hasModels}
+                    onClick={() => (open ? close() : menuOpen())}
+                    ref={trigger}
+                    type="button"
+                >
+                    {warning ? (
+                        <Tooltip
+                            className="happy-composer-model-control__warning"
+                            label={warning.label}
+                            open={preview?.usageWarningOpen}
                         >
-                            <ScrollArea
-                                className="happy-composer-model-control__list"
-                                data-happy-desktop-ui="composer-model-control-list"
-                                data-scrollbar-always=""
-                                viewportClassName="happy-composer-model-control__list-viewport"
-                                viewportProps={{ onScroll: () => setAccounts(null) }}
-                            >
-                                <div className="happy-composer-model-control__list-content">
-                                    {sections.map(({ service, rows }, index) => {
-                                        const accountsOpen = accounts === service.id;
-                                        const pool = poolOf(service);
-                                        const showAccountName = service.omitSoleAccountName
-                                            ? service.accounts.length > 1
-                                            : !pool;
-                                        return (
-                                            <Fragment key={service.id}>
-                                                {index > 0 ? (
-                                                    <div
-                                                        className="happy-composer-model-control__separator"
-                                                        role="separator"
-                                                    />
+                            <UsageRing
+                                className="happy-composer-model-control__warning-ring"
+                                left={warning.left}
+                                tone={warning.tone}
+                            />
+                        </Tooltip>
+                    ) : null}
+                    <span className="happy-composer-model-control__summary">
+                        <span>{modelLabel}</span>
+                        {hasModels && effortLabel ? (
+                            <span className="happy-composer-model-control__effort">
+                                {effortLabel}
+                            </span>
+                        ) : null}
+                    </span>
+                    {hasModels ? (
+                        <span className="happy-composer-model-control__trigger-chevron">
+                            <Icon name="chevron-down" size={16} />
+                        </span>
+                    ) : null}
+                </button>
+                {hasModels && open ? (
+                    <div
+                        aria-label={words.configuration}
+                        className="happy-composer-model-control__menu"
+                        data-happy-desktop-ui="composer-model-control-menu"
+                        data-pinnable={props.onPinChange ? "" : undefined}
+                        role="dialog"
+                    >
+                        {pins.length > 0 ? (
+                            <>
+                                <div
+                                    aria-label={words.pinnedModels}
+                                    className="happy-composer-model-control__pins"
+                                    data-dragging={drag ? "" : undefined}
+                                    data-scrolls={pins.length > PINS_SHOWN ? "" : undefined}
+                                    data-happy-desktop-ui="composer-model-control-pins"
+                                    onScroll={(event) => {
+                                        if (drag) pinCarry(event.currentTarget, drag.pointer);
+                                    }}
+                                    role="group"
+                                >
+                                    {pins.map((entry, index) => (
+                                        <div
+                                            className="happy-composer-model-control__pin"
+                                            data-held={drag?.key === entry.key ? "" : undefined}
+                                            data-hover={
+                                                preview?.pinHover === index ? "" : undefined
+                                            }
+                                            data-pin={entry.key}
+                                            data-sortable={pinsSortable ? "" : undefined}
+                                            key={entry.key}
+                                            onContextMenu={(event) =>
+                                                pinMenuAsk(event, "pin", entry.key)
+                                            }
+                                            style={
+                                                drag
+                                                    ? {
+                                                          transform: `translateY(${pinShift(index)}px)`,
+                                                      }
+                                                    : undefined
+                                            }
+                                        >
+                                            <button
+                                                aria-checked={entry.selected}
+                                                aria-keyshortcuts={
+                                                    pinsSortable
+                                                        ? "Alt+ArrowUp Alt+ArrowDown"
+                                                        : undefined
+                                                }
+                                                className="happy-composer-model-control__option happy-composer-model-control__quick-pick"
+                                                data-happy-desktop-ui="composer-model-control-pin"
+                                                data-menu-item="main"
+                                                onClick={() => pinPick(entry)}
+                                                onKeyDown={(event) => {
+                                                    if (!event.altKey || !pinsSortable) return;
+                                                    if (
+                                                        event.key !== "ArrowUp" &&
+                                                        event.key !== "ArrowDown"
+                                                    )
+                                                        return;
+                                                    event.preventDefault();
+                                                    event.stopPropagation();
+                                                    pinPlace(
+                                                        event.currentTarget,
+                                                        index,
+                                                        index + (event.key === "ArrowUp" ? -1 : 1),
+                                                    );
+                                                    // Moving its node takes the focus off a row.
+                                                    event.currentTarget.focus({
+                                                        preventScroll: true,
+                                                    });
+                                                }}
+                                                role="menuitemradio"
+                                                type="button"
+                                            >
+                                                <span className="happy-composer-model-control__name">
+                                                    {entry.model.label}
+                                                </span>
+                                                {entry.effort ? (
+                                                    <span className="happy-composer-model-control__quick-pick-effort">
+                                                        {entry.effort.shortLabel ??
+                                                            entry.effort.label}
+                                                    </span>
                                                 ) : null}
-                                                <div
-                                                    aria-label={service.label}
-                                                    className="happy-composer-model-control__service"
-                                                    data-happy-desktop-ui="composer-model-control-service"
-                                                    data-selected-service={
-                                                        service.id === selection?.service
-                                                            ? ""
-                                                            : undefined
-                                                    }
-                                                    role="group"
-                                                >
-                                                    <div
-                                                        className="happy-composer-model-control__service-header"
-                                                        data-service-header={service.id}
-                                                        onWheel={(event) => {
-                                                            if (props.accountsReadOnly) return;
-                                                            const direction = scrollStep(
-                                                                event,
-                                                                service.id,
+                                                {/* Always laid out, so every effort ends on the same edge. */}
+                                                <Check />
+                                            </button>
+                                            {pinsSortable ? (
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="happy-composer-model-control__pin-handle"
+                                                    data-happy-desktop-ui="composer-model-control-pin-handle"
+                                                    onLostPointerCapture={(event) => {
+                                                        if (drag)
+                                                            pinPlace(
+                                                                event.currentTarget,
+                                                                drag.from,
+                                                                drag.to,
                                                             );
-                                                            if (direction !== 0)
-                                                                accountStep(service, direction);
-                                                        }}
+                                                    }}
+                                                    onPointerCancel={(event) => {
+                                                        if (drag)
+                                                            pinPlace(
+                                                                event.currentTarget,
+                                                                drag.from,
+                                                                drag.from,
+                                                            );
+                                                    }}
+                                                    onPointerDown={(event) =>
+                                                        pinHold(event, entry.key, index)
+                                                    }
+                                                    onPointerMove={pinCarried}
+                                                    title={words.reorderPin}
+                                                >
+                                                    <Octicon name="grabber" size={14} />
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                    ))}
+                                </div>
+                                <div
+                                    className="happy-composer-model-control__separator"
+                                    role="separator"
+                                />
+                            </>
+                        ) : null}
+                        <Setting
+                            kind="model"
+                            label={words.model}
+                            onClick={() => panelToggle("model")}
+                            open={panel === "model"}
+                            value={modelLabel}
+                        />
+                        {selectedRow && effortLabel ? (
+                            <Setting
+                                kind="effort"
+                                label={words.effort}
+                                onClick={() => panelToggle("effort")}
+                                onKeyDown={(event) => {
+                                    const direction = arrowStep(event);
+                                    if (direction !== 0) effortStep(selectedRow, direction);
+                                }}
+                                onWheel={(event) => {
+                                    const direction = scrollStep(event, "effort");
+                                    if (direction !== 0) effortStep(selectedRow, direction);
+                                }}
+                                open={panel === "effort"}
+                                value={effortLabel}
+                            />
+                        ) : null}
+                        {panel === "model" ? (
+                            <div
+                                aria-label={words.selectModel}
+                                className="happy-composer-model-control__list-panel happy-composer-model-control__models"
+                                data-happy-desktop-ui="composer-model-control-models"
+                                onPointerDown={(event) => {
+                                    // Pressing anywhere outside a panel and what it hangs from closes it.
+                                    if (
+                                        (accounts !== null || pinning !== null) &&
+                                        event.target instanceof Element &&
+                                        !event.target.closest("[data-popup], [data-popup-anchor]")
+                                    )
+                                        popupsClose();
+                                }}
+                                ref={placeList}
+                                role="dialog"
+                            >
+                                <ScrollArea
+                                    className="happy-composer-model-control__list"
+                                    data-happy-desktop-ui="composer-model-control-list"
+                                    data-scrollbar-always=""
+                                    viewportClassName="happy-composer-model-control__list-viewport"
+                                    viewportProps={{ onScroll: popupsClose }}
+                                >
+                                    <div className="happy-composer-model-control__list-content">
+                                        {sections.map(({ service, rows }, index) => {
+                                            const accountsOpen = accounts === service.id;
+                                            const pool = poolOf(service);
+                                            const showAccountName = service.omitSoleAccountName
+                                                ? service.accounts.length > 1
+                                                : !pool;
+                                            return (
+                                                <Fragment key={service.id}>
+                                                    {index > 0 ? (
+                                                        <div
+                                                            className="happy-composer-model-control__separator"
+                                                            role="separator"
+                                                        />
+                                                    ) : null}
+                                                    <div
+                                                        aria-label={service.label}
+                                                        className="happy-composer-model-control__service"
+                                                        data-happy-desktop-ui="composer-model-control-service"
+                                                        data-selected-service={
+                                                            service.id === selection?.service
+                                                                ? ""
+                                                                : undefined
+                                                        }
+                                                        role="group"
                                                     >
-                                                        <button
-                                                            aria-expanded={accountsOpen}
-                                                            aria-haspopup="menu"
-                                                            aria-label={headerLabel(service)}
-                                                            className="happy-composer-model-control__text-button happy-composer-model-control__account-label"
-                                                            data-focus-visible={
-                                                                preview?.accountFocus === service.id
-                                                                    ? ""
-                                                                    : undefined
-                                                            }
-                                                            data-happy-desktop-ui="composer-model-control-account-label"
-                                                            data-hover={
-                                                                preview?.accountButtonHover ===
-                                                                service.id
-                                                                    ? ""
-                                                                    : undefined
-                                                            }
-                                                            data-menu-item="model"
-                                                            data-popup-anchor={
-                                                                accountsOpen ? "" : undefined
-                                                            }
-                                                            disabled={props.accountsReadOnly}
-                                                            onClick={() => {
-                                                                setAccountHover(null);
-                                                                setAccounts(
-                                                                    accountsOpen
-                                                                        ? null
-                                                                        : service.id,
+                                                        <div
+                                                            className="happy-composer-model-control__service-header"
+                                                            data-service-header={service.id}
+                                                            onWheel={(event) => {
+                                                                if (props.accountsReadOnly) return;
+                                                                const direction = scrollStep(
+                                                                    event,
+                                                                    service.id,
                                                                 );
-                                                            }}
-                                                            onKeyDown={(event) => {
-                                                                const direction = arrowStep(event);
                                                                 if (direction !== 0)
                                                                     accountStep(service, direction);
                                                             }}
-                                                            type="button"
                                                         >
-                                                            <span className="happy-composer-model-control__service-name">
-                                                                {service.label}
-                                                            </span>
-                                                            {/* A Cloud provider names the account a chat starts on; a pool, only when there is a choice of pools. */}
-                                                            {routedOf(service) ? (
-                                                                <span className="happy-composer-model-control__account-name">
-                                                                    {pinnedOf(service)?.label ??
-                                                                        words.anyAccount}
+                                                            <button
+                                                                aria-expanded={accountsOpen}
+                                                                aria-haspopup="menu"
+                                                                aria-label={headerLabel(service)}
+                                                                className="happy-composer-model-control__text-button happy-composer-model-control__account-label"
+                                                                data-focus-visible={
+                                                                    preview?.accountFocus ===
+                                                                    service.id
+                                                                        ? ""
+                                                                        : undefined
+                                                                }
+                                                                data-happy-desktop-ui="composer-model-control-account-label"
+                                                                data-hover={
+                                                                    preview?.accountButtonHover ===
+                                                                    service.id
+                                                                        ? ""
+                                                                        : undefined
+                                                                }
+                                                                data-menu-item="model"
+                                                                data-popup-anchor={
+                                                                    accountsOpen ? "" : undefined
+                                                                }
+                                                                disabled={props.accountsReadOnly}
+                                                                onClick={() => {
+                                                                    setAccountHover(null);
+                                                                    setPinning(null);
+                                                                    setAccounts(
+                                                                        accountsOpen
+                                                                            ? null
+                                                                            : service.id,
+                                                                    );
+                                                                }}
+                                                                onKeyDown={(event) => {
+                                                                    const direction =
+                                                                        arrowStep(event);
+                                                                    if (direction !== 0)
+                                                                        accountStep(
+                                                                            service,
+                                                                            direction,
+                                                                        );
+                                                                }}
+                                                                type="button"
+                                                            >
+                                                                <span className="happy-composer-model-control__service-name">
+                                                                    {service.label}
                                                                 </span>
-                                                            ) : showAccountName ? (
-                                                                <span className="happy-composer-model-control__account-name">
-                                                                    {accountSummary(service)}
-                                                                </span>
-                                                            ) : null}
-                                                            {/* A pool's own row carries its average; the header warns only once a window runs low. */}
-                                                            <HeaderUsage
-                                                                usage={liveUsage?.accounts.get(
-                                                                    accountOf(service),
+                                                                {/* A Cloud provider names the account a chat starts on; a pool, only when there is a choice of pools. */}
+                                                                {routedOf(service) ? (
+                                                                    <span className="happy-composer-model-control__account-name">
+                                                                        {pinnedOf(service)?.label ??
+                                                                            words.anyAccount}
+                                                                    </span>
+                                                                ) : showAccountName ? (
+                                                                    <span className="happy-composer-model-control__account-name">
+                                                                        {accountSummary(service)}
+                                                                    </span>
+                                                                ) : null}
+                                                                {/* A pool's own row carries its average; the header warns only once a window runs low. */}
+                                                                <HeaderUsage
+                                                                    usage={liveUsage?.accounts.get(
+                                                                        accountOf(service),
+                                                                    )}
+                                                                />
+                                                                {props.accountsReadOnly ? null : (
+                                                                    <span className="happy-composer-model-control__account-chevron">
+                                                                        <Icon
+                                                                            name="chevron-right"
+                                                                            size={12}
+                                                                        />
+                                                                    </span>
                                                                 )}
-                                                            />
-                                                            {props.accountsReadOnly ? null : (
-                                                                <span className="happy-composer-model-control__account-chevron">
-                                                                    <Icon
-                                                                        name="chevron-right"
-                                                                        size={12}
-                                                                    />
-                                                                </span>
-                                                            )}
-                                                        </button>
+                                                            </button>
+                                                        </div>
+                                                        {rows.map(renderRow)}
                                                     </div>
-                                                    {rows.map(renderRow)}
-                                                </div>
-                                            </Fragment>
-                                        );
-                                    })}
-                                </div>
-                            </ScrollArea>
-                            {props.onAccountsManage ? (
-                                <div className="happy-composer-model-control__footer">
-                                    <div
-                                        className="happy-composer-model-control__separator"
-                                        role="separator"
-                                    />
-                                    <button
-                                        className="happy-composer-model-control__footer-action"
-                                        data-happy-desktop-ui="composer-model-control-accounts-manage"
-                                        data-menu-item="model"
-                                        disabled={manage.pending}
-                                        onClick={() => {
-                                            const accountsManage = props.onAccountsManage;
-                                            if (!accountsManage) return;
-                                            setManage({ pending: true });
-                                            accountsManage().then(
-                                                () => {
-                                                    setManage({ pending: false });
-                                                    close();
-                                                },
-                                                (error: unknown) =>
-                                                    setManage({
-                                                        pending: false,
-                                                        error: failureMessage(
-                                                            error,
-                                                            words.openFailed({
-                                                                name:
-                                                                    props.chiefOfStaffName ??
-                                                                    words.chiefOfStaff,
-                                                            }),
-                                                        ),
-                                                    }),
+                                                </Fragment>
                                             );
-                                        }}
-                                        type="button"
-                                    >
-                                        <span className="happy-composer-model-control__name">
-                                            {words.manageAccounts}
-                                        </span>
-                                    </button>
-                                    {manage.error ? (
-                                        <span
-                                            className="happy-composer-model-control__footer-error"
-                                            role="alert"
+                                        })}
+                                    </div>
+                                </ScrollArea>
+                                {props.onAccountsManage ? (
+                                    <div className="happy-composer-model-control__footer">
+                                        <div
+                                            className="happy-composer-model-control__separator"
+                                            role="separator"
+                                        />
+                                        <button
+                                            className="happy-composer-model-control__footer-action"
+                                            data-happy-desktop-ui="composer-model-control-accounts-manage"
+                                            data-menu-item="model"
+                                            disabled={manage.pending}
+                                            onClick={() => {
+                                                const accountsManage = props.onAccountsManage;
+                                                if (!accountsManage) return;
+                                                setManage({ pending: true });
+                                                accountsManage().then(
+                                                    () => {
+                                                        setManage({ pending: false });
+                                                        close();
+                                                    },
+                                                    (error: unknown) =>
+                                                        setManage({
+                                                            pending: false,
+                                                            error: failureMessage(
+                                                                error,
+                                                                words.openFailed({
+                                                                    name:
+                                                                        props.chiefOfStaffName ??
+                                                                        words.chiefOfStaff,
+                                                                }),
+                                                            ),
+                                                        }),
+                                                );
+                                            }}
+                                            type="button"
                                         >
-                                            {manage.error}
-                                        </span>
-                                    ) : null}
-                                </div>
-                            ) : null}
-                            {accountsService ? renderAccounts(accountsService) : null}
-                        </div>
-                    ) : null}
-                    {panel === "effort" && selectedRow ? renderEfforts(selectedRow) : null}
-                </div>
+                                            <span className="happy-composer-model-control__name">
+                                                {words.manageAccounts}
+                                            </span>
+                                        </button>
+                                        {manage.error ? (
+                                            <span
+                                                className="happy-composer-model-control__footer-error"
+                                                role="alert"
+                                            >
+                                                {manage.error}
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                ) : null}
+                                {accountsService ? renderAccounts(accountsService) : null}
+                                {pinningRow ? renderPinning(pinningRow) : null}
+                            </div>
+                        ) : null}
+                        {panel === "effort" && selectedRow ? renderEfforts(selectedRow) : null}
+                    </div>
+                ) : null}
+            </div>
+            {pinMenu && pinMenuShown ? (
+                <ContextMenu
+                    data-testid="composer-model-control-pin-menu"
+                    items={pinMenuShown.items}
+                    onClose={pinMenuClose}
+                    onSelect={pinMenuShown.onSelect}
+                    x={pinMenu.x}
+                    y={pinMenu.y}
+                />
             ) : null}
-        </div>
+        </>
     );
 }

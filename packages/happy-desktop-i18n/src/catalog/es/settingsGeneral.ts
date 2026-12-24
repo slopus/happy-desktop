@@ -63,15 +63,19 @@ export default translation<"es", typeof en>()({
         newSessionsDescription:
             "Se guarda en tu cuenta, así te acompaña en todos tus dispositivos.",
         newSessionsStartOn: "Las nuevas sesiones empiezan con",
-        startLastSession: "Última sesión",
+        startLastSession: "Última elección",
         startDefaultModel: "Modelo predeterminado",
-        startLastSessionDescription: "El modelo y el esfuerzo de la última sesión que iniciaste",
+        startLastSessionDescription: "El último modelo y esfuerzo que elegiste",
         startDefaultModelDescription: "El modelo y el esfuerzo elegidos abajo",
         readingCatalog: "Leyendo el catálogo de modelos…",
         defaultModel: "Modelo predeterminado",
-        defaultModelFollowsDescription:
-            "Sigue la última sesión que iniciaste, en la cuenta que elegiste por última vez",
+        defaultModelFollowsDescription: "Sigue el último modelo, esfuerzo y cuenta que elegiste",
         defaultModelDescription: "Se ejecuta en la cuenta que elegiste por última vez en un chat",
+        startPinnedDescription: "Tu primer modelo fijado tiene prioridad",
+        serverDefault: "Modelo predeterminado del servidor",
+        serverDefaultDescription:
+            "Con el que empiezan las conversaciones nuevas de quienes no han fijado un modelo",
+        serverDefaultFailed: "No se pudo guardar el modelo predeterminado.",
         defaultAccess: "Modo de acceso predeterminado",
         defaultAccessDescription: "Lo que una nueva sesión puede hacer sin preguntar",
     },

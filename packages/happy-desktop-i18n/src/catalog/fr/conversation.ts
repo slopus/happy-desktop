@@ -1207,6 +1207,10 @@ export default translation<"fr", typeof en>()({
         openFailed: "Impossible d’ouvrir {name}.",
         manageAccounts: "Gérer les comptes",
         effortExtra: "Extra",
+        pinModel: "Épingler {model}",
+        unpinModel: "Désépingler",
+        pinnedModels: "Modèles épinglés",
+        reorderPin: "Glisser pour réorganiser",
         retiredExplanation:
             "Le fournisseur d’IA que Happy Cloud proposait pour cette conversation n’est plus disponible. Choisissez un modèle d’un fournisseur connecté pour continuer.",
         disabledExplanation: "Le compte {name} est désactivé\u00a0: rien ne lui est envoyé.",

@@ -1185,6 +1185,10 @@ export default translation<"pt", typeof en>()({
         openFailed: "Não foi possível abrir {name}.",
         manageAccounts: "Gerenciar contas",
         effortExtra: "Extra",
+        pinModel: "Fixar {model}",
+        unpinModel: "Desafixar",
+        pinnedModels: "Modelos fixados",
+        reorderPin: "Arraste para reordenar",
         retiredExplanation:
             "O provedor de IA que o Happy Cloud forneceu para este chat não está mais disponível. Escolha um modelo de um provedor conectado para continuar.",
         disabledExplanation: "A conta {name} está desativada, então nada é enviado a ela.",

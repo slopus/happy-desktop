@@ -1091,6 +1091,10 @@ export default translation<"ja", typeof en>()({
         openFailed: "{name}を開けませんでした。",
         manageAccounts: "アカウントを管理",
         effortExtra: "エクストラ",
+        pinModel: "{model}をピン留め",
+        unpinModel: "ピン留めを解除",
+        pinnedModels: "ピン留めしたモデル",
+        reorderPin: "ドラッグして並べ替え",
         retiredExplanation:
             "このチャットに Happy Cloud が提供していた AI プロバイダは利用できなくなりました。続行するには、接続済みのプロバイダのモデルを選択してください。",
         disabledExplanation: "{name}アカウントはオフになっているため、何も送信されません。",

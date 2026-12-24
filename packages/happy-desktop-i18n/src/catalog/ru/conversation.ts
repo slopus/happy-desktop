@@ -1242,6 +1242,10 @@ export default translation<"ru", typeof en>()({
         openFailed: "Не удалось открыть «{name}».",
         manageAccounts: "Управление аккаунтами",
         effortExtra: "Максимум",
+        pinModel: "Закрепить {model}",
+        unpinModel: "Открепить",
+        pinnedModels: "Закреплённые модели",
+        reorderPin: "Перетащите, чтобы изменить порядок",
         retiredExplanation:
             "ИИ-провайдер, который Happy Cloud предоставлял для этого чата, больше недоступен. Чтобы продолжить, выберите модель подключённого провайдера.",
         disabledExplanation: "Аккаунт {name} отключён, поэтому ему ничего не отправляется.",

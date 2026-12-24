@@ -1243,6 +1243,10 @@ export default translation<"pl", typeof en>()({
         openFailed: "Nie udało się otworzyć „{name}”.",
         manageAccounts: "Zarządzaj kontami",
         effortExtra: "Bardzo wysoki",
+        pinModel: "Przypnij {model}",
+        unpinModel: "Odepnij",
+        pinnedModels: "Przypięte modele",
+        reorderPin: "Przeciągnij, aby zmienić kolejność",
         retiredExplanation:
             "Dostawca AI, którego Happy Cloud zapewniał dla tego czatu, nie jest już dostępny. Aby kontynuować, wybierz model od połączonego dostawcy.",
         disabledExplanation: "Konto {name} jest wyłączone, więc nic nie jest do niego wysyłane.",

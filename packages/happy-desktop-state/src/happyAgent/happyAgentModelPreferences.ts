@@ -6,6 +6,7 @@ import type {
     HappyAgentModelPreferencePersistence,
     HappyAgentNewSessionStart,
 } from "./happyAgentModelStore.js";
+import { happyAgentModelPinSame, type HappyAgentModelPin } from "./happyAgentModelPins.js";
 import { deepEqual, happyAgentThinkingLevelRead } from "./happyAgentSupport.js";
 import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
@@ -27,7 +28,16 @@ const DEFAULT_ACCESS = "happy-desktop.model.access";
 const PROVIDER = "happy-desktop.model.provider";
 const MEMORY = "happy-desktop.model.memory";
 const START = "happy-desktop.model.start";
-const KEYS = new Set([DEFAULT_MODEL, DEFAULT_EFFORT, DEFAULT_ACCESS, PROVIDER, MEMORY, START]);
+const PINS = "happy-desktop.model.pins";
+const KEYS = new Set([
+    DEFAULT_MODEL,
+    DEFAULT_EFFORT,
+    DEFAULT_ACCESS,
+    PROVIDER,
+    MEMORY,
+    START,
+    PINS,
+]);
 const EMPTY: HappyAgentModelPreferenceDocument = {
     defaultEffort: HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
     defaultPermissionMode: "auto",
@@ -74,6 +84,19 @@ function identityParse(value: unknown): HappyAgentModelPreferenceIdentity | unde
 function idParse(value: unknown): string | undefined {
     return typeof value === "string" && value ? value : undefined;
 }
+function pinsParse(value: unknown): readonly HappyAgentModelPin[] {
+    const pins: HappyAgentModelPin[] = [];
+    for (const raw of Array.isArray(value) ? value : []) {
+        const entry = object(raw);
+        const sectionId = idParse(entry?.["sectionId"]);
+        const modelId = idParse(entry?.["modelId"]);
+        if (!sectionId || !modelId) continue;
+        const effort = happyAgentThinkingLevelRead(entry?.["effort"]);
+        const pin = { sectionId, modelId, ...(effort ? { effort } : {}) };
+        if (!pins.some((known) => happyAgentModelPinSame(known, pin))) pins.push(pin);
+    }
+    return pins;
+}
 function documentParse(value: unknown): HappyAgentModelPreferenceDocument {
     const entry = object(value);
     if (!entry) return EMPTY;
@@ -86,6 +109,7 @@ function documentParse(value: unknown): HappyAgentModelPreferenceDocument {
         happyAgentThinkingLevelRead(entry["defaultEffort"]);
     const defaultPermissionMode = accessParse(entry["defaultPermissionMode"]);
     const newSessionStart = startParse(entry["newSessionStart"]);
+    const pins = pinsParse(entry["pins"]);
     const preferences: Record<string, Record<string, HappyAgentModelPreference>> = Object.create(
         null,
     );
@@ -109,6 +133,7 @@ function documentParse(value: unknown): HappyAgentModelPreferenceDocument {
         defaultEffort: defaultEffort ?? HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
         defaultPermissionMode: defaultPermissionMode ?? "auto",
         ...(newSessionStart === "default" ? { newSessionStart } : {}),
+        ...(pins.length > 0 ? { pins } : {}),
         preferences,
     };
 }
@@ -155,6 +180,7 @@ function encode(
         [PROVIDER, document.lastPickedProviderId ?? null],
         [MEMORY, memoryValue(document)],
         [START, document.newSessionStart === "default" ? "default" : null],
+        [PINS, document.pins?.length ? document.pins.map((pin) => ({ ...pin })) : null],
     ]);
 }
 function decode(values: ReadonlyMap<string, UserSettingValue>): HappyAgentModelPreferenceDocument {
@@ -177,6 +203,7 @@ function decode(values: ReadonlyMap<string, UserSettingValue>): HappyAgentModelP
         defaultPermissionMode: values.get(DEFAULT_ACCESS),
         lastPickedProviderId: values.get(PROVIDER),
         newSessionStart: values.get(START),
+        pins: values.get(PINS),
         preferences,
     });
 }

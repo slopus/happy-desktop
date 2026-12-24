@@ -138,6 +138,194 @@
     max-width: 264px;
 }
 
+/* The menu stands on its foot while its height glides to a new count of pins. */
+.happy-composer-model-control__menu[data-pinnable] {
+    justify-content: flex-end;
+}
+
+/* As many pins as the person likes: past ten rows, or in a short window, they scroll. */
+.happy-composer-model-control__pins {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 4px;
+    max-height: min(356px, calc(100vh - 280px));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* The native bar's lane is the menu's own inset, so the efforts stay above the values. */
+.happy-composer-model-control__pins[data-scrolls] {
+    margin-right: calc(-1 * var(--happy-panel-inset));
+}
+
+.happy-composer-model-control__pin {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+}
+
+/* The others step aside for the pin being held; it follows the pointer itself. */
+.happy-composer-model-control__pins[data-dragging]
+    > .happy-composer-model-control__pin:not([data-held]) {
+    transition: transform 160ms ease-out;
+}
+
+.happy-composer-model-control__pin[data-held] {
+    z-index: 1;
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.happy-composer-model-control__pins[data-dragging]
+    > .happy-composer-model-control__pin:not([data-held])
+    > .happy-composer-model-control__option:hover::before {
+    background: transparent;
+}
+
+.happy-composer-model-control__pin[data-held] > .happy-composer-model-control__option::before,
+.happy-composer-model-control__pin[data-hover] > .happy-composer-model-control__option::before,
+.happy-composer-model-control__pin:hover > .happy-composer-model-control__option::before {
+    background: var(--surface-pressed);
+}
+
+/* The handle takes the check's place while the pointer is over its pin, so
+ * nothing on the row moves to make room for it. */
+.happy-composer-model-control__pin-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    color: var(--text-secondary);
+    cursor: grab;
+    opacity: 0;
+    touch-action: none;
+}
+
+.happy-composer-model-control__pins:not([data-dragging])
+    > .happy-composer-model-control__pin:hover
+    > .happy-composer-model-control__pin-handle,
+.happy-composer-model-control__pin[data-hover] > .happy-composer-model-control__pin-handle,
+.happy-composer-model-control__pin[data-held] > .happy-composer-model-control__pin-handle {
+    opacity: 1;
+}
+
+.happy-composer-model-control__pin[data-held] > .happy-composer-model-control__pin-handle {
+    cursor: grabbing;
+}
+
+.happy-composer-model-control__pins:not([data-dragging])
+    > .happy-composer-model-control__pin[data-sortable]:hover
+    .happy-composer-model-control__check,
+.happy-composer-model-control__pin[data-sortable][data-hover] .happy-composer-model-control__check,
+.happy-composer-model-control__pin[data-held] .happy-composer-model-control__check {
+    visibility: hidden;
+}
+
+/* A model row and its pin, side by side in one line and one highlight. */
+.happy-composer-model-control__model {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+}
+
+.happy-composer-model-control__model:hover
+    > .happy-composer-model-control__row:not(:disabled)::before {
+    background: var(--surface-pressed);
+}
+
+/* A name as wide as the list gives way to the pin drawn over the row's end. A
+ * percentage counts for nothing in the list's own width, which pins never change. */
+.happy-composer-model-control__model:hover > .happy-composer-model-control__row[data-pinnable],
+.happy-composer-model-control__model:has(> [data-pinned])
+    > .happy-composer-model-control__row[data-pinnable] {
+    padding-right: 17%;
+}
+
+.happy-composer-model-control__pin-toggle {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    opacity: 0;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.happy-composer-model-control__model:hover > .happy-composer-model-control__pin-toggle,
+.happy-composer-model-control__model[data-active] > .happy-composer-model-control__pin-toggle,
+.happy-composer-model-control__pin-toggle[data-pinned],
+.happy-composer-model-control__pin-toggle:focus-visible {
+    opacity: 1;
+}
+
+.happy-composer-model-control__pin-toggle:hover,
+.happy-composer-model-control__pin-toggle[aria-expanded="true"] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-composer-model-control__pin-toggle:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--radio-active);
+}
+
+.happy-composer-model-control__pin-mark {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+}
+
+.happy-composer-model-control__pin-mark:not([data-pinned]) {
+    color: var(--text-secondary);
+}
+
+.happy-composer-model-control__pin-mark[data-pinned] {
+    color: var(--text);
+}
+
+/* The efforts of one model, each with its own pin at the row's end. */
+.happy-composer-model-control__pinning-title {
+    padding: 4px 10px 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-composer-model-control__pin-effort > .happy-composer-model-control__pin-mark {
+    opacity: 0;
+}
+
+.happy-composer-model-control__pin-effort:hover > .happy-composer-model-control__pin-mark,
+.happy-composer-model-control__pin-effort:focus-visible > .happy-composer-model-control__pin-mark {
+    opacity: 1;
+}
+
+.happy-composer-model-control__pin-effort[aria-checked="true"]
+    > .happy-composer-model-control__pin-mark {
+    opacity: 1;
+}
+
 /* Each row names its setting, its current choice, and opens a list beside the menu. */
 .happy-composer-model-control__setting {
     display: flex;
@@ -223,6 +411,17 @@
 .happy-composer-model-control__list-panel {
     z-index: 31;
     bottom: -1px;
+}
+
+/* A pill at the top of a page has its room below it. */
+.happy-composer-model-control[data-opens-below] .happy-composer-model-control__menu {
+    top: calc(100% + 8px);
+    bottom: auto;
+}
+
+.happy-composer-model-control[data-opens-below] .happy-composer-model-control__list-panel {
+    top: -1px;
+    bottom: auto;
 }
 
 /* The model list's inset lives on the content and

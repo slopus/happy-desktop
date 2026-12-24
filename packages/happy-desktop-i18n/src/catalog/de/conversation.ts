@@ -1113,6 +1113,10 @@ export default translation<"de", typeof en>()({
         openFailed: "{name} konnte nicht geöffnet werden.",
         manageAccounts: "Konten verwalten",
         effortExtra: "Extra",
+        pinModel: "{model} anheften",
+        unpinModel: "Lösen",
+        pinnedModels: "Angeheftete Modelle",
+        reorderPin: "Zum Sortieren ziehen",
         retiredExplanation:
             "Der KI-Anbieter, den Happy Cloud für diesen Chat bereitgestellt hat, ist nicht mehr verfügbar. Wähle ein Modell eines verbundenen Anbieters, um weiterzumachen.",
         disabledExplanation:

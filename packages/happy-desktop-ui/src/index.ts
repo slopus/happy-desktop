@@ -227,6 +227,10 @@ export {
     type ComposerAttachmentPreviewsProps,
 } from "./ComposerAttachmentPreviews";
 export {
+    HappyAgentServerDefaultModelSettings,
+    type HappyAgentServerDefaultModelSettingsProps,
+} from "./pages/settings/HappyAgentServerDefaultModelSettings";
+export {
     ComposerModelControl,
     type ComposerModelAccount,
     type ComposerModelAccountUsage,
@@ -235,6 +239,7 @@ export {
     type ComposerModelControlPreview,
     type ComposerModelControlProps,
     type ComposerModelEffort,
+    type ComposerModelPin,
     type ComposerModelSelection,
     type ComposerModelService,
     type ComposerModelServicePool,
@@ -248,6 +253,7 @@ export {
     type HappyAgentComposerModelCloudAccount,
     type HappyAgentComposerModelCloudFeed,
     type HappyAgentComposerModelCloudUsage,
+    type HappyAgentComposerModelPins,
     happyAgentComposerModelUsageProject,
     happyAgentComposerModelUsageWatch,
 } from "./happyAgentComposerModelControl";

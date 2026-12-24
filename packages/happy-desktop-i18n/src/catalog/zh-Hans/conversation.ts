@@ -1084,6 +1084,10 @@ export default translation<"zh-Hans", typeof en>()({
         openFailed: "无法打开 {name}。",
         manageAccounts: "管理账户",
         effortExtra: "超高",
+        pinModel: "置顶 {model}",
+        unpinModel: "取消置顶",
+        pinnedModels: "已置顶的模型",
+        reorderPin: "拖动以重新排序",
         retiredExplanation:
             "Happy Cloud 为此聊天提供的 AI 提供商已不可用。请从已连接的提供商中选择一个模型以继续。",
         disabledExplanation: "{name} 账户已关闭，因此不会向其发送任何内容。",

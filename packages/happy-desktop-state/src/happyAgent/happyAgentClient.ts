@@ -1392,6 +1392,8 @@ export function happyAgentWorkspaceClientCreate(
     const models = happyAgentModelStoreCreate({
         catalogRead: async () =>
             happyAgentModelCatalogProject((await deps.client.getConfig()).config),
+        serverDefaultSave: async (defaults) =>
+            happyAgentModelCatalogProject((await deps.client.patchConfig({ defaults })).config),
         catalogCurrent: () => {
             const config = deps.connection.config();
             return config === undefined ? undefined : happyAgentModelCatalogProject(config);
@@ -3067,6 +3069,7 @@ export function happyAgentWorkspaceClientCreate(
                         connectMutationSubscribe: deps.connectMutationSubscribe,
                         selectionUsed: (selection) => models.selectionUsed(selection),
                         providerPicked: (providerId) => models.providerPicked(providerId),
+                        selectionPicked: (selection) => models.selectionPicked(selection),
                         modelSelect: (current, input) => models.modelSelect(current, input),
                         effortRemembered: (providerId, modelId) =>
                             models.effortRemembered(providerId, modelId),

@@ -6,8 +6,15 @@ import {
     type HappyAgentCloudConnection,
 } from "./happyAgentCloudProviders.js";
 import { happyAgentMenusDerive } from "./happyAgentMenusStore.js";
+import {
+    happyAgentModelPinProvider,
+    happyAgentModelPinsEffortUpdate,
+    happyAgentModelPinsMove,
+    happyAgentModelPinsUpdate,
+    type HappyAgentModelPin,
+} from "./happyAgentModelPins.js";
 import { happyAgentModelCatalogProject } from "./happyAgentProject.js";
-import { deepEqual } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
 import {
     happyAgentSelectionModelUpdate,
     happyAgentSessionSelectionDefault,
@@ -45,8 +52,8 @@ export interface HappyAgentModelPreferenceIdentity {
 }
 
 /**
- * What a new session's model and effort come from: the last new session
- * started (`lastStarted`), or only what was chosen in Settings (`default`).
+ * What a new session's model and effort come from while nothing is pinned: the
+ * last ones picked or started on (`lastStarted`), or only what was chosen in Settings (`default`).
  * Either way a new session runs on the provider picked last.
  */
 export type HappyAgentNewSessionStart = "lastStarted" | "default";
@@ -64,7 +71,7 @@ export interface HappyAgentModelPreferenceDocument {
      * replaced alongside it. A model without that level starts on its own default.
      */
     readonly defaultEffort?: HappyAgentThinkingLevel;
-    /** Whether starting a new session replaces the default model and effort; absent is `lastStarted`. */
+    /** Whether picking a model or starting a session replaces the default; absent is `lastStarted`. */
     readonly newSessionStart?: HappyAgentNewSessionStart;
     /** Access mode configured for a new session, independent of its model. */
     readonly defaultPermissionMode?: HappyAgentPermissionMode;
@@ -79,8 +86,20 @@ export interface HappyAgentModelPreferenceDocument {
      * model; sessions that already exist keep their own.
      */
     readonly lastPickedProviderId?: string;
+    /**
+     * The models kept at the top of the picker, in the person's own order. A
+     * new session starts on the first one that can be served now.
+     */
+    readonly pins?: readonly HappyAgentModelPin[];
     readonly preferences: HappyAgentModelPreferences;
 }
+
+/** What a whole server starts a conversation on, as it is saved. */
+export interface HappyAgentModelServerDefault extends HappyAgentModelPreferenceIdentity {
+    readonly effort?: HappyAgentThinkingLevel;
+}
+
+const PINS_NONE: readonly HappyAgentModelPin[] = [];
 
 export interface HappyAgentModelPreferencePersistence {
     read(): HappyAgentModelPreferenceDocument | undefined;
@@ -96,10 +115,13 @@ export type HappyAgentModelStoreSnapshot =
           readonly type: "ready";
           readonly catalog: HappyAgentModelCatalog;
           /**
-           * What a new session starts on: the default model, served by the
-           * provider picked last when that provider offers it.
+           * What a new session starts on: the first pin that can be served,
+           * else the server's default on Happy Cloud, and elsewhere the
+           * default model on the provider picked last.
            */
           readonly defaultSelection: HappyAgentSelection;
+          /** Every pin in the person's order, those the catalog cannot serve now included. */
+          readonly pins: readonly HappyAgentModelPin[];
           readonly menus: HappyAgentMenusSnapshot;
       };
 
@@ -138,6 +160,23 @@ export interface HappyAgentModelStore {
      */
     providerPicked(providerId: string): void;
     /**
+     * A model or effort was picked by hand in any picker. While
+     * `newSessionStart` is `lastStarted` it becomes the default; on Happy
+     * Cloud the server's default stands and a pick changes nothing here.
+     */
+    selectionPicked(selection: HappyAgentSelection): void;
+    /** Pins a model at an effort, after the pins there are, or takes the pin out. */
+    pinUpdate(pin: HappyAgentModelPin, pinned: boolean): void;
+    /** Changes a pin's effort where it stands, joining it with that effort's pin if there is one. */
+    pinEffortUpdate(pin: HappyAgentModelPin, effort: HappyAgentThinkingLevel): void;
+    /** Moves a pin in front of another, or to the end without one. */
+    pinMove(pin: HappyAgentModelPin, before?: HappyAgentModelPin): void;
+    /**
+     * Sets what the whole server starts a conversation on for people with no
+     * pin of their own. Rejects with a displayable `UserError`.
+     */
+    serverDefaultUpdate(selection: HappyAgentModelServerDefault): Promise<void>;
+    /**
      * Records what a new session was just started on. Its provider becomes the
      * one new sessions start on and its model's effort and speed are remembered
      * as `selectionUsed` does. While `newSessionStart` is `lastStarted`, its
@@ -154,6 +193,10 @@ export interface HappyAgentModelStore {
 
 export interface HappyAgentModelStoreOptions {
     readonly catalogRead: () => Promise<HappyAgentModelCatalog>;
+    /** Saves the server's default and answers with the catalog it now has. */
+    readonly serverDefaultSave?: (
+        selection: HappyAgentModelServerDefault,
+    ) => Promise<HappyAgentModelCatalog>;
     /**
      * The catalog of the configuration the connection already holds, when it holds a current
      * one. The first `load()` adopts it instead of reading the configuration again: the
@@ -245,6 +288,7 @@ export function happyAgentModelStoreCreate(
         publish({
             ...snapshot,
             defaultSelection,
+            pins: document.pins ?? PINS_NONE,
             menus: happyAgentMenusDerive(snapshot.catalog, defaultSelection, effortRemembered),
         });
     };
@@ -294,6 +338,7 @@ export function happyAgentModelStoreCreate(
             type: "ready",
             catalog,
             defaultSelection,
+            pins: document.pins ?? PINS_NONE,
             menus: happyAgentMenusDerive(catalog, defaultSelection, effortRemembered),
         };
         publish(ready);
@@ -466,6 +511,45 @@ export function happyAgentModelStoreCreate(
             if (snapshot.type !== "ready" || document.lastPickedProviderId === providerId) return;
             documentWrite({ ...document, lastPickedProviderId: providerId });
         },
+        selectionPicked({ modelId, effort }) {
+            if (snapshot.type !== "ready" || cloud || document.newSessionStart === "default")
+                return;
+            const next = {
+                ...document,
+                defaultModelId: modelId,
+                ...(effort === undefined ? {} : { defaultEffort: effort }),
+            };
+            if (!deepEqual(document, next)) documentWrite(next);
+        },
+        pinUpdate(pin, pinned) {
+            if (snapshot.type !== "ready") return;
+            const pins = happyAgentModelPinsUpdate(snapshot.pins, pin, pinned);
+            if (pins !== snapshot.pins) documentWrite({ ...document, pins });
+        },
+        pinEffortUpdate(pin, effort) {
+            if (snapshot.type !== "ready") return;
+            const pins = happyAgentModelPinsEffortUpdate(snapshot.pins, pin, effort);
+            if (pins !== snapshot.pins) documentWrite({ ...document, pins });
+        },
+        pinMove(pin, before) {
+            if (snapshot.type !== "ready") return;
+            const pins = happyAgentModelPinsMove(snapshot.pins, pin, before);
+            if (pins !== snapshot.pins) documentWrite({ ...document, pins });
+        },
+        async serverDefaultUpdate(selection) {
+            const save = options.serverDefaultSave;
+            if (!save) throw new UserError(t().desktop.models.loadFailed);
+            try {
+                const catalog = await save(selection);
+                if (disposed) return;
+                catalogRetryCancel();
+                ++catalogGeneration;
+                catalogReadFailed = false;
+                catalogAdopt(catalog);
+            } catch (error) {
+                throw happyAgentUserError(error);
+            }
+        },
         selectionStarted(selection) {
             if (snapshot.type !== "ready") return;
             const follows = document.newSessionStart !== "default";
@@ -552,8 +636,10 @@ function preferencesUsed(
 }
 
 /**
- * What a new session starts on. The model is the default one — chosen in
- * Settings or, while new sessions follow the last one, started on last — or
+ * What a new session starts on: the first pin that can be served now, whatever
+ * the server. Without one, Happy Cloud starts on its own default. Elsewhere the
+ * model is the default one — chosen in Settings or, while new sessions follow
+ * the last one, picked or started on last — or
  * the catalog's own default until there is one; the provider is the one picked last whenever it serves that model.
  * A provider that does not is passed over for the catalog's default provider
  * and then the first usable one serving the same model, so a provider choice
@@ -564,8 +650,23 @@ function defaultSelectionResolve(
     document: HappyAgentModelPreferenceDocument,
     cloud: boolean,
 ): HappyAgentSelection {
-    // Happy Cloud picks the route for this member. Neither the last-used model
-    // nor the first picker row is a substitute for the server's answer.
+    for (const pin of document.pins ?? PINS_NONE) {
+        const provider = happyAgentModelPinProvider(catalog.providers, pin, [
+            document.lastPickedProviderId,
+            catalog.defaultProviderId,
+        ]);
+        const model = provider?.models.find((candidate) => candidate.id === pin.modelId);
+        if (provider && model)
+            return preferenceSelection(
+                provider.id,
+                model,
+                document.preferences,
+                permissionModeAllowed(catalog, document.defaultPermissionMode ?? "auto"),
+                pin.effort,
+            );
+    }
+    // With nothing pinned, Happy Cloud picks the route for this
+    // member. The first picker row is no substitute for the server's answer.
     if (cloud) {
         const permissionMode = permissionModeAllowed(
             catalog,

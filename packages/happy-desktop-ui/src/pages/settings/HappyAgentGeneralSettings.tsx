@@ -70,6 +70,8 @@ export type HappyAgentGeneralSettingsProps = {
     defaultModel?: ComposerModelControlProps;
     /** Whether a new session follows the last one started or stays on the default model. */
     newSessionStart: HappyAgentNewSessionStart;
+    /** The person has pinned a model, which new sessions start on before anything set here. */
+    modelPinned?: boolean;
     /** Absent when the server chooses the model for new sessions. */
     onNewSessionStartChange?: (start: HappyAgentNewSessionStart) => void;
     /**
@@ -588,9 +590,11 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                                 />
                             }
                             description={
-                                props.newSessionStart === "lastStarted"
-                                    ? words.startLastSessionDescription
-                                    : words.startDefaultModelDescription
+                                props.modelPinned
+                                    ? words.startPinnedDescription
+                                    : props.newSessionStart === "lastStarted"
+                                      ? words.startLastSessionDescription
+                                      : words.startDefaultModelDescription
                             }
                             label={words.newSessionsStartOn}
                         />

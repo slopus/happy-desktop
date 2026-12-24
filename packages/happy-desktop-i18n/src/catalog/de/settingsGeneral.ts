@@ -61,16 +61,20 @@ export default translation<"de", typeof en>()({
         newSessionsDescription:
             "In deinem Konto gespeichert, damit sie dir auf alle Geräte folgen.",
         newSessionsStartOn: "Neue Sitzungen starten mit",
-        startLastSession: "Letzte Sitzung",
+        startLastSession: "Zuletzt gewählt",
         startDefaultModel: "Standardmodell",
-        startLastSessionDescription:
-            "Modell und Aufwand der letzten Sitzung, die du gestartet hast",
+        startLastSessionDescription: "Modell und Aufwand, die du zuletzt gewählt hast",
         startDefaultModelDescription: "Das unten gewählte Modell und der Aufwand",
         readingCatalog: "Modellkatalog wird geladen…",
         defaultModel: "Standardmodell",
         defaultModelFollowsDescription:
-            "Folgt der letzten Sitzung, die du gestartet hast, auf dem zuletzt gewählten Konto",
+            "Folgt dem Modell, dem Aufwand und dem Konto, die du zuletzt gewählt hast",
         defaultModelDescription: "Läuft auf dem Konto, das du zuletzt in einem Chat gewählt hast",
+        startPinnedDescription: "Dein erstes angeheftetes Modell hat Vorrang",
+        serverDefault: "Standardmodell für den Server",
+        serverDefaultDescription:
+            "Womit neue Unterhaltungen bei allen beginnen, die kein Modell angeheftet haben",
+        serverDefaultFailed: "Das Standardmodell konnte nicht gespeichert werden.",
         defaultAccess: "Standard-Zugriffsmodus",
         defaultAccessDescription: "Was eine neue Sitzung ohne Nachfrage tun darf",
     },
