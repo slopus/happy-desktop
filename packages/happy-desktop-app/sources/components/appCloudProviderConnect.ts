@@ -301,6 +301,8 @@ export function appCloudDiscovered(
         readonly os: CloudOnboardingComputerOs;
         connect(): void;
     },
+    /** The card on screen looks by itself: a look not started yet is about to be. */
+    auto = false,
 ): {
     readonly rows: readonly CloudOnboardingProviderRow[];
     readonly discover?: CloudOnboardingDiscover;
@@ -361,6 +363,7 @@ export function appCloudDiscovered(
             };
         if (!snapshot.computerId || snapshot.status === "waiting")
             return { rows, discover: { kind: "searching", waiting: true } };
+        if (auto) return { rows, discover: { kind: "searching" } };
     }
     if (snapshot.status === "unavailable") return { rows };
     // Only what the rows show: a finding whose account they leave out keeps its own line.

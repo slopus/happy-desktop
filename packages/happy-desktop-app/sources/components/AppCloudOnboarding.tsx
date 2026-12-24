@@ -24,6 +24,7 @@ import {
     type CloudOnboardingComputerProgress,
     type CloudOnboardingComputerRow,
     CloudOnboardingScreen,
+    cloudOnboardingChatCardShown,
     HappyAgentPluginProviderDialog,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
@@ -195,6 +196,16 @@ function hostOs(): CloudOnboardingComputerOs {
     return "linux";
 }
 
+/**
+ * The computer this app runs on, where it connects it itself and agents can
+ * work on it. A Windows computer can be connected and runs no agents' work
+ * yet: nothing here speaks of one as a place they work.
+ */
+function thisComputerWorks(runner: boolean): "mac" | "linux" | undefined {
+    const os = hostOs();
+    return runner && os !== "windows" ? os : undefined;
+}
+
 function computerOs(os: string | null): CloudOnboardingComputerRow["os"] {
     return os === "macos" ? "mac" : os === "linux" || os === "windows" ? os : "other";
 }
@@ -328,6 +339,24 @@ function useAppCloudOnboardingStep(
             : undefined;
     const discovery = useStepStore(discoveryStore);
     if (!input || !flow || !gate) return undefined;
+    // The chat's AI card looks at this computer by itself, once it is
+    // connected: once, never over a sign-in under way, and never for a card
+    // that is done.
+    const looks =
+        input.chat &&
+        discoveryStore &&
+        discovery &&
+        thisComputerWorks(true) &&
+        thisComputer?.state.kind === "connected" &&
+        (gate.blocking || (gate.status !== "done" && gate.status !== "skipped")) &&
+        !providers?.add &&
+        !discovery.searched &&
+        !discovery.sending &&
+        !discovery.error &&
+        (discovery.scopes.team || discovery.scopes.personal) &&
+        (discovery.status === "unknown" || discovery.status === "none")
+            ? { store: discoveryStore, ready: discovery.status === "none" }
+            : undefined;
     const props = input;
     const { store, profile, profileSnapshot } = props;
     const pending = flow.pending === gate.id;
@@ -482,6 +511,7 @@ function useAppCloudOnboardingStep(
                               connect: thisComputerStore.thisComputerConnect,
                           }
                         : undefined,
+                    looks !== undefined,
                 );
                 const error =
                     gateError ??
@@ -566,7 +596,15 @@ function useAppCloudOnboardingStep(
                         command: computerCommand(local.command),
                         computers: gate.computers.map(computerRow),
                         ...(thisComputerStore
-                            ? { onLocal: () => store.computer.remoteUpdate(false) }
+                            ? {
+                                  onLocal: () => store.computer.remoteUpdate(false),
+                                  // The chat's card is about this computer under the command's
+                                  // dialog too, so its button uses it from there as well.
+                                  onUse: () => {
+                                      store.computer.remoteUpdate(false);
+                                      store.computer.thisComputerUse();
+                                  },
+                              }
                             : {}),
                     },
                     action: proceed,
@@ -772,6 +810,8 @@ function useAppCloudOnboardingStep(
         done,
         finishing,
         proceed,
+        /** This computer's look, to be started once the chat's card can be seen. */
+        look: looks?.ready ? looks.store : undefined,
     };
 }
 
@@ -839,6 +879,8 @@ export function AppCloudOnboarding(
 export function AppCloudOnboardingChatCard(props: {
     /** The chat's server, once it is connected behind the chat. */
     readonly setup?: AppHappyAgentSetup;
+    /** Whether this app connects the computer it runs on itself, until `setup` says. */
+    readonly runner?: boolean;
     /** The onboarding gate's ID, as the chat names it. */
     readonly gate: string;
     readonly kind: CloudOnboardingChatStepKind;
@@ -904,6 +946,26 @@ export function AppCloudOnboardingChatCard(props: {
         },
         [onboarding, props.gate],
     );
+    // The AI card looks at this computer once it can be seen, and only while it
+    // still can: a card that goes first takes the look with it.
+    const look = step?.look;
+    const looked = useCallback(
+        (node: HTMLElement | null) => {
+            if (!node || !look) return undefined;
+            const gone = new AbortController();
+            cloudOnboardingChatCardShown(node, gone.signal).then(look.searchOnce, () => undefined);
+            return () => gone.abort();
+        },
+        [look],
+    );
+    const thisComputer =
+        props.kind === "computer"
+            ? thisComputerWorks(
+                  onboarding
+                      ? onboarding.computer.thisComputer !== undefined
+                      : props.runner === true,
+              )
+            : undefined;
     // In the chat nothing asks for Continue: a step the server counts done (or
     // skipped) is left as soon as it is, so the setup behind the chat is on
     // the step the agent asks for next by the time its card is drawn.
@@ -938,6 +1000,7 @@ export function AppCloudOnboardingChatCard(props: {
                 id={props.gate}
                 kind={props.kind}
                 {...(props.focus ? { focus: props.focus } : {})}
+                {...(thisComputer ? { thisComputer } : {})}
                 {...(props.result ? { result: props.result } : {})}
                 {...(props.superseded ? { superseded: true } : {})}
                 {...(props.copy ? { copy: props.copy } : {})}
@@ -993,6 +1056,7 @@ export function AppCloudOnboardingChatCard(props: {
             {open && onboarding ? <span hidden ref={shown} /> : null}
             {open && onboarding ? <span hidden ref={follow} /> : null}
             {answers ? <span hidden ref={answered} /> : null}
+            {look ? <span hidden ref={looked} /> : null}
         </div>
     );
 }

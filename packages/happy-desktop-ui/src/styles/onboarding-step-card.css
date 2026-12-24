@@ -100,6 +100,16 @@
     text-overflow: ellipsis;
 }
 
+/* The why is the card's body: every line of it, under the title, beside the tile. */
+.happy-step-card__header[data-full] {
+    align-items: flex-start;
+    height: auto;
+}
+
+.happy-step-card__header[data-full] .happy-step-card__why {
+    white-space: normal;
+}
+
 /* ---- Rows -------------------------------------------------------------------- */
 
 .happy-step-card__rows {
@@ -214,6 +224,33 @@
     width: 20px;
 }
 
+/* Their box opens as the band does, by the same rows in the same time, so the
+   rows after it glide down with the band's foot. */
+.happy-step-card__nested {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    height: calc(var(--happy-step-card-nested) * 56px);
+    /* The sides stay open for a focus ring. */
+    clip-path: inset(0 -8px);
+    transition: height 280ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-step-card__nested {
+        transition-duration: 1ms;
+    }
+}
+
+.happy-step-card__nested-rows {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 /* Not in play: the same row in the same place, quieter. */
 .happy-step-card__row[data-quiet] .happy-step-card__row-mark {
     opacity: 0.56;
@@ -298,6 +335,11 @@
 /* Later's ink ends on the frame's inset; its hover pill reaches past it. */
 .happy-step-card__later.happy-button {
     margin-inline: auto -14px;
+}
+
+/* The way on in its place: a filled button, so its edge is what ends on the inset. */
+.happy-step-card__later.happy-button[data-variant="primary"] {
+    margin-inline-end: 0;
 }
 
 /*

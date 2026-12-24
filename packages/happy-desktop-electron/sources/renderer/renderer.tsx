@@ -2290,6 +2290,7 @@ function DesktopCloudConnect(props: {
         ? appCloudChatCards({
               ...cardProps,
               placeholderSeed: chatServerId ?? cardProps.chat.server.name,
+              runner: window.happyDesktop?.happyCloud?.supervisor !== undefined,
               onExternalOpen: props.externalOpen,
           })
         : undefined;

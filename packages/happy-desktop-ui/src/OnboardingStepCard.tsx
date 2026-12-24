@@ -47,8 +47,14 @@ export interface OnboardingStepCardProps {
     readonly title: string;
     /** Why the step matters, in one line. The same in every state. */
     readonly why: string;
-    /** The body band: `StepCardRows` or `StepCardBody`. */
-    readonly children: ReactNode;
+    /**
+     * The why is the card's whole body: it takes the lines it needs, and the
+     * card has no rows. It says the same in every state, so the card is still
+     * one height in all of them.
+     */
+    readonly whyFull?: boolean;
+    /** The body band: `StepCardRows` or `StepCardBody`; none where the why is the body. */
+    readonly children?: ReactNode;
     /** The action band: `StepCardActions` while the step is open, `StepCardSummary` once it is not. */
     readonly footer: ReactNode;
     /** The status band: one `StepCardStatus`. */
@@ -70,7 +76,11 @@ export function OnboardingStepCard(props: OnboardingStepCardProps) {
             data-step={props.step}
             ref={element}
         >
-            <header className="happy-step-card__header" data-happy-desktop-ui="step-card-header">
+            <header
+                className="happy-step-card__header"
+                data-full={props.whyFull ? "" : undefined}
+                data-happy-desktop-ui="step-card-header"
+            >
                 <span
                     aria-hidden
                     className="happy-step-card__tile"
@@ -113,6 +123,25 @@ export function StepCardRows(props: {
         >
             {props.children}
         </ul>
+    );
+}
+
+/**
+ * Rows that belong to the row above them, such as the sign-ins it found, in
+ * one box that glides to their height, so the rows after it move down once,
+ * with the band, instead of jumping. It stands in the band while it is empty:
+ * the first row to come has a box to open.
+ */
+export function StepCardNestedRows(props: { readonly count: number; readonly children: ReactNode }) {
+    return (
+        <li
+            className="happy-step-card__nested"
+            data-happy-desktop-ui="step-card-nested-rows"
+            aria-hidden={props.count === 0 ? true : undefined}
+            style={{ "--happy-step-card-nested": props.count } as CSSProperties}
+        >
+            <ul className="happy-step-card__nested-rows">{props.children}</ul>
+        </li>
     );
 }
 
@@ -279,8 +308,12 @@ export interface StepCardAction {
 export function StepCardActions(props: {
     readonly primary?: StepCardAction;
     readonly secondary?: StepCardAction;
-    /** Leaving the step for later, or another way through it, said quietly. */
-    readonly later?: StepCardAction;
+    /**
+     * Leaving the step for later, or another way through it, said quietly.
+     * With `emphasis`, the step has what it needs and this is the way on, in
+     * the same place, such as Continue where Skip was.
+     */
+    readonly later?: StepCardAction & { readonly emphasis?: "primary" };
     /**
      * For a step that finishes somewhere else, such as on the phone, and so
      * has no primary: what it waits for, where the primary would be.
@@ -333,9 +366,10 @@ export function StepCardActions(props: {
                 <Button
                     className="happy-step-card__later"
                     disabled={later.disabled || !later.onSelect}
+                    loading={later.busy}
                     onClick={later.onSelect}
                     size="medium"
-                    variant="ghost"
+                    variant={later.emphasis === "primary" ? "primary" : "ghost"}
                 >
                     {later.label}
                 </Button>

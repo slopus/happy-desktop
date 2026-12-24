@@ -856,6 +856,10 @@ export default translation<"ru", typeof en>()({
     chatStep: {
         titleProfile: "Создайте профиль",
         titleComputer: "Подключите компьютер",
+        titleThisComputer: select("os", {
+            mac: "Подключите этот Mac",
+            linux: "Подключите этот компьютер",
+        }),
         titleMobileApp: "Установите Happy на телефон",
         titleNotifications: "Уведомления",
         titleInference: "Подключите ИИ",
@@ -866,6 +870,8 @@ export default translation<"ru", typeof en>()({
         titleUnknown: "Шаг настройки",
         whyProfile: "Чтобы команда знала, с кем работает.",
         whyComputer: "Агенты работают в ваших настоящих проектах и продолжают, пока вас нет.",
+        whyThisComputer:
+            "Здесь работают ваши агенты: открывают ваши проекты и запускают код. Ещё Happy сможет найти аккаунты ИИ, которыми вы уже пользуетесь. Доступ есть только у вас и ваших агентов.",
         whyMobileApp: "Подтверждайте, отвечайте и проверяйте откуда угодно.",
         whyNotifications: "Необязательно",
         whyInference:
@@ -942,6 +948,7 @@ export default translation<"ru", typeof en>()({
         findSignsOut: "{from} · импорт завершит там сеанс",
         lookingHere: "Поиск на этом компьютере…",
         addAnother: "Добавить ещё",
+        addMore: "Подключите ещё один или продолжите.",
         useSomethingElse: "Использовать другое",
         aiAccounts: "Аккаунты ИИ",
         githubDetail: "Репозитории, pull request и Actions.",

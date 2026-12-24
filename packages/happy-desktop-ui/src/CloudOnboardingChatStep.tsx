@@ -25,6 +25,7 @@ import {
     OnboardingStepCard,
     StepCardActions,
     StepCardBody,
+    StepCardNestedRows,
     StepCardRow,
     StepCardRows,
     StepCardStatus,
@@ -88,6 +89,13 @@ export interface CloudOnboardingChatStepProps {
     /** The computer the app runs on, for the computer card's frame where its step isn't live. */
     readonly hostOs?: CloudOnboardingComputerOs;
     /**
+     * This app connects the computer it runs on by itself, and agents can work
+     * there: the computer card is then about connecting this computer, in
+     * every state of it. Never a Windows computer, which runs no agents' work
+     * yet, so what the card says would not be true of it.
+     */
+    readonly thisComputer?: Exclude<CloudOnboardingComputerOs, "windows">;
+    /**
      * What the agent put first: on the code step the code host, on the AI
      * step the AI the person said they use. Its row leads; the code host's is
      * also the primary one.
@@ -112,6 +120,12 @@ export interface CloudOnboardingChatStepProps {
      * is moving on until that result makes it the finished card.
      */
     readonly complete?: boolean;
+    /**
+     * The step stands until the person says to go on, however much is done in
+     * it: once an AI account is connected, Skip becomes this Continue, and
+     * more can be connected. Absent, the step ends by itself with the first.
+     */
+    readonly proceed?: Omit<SetupPageAction, "label">;
     /** The step's own action, for the form a card opens over the chat, such as Add credit. */
     readonly action?: SetupPageAction;
     /**
@@ -229,7 +243,7 @@ function settledOf(props: CloudOnboardingChatStepProps): Settled | undefined {
 type Row = StepCardRowProps & {
     /** Its detail says what is going on right now, such as a look or a sign-in under way. */
     readonly passing?: true;
-    /** Names the row among its siblings, where it isn't one of the card's fixed rows. */
+    /** Names the row among its siblings, where they come and go. */
     readonly id?: string;
 };
 
@@ -295,6 +309,10 @@ function useRows(
     readonly remember?: (node: HTMLElement | null) => void;
 } {
     const memory = useContext(KeptRows);
+    // By name where rows have one, as others may come between them.
+    const openingOf = (row: Row, index: number): Row =>
+        (row.id === undefined ? opening[index] : opening.find((entry) => entry.id === row.id)) ??
+        row;
     if (!settled && live)
         return {
             rows: live,
@@ -307,7 +325,7 @@ function useRows(
     return {
         rows: had
             ? had.map((row, index) =>
-                  rowKept(row, opening[index] ?? row, settled?.state === "superseded"),
+                  rowKept(row, openingOf(row, index), settled?.state === "superseded"),
               )
             : opening,
         had: had !== undefined,
@@ -317,6 +335,11 @@ function useRows(
 /** The frame every step's card shares: its header by kind, then the bands it is given. */
 function Card(props: {
     readonly kind: Kind;
+    /** Its title and its why, where they are not its kind's own; the agent's come first. */
+    readonly title?: string;
+    readonly why?: string;
+    /** The why is its body, as many lines as it takes, and it has no rows. */
+    readonly whyFull?: boolean;
     readonly state: OnboardingStepCardState;
     readonly settled: Settled | undefined;
     /** Its rows are kept from when it was open: it waits for the chat, not for its server. */
@@ -324,7 +347,7 @@ function Card(props: {
     /** The step has what it needs and nothing is left to press: the chat goes on by itself. */
     readonly moving?: boolean;
     readonly remember?: (node: HTMLElement | null) => void;
-    readonly children: ReactNode;
+    readonly children?: ReactNode;
     /** The actions while the step is open. */
     readonly actions: ReactNode;
     /** The status line while the step is open. */
@@ -360,8 +383,13 @@ function Card(props: {
             state={moving ? "working" : settled ? settled.state : waiting ? "loading" : props.state}
             status={settled ? <StepCardStatus>{settled.note}</StepCardStatus> : props.status}
             step={props.kind}
-            title={copy?.title ?? titles()[props.kind]}
-            why={(BODIED.has(props.kind) ? undefined : copy?.body) ?? whys()[props.kind]}
+            title={copy?.title ?? props.title ?? titles()[props.kind]}
+            why={
+                (BODIED.has(props.kind) ? undefined : copy?.body) ??
+                props.why ??
+                whys()[props.kind]
+            }
+            {...(props.whyFull ? { whyFull: true } : {})}
         >
             {props.children}
         </OnboardingStepCard>
@@ -462,6 +490,12 @@ function machineRow(row: CloudOnboardingComputerRow): Row {
  * so the card never grows for it. Why pairing stopped is said in the status
  * line, with Try again; nothing opens over the chat by itself. Paired, the
  * card waits for the server's word and then says it, its row as it was.
+ *
+ * Where the app connects this computer itself and agents can work on it
+ * (`thisComputer`), the card is about that alone: what connecting is for, in
+ * full, in the row's place, with "Use this Mac" and how it goes under it. The
+ * command for another machine is still under "Advanced", and closing its
+ * dialog comes back to this computer.
  */
 function ComputerCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -471,8 +505,10 @@ function ComputerCard(props: {
     const { step, view, settled } = props;
     const form = useForm(step);
     const os = view?.hostOs ?? step.hostOs;
-    const app = view?.setup === "app";
-    const progress = (app ? view.progress : undefined) ?? { kind: "idle" as const };
+    const here = step.thisComputer;
+    // About this computer, the card says so under the command's dialog too.
+    const app = view !== undefined && (view.setup === "app" || here !== undefined);
+    const progress = view?.progress ?? { kind: "idle" as const };
     const working = progress.kind === "working";
     const paired = progress.kind === "connected";
     const newest = view && !app ? view.computers.at(-1) : undefined;
@@ -565,24 +601,37 @@ function ComputerCard(props: {
     ) : (
         <StepCardActions later={laterOf(step)} primary={commandShow} />
     );
-    const commandClose = () => form.onClose("closed");
+    const commandClose = () => {
+        if (!here || !view?.onLocal) return form.onClose("closed");
+        form.onClose("chosen");
+        view.onLocal();
+    };
     return (
         <>
             <Card
                 actions={actions}
                 had={had}
                 kind="computer"
+                {...(here
+                    ? {
+                          title: words.titleThisComputer({ os: here }),
+                          why: words.whyThisComputer,
+                          whyFull: true,
+                      }
+                    : {})}
                 moving={view !== undefined && moving}
                 {...(remember ? { remember } : {})}
                 settled={settled}
                 state={state}
                 status={status}
             >
-                <StepCardRows label={words.computer} reserve={1}>
-                    {rows.map((row) => rowDraw(row, "computer"))}
-                </StepCardRows>
+                {here ? null : (
+                    <StepCardRows label={words.computer} reserve={1}>
+                        {rows.map((row) => rowDraw(row, "computer"))}
+                    </StepCardRows>
+                )}
             </Card>
-            {view && !app && !settled && form.open ? (
+            {view && view.setup !== "app" && !settled && form.open ? (
                 <ModalOverlay onDismiss={commandClose} onEscape={commandClose}>
                     <Modal
                         onClose={commandClose}
@@ -653,15 +702,18 @@ function chatGptSigningIn(dialog: CloudOnboardingProviderDialogProps | undefined
 }
 
 /**
- * Connecting the AI: ChatGPT and Claude, one row each with its own sign-in,
- * then the look at this computer in a row of its own, in every state. The look
- * starts only from its row's Find, and never changes the rows over it: what it
- * found, for whichever provider, is listed under it, each with its own Import,
- * and the card grows by those rows. ChatGPT's sign-in waits in its row while
- * it runs in the browser. Every other provider's sign-in is under "Use
- * something else", in a dialog over the chat. With an account connected the
- * step has what it needs: the card waits for the server's word, then says it,
- * each row as it was.
+ * Connecting the AI: the look at this computer first, in a row of its own in
+ * every state, with what it found, for whichever provider, listed under it,
+ * each with its own Import; the card grows by those rows, and the rows after
+ * them glide down with it. Then ChatGPT and Claude, one row each with its own
+ * sign-in, whatever the look is doing. ChatGPT's sign-in waits in its row
+ * while it runs in the browser. Every other provider's sign-in is under "Use
+ * something else", in a dialog over the chat.
+ *
+ * With an account connected, a card with `proceed` stays as it is and Skip
+ * becomes Continue: more can be imported and connected until it is pressed.
+ * Without it the step has what it needs: the card waits for the server's
+ * word, then says it, each row as it was.
  */
 function AiCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -679,6 +731,8 @@ function AiCard(props: {
     );
     const connected = accounts.length > 0;
     const complete = stepComplete(step);
+    // One is connected and the step stands: more can be, until Continue.
+    const proceed = open && connected && !complete ? step.proceed : undefined;
     const discover = open ? view.discover : undefined;
     const looking = discover?.kind === "searching" && !discover.waiting;
     const dialog = open ? view.dialog : undefined;
@@ -694,12 +748,14 @@ function AiCard(props: {
             ? (["claude", "chatgpt"] as const)
             : (["chatgpt", "claude"] as const);
     const openingOf = (id: (typeof AI_ROWS)[number]): Row => ({
+        id,
         mark: <CloudOnboardingProviderMark provider={id} size={24} />,
         label: AI_NAMES[id],
         detail: offers[id],
         quiet: true,
     });
-    const rowOf = (id: (typeof AI_ROWS)[number]): Row => {
+    const rowOf = (id: (typeof AI_ROWS)[number]): Row => ({ id, ...rowSays(id) });
+    const rowSays = (id: (typeof AI_ROWS)[number]): Row => {
         const { mark, label } = openingOf(id);
         const row = viewRows.find((entry) => entry.id === id);
         if (!row) return { mark, label, detail: words.notOffered, quiet: true };
@@ -838,6 +894,7 @@ function AiCard(props: {
         }
     };
     const findOpening: Row = {
+        id: "find",
         mark: <Ionicon name="search-outline" size={20} />,
         label: t().onboarding.providerRows.discover,
         detail: words.findDetail,
@@ -847,8 +904,8 @@ function AiCard(props: {
     const findRow = (): Row => {
         const { quiet: _quiet, ...base } = findOpening;
         const action = (label: string, onSelect: () => void) =>
-            // Once an account is connected nothing is looked for here: the rest is in Settings.
-            connected || complete
+            // Once the step ends with an account nothing is looked for here: the rest is in Settings.
+            (connected && !proceed) || complete
                 ? { quiet: true }
                 : {
                       end: {
@@ -935,9 +992,10 @@ function AiCard(props: {
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view ? [...order.map(rowOf), findRow(), ...found.map(foundRow)] : undefined,
-        [...order.map(openingOf), findOpening],
+        view ? [findRow(), ...found.map(foundRow), ...order.map(rowOf)] : undefined,
+        [findOpening, ...order.map(openingOf)],
     );
+    const nested = rows.filter((row) => row.nested);
     const findFailed =
         (discover?.kind === "connect" && discover.error !== undefined) ||
         (discover?.kind === "ask" && discover.failed === true);
@@ -958,8 +1016,10 @@ function AiCard(props: {
         <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
     ) : importing ? (
         <StepCardStatus tone="working">{words.importing}</StepCardStatus>
-    ) : looking && !connected && !complete ? (
+    ) : looking && (proceed || !connected) && !complete ? (
         <StepCardStatus tone="working">{words.lookingHere}</StepCardStatus>
+    ) : proceed ? (
+        <StepCardStatus>{words.addMore}</StepCardStatus>
     ) : (
         <StepCardStatus>{standingNote(step)}</StepCardStatus>
     );
@@ -982,7 +1042,18 @@ function AiCard(props: {
             <Card
                 actions={
                     <StepCardActions
-                        later={laterOf(step, signingIn !== undefined)}
+                        later={
+                            proceed
+                                ? {
+                                      label: t().common.action.continue,
+                                      emphasis: "primary",
+                                      busy: proceed.busy === true,
+                                      disabled:
+                                          proceed.disabled === true || signingIn !== undefined,
+                                      onSelect: proceed.onSelect,
+                                  }
+                                : laterOf(step, signingIn !== undefined)
+                        }
                         secondary={
                             signingIn
                                 ? { label: t().common.action.cancel, onSelect: signingIn.onClose }
@@ -1006,7 +1077,13 @@ function AiCard(props: {
                     label={words.aiAccounts}
                     reserve={Math.max(AI_ROWS.length + 1, rows.length)}
                 >
-                    {rows.map((row, index) => rowDraw(row, order[index] ?? "find"))}
+                    {rows.filter((row) => row.id === "find").map((row) => rowDraw(row))}
+                    <StepCardNestedRows count={nested.length}>
+                        {nested.map((row) => rowDraw(row))}
+                    </StepCardNestedRows>
+                    {rows
+                        .filter((row) => row.id !== "find" && !row.nested)
+                        .map((row) => rowDraw(row))}
                 </StepCardRows>
             </Card>
             {form.open && open && !signingIn && !complete ? (

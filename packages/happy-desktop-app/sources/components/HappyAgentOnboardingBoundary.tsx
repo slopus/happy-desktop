@@ -368,6 +368,8 @@ type ChatProps = {
 export function appCloudChatCards(
     props: ChatProps & {
         placeholderSeed: string;
+        /** Whether this app connects the computer it runs on itself, until `setup` says. */
+        runner?: boolean;
         onExternalOpen: ((url: string) => void) | undefined;
     },
 ): AppCloudOnboardingChatStepLive {
@@ -388,6 +390,7 @@ export function appCloudChatCards(
                   : { result: { outcome: card.state, label: card.label } })}
             placeholderSeed={props.placeholderSeed}
             {...(setup ? { setup } : {})}
+            {...(props.runner ? { runner: true } : {})}
             // Skip answers the card in the chat, from the chat alone; a
             // step done on the phone is taken there by its handoff.
             {...(card.state === "live" && replyTo !== null

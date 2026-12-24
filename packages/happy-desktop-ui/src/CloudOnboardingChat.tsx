@@ -198,6 +198,37 @@ function typingAfter(node: HTMLElement | null): void {
     );
 }
 
+/**
+ * Settles once the card `node` stands in can be seen: it has faded in after
+ * the words it came with, and the window is on screen. Rejects where the card
+ * goes first (`signal`), so what waits for it never happens for a card that
+ * is gone.
+ */
+export async function cloudOnboardingChatCardShown(
+    node: HTMLElement,
+    signal: AbortSignal,
+): Promise<void> {
+    // The slot's fade is timed as the slot itself comes, after what is in it.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const slot = node.closest(".happy-cloud-chat__card-slot");
+    await Promise.allSettled((slot?.getAnimations() ?? []).map(({ finished }) => finished));
+    signal.throwIfAborted();
+    if (document.visibilityState !== "hidden") return;
+    await new Promise<void>((resolve, reject) => {
+        const seen = new AbortController();
+        document.addEventListener(
+            "visibilitychange",
+            () => {
+                if (document.visibilityState === "hidden") return;
+                seen.abort();
+                resolve();
+            },
+            { signal: AbortSignal.any([signal, seen.signal]) },
+        );
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    });
+}
+
 interface HastNode {
     type: string;
     value?: string;

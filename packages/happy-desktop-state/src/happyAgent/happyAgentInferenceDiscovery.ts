@@ -126,6 +126,8 @@ export interface HappyAgentInferenceDiscoverySnapshot {
     readonly manual: boolean;
     /** A search or import that was asked for and the server has not answered yet. */
     readonly sending: "search" | "import" | null;
+    /** This app asked for a look at this computer, by itself or on a press, since it joined. */
+    readonly searched: boolean;
     /** The findings `itemImport` or `itemsImport` is importing, each until the server settles it. */
     readonly importing: readonly string[];
     /** Why the run, or the last request about it, failed. */
@@ -145,6 +147,13 @@ export interface HappyAgentInferenceDiscoveryStore {
     subscribe(listener: () => void): () => void;
     /** Looks at this computer now. */
     searchStart(source?: "onboarding"): void;
+    /**
+     * The onboarding chat's AI card is on screen: looks at this computer by
+     * itself, once. Only where it is connected now and the server says nobody
+     * looked at it yet; never after a look this app already asked for, however
+     * that one went, and never kept for when it connects.
+     */
+    searchOnce(): void;
     itemSelectedUpdate(itemId: string, value: boolean): void;
     itemScopeUpdate(itemId: string, value: HappyAgentInferenceDiscoveryScope): void;
     /** Imports what is chosen, each for whom it is chosen. */
@@ -441,6 +450,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         missing: [],
         manual: false,
         sending: null,
+        searched: false,
         importing: [],
     });
     let snapshot = empty();
@@ -455,6 +465,8 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     /** Items whose choice the reader changed, so a read never overrides it. */
     let touched = new Set<string>();
     let searchWanted: "onboarding" | "standard" | undefined;
+    /** The computer a look was last asked for: its runner restarting is not a new one. */
+    let searchedComputer: string | undefined;
 
     const followStart = (): void => {
         const sync = deps.sync;
@@ -647,7 +659,8 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     const search = (source: SearchSource = "standard"): void => {
         searchWanted = undefined;
         touched = new Set();
-        set({ manual: false });
+        searchedComputer = computerId;
+        set({ manual: false, searched: true });
         post("search", {}, source);
     };
 
@@ -673,6 +686,17 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             if (disposed || busy()) return;
             if (computerId === undefined) searchWanted = source ?? "standard";
             else search(source);
+        },
+        searchOnce() {
+            if (
+                disposed ||
+                computerId === undefined ||
+                snapshot.status !== "none" ||
+                snapshot.searched ||
+                busy()
+            )
+                return;
+            search("onboarding");
         },
         itemSelectedUpdate(itemId, value) {
             const pick = snapshot.picks.get(itemId);
@@ -740,6 +764,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             snapshot = {
                 ...empty(),
                 ...(next === undefined ? {} : { computerId: next }),
+                searched: next !== undefined && next === searchedComputer,
                 manual: snapshot.manual,
             };
             for (const listener of listeners) listener();

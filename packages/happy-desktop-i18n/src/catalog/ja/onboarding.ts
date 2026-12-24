@@ -854,6 +854,10 @@ export default translation<"ja", typeof en>()({
     chatStep: {
         titleProfile: "プロフィールを作成",
         titleComputer: "コンピュータをペアリング",
+        titleThisComputer: select("os", {
+            mac: "この Mac を接続",
+            linux: "このコンピュータを接続",
+        }),
         titleMobileApp: "スマートフォンに Happy を入れる",
         titleNotifications: "通知",
         titleInference: "AI を接続",
@@ -865,6 +869,8 @@ export default translation<"ja", typeof en>()({
         whyProfile: "チームが誰と一緒に働いているかわかるように。",
         whyComputer:
             "エージェントは実際のプロジェクトで作業し、あなたが離れている間も作業を続けます。",
+        whyThisComputer:
+            "エージェントはここで作業し、プロジェクトを開いてコードを実行します。すでに使っている AI アカウントを Happy が見つけることもできます。使用できるのはあなたとあなたのエージェントだけです。",
         whyMobileApp: "どこからでも承認、回答、レビューができます。",
         whyNotifications: "任意",
         whyInference:
@@ -941,6 +947,7 @@ export default translation<"ja", typeof en>()({
         findSignsOut: "{from} · 読み込むとサインアウトされます",
         lookingHere: "このコンピュータを探しています…",
         addAnother: "別のものを追加",
+        addMore: "さらに接続するか、続けてください。",
         useSomethingElse: "ほかのものを使う",
         aiAccounts: "AI アカウント",
         githubDetail: "リポジトリ、プルリクエスト、Actions。",

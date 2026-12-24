@@ -810,6 +810,10 @@ export default translation<"zh-Hans", typeof en>()({
     chatStep: {
         titleProfile: "创建你的个人资料",
         titleComputer: "配对你的电脑",
+        titleThisComputer: select("os", {
+            mac: "连接这台 Mac",
+            linux: "连接这台电脑",
+        }),
         titleMobileApp: "在手机上获取 Happy",
         titleNotifications: "通知",
         titleInference: "连接你的 AI",
@@ -820,6 +824,8 @@ export default translation<"zh-Hans", typeof en>()({
         titleUnknown: "设置步骤",
         whyProfile: "让你的团队知道在和谁合作。",
         whyComputer: "智能体在你的真实项目中工作，你离开时也会继续。",
+        whyThisComputer:
+            "智能体会在这里工作：打开你的项目并运行代码。Happy 也能借此找到你已在使用的 AI 账户。只有你和你的智能体可以使用它。",
         whyMobileApp: "随时随地批准、回复和审阅。",
         whyNotifications: "可选",
         whyInference: "使用你已付费的套餐，Happy 不必成为又一项订阅。",
@@ -895,6 +901,7 @@ export default translation<"zh-Hans", typeof en>()({
         findSignsOut: "{from} · 导入后会在那里退出登录",
         lookingHere: "正在这台电脑上查找…",
         addAnother: "再添加一个",
+        addMore: "可以再连接一个，或继续。",
         useSomethingElse: "使用其他方式",
         aiAccounts: "AI 账户",
         githubDetail: "仓库、拉取请求和 Actions。",

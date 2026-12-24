@@ -859,6 +859,10 @@ export default translation<"es", typeof en>()({
     chatStep: {
         titleProfile: "Crea tu perfil",
         titleComputer: "Vincula tu ordenador",
+        titleThisComputer: select("os", {
+            mac: "Conecta este Mac",
+            linux: "Conecta este ordenador",
+        }),
         titleMobileApp: "Instala Happy en tu teléfono",
         titleNotifications: "Notificaciones",
         titleInference: "Conecta tu IA",
@@ -870,6 +874,8 @@ export default translation<"es", typeof en>()({
         whyProfile: "Para que tu equipo sepa con quién trabaja.",
         whyComputer:
             "Los agentes trabajan en tus proyectos reales y siguen trabajando cuando no estás.",
+        whyThisComputer:
+            "Aquí es donde trabajan tus agentes: abren tus proyectos y ejecutan código. También permite que Happy encuentre las cuentas de IA que ya usas. Solo podéis usarlo tú y tus agentes.",
         whyMobileApp: "Aprueba, responde y revisa desde cualquier lugar.",
         whyNotifications: "Opcional",
         whyInference: "Usa un plan que ya pagas, para que Happy no sea otra suscripción más.",
@@ -946,6 +952,7 @@ export default translation<"es", typeof en>()({
         findSignsOut: "{from} · al importar se cierra su sesión",
         lookingHere: "Buscando en este ordenador…",
         addAnother: "Añadir otra",
+        addMore: "Conecta otra o continúa.",
         useSomethingElse: "Usar otra cosa",
         aiAccounts: "Cuentas de IA",
         githubDetail: "Repositorios, pull requests y Actions.",

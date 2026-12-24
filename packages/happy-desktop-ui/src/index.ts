@@ -953,6 +953,7 @@ export {
 } from "./CloudConnectScreen";
 export {
     CloudOnboardingChat,
+    cloudOnboardingChatCardShown,
     type CloudOnboardingChatInput,
     type CloudOnboardingChatMessage,
     type CloudOnboardingChatOption,

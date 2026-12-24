@@ -864,6 +864,10 @@ export default translation<"de", typeof en>()({
     chatStep: {
         titleProfile: "Erstelle dein Profil",
         titleComputer: "Kopple deinen Computer",
+        titleThisComputer: select("os", {
+            mac: "Diesen Mac verbinden",
+            linux: "Diesen Computer verbinden",
+        }),
         titleMobileApp: "Hol dir Happy auf dein Telefon",
         titleNotifications: "Mitteilungen",
         titleInference: "Verbinde deine KI",
@@ -875,6 +879,8 @@ export default translation<"de", typeof en>()({
         whyProfile: "Damit dein Team weiß, mit wem es arbeitet.",
         whyComputer:
             "Agenten arbeiten in deinen echten Projekten und machen weiter, während du weg bist.",
+        whyThisComputer:
+            "Hier arbeiten deine Agenten: Sie öffnen deine Projekte und führen Code aus. Außerdem kann Happy so die KI-Konten finden, die du schon nutzt. Nur du und deine Agenten können ihn nutzen.",
         whyMobileApp: "Genehmige, antworte und prüfe von überall.",
         whyNotifications: "Optional",
         whyInference: "Nutze ein Abo, für das du schon zahlst, damit Happy nicht noch ein Abo ist.",
@@ -952,6 +958,7 @@ export default translation<"de", typeof en>()({
         findSignsOut: "{from} · Import meldet dort ab",
         lookingHere: "Suche auf diesem Computer…",
         addAnother: "Weiteres hinzufügen",
+        addMore: "Verbinde ein weiteres Konto oder mach weiter.",
         useSomethingElse: "Etwas anderes nutzen",
         aiAccounts: "KI-Konten",
         githubDetail: "Repositorys, Pull-Requests und Actions.",

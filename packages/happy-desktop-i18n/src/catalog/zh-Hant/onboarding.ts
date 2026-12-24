@@ -811,6 +811,10 @@ export default translation<"zh-Hant", typeof en>()({
     chatStep: {
         titleProfile: "建立你的個人檔案",
         titleComputer: "配對你的電腦",
+        titleThisComputer: select("os", {
+            mac: "連接這台 Mac",
+            linux: "連接這台電腦",
+        }),
         titleMobileApp: "在手機上取得 Happy",
         titleNotifications: "通知",
         titleInference: "連接你的 AI",
@@ -821,6 +825,8 @@ export default translation<"zh-Hant", typeof en>()({
         titleUnknown: "設定步驟",
         whyProfile: "讓你的團隊知道在和誰合作。",
         whyComputer: "代理程式在你真正的專案中工作，你離開時也會繼續。",
+        whyThisComputer:
+            "代理程式會在這裡工作：開啟你的專案並執行程式碼。Happy 也能藉此找到你已在使用的 AI 帳號。只有你和你的代理程式可以使用它。",
         whyMobileApp: "隨時隨地核准、回覆和審閱。",
         whyNotifications: "可選",
         whyInference: "使用你已付費的方案，Happy 不必成為另一項訂閱。",
@@ -896,6 +902,7 @@ export default translation<"zh-Hant", typeof en>()({
         findSignsOut: "{from} · 匯入後會在那裡登出",
         lookingHere: "正在這台電腦上尋找…",
         addAnother: "再新增一個",
+        addMore: "可以再連接一個，或繼續。",
         useSomethingElse: "使用其他方式",
         aiAccounts: "AI 帳號",
         githubDetail: "存放庫、pull request 和 Actions。",

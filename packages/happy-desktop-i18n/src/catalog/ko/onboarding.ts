@@ -829,6 +829,10 @@ export default translation<"ko", typeof en>()({
     chatStep: {
         titleProfile: "프로필 만들기",
         titleComputer: "컴퓨터 페어링",
+        titleThisComputer: select("os", {
+            mac: "이 Mac 연결하기",
+            linux: "이 컴퓨터 연결하기",
+        }),
         titleMobileApp: "휴대폰에 Happy 설치하기",
         titleNotifications: "알림",
         titleInference: "AI 연결하기",
@@ -839,6 +843,8 @@ export default translation<"ko", typeof en>()({
         titleUnknown: "설정 단계",
         whyProfile: "팀이 누구와 함께 일하는지 알 수 있도록요.",
         whyComputer: "에이전트가 실제 프로젝트에서 일하고, 자리를 비운 동안에도 계속 작업해요.",
+        whyThisComputer:
+            "에이전트가 일하는 곳이에요. 여기서 프로젝트를 열고 코드를 실행해요. 이미 사용 중인 AI 계정도 Happy가 찾을 수 있어요. 나와 내 에이전트만 사용할 수 있어요.",
         whyMobileApp: "어디서든 승인하고, 답하고, 검토하세요.",
         whyNotifications: "선택 사항",
         whyInference:
@@ -915,6 +921,7 @@ export default translation<"ko", typeof en>()({
         findSignsOut: "{from} · 가져오면 그곳에서 로그아웃돼요",
         lookingHere: "이 컴퓨터에서 찾는 중…",
         addAnother: "하나 더 추가",
+        addMore: "하나 더 연결하거나 계속하세요.",
         useSomethingElse: "다른 방법 사용",
         aiAccounts: "AI 계정",
         githubDetail: "저장소, 풀 리퀘스트, Actions.",

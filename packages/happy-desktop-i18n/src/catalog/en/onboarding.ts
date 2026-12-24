@@ -822,6 +822,10 @@ export default source({
     chatStep: {
         titleProfile: "Create your profile",
         titleComputer: "Pair your computer",
+        titleThisComputer: select("os", {
+            mac: "Connect this Mac",
+            linux: "Connect this computer",
+        }),
         titleMobileApp: "Get Happy on your phone",
         titleNotifications: "Notifications",
         titleInference: "Connect your AI",
@@ -832,6 +836,8 @@ export default source({
         titleUnknown: "Setup step",
         whyProfile: "So your team knows who they are working with.",
         whyComputer: "Agents work in your real projects and keep going while you’re away.",
+        whyThisComputer:
+            "This is where your agents work: they open your projects and run code here. It also lets Happy find the AI accounts you already use. Only you and your agents can use it.",
         whyMobileApp: "Approve, answer and review from anywhere.",
         whyNotifications: "Optional",
         whyInference: "Use a plan you already pay for, so Happy isn’t another subscription.",
@@ -907,6 +913,7 @@ export default source({
         findSignsOut: "{from} · importing signs it out",
         lookingHere: "Looking on this computer…",
         addAnother: "Add another",
+        addMore: "Connect another, or continue.",
         useSomethingElse: "Use something else",
         aiAccounts: "AI accounts",
         githubDetail: "Repositories, pull requests and Actions.",
