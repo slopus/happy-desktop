@@ -1284,6 +1284,7 @@ export {
     type HappyAgentPluginSetupRefusal,
     type HappyAgentPluginSignInRequired,
 } from "./pages/plugins/HappyAgentPluginPage";
+export type { PluginPerson } from "./pages/plugins/PluginInstallationsTable";
 export {
     HappyAgentAutomatonPage,
     type HappyAgentAutomatonPageProps,

@@ -372,6 +372,11 @@ export default translation<"de", typeof en>()({
         notFound: "Plug-in nicht gefunden",
         noLongerOffered: "Dieser Server bietet dieses Plug-in nicht mehr an.",
         installedCount: plural({ one: "{count} installiert", other: "{count} installiert" }),
+        installationsPeople: "Personen",
+        columnName: "Name",
+        columnConnectedTo: "Verbunden mit",
+        columnStatus: "Status",
+        you: "Du",
         someMember: "Ein Teammitglied",
         memberPrivateNote:
             "Diese sind privat. Du siehst, wer sie installiert hat, nicht womit sie verbunden sind.",

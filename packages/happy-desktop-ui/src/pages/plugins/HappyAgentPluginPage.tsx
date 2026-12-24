@@ -37,6 +37,7 @@ import {
     pluginSharingNote,
     usePluginAct,
 } from "./pluginPresentation";
+import type { PluginPerson } from "./PluginInstallationsTable";
 import { PluginStoreDetail } from "./PluginStoreDetail";
 
 /** Why a setup was refused: the overall reason and, by field key, what is wrong with each. */
@@ -78,6 +79,8 @@ export function pluginPickableMethods(
 export interface HappyAgentPluginPageProps {
     pluginId: string;
     plugins: HappyAgentPluginsSnapshot;
+    /** The server's members, to name and picture who installed one of their own. */
+    people?: readonly PluginPerson[];
     /**
      * What the policies covering each installation decided, by installation
      * ID. An installation no policy covers is absent.

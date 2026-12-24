@@ -1193,30 +1193,160 @@
     text-align: end;
 }
 
-.happy-plugin-store-page__installations {
+/* ---- Installations ----------------------------------------------------- */
+
+/* Drawn as the inference accounts are: one card, a table per group. */
+.happy-plugin-installations {
+    /* The columns answer the card's own width. */
+    container-type: inline-size;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    padding: 4px 16px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
 }
 
-.happy-plugin-store-page__installation {
+.happy-plugin-installations__group {
+    --happy-plugin-installations-status: 132px;
+    --happy-plugin-installations-actions: 116px;
+    --happy-plugin-installations-gap: 16px;
+
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-block: 8px 4px;
+}
+
+.happy-plugin-installations__group + .happy-plugin-installations__group {
+    border-top: 1px solid var(--divider);
+}
+
+.happy-plugin-installations__title {
     display: flex;
     align-items: center;
-    gap: 12px;
-    min-height: 28px;
-    padding-block: 10px;
-    border-bottom: 1px solid var(--divider);
+    gap: 8px;
+    height: 28px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
 }
 
-.happy-plugin-store-page__installation-name {
-    flex: 1 1 auto;
+.happy-plugin-installations__head,
+.happy-plugin-installations__row {
+    box-sizing: border-box;
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- one table: the heads and every row take the same column template so the columns line up down the card. */
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1.2fr) minmax(0, 1fr) var(--happy-plugin-installations-status)
+        var(--happy-plugin-installations-actions);
+    align-items: center;
+    column-gap: var(--happy-plugin-installations-gap);
     min-width: 0;
-    overflow: hidden;
+    /* The hover reaches 6px past the text, clear of the card's rounded corners. */
+    margin-inline: -6px;
+    padding: 0 6px;
+}
+
+.happy-plugin-installations__head {
+    padding-block: 8px;
+    border-bottom: 1px solid var(--divider);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.happy-plugin-installations__row {
+    height: 48px;
+    border-radius: var(--happy-hover-radius);
     color: var(--text);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-installations__row:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-plugin-installations__name-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* A picture or a person's face: one width, so every name starts on one line. */
+.happy-plugin-installations__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+}
+
+.happy-plugin-installations__mark .happy-agent-plugin-mark {
+    width: 28px;
+    height: 28px;
+}
+
+.happy-plugin-installations__name-stack {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-plugin-installations__name,
+.happy-plugin-installations__sub,
+.happy-plugin-installations__connected {
+    overflow: hidden;
+    min-width: 0;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.happy-plugin-installations__name {
+    font-weight: 500;
+}
+
+.happy-plugin-installations__sub {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-plugin-installations__muted,
+.happy-plugin-installations__private {
+    color: var(--text-secondary);
+}
+
+.happy-plugin-installations__private {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.happy-plugin-installations__status {
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.happy-plugin-installations__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+@container (width < 600px) {
+    .happy-plugin-installations__group {
+        --happy-plugin-installations-status: 104px;
+        --happy-plugin-installations-gap: 10px;
+    }
 }
 
 /* ---- Configure dialog -------------------------------------------------- */

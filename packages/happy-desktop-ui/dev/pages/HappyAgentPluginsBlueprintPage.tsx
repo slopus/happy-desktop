@@ -519,7 +519,14 @@ const remoteMcpSeveral: HappyAgentPluginsSnapshot = {
     ],
     installations: [
         { ...remoteMcpInstallation, id: "mcp-2", label: "Analytics", status: "notConfigured" },
-        { ...remoteMcpPresented.installations[0]!, owner: "me" },
+        { ...remoteMcpPresented.installations[0]!, owner: "me", label: "Dashboards" },
+        {
+            ...remoteMcpInstallation,
+            id: "mcp-3",
+            owner: "me",
+            label: "Linear",
+            status: "notConfigured",
+        },
     ],
     memberInstallations: [
         { pluginId: "mcp", userId: "u-ana", name: "Ana Ruiz", status: "active" },
@@ -753,7 +760,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Installed more than once: each installation has its own row, by name, saying whose it is, with Configure and a menu to rename, turn off or remove that one. Someone who manages plugins also sees who else installed one of their own, never what it is connected to."
+                detail="Installed more than once: one table like the inference accounts, the team's installations first, then people's own with the reader leading. Each row says what it is connected to and its status, with Configure and a menu to rename, turn off or remove that one. Someone who manages plugins also sees who else installed one of their own, never what it is connected to."
                 label="Plugin page, several installations"
                 number="S11"
                 screen="s11-mcp-several-1100x900"
@@ -761,6 +768,11 @@ export function HappyAgentPluginsBlueprintPage() {
             >
                 <HappyAgentPluginPage
                     {...detailHandlers}
+                    people={[
+                        { userId: "u-kirill", name: "Kirill Dubovitskiy", self: true },
+                        { userId: "u-ana", name: "Ana Ruiz", self: false },
+                        { userId: "u-tom", name: "Tom Baker", self: false },
+                    ]}
                     pluginId="mcp"
                     plugins={remoteMcpSeveral}
                 />

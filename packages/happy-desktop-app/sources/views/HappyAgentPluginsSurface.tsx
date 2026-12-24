@@ -11,6 +11,7 @@ import {
     HappyAgentPluginPage,
     HappyAgentPluginsPage,
     type HappyAgentPolicyNotice,
+    type PluginPerson,
 } from "happy-desktop-ui";
 import { appPolicyNotice } from "./appPolicyNotice";
 
@@ -44,6 +45,8 @@ export function HappyAgentPluginsSurface(props: {
     onExternalLinkOpen(url: string): void;
     /** Drawn inside Settings, which supplies the header and the scrolling. */
     readonly embedded?: boolean;
+    /** The server's members, to name and picture who installed one of their own. */
+    readonly people?: readonly PluginPerson[];
     /** The server's policies, for the ones covering each installation. */
     readonly policies?: HappyAgentPoliciesSnapshot;
 }) {
@@ -106,6 +109,7 @@ export function HappyAgentPluginsSurface(props: {
             onLabelChange={store.installationLabelUpdate}
             onInstall={store.pluginInstall}
             onRemove={store.installationRemove}
+            {...(props.people ? { people: props.people } : {})}
             pluginId={pluginId}
             {...(props.installationId === undefined
                 ? {}

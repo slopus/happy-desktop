@@ -370,6 +370,11 @@ export default source({
         notFound: "Plugin not found",
         noLongerOffered: "This server no longer offers this plugin.",
         installedCount: plural({ one: "{count} installed", other: "{count} installed" }),
+        installationsPeople: "People",
+        columnName: "Name",
+        columnConnectedTo: "Connected to",
+        columnStatus: "Status",
+        you: "You",
         someMember: "A team member",
         memberPrivateNote:
             "These are private. You see who installed each one, not what it is connected to.",

@@ -2233,6 +2233,18 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         // Another address is another page, opened on its own setup.
                         key={`${pluginOpen ?? ""}/${props.pluginInstallationId ?? ""}`}
                         embedded
+                        people={members.members.flatMap((member) =>
+                            member.userId === null || member.name === null
+                                ? []
+                                : [
+                                      {
+                                          userId: member.userId,
+                                          name: member.name,
+                                          self: member.self,
+                                          ...(member.photo ? { imageUrl: member.photo.url } : {}),
+                                      },
+                                  ],
+                        )}
                         policies={policies}
                         onExternalLinkOpen={props.externalLinkOpen ?? openExternalLink}
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}

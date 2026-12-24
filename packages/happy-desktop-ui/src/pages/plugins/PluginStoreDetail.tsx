@@ -18,13 +18,11 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { InstallationRename, type HappyAgentPluginPageProps } from "./HappyAgentPluginPage";
 import { PluginConfigureDialog } from "./PluginConfigureDialog";
 import { usePluginInstall } from "./PluginInstallDialog";
+import { PluginInstallationsTable } from "./PluginInstallationsTable";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 import {
     featurePluginNote,
-    PluginInstallationOwnerTag,
-    PluginInstallationStatus,
     PluginMark,
-    PluginPrivateTag,
     PluginStorePill,
     pluginConfigurable,
     pluginInstallable,
@@ -295,14 +293,9 @@ export function PluginStoreDetail(props: {
                             count: (rows ? installations.length : 0) + others.length,
                         })}
                     </h2>
-                    <div className="happy-plugin-store-page__installations">
-                        {installations.map((entry) => (
-                            <div className="happy-plugin-store-page__installation" key={entry.id}>
-                                <span className="happy-plugin-store-page__installation-name">
-                                    {pluginInstallationTitle(entry)}
-                                </span>
-                                <PluginInstallationOwnerTag installation={entry} />
-                                <PluginInstallationStatus installation={entry} />
+                    <PluginInstallationsTable
+                        actions={(entry) => (
+                            <>
                                 {configurable(entry) ? (
                                     <Button
                                         onClick={() => setConfiguring(entry.id)}
@@ -314,6 +307,7 @@ export function PluginStoreDetail(props: {
                                 ) : null}
                                 {rowItems(entry).length > 0 ? (
                                     <MenuButton
+                                        align="end"
                                         icon="more"
                                         items={rowItems(entry)}
                                         label={words.moreFor({
@@ -324,27 +318,12 @@ export function PluginStoreDetail(props: {
                                         variant="ghost"
                                     />
                                 ) : null}
-                            </div>
-                        ))}
-                        {others.map((entry, index) => (
-                            <div
-                                className="happy-plugin-store-page__installation"
-                                data-happy-desktop-ui="plugin-member-installation"
-                                key={`${entry.userId}-${index}`}
-                            >
-                                <span className="happy-plugin-store-page__installation-name">
-                                    {entry.name ?? words.someMember}
-                                </span>
-                                <PluginPrivateTag label={words.private} />
-                                <PluginInstallationStatus
-                                    installation={{ status: entry.status, available: true }}
-                                />
-                            </div>
-                        ))}
-                    </div>
-                    {others.length > 0 ? (
-                        <p className="happy-plugin-store-page__note">{words.memberPrivateNote}</p>
-                    ) : null}
+                            </>
+                        )}
+                        installations={rows ? installations : []}
+                        others={others}
+                        people={page.people ?? []}
+                    />
                 </section>
             ) : null}
             <PluginFacts

@@ -363,6 +363,11 @@ export default translation<"ko", typeof en>()({
         notFound: "플러그인을 찾을 수 없어요",
         noLongerOffered: "이 서버에서 더 이상 이 플러그인을 제공하지 않아요.",
         installedCount: plural({ other: "{count}개 설치됨" }),
+        installationsPeople: "개인",
+        columnName: "이름",
+        columnConnectedTo: "연결된 서비스",
+        columnStatus: "상태",
+        you: "나",
         someMember: "팀 멤버",
         memberPrivateNote:
             "비공개 플러그인이에요. 누가 설치했는지는 보이지만 무엇에 연결됐는지는 보이지 않아요.",

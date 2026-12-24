@@ -403,6 +403,11 @@ export default translation<"ru", typeof en>()({
             many: "Установлено {count}",
             other: "Установлено {count}",
         }),
+        installationsPeople: "Люди",
+        columnName: "Имя",
+        columnConnectedTo: "Подключено к",
+        columnStatus: "Статус",
+        you: "Вы",
         someMember: "Участник команды",
         memberPrivateNote:
             "Это личные плагины. Вам видно, кто их установил, но не к чему они подключены.",

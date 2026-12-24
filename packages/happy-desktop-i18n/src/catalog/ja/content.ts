@@ -364,6 +364,11 @@ export default translation<"ja", typeof en>()({
         notFound: "プラグインが見つかりません",
         noLongerOffered: "このサーバーはこのプラグインの提供を終了しました。",
         installedCount: plural({ other: "{count} 件インストール済み" }),
+        installationsPeople: "メンバー個人",
+        columnName: "名前",
+        columnConnectedTo: "接続先",
+        columnStatus: "ステータス",
+        you: "自分",
         someMember: "チームメンバー",
         memberPrivateNote:
             "これらは非公開です。誰がインストールしたかは見えますが、接続先は見えません。",

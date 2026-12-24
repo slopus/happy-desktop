@@ -395,6 +395,11 @@ export default translation<"pt", typeof en>()({
             many: "{count} de instalados",
             other: "{count} instalados",
         }),
+        installationsPeople: "Pessoas",
+        columnName: "Nome",
+        columnConnectedTo: "Conectado a",
+        columnStatus: "Status",
+        you: "Você",
         someMember: "Um membro da equipe",
         memberPrivateNote:
             "Eles são privados. Você vê quem instalou cada um, não a que está conectado.",

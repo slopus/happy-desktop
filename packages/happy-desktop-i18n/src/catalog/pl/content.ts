@@ -404,6 +404,11 @@ export default translation<"pl", typeof en>()({
             many: "{count} zainstalowanych",
             other: "{count} zainstalowanej",
         }),
+        installationsPeople: "Osoby",
+        columnName: "Nazwa",
+        columnConnectedTo: "Połączono z",
+        columnStatus: "Stan",
+        you: "Ty",
         someMember: "Członek zespołu",
         memberPrivateNote:
             "Są prywatne. Widzisz, kto je zainstalował, ale nie z czym są połączone.",
