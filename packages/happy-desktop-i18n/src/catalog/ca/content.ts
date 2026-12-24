@@ -394,13 +394,13 @@ export default translation<"ca", typeof en>()({
             many: "{count} d'instal·lats",
             other: "{count} instal·lats",
         }),
-        installationsPeople: "Persones",
-        columnName: "Nom",
+        columnIntegration: "Integració",
         columnConnectedTo: "Connectat a",
         columnStatus: "Estat",
         you: "Tu",
         someMember: "Un membre de l'equip",
-        memberPrivateNote: "Són privats. Veus qui ha instal·lat cadascun, no a què està connectat.",
+        connectedByPerson: "Connectat per {name}",
+        addedByPerson: "Afegit per {name}",
         installAgain: "Instal·la'n un altre",
         installed: "Instal·lat",
         installJustForYou:
@@ -550,7 +550,7 @@ export default translation<"ca", typeof en>()({
         guide: "Guia",
         justForMe: "Només per a mi",
         justForMeSummary:
-            "Només els teus agents l'usen, amb el teu propi compte. Només tu el configures. Qui gestiona els plugins veu que el tens, no a què està connectat.",
+            "Només els teus agents l'usen, amb el teu propi compte. Només tu el configures. Qui gestiona els plugins veu a què està connectat, mai les teves credencials.",
         forTheTeam: "Per a l'equip",
         forTheTeamSummary:
             "L'usen els agents de tots els membres, que actuen amb el compte amb què iniciïs la sessió. Es configura una vegada, per a tothom.",

@@ -363,14 +363,13 @@ export default translation<"ko", typeof en>()({
         notFound: "플러그인을 찾을 수 없어요",
         noLongerOffered: "이 서버에서 더 이상 이 플러그인을 제공하지 않아요.",
         installedCount: plural({ other: "{count}개 설치됨" }),
-        installationsPeople: "개인",
-        columnName: "이름",
+        columnIntegration: "연동",
         columnConnectedTo: "연결된 서비스",
         columnStatus: "상태",
         you: "나",
         someMember: "팀 멤버",
-        memberPrivateNote:
-            "비공개 플러그인이에요. 누가 설치했는지는 보이지만 무엇에 연결됐는지는 보이지 않아요.",
+        connectedByPerson: "연결한 사람: {name}",
+        addedByPerson: "추가한 사람: {name}",
         installAgain: "하나 더 설치",
         installed: "설치됨",
         installJustForYou:
@@ -505,7 +504,7 @@ export default translation<"ko", typeof en>()({
         guide: "가이드",
         justForMe: "나만 사용",
         justForMeSummary:
-            "내 계정으로 내 에이전트만 사용해요. 나만 설정할 수 있어요. 플러그인 관리자는 내가 설치한 사실만 볼 수 있고, 무엇에 연결됐는지는 볼 수 없어요.",
+            "내 계정으로 내 에이전트만 사용해요. 나만 설정할 수 있어요. 플러그인 관리자는 무엇에 연결됐는지 볼 수 있지만, 내 로그인 정보는 볼 수 없어요.",
         forTheTeam: "팀용",
         forTheTeamSummary:
             "모든 멤버의 에이전트가 내가 로그인한 계정으로 사용해요. 모두를 위해 한 번만 설정하면 돼요.",

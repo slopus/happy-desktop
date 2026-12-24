@@ -295,6 +295,10 @@ export interface HappyAgentPluginInstallation {
     readonly image: HappyAgentPluginImage | null;
     /** What its service says it is; null when it says nothing. */
     readonly presentation: HappyAgentPluginInstallationPresentation | null;
+    /** The accounts and servers it is connected to, such as `mcp.example.com`. */
+    readonly connectedTo?: readonly string[];
+    /** Who connected it, or installed it while it has no connection; absent for nobody known. */
+    readonly connectedBy?: { readonly userId: string; readonly name: string };
     /** False for a plugin this server no longer offers; it cannot be changed or removed then. */
     readonly available: boolean;
     /**
@@ -320,8 +324,9 @@ export interface HappyAgentPluginInstallation {
 }
 
 /**
- * That another member installed a plugin as their own: whose it is and whether
- * it is set up. What it is connected to stays theirs.
+ * What another member installed of their own, for a reader who manages
+ * plugins: whose it is and what it is connected to. It has no ID here, as the
+ * reader can neither open nor change it, and its secret is never told.
  */
 export interface HappyAgentPluginMemberInstallation {
     readonly pluginId: string;
@@ -329,6 +334,10 @@ export interface HappyAgentPluginMemberInstallation {
     /** Null for someone whose profile is gone. */
     readonly name: string | null;
     readonly status: HappyAgentPluginInstallationStatus;
+    readonly enabled: boolean;
+    readonly label: string | null;
+    readonly presentation: HappyAgentPluginInstallationPresentation | null;
+    readonly connectedTo: readonly string[];
 }
 
 export interface HappyAgentPluginsSnapshot {
@@ -341,7 +350,7 @@ export interface HappyAgentPluginsSnapshot {
     /** Every installation on the team; a reader who may not manage them sees them too. */
     readonly installations: readonly HappyAgentPluginInstallation[];
     /**
-     * Who else installed one of their own, by plugin and name. Absent for a
+     * What others installed of their own, by plugin and name. Absent for a
      * reader who does not manage plugins, or a server that doesn't say.
      */
     readonly memberInstallations?: readonly HappyAgentPluginMemberInstallation[];
@@ -835,6 +844,16 @@ export function happyAgentPluginsStoreCreate(deps: {
         };
     };
 
+    const textsRead = (value: unknown): readonly string[] =>
+        Array.isArray(value) ? value.flatMap((entry) => textOrNull(entry) ?? []) : [];
+
+    const connectedByRead = (value: unknown): Pick<HappyAgentPluginInstallation, "connectedBy"> => {
+        const entry = recordOf(value);
+        const userId = textOrNull(entry?.userId);
+        const name = textOrNull(entry?.name);
+        return userId === null || name === null ? {} : { connectedBy: { userId, name } };
+    };
+
     const installationRead = (value: unknown): HappyAgentPluginInstallation | undefined => {
         const entry = recordOf(value);
         const id = textOrNull(entry?.id);
@@ -855,6 +874,8 @@ export function happyAgentPluginsStoreCreate(deps: {
             toolPrefix: textOrNull(entry.toolPrefix),
             image: imageRead(entry.image),
             presentation: presentationRead(entry.presentation),
+            connectedTo: textsRead(entry.connectedTo),
+            ...connectedByRead(entry.connectedBy),
             available: entry.available !== false,
             enabled: entry.enabled !== false,
             defaultTools: defaultToolsRead(entry.defaults),
@@ -876,6 +897,10 @@ export function happyAgentPluginsStoreCreate(deps: {
                 userId,
                 name: textOrNull(entry.name),
                 status: statusRead(entry.status, null),
+                enabled: entry.enabled !== false,
+                label: textOrNull(entry.label),
+                presentation: presentationRead(entry.presentation),
+                connectedTo: textsRead(entry.connectedTo),
             },
         ];
     };

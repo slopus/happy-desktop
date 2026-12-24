@@ -372,14 +372,13 @@ export default translation<"de", typeof en>()({
         notFound: "Plug-in nicht gefunden",
         noLongerOffered: "Dieser Server bietet dieses Plug-in nicht mehr an.",
         installedCount: plural({ one: "{count} installiert", other: "{count} installiert" }),
-        installationsPeople: "Personen",
-        columnName: "Name",
+        columnIntegration: "Integration",
         columnConnectedTo: "Verbunden mit",
         columnStatus: "Status",
         you: "Du",
         someMember: "Ein Teammitglied",
-        memberPrivateNote:
-            "Diese sind privat. Du siehst, wer sie installiert hat, nicht womit sie verbunden sind.",
+        connectedByPerson: "Verbunden von {name}",
+        addedByPerson: "Hinzugefügt von {name}",
         installAgain: "Weiteres installieren",
         installed: "Installiert",
         installJustForYou:
@@ -518,7 +517,7 @@ export default translation<"de", typeof en>()({
         guide: "Anleitung",
         justForMe: "Nur für mich",
         justForMeSummary:
-            "Nur deine Agenten nutzen es, mit deinem eigenen Konto. Nur du richtest es ein. Wer Plugins verwaltet, sieht, dass du es hast, nicht womit es verbunden ist.",
+            "Nur deine Agenten nutzen es, mit deinem eigenen Konto. Nur du richtest es ein. Wer Plugins verwaltet, sieht, womit es verbunden ist, nie deine Zugangsdaten.",
         forTheTeam: "Für das Team",
         forTheTeamSummary:
             "Die Agenten aller Mitglieder nutzen es und handeln mit dem Konto, mit dem du dich anmeldest. Es wird einmal für alle eingerichtet.",

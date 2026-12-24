@@ -322,6 +322,7 @@ export function PluginStoreDetail(props: {
                         )}
                         installations={rows ? installations : []}
                         others={others}
+                        plugin={plugin}
                         people={page.people ?? []}
                     />
                 </section>

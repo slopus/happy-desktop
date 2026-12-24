@@ -404,14 +404,13 @@ export default translation<"pl", typeof en>()({
             many: "{count} zainstalowanych",
             other: "{count} zainstalowanej",
         }),
-        installationsPeople: "Osoby",
-        columnName: "Nazwa",
+        columnIntegration: "Integracja",
         columnConnectedTo: "Połączono z",
         columnStatus: "Stan",
         you: "Ty",
         someMember: "Członek zespołu",
-        memberPrivateNote:
-            "Są prywatne. Widzisz, kto je zainstalował, ale nie z czym są połączone.",
+        connectedByPerson: "Połączone przez: {name}",
+        addedByPerson: "Dodane przez: {name}",
         installAgain: "Zainstaluj kolejną",
         installed: "Zainstalowana",
         installJustForYou:
@@ -563,7 +562,7 @@ export default translation<"pl", typeof en>()({
         guide: "Przewodnik",
         justForMe: "Tylko dla mnie",
         justForMeSummary:
-            "Korzystają z niej tylko Twoi agenci, z Twoim kontem. Konfigurujesz ją tylko Ty. Osoby zarządzające wtyczkami widzą, że ją masz, ale nie z czym jest połączona.",
+            "Korzystają z niej tylko Twoi agenci, z Twoim kontem. Konfigurujesz ją tylko Ty. Osoby zarządzające wtyczkami widzą, z czym jest połączona, ale nigdy Twoich danych logowania.",
         forTheTeam: "Dla zespołu",
         forTheTeamSummary:
             "Korzystają z niej agenci wszystkich członków, działając na koncie, na które się zalogujesz. Konfiguruje się ją raz, dla wszystkich.",

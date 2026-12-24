@@ -1,17 +1,13 @@
 import type { ReactNode } from "react";
 import type {
+    HappyAgentPlugin,
     HappyAgentPluginInstallation,
     HappyAgentPluginMemberInstallation,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { Avatar } from "../../Avatar";
-import { Icon } from "../../Icon";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
-import {
-    PluginInstallationStatus,
-    PluginMark,
-    pluginInstallationImage,
-} from "./pluginPresentation";
+import { PluginInstallationStatus, PluginMark } from "./pluginPresentation";
 
 /** A member of the server, as a plugin's page names who installed one of their own. */
 export interface PluginPerson {
@@ -22,13 +18,20 @@ export interface PluginPerson {
     readonly self: boolean;
 }
 
+/** One installation as a row shows it, whoever it belongs to. */
+type Shown = Pick<
+    HappyAgentPluginInstallation,
+    "status" | "enabled" | "label" | "presentation" | "connectedTo"
+> & { readonly available?: boolean };
+
 /**
- * Every installation of a plugin the reader knows of, as one table drawn like
- * the inference accounts: the team's first, then people's own, the reader's
- * leading and marked as theirs. What each is connected to has a column of its
- * own, so a name that says something else shows.
+ * Every installation of a plugin the reader knows of, as one table: the
+ * team's first, then a group for each person with their own, the reader's
+ * leading and marked as theirs. A row leads with what the integration is; who
+ * connected it stands under it, or heads the group when it is a person's own.
  */
 export function PluginInstallationsTable(props: {
+    readonly plugin: Pick<HappyAgentPlugin, "name" | "image">;
     readonly installations: readonly HappyAgentPluginInstallation[];
     /** Other people's own, for a reader who manages plugins. */
     readonly others: readonly HappyAgentPluginMemberInstallation[];
@@ -37,15 +40,46 @@ export function PluginInstallationsTable(props: {
     actions(installation: HappyAgentPluginInstallation): ReactNode;
 }) {
     const words = t().content.plugins;
+    const you = (name: string) => t().settingsGeneral.members.you({ name });
     const team = props.installations.filter((entry) => entry.owner !== "me");
     const mine = props.installations.filter((entry) => entry.owner === "me");
     const self = props.people.find((person) => person.self);
-    const others = props.others
-        .map((entry) => {
-            const person = props.people.find((candidate) => candidate.userId === entry.userId);
-            return { entry, person, name: person?.name ?? entry.name ?? words.someMember };
-        })
-        .sort((left, right) => left.name.localeCompare(right.name));
+    const others = othersByPerson(props.others, props.people);
+    const row = (entry: Shown, key: string, sub: readonly string[], actions?: ReactNode) => {
+        const name = integrationName(entry, props.plugin.name);
+        const under = [
+            ...(entry.label !== null && entry.label !== name ? [entry.label] : []),
+            ...sub,
+        ].join(" · ");
+        return (
+            <Row
+                actions={actions}
+                connected={connectedTo(entry)}
+                key={key}
+                mark={
+                    <PluginMark
+                        image={entry.presentation?.avatar ?? props.plugin.image}
+                        size="row"
+                    />
+                }
+                name={name}
+                status={statusOf(entry)}
+                {...(under === "" ? {} : { sub: under })}
+            />
+        );
+    };
+    const connectedBy = (entry: HappyAgentPluginInstallation): readonly string[] => {
+        const by = entry.connectedBy;
+        if (!by) return [];
+        const person = props.people.find((candidate) => candidate.userId === by.userId);
+        const known = person?.name ?? by.name;
+        const name = person?.self ? you(known) : known;
+        return [
+            entry.status === "active" && (entry.connectedTo ?? []).length > 0
+                ? words.connectedByPerson({ name })
+                : words.addedByPerson({ name }),
+        ];
+    };
     return (
         <div
             aria-label={words.installed}
@@ -53,82 +87,85 @@ export function PluginInstallationsTable(props: {
             data-happy-desktop-ui="plugin-installations"
             role="table"
         >
+            <div className="happy-plugin-installations__head" role="row">
+                <span role="columnheader">{words.columnIntegration}</span>
+                <span role="columnheader">{words.columnConnectedTo}</span>
+                <span role="columnheader">{words.columnStatus}</span>
+                <span />
+            </div>
             {team.length > 0 ? (
-                <Group icon="people-outline" name={words.wholeTeam}>
-                    {team.map((entry) => (
-                        <Row
-                            actions={props.actions(entry)}
-                            connected={connectedTo(entry)}
-                            key={entry.id}
-                            mark={<PluginMark image={pluginInstallationImage(entry)} size="row" />}
-                            name={entry.label ?? entry.presentation?.name ?? entry.name}
-                            status={statusOf(entry)}
-                        />
-                    ))}
+                <Group mark={<Ionicon name="people-outline" size={16} />} name={words.wholeTeam}>
+                    {team.map((entry) =>
+                        row(entry, entry.id, connectedBy(entry), props.actions(entry)),
+                    )}
                 </Group>
             ) : null}
-            {mine.length + others.length > 0 ? (
-                <Group icon="person-outline" name={words.installationsPeople}>
-                    {mine.map((entry) => (
-                        <Row
-                            actions={props.actions(entry)}
-                            connected={connectedTo(entry)}
-                            key={entry.id}
-                            mark={
-                                <Avatar
-                                    initials={(self?.name ?? words.you).slice(0, 1).toUpperCase()}
-                                    size="sm"
-                                    {...(self ? { placeholderSeed: self.userId } : {})}
-                                    {...(self?.imageUrl ? { imageUrl: self.imageUrl } : {})}
-                                />
-                            }
-                            name={
-                                self
-                                    ? t().settingsGeneral.members.you({ name: self.name })
-                                    : words.you
-                            }
-                            status={statusOf(entry)}
-                            {...(entry.label ? { sub: entry.label } : {})}
+            {mine.length > 0 ? (
+                <Group
+                    mark={
+                        <Face
+                            name={self?.name ?? words.you}
+                            userId={self?.userId}
+                            imageUrl={self?.imageUrl}
                         />
-                    ))}
-                    {others.map(({ entry, person, name }, index) => (
-                        <Row
-                            connected={
-                                <span
-                                    className="happy-plugin-installations__private"
-                                    title={words.memberPrivateNote}
-                                >
-                                    <Icon name="lock" size={12} />
-                                    {words.private}
-                                </span>
-                            }
-                            key={`${entry.userId}-${String(index)}`}
-                            mark={
-                                <Avatar
-                                    initials={name.slice(0, 1).toUpperCase()}
-                                    placeholderSeed={entry.userId}
-                                    size="sm"
-                                    {...(person?.imageUrl ? { imageUrl: person.imageUrl } : {})}
-                                />
-                            }
-                            name={name}
-                            status={
-                                <PluginInstallationStatus
-                                    installation={{ status: entry.status, available: true }}
-                                />
-                            }
-                        />
-                    ))}
+                    }
+                    name={self ? you(self.name) : words.you}
+                >
+                    {mine.map((entry) => row(entry, entry.id, [], props.actions(entry)))}
                 </Group>
             ) : null}
+            {others.map((person) => (
+                <Group
+                    key={person.userId}
+                    mark={
+                        <Face
+                            name={person.name}
+                            userId={person.userId}
+                            imageUrl={person.imageUrl}
+                        />
+                    }
+                    name={person.name}
+                >
+                    {person.installations.map((entry, index) => row(entry, String(index), []))}
+                </Group>
+            ))}
         </div>
     );
 }
 
+/** Others' own, gathered by whose they are, by name. */
+function othersByPerson(
+    others: readonly HappyAgentPluginMemberInstallation[],
+    people: readonly PluginPerson[],
+) {
+    return [...new Set(others.map((entry) => entry.userId))]
+        .map((userId) => {
+            const person = people.find((candidate) => candidate.userId === userId);
+            const installations = others.filter((entry) => entry.userId === userId);
+            return {
+                userId,
+                name: person?.name ?? installations[0]?.name ?? t().content.plugins.someMember,
+                imageUrl: person?.imageUrl,
+                installations,
+            };
+        })
+        .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/**
+ * What the integration is: the name its service gives itself, else the
+ * plugin's. Until it is connected, what it was labelled says the most.
+ */
+function integrationName(entry: Shown, plugin: string): string {
+    return entry.presentation?.name ?? (entry.status === "active" ? null : entry.label) ?? plugin;
+}
+
 /** Its setup's state, or that it is switched off, which wins: agents get nothing then. */
-function statusOf(installation: HappyAgentPluginInstallation): ReactNode {
-    return installation.enabled ? (
-        <PluginInstallationStatus installation={installation} />
+function statusOf(entry: Shown): ReactNode {
+    return entry.enabled ? (
+        <PluginInstallationStatus
+            installation={{ status: entry.status, available: entry.available ?? true }}
+        />
     ) : (
         <span className="happy-agent-plugin-status" data-tone="muted">
             <span aria-hidden="true" className="happy-agent-plugin-status__dot" />
@@ -137,24 +174,39 @@ function statusOf(installation: HappyAgentPluginInstallation): ReactNode {
     );
 }
 
-/** What the service calls itself, once signed in; the plugin's name where it does not say. */
-function connectedTo(installation: HappyAgentPluginInstallation): ReactNode {
-    if (installation.status !== "active")
-        return (
-            <span className="happy-plugin-installations__muted">
-                {t().content.plugins.notConnectedYet}
-            </span>
-        );
-    return installation.presentation?.name ?? installation.name;
+/** The account or address it is signed in to. */
+function connectedTo(entry: Shown): ReactNode {
+    const to = (entry.connectedTo ?? []).join(", ");
+    if (to !== "") return <span title={to}>{to}</span>;
+    return (
+        <span className="happy-plugin-installations__muted">
+            {entry.status === "active" ? "—" : t().content.plugins.notConnectedYet}
+        </span>
+    );
 }
 
-/** Whose the rows under it are, then the column names. */
+/** A person's picture, heading their group. */
+function Face(props: {
+    readonly name: string;
+    readonly userId: string | undefined;
+    readonly imageUrl: string | undefined;
+}) {
+    return (
+        <Avatar
+            initials={props.name.slice(0, 1).toUpperCase()}
+            size="xs"
+            {...(props.userId ? { placeholderSeed: props.userId } : {})}
+            {...(props.imageUrl ? { imageUrl: props.imageUrl } : {})}
+        />
+    );
+}
+
+/** Whose the rows under it are. */
 function Group(props: {
-    readonly icon: "people-outline" | "person-outline";
+    readonly mark: ReactNode;
     readonly name: string;
     readonly children: ReactNode;
 }) {
-    const words = t().content.plugins;
     return (
         <div
             aria-label={props.name}
@@ -163,15 +215,9 @@ function Group(props: {
             role="rowgroup"
         >
             <span className="happy-plugin-installations__title">
-                <Ionicon name={props.icon} size={16} />
-                {props.name}
+                <span className="happy-plugin-installations__title-mark">{props.mark}</span>
+                <span className="happy-plugin-installations__title-name">{props.name}</span>
             </span>
-            <div className="happy-plugin-installations__head" role="row">
-                <span role="columnheader">{words.columnName}</span>
-                <span role="columnheader">{words.columnConnectedTo}</span>
-                <span role="columnheader">{words.columnStatus}</span>
-                <span />
-            </div>
             {props.children}
         </div>
     );

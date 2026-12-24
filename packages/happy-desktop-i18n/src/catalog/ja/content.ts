@@ -364,14 +364,13 @@ export default translation<"ja", typeof en>()({
         notFound: "プラグインが見つかりません",
         noLongerOffered: "このサーバーはこのプラグインの提供を終了しました。",
         installedCount: plural({ other: "{count} 件インストール済み" }),
-        installationsPeople: "メンバー個人",
-        columnName: "名前",
+        columnIntegration: "連携",
         columnConnectedTo: "接続先",
         columnStatus: "ステータス",
         you: "自分",
         someMember: "チームメンバー",
-        memberPrivateNote:
-            "これらは非公開です。誰がインストールしたかは見えますが、接続先は見えません。",
+        connectedByPerson: "接続した人：{name}",
+        addedByPerson: "追加した人：{name}",
         installAgain: "もう1つインストール",
         installed: "インストール済み",
         installJustForYou:
@@ -509,7 +508,7 @@ export default translation<"ja", typeof en>()({
         guide: "ガイド",
         justForMe: "自分専用",
         justForMeSummary:
-            "自分のアカウントで、自分のエージェントだけが使います。設定できるのは自分だけです。プラグインの管理者には、持っていることだけが見え、接続先は見えません。",
+            "自分のアカウントで、自分のエージェントだけが使います。設定できるのは自分だけです。プラグインの管理者には接続先が見えますが、サインイン情報は見えません。",
         forTheTeam: "チーム向け",
         forTheTeamSummary:
             "全メンバーのエージェントが、あなたがサインインしたアカウントとして使います。全員分を一度だけ設定します。",

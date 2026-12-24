@@ -370,14 +370,13 @@ export default source({
         notFound: "Plugin not found",
         noLongerOffered: "This server no longer offers this plugin.",
         installedCount: plural({ one: "{count} installed", other: "{count} installed" }),
-        installationsPeople: "People",
-        columnName: "Name",
+        columnIntegration: "Integration",
         columnConnectedTo: "Connected to",
         columnStatus: "Status",
         you: "You",
         someMember: "A team member",
-        memberPrivateNote:
-            "These are private. You see who installed each one, not what it is connected to.",
+        connectedByPerson: "Connected by {name}",
+        addedByPerson: "Added by {name}",
         installAgain: "Install another",
         installed: "Installed",
         installJustForYou:
@@ -511,7 +510,7 @@ export default source({
         guide: "Guide",
         justForMe: "Just for me",
         justForMeSummary:
-            "Only your agents use it, with your own account. Only you set it up. People who manage plugins can see that you have it, not what it is connected to.",
+            "Only your agents use it, with your own account. Only you set it up. People who manage plugins can see what it is connected to, never your sign-in.",
         forTheTeam: "For the team",
         forTheTeamSummary:
             "Every member's agents use it, all acting as the account you sign in with. It is set up once, for everyone.",

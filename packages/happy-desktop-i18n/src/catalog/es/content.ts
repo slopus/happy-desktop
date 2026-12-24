@@ -395,13 +395,13 @@ export default translation<"es", typeof en>()({
             many: "{count} de instalados",
             other: "{count} instalados",
         }),
-        installationsPeople: "Personas",
-        columnName: "Nombre",
+        columnIntegration: "Integración",
         columnConnectedTo: "Conectado a",
         columnStatus: "Estado",
         you: "Tú",
         someMember: "Un miembro del equipo",
-        memberPrivateNote: "Son privados. Ves quién instaló cada uno, no a qué está conectado.",
+        connectedByPerson: "Conectado por {name}",
+        addedByPerson: "Añadido por {name}",
         installAgain: "Instalar otro",
         installed: "Instalado",
         installJustForYou:
@@ -550,7 +550,7 @@ export default translation<"es", typeof en>()({
         guide: "Guía",
         justForMe: "Solo para mí",
         justForMeSummary:
-            "Solo lo usan tus agentes, con tu propia cuenta. Solo tú lo configuras. Quienes gestionan los plugins ven que lo tienes, no a qué está conectado.",
+            "Solo lo usan tus agentes, con tu propia cuenta. Solo tú lo configuras. Quienes gestionan los plugins ven a qué está conectado, nunca tus credenciales.",
         forTheTeam: "Para el equipo",
         forTheTeamSummary:
             "Lo usan los agentes de todos los miembros, que actúan con la cuenta con la que inicies sesión. Se configura una vez, para todos.",

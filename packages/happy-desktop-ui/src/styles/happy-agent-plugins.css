@@ -1210,25 +1210,19 @@
 }
 
 .happy-plugin-installations__group {
-    --happy-plugin-installations-status: 132px;
-    --happy-plugin-installations-actions: 116px;
-    --happy-plugin-installations-gap: 16px;
-
     display: flex;
     flex-direction: column;
     min-width: 0;
     padding-block: 8px 4px;
-}
-
-.happy-plugin-installations__group + .happy-plugin-installations__group {
     border-top: 1px solid var(--divider);
 }
 
 .happy-plugin-installations__title {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 28px;
+    gap: 10px;
+    height: 32px;
+    min-width: 0;
     color: var(--text);
     font-size: 13px;
     font-weight: 600;
@@ -1237,6 +1231,10 @@
 
 .happy-plugin-installations__head,
 .happy-plugin-installations__row {
+    --happy-plugin-installations-status: 132px;
+    --happy-plugin-installations-actions: 116px;
+    --happy-plugin-installations-gap: 16px;
+
     box-sizing: border-box;
     /* eslint-disable-next-line happy-layout/use-flex-layout -- one table: the heads and every row take the same column template so the columns line up down the card. */
     display: grid;
@@ -1253,7 +1251,6 @@
 
 .happy-plugin-installations__head {
     padding-block: 8px;
-    border-bottom: 1px solid var(--divider);
     color: var(--text-secondary);
     font-size: 12px;
     font-weight: 500;
@@ -1280,7 +1277,8 @@
     min-width: 0;
 }
 
-/* A picture or a person's face: one width, so every name starts on one line. */
+/* One width in the group's head and its rows, so every name starts on one line. */
+.happy-plugin-installations__title-mark,
 .happy-plugin-installations__mark {
     display: flex;
     flex: none;
@@ -1300,6 +1298,7 @@
     min-width: 0;
 }
 
+.happy-plugin-installations__title-name,
 .happy-plugin-installations__name,
 .happy-plugin-installations__sub,
 .happy-plugin-installations__connected {
@@ -1319,15 +1318,8 @@
     line-height: 16px;
 }
 
-.happy-plugin-installations__muted,
-.happy-plugin-installations__private {
+.happy-plugin-installations__muted {
     color: var(--text-secondary);
-}
-
-.happy-plugin-installations__private {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
 }
 
 .happy-plugin-installations__status {
@@ -1343,7 +1335,8 @@
 }
 
 @container (width < 600px) {
-    .happy-plugin-installations__group {
+    .happy-plugin-installations__head,
+    .happy-plugin-installations__row {
         --happy-plugin-installations-status: 104px;
         --happy-plugin-installations-gap: 10px;
     }
