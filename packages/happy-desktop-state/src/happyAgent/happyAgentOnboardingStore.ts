@@ -610,20 +610,58 @@ export function happyAgentOnboardingStoreCreate(
             ? "unasked"
             : "settled";
     let linkTries = 0;
+    /** The server took it: a state from before says the step is done, and is not believed. */
+    let linkTold = false;
     let linkRelease!: () => void;
     const linkSettled = new Promise<void>((resolve) => {
         linkRelease = resolve;
     });
     if (link === "settled") linkRelease();
+    /** Setup that is over is never reopened by the link step. */
+    function linkUnfinished(state: HappyAgentOnboardingState): boolean {
+        return (
+            state.chat?.status === "open" ||
+            happyAgentOnboardingSummaryRead(state).finished === false
+        );
+    }
+    /**
+     * Until the server was told, it counts the computer step done by this app
+     * reading the chat. That is not a computer connected: the step stands open
+     * here, so nothing answers its card or passes it over meanwhile.
+     */
+    function linkAwaited(
+        state: HappyAgentOnboardingState,
+        gates: readonly HappyAgentOnboardingGate[],
+    ): readonly HappyAgentOnboardingGate[] {
+        if (link === "settled" || !linkUnfinished(state)) return gates;
+        return gates.map((gate) =>
+            gate.kind === "computer" &&
+            gate.status === "done" &&
+            gate.linked === false &&
+            !gate.linkRequired
+                ? { ...gate, status: "open" as const }
+                : gate,
+        );
+    }
+    function linkRequiredOf(state: HappyAgentOnboardingState): boolean {
+        return (
+            happyAgentOnboardingGatesRead(state)?.some(
+                (gate) => gate.kind === "computer" && gate.linkRequired,
+            ) === true
+        );
+    }
+    /** The server was told, or cannot be: the step is as it says from now on. */
+    function linkSettle(): void {
+        link = "settled";
+        if (!snapshot.state || walk.answer?.cached) return;
+        read(snapshot.state);
+        publish(snapshot);
+    }
     function linkSynchronize(state: HappyAgentOnboardingState): void {
         const request = options.cloudRequest;
         if (link !== "unasked" || !request) return;
         const gate = happyAgentOnboardingGatesRead(state)?.find((gate) => gate.kind === "computer");
-        // Setup that is over is never reopened by this.
-        const unfinished =
-            state.chat?.status === "open" ||
-            happyAgentOnboardingSummaryRead(state).finished === false;
-        if (gate?.kind !== "computer" || gate.linked === undefined || !unfinished) {
+        if (gate?.kind !== "computer" || gate.linked === undefined || !linkUnfinished(state)) {
             // Nothing to tell now. A later answer may differ, so it is looked at again.
             linkRelease();
             return;
@@ -647,17 +685,31 @@ export function happyAgentOnboardingStoreCreate(
                     ),
                 )) as HappyAgentOnboardingState;
                 if (signal.aborted) return;
-                link = "settled";
-                // The whole onboarding, as a read answers it; a newer one is read instead.
-                if (current === revision && happyAgentOnboardingGatesRead(answer)) receive(answer);
-                else refresh();
+                linkTold = linkRequiredOf(answer);
+                // The whole onboarding, as a read answers it. One that came in
+                // meanwhile may be older: it is read again, and asked for again
+                // while it still does not say so.
+                if (current === revision && happyAgentOnboardingGatesRead(answer)) {
+                    link = "settled";
+                    receive(answer);
+                    linkSettle();
+                } else {
+                    linkTries += 1;
+                    if (linkTries >= LINK_TRIES) linkSettle();
+                    refresh();
+                }
             } catch (error) {
                 if (signal.aborted) return;
                 linkTries += 1;
                 // Refused, or tried enough: the step ends as it does on a server that has none of this.
                 const refused = error instanceof HappyCloudRequestRefusal && error.status < 500;
-                link = refused || linkTries >= LINK_TRIES ? "settled" : "unasked";
+                if (refused || linkTries >= LINK_TRIES) return linkSettle();
+                link = "unasked";
+                pollStop();
+                gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
             } finally {
+                // Let go with the sign-in or the window: the next read asks again.
+                if (link === "asking") link = "unasked";
                 if (!signal.aborted) linkRelease();
             }
         });
@@ -668,7 +720,8 @@ export function happyAgentOnboardingStoreCreate(
     let shownGate: string | undefined;
     let chatRelease: (() => void) | undefined;
     function read(state: HappyAgentOnboardingState, cached = false) {
-        const gates = happyAgentOnboardingGatesRead(state);
+        const listed = happyAgentOnboardingGatesRead(state);
+        const gates = listed && linkAwaited(state, listed);
         const retry = handoffRetry === "ready";
         if (retry) handoffRetry = undefined;
         send({
@@ -1014,6 +1067,11 @@ export function happyAgentOnboardingStoreCreate(
                 !walk.answer?.cached &&
                 state.desktopHandoff?.state !== "complete"
             ) {
+                refresh();
+                return;
+            }
+            // One started before the server was told the app connects its computer.
+            if (linkTold && !linkRequiredOf(state)) {
                 refresh();
                 return;
             }
