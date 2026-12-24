@@ -2007,7 +2007,8 @@ button.happy-message__forwarded:focus-visible {
     cursor: pointer;
 }
 
-.happy-conversation-video img {
+.happy-conversation-video img,
+.happy-conversation-video__still {
     /* Paint the poster over its reserved ThumbHash without affecting row geometry. */
     position: absolute;
     inset: 0;
