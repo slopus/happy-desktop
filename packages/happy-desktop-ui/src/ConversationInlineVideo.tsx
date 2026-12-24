@@ -64,6 +64,18 @@ export function ConversationInlineVideo({
                             ref={mediaPictureHeld}
                             src={poster}
                         />
+                    ) : attachment.openUrl ? (
+                        // No poster was made, as for a recording forwarded from an
+                        // agent's conversation: its own first frame is the still.
+                        <video
+                            aria-hidden="true"
+                            className="happy-conversation-video__still"
+                            muted
+                            playsInline
+                            preload="metadata"
+                            src={attachment.openUrl}
+                            tabIndex={-1}
+                        />
                     ) : null}
                     <span className="happy-conversation-video__play">
                         <Icon name="play" size={20} />
