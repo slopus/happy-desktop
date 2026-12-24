@@ -105,6 +105,7 @@ export function happyMessagingForwardingOf(
                 channel?.kind === "channel" && channel.visibility === "public"
                     ? { channelId, messageId }
                     : null,
+            place: { type: "channel", channelId, messageId },
         },
     };
 }

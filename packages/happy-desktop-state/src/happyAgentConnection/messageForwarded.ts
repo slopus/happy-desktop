@@ -5,6 +5,7 @@ import type {
     HappyMessagingFile,
     HappyMessagingFileDigest,
     HappyMessagingForwardedFrom,
+    HappyMessagingForwardedPlace,
     HappyMessagingForwarding,
     HappyMessagingForwardingSource,
 } from "../messaging/messagingTypes.js";
@@ -87,11 +88,7 @@ export interface MessageForwardedSend {
             readonly createdAt: number;
             readonly channelId: string | null;
             readonly messageId: string | null;
-            readonly task?: {
-                readonly name: string | null;
-                readonly agentId: string | null;
-                readonly messageId: string | null;
-            };
+            readonly origin?: HappyMessagingForwardedPlace;
         };
         readonly text: string;
         readonly blocks: number;
@@ -125,15 +122,7 @@ export function messageForwardedSend(
                 createdAt: from.createdAt,
                 channelId: from.origin?.channelId ?? null,
                 messageId: from.origin?.messageId ?? null,
-                ...(from.task === undefined
-                    ? {}
-                    : {
-                          task: {
-                              name: from.task.name,
-                              agentId: from.task.place?.agentId ?? null,
-                              messageId: from.task.place?.messageId ?? null,
-                          },
-                      }),
+                ...(from.place === undefined ? {} : { origin: from.place }),
             },
             text: message.text,
             blocks: content.length,

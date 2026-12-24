@@ -13,7 +13,7 @@ import type {
     HappyMessagingFileDigest,
     HappyMessagingForwardedAgent,
     HappyMessagingForwardedFrom,
-    HappyMessagingForwardedTask,
+    HappyMessagingForwardedPlace,
     HappyMessagingViaAgent,
     HappyMessagingGenUiMedia,
     HappyMessagingJoinedChannel,
@@ -434,20 +434,22 @@ function viaAgentRead(value: unknown): { readonly viaAgent?: HappyMessagingViaAg
     return typeof via?.agentId === "string" ? { viaAgent: { agentId: via.agentId } } : {};
 }
 
-/** The task a forwarded message is from; one the server names nothing of is private. */
-function forwardedTaskRead(value: unknown): { readonly task?: HappyMessagingForwardedTask } {
-    const task = messagingRecordOf(value);
-    if (task === undefined) return {};
-    const { name, agentId, messageId } = task;
-    return {
-        task: {
-            name: typeof name === "string" && name !== "" ? name : null,
-            place:
-                typeof agentId === "string" && typeof messageId === "string"
-                    ? { agentId, messageId }
-                    : null,
-        },
-    };
+/** Where a forwarded message was written; nothing for a kind this window does not know. */
+function forwardedPlaceRead(value: unknown): { readonly place?: HappyMessagingForwardedPlace } {
+    const place = messagingRecordOf(value);
+    if (place === undefined || typeof place.messageId !== "string") return {};
+    const { type, agentId, channelId, messageId } = place;
+    if ((type === "task" || type === "agent") && typeof agentId === "string")
+        return { place: { type, agentId, messageId } };
+    if (type === "channel" && typeof channelId === "string")
+        return {
+            place: {
+                type,
+                channelId: channelId as HappyMessagingChannelId,
+                messageId: messageId as HappyMessagingMessageId,
+            },
+        };
+    return {};
 }
 
 /** A forwarded message's first author; `null` for a message written where it stands. */
@@ -467,7 +469,7 @@ export function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom |
                       messageId: messageId as HappyMessagingMessageId,
                   }
                 : null,
-        ...forwardedTaskRead(from.task),
+        ...forwardedPlaceRead(from.origin),
     };
 }
 

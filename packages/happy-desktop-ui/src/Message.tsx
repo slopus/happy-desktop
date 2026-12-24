@@ -24,12 +24,9 @@ import {
     type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import type {
-    HappyMessagingForwardedFrom,
-    HappyMessagingForwardedPlace,
-    HappyMessagingQuoted,
-} from "happy-desktop-state";
+import type { HappyMessagingForwardedFrom, HappyMessagingQuoted } from "happy-desktop-state";
 import {
+    MessageForwardedPlacesContext,
     MessageForwardingContext,
     messageForwardedText,
     messageQuotedLine,
@@ -224,10 +221,8 @@ export type MessageForwardedFrom = {
     readonly text: string;
     /** Its first author's agent wrote it as them, which the line always says, whole. */
     readonly viaAgent?: true;
-    /** Who and where, which `MessageForwardingContext` says in place of `text` where it is given. */
+    /** Who and where, which the contexts of `MessageForwarding` say and open in place of `text` where they are given. */
     readonly from?: HappyMessagingForwardedFrom;
-    /** Its message in an open task's conversation, which `MessageForwardingContext` opens. */
-    readonly place?: HappyMessagingForwardedPlace;
     onOpen?(): void;
 };
 /**
@@ -1389,18 +1384,21 @@ function MessageQuoteAuthor(props: { readonly author: string }) {
 /** The line over forwarded words, which opens where they were written when `onOpen` is given. */
 function MessageForwardedLine(props: { readonly forwardedFrom: MessageForwardedFrom }) {
     const { forwardedFrom } = props;
-    const { from, place } = forwardedFrom;
+    const { from } = forwardedFrom;
     const forwarding = useContext(MessageForwardingContext);
-    const text = from && forwarding ? messageForwardedText(from, forwarding) : forwardedFrom.text;
+    const places = useContext(MessageForwardedPlacesContext);
+    const place = from?.place;
+    const found = place ? places?.placeOf(place) : undefined;
+    const text =
+        from && forwarding ? messageForwardedText(from, forwarding, found) : forwardedFrom.text;
     const origin = from?.origin;
     const originOpen = forwarding?.onOriginOpen;
-    const placeOpen = forwarding?.onPlaceOpen;
     const onOpen =
         forwardedFrom.onOpen ??
-        (origin && originOpen
-            ? () => originOpen(origin)
-            : place && placeOpen
-              ? () => placeOpen(place)
+        (place && places && found
+            ? () => places.onOpen(place)
+            : origin && originOpen
+              ? () => originOpen(origin)
               : undefined);
     const content = (
         <>

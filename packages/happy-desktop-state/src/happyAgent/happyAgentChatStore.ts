@@ -429,6 +429,7 @@ interface HappyAgentGalleryImage {
     readonly ref: HappyAgentImageRef;
     readonly kind: HappyAgentOpenImage["kind"];
     readonly id: string;
+    readonly messageId?: string;
     readonly url: string;
     readonly alt: string;
     readonly name: string;
@@ -521,6 +522,7 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
     const gallery: HappyAgentGalleryImage[] = [];
     for (const entry of entries) {
         if (entry.kind === "message") {
+            const messageId = entry.messageId ?? entry.message.id;
             for (const attachment of entry.message.attachments) {
                 const source = imageSourceOf(attachment);
                 if (source)
@@ -531,6 +533,7 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
                             attachmentId: attachment.id,
                         },
                         id: attachment.id,
+                        messageId,
                         ...source,
                     });
             }
@@ -539,6 +542,7 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
         if (entry.kind !== "agentActivity" || entry.activity.kind !== "tool") continue;
         const presentation = entry.activity.tool.presentation;
         if (presentation?.type !== "media") continue;
+        const inMessage = entry.messageId === undefined ? {} : { messageId: entry.messageId };
         /* A tree names its items in its own order, which is the order the
            reader sees them in; stepping follows it. */
         for (const index of conversationMediaOrder(
@@ -552,6 +556,7 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
                     ref: { kind: "toolMedia", entryId: entry.id, index },
                     kind: "image",
                     id: `${entry.id}:${String(index)}`,
+                    ...inMessage,
                     url: item.url,
                     alt: item.name,
                     name: item.name,
@@ -568,6 +573,7 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
                     ref: { kind: "toolMedia", entryId: entry.id, index },
                     kind: "video",
                     id: `${entry.id}:${String(index)}`,
+                    ...inMessage,
                     url: item.url,
                     alt: item.name,
                     name: item.name,
@@ -584,6 +590,8 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
 export interface HappyAgentOpenImage {
     readonly kind: "image" | "video";
     readonly id: string;
+    /** The message it is in, which is what forwarding it forwards. */
+    readonly messageId?: string;
     readonly url: string;
     readonly alt: string;
     /** File name the picture is saved under when downloaded. */
@@ -622,6 +630,7 @@ function openImageProject(
     return {
         kind: found.kind,
         id: found.id,
+        ...(found.messageId === undefined ? {} : { messageId: found.messageId }),
         url: found.url,
         alt: found.alt,
         name: found.name,

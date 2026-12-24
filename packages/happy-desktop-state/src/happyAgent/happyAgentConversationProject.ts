@@ -1079,9 +1079,6 @@ function happyAgentConnectGroupProject(
                             ...(forwarded.from.viaAgent ? { viaAgent: true as const } : {}),
                             from: forwarded.from,
                             ...(forwarded.from.origin ? { origin: forwarded.from.origin } : {}),
-                            ...(forwarded.from.task?.place
-                                ? { place: forwarded.from.task.place }
-                                : {}),
                         },
                         message: {
                             ...messageProject({

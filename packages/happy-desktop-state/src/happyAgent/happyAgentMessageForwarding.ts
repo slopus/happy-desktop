@@ -81,6 +81,8 @@ function messageCarried(
     if (first === undefined) return undefined;
     let said: MessageSaid;
     let from: HappyMessagingForwardedFrom;
+    // Whether the conversation is a task's is the server's to say; it opens alike.
+    const place = { type: "agent", agentId, messageId } as const;
     const agentFrom = (writer: string): HappyMessagingForwardedFrom => {
         const agent = who.agent(writer);
         return {
@@ -88,6 +90,7 @@ function messageCarried(
             agent,
             createdAt: first.createdAt,
             origin: null,
+            place,
         };
     };
     if (first.kind === "user_message") {
@@ -103,6 +106,7 @@ function messageCarried(
                       agent: null,
                       createdAt: first.createdAt,
                       origin: null,
+                      place,
                   })
                 : agentFrom(first.senderAgent.agentId);
     } else if (first.kind === "inbound_agent_message") {

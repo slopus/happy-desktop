@@ -27,17 +27,19 @@ export type ConversationMediaLightboxProps = {
     /** Puts a picture on the clipboard; absent, the viewer offers no copy. */
     readonly onCopy?: ((url: string) => Promise<void>) | undefined;
     readonly onDownload: () => Promise<void>;
+    /** Forwards the message it is in, once the viewer has closed; absent where it can't be. */
+    readonly onForward?: (() => void) | undefined;
 };
 
 /**
  * ConversationMediaLightbox — the one viewer every conversation opens a
  * picture or a recording in, an agent's and a channel's alike: full window,
  * stepping through the conversation's media with the arrows, copy and
- * download in the header. A recording goes on from where its tile had got to,
+ * download and forward in the header. A recording goes on from where its tile had got to,
  * and the tile goes on from here once this closes. The owner passes it as the transcript's `overlay`.
  */
 export function ConversationMediaLightbox(props: ConversationMediaLightboxProps) {
-    const { media, onCopy } = props;
+    const { media, onCopy, onForward } = props;
     // Closing carries playback back to the tile; stepping on to other media
     // leaves the tile paused where the recording had got to.
     const closing = useRef(false);
@@ -66,6 +68,14 @@ export function ConversationMediaLightbox(props: ConversationMediaLightboxProps)
                 }
                 playbackStart={mediaVideoHandedOver}
                 onDownload={props.onDownload}
+                {...(onForward
+                    ? {
+                          onForward: () => {
+                              props.onClose();
+                              onForward();
+                          },
+                      }
+                    : {})}
                 {...(media.total > 1
                     ? {
                           position: { index: media.index, total: media.total },

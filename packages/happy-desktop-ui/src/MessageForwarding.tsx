@@ -16,6 +16,7 @@ import {
     messagingMessageExcerpt,
     messagingMessageThumbnail,
     messagingNameMarked,
+    type MessagingForwardedPlace,
 } from "./pages/messaging/messagingConversation";
 
 /**
@@ -32,11 +33,25 @@ export interface MessageForwarding {
     readonly sourceOf: (channelId: HappyMessagingChannelId) => HappyMessagingMediaSource;
     /** Takes the reader to where a forwarded message was written. */
     readonly onOriginOpen?: (origin: NonNullable<HappyMessagingForwardedFrom["origin"]>) => void;
-    /** Takes the reader to the message of a task's conversation a forwarded one was made from. */
-    readonly onPlaceOpen?: (place: HappyMessagingForwardedPlace) => void;
 }
 
 export const MessageForwardingContext = createContext<MessageForwarding | undefined>(undefined);
+
+/**
+ * Where the reader finds the messages forwarded ones were made from. Apart
+ * from `MessageForwarding`, so that a renamed task draws only the lines over
+ * forwarded messages again.
+ */
+export interface MessageForwardedPlaces {
+    /** What a place is called now; `undefined` for one the reader cannot open, or not read yet. */
+    readonly placeOf: (place: HappyMessagingForwardedPlace) => MessagingForwardedPlace | undefined;
+    /** Takes the reader to the message there. */
+    readonly onOpen: (place: HappyMessagingForwardedPlace) => void;
+}
+
+export const MessageForwardedPlacesContext = createContext<MessageForwardedPlaces | undefined>(
+    undefined,
+);
 
 /**
  * The message an agent's chat answers, as its quote says it: whose it is, by
@@ -63,11 +78,12 @@ export function messageQuotedLine(
 
 const PEOPLE_NONE: MessageForwarding["people"] = new Map();
 
-/** "Forwarded from Ada", and in which channel where that is one the reader knows, or from which task. */
+/** "Forwarded from Ada", and in which channel or chat where that is one the reader can open. */
 export function messageForwardedText(
     from: HappyMessagingForwardedFrom,
     { people, channelNames }: Pick<MessageForwarding, "people" | "channelNames">,
+    place: MessagingForwardedPlace | undefined,
 ): string {
     const channel = from.origin ? channelNames.get(from.origin.channelId) : undefined;
-    return messagingForwardedText(from, channel, people);
+    return messagingForwardedText(from, channel, people, place);
 }

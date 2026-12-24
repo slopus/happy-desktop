@@ -12,8 +12,9 @@ import { Button } from "./Button";
 import { ContextMenu } from "./ContextMenu";
 import {
     FileHeaderActions,
+    FORWARD_MENU_ID,
     fileMenuItemAction,
-    fileMenuItems,
+    fileMenuRows,
     useFileActionRunner,
     type FileMenuActions,
 } from "./FileMenu";
@@ -43,6 +44,8 @@ type LightboxSharedProps = {
     onCopy?: () => Promise<void>;
     /** Saves the media to the reader's machine; a rejection marks the button failed. */
     onDownload?: () => Promise<void>;
+    /** Forwards the message the media is in; absent where it can't be. */
+    onForward?: () => void;
     /**
      * Where this media sits in the set it was opened from, counted from zero.
      * Given together with `onPrevious`/`onNext`, it is stated in the header so
@@ -119,6 +122,7 @@ export function Lightbox(props: LightboxProps) {
         "actions",
         "onCopy",
         "onDownload",
+        "onForward",
         "position",
         "adjacentImages",
         "loadedImage",
@@ -153,8 +157,9 @@ export function Lightbox(props: LightboxProps) {
     const fileActions: FileMenuActions = {
         ...(canCopy && local.onCopy ? { imageCopy: local.onCopy } : {}),
         ...(local.onDownload ? { save: local.onDownload } : {}),
+        ...(local.onForward ? { forward: { offered: () => true, run: local.onForward } } : {}),
     };
-    const menuItems: MenuItem[] = fileMenuItems(fileActions, COPY_SHORTCUT);
+    const menuItems: MenuItem[] = fileMenuRows(fileActions, COPY_SHORTCUT);
     const menuClose = (): void => {
         menuReturn.current?.focus();
         menuReturn.current = null;
@@ -182,6 +187,7 @@ export function Lightbox(props: LightboxProps) {
             local.actions ||
             canCopy ||
             local.onDownload ||
+            local.onForward ||
             local.onClose ||
             stepping,
         );
@@ -367,6 +373,10 @@ export function Lightbox(props: LightboxProps) {
                     onClose={menuClose}
                     onSelect={(id) => {
                         menuClose();
+                        if (id === FORWARD_MENU_ID) {
+                            local.onForward?.();
+                            return;
+                        }
                         const kind = fileMenuItemAction(id);
                         if (kind) runner.run(kind, fileActions[kind]);
                     }}

@@ -380,21 +380,38 @@ export function messagingForwardedName(
     return from.agent === null ? person : t().surfaces.channelReplies.agentFor({ name: person });
 }
 
+/** Where a forwarded message was written, as the reader who can open it finds it called now. */
+export interface MessagingForwardedPlace {
+    readonly kind: "conversation" | "channel" | "dm";
+    /** Empty for one with no name. */
+    readonly name: string;
+}
+
 /**
- * The line over a forwarded message: the task it is from, unnamed when that is
- * private, or else who first wrote it, and in which channel where that is known.
+ * The line over a forwarded message, as its reader sees it: the conversation,
+ * channel, or direct message it is from where they can open that (`place`), or
+ * else who first wrote it, or only that it is from a task.
  */
 export function messagingForwardedText(
     from: HappyMessagingForwardedFrom,
     channel: string | undefined,
     people: HappyMessagingChannelSnapshot["people"],
+    place?: MessagingForwardedPlace,
 ): string {
     const words = t().surfaces.channelReplies;
-    if (from.task)
-        return from.task.name === null
-            ? words.forwardedFromTask
-            : words.forwardedFrom({ name: from.task.name });
     const name = messagingForwardedName(from, people);
+    const task = from.place?.type === "task";
+    // An agent's words are its conversation's; a person's, or a named agent's
+    // in a task, are theirs, there.
+    const authored = from.agent === null || (task && from.agent.name !== null);
+    const called = place?.name.trim() ?? "";
+    if (place?.kind === "channel") return words.forwardedFromChannel({ name, channel: called });
+    if (place?.kind === "conversation" && called !== "")
+        return words.forwardedFrom({ name: authored ? `${name} · ${called}` : called });
+    // Named by who else is in it, once.
+    if (place?.kind === "dm" && called !== "" && called !== people.get(from.authorUserId)?.name)
+        return words.forwardedFrom({ name: `${name} · ${called}` });
+    if (task && !authored) return words.forwardedFromTask;
     return channel === undefined
         ? words.forwardedFrom({ name })
         : words.forwardedFromChannel({ name, channel });
@@ -439,9 +456,9 @@ function forwardedFromOf(
 ): ConversationMessageForwardedFrom {
     return {
         text: messagingForwardedText(from, channel, snapshot.people),
+        from,
         ...(from.viaAgent ? { viaAgent: true as const } : {}),
         ...(from.origin ? { origin: from.origin } : {}),
-        ...(from.task?.place ? { place: from.task.place } : {}),
     };
 }
 
