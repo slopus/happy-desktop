@@ -48,8 +48,8 @@ export function PluginInstallationsTable(props: {
     const row = (entry: Shown, key: string, sub: readonly string[], actions?: ReactNode) => {
         const name = integrationName(entry, props.plugin.name);
         const under = [
-            ...(entry.label !== null && entry.label !== name ? [entry.label] : []),
             ...sub,
+            ...(entry.label !== null && entry.label !== name ? [entry.label] : []),
         ].join(" · ");
         return (
             <Row

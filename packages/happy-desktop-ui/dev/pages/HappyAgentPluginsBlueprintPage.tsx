@@ -536,7 +536,7 @@ const remoteMcpSeveral: HappyAgentPluginsSnapshot = {
             ...remoteMcpPresented.installations[0]!,
             owner: "me",
             label: "Dashboards",
-            connectedTo: ["mcp.peec.ai"],
+            connectedTo: ["mcp.grafana.com"],
             connectedBy: { userId: "u-kirill", name: "Kirill Dubovitskiy" },
         },
         {
@@ -808,7 +808,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Installed more than once: one table like the inference accounts, the team's installations first, then people's own with the reader leading. Each row says what it is connected to and its status, with Configure and a menu to rename, turn off or remove that one. Someone who manages plugins also sees who else installed one of their own, never what it is connected to."
+                detail="Installed more than once: one table, the team's installations first, then a group for each person with their own, the reader leading. Each row leads with what the integration is, who connected it under it, then the address it is connected to and its status, with Configure and a menu to rename, turn off or remove that one. Someone who manages plugins sees the same of other people's own, with nothing to change."
                 label="Plugin page, several installations"
                 number="S11"
                 screen="s11-mcp-several-1100x900"
