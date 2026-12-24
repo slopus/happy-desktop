@@ -950,6 +950,7 @@ export default translation<"zh-Hant", typeof en>()({
         forwardingFrom: "轉寄 {name} 的訊息",
         cancelForward: "取消轉寄",
         forwardedFrom: "轉寄自 {name}",
+        forwardedFromTask: "轉寄自一個任務",
         forwardedFromChannel: "轉寄自 #{channel} 中的 {name}",
         agentFor: "Happy（為 {name}）",
         card: "卡片",

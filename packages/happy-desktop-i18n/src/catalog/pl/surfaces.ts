@@ -1140,6 +1140,7 @@ export default translation<"pl", typeof en>()({
         forwardingFrom: "Przekazywanie od: {name}",
         cancelForward: "Anuluj przekazywanie",
         forwardedFrom: "Przekazano od: {name}",
+        forwardedFromTask: "Przekazano z zadania",
         forwardedFromChannel: "Przekazano od: {name}, #{channel}",
         agentFor: "Happy (dla: {name})",
         card: "Karta",

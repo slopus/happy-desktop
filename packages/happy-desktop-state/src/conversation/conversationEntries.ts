@@ -131,6 +131,8 @@ export function entryEquivalent(left: ConversationEntry, right: ConversationEntr
             left.forwardedFrom?.text !== right.forwardedFrom?.text ||
             left.forwardedFrom?.viaAgent !== right.forwardedFrom?.viaAgent ||
             left.forwardedFrom?.origin?.messageId !== right.forwardedFrom?.origin?.messageId ||
+            left.forwardedFrom?.place?.messageId !== right.forwardedFrom?.place?.messageId ||
+            left.forwardedFrom?.from?.task?.name !== right.forwardedFrom?.from?.task?.name ||
             left.clientMutationId !== right.clientMutationId ||
             left.error !== right.error
         )

@@ -1093,6 +1093,7 @@ export default translation<"ca", typeof en>()({
         forwardingFrom: "Reenvia un missatge de {name}",
         cancelForward: "Cancel·la el reenviament",
         forwardedFrom: "Reenviat de {name}",
+        forwardedFromTask: "Reenviat des d'una tasca",
         forwardedFromChannel: "Reenviat de {name} a #{channel}",
         agentFor: "Happy (per a {name})",
         card: "Targeta",

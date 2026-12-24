@@ -262,6 +262,20 @@ export interface HappyMessagingViaAgent {
     readonly agentId: string;
 }
 
+/** A message in an agent's conversation, where a forwarded one was written. */
+export interface HappyMessagingForwardedPlace {
+    readonly agentId: string;
+    readonly messageId: string;
+}
+
+/** The task whose agent wrote a forwarded message, as it was when it was forwarded. */
+export interface HappyMessagingForwardedTask {
+    /** `null` for a private task, which is never named. */
+    readonly name: string | null;
+    /** Its message there; `null` for a private task. */
+    readonly place: HappyMessagingForwardedPlace | null;
+}
+
 /**
  * Whose words a forwarded message holds, and when they were first written.
  * Forwarding a forwarded message keeps the first author.
@@ -282,6 +296,8 @@ export interface HappyMessagingForwardedFrom {
         readonly channelId: HappyMessagingChannelId;
         readonly messageId: HappyMessagingMessageId;
     } | null;
+    /** The task it is from, for a task's agent's words; an older server never says. */
+    readonly task?: HappyMessagingForwardedTask;
 }
 
 /** A message on its way to another chat, and what its copy there will say it came from. */

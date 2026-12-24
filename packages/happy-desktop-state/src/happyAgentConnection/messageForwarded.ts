@@ -87,6 +87,11 @@ export interface MessageForwardedSend {
             readonly createdAt: number;
             readonly channelId: string | null;
             readonly messageId: string | null;
+            readonly task?: {
+                readonly name: string | null;
+                readonly agentId: string | null;
+                readonly messageId: string | null;
+            };
         };
         readonly text: string;
         readonly blocks: number;
@@ -120,6 +125,15 @@ export function messageForwardedSend(
                 createdAt: from.createdAt,
                 channelId: from.origin?.channelId ?? null,
                 messageId: from.origin?.messageId ?? null,
+                ...(from.task === undefined
+                    ? {}
+                    : {
+                          task: {
+                              name: from.task.name,
+                              agentId: from.task.place?.agentId ?? null,
+                              messageId: from.task.place?.messageId ?? null,
+                          },
+                      }),
             },
             text: message.text,
             blocks: content.length,

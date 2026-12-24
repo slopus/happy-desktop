@@ -18,6 +18,7 @@ import {
     happyMessagingForwardingOf,
     type HappyAgentShareGives,
     type HappyMessagingForwarding,
+    type HappyMessagingForwardedPlace,
     type HappyMessagingMessage,
     type HappyMessagingMessageId,
     type HappyMessagingSettingsView,
@@ -5898,6 +5899,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ?.messageReveal(origin.messageId)
             .catch(() => undefined);
     };
+    /** Opens the message of a task's conversation a forwarded one was made from. */
+    const forwardedPlaceOpen = (place: HappyMessagingForwardedPlace) =>
+        props.onHappyLinkOpen?.(happyMessageLinkFormat({ kind: "agent", ...place }));
     // A Surface a message names opens as its sidebar row does, and so does
     // a channel.
     const referenceSurfaces: MessageReferenceSurfaces | undefined = active
@@ -9465,6 +9469,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 store={messagingStore}
                 sourceOf={forwardedSourceOf}
                 onOriginOpen={forwardedOriginOpen}
+                onPlaceOpen={forwardedPlaceOpen}
             >
                 <HappyAgentVersionProvider lastKnownVersion={active?.version}>
                     <GenUiMachineContext value={genUiMachine}>

@@ -13,6 +13,7 @@ import type {
     HappyMessagingFileDigest,
     HappyMessagingForwardedAgent,
     HappyMessagingForwardedFrom,
+    HappyMessagingForwardedTask,
     HappyMessagingViaAgent,
     HappyMessagingGenUiMedia,
     HappyMessagingJoinedChannel,
@@ -433,6 +434,22 @@ function viaAgentRead(value: unknown): { readonly viaAgent?: HappyMessagingViaAg
     return typeof via?.agentId === "string" ? { viaAgent: { agentId: via.agentId } } : {};
 }
 
+/** The task a forwarded message is from; one the server names nothing of is private. */
+function forwardedTaskRead(value: unknown): { readonly task?: HappyMessagingForwardedTask } {
+    const task = messagingRecordOf(value);
+    if (task === undefined) return {};
+    const { name, agentId, messageId } = task;
+    return {
+        task: {
+            name: typeof name === "string" && name !== "" ? name : null,
+            place:
+                typeof agentId === "string" && typeof messageId === "string"
+                    ? { agentId, messageId }
+                    : null,
+        },
+    };
+}
+
 /** A forwarded message's first author; `null` for a message written where it stands. */
 export function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom | null {
     const from = messagingRecordOf(value);
@@ -450,6 +467,7 @@ export function forwardedFromRead(value: unknown): HappyMessagingForwardedFrom |
                       messageId: messageId as HappyMessagingMessageId,
                   }
                 : null,
+        ...forwardedTaskRead(from.task),
     };
 }
 

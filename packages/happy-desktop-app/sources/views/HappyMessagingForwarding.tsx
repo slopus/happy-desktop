@@ -24,9 +24,10 @@ export function HappyMessagingForwardingProvider(props: {
     store: HappyMessagingStore;
     sourceOf: MessageForwarding["sourceOf"];
     onOriginOpen: NonNullable<MessageForwarding["onOriginOpen"]>;
+    onPlaceOpen: NonNullable<MessageForwarding["onPlaceOpen"]>;
     children: ReactNode;
 }) {
-    const { store, sourceOf, onOriginOpen } = props;
+    const { store, sourceOf, onOriginOpen, onPlaceOpen } = props;
     const people = useSyncExternalStore(store.subscribe, () => store.get().people);
     const viewerId = useSyncExternalStore(store.subscribe, () => store.get().viewerId);
     const channelNames = useSyncExternalStore(store.subscribe, () => channelNamesOf(store));
@@ -37,6 +38,7 @@ export function HappyMessagingForwardingProvider(props: {
                 channelNames,
                 sourceOf,
                 onOriginOpen,
+                onPlaceOpen,
                 ...(viewerId === undefined ? {} : { viewerId }),
             }}
         >

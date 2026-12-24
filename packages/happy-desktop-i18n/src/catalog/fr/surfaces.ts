@@ -1107,6 +1107,7 @@ export default translation<"fr", typeof en>()({
         forwardingFrom: "Transfert de {name}",
         cancelForward: "Annuler le transfert",
         forwardedFrom: "Transféré de {name}",
+        forwardedFromTask: "Transféré depuis une tâche",
         forwardedFromChannel: "Transféré de {name} dans #{channel}",
         agentFor: "Happy (pour {name})",
         card: "Carte",

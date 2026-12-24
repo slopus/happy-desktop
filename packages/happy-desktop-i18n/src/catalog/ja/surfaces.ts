@@ -972,6 +972,7 @@ export default translation<"ja", typeof en>()({
         forwardingFrom: "{name}のメッセージを転送",
         cancelForward: "転送をキャンセル",
         forwardedFrom: "{name}からの転送",
+        forwardedFromTask: "タスクからの転送",
         forwardedFromChannel: "#{channel}の{name}からの転送",
         agentFor: "Happy（{name}用）",
         card: "カード",

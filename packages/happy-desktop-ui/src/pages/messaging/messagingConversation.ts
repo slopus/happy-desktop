@@ -381,6 +381,26 @@ export function messagingForwardedName(
 }
 
 /**
+ * The line over a forwarded message: the task it is from, unnamed when that is
+ * private, or else who first wrote it, and in which channel where that is known.
+ */
+export function messagingForwardedText(
+    from: HappyMessagingForwardedFrom,
+    channel: string | undefined,
+    people: HappyMessagingChannelSnapshot["people"],
+): string {
+    const words = t().surfaces.channelReplies;
+    if (from.task)
+        return from.task.name === null
+            ? words.forwardedFromTask
+            : words.forwardedFrom({ name: from.task.name });
+    const name = messagingForwardedName(from, people);
+    return channel === undefined
+        ? words.forwardedFrom({ name })
+        : words.forwardedFromChannel({ name, channel });
+}
+
+/**
  * A chat's last message on the line under its name in a list: who wrote it,
  * by first name, and how it begins.
  */
@@ -411,21 +431,17 @@ export function messagingLastMessagePreview(
     });
 }
 
-/** The line over a forwarded message: who first wrote it, and in which channel where that is known. */
+/** The line over a forwarded message, and where it leads. */
 function forwardedFromOf(
     from: HappyMessagingForwardedFrom,
     channel: string | undefined,
     snapshot: ChannelTranscript,
 ): ConversationMessageForwardedFrom {
-    const words = t().surfaces.channelReplies;
-    const name = messagingForwardedName(from, snapshot.people);
     return {
-        text:
-            channel === undefined
-                ? words.forwardedFrom({ name })
-                : words.forwardedFromChannel({ name, channel }),
+        text: messagingForwardedText(from, channel, snapshot.people),
         ...(from.viaAgent ? { viaAgent: true as const } : {}),
         ...(from.origin ? { origin: from.origin } : {}),
+        ...(from.task?.place ? { place: from.task.place } : {}),
     };
 }
 

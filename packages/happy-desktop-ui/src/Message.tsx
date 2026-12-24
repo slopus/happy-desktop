@@ -24,7 +24,11 @@ import {
     type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import type { HappyMessagingForwardedFrom, HappyMessagingQuoted } from "happy-desktop-state";
+import type {
+    HappyMessagingForwardedFrom,
+    HappyMessagingForwardedPlace,
+    HappyMessagingQuoted,
+} from "happy-desktop-state";
 import {
     MessageForwardingContext,
     messageForwardedText,
@@ -222,6 +226,8 @@ export type MessageForwardedFrom = {
     readonly viaAgent?: true;
     /** Who and where, which `MessageForwardingContext` says in place of `text` where it is given. */
     readonly from?: HappyMessagingForwardedFrom;
+    /** Its message in an open task's conversation, which `MessageForwardingContext` opens. */
+    readonly place?: HappyMessagingForwardedPlace;
     onOpen?(): void;
 };
 /**
@@ -1383,13 +1389,19 @@ function MessageQuoteAuthor(props: { readonly author: string }) {
 /** The line over forwarded words, which opens where they were written when `onOpen` is given. */
 function MessageForwardedLine(props: { readonly forwardedFrom: MessageForwardedFrom }) {
     const { forwardedFrom } = props;
-    const { from } = forwardedFrom;
+    const { from, place } = forwardedFrom;
     const forwarding = useContext(MessageForwardingContext);
     const text = from && forwarding ? messageForwardedText(from, forwarding) : forwardedFrom.text;
     const origin = from?.origin;
     const originOpen = forwarding?.onOriginOpen;
+    const placeOpen = forwarding?.onPlaceOpen;
     const onOpen =
-        forwardedFrom.onOpen ?? (origin && originOpen ? () => originOpen(origin) : undefined);
+        forwardedFrom.onOpen ??
+        (origin && originOpen
+            ? () => originOpen(origin)
+            : place && placeOpen
+              ? () => placeOpen(place)
+              : undefined);
     const content = (
         <>
             <Icon name="forward" size={12} />

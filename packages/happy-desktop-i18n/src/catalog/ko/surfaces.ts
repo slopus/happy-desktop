@@ -956,6 +956,7 @@ export default translation<"ko", typeof en>()({
         forwardingFrom: "{name}의 메시지 전달",
         cancelForward: "전달 취소",
         forwardedFrom: "{name}의 메시지 전달됨",
+        forwardedFromTask: "작업에서 전달됨",
         forwardedFromChannel: "#{channel}에서 {name}의 메시지 전달됨",
         agentFor: "Happy({name} 담당)",
         card: "카드",

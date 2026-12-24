@@ -987,6 +987,7 @@ export default source({
         forwardingFrom: "Forwarding from {name}",
         cancelForward: "Cancel forward",
         forwardedFrom: "Forwarded from {name}",
+        forwardedFromTask: "Forwarded from a task",
         forwardedFromChannel: "Forwarded from {name} in #{channel}",
         agentFor: "Happy (for {name})",
         card: "Card",
