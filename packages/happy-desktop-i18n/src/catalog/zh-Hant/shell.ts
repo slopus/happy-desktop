@@ -13,6 +13,8 @@ export default translation<"zh-Hant", typeof en>()({
         stopLoading: "停止載入",
     },
     browser: {
+        browseFrom: "瀏覽位置",
+        browsedFrom: "瀏覽位置：{place}",
         title: "瀏覽器",
         addressAndSearch: "網址與搜尋",
         searchOrUrl: "搜尋或輸入網址",

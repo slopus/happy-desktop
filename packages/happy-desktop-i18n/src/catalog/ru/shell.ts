@@ -13,6 +13,8 @@ export default translation<"ru", typeof en>()({
         stopLoading: "Остановить загрузку",
     },
     browser: {
+        browseFrom: "Открывать через",
+        browsedFrom: "Открыто через: {place}",
         title: "Браузер",
         addressAndSearch: "Адрес и поиск",
         searchOrUrl: "Введите запрос или URL",

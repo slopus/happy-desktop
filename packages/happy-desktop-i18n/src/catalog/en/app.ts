@@ -77,6 +77,11 @@ export default source({
         missing: "This automaton isn't here",
     },
     browser: {
+        agentComputer: "Agent's computer",
+        agentComputerDescription:
+            "Browsed through this agent's computer, so it reaches what runs there. Its sign-ins aren't shared with your local pages.",
+        noComputer: "No computer attached",
+        offline: "Offline",
         localDescription:
             "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
         computeDetached:

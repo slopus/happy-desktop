@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
     BrowserPanel,
     type BrowserContentProps,
     type BrowserContentRenderer,
+    type BrowserContext,
     type BrowserFailure,
 } from "../../src/BrowserPanel";
 import { Button } from "../../src/Button";
@@ -322,6 +323,49 @@ export function BrowserPanelPage() {
                     />
                 </TaskWindow>
             </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Where the page is browsed from is a menu: this device, always there, and the computer the task's agent runs on. Only choosing one moves the page."
+                label="Choose where to browse from"
+                number="01f"
+                screen="01f-places-1280x792"
+                window={TASK_WINDOW}
+            >
+                <TaskWindow
+                    front="page"
+                    tabs={taskWindowTabs({ id: "page", label: "x.com", icon: "globe" })}
+                >
+                    <PlacesPanel computer={onlinePlace} initial="local" />
+                </TaskWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The agent's computer went offline while a page was browsed from it: the page stays there, marked, until it is moved."
+                label="Computer offline"
+                number="01g"
+                screen="01g-place-offline-1280x792"
+                window={TASK_WINDOW}
+            >
+                <TaskWindow
+                    front="page"
+                    side={440}
+                    tabs={taskWindowTabs({ id: "page", label: "x.com", icon: "globe" })}
+                >
+                    <PlacesPanel computer={offlinePlace} initial="computer" />
+                </TaskWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="No computer is attached: its row says so and cannot be chosen."
+                label="No computer"
+                number="01h"
+                screen="01h-place-none-1280x792"
+                window={TASK_WINDOW}
+            >
+                <TaskWindow
+                    front="page"
+                    tabs={taskWindowTabs({ id: "page", label: "x.com", icon: "globe" })}
+                >
+                    <PlacesPanel computer={noPlace} initial="local" />
+                </TaskWindow>
+            </FullScreenSpecimen>
             <Specimen
                 detail="network failure · named host · retry from the error page or the toolbar"
                 label="Site unreachable"
@@ -403,6 +447,48 @@ export function BrowserPanelPage() {
                 </div>
             </Specimen>
         </ComponentPage>
+    );
+}
+
+const localPlace: BrowserContext = {
+    kind: "local",
+    label: "Local",
+    description: "Browsed on this device, in your own profile.",
+};
+const onlinePlace: BrowserContext = {
+    kind: "computer",
+    label: "build-01",
+    description: "Browsed through build-01, this agent's computer.",
+};
+const offlinePlace: BrowserContext = {
+    kind: "computer",
+    label: "kirills-build-server-eu-west-02",
+    description: "The computer this agent runs on is offline.",
+    away: true,
+    status: "Offline",
+};
+const noPlace: BrowserContext = {
+    kind: "computer",
+    label: "No computer attached",
+    description: "This agent's compute was disconnected.",
+    away: true,
+    disabled: true,
+};
+
+/** A page whose place can be changed, held here as the app's store holds it. */
+function PlacesPanel(props: { computer: BrowserContext; initial: BrowserContext["kind"] }) {
+    const [kind, kindSet] = useState(props.initial);
+    return (
+        <BrowserPanel
+            active
+            context={kind === "local" ? localPlace : props.computer}
+            initialUrl="https://x.com/"
+            key={kind}
+            onExternalOpen={() => undefined}
+            onSettingsOpen={() => undefined}
+            places={{ items: [localPlace, props.computer], onSelect: (next) => kindSet(next) }}
+            renderContent={BrowserPreview}
+        />
     );
 }
 

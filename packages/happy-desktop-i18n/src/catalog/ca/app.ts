@@ -85,6 +85,11 @@ export default translation<"ca", typeof en>()({
         missing: "Aquest autòmat no és aquí",
     },
     browser: {
+        agentComputer: "Ordinador de l'agent",
+        agentComputerDescription:
+            "Es navega a través de l'ordinador d'aquest agent, de manera que arriba al que s'hi executa. Els seus inicis de sessió no es comparteixen amb les teves pàgines locals.",
+        noComputer: "Cap ordinador connectat",
+        offline: "Fora de línia",
         localDescription:
             "Es navega en aquest dispositiu, amb el teu perfil. Les pàgines comparteixen els inicis de sessió entre elles i no poden accedir al que s'executa als ordinadors dels teus agents.",
         computeDetached:

@@ -31,6 +31,12 @@ export type HappyAgentBrowserNetworkId = string & {
     readonly [happyAgentBrowserNetworkIdBrand]: true;
 };
 
+/**
+ * Where a browser page is browsed from: the reader's own device, in their own
+ * profile, or the computer the tab's agent runs on, on that agent's network.
+ */
+export type HappyAgentBrowserPlace = "local" | "computer";
+
 /** Branded identifier of a project the daemon owns durably (CUID2 on the wire). */
 export type HappyAgentProjectId = string & { readonly [happyAgentProjectIdBrand]: true };
 

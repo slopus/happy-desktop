@@ -86,6 +86,11 @@ export default translation<"pl", typeof en>()({
         missing: "Tego automatu tu nie ma",
     },
     browser: {
+        agentComputer: "Komputer agenta",
+        agentComputerDescription:
+            "Przeglądane przez komputer tego agenta, więc ma dostęp do tego, co na nim działa. Zalogowania nie są współdzielone z twoimi lokalnymi stronami.",
+        noComputer: "Brak podłączonego komputera",
+        offline: "Offline",
         localDescription:
             "Przeglądane na tym urządzeniu, w twoim własnym profilu. Strony współdzielą zalogowania i nie mają dostępu do tego, co działa na komputerach twoich agentów.",
         computeDetached:

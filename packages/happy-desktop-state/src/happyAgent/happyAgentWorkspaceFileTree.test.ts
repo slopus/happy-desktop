@@ -596,7 +596,7 @@ describe("All files on a Happy Cloud conversation follows its compute", () => {
         const { workspace, unsubscribe } = store(disk, storage(), chat);
         workspace.conversationOpen(SESSION, GROUP);
         await settle();
-        workspace.panel.browserAdd("http://localhost:5173/");
+        workspace.panel.browserLinkAdd("http://localhost:5173/");
         const page = () => workspace.panel.get().browserTabs[0];
         expect(page()).toMatchObject({ agentId: SESSION, reopenings: 0 });
         expect(page()).not.toHaveProperty("closed");

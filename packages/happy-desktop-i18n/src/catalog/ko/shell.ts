@@ -13,6 +13,8 @@ export default translation<"ko", typeof en>()({
         stopLoading: "로딩 중지",
     },
     browser: {
+        browseFrom: "탐색 위치",
+        browsedFrom: "탐색 위치: {place}",
         title: "브라우저",
         addressAndSearch: "주소 및 검색",
         searchOrUrl: "검색어 또는 URL 입력",

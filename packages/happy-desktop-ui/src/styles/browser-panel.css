@@ -73,6 +73,38 @@
     text-overflow: ellipsis;
 }
 
+/* The same words as a menu of the places to browse from: a control now, so it
+   has the ghost button's face, and gives way in a tight row the same way. */
+.happy-menu-button.happy-browser-panel__places {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40cqw;
+    margin-right: 2px;
+}
+
+.happy-browser-panel__places > .happy-button {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: 6px;
+    font-weight: 400;
+    letter-spacing: normal;
+}
+
+.happy-browser-panel__places > .happy-button > .happy-button__content {
+    flex: 0 1 auto;
+    max-width: 100%;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-browser-panel__places > .happy-button .happy-button__label {
+    display: block;
+    flex: 0 1 auto;
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
 .happy-browser-panel__unavailable {
     box-sizing: border-box;
     flex: none;

@@ -245,7 +245,7 @@ it("opens no artifact tab without a conversation to hold it", () => {
 
 it("closes an agent's pages while its compute is away and opens them again where they were", () => {
     const { store } = panelCreate();
-    store.browserAdd("http://localhost:5173/");
+    store.browserLinkAdd("http://localhost:5173/");
     const tab = store.get().tabs[0]!;
     store.browserNetworkBind(tab.id, "net_one" as Parameters<typeof store.browserNetworkBind>[1]);
     store.browserUpdate(tab.id, { url: "http://localhost:5173/settings" });
@@ -274,7 +274,7 @@ it("closes an agent's pages while its compute is away and opens them again where
     expect(store.get().browserTabs[0]).toMatchObject({ closed: "computeDetached" });
 
     // A page opened while the compute is away opens closed.
-    store.browserAdd("http://localhost:3000/");
+    store.browserLinkAdd("http://localhost:3000/");
     expect(store.get().tabs[1]).toMatchObject({ closed: "computeDetached" });
 
     // Attached again: both open again where they were, as new pages, and the
@@ -296,8 +296,8 @@ afterEach(() => {
 it("closes an agent's pages when its server refuses a tunnel, and asks again later, waiting longer each time it is refused at once", () => {
     vi.useFakeTimers();
     const { store } = panelCreate();
-    store.browserAdd("http://localhost:5173/");
-    store.browserAdd("http://localhost:3000/");
+    store.browserLinkAdd("http://localhost:5173/");
+    store.browserLinkAdd("http://localhost:3000/");
     const [first] = store.get().tabs;
     store.browserNetworkBind(
         first!.id,
@@ -309,7 +309,7 @@ it("closes an agent's pages when its server refuses a tunnel, and asks again lat
 
     // One refused page closes every page of its agent, and one opened now opens closed.
     store.browserTunnelRefused(first!.id, "computeOffline");
-    store.browserAdd("http://localhost:8080/");
+    store.browserLinkAdd("http://localhost:8080/");
     expect(closures()).toEqual(["computeOffline", "computeOffline", "computeOffline"]);
 
     // Compute stated for the first time as present may be the compute just
@@ -347,7 +347,7 @@ it("closes an agent's pages when its server refuses a tunnel, and asks again lat
 it("lets stated compute take over pages a refused tunnel closed", () => {
     vi.useFakeTimers();
     const { store } = panelCreate();
-    store.browserAdd("http://localhost:5173/");
+    store.browserLinkAdd("http://localhost:5173/");
     const tab = store.get().tabs[0]!;
     const online = { kind: "computer", computerId: "cmp_a", online: true } as const;
     store.computeApply(AGENT, online);
@@ -380,7 +380,7 @@ it("lets stated compute take over pages a refused tunnel closed", () => {
 it("closes a page whose tunnel failed without a compute refusal once its compute is stated detached", () => {
     vi.useFakeTimers();
     const { store } = panelCreate();
-    store.browserAdd("http://localhost:5173/");
+    store.browserLinkAdd("http://localhost:5173/");
     const tab = store.get().tabs[0]!;
     store.browserNetworkBind(tab.id, "net_one" as Parameters<typeof store.browserNetworkBind>[1]);
     const online = { kind: "computer", computerId: "cmp_a", online: true } as const;
@@ -416,7 +416,7 @@ it("opens a page closed for an offline computer again when a computer changes, a
         { url: "http://localhost:5173/", networkId: "net_art" },
         "Page",
     );
-    store.browserAdd("http://localhost:3000/");
+    store.browserLinkAdd("http://localhost:3000/");
     const offline = { kind: "computer", computerId: "cmp_a", online: false } as const;
     store.computeApply(AGENT, offline);
     expect(store.get().tabs.map((tab) => tab.kind === "browser" && tab.closed)).toEqual([

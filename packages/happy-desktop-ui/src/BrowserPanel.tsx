@@ -4,6 +4,7 @@ import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 import { Icon, type IconName } from "./Icon";
+import { MenuButton } from "./MenuButton";
 import { PaneHeader, type PaneHeaderChrome } from "./PaneControls";
 import { Tooltip } from "./Tooltip";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -228,6 +229,15 @@ export interface BrowserPanelProps {
      * end: the reader's own profile, or the computer an agent browses from.
      */
     context?: BrowserContext;
+    /**
+     * The places the page can be browsed from. Given, the context is a menu of
+     * them, and choosing one hands it to the owner with the page's address,
+     * which opens the page there. Absent, the context only says where it is.
+     */
+    places?: {
+        readonly items: readonly BrowserContext[];
+        onSelect(kind: BrowserContext["kind"], url: string | undefined): void;
+    };
     /** Opens the page's address in the system's browser. Absent, nothing offers it. */
     onExternalOpen?(url: string): void;
     /**
@@ -257,6 +267,18 @@ export interface BrowserContext {
     readonly label: string;
     /** What browsing there means for the page, said by the tag's tooltip. */
     readonly description: string;
+    /** The computer cannot be reached now: it is offline, or none is attached. */
+    readonly away?: true;
+    /** A quiet word on its row in the menu of places, such as "Offline". */
+    readonly status?: string;
+    /** There is no such place to go to now, so its row cannot be chosen. */
+    readonly disabled?: true;
+}
+
+/** A place's glyph: the reader's own device, an agent's computer, or one that is away. */
+function browserPlaceIcon(place: BrowserContext): IconName {
+    if (place.away) return "unlink";
+    return place.kind === "local" ? "laptop" : "computer";
 }
 
 /** Why a browser tab has no page right now, in the reader's words. */
@@ -414,16 +436,49 @@ export function BrowserPanel(props: BrowserPanelProps) {
         <div className="happy-browser-panel__navigation">
             {props.context ? (
                 <Tooltip align="start" label={props.context.description} placement="bottom">
-                    <span
-                        className="happy-browser-panel__context"
-                        data-happy-desktop-ui="browser-context"
-                        data-kind={props.context.kind}
-                    >
-                        <Ionicon name="desktop-outline" size={12} />
-                        <span className="happy-browser-panel__context-label">
-                            {props.context.label}
+                    {props.places ? (
+                        <MenuButton
+                            className="happy-browser-panel__places"
+                            data-testid="browser-places"
+                            icon={browserPlaceIcon(props.context)}
+                            items={props.places.items.map((place) => ({
+                                kind: "item",
+                                id: place.kind,
+                                label: place.label,
+                                icon: browserPlaceIcon(place),
+                                checked: place.kind === props.context?.kind,
+                                ...(place.status === undefined ? {} : { detail: place.status }),
+                                ...(place.disabled && place.kind !== props.context?.kind
+                                    ? { disabled: true }
+                                    : {}),
+                            }))}
+                            label={t().shell.browser.browsedFrom({ place: props.context.label })}
+                            menuLabel={t().shell.browser.browseFrom}
+                            onSelect={(id) => {
+                                const place = props.places?.items.find((item) => item.kind === id);
+                                if (!place || place.kind === props.context?.kind) return;
+                                // A page that failed never became the location.
+                                props.places?.onSelect(
+                                    place.kind,
+                                    (view.failure?.url ?? view.location) || undefined,
+                                );
+                            }}
+                            overlay
+                            text={props.context.label}
+                            trailingIcon="chevron-down"
+                        />
+                    ) : (
+                        <span
+                            className="happy-browser-panel__context"
+                            data-happy-desktop-ui="browser-context"
+                            data-kind={props.context.kind}
+                        >
+                            <Icon name={browserPlaceIcon(props.context)} size={12} />
+                            <span className="happy-browser-panel__context-label">
+                                {props.context.label}
+                            </span>
                         </span>
-                    </span>
+                    )}
                 </Tooltip>
             ) : null}
 

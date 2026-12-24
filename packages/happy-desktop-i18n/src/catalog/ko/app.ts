@@ -77,6 +77,11 @@ export default translation<"ko", typeof en>()({
         missing: "이 오토마톤을 찾을 수 없어요",
     },
     browser: {
+        agentComputer: "에이전트의 컴퓨터",
+        agentComputerDescription:
+            "이 에이전트의 컴퓨터를 통해 탐색하므로 그곳에서 실행 중인 것에 접근할 수 있어요. 로그인 상태는 로컬 페이지와 공유되지 않아요.",
+        noComputer: "연결된 컴퓨터 없음",
+        offline: "오프라인",
         localDescription:
             "이 기기에서 내 프로필로 탐색해요. 페이지끼리 로그인 상태를 공유하며, 에이전트의 컴퓨터에서 실행 중인 것에는 접근할 수 없어요.",
         computeDetached:

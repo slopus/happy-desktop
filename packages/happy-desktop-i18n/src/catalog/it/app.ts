@@ -85,6 +85,11 @@ export default translation<"it", typeof en>()({
         missing: "Questo automa non è qui",
     },
     browser: {
+        agentComputer: "Computer dell'agente",
+        agentComputerDescription:
+            "Navigazione tramite il computer di questo agente, quindi raggiunge ciò che è in esecuzione lì. I suoi accessi non sono condivisi con le tue pagine locali.",
+        noComputer: "Nessun computer collegato",
+        offline: "Offline",
         localDescription:
             "Navigazione su questo dispositivo, nel tuo profilo. Le pagine condividono gli accessi tra loro e non raggiungono ciò che è in esecuzione sui computer dei tuoi agenti.",
         computeDetached:
