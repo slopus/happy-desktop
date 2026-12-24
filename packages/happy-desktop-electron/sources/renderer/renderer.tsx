@@ -75,6 +75,7 @@ import {
     appearanceThemeSyncCreate,
     hostModeOf,
     type ThemeMode,
+    KEEP_AWAKE_MODE_DEFAULT,
     keepAwakeStoreOwnedCreate,
     type KeepAwakeStore,
     commandPaletteStoreCreate,
@@ -209,7 +210,7 @@ import {
 } from "./desktopAppearanceTheme";
 import { desktopAttentionPersistence } from "./desktopAttention";
 import { desktopClientToolsCreate } from "./desktopClientTools";
-import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
+import { happyAgentDirectoryKeepAwakeAgents, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
 import {
     localOnboardingStoreCreate,
@@ -3813,8 +3814,8 @@ if (cloudWebJoinOpened) {
             ...(preferences.initialKeepAwake === undefined
                 ? {}
                 : { mode: preferences.initialKeepAwake }),
-            agentWorking: {
-                get: () => happyAgentDirectoryAgentWorking(happyAgents.get()),
+            agents: {
+                get: () => happyAgentDirectoryKeepAwakeAgents(happyAgents.get()),
                 subscribe: happyAgents.subscribe,
             },
         });
@@ -3827,7 +3828,7 @@ if (cloudWebJoinOpened) {
                 appearanceReceive?.(next);
                 settingsReceived(settings);
                 titleShimmerReceived(next.titleShimmerEnabled);
-                keepAwakeReceived(next.keepAwake ?? "agent");
+                keepAwakeReceived(next.keepAwake ?? KEEP_AWAKE_MODE_DEFAULT);
             });
         };
         const onboarding = analytics.onboardingObserve(onboardingStore, welcome);

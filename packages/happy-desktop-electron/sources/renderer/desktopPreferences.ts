@@ -12,6 +12,7 @@ import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
     happyAgentPermissionModeRead,
     happyAgentThinkingLevelRead,
+    KEEP_AWAKE_MODE_DEFAULT,
 } from "happy-desktop-state";
 import type {
     DesktopAppearanceMode,
@@ -121,7 +122,9 @@ export function desktopPreferencesCreate(
             commit({ ...config, appearance: mode, scrollbarVisibility });
         },
         keepAwakeChanged(mode) {
-            if (config.keepAwake === mode) return;
+            // The store also notifies when an agent starts or stops. A default
+            // still in force is not a choice, so it is not written down as one.
+            if ((config.keepAwake ?? KEEP_AWAKE_MODE_DEFAULT) === mode) return;
             commit({ ...config, keepAwake: mode });
         },
         settingsChanged(snapshot) {

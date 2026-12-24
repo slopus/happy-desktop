@@ -7,18 +7,25 @@
  * the machine awake follows the same snapshot. Keeping it here also keeps the
  * selection out of the application layer, which may not own React state.
  *
- * Following the state principles, the constructor opens nothing. Whether an
- * agent is working is observed only while the store has a subscriber and only
- * while the mode actually depends on it, so a backgrounded surface does no work.
+ * Following the state principles, the constructor opens nothing. The agents are
+ * observed only while the store has a subscriber, so a backgrounded surface
+ * does no work.
  */
 export type KeepAwakeMode = "on" | "agent" | "off";
+
+/**
+ * What applies until the reader chooses. A computer asleep between two runs is
+ * out of its phone's reach, and the message that would start the next run
+ * cannot wake it, so following only the running work is not enough.
+ */
+export const KEEP_AWAKE_MODE_DEFAULT: KeepAwakeMode = "on";
 
 export interface KeepAwakeSnapshot {
     /** The user's selection. */
     readonly mode: KeepAwakeMode;
     /** Whether an agent this computer runs is working right now. */
     readonly agentWorking: boolean;
-    /** Whether the computer is being held awake, after resolving `agent`. */
+    /** Whether the computer is being held awake, after resolving the mode. */
     readonly active: boolean;
 }
 
@@ -29,33 +36,40 @@ export interface KeepAwakeStore {
     [Symbol.dispose](): void;
 }
 
-/** What the `agent` mode resolves against: a live read of whether work is running. */
-export interface KeepAwakeAgentWorkingSource {
-    get(): boolean;
+export interface KeepAwakeAgents {
+    /** Whether this computer runs a Happy Agent at all. */
+    readonly running: boolean;
+    /** Whether one of its agents is working right now. */
+    readonly working: boolean;
+}
+
+/** What the modes resolve against: a live read of this computer's own agents. */
+export interface KeepAwakeAgentsSource {
+    get(): KeepAwakeAgents;
     subscribe(listener: () => void): () => void;
 }
 
 export interface KeepAwakeStoreOptions {
-    /** Initial selection; defaults to following the agents. */
+    /** Initial selection; `KEEP_AWAKE_MODE_DEFAULT` until the reader has chosen. */
     readonly mode?: KeepAwakeMode;
     /**
-     * Where the `agent` mode reads whether an agent is working. Absent, no
-     * agent is ever working, so `agent` behaves as `off`.
+     * Where the modes read this computer's agents. Absent, it runs none, so
+     * there is nothing to stay awake for and every mode behaves as `off`.
      */
-    readonly agentWorking?: KeepAwakeAgentWorkingSource;
+    readonly agents?: KeepAwakeAgentsSource;
 }
 
-const NO_AGENT: KeepAwakeAgentWorkingSource = {
-    get: () => false,
+const NO_AGENTS: KeepAwakeAgentsSource = {
+    get: () => ({ running: false, working: false }),
     subscribe: () => () => undefined,
 };
 
-function activeResolve(mode: KeepAwakeMode, agentWorking: boolean): boolean {
-    return mode === "on" || (mode === "agent" && agentWorking);
+function activeResolve(mode: KeepAwakeMode, agents: KeepAwakeAgents): boolean {
+    return (mode === "on" && agents.running) || (mode === "agent" && agents.working);
 }
 
 /**
- * Creates a keep-awake store. The agent-working source is injectable so tests
+ * Creates a keep-awake store. The agents source is injectable so tests
  * drive it deterministically. Listeners are notified only when the resolved
  * snapshot actually changes, so an agent starting while the mode ignores it is
  * not a notification.
@@ -65,20 +79,22 @@ export function keepAwakeStoreCreate(options: KeepAwakeStoreOptions = {}): KeepA
 }
 
 export function keepAwakeStoreOwnedCreate(options: KeepAwakeStoreOptions = {}) {
-    const source = options.agentWorking ?? NO_AGENT;
+    const source = options.agents ?? NO_AGENTS;
     const listeners = new Set<() => void>();
-    let mode: KeepAwakeMode = options.mode ?? "agent";
+    let mode: KeepAwakeMode = options.mode ?? KEEP_AWAKE_MODE_DEFAULT;
+    const initial = source.get();
     let snapshot: KeepAwakeSnapshot = {
         mode,
-        agentWorking: source.get(),
-        active: activeResolve(mode, source.get()),
+        agentWorking: initial.working,
+        active: activeResolve(mode, initial),
     };
     let sourceUnsubscribe: (() => void) | undefined;
     let disposed = false;
 
     const publish = (): void => {
-        const agentWorking = source.get();
-        const active = activeResolve(mode, agentWorking);
+        const agents = source.get();
+        const agentWorking = agents.working;
+        const active = activeResolve(mode, agents);
         if (
             snapshot.mode === mode &&
             snapshot.agentWorking === agentWorking &&
