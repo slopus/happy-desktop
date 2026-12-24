@@ -95,13 +95,13 @@ import { happyAgentProfileSourceCreate } from "./happyAgentProfileSource";
 import { happyAgentTranscriptConnectCreate } from "./happyAgentTranscriptSource";
 import { happyAgentUsageSourceCreate } from "./happyAgentUsageSource";
 import { cloudSignInListenerOf } from "./desktopCloudSignInListener";
-import {
-    desktopOs,
-    type DesktopConfigStores,
-    type HappyAgentCloudObserve,
-    type HappyAgentConfigObserve,
-    type HappyAgentMobilePairingObserve,
+import type {
+    DesktopConfigStores,
+    HappyAgentCloudObserve,
+    HappyAgentConfigObserve,
+    HappyAgentMobilePairingObserve,
 } from "./desktopAnalytics";
+import { desktopOs } from "./desktopOs";
 import { t } from "happy-desktop-i18n";
 
 declare const __HAPPY_RENDERER_VERSION__: string;

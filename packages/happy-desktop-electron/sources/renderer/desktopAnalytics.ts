@@ -39,7 +39,6 @@ import {
     type AnalyticsStep,
     type AnalyticsCommonProperties,
     type AnalyticsCreateErrorCode,
-    type AnalyticsDesktopOs,
     type AnalyticsErrorArea,
     type AnalyticsErrorCode,
     type AnalyticsEventName,
@@ -173,6 +172,7 @@ import type {
 } from "./desktopCloudInviteStore";
 import type { DesktopCloudWaitlistReport } from "./desktopCloudWaitlistStore";
 import type { DesktopAgentBrokenStore } from "./desktopAgentBroken";
+import { desktopOs } from "./desktopOs";
 import { localWebBuild } from "./localWebBuild";
 
 declare const __HAPPY_RENDERER_VERSION__: string;
@@ -445,21 +445,6 @@ function usageAnalyticsPersistence(): UsageAnalyticsPersistence {
             localStorage.setItem(USAGE_ANALYTICS_KEY, JSON.stringify(document));
         },
     };
-}
-
-/**
- * The operating system this window runs on. The browser is not ours and gives
- * no typed answer, so this boundary reads its platform string once. Electron
- * ships for these three only, and the rest of its builds are Linux ones.
- */
-export function desktopOs(): AnalyticsDesktopOs {
-    const platform = (
-        (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
-            ?.platform ?? navigator.platform
-    ).toLowerCase();
-    if (platform.startsWith("mac")) return "mac";
-    if (platform.startsWith("win")) return "win";
-    return "linux";
 }
 
 function outcomeOf(result: HappyAgentActionResult): AnalyticsOutcome {

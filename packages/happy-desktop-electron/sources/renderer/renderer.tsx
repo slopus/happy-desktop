@@ -317,7 +317,8 @@ import { desktopWelcomeCloudRestore, desktopWelcomePersistence } from "./desktop
 import { desktopNavigationOrderPersistence } from "./desktopNavigationOrder";
 import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
 import { DesktopBootGate, desktopBootSkip } from "./DesktopBootGate";
-import { desktopAnalyticsCreate, desktopOs, type DesktopAnalytics } from "./desktopAnalytics";
+import { desktopAnalyticsCreate, type DesktopAnalytics } from "./desktopAnalytics";
+import { desktopOs } from "./desktopOs";
 import { desktopAgentUpdateStoreCreate } from "./desktopAgentUpdateStore";
 import {
     DesktopAgentBrokenGate,

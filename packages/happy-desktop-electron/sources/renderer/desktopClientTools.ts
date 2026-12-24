@@ -13,7 +13,7 @@ import {
     type HappyAgentClientToolsConnection,
     type HappyAgentClientToolsStore,
 } from "happy-desktop-state";
-import { desktopOs } from "./desktopAnalytics";
+import { desktopOs } from "./desktopOs";
 import { desktopDeviceId } from "./desktopEnvironment";
 
 declare const __HAPPY_RENDERER_VERSION__: string;
