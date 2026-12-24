@@ -232,7 +232,10 @@ export type GenUiAction =
       }
     | { readonly type: "secret"; readonly secret: GenUiSecretPrefill }
     | { readonly type: "cluster_secret"; readonly secret: GenUiClusterSecretPrefill }
-    | { readonly type: "plugin"; readonly plugin: { readonly id: string } }
+    | {
+          readonly type: "plugin";
+          readonly plugin: { readonly id: string; readonly installationId?: string };
+      }
     /** Opens Billing settings; where this person has no Billing, nothing opens. */
     | { readonly type: "billing" }
     /** Approves or denies an agent joining the person's private computer; the server reads which. */
@@ -660,8 +663,12 @@ function action(value: unknown): GenUiAction | undefined {
             return secret ? { type: "cluster_secret", secret } : undefined;
         }
         case "plugin": {
-            const id = text(record(source.plugin)?.id);
-            return id ? { type: "plugin", plugin: { id } } : undefined;
+            const plugin = record(source.plugin);
+            const id = text(plugin?.id);
+            if (!id) return undefined;
+            if (plugin?.installationId === undefined) return { type: "plugin", plugin: { id } };
+            const installationId = text(plugin.installationId);
+            return installationId ? { type: "plugin", plugin: { id, installationId } } : undefined;
         }
         case "submit": {
             const fixed = new Map<string, GenUiSubmitValue>();

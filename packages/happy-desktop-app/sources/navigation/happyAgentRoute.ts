@@ -95,8 +95,15 @@ export type HappyAgentRoute =
     | { readonly kind: "happyAgent"; readonly happyAgentId: string }
     | { readonly kind: "settings" }
     | { readonly kind: "settingsSection"; readonly section: string }
-    /** One plugin of this window's Happy Agent, open inside Settings › Plugins. */
-    | { readonly kind: "settingsPlugin"; readonly pluginId: string }
+    /**
+     * One plugin of this window's Happy Agent, open inside Settings › Plugins;
+     * with an installation, that one's setup open over it.
+     */
+    | {
+          readonly kind: "settingsPlugin";
+          readonly pluginId: string;
+          readonly installationId?: string;
+      }
     /** Where one handbook page used to be addressed; it opens in the handbook now. */
     | { readonly kind: "settingsHandbookItem"; readonly itemId: string }
     /** One Happy Cloud computer's system monitor, open inside Settings › Compute. */
@@ -204,7 +211,9 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
         case "settingsSection":
             return `/settings/${part(route.section)}`;
         case "settingsPlugin":
-            return `/settings/plugins/${part(route.pluginId)}`;
+            return route.installationId === undefined
+                ? `/settings/plugins/${part(route.pluginId)}`
+                : `/settings/plugins/${part(route.pluginId)}/${part(route.installationId)}`;
         case "settingsHandbookItem":
             return `/settings/handbook/${part(route.itemId)}`;
         case "settingsComputerMonitor":
@@ -374,6 +383,8 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
             if (first === undefined) return { kind: "settings" };
             if (first === "plugins" && second !== undefined && segments.length === 3)
                 return { kind: "settingsPlugin", pluginId: second };
+            if (first === "plugins" && second !== undefined && third && segments.length === 4)
+                return { kind: "settingsPlugin", pluginId: second, installationId: third };
             if (first === "handbook" && second !== undefined && segments.length === 3)
                 return { kind: "settingsHandbookItem", itemId: second };
             if (first === "secrets" && second !== undefined && segments.length === 3)
@@ -586,7 +597,14 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         }
         case "settingsPlugin": {
             const pluginId = fieldOf(record, "pluginId");
-            return pluginId ? { kind: "settingsPlugin", pluginId } : undefined;
+            const installationId = fieldOf(record, "installationId");
+            return pluginId
+                ? {
+                      kind: "settingsPlugin",
+                      pluginId,
+                      ...(installationId ? { installationId } : {}),
+                  }
+                : undefined;
         }
         case "settingsHandbookItem": {
             const itemId = fieldOf(record, "itemId");

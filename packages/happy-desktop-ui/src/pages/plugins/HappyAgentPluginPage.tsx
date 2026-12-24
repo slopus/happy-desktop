@@ -127,6 +127,8 @@ export interface HappyAgentPluginPageProps {
      * Read when the page mounts; the dialog then opens and closes by itself.
      */
     configureOpen?: boolean;
+    /** Opens with this one installation's setup shown, as a card asking for it does. */
+    configureInstallationId?: string;
     /**
      * Drawn inside a page that already has the header and the scrolling, such
      * as Settings: just the content, with no header or scrollport of its own.
@@ -186,6 +188,9 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                 <PluginStoreDetail
                     installations={installations}
                     manage={snapshot.manage}
+                    memberInstallations={(snapshot.memberInstallations ?? []).filter(
+                        (entry) => entry.pluginId === props.pluginId,
+                    )}
                     page={props}
                     plugin={{ ...plugin, store: plugin.store }}
                 />
@@ -727,7 +732,7 @@ export function HappyAgentPluginSetup(props: {
  * Names an installation: what the team calls it beside its plugin's name,
  * such as the account it connects. Empty takes the label away.
  */
-function InstallationRename(props: {
+export function InstallationRename(props: {
     readonly installation: HappyAgentPluginInstallation;
     readonly onClose: () => void;
     readonly onLabelChange: NonNullable<HappyAgentPluginPageProps["onLabelChange"]>;

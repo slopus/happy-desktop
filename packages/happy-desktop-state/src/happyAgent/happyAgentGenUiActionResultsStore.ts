@@ -83,7 +83,13 @@ export interface HappyAgentGenUiActionResultsStore {
     get(): HappyAgentGenUiLocalResults;
     subscribe(listener: () => void): () => void;
     readonly conversations: HappyAgentConnection["genUiActions"];
-    pluginSetupWatch(source: HappyAgentGenUiSource, element: string, pluginId: string): void;
+    /** `installationId` names the one installation the element asks for, whatever others are set up. */
+    pluginSetupWatch(
+        source: HappyAgentGenUiSource,
+        element: string,
+        pluginId: string,
+        installationId?: string,
+    ): void;
     pluginPageShow(pluginId: string): void;
     pluginPageHide(pluginId: string): void;
     /** Saves a secret form, answering the server's answer; saving again after a lost one repeats it. */
@@ -126,6 +132,7 @@ interface Submission {
 
 interface Watch extends Submission {
     readonly pluginId: string;
+    readonly installationId?: string;
     sending: boolean;
     failures: number;
     retry?: ReturnType<typeof setTimeout>;
@@ -290,7 +297,12 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             watch.retry !== undefined ||
             !pages.has(watch.pluginId) ||
             installations === watch.sentWith ||
-            !installations.some((i) => i.pluginId === watch.pluginId && i.status === "active")
+            !installations.some(
+                (i) =>
+                    i.pluginId === watch.pluginId &&
+                    (watch.installationId === undefined || i.id === watch.installationId) &&
+                    i.status === "active",
+            )
         )
             return;
         watch.sending = true;
@@ -326,13 +338,14 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
         get: () => store.getState(),
         subscribe: (listener) => store.subscribe(listener),
         conversations: connection.genUiActions,
-        pluginSetupWatch(source, element, pluginId) {
+        pluginSetupWatch(source, element, pluginId, installationId) {
             if (disposed || !source.origin) return;
             const key = keyOf(source, element);
             const watch: Watch = watches.get(key) ?? {
                 source,
                 element,
                 pluginId,
+                ...(installationId === undefined ? {} : { installationId }),
                 kind: "plugin",
                 title: pluginId,
                 id: idCreate(),

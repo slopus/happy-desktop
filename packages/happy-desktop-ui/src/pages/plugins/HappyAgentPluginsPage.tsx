@@ -116,6 +116,13 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
             onInstall={install}
             onOpen={props.onPluginOpen}
             plugin={plugin}
+            installed={
+                plugin.kind === "feature"
+                    ? 0
+                    : [...snapshot.installations, ...(snapshot.memberInstallations ?? [])].filter(
+                          (entry) => entry.pluginId === plugin.id,
+                      ).length
+            }
         />
     );
     const shelves = new Map<
@@ -357,6 +364,8 @@ function usePluginPill(props: {
 
 function PluginShelfRow(props: {
     readonly plugin: HappyAgentPlugin;
+    /** How many installations of it the reader knows of, theirs, the team's and other members'. */
+    readonly installed: number;
     readonly manage: boolean;
     readonly onOpen: (pluginId: string) => void;
     readonly onInstall: (pluginId: string, owner?: HappyAgentPluginOwner) => Promise<unknown>;
@@ -386,6 +395,11 @@ function PluginShelfRow(props: {
                     >
                         {pill.error ?? (plugin.store?.tagline || plugin.description)}
                     </span>
+                    {props.installed === 0 ? null : (
+                        <span className="happy-plugin-store-row__meta">
+                            {t().content.plugins.installedCount({ count: props.installed })}
+                        </span>
+                    )}
                 </span>
             </button>
             <PluginStorePill

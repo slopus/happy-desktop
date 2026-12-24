@@ -991,6 +991,23 @@ const settingsPluginRoute = createRoute({
     path: "/settings/plugins/$pluginId",
 });
 
+/** One installation of a plugin, its setup open over the plugin's page. */
+const settingsPluginInstallationRoute = createRoute({
+    component: HappyAgentSettingsRoute,
+    getParentRoute: () => rootRoute,
+    path: "/settings/plugins/$pluginId/$installationId",
+});
+
+/** Where a plugin opens: its page, or one installation's setup over it. */
+function settingsPluginTo(pluginId: string, installationId?: string) {
+    return installationId === undefined
+        ? ({ params: { pluginId }, to: "/settings/plugins/$pluginId" } as const)
+        : ({
+              params: { pluginId, installationId },
+              to: "/settings/plugins/$pluginId/$installationId",
+          } as const);
+}
+
 /** Where one handbook page used to be addressed, inside Settings › Handbook. */
 const settingsHandbookItemRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -1053,6 +1070,7 @@ const routeTree = rootRoute.addChildren([
     settingsIndexRoute,
     settingsSectionRoute,
     settingsPluginRoute,
+    settingsPluginInstallationRoute,
     settingsHandbookItemRoute,
     settingsComputerMonitorRoute,
     settingsClusterSecretRoute,
@@ -1295,8 +1313,8 @@ function HappyAgentWorkspaceLayout() {
             }
             artifactsOpen={shows.artifacts}
             feedOpen={shows.feed}
-            onPluginOpen={(pluginId) =>
-                void navigate({ params: { pluginId }, to: "/settings/plugins/$pluginId" })
+            onPluginOpen={(pluginId, installationId) =>
+                void navigate(settingsPluginTo(pluginId, installationId))
             }
             handbookOpen={shows.handbook}
             {...(shows.handbook && params.itemId !== undefined
@@ -1655,8 +1673,8 @@ function HappyAgentSettingsRoute() {
                 void navigate({ params: { section }, replace: true, to: "/settings/$section" });
             }}
             onClose={() => happyAgentRouterSettingsClose(router)}
-            onPluginOpen={(pluginId) =>
-                void navigate({ params: { pluginId }, to: "/settings/plugins/$pluginId" })
+            onPluginOpen={(pluginId, installationId) =>
+                void navigate(settingsPluginTo(pluginId, installationId))
             }
             onUserProfileOpen={(happyAgentId, userId) =>
                 void navigate({
@@ -1682,6 +1700,9 @@ function HappyAgentSettingsRoute() {
             happyAgents={context.happyAgents}
             platform={context.platform}
             {...(params.pluginId === undefined ? {} : { pluginId: params.pluginId })}
+            {...(params.installationId === undefined
+                ? {}
+                : { pluginInstallationId: params.installationId })}
             {...(params.computerId === undefined ? {} : { computerMonitorId: params.computerId })}
             {...(params.secretId === undefined ? {} : { clusterSecretId: params.secretId })}
             section={

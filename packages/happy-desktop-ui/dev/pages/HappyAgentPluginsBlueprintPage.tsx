@@ -442,7 +442,7 @@ const remoteMcp: HappyAgentPlugin = {
                 },
                 {
                     key: "token",
-                    label: "Bearer token",
+                    label: "Access token or API key",
                     help: "Sent as `Authorization: Bearer <token>`, if the server asks for one.",
                     required: false,
                     secret: true,
@@ -519,7 +519,11 @@ const remoteMcpSeveral: HappyAgentPluginsSnapshot = {
     ],
     installations: [
         { ...remoteMcpInstallation, id: "mcp-2", label: "Analytics", status: "notConfigured" },
-        remoteMcpPresented.installations[0]!,
+        { ...remoteMcpPresented.installations[0]!, owner: "me" },
+    ],
+    memberInstallations: [
+        { pluginId: "mcp", userId: "u-ana", name: "Ana Ruiz", status: "active" },
+        { pluginId: "mcp", userId: "u-tom", name: "Tom Baker", status: "notConfigured" },
     ],
 };
 
@@ -749,7 +753,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Installed more than once: each installation is set up from its own row, by name, and the page has no Configure that would have to guess which one is meant."
+                detail="Installed more than once: each installation has its own row, by name, saying whose it is, with Configure and a menu to rename, turn off or remove that one. Someone who manages plugins also sees who else installed one of their own, never what it is connected to."
                 label="Plugin page, several installations"
                 number="S11"
                 screen="s11-mcp-several-1100x900"
@@ -759,6 +763,22 @@ export function HappyAgentPluginsBlueprintPage() {
                     {...detailHandlers}
                     pluginId="mcp"
                     plugins={remoteMcpSeveral}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="An installed plugin keeps its place in the catalog, and its row counts every installation the reader knows of."
+                label="Store, a plugin installed several times"
+                number="S12"
+                screen="s12-store-count-1100x760"
+                window={WINDOW}
+            >
+                <HappyAgentPluginsPage
+                    onPluginInstall={installSettle}
+                    onPluginOpen={() => undefined}
+                    plugins={{
+                        ...remoteMcpSeveral,
+                        plugins: [...remoteMcpSeveral.plugins, linear, weather],
+                    }}
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen

@@ -374,7 +374,8 @@ export default translation<"pt", typeof en>()({
         privateTitle:
             "Só para você por padrão: somente seus agentes o usam. Você pode instalá-lo para a equipe.",
         yoursPrivate: "Seu · privado",
-        yoursPrivateTitle: "Próprio: somente seus agentes o usam e só você o vê.",
+        yoursPrivateTitle:
+            "Próprio: somente seus agentes o usam. Quem gerencia plugins vê que você o tem.",
         install: "Instalar",
         configure: "Configurar",
         pricing: select("kind", {
@@ -389,7 +390,15 @@ export default translation<"pt", typeof en>()({
         loadingPlugin: "Carregando plugin…",
         notFound: "Plugin não encontrado",
         noLongerOffered: "Este servidor não oferece mais este plugin.",
-        installAgain: "Instalar de novo",
+        installedCount: plural({
+            one: "{count} instalado",
+            many: "{count} de instalados",
+            other: "{count} instalados",
+        }),
+        someMember: "Um membro da equipe",
+        memberPrivateNote:
+            "Eles são privados. Você vê quem instalou cada um, não a que está conectado.",
+        installAgain: "Instalar outro",
         installed: "Instalado",
         installJustForYou:
             "Você pode instalá-lo só para você. Somente quem gerencia plugins pode instalar e configurar os da equipe.",
@@ -529,17 +538,18 @@ export default translation<"pt", typeof en>()({
         fillRequired: "Preencha os campos obrigatórios para salvar",
         configureFeature: "Só para você. Você pode mudar isso a qualquer momento.",
         configureMine:
-            "Só para você: somente seus agentes o usam. Você pode mudar isso a qualquer momento.",
-        configureTeam: "Para toda a equipe. Você pode mudar isso a qualquer momento.",
+            "Só para você: somente seus agentes o usam, agindo com a conta em que você entrar.",
+        configureTeam:
+            "Para toda a equipe: os agentes de todos os membros agirão com a conta em que você entrar.",
         setUpTitle: "Configurar {name}",
         someActions: "Algumas de suas ações, definidas por ferramenta",
         guide: "Guia",
         justForMe: "Só para mim",
         justForMeSummary:
-            "Somente seus agentes o usam, com a sua própria conta. Só você o vê e o configura.",
+            "Somente seus agentes o usam, com a sua própria conta. Só você o configura. Quem gerencia plugins vê que você o tem, não a que está conectado.",
         forTheTeam: "Para a equipe",
         forTheTeamSummary:
-            "Os agentes de todos os membros o usam. É configurado uma vez, para todos.",
+            "Os agentes de todos os membros o usam, agindo com a conta em que você entrar. É configurado uma vez, para todos.",
         installTitle: "Instalar {name}",
         whoFor: "Para quem é",
         managersInstallForTeam: "Somente quem gerencia plugins pode instalá-lo para a equipe.",

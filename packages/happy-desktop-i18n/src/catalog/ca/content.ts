@@ -373,7 +373,8 @@ export default translation<"ca", typeof en>()({
         privateTitle:
             "Només per a tu per defecte: només els teus agents l'usen. També el pots instal·lar per a l'equip.",
         yoursPrivate: "Teu · privat",
-        yoursPrivateTitle: "Propi: només els teus agents l'usen i només tu el veus.",
+        yoursPrivateTitle:
+            "Propi: només els teus agents l'usen. Qui gestiona els plugins veu que el tens.",
         install: "Instal·la",
         configure: "Configura",
         pricing: select("kind", {
@@ -388,7 +389,14 @@ export default translation<"ca", typeof en>()({
         loadingPlugin: "S'està carregant el plugin…",
         notFound: "Plugin no trobat",
         noLongerOffered: "Aquest servidor ja no ofereix aquest plugin.",
-        installAgain: "Instal·la de nou",
+        installedCount: plural({
+            one: "{count} instal·lat",
+            many: "{count} d'instal·lats",
+            other: "{count} instal·lats",
+        }),
+        someMember: "Un membre de l'equip",
+        memberPrivateNote: "Són privats. Veus qui ha instal·lat cadascun, no a què està connectat.",
+        installAgain: "Instal·la'n un altre",
         installed: "Instal·lat",
         installJustForYou:
             "Pots instal·lar-lo només per a tu. Només qui gestiona plugins pot instal·lar i configurar els de l'equip.",
@@ -529,17 +537,18 @@ export default translation<"ca", typeof en>()({
         fillRequired: "Omple els camps obligatoris per desar",
         configureFeature: "Només per a tu. Ho pots canviar quan vulguis.",
         configureMine:
-            "Només per a tu: només els teus agents l'usen. Ho pots canviar quan vulguis.",
-        configureTeam: "Per a tot l'equip. Ho pots canviar quan vulguis.",
+            "Només per a tu: només els teus agents l'usen, i actuen amb el compte amb què iniciïs la sessió.",
+        configureTeam:
+            "Per a tot l'equip: els agents de tots els membres actuaran amb el compte amb què iniciïs la sessió.",
         setUpTitle: "Configura {name}",
         someActions: "Algunes de les seves accions, ajustades per eina",
         guide: "Guia",
         justForMe: "Només per a mi",
         justForMeSummary:
-            "Només els teus agents l'usen, amb el teu propi compte. Només tu el veus i el configures.",
+            "Només els teus agents l'usen, amb el teu propi compte. Només tu el configures. Qui gestiona els plugins veu que el tens, no a què està connectat.",
         forTheTeam: "Per a l'equip",
         forTheTeamSummary:
-            "Els agents de tots els membres l'usen. Es configura una vegada, per a tothom.",
+            "L'usen els agents de tots els membres, que actuen amb el compte amb què iniciïs la sessió. Es configura una vegada, per a tothom.",
         installTitle: "Instal·la {name}",
         whoFor: "Per a qui és",
         managersInstallForTeam: "Només qui gestiona plugins el pot instal·lar per a l'equip.",

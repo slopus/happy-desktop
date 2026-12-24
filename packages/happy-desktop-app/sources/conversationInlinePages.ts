@@ -92,7 +92,7 @@ export function genUiInlineHostCreate(input: {
     readonly linkOpen: (url: string) => void;
     readonly happyLinkOpen?: (url: string) => void;
     readonly settingsLinks?: Parameters<typeof genUiLinkOpen>[1];
-    readonly pluginOpen?: (pluginId: string) => void;
+    readonly pluginOpen?: (pluginId: string, installationId?: string) => void;
     readonly plugins?: GenUiPluginHost;
     readonly results?: GenUiInlineHost["results"];
     readonly secrets?: GenUiSecretHost;
@@ -133,7 +133,7 @@ export function genUiInlineHostCreate(input: {
                     await navigator.clipboard.writeText(action.text);
                     return;
                 case "plugin":
-                    input.pluginOpen?.(action.plugin.id);
+                    input.pluginOpen?.(action.plugin.id, action.plugin.installationId);
                     return;
                 case "billing":
                     genUiSettingsPageOpen(GEN_UI_BILLING_SETTINGS_PAGE, input.settingsLinks);

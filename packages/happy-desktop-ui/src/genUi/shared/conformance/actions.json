@@ -22,6 +22,7 @@
                     "cluster-secret",
                     "cluster-ssh-key",
                     "plugin",
+                    "plugin-installation",
                     "billing",
                     "billing-with-field",
                     "team-computers",
@@ -142,6 +143,20 @@
                         "type": "plugin",
                         "plugin": {
                             "id": "linear"
+                        }
+                    },
+                    "variant": "secondary"
+                }
+            },
+            "plugin-installation": {
+                "type": "button",
+                "props": {
+                    "label": "Set up your second server",
+                    "action": {
+                        "type": "plugin",
+                        "plugin": {
+                            "id": "mcp",
+                            "installationId": "i2"
                         }
                     },
                     "variant": "secondary"
@@ -400,6 +415,14 @@
         },
         {
             "element": "plugin",
+            "enabled": {
+                "happy_agent": true,
+                "happy_agent_without_origin": true,
+                "cluster": true
+            }
+        },
+        {
+            "element": "plugin-installation",
             "enabled": {
                 "happy_agent": true,
                 "happy_agent_without_origin": true,

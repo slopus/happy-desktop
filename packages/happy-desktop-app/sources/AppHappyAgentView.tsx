@@ -1803,7 +1803,7 @@ export interface AppHappyAgentViewProps {
     /** Addresses one artifact on one Happy Agent. */
     onArtifactOpen?(happyAgentId: string, artifactId: string): void;
     /** Addresses one plugin of this window's Happy Agent, in Settings › Plugins. */
-    onPluginOpen?(pluginId: string): void;
+    onPluginOpen?(pluginId: string, installationId?: string): void;
     /** Whether the URL addresses the handbook of the addressed Happy Cloud server. */
     handbookOpen?: boolean;
     /** The handbook page the URL opens; its home when none is named. */
@@ -5619,7 +5619,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         : undefined;
     const pluginOpen =
         props.onPluginOpen && active?.session?.plugins?.()
-            ? (pluginId: string) => props.onPluginOpen?.(pluginId)
+            ? (pluginId: string, installationId?: string) =>
+                  props.onPluginOpen?.(pluginId, installationId)
             : undefined;
     // What a card outside a conversation can do, wherever it is drawn: a
     // widget's, an activity's in the feed. It opens links in the side pane on
@@ -11738,7 +11739,7 @@ function HappyAgentTodoSurface(props: { store: HappyAgentTodoListStore; focusOnT
  * which leaves those buttons disabled.
  */
 interface GenUiMachineHost {
-    readonly pluginOpen?: (pluginId: string) => void;
+    readonly pluginOpen?: (pluginId: string, installationId?: string) => void;
     readonly settingsLinks?: MessageSettingsLinks;
     /** Opens a Happy link a card's `open` or link names, as the same link in a message does. */
     readonly happyLinkOpen?: (url: string) => void;
@@ -11956,11 +11957,16 @@ function useGenUiMachine() {
     const pluginOpen = machine.pluginOpen;
     const plugins: GenUiPluginHost | undefined = pluginOpen
         ? {
-              open: (pluginId, tap) => {
+              open: (pluginId, tap, installationId) => {
                   // A plugin already set up here only opens its page.
                   if (tap && results(tap.source).get(tap.element)?.outcome.type !== "success")
-                      resultsStore.pluginSetupWatch(tap.source, tap.element, pluginId);
-                  pluginOpen(pluginId);
+                      resultsStore.pluginSetupWatch(
+                          tap.source,
+                          tap.element,
+                          pluginId,
+                          installationId,
+                      );
+                  pluginOpen(pluginId, installationId);
               },
           }
         : undefined;

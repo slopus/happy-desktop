@@ -319,6 +319,18 @@ export interface HappyAgentPluginInstallation {
     readonly policy?: HappyAgentPolicyStatus;
 }
 
+/**
+ * That another member installed a plugin as their own: whose it is and whether
+ * it is set up. What it is connected to stays theirs.
+ */
+export interface HappyAgentPluginMemberInstallation {
+    readonly pluginId: string;
+    readonly userId: string;
+    /** Null for someone whose profile is gone. */
+    readonly name: string | null;
+    readonly status: HappyAgentPluginInstallationStatus;
+}
+
 export interface HappyAgentPluginsSnapshot {
     /** True until the server first answers, so "nothing installed" is never claimed early. */
     readonly loading: boolean;
@@ -328,6 +340,11 @@ export interface HappyAgentPluginsSnapshot {
     readonly plugins: readonly HappyAgentPlugin[];
     /** Every installation on the team; a reader who may not manage them sees them too. */
     readonly installations: readonly HappyAgentPluginInstallation[];
+    /**
+     * Who else installed one of their own, by plugin and name. Absent for a
+     * reader who does not manage plugins, or a server that doesn't say.
+     */
+    readonly memberInstallations?: readonly HappyAgentPluginMemberInstallation[];
     /** The team's custom plugins and the reader's own, sorted by name. Agents manage them. */
     readonly customPlugins: readonly HappyAgentCustomPlugin[];
     /** Whether the reader may install, set up and remove plugins. */
@@ -846,6 +863,23 @@ export function happyAgentPluginsStoreCreate(deps: {
         };
     };
 
+    const memberInstallationRead = (
+        value: unknown,
+    ): readonly HappyAgentPluginMemberInstallation[] => {
+        const entry = recordOf(value);
+        const pluginId = textOrNull(entry?.plugin);
+        const userId = textOrNull(entry?.userId);
+        if (!entry || pluginId === null || userId === null) return [];
+        return [
+            {
+                pluginId,
+                userId,
+                name: textOrNull(entry.name),
+                status: statusRead(entry.status, null),
+            },
+        ];
+    };
+
     /** Takes one installation the server answered a change with into the list. */
     const installationAnswered = (id: string, change: Partial<HappyAgentPluginInstallation>) => {
         const current = store.getState();
@@ -879,8 +913,9 @@ export function happyAgentPluginsStoreCreate(deps: {
             const read = installationRead(entry);
             return read ? [read] : [];
         });
+        const members = recordOf(installed)?.memberInstallations;
         const current = store.getState();
-        const { error: _cleared, ...rest } = current;
+        const { error: _cleared, memberInstallations: _members, ...rest } = current;
         store.setState(
             {
                 ...rest,
@@ -896,6 +931,9 @@ export function happyAgentPluginsStoreCreate(deps: {
                         .sort(compareByName),
                 ),
                 installations: referencesPreserve(current.installations, installations),
+                ...(Array.isArray(members)
+                    ? { memberInstallations: members.flatMap(memberInstallationRead) }
+                    : {}),
                 customPlugins: referencesPreserve(
                     current.customPlugins,
                     listOf(recordOf(catalog)?.customPlugins)

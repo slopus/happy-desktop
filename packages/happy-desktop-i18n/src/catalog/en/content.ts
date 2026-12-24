@@ -353,7 +353,8 @@ export default source({
         privateTitle:
             "Just for you by default: only your agents use it. You may install it for the team instead.",
         yoursPrivate: "Yours · private",
-        yoursPrivateTitle: "Your own: only your agents use it, and only you see it.",
+        yoursPrivateTitle:
+            "Your own: only your agents use it. People who manage plugins can see that you have it.",
         install: "Install",
         configure: "Configure",
         pricing: select("kind", {
@@ -368,7 +369,11 @@ export default source({
         loadingPlugin: "Loading plugin…",
         notFound: "Plugin not found",
         noLongerOffered: "This server no longer offers this plugin.",
-        installAgain: "Install again",
+        installedCount: plural({ one: "{count} installed", other: "{count} installed" }),
+        someMember: "A team member",
+        memberPrivateNote:
+            "These are private. You see who installed each one, not what it is connected to.",
+        installAgain: "Install another",
         installed: "Installed",
         installJustForYou:
             "You can install it just for you. Only people who manage plugins can install and set up the team’s.",
@@ -492,16 +497,19 @@ export default source({
         pasteToSave: "Paste your {field} to save",
         fillRequired: "Fill in the required fields to save",
         configureFeature: "Just for you. You can change this any time.",
-        configureMine: "Just for you: only your agents use it. You can change this any time.",
-        configureTeam: "For the whole team. You can change this any time.",
+        configureMine:
+            "Just for you: only your agents use it, acting as the account you sign in with.",
+        configureTeam:
+            "For the whole team: every member's agents will act as the account you sign in with.",
         setUpTitle: "Set up {name}",
         someActions: "Some of its actions, set by tool",
         guide: "Guide",
         justForMe: "Just for me",
         justForMeSummary:
-            "Only your agents use it, with your own account. Only you see it and set it up.",
+            "Only your agents use it, with your own account. Only you set it up. People who manage plugins can see that you have it, not what it is connected to.",
         forTheTeam: "For the team",
-        forTheTeamSummary: "Every member's agents use it. It is set up once, for everyone.",
+        forTheTeamSummary:
+            "Every member's agents use it, all acting as the account you sign in with. It is set up once, for everyone.",
         installTitle: "Install {name}",
         whoFor: "Who it is for",
         managersInstallForTeam: "Only people who manage plugins can install it for the team.",

@@ -685,6 +685,10 @@
                                         "type": "string",
                                         "description": "The plugin's ID.",
                                         "required": true
+                                    },
+                                    "installationId": {
+                                        "type": "string",
+                                        "description": "The one installation to set up, by its ID, for a plugin installed more than once. Without it the host opens the plugin's page. An app from before this field may show the button disabled."
                                     }
                                 }
                             },

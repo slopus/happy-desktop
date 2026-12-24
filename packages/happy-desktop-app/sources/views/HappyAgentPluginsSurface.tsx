@@ -35,6 +35,8 @@ function installationPolicies(
 export function HappyAgentPluginsSurface(props: {
     readonly store: HappyAgentPluginsStore;
     readonly pluginId?: string;
+    /** The installation of it whose setup opens over its page. */
+    readonly installationId?: string;
     /** Told while a plugin's page shows, so a Gen UI tap submits its setup. */
     readonly genUiActionResults?: HappyAgentGenUiActionResultsStore;
     onPluginOpen(pluginId: string): void;
@@ -105,6 +107,9 @@ export function HappyAgentPluginsSurface(props: {
             onInstall={store.pluginInstall}
             onRemove={store.installationRemove}
             pluginId={pluginId}
+            {...(props.installationId === undefined
+                ? {}
+                : { configureInstallationId: props.installationId })}
             policies={installationPolicies(snapshot.installations, props.policies)}
             {...(reports
                 ? {

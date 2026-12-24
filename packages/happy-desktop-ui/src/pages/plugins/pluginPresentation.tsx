@@ -106,7 +106,7 @@ function statusLabel(status: HappyAgentPluginInstallationStatus): string {
 
 /** An installation's state as a dot and a word. */
 export function PluginInstallationStatus(props: {
-    readonly installation: HappyAgentPluginInstallation;
+    readonly installation: Pick<HappyAgentPluginInstallation, "status" | "available">;
 }) {
     const status = props.installation.status;
     const tone = !props.installation.available
@@ -237,16 +237,23 @@ export function PluginSharingTag(props: { readonly plugin: HappyAgentPlugin }) {
     return null;
 }
 
-/** An installation's tag when it is the reader's own; null for the team's and for a feature. */
+/** Whose an installation is: the reader's own, private, or the whole team's; null for a feature. */
 export function PluginInstallationOwnerTag(props: {
     readonly installation: HappyAgentPluginInstallation;
 }) {
-    return props.installation.owner === "me" && props.installation.kind !== "feature" ? (
-        <PluginPrivateTag
-            label={t().content.plugins.yoursPrivate}
-            title={t().content.plugins.yoursPrivateTitle}
-        />
-    ) : null;
+    if (props.installation.kind === "feature") return null;
+    const words = t().content.plugins;
+    return props.installation.owner === "me" ? (
+        <PluginPrivateTag label={words.yoursPrivate} title={words.yoursPrivateTitle} />
+    ) : (
+        <span
+            className="happy-plugin-private-tag"
+            data-happy-desktop-ui="happy-plugin-team-tag"
+            title={words.forTheTeamSummary}
+        >
+            {words.wholeTeam}
+        </span>
+    );
 }
 
 /**

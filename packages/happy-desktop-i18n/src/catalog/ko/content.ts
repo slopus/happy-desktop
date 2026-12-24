@@ -346,7 +346,8 @@ export default translation<"ko", typeof en>()({
         privateTitle:
             "기본적으로 나만 사용해요. 내 에이전트만 사용할 수 있어요. 대신 팀용으로 설치할 수도 있어요.",
         yoursPrivate: "내 플러그인 · 비공개",
-        yoursPrivateTitle: "내 플러그인이에요. 내 에이전트만 사용하고 나만 볼 수 있어요.",
+        yoursPrivateTitle:
+            "내 플러그인이에요. 내 에이전트만 사용해요. 플러그인 관리자는 내가 설치한 사실을 볼 수 있어요.",
         install: "설치",
         configure: "구성",
         pricing: select("kind", {
@@ -361,7 +362,11 @@ export default translation<"ko", typeof en>()({
         loadingPlugin: "플러그인을 불러오는 중…",
         notFound: "플러그인을 찾을 수 없어요",
         noLongerOffered: "이 서버에서 더 이상 이 플러그인을 제공하지 않아요.",
-        installAgain: "다시 설치",
+        installedCount: plural({ other: "{count}개 설치됨" }),
+        someMember: "팀 멤버",
+        memberPrivateNote:
+            "비공개 플러그인이에요. 누가 설치했는지는 보이지만 무엇에 연결됐는지는 보이지 않아요.",
+        installAgain: "하나 더 설치",
         installed: "설치됨",
         installJustForYou:
             "나만 사용하도록 설치할 수 있어요. 팀용 플러그인은 플러그인 관리 권한이 있는 사람만 설치하고 설정할 수 있어요.",
@@ -488,15 +493,17 @@ export default translation<"ko", typeof en>()({
         pasteToSave: "저장하려면 {field}을(를) 붙여넣으세요",
         fillRequired: "저장하려면 필수 항목을 입력하세요",
         configureFeature: "나만 사용해요. 언제든 바꿀 수 있어요.",
-        configureMine: "나만 사용해요. 내 에이전트만 사용할 수 있어요. 언제든 바꿀 수 있어요.",
-        configureTeam: "팀 전체용이에요. 언제든 바꿀 수 있어요.",
+        configureMine: "나만 사용해요. 내 에이전트만 내가 로그인한 계정으로 작동해요.",
+        configureTeam: "팀 전체용이에요. 모든 멤버의 에이전트가 내가 로그인한 계정으로 작동해요.",
         setUpTitle: "{name} 설정",
         someActions: "도구별로 설정한 일부 작업",
         guide: "가이드",
         justForMe: "나만 사용",
-        justForMeSummary: "내 계정으로 내 에이전트만 사용해요. 나만 보고 설정할 수 있어요.",
+        justForMeSummary:
+            "내 계정으로 내 에이전트만 사용해요. 나만 설정할 수 있어요. 플러그인 관리자는 내가 설치한 사실만 볼 수 있고, 무엇에 연결됐는지는 볼 수 없어요.",
         forTheTeam: "팀용",
-        forTheTeamSummary: "모든 멤버의 에이전트가 사용해요. 모두를 위해 한 번만 설정하면 돼요.",
+        forTheTeamSummary:
+            "모든 멤버의 에이전트가 내가 로그인한 계정으로 사용해요. 모두를 위해 한 번만 설정하면 돼요.",
         installTitle: "{name} 설치",
         whoFor: "사용 대상",
         managersInstallForTeam: "플러그인 관리 권한이 있는 사람만 팀용으로 설치할 수 있어요.",

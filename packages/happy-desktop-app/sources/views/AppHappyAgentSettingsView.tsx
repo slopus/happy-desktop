@@ -767,9 +767,11 @@ export interface AppHappyAgentSettingsViewProps {
     /** Opens a person's profile on a Happy Cloud server. */
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
     /** Opens one plugin of this window's Happy Agent, where it is set up and connected. */
-    onPluginOpen?(pluginId: string): void;
+    onPluginOpen?(pluginId: string, installationId?: string): void;
     /** The plugin open inside Plugins, when the address names one. */
     pluginId?: string;
+    /** The installation of it whose setup the address asks for. */
+    pluginInstallationId?: string;
     /** Opens one Happy Cloud computer's system monitor inside Settings › Compute. */
     onComputerMonitorOpen?(computerId: string): void;
     /** The computer whose system monitor is open inside Compute, when the address names one. */
@@ -2228,11 +2230,16 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : section === "plugins" ? (
                 pluginsShown ? (
                     <HappyAgentPluginsSurface
+                        // Another address is another page, opened on its own setup.
+                        key={`${pluginOpen ?? ""}/${props.pluginInstallationId ?? ""}`}
                         embedded
                         policies={policies}
                         onExternalLinkOpen={props.externalLinkOpen ?? openExternalLink}
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}
                         {...(pluginOpen === undefined ? {} : { pluginId: pluginOpen })}
+                        {...(props.pluginInstallationId === undefined
+                            ? {}
+                            : { installationId: props.pluginInstallationId })}
                         {...(genUiActionResults ? { genUiActionResults } : {})}
                         store={pluginsShown}
                     />

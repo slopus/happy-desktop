@@ -77,7 +77,7 @@ export function conversationGenUiHostCreate(input: {
     readonly linkOpen: (url: string) => void;
     readonly happyLinkOpen?: (url: string) => void;
     readonly settingsLinks?: MessageSettingsLinks;
-    readonly pluginOpen?: (pluginId: string) => void;
+    readonly pluginOpen?: (pluginId: string, installationId?: string) => void;
     /** Given only where the server saves recorded cards' forms. */
     readonly clusterSecrets?: GenUiClusterSecretHost;
     /** Given only where the server takes owners' answers on join cards. */
@@ -127,7 +127,7 @@ export function conversationGenUiHostCreate(input: {
                     await navigator.clipboard.writeText(action.text);
                     return;
                 case "plugin":
-                    input.pluginOpen?.(action.plugin.id);
+                    input.pluginOpen?.(action.plugin.id, action.plugin.installationId);
                     return;
                 case "billing":
                     genUiSettingsPageOpen(GEN_UI_BILLING_SETTINGS_PAGE, input.settingsLinks);

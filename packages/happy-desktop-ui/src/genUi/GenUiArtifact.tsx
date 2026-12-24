@@ -40,6 +40,8 @@ export interface GenUiPluginHost {
     open(
         pluginId: string,
         tap: { readonly source: HappyAgentGenUiSource; readonly element: string } | undefined,
+        /** The one installation the element names, whose setup opens. */
+        installationId?: string,
     ): void;
 }
 
@@ -372,6 +374,7 @@ export function GenUiCard(props: {
             plugins.open(
                 action.plugin.id,
                 source?.origin === true ? { source, element: elementKey } : undefined,
+                action.plugin.installationId,
             );
             return;
         }

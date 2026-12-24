@@ -347,7 +347,8 @@ export default translation<"ja", typeof en>()({
         privateTitle:
             "デフォルトでは自分専用：使うのは自分のエージェントだけです。代わりにチーム向けにインストールすることもできます。",
         yoursPrivate: "自分の · 非公開",
-        yoursPrivateTitle: "自分専用：使うのは自分のエージェントだけで、見えるのも自分だけです。",
+        yoursPrivateTitle:
+            "自分専用：使うのは自分のエージェントだけです。プラグインの管理者には、持っていることが見えます。",
         install: "インストール",
         configure: "設定",
         pricing: select("kind", {
@@ -362,7 +363,11 @@ export default translation<"ja", typeof en>()({
         loadingPlugin: "プラグインを読み込み中…",
         notFound: "プラグインが見つかりません",
         noLongerOffered: "このサーバーはこのプラグインの提供を終了しました。",
-        installAgain: "再インストール",
+        installedCount: plural({ other: "{count} 件インストール済み" }),
+        someMember: "チームメンバー",
+        memberPrivateNote:
+            "これらは非公開です。誰がインストールしたかは見えますが、接続先は見えません。",
+        installAgain: "もう1つインストール",
         installed: "インストール済み",
         installJustForYou:
             "自分専用としてインストールできます。チーム向けのプラグインをインストール・設定できるのは、プラグインを管理する人だけです。",
@@ -490,16 +495,19 @@ export default translation<"ja", typeof en>()({
         pasteToSave: "保存するには{field}を貼り付けてください",
         fillRequired: "保存するには必須項目を入力してください",
         configureFeature: "自分専用です。いつでも変更できます。",
-        configureMine: "自分専用：使うのは自分のエージェントだけです。いつでも変更できます。",
-        configureTeam: "チーム全体向けです。いつでも変更できます。",
+        configureMine:
+            "自分専用：自分のエージェントだけが、サインインしたアカウントとして使います。",
+        configureTeam:
+            "チーム全体向け：全メンバーのエージェントが、あなたがサインインしたアカウントとして動作します。",
         setUpTitle: "{name}をセットアップ",
         someActions: "一部の操作（ツールごとに設定）",
         guide: "ガイド",
         justForMe: "自分専用",
         justForMeSummary:
-            "自分のアカウントで、自分のエージェントだけが使います。表示と設定ができるのも自分だけです。",
+            "自分のアカウントで、自分のエージェントだけが使います。設定できるのは自分だけです。プラグインの管理者には、持っていることだけが見え、接続先は見えません。",
         forTheTeam: "チーム向け",
-        forTheTeamSummary: "全メンバーのエージェントが使います。全員分を一度だけ設定します。",
+        forTheTeamSummary:
+            "全メンバーのエージェントが、あなたがサインインしたアカウントとして使います。全員分を一度だけ設定します。",
         installTitle: "{name}をインストール",
         whoFor: "対象",
         managersInstallForTeam:

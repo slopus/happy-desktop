@@ -383,7 +383,7 @@ export default translation<"pl", typeof en>()({
             "Domyślnie tylko dla Ciebie: korzystają z niej tylko Twoi agenci. Można ją zainstalować dla zespołu.",
         yoursPrivate: "Twoja · prywatna",
         yoursPrivateTitle:
-            "Twoja własna: korzystają z niej tylko Twoi agenci i tylko Ty ją widzisz.",
+            "Twoja własna: korzystają z niej tylko Twoi agenci. Osoby zarządzające wtyczkami widzą, że ją masz.",
         install: "Zainstaluj",
         configure: "Skonfiguruj",
         pricing: select("kind", {
@@ -398,7 +398,16 @@ export default translation<"pl", typeof en>()({
         loadingPlugin: "Ładowanie wtyczki…",
         notFound: "Nie znaleziono wtyczki",
         noLongerOffered: "Ten serwer już nie oferuje tej wtyczki.",
-        installAgain: "Zainstaluj ponownie",
+        installedCount: plural({
+            one: "{count} zainstalowana",
+            few: "{count} zainstalowane",
+            many: "{count} zainstalowanych",
+            other: "{count} zainstalowanej",
+        }),
+        someMember: "Członek zespołu",
+        memberPrivateNote:
+            "Są prywatne. Widzisz, kto je zainstalował, ale nie z czym są połączone.",
+        installAgain: "Zainstaluj kolejną",
         installed: "Zainstalowana",
         installJustForYou:
             "Można ją zainstalować tylko dla siebie. Zainstalować i skonfigurować wtyczkę dla zespołu mogą tylko osoby zarządzające wtyczkami.",
@@ -541,17 +550,18 @@ export default translation<"pl", typeof en>()({
         fillRequired: "Wypełnij wymagane pola, aby zapisać",
         configureFeature: "Tylko dla Ciebie. Możesz to zmienić w dowolnej chwili.",
         configureMine:
-            "Tylko dla Ciebie: korzystają z niej tylko Twoi agenci. Możesz to zmienić w dowolnej chwili.",
-        configureTeam: "Dla całego zespołu. Możesz to zmienić w dowolnej chwili.",
+            "Tylko dla Ciebie: korzystają z niej tylko Twoi agenci, działając na koncie, na które się zalogujesz.",
+        configureTeam:
+            "Dla całego zespołu: agenci wszystkich członków będą działać na koncie, na które się zalogujesz.",
         setUpTitle: "Konfiguracja: {name}",
         someActions: "Niektóre jej działania, według narzędzi",
         guide: "Przewodnik",
         justForMe: "Tylko dla mnie",
         justForMeSummary:
-            "Korzystają z niej tylko Twoi agenci, z Twoim kontem. Widzisz ją i konfigurujesz tylko Ty.",
+            "Korzystają z niej tylko Twoi agenci, z Twoim kontem. Konfigurujesz ją tylko Ty. Osoby zarządzające wtyczkami widzą, że ją masz, ale nie z czym jest połączona.",
         forTheTeam: "Dla zespołu",
         forTheTeamSummary:
-            "Korzystają z niej agenci wszystkich członków. Konfiguruje się ją raz, dla wszystkich.",
+            "Korzystają z niej agenci wszystkich członków, działając na koncie, na które się zalogujesz. Konfiguruje się ją raz, dla wszystkich.",
         installTitle: "Instalacja: {name}",
         whoFor: "Dla kogo",
         managersInstallForTeam:

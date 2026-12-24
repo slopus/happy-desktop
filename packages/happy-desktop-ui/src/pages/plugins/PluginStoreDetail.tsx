@@ -2,6 +2,7 @@ import { useState } from "react";
 import type {
     HappyAgentPlugin,
     HappyAgentPluginInstallation,
+    HappyAgentPluginMemberInstallation,
     HappyAgentPluginStore,
 } from "happy-desktop-state";
 import { formatNumber, t } from "happy-desktop-i18n";
@@ -14,7 +15,7 @@ import { MenuButton } from "../../MenuButton";
 import type { MenuItem } from "../../Menu";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
-import type { HappyAgentPluginPageProps } from "./HappyAgentPluginPage";
+import { InstallationRename, type HappyAgentPluginPageProps } from "./HappyAgentPluginPage";
 import { PluginConfigureDialog } from "./PluginConfigureDialog";
 import { usePluginInstall } from "./PluginInstallDialog";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
@@ -23,6 +24,7 @@ import {
     PluginInstallationOwnerTag,
     PluginInstallationStatus,
     PluginMark,
+    PluginPrivateTag,
     PluginStorePill,
     pluginConfigurable,
     pluginInstallable,
@@ -42,6 +44,8 @@ import {
 export function PluginStoreDetail(props: {
     readonly plugin: HappyAgentPlugin & { readonly store: HappyAgentPluginStore };
     readonly installations: readonly HappyAgentPluginInstallation[];
+    /** Who else installed one of their own, for a reader who manages plugins. */
+    readonly memberInstallations: readonly HappyAgentPluginMemberInstallation[];
     readonly manage: boolean;
     readonly page: Omit<HappyAgentPluginPageProps, "ref">;
 }) {
@@ -60,12 +64,22 @@ export function PluginStoreDetail(props: {
     const manageable =
         installation !== undefined && pluginInstallationManageable(installation, props.manage);
     const mine = feature || installation?.owner === "me";
+    // One line can speak for a single installation only; several each say
+    // whose they are and what they wait for in their own row.
+    const single = installations.length === 1;
     const [configuring, setConfiguring] = useState(() =>
-        page.configureOpen && configurable(installation) ? installation?.id : undefined,
+        page.configureInstallationId !== undefined
+            ? page.configureInstallationId
+            : page.configureOpen && configurable(installation)
+              ? installation?.id
+              : undefined,
     );
-    const [confirmingRemove, setConfirmingRemove] = useState(false);
+    const [removing, setRemoving] = useState<string>();
+    const [renaming, setRenaming] = useState<string>();
     const remove = usePluginAct();
     const toggle = usePluginAct();
+    const removingInstallation = installations.find((entry) => entry.id === removing);
+    const renamingInstallation = installations.find((entry) => entry.id === renaming);
     // Set the moment an install answers, before the list has read it back: the
     // dialog shows once the installation is there and has something to set up.
     const configuringInstallation = installations.find(
@@ -85,7 +99,7 @@ export function PluginStoreDetail(props: {
     // Who it is for, and what is left to do when something is; how it is paid
     // is the facts row's.
     const note = [
-        state !== "notInstalled"
+        state !== "notInstalled" && single
             ? mine
                 ? words.installedForYou
                 : words.installedForTeam
@@ -94,11 +108,14 @@ export function PluginStoreDetail(props: {
               : plugin.sharing
                 ? pluginSharingNote(plugin.sharing)
                 : words.forTeam,
-        ...(state === "needsSetup" ? [words.connectToTurnOn] : []),
+        ...(state === "needsSetup" && single ? [words.connectToTurnOn] : []),
     ];
-    // Several installations each have their own Configure, in the list right
-    // below; one here could only guess which of them is meant.
-    const several = installations.length > 1 && plugin.multiInstance && installable;
+    // Each installation has its own row right below, with everything that acts on it.
+    const rows = !feature && installations.length > 0;
+    const others = props.memberInstallations;
+    // Several installations each have their own Configure there; one here
+    // could only guess which of them is meant.
+    const several = installations.length > 1 && plugin.multiInstance;
     const mainPill =
         state === "notInstalled" ? (
             <PluginStorePill
@@ -136,34 +153,63 @@ export function PluginStoreDetail(props: {
                             },
                         ]
                       : []),
-                  ...(!feature && manageable && page.onEnabledChange && installation.available
-                      ? [
-                            {
-                                kind: "item" as const,
-                                id: "enabled",
-                                label: mine ? words.onForYourAgents : words.onForServer,
-                                checked: installation.enabled,
-                                toggle: true,
-                            },
-                        ]
-                      : []),
-                  ...(manageable && installation.available
+                  ...(feature && manageable && installation.available
                       ? [
                             {
                                 kind: "item" as const,
                                 id: "remove",
-                                label: feature ? words.uninstall : t().common.action.remove,
+                                label: words.uninstall,
                                 icon: "trash" as const,
-                                danger: !feature,
                             },
                         ]
                       : []),
               ];
+    /** What one installation's own row offers beside Configure. */
+    const rowItems = (entry: HappyAgentPluginInstallation): MenuItem[] =>
+        !pluginInstallationManageable(entry, props.manage) || !entry.available
+            ? []
+            : [
+                  ...(page.onLabelChange
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: "rename",
+                                label: t().common.action.rename,
+                                icon: "edit" as const,
+                            },
+                        ]
+                      : []),
+                  ...(page.onEnabledChange
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: "enabled",
+                                label:
+                                    entry.owner === "me"
+                                        ? words.onForYourAgents
+                                        : words.onForServer,
+                                checked: entry.enabled,
+                                toggle: true,
+                            },
+                        ]
+                      : []),
+                  {
+                      kind: "item" as const,
+                      id: "remove",
+                      label: t().common.action.remove,
+                      icon: "trash" as const,
+                      danger: true,
+                  },
+              ];
+    const rowSelect = (entry: HappyAgentPluginInstallation, id: string) => {
+        if (id === "rename") setRenaming(entry.id);
+        if (id === "remove") setRemoving(entry.id);
+        if (id === "enabled" && page.onEnabledChange)
+            void toggle.run(() => page.onEnabledChange!(entry.id, !entry.enabled));
+    };
     const menuSelect = (id: string) => {
         if (id === "again") installAndConfigure();
-        if (id === "remove") setConfirmingRemove(true);
-        if (id === "enabled" && page.onEnabledChange)
-            void toggle.run(() => page.onEnabledChange!(installation!.id, !installation!.enabled));
+        if (id === "remove") setRemoving(installation!.id);
     };
     // Never a lone ⋯: with nothing to install or configure, the menu's first act
     // leads as the page's button, such as Uninstall on a feature plugin.
@@ -223,7 +269,7 @@ export function PluginStoreDetail(props: {
                     </div>
                 </div>
             </section>
-            {state === "needsSetup" ? (
+            {state === "needsSetup" && single ? (
                 <PluginStoreNotice title={words.oneStepLeft} tone="attention">
                     {manageable
                         ? mine
@@ -232,7 +278,7 @@ export function PluginStoreDetail(props: {
                         : words.managerMustConnect({ name: plugin.name })}
                 </PluginStoreNotice>
             ) : null}
-            {installation?.enabled === false ? (
+            {single && installation?.enabled === false ? (
                 <PluginStoreNotice title={words.offTitle} tone="danger">
                     {words.offText}
                 </PluginStoreNotice>
@@ -242,9 +288,13 @@ export function PluginStoreDetail(props: {
                     {installation.error}
                 </PluginStoreNotice>
             ) : null}
-            {installations.length > 1 ? (
+            {rows || others.length > 0 ? (
                 <section className="happy-plugin-store-page__section">
-                    <h2 className="happy-plugin-store-page__heading">{words.installations}</h2>
+                    <h2 className="happy-plugin-store-page__heading">
+                        {words.installedCount({
+                            count: (rows ? installations.length : 0) + others.length,
+                        })}
+                    </h2>
                     <div className="happy-plugin-store-page__installations">
                         {installations.map((entry) => (
                             <div className="happy-plugin-store-page__installation" key={entry.id}>
@@ -262,15 +312,45 @@ export function PluginStoreDetail(props: {
                                         {words.configure}
                                     </Button>
                                 ) : null}
+                                {rowItems(entry).length > 0 ? (
+                                    <MenuButton
+                                        icon="more"
+                                        items={rowItems(entry)}
+                                        label={words.moreFor({
+                                            name: pluginInstallationTitle(entry),
+                                        })}
+                                        onSelect={(id) => rowSelect(entry, id)}
+                                        size="small"
+                                        variant="ghost"
+                                    />
+                                ) : null}
+                            </div>
+                        ))}
+                        {others.map((entry, index) => (
+                            <div
+                                className="happy-plugin-store-page__installation"
+                                data-happy-desktop-ui="plugin-member-installation"
+                                key={`${entry.userId}-${index}`}
+                            >
+                                <span className="happy-plugin-store-page__installation-name">
+                                    {entry.name ?? words.someMember}
+                                </span>
+                                <PluginPrivateTag label={words.private} />
+                                <PluginInstallationStatus
+                                    installation={{ status: entry.status, available: true }}
+                                />
                             </div>
                         ))}
                     </div>
+                    {others.length > 0 ? (
+                        <p className="happy-plugin-store-page__note">{words.memberPrivateNote}</p>
+                    ) : null}
                 </section>
             ) : null}
             <PluginFacts
                 actionCount={actionCount}
                 groupCount={groupCount}
-                mine={state === "notInstalled" ? null : mine}
+                mine={state === "notInstalled" || !single ? null : mine}
                 plugin={plugin}
                 state={state}
             />
@@ -303,7 +383,7 @@ export function PluginStoreDetail(props: {
                             ...(plugin.sharing
                                 ? [[words.sharing, pluginSharingLabel(plugin.sharing)]]
                                 : []),
-                            ...(state === "notInstalled"
+                            ...(state === "notInstalled" || !single
                                 ? []
                                 : [[words.installedFor, mine ? words.justYou : words.wholeTeam]]),
                             [words.versionLabel, plugin.version],
@@ -333,18 +413,27 @@ export function PluginStoreDetail(props: {
                 />
             ) : null}
             {install.dialog}
-            {confirmingRemove && installation ? (
-                <ModalOverlay onDismiss={() => setConfirmingRemove(false)}>
+            {renamingInstallation && page.onLabelChange ? (
+                <InstallationRename
+                    installation={renamingInstallation}
+                    onClose={() => setRenaming(undefined)}
+                    onLabelChange={page.onLabelChange}
+                />
+            ) : null}
+            {removingInstallation ? (
+                <ModalOverlay onDismiss={() => setRemoving(undefined)}>
                     <Modal
                         footer={
                             <>
-                                <Button onClick={() => setConfirmingRemove(false)} variant="ghost">
+                                <Button onClick={() => setRemoving(undefined)} variant="ghost">
                                     {t().common.action.cancel}
                                 </Button>
                                 <Button
                                     onClick={() => {
-                                        setConfirmingRemove(false);
-                                        void remove.run(() => page.onRemove(installation.id));
+                                        setRemoving(undefined);
+                                        void remove.run(() =>
+                                            page.onRemove(removingInstallation.id),
+                                        );
                                     }}
                                     variant={feature ? "primary" : "danger"}
                                 >
@@ -352,14 +441,16 @@ export function PluginStoreDetail(props: {
                                 </Button>
                             </>
                         }
-                        onClose={() => setConfirmingRemove(false)}
+                        onClose={() => setRemoving(undefined)}
                         size="small"
                         title={
                             feature
                                 ? words.uninstallTitle({
-                                      name: pluginInstallationTitle(installation),
+                                      name: pluginInstallationTitle(removingInstallation),
                                   })
-                                : words.removeTitle({ name: pluginInstallationTitle(installation) })
+                                : words.removeTitle({
+                                      name: pluginInstallationTitle(removingInstallation),
+                                  })
                         }
                         {...(feature ? {} : { tone: "danger" as const })}
                     >
