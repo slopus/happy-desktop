@@ -1135,6 +1135,7 @@ export default translation<"ru", typeof en>()({
         forwardingFrom: "Пересылка от {name}",
         cancelForward: "Отменить пересылку",
         forwardedFrom: "Переслано от {name}",
+        forwardedFromTask: "Переслано из задачи",
         forwardedFromChannel: "Переслано от {name} из #{channel}",
         agentFor: "Happy (для {name})",
         card: "Карточка",

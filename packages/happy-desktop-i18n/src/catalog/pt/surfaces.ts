@@ -1093,6 +1093,7 @@ export default translation<"pt", typeof en>()({
         forwardingFrom: "Encaminhando de {name}",
         cancelForward: "Cancelar encaminhamento",
         forwardedFrom: "Encaminhada de {name}",
+        forwardedFromTask: "Encaminhada de uma tarefa",
         forwardedFromChannel: "Encaminhada de {name} em #{channel}",
         agentFor: "Happy (para {name})",
         card: "Cartão",

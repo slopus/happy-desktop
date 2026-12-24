@@ -1011,6 +1011,7 @@ export default translation<"de", typeof en>()({
         forwardingFrom: "Weiterleiten von {name}",
         cancelForward: "Weiterleiten abbrechen",
         forwardedFrom: "Weitergeleitet von {name}",
+        forwardedFromTask: "Weitergeleitet aus einer Aufgabe",
         forwardedFromChannel: "Weitergeleitet von {name} in #{channel}",
         agentFor: "Happy (für {name})",
         card: "Karte",

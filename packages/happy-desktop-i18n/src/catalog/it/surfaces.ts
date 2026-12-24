@@ -1093,6 +1093,7 @@ export default translation<"it", typeof en>()({
         forwardingFrom: "Inoltro da {name}",
         cancelForward: "Annulla inoltro",
         forwardedFrom: "Inoltrato da {name}",
+        forwardedFromTask: "Inoltrato da un’attività",
         forwardedFromChannel: "Inoltrato da {name} in #{channel}",
         agentFor: "Happy (per {name})",
         card: "Scheda",

@@ -10,6 +10,7 @@ import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
 import type {
     HappyMessagingForwardedFrom,
+    HappyMessagingForwardedPlace,
     HappyMessagingQuoted,
 } from "../messaging/messagingTypes.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
@@ -842,6 +843,8 @@ export interface ConversationMessageForwardedFrom {
     readonly from?: HappyMessagingForwardedFrom;
     /** The message it was forwarded from, where the reader may be taken to it. */
     readonly origin?: { readonly channelId: string; readonly messageId: string };
+    /** The message of an open task's conversation it was forwarded from. */
+    readonly place?: HappyMessagingForwardedPlace;
 }
 
 export interface ConversationMessageEntry {

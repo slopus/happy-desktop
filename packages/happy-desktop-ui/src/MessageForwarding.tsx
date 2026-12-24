@@ -3,15 +3,16 @@ import {
     type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingForwardedFrom,
+    type HappyMessagingForwardedPlace,
     type HappyMessagingQuoted,
 } from "happy-desktop-state";
-import { t } from "happy-desktop-i18n";
 import { createContext } from "react";
 import type { HappyMessagingMediaSource } from "./pages/messaging/HappyMessagingAttachments";
 import type { MessageReplyTo } from "./Message";
 import {
     messagingConversationReferences,
     messagingForwardedName,
+    messagingForwardedText,
     messagingMessageExcerpt,
     messagingMessageThumbnail,
     messagingNameMarked,
@@ -31,6 +32,8 @@ export interface MessageForwarding {
     readonly sourceOf: (channelId: HappyMessagingChannelId) => HappyMessagingMediaSource;
     /** Takes the reader to where a forwarded message was written. */
     readonly onOriginOpen?: (origin: NonNullable<HappyMessagingForwardedFrom["origin"]>) => void;
+    /** Takes the reader to the message of a task's conversation a forwarded one was made from. */
+    readonly onPlaceOpen?: (place: HappyMessagingForwardedPlace) => void;
 }
 
 export const MessageForwardingContext = createContext<MessageForwarding | undefined>(undefined);
@@ -60,15 +63,11 @@ export function messageQuotedLine(
 
 const PEOPLE_NONE: MessageForwarding["people"] = new Map();
 
-/** "Forwarded from Ada", and in which channel where that is one the reader knows. */
+/** "Forwarded from Ada", and in which channel where that is one the reader knows, or from which task. */
 export function messageForwardedText(
     from: HappyMessagingForwardedFrom,
     { people, channelNames }: Pick<MessageForwarding, "people" | "channelNames">,
 ): string {
-    const words = t().surfaces.channelReplies;
-    const name = messagingForwardedName(from, people);
     const channel = from.origin ? channelNames.get(from.origin.channelId) : undefined;
-    return channel === undefined
-        ? words.forwardedFrom({ name })
-        : words.forwardedFromChannel({ name, channel });
+    return messagingForwardedText(from, channel, people);
 }

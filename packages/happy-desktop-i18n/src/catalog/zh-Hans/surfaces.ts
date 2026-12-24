@@ -950,6 +950,7 @@ export default translation<"zh-Hans", typeof en>()({
         forwardingFrom: "转发 {name} 的消息",
         cancelForward: "取消转发",
         forwardedFrom: "转发自 {name}",
+        forwardedFromTask: "转发自一个任务",
         forwardedFromChannel: "转发自 #{channel} 中的 {name}",
         agentFor: "Happy（为 {name}）",
         card: "卡片",
