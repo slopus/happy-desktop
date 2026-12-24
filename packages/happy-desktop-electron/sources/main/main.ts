@@ -1,5 +1,6 @@
 import {
     app,
+    autoUpdater,
     BrowserWindow,
     dialog,
     ipcMain,
@@ -487,6 +488,17 @@ let desktopWindowStateStore: DesktopWindowStateStore;
 let chatWindowStateStore: DesktopWindowStateStore;
 let onboarding: LocalOnboarding;
 let quitting = false;
+/**
+ * Whether the local Happy Agent keeps running when this process goes. Quitting Happy
+ * stops it; closing the last window, or restarting for an update, does not. Neither
+ * does a hidden or development build, which would take down the agent of the installed
+ * app, often the one doing the development.
+ */
+let agentKept = desktopWindowsHidden || !app.isPackaged;
+/** Whether the cleanup before quitting is already under way. */
+let quitStarted = false;
+/** How long quitting waits for the runtime, whose queue may hold a daemon that never answers. */
+const runtimeCloseMs = 8_000;
 let desktopUpdater: DesktopUpdater | undefined;
 /** Each workspace keeps its own network profile, including while its tabs are hidden. */
 const browserProxies = new Map<string, HappyAgentBrowser>();
@@ -3295,8 +3307,20 @@ void app
             "Happy could not start",
             error instanceof Error ? error.message : "The desktop runtime failed to initialize.",
         );
+        agentKept = true;
         app.quit();
     });
+
+// Electron's own default, except that it says why Happy is going.
+app.on("window-all-closed", () => {
+    agentKept = true;
+    app.quit();
+});
+
+// Emitted for macOS and Windows alike, before the update's own quit.
+autoUpdater.on("before-quit-for-update", () => {
+    agentKept = true;
+});
 
 app.on("second-instance", (_event, argv, _directory, launch) => {
     // A hidden launch that lost the lock is an agent's mistake, not the person
@@ -3321,8 +3345,22 @@ app.on("before-quit", (event) => {
     serverSessions.close();
     if (quitting || !runtime) return;
     event.preventDefault();
-    void Promise.all([
-        runtime.close(),
+    // Asked again while cleaning up, it is already on its way out.
+    if (quitStarted) return;
+    quitStarted = true;
+    // Settled rather than all: a failed save must not cut the rest short.
+    void Promise.allSettled([
+        Promise.race([
+            runtime.close(),
+            new Promise((resolve) => setTimeout(resolve, runtimeCloseMs)),
+        ]),
+        agentKept
+            ? undefined
+            : daemonController
+                  .quitStop()
+                  .catch((error: unknown) =>
+                      console.error("Happy Agent was not stopped with Happy.", error),
+                  ),
         desktopWindowStateStore?.flush(),
         chatWindowStateStore?.flush(),
         desktopConfigStore?.flush(),
