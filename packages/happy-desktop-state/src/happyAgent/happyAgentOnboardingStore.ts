@@ -18,6 +18,7 @@ import {
 import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
 import {
     happyAgentOnboardingGateStance,
+    happyAgentOnboardingGateStands,
     happyAgentOnboardingGatesComputerFirst,
     happyAgentOnboardingGatesRead,
     happyAgentOnboardingChiefStarted,
@@ -1231,6 +1232,9 @@ export function happyAgentOnboardingStoreCreate(
             !controller
         )
             return;
+        // Its card is on screen in the chat and stands until its own Continue.
+        const gate = snapshot.flow?.gates.find((gate) => gate.id === gateId);
+        if (shownGate === gateId && gate && happyAgentOnboardingGateStands(gate)) return;
         gatePending = gateId;
         gateError = undefined;
         const authorized = authorization.signal;

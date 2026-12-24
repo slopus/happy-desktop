@@ -375,6 +375,10 @@ export function appCloudChatCards(
 ): AppCloudOnboardingChatStepLive {
     const { chatStore, chat, setup, serverLabel } = props;
     const replyTo = chat.awaiting;
+    const answer = (gateId: string) => {
+        if (chat.awaiting)
+            setup?.onboarding.onboardingChatAnswer(chatStore, chat.awaiting, gateId);
+    };
     // One element per card in every state of its step, so the card is
     // the same node from the moment its message asks for it.
     return (card, kind) => (
@@ -406,14 +410,22 @@ export function appCloudChatCards(
                       },
                       onSignInReopen: chatStore.signInReopened,
                       onCommandCopy: chatStore.commandCopied,
-                      answer: () => {
-                          if (chat.awaiting)
-                              setup?.onboarding.onboardingChatAnswer(
-                                  chatStore,
-                                  chat.awaiting,
-                                  card.gate,
-                              );
-                      },
+                      answer: () => answer(card.gate),
+                      // More than one AI account may be connected, so the
+                      // person says when to go on. Every server takes the
+                      // answer, however long after the step was done.
+                      ...(kind === "inference"
+                          ? {
+                                proceed: {
+                                    busy: chat.pending !== undefined,
+                                    // One the server refused is sent again.
+                                    onSelect: () =>
+                                        chat.error?.retry
+                                            ? chatStore.answerRetry()
+                                            : answer(card.gate),
+                                },
+                            }
+                          : {}),
                       ...(kind === "mobileApp" || kind === "notifications"
                           ? { handoff: () => chatStore.handoffOpen(card.gate, replyTo) }
                           : {}),

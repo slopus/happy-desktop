@@ -435,6 +435,15 @@ export function happyAgentOnboardingGateShown(gate: HappyAgentOnboardingGate): b
     return happyAgentOnboardingGateStop(gate) && (gate.blocking || gate.status === "open");
 }
 
+/**
+ * Whether the onboarding chat's card for this step stands until the person
+ * says to go on, however much is done in it: the AI step, where more than one
+ * account may be connected. Every other step's card ends once it is done.
+ */
+export function happyAgentOnboardingGateStands(gate: HappyAgentOnboardingGate): boolean {
+    return gate.kind === "inference";
+}
+
 /** What the reader can do about the gate on screen. */
 export type HappyAgentOnboardingGateStance =
     /** Act on it. */

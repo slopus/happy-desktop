@@ -121,9 +121,9 @@ export interface CloudOnboardingChatStepProps {
      */
     readonly complete?: boolean;
     /**
-     * The step stands until the person says to go on, however much is done in
-     * it: once an AI account is connected, Skip becomes this Continue, and
-     * more can be connected. Absent, the step ends by itself with the first.
+     * The step has what it needs and stands until the person says to go on:
+     * Skip becomes this Continue, and more AI accounts can be connected.
+     * Absent, the step is still open, or ends by itself once it is done.
      */
     readonly proceed?: Omit<SetupPageAction, "label">;
     /** The step's own action, for the form a card opens over the chat, such as Add credit. */
@@ -731,8 +731,11 @@ function AiCard(props: {
     );
     const connected = accounts.length > 0;
     const complete = stepComplete(step);
-    // One is connected and the step stands: more can be, until Continue.
-    const proceed = open && connected && !complete ? step.proceed : undefined;
+    // The step has what it needs and stands: more can be connected, until
+    // Continue. It is there even while the server behind the card is still
+    // connecting, so a card opened again after a restart is never stuck.
+    const proceed =
+        !complete && (!settled || settled.state === "waiting") ? step.proceed : undefined;
     const discover = open ? view.discover : undefined;
     const looking = discover?.kind === "searching" && !discover.waiting;
     const dialog = open ? view.dialog : undefined;
@@ -1065,7 +1068,7 @@ function AiCard(props: {
                         }
                     />
                 }
-                had={had}
+                had={had && !proceed}
                 kind="inference"
                 moving={open && complete && !signingIn}
                 {...(remember ? { remember } : {})}

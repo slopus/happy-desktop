@@ -900,6 +900,11 @@ export function AppCloudOnboardingChatCard(props: {
     readonly copy?: HappyCloudOnboardingChatStepCopy;
     /** Answers the card as done by this app, hidden, as the step's result. */
     readonly answer?: () => void;
+    /**
+     * Continue, on a card that stands until it is pressed: the same answer,
+     * sent by the person instead of by itself once the step is done.
+     */
+    readonly proceed?: CloudOnboardingChatStepProps["proceed"];
     /** The dialog the card opens over the chat. */
     readonly form?: CloudOnboardingChatStepProps["form"];
     readonly onSignInReopen?: () => void;
@@ -966,11 +971,14 @@ export function AppCloudOnboardingChatCard(props: {
                       : props.runner === true,
               )
             : undefined;
-    // In the chat nothing asks for Continue: a step the server counts done (or
+    // The AI card stands until its Continue, so the setup stays on its step
+    // while it is open. Every other step is left by itself: a step the server counts done (or
     // skipped) is left as soon as it is, so the setup behind the chat is on
-    // the step the agent asks for next by the time its card is drawn.
+    // the step the agent asks for next by the time its card is drawn. A card
+    // that is over leaves its own step, so none is left behind it.
     const leaves =
         current !== undefined &&
+        (open ? !props.proceed || current.id !== props.gate : current.id === props.gate) &&
         snapshot?.flow?.screen === "walking" &&
         snapshot.flow.pending === undefined &&
         !current.blocking &&
@@ -987,8 +995,18 @@ export function AppCloudOnboardingChatCard(props: {
     const gate = open ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate) : undefined;
     // The server confirms completion, including work done on a different device.
     // Notification consent does not confirm that the phone has enabled push.
+    // The AI step's is the person's to send, with Continue.
     const answers =
-        gate?.status === "done" && gate.kind !== "notifications" ? props.answer : undefined;
+        gate?.status === "done" && gate.kind !== "notifications" && !props.proceed
+            ? props.answer
+            : undefined;
+    const proceed =
+        gate?.status === "done" && !gate.blocking && props.proceed
+            ? {
+                  ...props.proceed,
+                  disabled: props.proceed.disabled === true || snapshot?.available !== true,
+              }
+            : undefined;
     const answered = (node: HTMLElement | null) => {
         if (node && answers) queueMicrotask(answers);
     };
@@ -1005,6 +1023,7 @@ export function AppCloudOnboardingChatCard(props: {
                 {...(props.superseded ? { superseded: true } : {})}
                 {...(props.copy ? { copy: props.copy } : {})}
                 {...(open && props.skip ? { later: props.skip } : {})}
+                {...(proceed ? { proceed } : {})}
                 {...(open && props.form ? { form: props.form } : {})}
                 {...(props.onSignInReopen ? { onSignInReopen: props.onSignInReopen } : {})}
                 {...(props.onCommandCopy ? { onCommandCopy: props.onCommandCopy } : {})}
@@ -1013,7 +1032,7 @@ export function AppCloudOnboardingChatCard(props: {
                     ? {
                           view: step.screen.view,
                           // Done: the card says it is moving on, and leaves the step.
-                          ...(step.done ? { complete: true } : {}),
+                          ...(step.done && !props.proceed ? { complete: true } : {}),
                           ...(step.screen.action ? { action: step.screen.action } : {}),
                           ...(step.screen.alternative
                               ? { alternative: step.screen.alternative }
@@ -1054,7 +1073,7 @@ export function AppCloudOnboardingChatCard(props: {
             />
             {step?.dialogs}
             {open && onboarding ? <span hidden ref={shown} /> : null}
-            {open && onboarding ? <span hidden ref={follow} /> : null}
+            {onboarding && leaves !== undefined ? <span hidden ref={follow} /> : null}
             {answers ? <span hidden ref={answered} /> : null}
             {look ? <span hidden ref={looked} /> : null}
         </div>

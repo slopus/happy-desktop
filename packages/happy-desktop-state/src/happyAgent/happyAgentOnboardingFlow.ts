@@ -1,5 +1,6 @@
 import {
     happyAgentOnboardingGateShown,
+    happyAgentOnboardingGateStands,
     happyAgentOnboardingGateStop,
     type HappyAgentOnboardingDesktopHandoff,
     type HappyAgentOnboardingGate,
@@ -254,7 +255,14 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                 (chat && screen.kind === "away" && flow.top !== "other");
             if (!follows || pinned === event.gate) return { flow };
             const gate = flow.answer?.gates?.find((gate) => gate.id === event.gate);
-            if (!gate || !happyAgentOnboardingGateShown(gate)) return { flow };
+            if (!gate) return { flow };
+            // A card that stands until Continue keeps its step once it is done,
+            // as after a restart between connecting an account and Continue.
+            const stands =
+                happyAgentOnboardingGateStands(gate) &&
+                gate.status === "done" &&
+                happyAgentOnboardingGateStop(gate);
+            if (!stands && !happyAgentOnboardingGateShown(gate)) return { flow };
             return { flow: { ...flow, screen: { kind: "walking" }, pinned: gate.id } };
         }
         case "exit": {
