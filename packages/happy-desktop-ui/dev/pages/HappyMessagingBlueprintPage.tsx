@@ -2304,6 +2304,25 @@ export function HappyMessagingBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
+                detail="In a narrow pane a long name is cut before its mark, in a bubble's quote, over the composer, and on a forward."
+                label="Sent with AI, a long name"
+                number="08d"
+                screen="long-name-with-ai"
+                window={{ width: 420, height: 640 }}
+            >
+                <Channel
+                    channel={{
+                        ...read,
+                        messages: viaAgentMessages,
+                        people: new Map(directory).set("u-jamie", {
+                            id: "u-jamie",
+                            name: "Alexandrina Featherstonehaugh-Montgomery of Saint Albans",
+                        }),
+                    }}
+                    replyingTo={"design-message-2" as HappyMessagingMessageId}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
                 detail="A direct message among several people names and shows them as a channel does."
                 label="Group direct message"
                 number="09"

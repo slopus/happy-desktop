@@ -78,6 +78,7 @@ import { MessageListRowWidthContext } from "./messageListRowWidth";
 import { useMessageArrival, type MessageArrival } from "./messageArrival";
 import { t } from "happy-desktop-i18n";
 import { uiTextNaturalWidth } from "./messageTextLayout";
+import { MESSAGING_NAME_END } from "./pages/messaging/messagingConversation";
 export type MessageSegment =
     | {
           kind: "text";
@@ -1358,12 +1359,25 @@ export function MessageQuoteContent(
                 </span>
             ) : null}
             <span className="happy-message-quote__text">
-                <span className="happy-message-quote__author">{props.author}</span>
+                <MessageQuoteAuthor author={props.author} />
                 {props.excerpt === "" ? null : (
                     <span className="happy-message-quote__excerpt">{props.excerpt}</span>
                 )}
             </span>
         </>
+    );
+}
+/** Whose words a quote holds, on one line: a name too long for it is cut before its mark. */
+function MessageQuoteAuthor(props: { readonly author: string }) {
+    const end = props.author.lastIndexOf(MESSAGING_NAME_END);
+    if (end === -1) return <span className="happy-message-quote__author">{props.author}</span>;
+    return (
+        <span className="happy-message-quote__author" data-marked="">
+            <span className="happy-message-quote__author-name">{props.author.slice(0, end)}</span>
+            <span className="happy-message-quote__author-mark">
+                {props.author.slice(end + MESSAGING_NAME_END.length)}
+            </span>
+        </span>
     );
 }
 /** The line over forwarded words, which opens where they were written when `onOpen` is given. */

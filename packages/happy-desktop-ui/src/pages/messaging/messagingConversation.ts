@@ -314,14 +314,27 @@ export function messagingMessageThumbnail(
     return undefined;
 }
 
-/** A name as a quote gives it: marked when that person's agent wrote the quoted message as them. */
+/**
+ * Stands between a name and its mark, wherever a language puts them in a
+ * line, so the line shortens the name and never the mark. It is a word
+ * joiner, which draws nothing and is not read out.
+ */
+export const MESSAGING_NAME_END = "\u2060";
+
+/**
+ * A name as a quote gives it: marked when that person's agent wrote the quoted
+ * message as them, with `MESSAGING_NAME_END` before the mark.
+ */
 export function messagingNameMarked(
     name: string,
     { viaAgent }: Pick<HappyMessagingMessage, "viaAgent">,
 ): string {
+    const plain = name.replaceAll(MESSAGING_NAME_END, "");
     return viaAgent === undefined
-        ? name
-        : t().conversation.messagePresentation.nameWithAi({ name });
+        ? plain
+        : t().conversation.messagePresentation.nameWithAi({
+              name: `${plain}${MESSAGING_NAME_END}`,
+          });
 }
 
 /** The quote over a message that answers another: who wrote it and how it begins. */
