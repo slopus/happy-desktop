@@ -1,22 +1,52 @@
-import type { KeepAwakeAgents, KeepAwakeStore } from "happy-desktop-state";
+import type { KeepAwakeAgentsSource, KeepAwakeStore } from "happy-desktop-state";
 import type { HappyDesktopBridge } from "../shared/desktopContract";
-import { LOCAL_HAPPY_AGENT_ID, type HappyAgentDirectorySnapshot } from "./happyAgentDirectoryStore";
+import {
+    LOCAL_HAPPY_AGENT_ID,
+    type HappyAgentDirectorySnapshot,
+    type HappyAgentDirectoryStore,
+} from "./happyAgentDirectoryStore";
+
+/**
+ * How long the local Happy Agent still counts as running once it stops answering:
+ * as long as a restart may take to bring it back.
+ */
+const RUNNING_GRACE_MS = 5 * 60_000;
 
 /**
  * What this computer's own agents are doing, for the keep-awake choice.
  *
- * The local Happy Agent counts as running once it has answered this window. It
- * goes on counting while its connection comes back, because a restart is no
- * time to let the computer sleep: nothing asleep finishes starting again. A
- * computer that only uses Happy Cloud never runs one, and is left to sleep.
+ * The local Happy Agent counts as running while this window is connected to it,
+ * and for a while after, because a restart is no time to let the computer sleep:
+ * nothing asleep finishes starting again. One that stays away was stopped, and
+ * the computer may sleep. A computer that only uses Happy Cloud never runs one.
  */
 export function happyAgentDirectoryKeepAwakeAgents(
-    snapshot: HappyAgentDirectorySnapshot,
-): KeepAwakeAgents {
-    const local = snapshot.happyAgents.find((happyAgent) => happyAgent.id === LOCAL_HAPPY_AGENT_ID);
+    directory: Pick<HappyAgentDirectoryStore, "get" | "subscribe">,
+): KeepAwakeAgentsSource {
+    /** When it was last connected; absent until it first is. */
+    let connectedAt: number | undefined;
+    const running = (): boolean => {
+        const local = directory
+            .get()
+            .happyAgents.find((happyAgent) => happyAgent.id === LOCAL_HAPPY_AGENT_ID);
+        if (local?.happyCloud === true) return false;
+        if (local?.status === "connected") connectedAt = Date.now();
+        return connectedAt !== undefined && Date.now() - connectedAt < RUNNING_GRACE_MS;
+    };
     return {
-        running: local?.version !== undefined && local.happyCloud !== true,
-        working: happyAgentDirectoryAgentWorking(snapshot),
+        get: () => ({
+            running: running(),
+            working: happyAgentDirectoryAgentWorking(directory.get()),
+        }),
+        subscribe(listener) {
+            // Nothing else says that it stayed away, so its absence is looked at again.
+            const timer = setInterval(listener, RUNNING_GRACE_MS / 5);
+            const unsubscribe = directory.subscribe(listener);
+            return () => {
+                clearInterval(timer);
+                unsubscribe();
+            };
+        },
     };
 }
 

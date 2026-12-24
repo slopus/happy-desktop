@@ -3814,10 +3814,7 @@ if (cloudWebJoinOpened) {
             ...(preferences.initialKeepAwake === undefined
                 ? {}
                 : { mode: preferences.initialKeepAwake }),
-            agents: {
-                get: () => happyAgentDirectoryKeepAwakeAgents(happyAgents.get()),
-                subscribe: happyAgents.subscribe,
-            },
+            agents: happyAgentDirectoryKeepAwakeAgents(happyAgents),
         });
         appDisposers.push(
             keepAwake.subscribe(() => preferences.keepAwakeChanged(keepAwake.get().mode)),
